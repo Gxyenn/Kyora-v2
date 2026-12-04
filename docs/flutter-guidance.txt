@@ -1,0 +1,46 @@
+## UI Pro Max Stack Guidelines
+**Stack:** flutter | **Query:** navigation animation accessibility
+**Source:** stacks/flutter.csv | **Found:** 3 results
+
+### Result 1
+- **Category:** Animation
+- **Guideline:** Use Hero for transitions
+- **Description:** Shared element transitions
+- **Do:** Hero for navigation animations
+- **Don't:** Manual shared element
+- **Code Good:** Hero(tag: 'image' child: Image())
+- **Code Bad:** Custom shared element animation
+- **Severity:** Low
+- **Docs URL:** https://api.flutter.dev/flutter/widgets/Hero-class.html
+- **Applies To:** flutter 3.44.x (current stable line)
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 2
+- **Category:** Accessibility
+- **Guideline:** Use Semantics widget
+- **Description:** Screen reader support
+- **Do:** Semantics for accessibility
+- **Don't:** Missing accessibility info
+- **Code Good:** Semantics(label: 'Submit button')
+- **Code Bad:** GestureDetector without semantics
+- **Severity:** High
+- **Docs URL:** https://api.flutter.dev/flutter/widgets/Semantics-class.html
+- **Applies To:** flutter 3.44.x (current stable line)
+- **Status:** active
+- **Verified At:** 2026-08-13
+
+### Result 3
+- **Category:** Accessibility
+- **Guideline:** Test with screen readers
+- **Description:** TalkBack and VoiceOver
+- **Do:** Test accessibility regularly
+- **Don't:** Skip accessibility testing
+- **Code Good:** Regular TalkBack testing
+- **Code Bad:** No screen reader testing
+- **Severity:** High
+- **Docs URL:** https://docs.flutter.dev/ui/accessibility-and-internationalization/accessibility#screen-readers
+- **Applies To:** flutter 3.44.x (current stable line)
+- **Status:** active
+- **Verified At:** 2026-08-13
+

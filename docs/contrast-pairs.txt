@@ -1,0 +1,6 @@
+#F5F4F8 #08090D primary-text
+#AAA7BA #08090D muted-text
+#AAA7BA #14151D muted-on-surface
+#B39AFF #14151D accent-on-surface
+#FFFFFF #7444D6 primary-button
+#75D8B4 #14151D success

@@ -1,0 +1,6125 @@
+[
+  {
+    "path": ".github/workflows/build-apk.yml",
+    "bytes": 6245,
+    "sha256": "ab07ea506bca664ecffd43549daf74922777a17b66e1d1255ae512d8399f8185"
+  },
+  {
+    "path": ".github/workflows/deploy-edge.yml",
+    "bytes": 3637,
+    "sha256": "bf4e526e4d9720fca856e20f35081bb111b2e3d669f3febb0c1242a0be3d25c2"
+  },
+  {
+    "path": ".gitignore",
+    "bytes": 562,
+    "sha256": "4f676c5b0ea50ff2aa16b6b10f10e760cc47e55254d168096995552e2cd66df2"
+  },
+  {
+    "path": "LICENSE",
+    "bytes": 3944,
+    "sha256": "e47f8f87f2ecf508285ab5a32e3b7fe7230a874e43270f1c421812a3762ee7ea"
+  },
+  {
+    "path": "README.md",
+    "bytes": 23699,
+    "sha256": "beffe9721f507744832694c9a5118a36203240e578af6c316f347135c0c73b8b"
+  },
+  {
+    "path": "app/build.gradle.kts",
+    "bytes": 8700,
+    "sha256": "f4a7a304888d16ee8d5f897acd4c688e6cfbf589a3593ad68accde89899d4486",
+    "symbols": [
+      [
+        "kredensial",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/google-services.json",
+    "bytes": 665,
+    "sha256": "f6db5ce42ac64fc9a5977d26d1f9f848d35d7767e5a62a0c8ce33f55ff7ec839"
+  },
+  {
+    "path": "app/kyora-release.jks",
+    "bytes": 2726,
+    "sha256": "77bca45e66bbe4903338dae88bf0e02bf22750d043649cd8285851598e354239"
+  },
+  {
+    "path": "app/proguard-rules.pro",
+    "bytes": 3376,
+    "sha256": "97b4b792e24a8e2913099dfe182e4cf368a9ca379129c8abc55131c6a2378a89"
+  },
+  {
+    "path": "app/src/main/AndroidManifest.xml",
+    "bytes": 4755,
+    "sha256": "d701fa1c7ca816b3017adfec85776940e588af73d55b3cbdef913c0603558f8f"
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/KyoraApplication.kt",
+    "bytes": 3465,
+    "sha256": "77c3273ed6083aeef3942ca8049825fda41d17e817e026b0f63f8df67da4f87a",
+    "symbols": [
+      [
+        "newImageLoader",
+        "",
+        ""
+      ],
+      [
+        "onCreate",
+        "",
+        ""
+      ],
+      [
+        "pantauActivity",
+        "",
+        ""
+      ],
+      [
+        "onActivityCreated",
+        "",
+        ""
+      ],
+      [
+        "onActivityStarted",
+        "",
+        ""
+      ],
+      [
+        "onActivityResumed",
+        "",
+        ""
+      ],
+      [
+        "onActivityPaused",
+        "",
+        ""
+      ],
+      [
+        "onActivityStopped",
+        "",
+        ""
+      ],
+      [
+        "onActivitySaveInstanceState",
+        "",
+        ""
+      ],
+      [
+        "onActivityDestroyed",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/MainActivity.kt",
+    "bytes": 58736,
+    "sha256": "c567d594d1a1f66852c9c373fa8f05daba4cb27ac6bfe81328c8e0832ceff954",
+    "symbols": [
+      [
+        "onCreate",
+        "",
+        ""
+      ],
+      [
+        "onNewIntent",
+        "",
+        ""
+      ],
+      [
+        "onStop",
+        "",
+        ""
+      ],
+      [
+        "list",
+        "",
+        ""
+      ],
+      [
+        "detail",
+        "",
+        ""
+      ],
+      [
+        "watch",
+        "",
+        ""
+      ],
+      [
+        "genre",
+        "",
+        ""
+      ],
+      [
+        "chat",
+        "",
+        ""
+      ],
+      [
+        "global",
+        "",
+        ""
+      ],
+      [
+        "NavHostController",
+        "",
+        ""
+      ],
+      [
+        "NavHostController",
+        "",
+        ""
+      ],
+      [
+        "KyoraApp",
+        "",
+        ""
+      ],
+      [
+        "KyoraShell",
+        "",
+        ""
+      ],
+      [
+        "MainPagerScreen",
+        "",
+        ""
+      ],
+      [
+        "NavHostController",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Account.kt",
+    "bytes": 10207,
+    "sha256": "d14faa77fc4e9987f35e2ab9788f6fc26badae88716872edf6f3abf3ade30618",
+    "symbols": [
+      [
+        "signIn",
+        "",
+        ""
+      ],
+      [
+        "pickAccount",
+        "",
+        ""
+      ],
+      [
+        "minta",
+        "",
+        ""
+      ],
+      [
+        "silentIdToken",
+        "",
+        ""
+      ],
+      [
+        "signOut",
+        "",
+        ""
+      ],
+      [
+        "decodeIdToken",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/ChatDefaults.kt",
+    "bytes": 3560,
+    "sha256": "dfec2ad9b49b6cefa863910e0564dbc454b9063d815cc2e932620872ecf25082",
+    "symbols": [
+      [
+        "gabung",
+        "",
+        ""
+      ],
+      [
+        "isUuid",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/DownloadService.kt",
+    "bytes": 12140,
+    "sha256": "58fd9a47ea483f3243b0657a0e3729c153bf1d017028df247317df436c729213",
+    "symbols": [
+      [
+        "onBind",
+        "",
+        ""
+      ],
+      [
+        "onCreate",
+        "",
+        ""
+      ],
+      [
+        "onStartCommand",
+        "",
+        ""
+      ],
+      [
+        "mulaiPantau",
+        "",
+        ""
+      ],
+      [
+        "segarkan",
+        "",
+        ""
+      ],
+      [
+        "selesai",
+        "",
+        ""
+      ],
+      [
+        "hentikan",
+        "",
+        ""
+      ],
+      [
+        "onDestroy",
+        "",
+        ""
+      ],
+      [
+        "bangunNotifikasi",
+        "",
+        ""
+      ],
+      [
+        "notify",
+        "",
+        ""
+      ],
+      [
+        "bukaAplikasi",
+        "",
+        ""
+      ],
+      [
+        "naikkanKeForeground",
+        "",
+        ""
+      ],
+      [
+        "buatChannel",
+        "",
+        ""
+      ],
+      [
+        "mulai",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/DownloadStore.kt",
+    "bytes": 12119,
+    "sha256": "c4849ef017983255931d927e25ce9dee3372236da66467e5170da81b0e433c09",
+    "symbols": [
+      [
+        "dari",
+        "",
+        ""
+      ],
+      [
+        "tersedia",
+        "",
+        ""
+      ],
+      [
+        "nomorUrut",
+        "",
+        ""
+      ],
+      [
+        "kunci",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "perEpisode",
+        "",
+        ""
+      ],
+      [
+        "berkasLokal",
+        "",
+        ""
+      ],
+      [
+        "perAnime",
+        "",
+        ""
+      ],
+      [
+        "grup",
+        "",
+        ""
+      ],
+      [
+        "adaYangBisaDiputar",
+        "",
+        ""
+      ],
+      [
+        "jumlahSiap",
+        "",
+        ""
+      ],
+      [
+        "ringkasan",
+        "",
+        ""
+      ],
+      [
+        "upsert",
+        "",
+        ""
+      ],
+      [
+        "hapus",
+        "",
+        ""
+      ],
+      [
+        "hapusAnime",
+        "",
+        ""
+      ],
+      [
+        "bersihkanHilang",
+        "",
+        ""
+      ],
+      [
+        "dirAnime",
+        "",
+        ""
+      ],
+      [
+        "berkasEpisode",
+        "",
+        ""
+      ],
+      [
+        "folderKosong",
+        "",
+        ""
+      ],
+      [
+        "namaAman",
+        "",
+        ""
+      ],
+      [
+        "DownloadTask",
+        "",
+        ""
+      ],
+      [
+        "parseUnduhan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/ImageUpload.kt",
+    "bytes": 15852,
+    "sha256": "d50ce831f76ad11f0ea6ba3093763d4e148f2889df1296e0aa4b5cbcced69c1f",
+    "symbols": [
+      [
+        "isImageUrl",
+        "",
+        ""
+      ],
+      [
+        "sizeOf",
+        "",
+        ""
+      ],
+      [
+        "displayName",
+        "",
+        ""
+      ],
+      [
+        "compress",
+        "",
+        ""
+      ],
+      [
+        "uploadMedia",
+        "",
+        ""
+      ],
+      [
+        "uploadFile",
+        "",
+        ""
+      ],
+      [
+        "upload",
+        "",
+        ""
+      ],
+      [
+        "unggahDenganCadangan",
+        "",
+        ""
+      ],
+      [
+        "unggahKeImgur",
+        "",
+        ""
+      ],
+      [
+        "unggahKeCatbox",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Inbox.kt",
+    "bytes": 30445,
+    "sha256": "92c2d85291b0a817504b3431229c9369889b24ec5072dc211d41b5a068fd69ba",
+    "symbols": [
+      [
+        "kunciBandingPesan",
+        "",
+        ""
+      ],
+      [
+        "parseInboxItem",
+        "",
+        ""
+      ],
+      [
+        "parseInbox",
+        "",
+        ""
+      ],
+      [
+        "parseInboxList",
+        "",
+        ""
+      ],
+      [
+        "parseChatPartners",
+        "",
+        ""
+      ],
+      [
+        "samakanGaya",
+        "",
+        ""
+      ],
+      [
+        "padatKata",
+        "",
+        ""
+      ],
+      [
+        "kataTerlarang",
+        "",
+        ""
+      ],
+      [
+        "terdeteksi",
+        "",
+        ""
+      ],
+      [
+        "episodeNumberFrom",
+        "",
+        ""
+      ],
+      [
+        "remainingMs",
+        "",
+        ""
+      ],
+      [
+        "parseBanInfo",
+        "",
+        ""
+      ],
+      [
+        "parseBanList",
+        "",
+        ""
+      ],
+      [
+        "censorImageBody",
+        "",
+        ""
+      ],
+      [
+        "ringkasPesan",
+        "",
+        ""
+      ],
+      [
+        "parseChatPeer",
+        "",
+        ""
+      ],
+      [
+        "parsePublicProfile",
+        "",
+        ""
+      ],
+      [
+        "parseGlobalRooms",
+        "",
+        ""
+      ],
+      [
+        "parseGlobalMessages",
+        "",
+        ""
+      ],
+      [
+        "parseUnreadCounts",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Kehadiran.kt",
+    "bytes": 769,
+    "sha256": "465e0c4dd4ae74c1e22311a73f038f7eed382346a8c1d7d49e3b75180d22ebfc",
+    "symbols": [
+      [
+        "get",
+        "",
+        ""
+      ],
+      [
+        "catat",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Koneksi.kt",
+    "bytes": 1508,
+    "sha256": "b309eb9b78f40e3b73953f00f93a2072b80e5652a372fb0a4bc0431a015745b0",
+    "symbols": [
+      [
+        "online",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/KyoraCloud.kt",
+    "bytes": 52919,
+    "sha256": "0da1dc1427f046173124c6550e6143bb9b72c91811b21ca1693bc5ef54c68815",
+    "symbols": [
+      [
+        "cachePesanGlobal",
+        "",
+        ""
+      ],
+      [
+        "simpanCachePesanGlobal",
+        "",
+        ""
+      ],
+      [
+        "cachePesanDm",
+        "",
+        ""
+      ],
+      [
+        "simpanCachePesanDm",
+        "",
+        ""
+      ],
+      [
+        "hapusCachePesanDm",
+        "",
+        ""
+      ],
+      [
+        "cacheDaftarRoom",
+        "",
+        ""
+      ],
+      [
+        "simpanCacheDaftarRoom",
+        "",
+        ""
+      ],
+      [
+        "url",
+        "",
+        ""
+      ],
+      [
+        "enc",
+        "",
+        ""
+      ],
+      [
+        "call",
+        "",
+        ""
+      ],
+      [
+        "uploadGambar",
+        "",
+        ""
+      ],
+      [
+        "skipTimes",
+        "",
+        ""
+      ],
+      [
+        "simpanSkipManual",
+        "",
+        ""
+      ],
+      [
+        "hapusSkipManual",
+        "",
+        ""
+      ],
+      [
+        "kirimSampelSeek",
+        "",
+        ""
+      ],
+      [
+        "profile",
+        "",
+        ""
+      ],
+      [
+        "me",
+        "",
+        ""
+      ],
+      [
+        "upsertProfile",
+        "",
+        ""
+      ],
+      [
+        "updateAvatar",
+        "",
+        ""
+      ],
+      [
+        "updateBackground",
+        "",
+        ""
+      ],
+      [
+        "simpanGayaTagDev",
+        "",
+        ""
+      ],
+      [
+        "simpanBingkaiFoto",
+        "",
+        ""
+      ],
+      [
+        "saveAvatarIcons",
+        "",
+        ""
+      ],
+      [
+        "bookmarks",
+        "",
+        ""
+      ],
+      [
+        "addBookmark",
+        "",
+        ""
+      ],
+      [
+        "removeBookmark",
+        "",
+        ""
+      ],
+      [
+        "history",
+        "",
+        ""
+      ],
+      [
+        "putHistory",
+        "",
+        ""
+      ],
+      [
+        "clearHistory",
+        "",
+        ""
+      ],
+      [
+        "comments",
+        "",
+        ""
+      ],
+      [
+        "postComment",
+        "",
+        ""
+      ],
+      [
+        "deleteComment",
+        "",
+        ""
+      ],
+      [
+        "inbox",
+        "",
+        ""
+      ],
+      [
+        "chatThread",
+        "",
+        ""
+      ],
+      [
+        "chatPartners",
+        "",
+        ""
+      ],
+      [
+        "cacheDaftarChat",
+        "",
+        ""
+      ],
+      [
+        "chatThreads",
+        "",
+        ""
+      ],
+      [
+        "pisahkanMasukan",
+        "",
+        ""
+      ],
+      [
+        "searchPeople",
+        "",
+        ""
+      ],
+      [
+        "publicProfile",
+        "",
+        ""
+      ],
+      [
+        "pingKehadiran",
+        "",
+        ""
+      ],
+      [
+        "unreadCounts",
+        "",
+        ""
+      ],
+      [
+        "purgeAllData",
+        "",
+        ""
+      ],
+      [
+        "globalRooms",
+        "",
+        ""
+      ],
+      [
+        "globalMessages",
+        "",
+        ""
+      ],
+      [
+        "sendGlobalMessage",
+        "",
+        ""
+      ],
+      [
+        "deleteGlobalMessage",
+        "",
+        ""
+      ],
+      [
+        "purgeGlobalRoom",
+        "",
+        ""
+      ],
+      [
+        "saveGlobalRoom",
+        "",
+        ""
+      ],
+      [
+        "deleteGlobalRoom",
+        "",
+        ""
+      ],
+      [
+        "markGlobalRead",
+        "",
+        ""
+      ],
+      [
+        "sendChat",
+        "",
+        ""
+      ],
+      [
+        "sendFeedback",
+        "",
+        ""
+      ],
+      [
+        "systemFeedback",
+        "",
+        ""
+      ],
+      [
+        "markSystemFeedbackRead",
+        "",
+        ""
+      ],
+      [
+        "chatPeer",
+        "",
+        ""
+      ],
+      [
+        "deleteChatThread",
+        "",
+        ""
+      ],
+      [
+        "markInboxRead",
+        "",
+        ""
+      ],
+      [
+        "users",
+        "",
+        ""
+      ],
+      [
+        "deleteInbox",
+        "",
+        ""
+      ],
+      [
+        "banStatus",
+        "",
+        ""
+      ],
+      [
+        "bans",
+        "",
+        ""
+      ],
+      [
+        "banUser",
+        "",
+        ""
+      ],
+      [
+        "unbanUser",
+        "",
+        ""
+      ],
+      [
+        "createSession",
+        "",
+        ""
+      ],
+      [
+        "registerDevice",
+        "",
+        ""
+      ],
+      [
+        "setPushEnabled",
+        "",
+        ""
+      ],
+      [
+        "setReplyPush",
+        "",
+        ""
+      ],
+      [
+        "kirimNotifikasiUji",
+        "",
+        ""
+      ],
+      [
+        "unregisterDevice",
+        "",
+        ""
+      ],
+      [
+        "endSession",
+        "",
+        ""
+      ],
+      [
+        "settings",
+        "",
+        ""
+      ],
+      [
+        "putSetting",
+        "",
+        ""
+      ],
+      [
+        "refreshUpdate",
+        "",
+        ""
+      ],
+      [
+        "admins",
+        "",
+        ""
+      ],
+      [
+        "addAdmin",
+        "",
+        ""
+      ],
+      [
+        "staffRequests",
+        "",
+        ""
+      ],
+      [
+        "decideStaffRequest",
+        "",
+        ""
+      ],
+      [
+        "cancelStaffRequest",
+        "",
+        ""
+      ],
+      [
+        "setAdminTagStyle",
+        "",
+        ""
+      ],
+      [
+        "removeAdmin",
+        "",
+        ""
+      ],
+      [
+        "parseAppUsers",
+        "",
+        ""
+      ],
+      [
+        "dari",
+        "",
+        ""
+      ],
+      [
+        "parseStaffRequests",
+        "",
+        ""
+      ],
+      [
+        "parseAdminList",
+        "",
+        ""
+      ],
+      [
+        "Anime",
+        "",
+        ""
+      ],
+      [
+        "HistoryEntry",
+        "",
+        ""
+      ],
+      [
+        "parseHistoryEntry",
+        "",
+        ""
+      ],
+      [
+        "parseHistoryList",
+        "",
+        ""
+      ],
+      [
+        "pesanKoneksiRamah",
+        "",
+        ""
+      ],
+      [
+        "bersihkanPesanTeknis",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/KyoraDownloads.kt",
+    "bytes": 30873,
+    "sha256": "2f16b61f746bbaa737ad31a628fc23473aa8d755b8abfa22a958d67bc3f684ad",
+    "symbols": [
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "muatUlang",
+        "",
+        ""
+      ],
+      [
+        "peringkat",
+        "",
+        ""
+      ],
+      [
+        "labelKualitas",
+        "",
+        ""
+      ],
+      [
+        "pilihKualitas",
+        "",
+        ""
+      ],
+      [
+        "pilihStream",
+        "",
+        ""
+      ],
+      [
+        "catatanKualitas",
+        "",
+        ""
+      ],
+      [
+        "simpanStream",
+        "",
+        ""
+      ],
+      [
+        "antrekan",
+        "",
+        ""
+      ],
+      [
+        "dalamAntrean",
+        "",
+        ""
+      ],
+      [
+        "sedangSibuk",
+        "",
+        ""
+      ],
+      [
+        "cobaLagi",
+        "",
+        ""
+      ],
+      [
+        "cobaLagiSemua",
+        "",
+        ""
+      ],
+      [
+        "jeda",
+        "",
+        ""
+      ],
+      [
+        "lanjutkan",
+        "",
+        ""
+      ],
+      [
+        "sedangDijeda",
+        "",
+        ""
+      ],
+      [
+        "episodeTerunduh",
+        "",
+        ""
+      ],
+      [
+        "batalkan",
+        "",
+        ""
+      ],
+      [
+        "batalkanSemua",
+        "",
+        ""
+      ],
+      [
+        "kosongkanAntrean",
+        "",
+        ""
+      ],
+      [
+        "pastikanBerjalan",
+        "",
+        ""
+      ],
+      [
+        "jalankan",
+        "",
+        ""
+      ],
+      [
+        "siapkanSumber",
+        "",
+        ""
+      ],
+      [
+        "fallbackStreams",
+        "",
+        ""
+      ],
+      [
+        "unduhSatu",
+        "",
+        ""
+      ],
+      [
+        "minta",
+        "",
+        ""
+      ],
+      [
+        "validasiBerkas",
+        "",
+        ""
+      ],
+      [
+        "pesanRamah",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "ambil",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/KyoraHiddenFilter.kt",
+    "bytes": 14680,
+    "sha256": "9784d2219bb2752e4f96def6f57ecddbd88ae208c5b1685d5a1b02412793b8a9",
+    "symbols": [
+      [
+        "tersembunyi",
+        "",
+        ""
+      ],
+      [
+        "tertutup",
+        "",
+        ""
+      ],
+      [
+        "tersembunyiDetail",
+        "",
+        ""
+      ],
+      [
+        "ituDewasa",
+        "",
+        ""
+      ],
+      [
+        "ditandaiEksplisit",
+        "",
+        ""
+      ],
+      [
+        "saring",
+        "",
+        ""
+      ],
+      [
+        "saringLengkap",
+        "",
+        ""
+      ],
+      [
+        "saringDetail",
+        "",
+        ""
+      ],
+      [
+        "nilai",
+        "",
+        ""
+      ],
+      [
+        "catat",
+        "",
+        ""
+      ],
+      [
+        "siapkan",
+        "",
+        ""
+      ],
+      [
+        "segarkan",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/KyoraLinks.kt",
+    "bytes": 1407,
+    "sha256": "da782c238469c1ff9a4d8dea641d0c3757a96691085ffe568b10ab487a39dd4c",
+    "symbols": []
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/KyoraRepo.kt",
+    "bytes": 62247,
+    "sha256": "af894e7030d42fe83ae3abfbcb2655e42188b9a76ff69f37cba7d29fcb040800",
+    "symbols": [
+      [
+        "detailAnime",
+        "",
+        ""
+      ],
+      [
+        "detailTersimpan",
+        "",
+        ""
+      ],
+      [
+        "pulihkanSesi",
+        "",
+        ""
+      ],
+      [
+        "segarkanSesi",
+        "",
+        ""
+      ],
+      [
+        "sinkronkanIdentitas",
+        "",
+        ""
+      ],
+      [
+        "gabungkanProfil",
+        "",
+        ""
+      ],
+      [
+        "freshIdToken",
+        "",
+        ""
+      ],
+      [
+        "pulihkanAkunDariSesi",
+        "",
+        ""
+      ],
+      [
+        "buatSesiDenganPemulihan",
+        "",
+        ""
+      ],
+      [
+        "pastikanSesiPermanen",
+        "",
+        ""
+      ],
+      [
+        "signInWithGoogle",
+        "",
+        ""
+      ],
+      [
+        "pickGoogleAccount",
+        "",
+        ""
+      ],
+      [
+        "pastikanSesi",
+        "",
+        ""
+      ],
+      [
+        "izinNotifikasiDiberikan",
+        "",
+        ""
+      ],
+      [
+        "daftarkanTokenPerangkat",
+        "",
+        ""
+      ],
+      [
+        "sinkronkanNotifikasi",
+        "",
+        ""
+      ],
+      [
+        "ujiNotifikasi",
+        "",
+        ""
+      ],
+      [
+        "aturNotifikasi",
+        "",
+        ""
+      ],
+      [
+        "aturNotifikasiAnime",
+        "",
+        ""
+      ],
+      [
+        "aturNotifikasiBalasan",
+        "",
+        ""
+      ],
+      [
+        "signOut",
+        "",
+        ""
+      ],
+      [
+        "bersihkanUntukKeluar",
+        "",
+        ""
+      ],
+      [
+        "refreshRemoteConfig",
+        "",
+        ""
+      ],
+      [
+        "broadcastAlreadyShown",
+        "",
+        ""
+      ],
+      [
+        "markBroadcastShown",
+        "",
+        ""
+      ],
+      [
+        "saveSetting",
+        "",
+        ""
+      ],
+      [
+        "admins",
+        "",
+        ""
+      ],
+      [
+        "addAdmin",
+        "",
+        ""
+      ],
+      [
+        "removeAdmin",
+        "",
+        ""
+      ],
+      [
+        "refreshUpdateInfo",
+        "",
+        ""
+      ],
+      [
+        "refreshUpdateInfoCepat",
+        "",
+        ""
+      ],
+      [
+        "updateUsername",
+        "",
+        ""
+      ],
+      [
+        "simpanGayaTagDev",
+        "",
+        ""
+      ],
+      [
+        "simpanBingkaiFoto",
+        "",
+        ""
+      ],
+      [
+        "skipTimes",
+        "",
+        ""
+      ],
+      [
+        "simpanSkipManual",
+        "",
+        ""
+      ],
+      [
+        "hapusSkipManual",
+        "",
+        ""
+      ],
+      [
+        "kirimSampelSeek",
+        "",
+        ""
+      ],
+      [
+        "gantiAvatar",
+        "",
+        ""
+      ],
+      [
+        "simpanBackground",
+        "",
+        ""
+      ],
+      [
+        "simpanIkonProfil",
+        "",
+        ""
+      ],
+      [
+        "updateRole",
+        "",
+        ""
+      ],
+      [
+        "refreshUnread",
+        "",
+        ""
+      ],
+      [
+        "wipeLocalCollections",
+        "",
+        ""
+      ],
+      [
+        "favourites",
+        "",
+        ""
+      ],
+      [
+        "isFavourite",
+        "",
+        ""
+      ],
+      [
+        "toggleFavourite",
+        "",
+        ""
+      ],
+      [
+        "history",
+        "",
+        ""
+      ],
+      [
+        "historyByAnime",
+        "",
+        ""
+      ],
+      [
+        "watchedEpisodes",
+        "",
+        ""
+      ],
+      [
+        "historyFor",
+        "",
+        ""
+      ],
+      [
+        "saveProgress",
+        "",
+        ""
+      ],
+      [
+        "resumePosition",
+        "",
+        ""
+      ],
+      [
+        "clearHistory",
+        "",
+        ""
+      ],
+      [
+        "commentCooldownRemaining",
+        "",
+        ""
+      ],
+      [
+        "isCommentClean",
+        "",
+        ""
+      ],
+      [
+        "comments",
+        "",
+        ""
+      ],
+      [
+        "postComment",
+        "",
+        ""
+      ],
+      [
+        "refreshBanStatus",
+        "",
+        ""
+      ],
+      [
+        "bans",
+        "",
+        ""
+      ],
+      [
+        "banUser",
+        "",
+        ""
+      ],
+      [
+        "staffRequests",
+        "",
+        ""
+      ],
+      [
+        "decideStaffRequest",
+        "",
+        ""
+      ],
+      [
+        "cancelStaffRequest",
+        "",
+        ""
+      ],
+      [
+        "unbanUser",
+        "",
+        ""
+      ],
+      [
+        "refreshInbox",
+        "",
+        ""
+      ],
+      [
+        "chatCooldownRemaining",
+        "",
+        ""
+      ],
+      [
+        "sendChat",
+        "",
+        ""
+      ],
+      [
+        "markInboxRead",
+        "",
+        ""
+      ],
+      [
+        "markInboxRead",
+        "",
+        ""
+      ],
+      [
+        "users",
+        "",
+        ""
+      ],
+      [
+        "chatPeer",
+        "",
+        ""
+      ],
+      [
+        "deleteChatThread",
+        "",
+        ""
+      ],
+      [
+        "deleteInbox",
+        "",
+        ""
+      ],
+      [
+        "deleteComment",
+        "",
+        ""
+      ],
+      [
+        "pullFromCloud",
+        "",
+        ""
+      ],
+      [
+        "writeHistory",
+        "",
+        ""
+      ],
+      [
+        "readAnimeArray",
+        "",
+        ""
+      ],
+      [
+        "writeAnimeArray",
+        "",
+        ""
+      ],
+      [
+        "scoped",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Models.kt",
+    "bytes": 10863,
+    "sha256": "d598a9b645b2c3e3013a8ae931e5be54689567a84c26e19cd1cfb50bff9ecbc5",
+    "symbols": [
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "rentang",
+        "",
+        ""
+      ],
+      [
+        "JSONObject",
+        "",
+        ""
+      ],
+      [
+        "JSONArray",
+        "",
+        ""
+      ],
+      [
+        "parseAnime",
+        "",
+        ""
+      ],
+      [
+        "parseAnimeList",
+        "",
+        ""
+      ],
+      [
+        "parseGenres",
+        "",
+        ""
+      ],
+      [
+        "parseEpisodes",
+        "",
+        ""
+      ],
+      [
+        "nomorEpisode",
+        "",
+        ""
+      ],
+      [
+        "parseDetail",
+        "",
+        ""
+      ],
+      [
+        "parseStreams",
+        "",
+        ""
+      ],
+      [
+        "parseHeaders",
+        "",
+        ""
+      ],
+      [
+        "parseDownloads",
+        "",
+        ""
+      ],
+      [
+        "parseEpisodeDetail",
+        "",
+        ""
+      ],
+      [
+        "parseSchedule",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/ProfilLencana.kt",
+    "bytes": 1171,
+    "sha256": "043271d806de46f64667348e2449a31a1cd6be03b57759621b3d8ff987a8eb52",
+    "symbols": [
+      [
+        "get",
+        "",
+        ""
+      ],
+      [
+        "catat",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/RemoteConfig.kt",
+    "bytes": 13368,
+    "sha256": "411093f64a47fb604b7c0bd8e50cd90a85e9bbcafbe227d5560eeee757939159",
+    "symbols": [
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "daftar",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "blocksNow",
+        "",
+        ""
+      ],
+      [
+        "remainingMs",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ],
+      [
+        "isNewerThan",
+        "",
+        ""
+      ],
+      [
+        "from",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/Social.kt",
+    "bytes": 16918,
+    "sha256": "e82700972aa5d51a5e60aa902e408e3b671a4766c64afc3f177a78d7a7d7e4cf",
+    "symbols": [
+      [
+        "fromWire",
+        "",
+        ""
+      ],
+      [
+        "fromEmail",
+        "",
+        ""
+      ],
+      [
+        "resolve",
+        "",
+        ""
+      ],
+      [
+        "renameCooldownLeft",
+        "",
+        ""
+      ],
+      [
+        "KyoraUser",
+        "",
+        ""
+      ],
+      [
+        "parseUser",
+        "",
+        ""
+      ],
+      [
+        "CommentAuthor",
+        "",
+        ""
+      ],
+      [
+        "parseAuthor",
+        "",
+        ""
+      ],
+      [
+        "parseComment",
+        "",
+        ""
+      ],
+      [
+        "parseCommentList",
+        "",
+        ""
+      ],
+      [
+        "isOwner",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/ThemeStore.kt",
+    "bytes": 1655,
+    "sha256": "9e3a6ab7f0f10cd4c78c48d3b8de3da114dd8781a9ce3a957bba9f3de7b10c46",
+    "symbols": [
+      [
+        "prefs",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/VelyApi.kt",
+    "bytes": 18267,
+    "sha256": "82484d86acf9b54057f1198bcf6874a7e04098abd7dc01c99ff56dfcab1b41b4",
+    "symbols": [
+      [
+        "bersihkanCache",
+        "",
+        ""
+      ],
+      [
+        "buildUrl",
+        "",
+        ""
+      ],
+      [
+        "raw",
+        "",
+        ""
+      ],
+      [
+        "cacheFile",
+        "",
+        ""
+      ],
+      [
+        "readDisk",
+        "",
+        ""
+      ],
+      [
+        "writeDisk",
+        "",
+        ""
+      ],
+      [
+        "paged",
+        "",
+        ""
+      ],
+      [
+        "Page",
+        "",
+        ""
+      ],
+      [
+        "list",
+        "",
+        ""
+      ],
+      [
+        "search",
+        "",
+        ""
+      ],
+      [
+        "byGenre",
+        "",
+        ""
+      ],
+      [
+        "allSlugsOfGenre",
+        "",
+        ""
+      ],
+      [
+        "byType",
+        "",
+        ""
+      ],
+      [
+        "byLetter",
+        "",
+        ""
+      ],
+      [
+        "genres",
+        "",
+        ""
+      ],
+      [
+        "detail",
+        "",
+        ""
+      ],
+      [
+        "detailTersimpan",
+        "",
+        ""
+      ],
+      [
+        "detailTerbaru",
+        "",
+        ""
+      ],
+      [
+        "episode",
+        "",
+        ""
+      ],
+      [
+        "schedule",
+        "",
+        ""
+      ],
+      [
+        "randomAnime",
+        "",
+        ""
+      ],
+      [
+        "clearCache",
+        "",
+        ""
+      ],
+      [
+        "urlEncode",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/data/WatchHistoryStore.kt",
+    "bytes": 6987,
+    "sha256": "88356c2f4b18488ccb6145fd01cfc003ba18ca794384ec946be624791d78662d",
+    "symbols": [
+      [
+        "kunci",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "posisi",
+        "",
+        ""
+      ],
+      [
+        "perEpisode",
+        "",
+        ""
+      ],
+      [
+        "perAnime",
+        "",
+        ""
+      ],
+      [
+        "hapus",
+        "",
+        ""
+      ],
+      [
+        "bersihkan",
+        "",
+        ""
+      ],
+      [
+        "parseEntri",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "muatUlang",
+        "",
+        ""
+      ],
+      [
+        "posisi",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/player/KyoraVideoPlayer.kt",
+    "bytes": 106528,
+    "sha256": "60226c9a64985ac11b959c7c966bc97c2e84ca8b11d0df868fad530e81f34028",
+    "symbols": [
+      [
+        "Context",
+        "",
+        ""
+      ],
+      [
+        "KyoraVideoPlayer",
+        "",
+        ""
+      ],
+      [
+        "onReceive",
+        "",
+        ""
+      ],
+      [
+        "onPlayerError",
+        "",
+        ""
+      ],
+      [
+        "onVideoSizeChanged",
+        "",
+        ""
+      ],
+      [
+        "TopControls",
+        "",
+        ""
+      ],
+      [
+        "TransportRow",
+        "",
+        ""
+      ],
+      [
+        "PlayButton",
+        "",
+        ""
+      ],
+      [
+        "SideButton",
+        "",
+        ""
+      ],
+      [
+        "CircleIconButton",
+        "",
+        ""
+      ],
+      [
+        "TombolLewati",
+        "",
+        ""
+      ],
+      [
+        "TimeBar",
+        "",
+        ""
+      ],
+      [
+        "GelembungWaktu",
+        "",
+        ""
+      ],
+      [
+        "SeekBar",
+        "",
+        ""
+      ],
+      [
+        "PillButton",
+        "",
+        ""
+      ],
+      [
+        "HudPill",
+        "",
+        ""
+      ],
+      [
+        "PenandaTahan",
+        "",
+        ""
+      ],
+      [
+        "ResolusiSheet",
+        "",
+        ""
+      ],
+      [
+        "EpisodeSheet",
+        "",
+        ""
+      ],
+      [
+        "formatTime",
+        "",
+        ""
+      ],
+      [
+        "formatSpeed",
+        "",
+        ""
+      ],
+      [
+        "formatSpeedLabel",
+        "",
+        ""
+      ],
+      [
+        "buatDiagnosa",
+        "",
+        ""
+      ],
+      [
+        "describePlayerError",
+        "",
+        ""
+      ],
+      [
+        "pipAction",
+        "",
+        ""
+      ],
+      [
+        "qualityRank",
+        "",
+        ""
+      ],
+      [
+        "applyBrightness",
+        "",
+        ""
+      ],
+      [
+        "volumeIcon",
+        "",
+        ""
+      ],
+      [
+        "angkaKualitas",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/player/MiniPlayer.kt",
+    "bytes": 6399,
+    "sha256": "484b7fd3297938058541462101d9fb38450d25ee301834b813d68f50af11fa0c",
+    "symbols": [
+      [
+        "MiniPlayer",
+        "",
+        ""
+      ],
+      [
+        "MiniButton",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/player/PlayerHub.kt",
+    "bytes": 9610,
+    "sha256": "8e1d7ac0b78e5a916f9541dd133334a871809b9fd2871d902334977591988a48",
+    "symbols": [
+      [
+        "headerAktif",
+        "",
+        ""
+      ],
+      [
+        "paksaHeaderCadangan",
+        "",
+        ""
+      ],
+      [
+        "requestProperties",
+        "",
+        ""
+      ],
+      [
+        "set",
+        "",
+        ""
+      ],
+      [
+        "player",
+        "",
+        ""
+      ],
+      [
+        "applyStreamHeaders",
+        "",
+        ""
+      ],
+      [
+        "invalidateLoadedMedia",
+        "",
+        ""
+      ],
+      [
+        "playerOrNull",
+        "",
+        ""
+      ],
+      [
+        "pause",
+        "",
+        ""
+      ],
+      [
+        "close",
+        "",
+        ""
+      ],
+      [
+        "release",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/ChatAktif.kt",
+    "bytes": 750,
+    "sha256": "3a435fe5569f29238406cc543fce6692eaa689ede036514bfe18d46b64f216dc",
+    "symbols": [
+      [
+        "kabari",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/ChatReplyReceiver.kt",
+    "bytes": 2036,
+    "sha256": "19aa417adf895eee7f80806a799b030e2d4633620743152f661f53bd0d22ca9b",
+    "symbols": [
+      [
+        "onReceive",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/FotoNotif.kt",
+    "bytes": 4137,
+    "sha256": "d28dee194ff41f1fc6e6331c969f6490bc95fc356f08f8e93cffbcc2c350c77f",
+    "symbols": [
+      [
+        "gambar",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/KyoraMessagingService.kt",
+    "bytes": 3861,
+    "sha256": "98787f82827e1766868d70998b1bd7fadecdbe579d846b0c95c248535ba4f3bf",
+    "symbols": [
+      [
+        "onMessageReceived",
+        "",
+        ""
+      ],
+      [
+        "onNewToken",
+        "",
+        ""
+      ],
+      [
+        "isDewasa",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/PushNotifier.kt",
+    "bytes": 13894,
+    "sha256": "06b41c964aad0fd9066339b123f9284a62e2bf5c50ef64df5b5583723c1e129e",
+    "symbols": [
+      [
+        "pastikanChannel",
+        "",
+        ""
+      ],
+      [
+        "tampilkan",
+        "",
+        ""
+      ],
+      [
+        "unduhBitmap",
+        "",
+        ""
+      ],
+      [
+        "posting",
+        "",
+        ""
+      ],
+      [
+        "perbaruiRingkasan",
+        "",
+        ""
+      ],
+      [
+        "bersihkanRingkasan",
+        "",
+        ""
+      ],
+      [
+        "ikonUntuk",
+        "",
+        ""
+      ],
+      [
+        "aksiBalas",
+        "",
+        ""
+      ],
+      [
+        "notifId",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/PushRouter.kt",
+    "bytes": 3281,
+    "sha256": "ffc16c64f981418ef2667fc40e2fdfce5706aa6580b9e86fdfc1ff3d997420c6",
+    "symbols": [
+      [
+        "extraKey",
+        "",
+        ""
+      ],
+      [
+        "isiDari",
+        "",
+        ""
+      ],
+      [
+        "baca",
+        "",
+        ""
+      ],
+      [
+        "kosongkan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/push/PushTokens.kt",
+    "bytes": 848,
+    "sha256": "d2fad3c38012e0ce06e4de155bc4e29ec1ea3c5b0c1f08c9a30f314a82119f9b",
+    "symbols": [
+      [
+        "ambil",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/Pager.kt",
+    "bytes": 3956,
+    "sha256": "84f9df156b1aad1c96e852bfa19086dfd5e0f0b98d9961039b233cdc0b137d7b",
+    "symbols": [
+      [
+        "refresh",
+        "",
+        ""
+      ],
+      [
+        "loadMore",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/AnimeCard.kt",
+    "bytes": 22533,
+    "sha256": "7d8e22bb1d25cb7936828aca517fd9bae5b93068a609f279d39b09e8dbbd109a",
+    "symbols": [
+      [
+        "AnimeCard",
+        "",
+        ""
+      ],
+      [
+        "formatScore",
+        "",
+        ""
+      ],
+      [
+        "AnimeListRow",
+        "",
+        ""
+      ],
+      [
+        "CardInfoTag",
+        "",
+        ""
+      ],
+      [
+        "metaBaris",
+        "",
+        ""
+      ],
+      [
+        "statusRingkas",
+        "",
+        ""
+      ],
+      [
+        "EpisodeBadgeText",
+        "",
+        ""
+      ],
+      [
+        "EpisodeBadge",
+        "",
+        ""
+      ],
+      [
+        "EditorialAnimeCard",
+        "",
+        ""
+      ],
+      [
+        "AnimeGridStatic",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/BadgeIcons.kt",
+    "bytes": 2571,
+    "sha256": "68355102a20e087ae7f1832ac5161dae20103fa9fec0ca7c2d93ed56db93d17e",
+    "symbols": [
+      [
+        "ikon",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/BingkaiAvatar.kt",
+    "bytes": 31106,
+    "sha256": "1b76226d72bf458e159394fe807d3c188ec83fc7433a25b20c80949789315e35",
+    "symbols": [
+      [
+        "bingkaiAvatarAktif",
+        "",
+        ""
+      ],
+      [
+        "ayun",
+        "",
+        ""
+      ],
+      [
+        "fase",
+        "",
+        ""
+      ],
+      [
+        "titik",
+        "",
+        ""
+      ],
+      [
+        "xy",
+        "",
+        ""
+      ],
+      [
+        "poligon",
+        "",
+        ""
+      ],
+      [
+        "jalurKelopak",
+        "",
+        ""
+      ],
+      [
+        "kelopak",
+        "",
+        ""
+      ],
+      [
+        "kerlip",
+        "",
+        ""
+      ],
+      [
+        "hati",
+        "",
+        ""
+      ],
+      [
+        "gambar",
+        "",
+        ""
+      ],
+      [
+        "aura",
+        "",
+        ""
+      ],
+      [
+        "sayap",
+        "",
+        ""
+      ],
+      [
+        "sudut",
+        "",
+        ""
+      ],
+      [
+        "sayapMegah",
+        "",
+        ""
+      ],
+      [
+        "sudut",
+        "",
+        ""
+      ],
+      [
+        "efekMewah",
+        "",
+        ""
+      ],
+      [
+        "cincinBelakang",
+        "",
+        ""
+      ],
+      [
+        "cincinUtama",
+        "",
+        ""
+      ],
+      [
+        "cincinDepan",
+        "",
+        ""
+      ],
+      [
+        "atas",
+        "",
+        ""
+      ],
+      [
+        "cincinMalaikat",
+        "",
+        ""
+      ],
+      [
+        "partikel",
+        "",
+        ""
+      ],
+      [
+        "BingkaiAvatar",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/BroadcastDialog.kt",
+    "bytes": 8495,
+    "sha256": "903988517e099126446bbb03f90221eeb5705c02f968da3caef3f9c5b685ab2e",
+    "symbols": [
+      [
+        "BroadcastDialog",
+        "",
+        ""
+      ],
+      [
+        "BroadcastMark",
+        "",
+        ""
+      ],
+      [
+        "popupMarkIcon",
+        "",
+        ""
+      ],
+      [
+        "popupLinkIcon",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ChatCommon.kt",
+    "bytes": 34758,
+    "sha256": "1e6e8d5a16dd42e05f45cdd846244ba0c20b69b687e25faa8ae27643faa2786f",
+    "symbols": [
+      [
+        "UnggahOtomatis",
+        "",
+        ""
+      ],
+      [
+        "ubah",
+        "",
+        ""
+      ],
+      [
+        "ulangiUnggah",
+        "",
+        ""
+      ],
+      [
+        "LampiranPreview",
+        "",
+        ""
+      ],
+      [
+        "ChatBubble",
+        "",
+        ""
+      ],
+      [
+        "FotoPesan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ChatUi.kt",
+    "bytes": 14115,
+    "sha256": "8b1b02e9af0fa2103280afecc4fafa96f7fd2361a0494157fdf7eef666b07f8a",
+    "symbols": [
+      [
+        "gradienChat",
+        "",
+        ""
+      ],
+      [
+        "ChatIconButton",
+        "",
+        ""
+      ],
+      [
+        "ChatTopBar",
+        "",
+        ""
+      ],
+      [
+        "ChatKosong",
+        "",
+        ""
+      ],
+      [
+        "ChatBalasBar",
+        "",
+        ""
+      ],
+      [
+        "ChatKolomTulis",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "TitikStatus",
+        "",
+        ""
+      ],
+      [
+        "androidx",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/CollapsingHeader.kt",
+    "bytes": 2729,
+    "sha256": "8e601f731fd1860b02788a93b8d9cb59a195d1f0ce94e3b8329562b645edb5ae",
+    "symbols": [
+      [
+        "tampilkan",
+        "",
+        ""
+      ],
+      [
+        "onPreScroll",
+        "",
+        ""
+      ],
+      [
+        "rememberHeaderLipat",
+        "",
+        ""
+      ],
+      [
+        "KerangkaHeaderLipat",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/Common.kt",
+    "bytes": 36920,
+    "sha256": "3063dc0219c7dd2b61c4ba6284e535b626d943fb642423d9d3d931a79ef3ea21",
+    "symbols": [
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "GlassPanel",
+        "",
+        ""
+      ],
+      [
+        "SectionHeader",
+        "",
+        ""
+      ],
+      [
+        "InfoChip",
+        "",
+        ""
+      ],
+      [
+        "InfoRow",
+        "",
+        ""
+      ],
+      [
+        "ActionRow",
+        "",
+        ""
+      ],
+      [
+        "ShimmerBox",
+        "",
+        ""
+      ],
+      [
+        "SkeletonGrid",
+        "",
+        ""
+      ],
+      [
+        "StateMessage",
+        "",
+        ""
+      ],
+      [
+        "ErrorState",
+        "",
+        ""
+      ],
+      [
+        "LoadingDots",
+        "",
+        ""
+      ],
+      [
+        "kyoraBackdropBrush",
+        "",
+        ""
+      ],
+      [
+        "c",
+        "",
+        ""
+      ],
+      [
+        "Color",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "kyoraChatBackdropBrush",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "NotifDot",
+        "",
+        ""
+      ],
+      [
+        "Hairline",
+        "",
+        ""
+      ],
+      [
+        "PillTab",
+        "",
+        ""
+      ],
+      [
+        "EditorialTab",
+        "",
+        ""
+      ],
+      [
+        "KyoraSkeleton",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/DevTag.kt",
+    "bytes": 26168,
+    "sha256": "695631e9427f2185caf6f8b070994a7eaa1104ec2a5e19911ca8abf70db98e55",
+    "symbols": [
+      [
+        "gayaTagDev",
+        "",
+        ""
+      ],
+      [
+        "warnaTeksTag",
+        "",
+        ""
+      ],
+      [
+        "warnaPasangan",
+        "",
+        ""
+      ],
+      [
+        "isianTag",
+        "",
+        ""
+      ],
+      [
+        "tepiTag",
+        "",
+        ""
+      ],
+      [
+        "createOutline",
+        "",
+        ""
+      ],
+      [
+        "waktuLencana",
+        "",
+        ""
+      ],
+      [
+        "jalurBulu",
+        "",
+        ""
+      ],
+      [
+        "DrawScope",
+        "",
+        ""
+      ],
+      [
+        "TagDevBanner",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/DevUtama.kt",
+    "bytes": 6406,
+    "sha256": "ad20a567ae078d268832c32a239ea7500eb1282377d39aac69092dfcb9a246c2",
+    "symbols": [
+      [
+        "BingkaiDevUtama",
+        "",
+        ""
+      ],
+      [
+        "LencanaDevUtama",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/DownloadEpisodeSheet.kt",
+    "bytes": 6814,
+    "sha256": "d5cbcf15c65c136af01c2411f4367a1a722341d5bd51896ee02a2026a565f80d",
+    "symbols": [
+      [
+        "DownloadEpisodeSheet",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/DownloadPickerSheet.kt",
+    "bytes": 14513,
+    "sha256": "d5bb5ed6c941dd0ee1a7dbb469f3db83abb7443f60fe31dfd0e2e8c020c55b53",
+    "symbols": [
+      [
+        "DownloadPickerSheet",
+        "",
+        ""
+      ],
+      [
+        "perkiraanUkuran",
+        "",
+        ""
+      ],
+      [
+        "ukuranRingkas",
+        "",
+        ""
+      ],
+      [
+        "warnaStatus",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/FilterKataPanel.kt",
+    "bytes": 15854,
+    "sha256": "eb42d5c961ff7233011733adfd4ce1af2d1a97e287e3306e5ce6ffd7bf3016ee",
+    "symbols": [
+      [
+        "FilterKataPanel",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/GenreChips.kt",
+    "bytes": 10972,
+    "sha256": "e70b81998f1772d31ec1be2129de5cead68da2c6448afa13f9a51bb5ff45abde",
+    "symbols": [
+      [
+        "GenreChips",
+        "",
+        ""
+      ],
+      [
+        "GenreChip",
+        "",
+        ""
+      ],
+      [
+        "AllGenresChip",
+        "",
+        ""
+      ],
+      [
+        "GenreBottomSheet",
+        "",
+        ""
+      ],
+      [
+        "GenreVerticalList",
+        "",
+        ""
+      ],
+      [
+        "GenreWrap",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/IconProfilManager.kt",
+    "bytes": 9441,
+    "sha256": "dda6cfe7e04272055e1541f52c792eb855868c03004923021853b637b574624e",
+    "symbols": [
+      [
+        "IconProfilManager",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/KyoraLogo.kt",
+    "bytes": 6947,
+    "sha256": "0ad5433a8a38c1169f4f116fe7f25a24d5091ebe0438025cfb6818b29e980662",
+    "symbols": [
+      [
+        "KyoraMascotCard",
+        "",
+        ""
+      ],
+      [
+        "KyoraFaceAvatar",
+        "",
+        ""
+      ],
+      [
+        "KyoraFaceLoadingRing",
+        "",
+        ""
+      ],
+      [
+        "KyoraFaceLoading",
+        "",
+        ""
+      ],
+      [
+        "KyoraLogo",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/KyoraNavBar.kt",
+    "bytes": 6305,
+    "sha256": "15c4ab4e97ffacfe9a14a8daa9a20e9a84c74f0d28287f3f4ca86dd58844d913",
+    "symbols": [
+      [
+        "KyoraNavBar",
+        "",
+        ""
+      ],
+      [
+        "NavBarItem",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/KyoraPageTitle.kt",
+    "bytes": 4521,
+    "sha256": "d605da9bf0dda59e0ade634b19150a34829fba17138fc1d639472633ecc3f359",
+    "symbols": [
+      [
+        "KyoraPageTitle",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/KyoraPopup.kt",
+    "bytes": 6478,
+    "sha256": "6c13829600ee08fd875fc71b806e77ff5a2af723689afeda7822cb051c39783f",
+    "symbols": [
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "KyoraDragHandle",
+        "",
+        ""
+      ],
+      [
+        "KyoraAlertDialog",
+        "",
+        ""
+      ],
+      [
+        "TombolPopup",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ListSkeletons.kt",
+    "bytes": 5159,
+    "sha256": "8c6b5214a75736689dc380db868e48445e11e6686e45448a87698304af5c66d6",
+    "symbols": [
+      [
+        "AnimeListSkeleton",
+        "",
+        ""
+      ],
+      [
+        "AnimeListRowSkeleton",
+        "",
+        ""
+      ],
+      [
+        "AnimeGridSkeleton",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ModifierExt.kt",
+    "bytes": 2028,
+    "sha256": "468c8aed9c8742e1575b3ddb939dbb1f228ed95b53c546068728f2701d04cf8f",
+    "symbols": [
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/NotificationSheet.kt",
+    "bytes": 13488,
+    "sha256": "c0617a09ae52c4cc283aeaaf312f0d4ef93f4c205284f3f8962e6ca895c349f6",
+    "symbols": [
+      [
+        "NotificationSheet",
+        "",
+        ""
+      ],
+      [
+        "SectionLabel",
+        "",
+        ""
+      ],
+      [
+        "ChatManagerEntry",
+        "",
+        ""
+      ],
+      [
+        "ChatRow",
+        "",
+        ""
+      ],
+      [
+        "ReplyRow",
+        "",
+        ""
+      ],
+      [
+        "waktuRingkas",
+        "",
+        ""
+      ],
+      [
+        "ChatPartner",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/OfflineBanner.kt",
+    "bytes": 6332,
+    "sha256": "50b857e3abd24f4f2488d15ef03b99fb097825a7cb11e1e8291fc6ef81780e8f",
+    "symbols": [
+      [
+        "OfflineBanner",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/OfflinePopup.kt",
+    "bytes": 7378,
+    "sha256": "c125374a8dad33785f8e7d892f1e053854a56ca95253a58134f6603129b1cf6c",
+    "symbols": [
+      [
+        "OfflinePopup",
+        "",
+        ""
+      ],
+      [
+        "TombolOffline",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/PaketLencana.kt",
+    "bytes": 2725,
+    "sha256": "e58fa5a8a34feb94e45e508eb749d5fd3361c89c1a57f9a9213c42575af68fe2",
+    "symbols": [
+      [
+        "kodeKhususDev",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ProfileBackdrop.kt",
+    "bytes": 9116,
+    "sha256": "53dfa5f17f4ba688e595116f5697a54707e8b91a34baca7edbedefb1b354a5c8",
+    "symbols": [
+      [
+        "SkeletonLatar",
+        "",
+        ""
+      ],
+      [
+        "ProfileBackdrop",
+        "",
+        ""
+      ],
+      [
+        "LatarVideo",
+        "",
+        ""
+      ],
+      [
+        "onVideoSizeChanged",
+        "",
+        ""
+      ],
+      [
+        "onPlaybackStateChanged",
+        "",
+        ""
+      ],
+      [
+        "terapkanCropVideo",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/ScreenScaffold.kt",
+    "bytes": 14508,
+    "sha256": "986624e94b23501c602e327f681bab72159ea909ebe6ea0d3c5a866a61115c51",
+    "symbols": [
+      [
+        "KyoraCompactHeader",
+        "",
+        ""
+      ],
+      [
+        "KyoraCompactTitle",
+        "",
+        ""
+      ],
+      [
+        "KyoraTopBar",
+        "",
+        ""
+      ],
+      [
+        "PagedAnimeList",
+        "",
+        ""
+      ],
+      [
+        "PagedAnimeGrid",
+        "",
+        ""
+      ],
+      [
+        "GridSectionTitle",
+        "",
+        ""
+      ],
+      [
+        "IconAction",
+        "",
+        ""
+      ],
+      [
+        "PagedAnimeList",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/Sheets.kt",
+    "bytes": 14232,
+    "sha256": "33fbfe625e130a0e7bc13a23948a488599094b43596bd8552203fad31c1f1808",
+    "symbols": [
+      [
+        "KyoraSheet",
+        "",
+        ""
+      ],
+      [
+        "SheetHeader",
+        "",
+        ""
+      ],
+      [
+        "AnimeInfoSheet",
+        "",
+        ""
+      ],
+      [
+        "AppInfoSheet",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/UserBits.kt",
+    "bytes": 20927,
+    "sha256": "92866becf76314a26cd0a684511df6fcdc3eb40129dbe30f691c37688f4400de",
+    "symbols": [
+      [
+        "UserAvatar",
+        "",
+        ""
+      ],
+      [
+        "UserAvatar",
+        "",
+        ""
+      ],
+      [
+        "UserAvatar",
+        "",
+        ""
+      ],
+      [
+        "AdminBadge",
+        "",
+        ""
+      ],
+      [
+        "DevBadge",
+        "",
+        ""
+      ],
+      [
+        "Lambang",
+        "",
+        ""
+      ],
+      [
+        "titik",
+        "",
+        ""
+      ],
+      [
+        "LencanaPeran",
+        "",
+        ""
+      ],
+      [
+        "DevBadgeFrame",
+        "",
+        ""
+      ],
+      [
+        "DevRoleChip",
+        "",
+        ""
+      ],
+      [
+        "KyoraIdChip",
+        "",
+        ""
+      ],
+      [
+        "UserNameWithRole",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/UserPickerSheet.kt",
+    "bytes": 11026,
+    "sha256": "2126b73a6bc93d7b510d9d12331038e0be0a13c720c3d9e4ebb400e8c2d3a005",
+    "symbols": [
+      [
+        "UserPickerSheet",
+        "",
+        ""
+      ],
+      [
+        "TagBadge",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/components/UserProfileScreen.kt",
+    "bytes": 17333,
+    "sha256": "8d9fcb7ebc4a87f890f2a4393dca948f6bac6ea38a7007f7949eab7db818c188",
+    "symbols": [
+      [
+        "UserProfileScreen",
+        "",
+        ""
+      ],
+      [
+        "ProfilIsi",
+        "",
+        ""
+      ],
+      [
+        "AngkaRingkas",
+        "",
+        ""
+      ],
+      [
+        "lamaBergabung",
+        "",
+        ""
+      ],
+      [
+        "RoleChips",
+        "",
+        ""
+      ],
+      [
+        "Chip",
+        "",
+        ""
+      ],
+      [
+        "ProfileFact",
+        "",
+        ""
+      ],
+      [
+        "tanggalRingkas",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/icons/KyoraIcons.kt",
+    "bytes": 41866,
+    "sha256": "4b787894feca6adb44577958b09c3be57f45e174675e630e32a22cd8fd43faea",
+    "symbols": [
+      [
+        "materialIcon",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/AuthScreens.kt",
+    "bytes": 50524,
+    "sha256": "0faa6ec2190650a71a29487e0b362489e67cc9d980833e1a1080ab685ed86d62",
+    "symbols": [
+      [
+        "IntroAura",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "rememberMengambang",
+        "",
+        ""
+      ],
+      [
+        "SplashScreen",
+        "",
+        ""
+      ],
+      [
+        "OnboardingScreen",
+        "",
+        ""
+      ],
+      [
+        "TermsCard",
+        "",
+        ""
+      ],
+      [
+        "LoginScreen",
+        "",
+        ""
+      ],
+      [
+        "GoogleButton",
+        "",
+        ""
+      ],
+      [
+        "PrimaryButton",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/AvatarCropScreen.kt",
+    "bytes": 12016,
+    "sha256": "a2d507ad56a0356274b36aa9f11792e53d71d9757d8e7cc3f73a7710dfef69a9",
+    "symbols": [
+      [
+        "AvatarCropScreen",
+        "",
+        ""
+      ],
+      [
+        "radiusLingkaran",
+        "",
+        ""
+      ],
+      [
+        "potongDanSelesai",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/BackgroundAdjustScreen.kt",
+    "bytes": 6458,
+    "sha256": "05590386c939d6b10760e94294aa267544ed14af7dfc77a3b33f429f7e24df32",
+    "symbols": [
+      [
+        "BackgroundAdjustScreen",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/BackgroundCropScreen.kt",
+    "bytes": 13063,
+    "sha256": "f2ac036e16a168215549f137c884348cca419cb6d804a56aa95a8991ad435c6c",
+    "symbols": [
+      [
+        "BackgroundCropScreen",
+        "",
+        ""
+      ],
+      [
+        "frameSize",
+        "",
+        ""
+      ],
+      [
+        "potong",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/BanScreen.kt",
+    "bytes": 12422,
+    "sha256": "0de20a236892c91cac39169827713706835cf05e7d31cb2e087a2c6e9c8217d2",
+    "symbols": [
+      [
+        "BanScreen",
+        "",
+        ""
+      ],
+      [
+        "sisaWaktuBan",
+        "",
+        ""
+      ],
+      [
+        "PerluMasukUlangScreen",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/BrowseScreen.kt",
+    "bytes": 16063,
+    "sha256": "cfd2ce24b75fe08f03abe1088d6aadf1a85effc01389786197d5334609918b24",
+    "symbols": [
+      [
+        "BrowseScreen",
+        "",
+        ""
+      ],
+      [
+        "BrowseCategoryList",
+        "",
+        ""
+      ],
+      [
+        "BrowseHeader",
+        "",
+        ""
+      ],
+      [
+        "CategoryBar",
+        "",
+        ""
+      ],
+      [
+        "FeaturedBrowseCard",
+        "",
+        ""
+      ],
+      [
+        "BrowseTag",
+        "",
+        ""
+      ],
+      [
+        "MiniGlassChip",
+        "",
+        ""
+      ],
+      [
+        "FeaturedBrowseSkeleton",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/BrowseScreens.kt",
+    "bytes": 7026,
+    "sha256": "9d99c50083970d79c74554d1e380a2eb2e24854b9885d9ec0a13ae7b56fdcf7c",
+    "symbols": [
+      [
+        "BrowseScaffold",
+        "",
+        ""
+      ],
+      [
+        "GenreBrowseScreen",
+        "",
+        ""
+      ],
+      [
+        "TypeBrowseScreen",
+        "",
+        ""
+      ],
+      [
+        "AzBrowseScreen",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ChatManagerScreen.kt",
+    "bytes": 28005,
+    "sha256": "9b813657f246f58df0e1fff0cdf3e3e0b18d9e26b29a7572a123a7eb61e03fc9",
+    "symbols": [
+      [
+        "ChatManagerScreen",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "cariSekarang",
+        "",
+        ""
+      ],
+      [
+        "SectionLabel",
+        "",
+        ""
+      ],
+      [
+        "BarisSystem",
+        "",
+        ""
+      ],
+      [
+        "BarisOrang",
+        "",
+        ""
+      ],
+      [
+        "LencanaBelumDibaca",
+        "",
+        ""
+      ],
+      [
+        "BarisRoom",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ChatScreen.kt",
+    "bytes": 32902,
+    "sha256": "0198380f426f61092fe7d1333843c03dd793f3c7ef08d5dd527f83c654fbf401",
+    "symbols": [
+      [
+        "ChatScreen",
+        "",
+        ""
+      ],
+      [
+        "bukaKutipan",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "kirim",
+        "",
+        ""
+      ],
+      [
+        "cuplikan",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/CommentsSection.kt",
+    "bytes": 46443,
+    "sha256": "7b9dc742ee4fddc3268c3e644382278cea463967d2aee07a7c746cd2707f5240",
+    "symbols": [
+      [
+        "CommentsSection",
+        "",
+        ""
+      ],
+      [
+        "refresh",
+        "",
+        ""
+      ],
+      [
+        "bukaDanSorot",
+        "",
+        ""
+      ],
+      [
+        "CommentThread",
+        "",
+        ""
+      ],
+      [
+        "ReplyTree",
+        "",
+        ""
+      ],
+      [
+        "CommentItem",
+        "",
+        ""
+      ],
+      [
+        "ActionLabel",
+        "",
+        ""
+      ],
+      [
+        "ReplyToggle",
+        "",
+        ""
+      ],
+      [
+        "Composer",
+        "",
+        ""
+      ],
+      [
+        "LoginPrompt",
+        "",
+        ""
+      ],
+      [
+        "CommentNote",
+        "",
+        ""
+      ],
+      [
+        "hitungBalasan",
+        "",
+        ""
+      ],
+      [
+        "countAll",
+        "",
+        ""
+      ],
+      [
+        "cariKomentar",
+        "",
+        ""
+      ],
+      [
+        "jalurKe",
+        "",
+        ""
+      ],
+      [
+        "timeAgo",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/DetailScreen.kt",
+    "bytes": 59947,
+    "sha256": "cff8ebb8e3431af73ef416c5b4040c517c48d5fff6d44cab93c4ef7a15521edc",
+    "symbols": [
+      [
+        "DetailScreen",
+        "",
+        ""
+      ],
+      [
+        "mulaiUnduh",
+        "",
+        ""
+      ],
+      [
+        "load",
+        "",
+        ""
+      ],
+      [
+        "UnduhButton",
+        "",
+        ""
+      ],
+      [
+        "Body",
+        "",
+        ""
+      ],
+      [
+        "SheetHandle",
+        "",
+        ""
+      ],
+      [
+        "DetailHero",
+        "",
+        ""
+      ],
+      [
+        "InfoPill",
+        "",
+        ""
+      ],
+      [
+        "DetailTopBar",
+        "",
+        ""
+      ],
+      [
+        "GlassButton",
+        "",
+        ""
+      ],
+      [
+        "CollapsibleRail",
+        "",
+        ""
+      ],
+      [
+        "RelatedRail",
+        "",
+        ""
+      ],
+      [
+        "RelatedCard",
+        "",
+        ""
+      ],
+      [
+        "GenreSection",
+        "",
+        ""
+      ],
+      [
+        "PlayButton",
+        "",
+        ""
+      ],
+      [
+        "InfoPanel",
+        "",
+        ""
+      ],
+      [
+        "EpisodeSection",
+        "",
+        ""
+      ],
+      [
+        "OrderChip",
+        "",
+        ""
+      ],
+      [
+        "EpisodeSearchField",
+        "",
+        ""
+      ],
+      [
+        "EpisodeRow",
+        "",
+        ""
+      ],
+      [
+        "menitDetik",
+        "",
+        ""
+      ],
+      [
+        "SeeAllButton",
+        "",
+        ""
+      ],
+      [
+        "RelatedRow",
+        "",
+        ""
+      ],
+      [
+        "DetailSkeleton",
+        "",
+        ""
+      ],
+      [
+        "Sk",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/DownloadsScreen.kt",
+    "bytes": 26639,
+    "sha256": "65988ed0e9de10ee4f21ae435c7082a989aadb34024c53fb3bd6f594e653a134",
+    "symbols": [
+      [
+        "DownloadsScreen",
+        "",
+        ""
+      ],
+      [
+        "RingkasanUnduhan",
+        "",
+        ""
+      ],
+      [
+        "KartuUnduhan",
+        "",
+        ""
+      ],
+      [
+        "BarisEpisode",
+        "",
+        ""
+      ],
+      [
+        "BarisSatuEpisode",
+        "",
+        ""
+      ],
+      [
+        "CincinProgres",
+        "",
+        ""
+      ],
+      [
+        "GarisProgres",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/FeedbackScreen.kt",
+    "bytes": 22112,
+    "sha256": "449e9675fc39c0c9fdda3868b6323273bf577a443b62a6ee227525659c3d21dd",
+    "symbols": [
+      [
+        "FeedbackScreen",
+        "",
+        ""
+      ],
+      [
+        "kirim",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/GlobalChatScreen.kt",
+    "bytes": 42897,
+    "sha256": "e9eef3da580e9261df0238ab45c479143c705c0695b551edfb27af56c6965831",
+    "symbols": [
+      [
+        "GlobalChatScreen",
+        "",
+        ""
+      ],
+      [
+        "batasi",
+        "",
+        ""
+      ],
+      [
+        "muatPesan",
+        "",
+        ""
+      ],
+      [
+        "bukaKutipan",
+        "",
+        ""
+      ],
+      [
+        "kirim",
+        "",
+        ""
+      ],
+      [
+        "cuplikanGlobal",
+        "",
+        ""
+      ],
+      [
+        "PengumumanItem",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/HomeScreen.kt",
+    "bytes": 37220,
+    "sha256": "0bcff856cdc873ddceeb7787a1cd3b4fcb5f59b28af44c5c834c136365ecac9c",
+    "symbols": [
+      [
+        "HomeScreen",
+        "",
+        ""
+      ],
+      [
+        "loadSection",
+        "",
+        ""
+      ],
+      [
+        "Reveal",
+        "",
+        ""
+      ],
+      [
+        "androidx",
+        "",
+        ""
+      ],
+      [
+        "KyoraSearchBar",
+        "",
+        ""
+      ],
+      [
+        "HomeHeader",
+        "",
+        ""
+      ],
+      [
+        "HeaderMiniStat",
+        "",
+        ""
+      ],
+      [
+        "ChatTicker",
+        "",
+        ""
+      ],
+      [
+        "HeaderNotif",
+        "",
+        ""
+      ],
+      [
+        "GenreTileRow",
+        "",
+        ""
+      ],
+      [
+        "GenrePill",
+        "",
+        ""
+      ],
+      [
+        "HeaderIcon",
+        "",
+        ""
+      ],
+      [
+        "PopularHeroCarousel",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/LibraryScreens.kt",
+    "bytes": 16053,
+    "sha256": "073be052951cb9f29921f9921e433e62632b157fbd87af659fd939836529a853",
+    "symbols": [
+      [
+        "LibraryScreen",
+        "",
+        ""
+      ],
+      [
+        "KoleksiTab",
+        "",
+        ""
+      ],
+      [
+        "HistoryRow",
+        "",
+        ""
+      ],
+      [
+        "ActionPill",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ListScreen.kt",
+    "bytes": 2733,
+    "sha256": "6b06c30786613084b8da6e2d569d992524a45ee551ac4b9982db202503c0e6de",
+    "symbols": [
+      [
+        "actionTitle",
+        "",
+        ""
+      ],
+      [
+        "ListScreen",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/MaintenanceScreen.kt",
+    "bytes": 9552,
+    "sha256": "b82e12af16e00ad823fde9887e4001c4c8c36d3af5a95cd279028e9cf31f4fb1",
+    "symbols": [
+      [
+        "MaintenanceScreen",
+        "",
+        ""
+      ],
+      [
+        "formatRemaining",
+        "",
+        ""
+      ],
+      [
+        "MaintenanceBanner",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/OwnerPanelScreen.kt",
+    "bytes": 98987,
+    "sha256": "73d88b0e1cf2bb5dad6243f7526dcfc392c9d68b78cbbb14e7ea59566658e8f4",
+    "symbols": [
+      [
+        "OwnerPanelScreen",
+        "",
+        ""
+      ],
+      [
+        "loadAdmins",
+        "",
+        ""
+      ],
+      [
+        "loadBans",
+        "",
+        ""
+      ],
+      [
+        "loadPermintaan",
+        "",
+        ""
+      ],
+      [
+        "save",
+        "",
+        ""
+      ],
+      [
+        "saveBroadcastFull",
+        "",
+        ""
+      ],
+      [
+        "IdentityCard",
+        "",
+        ""
+      ],
+      [
+        "TabBar",
+        "",
+        ""
+      ],
+      [
+        "PanelSection",
+        "",
+        ""
+      ],
+      [
+        "ListRow",
+        "",
+        ""
+      ],
+      [
+        "StatRow",
+        "",
+        ""
+      ],
+      [
+        "InfoLine",
+        "",
+        ""
+      ],
+      [
+        "QuickAction",
+        "",
+        ""
+      ],
+      [
+        "PanelField",
+        "",
+        ""
+      ],
+      [
+        "PanelSwitch",
+        "",
+        ""
+      ],
+      [
+        "PanelChips",
+        "",
+        ""
+      ],
+      [
+        "SaveButton",
+        "",
+        ""
+      ],
+      [
+        "PanelNote",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/PanelAdminScreen.kt",
+    "bytes": 34029,
+    "sha256": "71fe91693caf65e12cbfeee9de8cc3a361ebd65d03abd2bb01c444b3d58abcd0",
+    "symbols": [
+      [
+        "PanelAdminScreen",
+        "",
+        ""
+      ],
+      [
+        "info",
+        "",
+        ""
+      ],
+      [
+        "sukses",
+        "",
+        ""
+      ],
+      [
+        "galat",
+        "",
+        ""
+      ],
+      [
+        "resetForm",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "bolehDisentuh",
+        "",
+        ""
+      ],
+      [
+        "pilih",
+        "",
+        ""
+      ],
+      [
+        "infoAkun",
+        "",
+        ""
+      ],
+      [
+        "TabPilihan",
+        "",
+        ""
+      ],
+      [
+        "KyoraField",
+        "",
+        ""
+      ],
+      [
+        "TombolUtama",
+        "",
+        ""
+      ],
+      [
+        "BarisPengguna",
+        "",
+        ""
+      ],
+      [
+        "PillKecil",
+        "",
+        ""
+      ],
+      [
+        "PanelNote",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/PrivacyPolicyScreen.kt",
+    "bytes": 10767,
+    "sha256": "fdb07595de011a2a75fcdc36d6d768de65a6eea458b44de0f633d51f0d2d0914",
+    "symbols": [
+      [
+        "PrivacyPolicyScreen",
+        "",
+        ""
+      ],
+      [
+        "bukaDiPeramban",
+        "",
+        ""
+      ],
+      [
+        "onPageFinished",
+        "",
+        ""
+      ],
+      [
+        "onReceivedError",
+        "",
+        ""
+      ],
+      [
+        "onReceivedHttpError",
+        "",
+        ""
+      ],
+      [
+        "GagalMuat",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ProfileScreen.kt",
+    "bytes": 32120,
+    "sha256": "621bf658b8543eab549ebb31c49350445ede1fc29d1ad3cbdd4652ff072836c3",
+    "symbols": [
+      [
+        "ProfileScreen",
+        "",
+        ""
+      ],
+      [
+        "GlassPill",
+        "",
+        ""
+      ],
+      [
+        "IdentityCard",
+        "",
+        ""
+      ],
+      [
+        "MenuProfil",
+        "",
+        ""
+      ],
+      [
+        "BarisMenu",
+        "",
+        ""
+      ],
+      [
+        "KotakIkon",
+        "",
+        ""
+      ],
+      [
+        "SignedOutCard",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ProfileSettingsScreen.kt",
+    "bytes": 60535,
+    "sha256": "11f44d038d7ee2fd4a8690ee58e5c3c9983acfa35a076916801720896cde1320",
+    "symbols": [
+      [
+        "ProfileSettingsScreen",
+        "",
+        ""
+      ],
+      [
+        "jenisMediaBackground",
+        "",
+        ""
+      ],
+      [
+        "unggahHasilPotong",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "hapusFoto",
+        "",
+        ""
+      ],
+      [
+        "DaftarPaket",
+        "",
+        ""
+      ],
+      [
+        "BannerOption",
+        "",
+        ""
+      ],
+      [
+        "AksiSheet",
+        "",
+        ""
+      ],
+      [
+        "EditProfilTabs",
+        "",
+        ""
+      ],
+      [
+        "TombolFoto",
+        "",
+        ""
+      ],
+      [
+        "PilihanWarna",
+        "",
+        ""
+      ],
+      [
+        "PilihanBentuk",
+        "",
+        ""
+      ],
+      [
+        "PilihanIkon",
+        "",
+        ""
+      ],
+      [
+        "IkonPilihan",
+        "",
+        ""
+      ],
+      [
+        "menitTersisa",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/ScheduleScreen.kt",
+    "bytes": 13268,
+    "sha256": "a24d2c705ed7876f1053aa2606d8007f64e7e50ba3f42c71ddf2b1d27dddbb23",
+    "symbols": [
+      [
+        "ScheduleScreen",
+        "",
+        ""
+      ],
+      [
+        "load",
+        "",
+        ""
+      ],
+      [
+        "indeksHariIni",
+        "",
+        ""
+      ],
+      [
+        "rapikan",
+        "",
+        ""
+      ],
+      [
+        "DayStrip",
+        "",
+        ""
+      ],
+      [
+        "DayCapsule",
+        "",
+        ""
+      ],
+      [
+        "ScheduleHeader",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/SearchScreen.kt",
+    "bytes": 11228,
+    "sha256": "e0916dd7fde744416a73c63bdc48b062e5d8dfc4364f5ebc9825e0228d95354c",
+    "symbols": [
+      [
+        "SearchScreen",
+        "",
+        ""
+      ],
+      [
+        "SearchField",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/SettingsScreen.kt",
+    "bytes": 14244,
+    "sha256": "227c9ebab7bbbe0f0d4fac1541e49e0a7ccf7ea67bfaec58201df85349047973",
+    "symbols": [
+      [
+        "SettingsScreen",
+        "",
+        ""
+      ],
+      [
+        "KartuBagian",
+        "",
+        ""
+      ],
+      [
+        "BarisSakelar",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/SystemScreen.kt",
+    "bytes": 9701,
+    "sha256": "f0a29df00b86c1af8e991165d195f60fa1bdad42e5edee16d5fc5704ab728632",
+    "symbols": [
+      [
+        "SystemScreen",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "SystemCard",
+        "",
+        ""
+      ],
+      [
+        "tanggal",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/UpdateScreen.kt",
+    "bytes": 15655,
+    "sha256": "0007d89d3dbfa749869c364fe058c420e84b27041c3a7c488b6204858208145b",
+    "symbols": [
+      [
+        "UpdateScreen",
+        "",
+        ""
+      ],
+      [
+        "UpdateStatusCard",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/screens/WatchScreen.kt",
+    "bytes": 51579,
+    "sha256": "96362595214953d9951f9d35a2198e2d703323b6ea31a4fc2337915754fb94f0",
+    "symbols": [
+      [
+        "WatchScreen",
+        "",
+        ""
+      ],
+      [
+        "load",
+        "",
+        ""
+      ],
+      [
+        "switchEpisode",
+        "",
+        ""
+      ],
+      [
+        "DownloadEntryRow",
+        "",
+        ""
+      ],
+      [
+        "EpisodeRow",
+        "",
+        ""
+      ],
+      [
+        "NoStreamPanel",
+        "",
+        ""
+      ],
+      [
+        "nextEpisodeSlug",
+        "",
+        ""
+      ],
+      [
+        "prevEpisodeSlug",
+        "",
+        ""
+      ],
+      [
+        "WatchSkeleton",
+        "",
+        ""
+      ],
+      [
+        "WatchInfoCardSkeleton",
+        "",
+        ""
+      ],
+      [
+        "WatchEpisodeListSkeleton",
+        "",
+        ""
+      ],
+      [
+        "WatchCommentsHeaderSkeleton",
+        "",
+        ""
+      ],
+      [
+        "WatchInfoTag",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/BubbleTheme.kt",
+    "bytes": 15955,
+    "sha256": "03ea3afb95a2f9041a6343fa4f859bbb18682ca88062db1c1d4923c5ac66c8eb",
+    "symbols": [
+      [
+        "temaChat",
+        "",
+        ""
+      ],
+      [
+        "temaPerKategori",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/Color.kt",
+    "bytes": 10576,
+    "sha256": "18e20eea203bbdbcca6b915335fb500e79834a6add72e786c99a2ecb8ce5f9b0",
+    "symbols": [
+      [
+        "campur",
+        "",
+        ""
+      ],
+      [
+        "turunkanWarnaPermukaan",
+        "",
+        ""
+      ],
+      [
+        "gradienDari",
+        "",
+        ""
+      ],
+      [
+        "kilapBrush",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/Kaca.kt",
+    "bytes": 4643,
+    "sha256": "2783cb84979213f63ec1cebb372062faf1b1238d2b1f4a2f3c9614ce35331fea",
+    "symbols": [
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/StyleEffects.kt",
+    "bytes": 4702,
+    "sha256": "311ce457e4dc0169b8992e80e9ee5ca612cc212a2a646040193cceeba02f241c",
+    "symbols": [
+      [
+        "populasi",
+        "",
+        ""
+      ],
+      [
+        "EfekLatarHalaman",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/StyleStore.kt",
+    "bytes": 10492,
+    "sha256": "74f6aee78a2f24cad5b22704f2a89225ace13433e09199ebc3e9127b82fa0ab1",
+    "symbols": [
+      [
+        "aksenById",
+        "",
+        ""
+      ],
+      [
+        "prefs",
+        "",
+        ""
+      ],
+      [
+        "muat",
+        "",
+        ""
+      ],
+      [
+        "muatTerakhir",
+        "",
+        ""
+      ],
+      [
+        "simpan",
+        "",
+        ""
+      ],
+      [
+        "aksiGradien",
+        "",
+        ""
+      ],
+      [
+        "bannerGradien",
+        "",
+        ""
+      ],
+      [
+        "warnaAksen",
+        "",
+        ""
+      ],
+      [
+        "chatDari",
+        "",
+        ""
+      ],
+      [
+        "chatKe",
+        "",
+        ""
+      ],
+      [
+        "chatAksen",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/Theme.kt",
+    "bytes": 6642,
+    "sha256": "bd145b61006a3c190bb471afa673d18461432c38a8321f8df7ce79c74f9cb7b7",
+    "symbols": [
+      [
+        "TextStyle",
+        "",
+        ""
+      ],
+      [
+        "kyoraFieldStyle",
+        "",
+        ""
+      ],
+      [
+        "KyoraTheme",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/ui/theme/ThemeEffects.kt",
+    "bytes": 31902,
+    "sha256": "456ac52c7612d7e394bbd33297bfb385a52d5d8ce300340c7b39dd4bda4cd99f",
+    "symbols": [
+      [
+        "ThemeBackdrop",
+        "",
+        ""
+      ],
+      [
+        "DrawScope",
+        "",
+        ""
+      ],
+      [
+        "waktuAnimasi",
+        "",
+        ""
+      ],
+      [
+        "f",
+        "",
+        ""
+      ],
+      [
+        "DrawScope",
+        "",
+        ""
+      ],
+      [
+        "gambarEfek",
+        "",
+        ""
+      ],
+      [
+        "DrawScope",
+        "",
+        ""
+      ],
+      [
+        "Color",
+        "",
+        ""
+      ],
+      [
+        "TemaPratinjau",
+        "",
+        ""
+      ],
+      [
+        "Modifier",
+        "",
+        ""
+      ],
+      [
+        "TemaChat",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/kotlin/com/kyora/app/update/ApkUpdater.kt",
+    "bytes": 5319,
+    "sha256": "357b19f1893af21d2adbc5c22de1e75fd52ab3f4220f01e0337bb7cae08eaefe",
+    "symbols": [
+      [
+        "targetFile",
+        "",
+        ""
+      ],
+      [
+        "download",
+        "",
+        ""
+      ],
+      [
+        "canInstall",
+        "",
+        ""
+      ],
+      [
+        "openInstallPermission",
+        "",
+        ""
+      ],
+      [
+        "install",
+        "",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+    "bytes": 1155,
+    "sha256": "5d0b47f083704a07ef941e8f39a95e30066c79f81b186a6d75adb4aebbd95822"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "bytes": 1832,
+    "sha256": "661ad73a0b5eed626a1a91571add3ac603cd99696e6c7433d3c21e946c05a1f3"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_stat_announce.xml",
+    "bytes": 641,
+    "sha256": "7318499a1214a0b3e1a4eba046fff356ccad54ffd0ea6c76682844e400afa6a3"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_stat_chat.xml",
+    "bytes": 579,
+    "sha256": "26398c5bd7f04ce1f2871c367224a1644809c47b8adf8d8e12cb30f521bf2b55"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_stat_feedback.xml",
+    "bytes": 638,
+    "sha256": "eb0db3c7ac5bb08782768d838233e0e99289b0277f98daa2f213c4974da753f0"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_stat_kyora.xml",
+    "bytes": 675,
+    "sha256": "b1acdcf3cf66f88db13a31e218669d7836097d38e79404364beb70e9ba9f621f"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_stat_reply.xml",
+    "bytes": 480,
+    "sha256": "fa4dde5911ce1c92b42e60ac543b08afdca5e7fc804a25df3b4b4d71db57f965"
+  },
+  {
+    "path": "app/src/main/res/drawable-nodpi/kyora_face.webp",
+    "bytes": 10282,
+    "sha256": "ff58512888e10cd4e1df50e5c3e6375b58da2790cf20ac99a0a0b5e5c8c244a3"
+  },
+  {
+    "path": "app/src/main/res/drawable-nodpi/kyora_mascot.webp",
+    "bytes": 22942,
+    "sha256": "fe8111be497460f92af4281df1d24dbe448714f326c08dc98a0e82ebe9670b32"
+  },
+  {
+    "path": "app/src/main/res/font/plus_jakarta_bold.ttf",
+    "bytes": 128988,
+    "sha256": "5f5342ef76862b5b5365d1dff1a667629dfa484e388dd602552f647219c3870f"
+  },
+  {
+    "path": "app/src/main/res/font/plus_jakarta_extrabold.ttf",
+    "bytes": 128888,
+    "sha256": "7d60d21b5dec501c77437e80aabd539f1d7a7b0ac7d4ada361d4d42abc7c55ea"
+  },
+  {
+    "path": "app/src/main/res/font/plus_jakarta_medium.ttf",
+    "bytes": 129180,
+    "sha256": "c77bab757d7402ec6d9341d5f7ddaafb2474e17026792697ba4624c7dc89caf7"
+  },
+  {
+    "path": "app/src/main/res/font/plus_jakarta_regular.ttf",
+    "bytes": 128972,
+    "sha256": "bd6276d4060e3b1ebc45047469e0bb86b08f301ba681cdf1ceb6245ea10478d2"
+  },
+  {
+    "path": "app/src/main/res/font/plus_jakarta_semibold.ttf",
+    "bytes": 129288,
+    "sha256": "65dbcedb6596a41c30869729eb31cb57d1f5edfe365684314bba8a1994eaa4cb"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "bytes": 943,
+    "sha256": "b9245f7f09e106b34319781c800fd92aa82ba37f658caf4a404b2fb22729c1ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "bytes": 796,
+    "sha256": "728449d556ee7419906c356470f279ae80fa53f7e8c2b0dd46f5ee9496de6159"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "bytes": 8227,
+    "sha256": "57966468a0152b32f583976830297e161e84e3fd6374736b511634a2f6dd6c35"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "bytes": 15396,
+    "sha256": "67d53c24b6632c797eff2d9ddd0475850b05ce1925e0ecd32671f794beaf2971"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "bytes": 7001,
+    "sha256": "3fb15f2986dbffcab0667dd55852a08c300b4e6947a20d75dbd1f0c90652d201"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "bytes": 4399,
+    "sha256": "1652839f8e56444411948f459c67d2e2ccfafaf0aeeb3198c10b466063454a95"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "bytes": 8034,
+    "sha256": "ac159c29bfd37d296741e9f4029423d2fdd6919fc464486248fd5833fb24da7b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "bytes": 3763,
+    "sha256": "ee74db2524b787b3ef930e5411b3aa97285934ba710700673796f5e0b820d2ab"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "bytes": 13041,
+    "sha256": "a855803561fb1c5238a62c4ef05888bb6f76bd078fcbb7b380fec22ff20ddef8"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "bytes": 23654,
+    "sha256": "517dec9ac886db4eb29089a5ec4576363ab40b4a53e7ae2d145e78986ae6c265"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "bytes": 11056,
+    "sha256": "e54d20138d1a0ac631cdf8a10a2e758f7695d2db91285414a2bb768cf87d10a4"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "bytes": 24187,
+    "sha256": "4df73bf63b7a4b2d1b8554488e6a3a09409328c6676824b78d59b5fee3062bee"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "bytes": 45440,
+    "sha256": "de43182e48d9a67ebe19d13c62d09855922650c3f278f8c9a86b3ecdd5ef8533"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "bytes": 20495,
+    "sha256": "1b5c74161a7dde353ea639e534d0ef4976490a1a1e00c7a5298a3fc94a950db7"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "bytes": 37073,
+    "sha256": "4905100fe176e30bf6024b056cd11d78490d2e51a026a346d5da9e98ea105592"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "bytes": 72328,
+    "sha256": "4a4e5957551129d20072f56aebbcba1d16ae2c5453a7770a38e512bed48b829b"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "bytes": 32005,
+    "sha256": "6cd6db558bd1a7c954398a4f7babfa1f1b11bd274d18e05376168927147b493c"
+  },
+  {
+    "path": "app/src/main/res/values/colors.xml",
+    "bytes": 629,
+    "sha256": "787fd1faa771f756f1391c65bc5148bb9e72d729a252e12518c0156f8f75ba9a"
+  },
+  {
+    "path": "app/src/main/res/values/strings.xml",
+    "bytes": 1075,
+    "sha256": "a3a7ef3b827f89af2c4585f25f572746beee33de3a006bdce3555ef1f16c3649"
+  },
+  {
+    "path": "app/src/main/res/values/themes.xml",
+    "bytes": 586,
+    "sha256": "a70667b8b8ad8603df9802f5ed7bc4e266e27fa38abee3df7c76f33cfad57b66"
+  },
+  {
+    "path": "app/src/main/res/values-night/themes.xml",
+    "bytes": 1033,
+    "sha256": "e3e58e31f6c7bebad00bc113441c753bd0e9d3628ab4705adde0078d4387bd39"
+  },
+  {
+    "path": "app/src/main/res/xml/kyora_paths.xml",
+    "bytes": 391,
+    "sha256": "369278af5146bb6fee8e6ba224a3da07fad72ff52e19b497bd0a205bb6d4301b"
+  },
+  {
+    "path": "backend/.env.example",
+    "bytes": 3072,
+    "sha256": "0deceb485d379a5b715f9a3279124d06171160a89aa72177251809737de9dc3b"
+  },
+  {
+    "path": "backend/package-lock.json",
+    "bytes": 5688,
+    "sha256": "62355ae5a7f1afc2642edecfa64cabe2eddf32a5405050135d22a5f29095dcb7"
+  },
+  {
+    "path": "backend/package.json",
+    "bytes": 387,
+    "sha256": "c41f15fb4e1166586952c2e9beb950616ebccffd4666fa221035a036c926576c"
+  },
+  {
+    "path": "backend/schema.sql",
+    "bytes": 23005,
+    "sha256": "2357b659a527515b18979f0d4887d91b947f8804ca1c8d76b24a46ad1aa307b7",
+    "symbols": [
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ]
+    ]
+  },
+  {
+    "path": "backend/scripts/migrate.mjs",
+    "bytes": 2664,
+    "sha256": "336885424334725f84cdbe39fafc6b62e8d84872fc532e68d4c97130164ebdc7",
+    "symbols": [
+      [
+        "",
+        "loadEnvFile",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "backend/server.mjs",
+    "bytes": 68343,
+    "sha256": "887394c78e5acbaab3f72a81adf2f1ef5fbb691bcabe63dfa12e20c17eb67475",
+    "symbols": [
+      [
+        "",
+        "releaseFromApi",
+        ""
+      ],
+      [
+        "",
+        "releaseFromRedirect",
+        ""
+      ],
+      [
+        "",
+        "fetchLatestRelease",
+        ""
+      ],
+      [
+        "",
+        "refreshReleaseIfStale",
+        ""
+      ],
+      [
+        "",
+        "berwewenangAdmin",
+        ""
+      ],
+      [
+        "",
+        "cariKataKasar",
+        ""
+      ],
+      [
+        "",
+        "verifyGoogleIdToken",
+        ""
+      ],
+      [
+        "",
+        "identify",
+        ""
+      ],
+      [
+        "",
+        "withTx",
+        ""
+      ],
+      [
+        "",
+        "pilihAvatar",
+        ""
+      ],
+      [
+        "",
+        "upsertUser",
+        ""
+      ],
+      [
+        "",
+        "identityFromSession",
+        ""
+      ],
+      [
+        "",
+        "bolehPanel",
+        ""
+      ],
+      [
+        "",
+        "activeBan",
+        ""
+      ],
+      [
+        "",
+        "ownerIdentity",
+        ""
+      ],
+      [
+        "",
+        "describeTarget",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "build.gradle.kts",
+    "bytes": 380,
+    "sha256": "3f36c985d628149ec909b699bd4e08a6aa29fa8238245417f50d64558caf8927",
+    "symbols": []
+  },
+  {
+    "path": "codemagic.yaml",
+    "bytes": 2281,
+    "sha256": "d3fab129c539699178424da1f8a07998d870e80b925c4faff079809873cb2cc4"
+  },
+  {
+    "path": "docs/SETUP.md",
+    "bytes": 24082,
+    "sha256": "aaa78475b957534234160f8e7d0475fad1262f1a70ef0f321dd7cc67463c3832"
+  },
+  {
+    "path": "gradle/wrapper/gradle-wrapper.jar",
+    "bytes": 43504,
+    "sha256": "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17"
+  },
+  {
+    "path": "gradle/wrapper/gradle-wrapper.properties",
+    "bytes": 250,
+    "sha256": "3d91f0932da99885c41e9dc4e85c9f9a2d3bfef4f0ad87473014dc0827a94884"
+  },
+  {
+    "path": "gradle.properties",
+    "bytes": 945,
+    "sha256": "3086448566814becfe4d9a4565d34ff7a1fa52deb39ee837344c11566313fc42"
+  },
+  {
+    "path": "gradlew",
+    "bytes": 8784,
+    "sha256": "9cbbb4d68ff7fb5211c4d58f598ac9d8664c05fdcd1e5f59b7f2c3ac1ee00af0"
+  },
+  {
+    "path": "gradlew.bat",
+    "bytes": 2894,
+    "sha256": "0f3ed8f03b50934cb8c48b15a470d5c20a30a5385825e48b55bcc8ea3d8f8e18"
+  },
+  {
+    "path": "render.yaml",
+    "bytes": 851,
+    "sha256": "aaf7d4b1c64f8dc587b0c60d27f67e546ab6f8e23e337d1fe6c75c154f72dff7"
+  },
+  {
+    "path": "settings.gradle.kts",
+    "bytes": 530,
+    "sha256": "11a5bf160b84078151b8353dbfd45e9af7a381b8740716b0a4f29ae0f6402af7",
+    "symbols": []
+  },
+  {
+    "path": "supabase/config.toml",
+    "bytes": 1031,
+    "sha256": "3cd07f41c960541e21f1c64e72f3f0160296bc02d0caf3b9a62b001763c14866"
+  },
+  {
+    "path": "supabase/functions/kyora/index.ts",
+    "bytes": 220021,
+    "sha256": "94165eb3bad6d4247fc0dc1eb21119a2dfe7c104f2ef2487d8ff82c9335c5aba",
+    "symbols": [
+      [
+        "",
+        "base64urlEncode",
+        ""
+      ],
+      [
+        "",
+        "base64urlDecode",
+        ""
+      ],
+      [
+        "",
+        "hostGambar",
+        ""
+      ],
+      [
+        "",
+        "proxyAvatar",
+        ""
+      ],
+      [
+        "",
+        "unggahKeLayananGambar",
+        ""
+      ],
+      [
+        "",
+        "unproxyAvatar",
+        ""
+      ],
+      [
+        "",
+        "nilaiPengaturan",
+        ""
+      ],
+      [
+        "",
+        "tanpaProksiIkon",
+        ""
+      ],
+      [
+        "",
+        "rest",
+        ""
+      ],
+      [
+        "",
+        "rows",
+        ""
+      ],
+      [
+        "",
+        "pemKePkcs8",
+        ""
+      ],
+      [
+        "",
+        "fcmAccessToken",
+        ""
+      ],
+      [
+        "",
+        "kirimFcm",
+        ""
+      ],
+      [
+        "",
+        "kirimKeSemua",
+        ""
+      ],
+      [
+        "",
+        "pushKeUser",
+        ""
+      ],
+      [
+        "",
+        "idPemilik",
+        ""
+      ],
+      [
+        "",
+        "kabarkanPermintaanBaru",
+        ""
+      ],
+      [
+        "",
+        "dataPengirim",
+        ""
+      ],
+      [
+        "",
+        "pushScan",
+        ""
+      ],
+      [
+        "",
+        "actor",
+        ""
+      ],
+      [
+        "",
+        "bolehPanel",
+        ""
+      ],
+      [
+        "",
+        "bolehPanelAdmin",
+        ""
+      ],
+      [
+        "",
+        "bolehLangsung",
+        ""
+      ],
+      [
+        "",
+        "saringanChat",
+        ""
+      ],
+      [
+        "",
+        "nilaiChatFilter",
+        ""
+      ],
+      [
+        "",
+        "cariKataKasar",
+        ""
+      ],
+      [
+        "",
+        "cariKataKasarDengan",
+        ""
+      ],
+      [
+        "",
+        "kataTerlarang",
+        ""
+      ],
+      [
+        "",
+        "kataTerlarangDengan",
+        ""
+      ],
+      [
+        "",
+        "rapikanCuplikan",
+        ""
+      ],
+      [
+        "",
+        "identityFromSession",
+        ""
+      ],
+      [
+        "",
+        "verifyGoogleIdToken",
+        ""
+      ],
+      [
+        "",
+        "identify",
+        ""
+      ],
+      [
+        "",
+        "identifyAndSave",
+        ""
+      ],
+      [
+        "",
+        "activeBan",
+        ""
+      ],
+      [
+        "",
+        "releaseFromApi",
+        ""
+      ],
+      [
+        "",
+        "releaseFromRedirect",
+        ""
+      ],
+      [
+        "",
+        "fetchLatestRelease",
+        ""
+      ],
+      [
+        "",
+        "refreshReleaseIfStale",
+        ""
+      ],
+      [
+        "",
+        "idPublikDipakai",
+        ""
+      ],
+      [
+        "",
+        "nomorUrutBerikutnya",
+        ""
+      ],
+      [
+        "",
+        "buatIdPublik",
+        ""
+      ],
+      [
+        "",
+        "upsertUser",
+        ""
+      ],
+      [
+        "",
+        "proksikanGambar",
+        ""
+      ],
+      [
+        "",
+        "rapiJendela",
+        ""
+      ],
+      [
+        "",
+        "denganBatas",
+        ""
+      ],
+      [
+        "",
+        "infoAniList",
+        ""
+      ],
+      [
+        "",
+        "ambilJendela",
+        ""
+      ],
+      [
+        "",
+        "opTetangga",
+        ""
+      ],
+      [
+        "",
+        "opTerdekatDb",
+        ""
+      ],
+      [
+        "",
+        "cariDariAniSkip",
+        ""
+      ],
+      [
+        "",
+        "pelajariLompatan",
+        ""
+      ],
+      [
+        "",
+        "lengkapiPengirim",
+        ""
+      ],
+      [
+        "",
+        "ownerIdentity",
+        ""
+      ],
+      [
+        "",
+        "ringkasPercakapan",
+        ""
+      ],
+      [
+        "",
+        "petaBacaGlobal",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "supabase/migrations/20260926_kyora_v2.sql",
+    "bytes": 5575,
+    "sha256": "b7f3b3fcabed143c7dc3cca25a99f9d3cfa1c45a2a9547009440591507e36b01",
+    "symbols": [
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ],
+      [
+        "",
+        "",
+        "public"
+      ]
+    ]
+  },
+  {
+    "path": "supabase/migrations/20260928_kyora_reply_push_pinned.sql",
+    "bytes": 1578,
+    "sha256": "6a8cacb8190c2806cdbea01c99a29a11e44f3d4aa065aa17c4e62a2dc9b63bae",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20260929_kyora_avatar_owner.sql",
+    "bytes": 1219,
+    "sha256": "9d0390c867ed4be3f729a3233fbcc1bf09cad37b473f2d1993f3992bca6939b2",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261006_kyora_skip_durasi.sql",
+    "bytes": 925,
+    "sha256": "dc085cd6b55e4106e08495cf72e3620ebdeced40c226c1a6809ecb56fbaaca9a",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261007_kyora_public_id.sql",
+    "bytes": 3403,
+    "sha256": "c1f5353fdcdb0c6a35ab9c2017d2614dce9c74a037e050324f6c530979d44ccd",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261203_kyora_background_media.sql",
+    "bytes": 873,
+    "sha256": "41d2f287ff7783224bc1db984a1131e291a8e9f79e0e18ccf86e8794a0b1c4b8",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261203_kyora_background_transform.sql",
+    "bytes": 1007,
+    "sha256": "2d36f1dc284fcda566c9f61e0bc4a118d8d758c381343f85101a768c97f460c7",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261203_kyora_profile_background.sql",
+    "bytes": 897,
+    "sha256": "8837ecc3544df861992b7ebd92ecec09c0137c57d42a43d697cff146c35f8a54",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261203_kyora_public_id_berurutan.sql",
+    "bytes": 5684,
+    "sha256": "f178176dd8615d6e3e535d408924cb91849aa4158f35465f746397bfa37bcccd",
+    "symbols": []
+  },
+  {
+    "path": "supabase/migrations/20261203_kyora_staff_requests.sql",
+    "bytes": 2359,
+    "sha256": "d9627fd76f4e53e77a8529b7471be65f6800a8e1bfba478a91a57edee0cc57d0",
+    "symbols": [
+      [
+        "",
+        "",
+        "public"
+      ]
+    ]
+  },
+  {
+    "path": "tools/backend-smoke-test.sh",
+    "bytes": 21756,
+    "sha256": "4b7ed9edf637cb9fe451ff9ccbe37f1298bc44e46c918cf2af642983cdbc4184"
+  },
+  {
+    "path": "tools/daytona-codex/.env.example",
+    "bytes": 400,
+    "sha256": "7844f3c0a2c1646fa285f321a1f60e2291ee9b8759a7d2476646d8ce862e9a25"
+  },
+  {
+    "path": "tools/daytona-codex/.gitignore",
+    "bytes": 33,
+    "sha256": "6bb7516b7d7ac8bfc76aef589fef0d7245ddbb9911032cfb1e0c381780549aa2"
+  },
+  {
+    "path": "tools/daytona-codex/README.md",
+    "bytes": 3369,
+    "sha256": "09acc3b08ef7b57ab4f7120051d884a2799b77d01d4221b9dcf68222fd6163f2"
+  },
+  {
+    "path": "tools/daytona-codex/agent/index.ts",
+    "bytes": 2348,
+    "sha256": "18d2b9791caf87708713da662c00659a3bff3ae8e8d9eba1ab5c147f05faa773",
+    "symbols": [
+      [
+        "",
+        "formatItem",
+        ""
+      ],
+      [
+        "",
+        "main",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "tools/daytona-codex/agent/package.json",
+    "bytes": 207,
+    "sha256": "1da6eaeba9b7259580735ac24aaed75395f6913662f10419ab95d0e40eed0fd4"
+  },
+  {
+    "path": "tools/daytona-codex/package.json",
+    "bytes": 523,
+    "sha256": "9108dd0c1c9c03b235895e9380b343ae5dda483475a4be71683fe67131f5c0cd"
+  },
+  {
+    "path": "tools/daytona-codex/scripts/create-secret.ts",
+    "bytes": 858,
+    "sha256": "fc8816ec967d2ccc0bd6488de1d91c20900380b4b9e5d4e8f2b9ca69f888072f",
+    "symbols": [
+      [
+        "",
+        "main",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "tools/daytona-codex/src/index.ts",
+    "bytes": 6753,
+    "sha256": "fbcfb4d72bda2d538557768b3377e3c98d5b08f911fea16ce7930884d72e9f2b",
+    "symbols": [
+      [
+        "",
+        "shellEnv",
+        ""
+      ],
+      [
+        "",
+        "exportPatch",
+        ""
+      ],
+      [
+        "",
+        "runPrompt",
+        ""
+      ],
+      [
+        "",
+        "main",
+        ""
+      ]
+    ]
+  },
+  {
+    "path": "tools/daytona-codex/tsconfig.json",
+    "bytes": 331,
+    "sha256": "e6c76366fb655abd9083026daa3dc082d297886359e033d6a44091fdd31abf41"
+  }
+]

@@ -1,0 +1,80 @@
+Kyora License
+Copyright (c) 2026 Gxyenn. All rights reserved.
+
+================================================================================
+PROPRIETARY SOFTWARE LICENSE — ALL RIGHTS RESERVED
+================================================================================
+
+This license applies to the Kyora application, including its source code,
+graphics, user interface, name, logo, documentation, and all associated assets
+(collectively, the "Software"), authored and owned by Gxyenn (the "Author").
+
+1. OWNERSHIP
+   The Software is the exclusive property of the Author. All intellectual
+   property rights, title, and interest in and to the Software — including all
+   copyrights, trademarks, and trade secrets — remain with the Author.
+
+2. GRANT OF LIMITED USE
+   Subject to full compliance with this License, you are granted a limited,
+   non-exclusive, non-transferable, revocable permission to install and use the
+   official, unmodified build of the Software distributed by the Author solely
+   for your own personal, non-commercial purposes.
+
+3. RESTRICTIONS
+   You may NOT, and may not permit any third party to:
+     a. copy, reproduce, or redistribute the Software or any part of it;
+     b. modify, adapt, translate, or create derivative works of the Software;
+     c. reverse engineer, decompile, disassemble, or otherwise attempt to
+        derive the source code of the Software, except to the extent permitted
+        by applicable law;
+     d. sell, rent, lease, sublicense, publish, or otherwise commercially
+        exploit the Software;
+     e. remove, obscure, or alter any copyright, trademark, or other
+        proprietary notices contained in or on the Software;
+     f. use the Software's name, logo, or branding without prior written
+        permission from the Author.
+
+4. NO OPEN-SOURCE RIGHTS
+   This License does not grant any rights under any open-source license. The
+   Software is provided as proprietary, closed-source software.
+
+5. THIRD-PARTY COMPONENTS
+   The Software may incorporate third-party libraries and components that are
+   distributed under their own respective licenses. Such components remain
+   governed by their own license terms, which prevail over this License with
+   respect to those components only.
+
+6. CONTENT AND SERVICES
+   The Software is a client application. The Author does not host, own, or
+   claim any rights to third-party media, metadata, or content accessed through
+   the Software. All such content is provided by independent third-party
+   services and remains the property of their respective owners.
+
+7. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. THE AUTHOR DOES NOT
+   WARRANT THAT THE SOFTWARE WILL BE ERROR-FREE OR UNINTERRUPTED.
+
+8. LIMITATION OF LIABILITY
+   IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+   FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.
+
+9. TERMINATION
+   This License is effective until terminated. Your rights under this License
+   will terminate automatically, without notice, if you breach any of its
+   terms. Upon termination, you must cease all use of the Software and delete
+   all copies in your possession.
+
+10. GOVERNING TERMS
+    This License constitutes the entire agreement between you and the Author
+    concerning the Software and supersedes any prior or contemporaneous
+    understandings. If any provision is held unenforceable, the remaining
+    provisions remain in full force and effect.
+
+For permissions beyond the scope of this License, contact the Author:
+Gxyenn — https://github.com/Gxyenn
+
+================================================================================

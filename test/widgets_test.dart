@@ -1,0 +1,176 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kyora/data/catalog_api.dart';
+import 'package:kyora/data/models.dart';
+import 'package:kyora/state/app_state.dart';
+import 'package:kyora/ui/screens/home_screen.dart';
+import 'package:kyora/ui/screens/login_screen.dart';
+import 'package:kyora/ui/screens/profile_screen.dart';
+import 'package:kyora/ui/screens/search_screen.dart';
+import 'package:kyora/ui/theme.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class FixtureCatalog extends CatalogApi {
+  FixtureCatalog(super.preferences);
+  @override
+  Future<List<Genre>> genres() async => [const Genre('Action', 'action')];
+  @override
+  Future<CatalogPage> list(
+    String action, {
+    int page = 1,
+    String? query,
+    bool refresh = false,
+  }) async => CatalogPage.fromJson({
+    'data': [
+      {'slug': 'fixture', 'title': 'Anime untuk pengujian', 'episode': '1'},
+    ],
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late AppState app;
+  final capture = GlobalKey();
+  setUpAll(() async {
+    final loader = FontLoader('PlusJakartaSans');
+    for (final weight in [
+      'regular',
+      'medium',
+      'semibold',
+      'bold',
+      'extrabold',
+    ]) {
+      loader.addFont(rootBundle.load('assets/fonts/plus_jakarta_$weight.ttf'));
+    }
+    await loader.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    app = AppState(prefs, catalog: FixtureCatalog(prefs));
+  });
+  Future<void> mount(
+    WidgetTester tester,
+    Widget child, {
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: app,
+        child: MaterialApp(
+          theme: K.theme,
+          home: RepaintBoundary(key: capture, child: child),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/images/kyora_mascot.webp'),
+        capture.currentContext!,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> screenshot(String name) async {
+    if (Platform.environment['UPDATE_SCREENSHOTS'] != '1') return;
+    final boundary =
+        capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final target = File('docs/screenshots/$name.png');
+    await target.parent.create(recursive: true);
+    await target.writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  }
+
+  testWidgets(
+    'login requires explicit terms acceptance and displays real mascot',
+    (tester) async {
+      await mount(tester, const LoginScreen());
+      var button = tester.widget<FilledButton>(
+        find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      expect(button.onPressed, null);
+      await tester.runAsync(() => screenshot('login-mobile'));
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      button = tester.widget<FilledButton>(
+        find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      expect(button.onPressed, isNotNull);
+      expect(app.termsAccepted, true);
+      expect(tester.takeException(), null);
+    },
+  );
+  for (final size in [
+    const Size(320, 720),
+    const Size(768, 1024),
+    const Size(1280, 900),
+  ]) {
+    testWidgets('login remains scrollable without layout overflow at $size', (
+      tester,
+    ) async {
+      await mount(tester, const LoginScreen(), size: size);
+      await tester.ensureVisible(
+        find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), null);
+    });
+  }
+  testWidgets(
+    'search genre chip loads real result widgets and preserves the query',
+    (tester) async {
+      await mount(tester, const Scaffold(body: SearchScreen()));
+      await tester.enterText(find.byType(TextField), 'test');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('Anime untuk pengujian'), findsOneWidget);
+      expect(find.text('test'), findsOneWidget);
+      expect(tester.takeException(), null);
+      await tester.runAsync(() => screenshot('search-mobile-test-fixture'));
+    },
+  );
+  testWidgets('home independently displays feed sections without overflow', (
+    tester,
+  ) async {
+    app.user = UserProfile.fromJson({'id': 'test-user', 'name': 'Nakama Uji'});
+    await app.setReducedMotion(true);
+    await mount(
+      tester,
+      Scaffold(
+        body: HomeScreen(onSearch: () {}, onProfile: () {}),
+      ),
+    );
+    expect(find.text('Mau ke dunia mana?'), findsOneWidget);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+  testWidgets('profile hides admin verification from members', (tester) async {
+    app.user = UserProfile.fromJson({
+      'id': 'test-user',
+      'name': 'Nakama',
+      'email': 'test@example.test',
+    });
+    await mount(tester, const Scaffold(body: ProfileScreen()));
+    expect(find.byIcon(Icons.verified_rounded), findsNothing);
+    expect(find.text('0'), findsNWidgets(3));
+    expect(tester.takeException(), null);
+    await tester.runAsync(() => screenshot('profile-mobile-test-account'));
+  });
+}

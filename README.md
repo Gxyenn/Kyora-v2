@@ -1,0 +1,73 @@
+# Kyora v2 · Flutter
+
+Aplikasi Android Kyora yang ditulis ulang dengan Flutter. **Provider, database, Google OAuth, dan backend tetap sama dengan [Kyora Kotlin](https://github.com/Gxyenn/Kyora).** Tidak ada cluster, schema, proxy atau deployment backend baru.
+
+## Tahap 1
+
+- **Login** — Google account picker, persetujuan ketentuan, sesi Kyora, secure token storage, pemulihan sesi dan satu percobaan refresh pada 401.
+- **Home** — hero populer, update terbaru, populer/rekomendasi, lanjut tonton, pull-to-refresh, error per section, cache TTL/offline.
+- **Search** — debounce, invalidasi respons lama, genre, pagination, query tetap utuh saat kembali dari detail.
+- **Anime Detail** — poster, metadata, sinopsis, genre, bookmark cloud, episode terurut/deduplikasi, penanda riwayat, terkait/rekomendasi dengan filter konten.
+- **Watch** — pemutar native `video_player` (bukan WebView), signed URL segar, stream headers, fallback kualitas saat inisialisasi, pilihan kualitas dan kecepatan, ±10 detik, seek, fullscreen, episode sebelumnya/berikutnya, autoplay, resume/progres lokal + backend, pause saat aplikasi ke latar belakang.
+- **Profile** — profil akun yang sama, nama panggilan, role dari server, public ID, statistik dari koleksi asli, bookmark/riwayat, kualitas default, autoplay, reduced motion, sync, cache dan logout.
+
+Tema **Midnight Cinema** mempertahankan hitam–violet, Plus Jakarta Sans dan aset Kyora. Section, input, button, loading/error/empty states menggunakan token yang sama. Navigasi bottom hanya menampilkan fitur yang sudah tersedia.
+
+> Tahap ini belum mencakup chat, panel admin, FCM, unduhan offline, editor avatar/background, skip-learning, updater APK atau mini-player lintas halaman. Riwayat/cloud tersambung ke akun lama; data preferensi/unduhan lokal Kotlin belum dimigrasikan.
+
+## Menjalankan
+
+Gunakan **Flutter 3.38.5 / Dart 3.10.4**, JDK 17, Android SDK yang sesuai Flutter; min Android 26.
+
+```bash
+flutter pub get --enforce-lockfile
+# Kedua repo disimpan berdampingan; baca nilai client yang sama tanpa mencetaknya.
+python3 tools/import_legacy_config.py ../Kyora
+flutter run --dart-define-from-file=config.local.json
+```
+
+Tanpa repo sumber, buat `config.local.json` lokal (di-ignore) dengan `KYORA_API_TOKEN` dan `KYORA_CATALOG_KEY` yang sama dari konfigurasi Kyora. Shared keys aplikasi ini memang ikut masuk APK, sama seperti sumber; bukan pengganti autentikasi akun. Jangan pernah memakai service-role database atau Google client secret di aplikasi. GitHub PAT tidak dibutuhkan aplikasi dan tidak disimpan.
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --fatal-infos
+flutter test --concurrency=1 --coverage
+python3 tools/smoke_backend.py --episode   # read-only; butuh config.local.json
+flutter build apk --debug --dart-define-from-file=config.local.json
+```
+
+**Google login/upgrade memerlukan signing asli**, bukan debug key baru. Lihat [panduan signing](docs/SIGNING.md). Release sengaja gagal bila key/password belum lengkap.
+
+## GitHub Actions & APK
+
+Workflow [`.github/workflows/flutter.yml`](.github/workflows/flutter.yml):
+
+1. Push / PR / manual → format, analyzer, unit dan widget tests.
+2. Push `main` / manual (setelah checks sukses) → APK debug.
+3. Manual `signed_release=true` → tambahan APK release dengan keystore asli, SHA-1 diverifikasi.
+4. Artifact APK (7 hari), checksums, dan [prerelease `flutter-latest`](https://github.com/Gxyenn/Kyora-v2/releases/tag/flutter-latest), sehingga unduhan tidak bergantung kuota artifact storage.
+
+PR tidak menerima backend/signing secrets atau mempublikasikan APK. Workflow hanya memerlukan `contents: read`; job publikasi APK mendapat `contents: write`. Tidak ada cleanup yang menghapus riwayat workflow lama.
+
+## Struktur
+
+```
+lib/
+  core/config.dart         identifier layanan, build defines, error ramah
+  data/                    parser defensif, VelyDocs API/cache/filter, Kyora REST
+  state/app_state.dart     auth, secure session, profil, koleksi, progress per akun
+  ui/theme.dart            tokens dan komponen tema
+  ui/widgets/              widget bersama, loading/empty/error, rail/grid
+  ui/screens/              enam layar tahap 1
+android/                   package dan signing compatible dengan Kyora
+.agents/skills/            UI/UX Pro Max, UI/UX Design, Anti-Slop UI, Code Review
+```
+
+## Audit, desain dan verifikasi
+
+- [Audit fitur/struktur/API/auth/alur data](docs/MIGRATION_AUDIT.md), baseline sumber dipin ke commit.
+- [Design brief, flow, wireframe, tokens](docs/DESIGN.md).
+- [Skill sources, licenses, revisions](docs/SKILLS.md).
+- [Verification ledger dan batas pengujian](docs/VERIFICATION.md).
+
+Target pengiriman utama adalah **APK Android**. Folder web merupakan scaffold pengembangan; Google OAuth browser origins dan batas CORS penyedia tidak dikonfigurasi sebagai produk web. Tidak ada bypass login/demo mode dalam aplikasi produksi.

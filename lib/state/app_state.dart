@@ -1,0 +1,333 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/config.dart';
+import '../data/catalog_api.dart';
+import '../data/cloud_api.dart';
+import '../data/models.dart';
+
+class AppState extends ChangeNotifier {
+  AppState(
+    this.preferences, {
+    CatalogApi? catalog,
+    CloudApi? cloud,
+    FlutterSecureStorage? storage,
+    GoogleSignIn? google,
+  }) : catalog = catalog ?? CatalogApi(preferences),
+       cloud = cloud ?? CloudApi(),
+       storage =
+           storage ??
+           const FlutterSecureStorage(
+             aOptions: AndroidOptions(encryptedSharedPreferences: true),
+           ),
+       google =
+           google ??
+           GoogleSignIn(
+             serverClientId: AppConfig.googleClientId,
+             scopes: const ['email', 'profile'],
+           ) {
+    this.cloud.refreshSession = _refreshSession;
+  }
+  final SharedPreferences preferences;
+  final CatalogApi catalog;
+  final CloudApi cloud;
+  final FlutterSecureStorage storage;
+  final GoogleSignIn google;
+  UserProfile? user;
+  bool booting = true, busy = false;
+  String? authError, syncError;
+  List<Anime> bookmarks = [];
+  List<WatchEntry> history = [];
+  bool get termsAccepted => preferences.getBool('terms-v1') ?? false;
+  bool get autoplay => preferences.getBool('autoplay') ?? true;
+  String get quality => preferences.getString('quality') ?? '720p';
+  bool get reducedMotion => preferences.getBool('reduced-motion') ?? false;
+  int _generation = 0;
+  String _key(String name, [String? id]) =>
+      '$name:${id ?? user?.id ?? 'guest'}';
+
+  Future<void> initialize() async {
+    try {
+      cloud.session = await storage.read(key: 'kyora-session');
+      final raw = await storage.read(key: 'kyora-profile');
+      if (raw != null && cloud.session != null) {
+        user = UserProfile.fromJson(objectOf(jsonDecode(raw)));
+        _readCollections();
+        try {
+          user = await cloud.me();
+          await _storeProfile();
+          await sync();
+        } on AppFailure catch (e) {
+          if (e.status == 401 || e.status == 403) {
+            await _clearSession();
+            authError = e.message;
+          } else {
+            syncError = e.message;
+          }
+        }
+      }
+    } catch (_) {
+      await _clearSession();
+      authError = 'Sesi lokal belum bisa dipulihkan. Silakan masuk kembali.';
+    } finally {
+      booting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> acceptTerms(bool value) async {
+    await preferences.setBool('terms-v1', value);
+    notifyListeners();
+  }
+
+  Future<void> signIn() async {
+    if (busy || !termsAccepted) return;
+    busy = true;
+    authError = null;
+    notifyListeners();
+    try {
+      final account = await google.signIn();
+      if (account == null) return;
+      final token = (await account.authentication).idToken;
+      if (token == null) {
+        throw const AppFailure(
+          'Google belum memberikan izin. Coba pilih akun kembali.',
+        );
+      }
+      await cloud.createSession(token);
+      final payload = <String, dynamic>{
+        'id': account.id,
+        'email': account.email,
+        'name': account.displayName ?? account.email.split('@').first,
+        'avatar_url': account.photoUrl ?? '',
+      };
+      // Match the source login sync: never overwrite background or server roles.
+      user = await cloud.saveProfile(payload);
+      if (user!.id.isEmpty) user = await cloud.me();
+      await storage.write(key: 'kyora-session', value: cloud.session);
+      await _storeProfile();
+      _generation++;
+      _readCollections();
+      await sync();
+    } catch (e) {
+      authError = friendlyError(e);
+      await _clearSession();
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _refreshSession() async {
+    final generation = _generation;
+    try {
+      final account = await google.signInSilently(reAuthenticate: true);
+      final token = (await account?.authentication)?.idToken;
+      if (token == null || generation != _generation) return false;
+      final refreshed = await cloud.createSession(token);
+      if (generation != _generation) {
+        if (cloud.session == refreshed) {
+          cloud.session = null;
+          cloud.idToken = null;
+        }
+        return false;
+      }
+      await storage.write(key: 'kyora-session', value: refreshed);
+      return generation == _generation;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _storeProfile() => storage.write(
+    key: 'kyora-profile',
+    value: user == null ? null : jsonEncode(user!.data),
+  );
+
+  void _readCollections() {
+    List<Json> read(String name) {
+      try {
+        return objectsOf(jsonDecode(preferences.getString(_key(name)) ?? '[]'));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    bookmarks = read('bookmarks').map(Anime.fromJson).toList();
+    history = read('history').map(WatchEntry.fromJson).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  Future<void> _persistCollections() async {
+    final id = user?.id;
+    if (id == null) return;
+    final savedBookmarks = jsonEncode(
+      bookmarks.map((a) => a.toJson()).toList(),
+    );
+    final savedHistory = jsonEncode(history.map((a) => a.toJson()).toList());
+    await preferences.setString(_key('bookmarks', id), savedBookmarks);
+    await preferences.setString(_key('history', id), savedHistory);
+  }
+
+  Future<void> sync() async {
+    final current = user;
+    final generation = _generation;
+    if (current == null) return;
+    try {
+      final remoteBookmarks = await cloud.bookmarks(current.id);
+      final remoteHistory = await cloud.history(current.id);
+      if (generation != _generation) return;
+      bookmarks = remoteBookmarks;
+      final merged = {for (final h in remoteHistory) h.episodeSlug: h};
+      for (final local in history) {
+        if (local.updatedAt > (merged[local.episodeSlug]?.updatedAt ?? 0)) {
+          merged[local.episodeSlug] = local;
+          await cloud.progress(current.id, local);
+        }
+      }
+      if (generation != _generation) return;
+      history = merged.values.toList()
+        ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      await _persistCollections();
+      syncError = null;
+    } catch (e) {
+      if (generation == _generation) syncError = friendlyError(e);
+    }
+    notifyListeners();
+  }
+
+  bool isBookmarked(String slug) => bookmarks.any((a) => a.slug == slug);
+  final Set<String> _bookmarkBusy = {};
+  Future<void> toggleBookmark(Anime anime) async {
+    final current = user;
+    if (current == null || _bookmarkBusy.contains(anime.slug)) return;
+    final generation = _generation;
+    _bookmarkBusy.add(anime.slug);
+    final add = !isBookmarked(anime.slug);
+    try {
+      // Commit server first; a failed mutation must not look synchronized.
+      await cloud.bookmark(current.id, anime, add);
+      if (generation != _generation) return;
+      bookmarks = [
+        if (add) anime,
+        ...bookmarks.where((a) => a.slug != anime.slug),
+      ];
+      await _persistCollections();
+      notifyListeners();
+    } finally {
+      _bookmarkBusy.remove(anime.slug);
+    }
+  }
+
+  WatchEntry? resumeFor(String animeSlug) {
+    for (final entry in history) {
+      if (entry.animeSlug == animeSlug) return entry;
+    }
+    return null;
+  }
+
+  WatchEntry? entryFor(String episodeSlug) {
+    for (final entry in history) {
+      if (entry.episodeSlug == episodeSlug) return entry;
+    }
+    return null;
+  }
+
+  Future<void> _progressQueue = Future<void>.value();
+  Future<void> saveProgress(WatchEntry entry) async {
+    final current = user;
+    final generation = _generation;
+    if (current == null) return;
+    history = [
+      entry,
+      ...history.where((h) => h.episodeSlug != entry.episodeSlug),
+    ].take(200).toList();
+    await _persistCollections();
+    notifyListeners();
+    // Serialize writes so an older slow request cannot overwrite newer progress.
+    _progressQueue = _progressQueue.then((_) async {
+      if (generation != _generation) return;
+      try {
+        await cloud.progress(current.id, entry);
+      } catch (e) {
+        if (generation == _generation) {
+          syncError = friendlyError(e);
+          notifyListeners();
+        }
+      }
+    });
+    await _progressQueue;
+  }
+
+  Future<void> rename(String name) async {
+    final clean = name.trim();
+    if (clean.length < 3 || clean.length > 30) {
+      throw const AppFailure('Nama harus berisi 3–30 karakter.');
+    }
+    if (user == null) return;
+    user = await cloud.saveProfile({...user!.loginPayload, 'username': clean});
+    await _storeProfile();
+    notifyListeners();
+  }
+
+  Future<void> setAutoplay(bool value) async {
+    await preferences.setBool('autoplay', value);
+    notifyListeners();
+  }
+
+  Future<void> setQuality(String value) async {
+    await preferences.setString('quality', value);
+    notifyListeners();
+  }
+
+  Future<void> setReducedMotion(bool value) async {
+    await preferences.setBool('reduced-motion', value);
+    notifyListeners();
+  }
+
+  Future<void> _clearSession() async {
+    _generation++;
+    user = null;
+    bookmarks = [];
+    history = [];
+    cloud.session = null;
+    cloud.idToken = null;
+    await storage.delete(key: 'kyora-session');
+    await storage.delete(key: 'kyora-profile');
+  }
+
+  Future<void> signOut() async {
+    busy = true;
+    notifyListeners();
+    final id = user?.id;
+    try {
+      await cloud.logout();
+    } catch (_) {
+      /* Local logout must still work offline. */
+    }
+    try {
+      await google.signOut();
+    } catch (_) {
+      /* Provider can be unavailable offline. */
+    }
+    await _clearSession();
+    if (id != null) {
+      await preferences.remove(_key('bookmarks', id));
+      await preferences.remove(_key('history', id));
+    }
+    await catalog.clearCache();
+    syncError = null;
+    busy = false;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    catalog.dispose();
+    cloud.dispose();
+    super.dispose();
+  }
+}

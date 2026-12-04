@@ -1,0 +1,242 @@
+import '../core/config.dart';
+
+typedef Json = Map<String, dynamic>;
+Json objectOf(dynamic value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : <String, dynamic>{};
+List<Json> objectsOf(dynamic value) =>
+    value is List ? value.whereType<Map>().map(objectOf).toList() : <Json>[];
+String textOf(dynamic value, [String fallback = '']) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty || text == 'N/A' || text == '?' || text == 'null'
+      ? fallback
+      : text;
+}
+
+int intOf(dynamic value) => num.tryParse('$value')?.toInt() ?? 0;
+
+class Anime {
+  const Anime({
+    required this.slug,
+    required this.title,
+    this.poster = '',
+    this.type = '',
+    this.score = '',
+    this.episode = '',
+    this.status = '',
+    this.episodeSlug = '',
+  });
+  factory Anime.fromJson(Json json) => Anime(
+    slug: textOf(json['slug'], textOf(json['anime_slug'])),
+    title: textOf(json['title'], 'Tanpa judul'),
+    poster: textOf(json['poster']),
+    type: textOf(json['type']),
+    score: textOf(json['score']),
+    episode: textOf(json['episode']),
+    status: textOf(json['status']),
+    episodeSlug: textOf(json['episode_slug']),
+  );
+  final String slug, title, poster, type, score, episode, status, episodeSlug;
+  Json toJson() => {
+    'slug': slug,
+    'title': title,
+    'poster': poster,
+    'type': type,
+    'score': score,
+    'episode': episode,
+    'status': status,
+    'episode_slug': episodeSlug,
+    'source': AppConfig.source,
+  };
+}
+
+class Genre {
+  const Genre(this.name, this.slug);
+  factory Genre.fromJson(Json j) => Genre(
+    textOf(j['name'], textOf(j['slug'])).replaceAll(RegExp(r',+$'), ''),
+    textOf(j['slug']),
+  );
+  final String name, slug;
+}
+
+class Episode {
+  const Episode(this.slug, this.title, this.number);
+  factory Episode.fromJson(Json j) => Episode(
+    textOf(j['slug']),
+    textOf(j['title'], 'Episode'),
+    textOf(j['episode_number'], textOf(j['episode'])),
+  );
+  final String slug, title, number;
+  double get order {
+    final explicit = double.tryParse(number.replaceAll(RegExp(r'[^\d.]'), ''));
+    final matches = RegExp(r'\d+(?:\.\d+)?').allMatches(slug);
+    return explicit ??
+        (matches.isEmpty
+            ? double.infinity
+            : double.tryParse(matches.last.group(0)!) ?? double.infinity);
+  }
+
+  String get label => number.isNotEmpty
+      ? number
+      : (order.isFinite
+            ? order.toString().replaceAll(RegExp(r'\.0$'), '')
+            : '—');
+}
+
+class AnimeDetail {
+  AnimeDetail.fromJson(Json j)
+    : anime = Anime.fromJson(j),
+      synopsis = textOf(j['synopsis']),
+      genres = objectsOf(j['genres']).map(Genre.fromJson).toList(),
+      episodes = _episodes(j['episodes']),
+      related = objectsOf(j['related_anime']).map(Anime.fromJson).toList(),
+      recommendations = objectsOf(
+        j['recommendations'],
+      ).map(Anime.fromJson).toList(),
+      metadata = j;
+  final Anime anime;
+  final String synopsis;
+  final List<Genre> genres;
+  final List<Episode> episodes;
+  final List<Anime> related, recommendations;
+  final Json metadata;
+  bool get isExplicit =>
+      anime.title.trimLeft().startsWith('[18+]') ||
+      genres.any(
+        (g) => '${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
+      ) ||
+      textOf(metadata['age_rating']).toLowerCase().startsWith('rx') ||
+      textOf(metadata['age_rating']).toLowerCase().contains('hentai') ||
+      {
+        'true',
+        '1',
+        'yes',
+        'ya',
+        'eksplisit',
+        'explicit',
+      }.contains(textOf(metadata['explicit']).toLowerCase());
+  static List<Episode> _episodes(dynamic data) {
+    final unique = <String, Episode>{};
+    for (final j in objectsOf(data)) {
+      final episode = Episode.fromJson(j);
+      if (episode.slug.isNotEmpty) unique[episode.slug] = episode;
+    }
+    return unique.values.toList()..sort((a, b) => a.order.compareTo(b.order));
+  }
+}
+
+class CatalogPage {
+  CatalogPage.fromJson(Json j, {int requestedPage = 1})
+    : items = objectsOf(
+        j['data'],
+      ).map(Anime.fromJson).where((a) => a.slug.isNotEmpty).toList(),
+      page = intOf(j['page']) == 0 ? requestedPage : intOf(j['page']),
+      nextPage = intOf(objectOf(j['pagination'])['next_page']);
+  final List<Anime> items;
+  final int page, nextPage;
+  bool get hasNext => nextPage > page;
+}
+
+class VideoStream {
+  VideoStream.fromJson(Json j)
+    : url = textOf(j['url']),
+      quality = textOf(j['quality'], textOf(j['size'], 'Auto')),
+      headers = objectOf(j['headers']).map((k, v) => MapEntry(k, '$v'));
+  final String url, quality;
+  final Map<String, String> headers;
+}
+
+class EpisodeVideo {
+  EpisodeVideo.fromJson(Json j)
+    : title = textOf(j['title']),
+      streams = objectsOf(j['streams'])
+          .map(VideoStream.fromJson)
+          .where(
+            (s) =>
+                Uri.tryParse(s.url)?.scheme == 'https' ||
+                Uri.tryParse(s.url)?.scheme == 'http',
+          )
+          .toList(),
+      headers = objectOf(j['stream_headers']).map((k, v) => MapEntry(k, '$v'));
+  final String title;
+  final List<VideoStream> streams;
+  final Map<String, String> headers;
+  Map<String, String> headersFor(VideoStream stream) {
+    final result = <String, String>{};
+    // Header names are case insensitive; stream-specific values win.
+    for (final map in [
+      <String, String>{
+        'Referer': AppConfig.streamReferer,
+        'User-Agent': AppConfig.streamAgent,
+      },
+      headers,
+      stream.headers,
+    ]) {
+      for (final entry in map.entries) {
+        if (entry.value.trim().isNotEmpty) {
+          result.removeWhere(
+            (key, _) => key.toLowerCase() == entry.key.toLowerCase(),
+          );
+          result[entry.key] = entry.value;
+        }
+      }
+    }
+    return result;
+  }
+}
+
+class UserProfile {
+  UserProfile.fromJson(Json j) : data = Map.of(j);
+  final Json data;
+  String get id => textOf(data['id']);
+  String get email => textOf(data['email']);
+  String get name => textOf(data['username'], textOf(data['name'], 'Nakama'));
+  String get avatar => textOf(data['avatar_url']);
+  String get background => textOf(data['background_url']);
+  String get publicId => textOf(data['public_id']);
+  bool get isAdmin => data['role'] == 'admin';
+  Json get loginPayload => {
+    for (final key in ['id', 'email', 'name', 'avatar_url', 'google_avatar'])
+      if (data.containsKey(key)) key: data[key],
+  };
+}
+
+class WatchEntry {
+  const WatchEntry({
+    required this.animeSlug,
+    required this.animeTitle,
+    required this.episodeSlug,
+    required this.episodeTitle,
+    required this.positionMs,
+    required this.durationMs,
+    required this.updatedAt,
+    this.poster = '',
+  });
+  factory WatchEntry.fromJson(Json j) => WatchEntry(
+    animeSlug: textOf(j['anime_slug'], textOf(j['animeSlug'])),
+    animeTitle: textOf(j['anime_title'], textOf(j['animeTitle'])),
+    episodeSlug: textOf(j['episode_slug'], textOf(j['episodeSlug'])),
+    episodeTitle: textOf(j['episode_title'], textOf(j['episodeTitle'])),
+    positionMs: intOf(j['position_ms'] ?? j['positionMs']),
+    durationMs: intOf(j['duration_ms'] ?? j['durationMs']),
+    updatedAt: intOf(j['updated_at'] ?? j['updatedAt']),
+    poster: textOf(j['poster']),
+  );
+  final String animeSlug, animeTitle, episodeSlug, episodeTitle, poster;
+  final int positionMs, durationMs, updatedAt;
+  double get progress =>
+      durationMs > 0 ? (positionMs / durationMs).clamp(0, 1) : 0;
+  bool get completed => progress >= .95;
+  Anime get anime => Anime(slug: animeSlug, title: animeTitle, poster: poster);
+  Json toJson() => {
+    'anime_slug': animeSlug,
+    'anime_title': animeTitle,
+    'episode_slug': episodeSlug,
+    'episode_title': episodeTitle,
+    'poster': poster,
+    'position_ms': positionMs,
+    'duration_ms': durationMs,
+    'updated_at': updatedAt,
+    'selesai': completed,
+  };
+}
