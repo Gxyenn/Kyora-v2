@@ -43,3 +43,7 @@ flutter build apk --release --dart-define-from-file=config.local.json
 Alternatif `android/key.properties` (di-ignore): `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. `storeFile` relatif terhadap folder `android` atau path absolut.
 
 Versi Flutter awal `3.0.0+30000`, lebih tinggi dari sumber `2.59.13+25913`. Data cloud tetap sama. Data lokal Kotlin tidak otomatis terkonversi; baca audit migrasi sebelum membagikan sebagai upgrade.
+
+## Status delivery awal
+
+`KYORA_API_TOKEN`, `KYORA_CATALOG_KEY`, `KEYSTORE_BASE64` dari file sumber dan `KEY_ALIAS=kyora` sudah dikonfigurasi di repo baru. Alias dibaca dari metadata PKCS12 tanpa membuka private key. Isi `KEYSTORE_PASSWORD` sendiri di GitHub Secrets, dan `KEY_PASSWORD` bila berbeda. Setelah itu jalankan workflow manual dengan `signed_release=true`; fingerprint baru bisa diverifikasi setelah keystore dibuka dengan password yang benar.

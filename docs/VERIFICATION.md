@@ -13,7 +13,7 @@
 ## Batas dan pengujian perangkat yang masih diperlukan
 
 - Login Google end-to-end belum dijalankan pada perangkat Android dengan sertifikat asli.
-- Password dan alias signing asli belum tersedia dari pemilik; release asli tidak boleh diklaim selesai sebelum secret lengkap dan verifikasi SHA-1 lulus.
+- Alias `kyora` berhasil dibaca dari metadata keystore asli dan dipasang sebagai secret. Password signing asli belum tersedia dari pemilik; release asli tidak boleh diklaim selesai sebelum password lengkap dan verifikasi SHA-1 lulus.
 - Pemutaran decoder/CDN aktual, rotasi/fullscreen, lifecycle, seek dan autoplay perlu diuji di perangkat Android fisik. Metadata stream yang berhasil bukan bukti decode video berhasil.
 - TalkBack, keyboard hardware, skala font ekstrem, koneksi lambat/putus-nyambung dan kompatibilitas upgrade Kotlin perlu diuji di perangkat.
 - Flutter web bukan target release; scaffold web tidak membuktikan OAuth browser/CORS produksi.
@@ -30,3 +30,11 @@ Fokus review: wire contract sumber, token hanya melalui header, server role tida
 - Build APK lokal dihentikan karena sandbox 2 GB kehabisan memori saat kompilasi Gradle/Kotlin; keberhasilan build yang dilaporkan berasal dari runner GitHub Actions, bukan build lokal yang dihentikan.
 - `diff_guard.py` review lanjutan menandai dua HIGH berupa `async/await` **di test validasi nama yang baru**. Ini penambahan perilaku pengujian yang disengaja, bukan perubahan tersembunyi dalam visual-only restyle. Proyek ini rewrite fungsional baru, bukan klaim perubahan visual-only.
 - Scan kredensial sumber: PAT dan nilai shared backend/catalog keys tidak ada dalam tracked source. Nilai client dikirim lewat build defines/Actions secrets; seperti sumber Kotlin, nilai client di APK tetap dapat diekstrak dan bukan rahasia server.
+
+## Delivery final
+
+- Run [47330690145](https://github.com/Gxyenn/Kyora-v2/actions/runs/47330690145), source commit `ae4d22d`: **success**. Format, analyzer, **39 tests**, Android debug build, split APK artifacts dan publikasi prerelease semuanya berhasil.
+- APK yang benar-benar terbit: `kyora-v2-arm64-v8a-debug.apk`, `kyora-v2-armeabi-v7a-debug.apk`, `kyora-v2-x86_64-debug.apk`, beserta `SHA256SUMS.txt`. Universal APK lama dari run pertama telah dihapus agar tidak tertukar dengan build terbaru.
+- Secrets repo sudah dikonfigurasi: `KYORA_API_TOKEN`, `KYORA_CATALOG_KEY`, `KEYSTORE_BASE64`, `KEY_ALIAS`. Hanya `KEYSTORE_PASSWORD` dan `KEY_PASSWORD` jika berbeda yang masih perlu diisi pemilik.
+- Metadata alias tidak membuka private key atau membuktikan fingerprint; pemeriksaan fingerprint asli tetap menunggu password. APK delivery saat ini adalah **debug temporary-signed**, bukan rilis produksi yang signed dengan key asli.
+- Coverage lokal: **889/1910 baris (46.5%)**. Banyak jalur native player/perangkat belum dicakup; angka ini bukan klaim pengujian end-to-end lengkap.
