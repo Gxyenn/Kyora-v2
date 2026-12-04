@@ -43,7 +43,7 @@ flutter build apk --debug --dart-define-from-file=config.local.json
 Workflow [`.github/workflows/flutter.yml`](.github/workflows/flutter.yml):
 
 1. Push / PR / manual → format, analyzer, unit dan widget tests.
-2. Push `main` / manual (setelah checks sukses) → APK debug.
+2. Push `main` / manual (setelah checks sukses) → APK debug terpisah per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
 3. Manual `signed_release=true` → tambahan APK release dengan keystore asli, SHA-1 diverifikasi.
 4. Artifact APK (7 hari), checksums, dan [prerelease `flutter-latest`](https://github.com/Gxyenn/Kyora-v2/releases/tag/flutter-latest), sehingga unduhan tidak bergantung kuota artifact storage.
 

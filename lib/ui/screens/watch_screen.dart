@@ -173,6 +173,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _scheduleHide();
       return true;
     } catch (_) {
+      controller.removeListener(_tick);
+      if (identical(_player, controller)) _player = null;
       await controller.dispose();
       return false;
     }
@@ -547,183 +549,188 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          if (_controls && _error == null)
+          if (_error == null)
             AnimatedOpacity(
-              opacity: 1,
+              opacity: _controls ? 1 : 0,
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : K.motion,
-              child: Stack(
-                children: [
-                  const Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xB3000000),
-                              Colors.transparent,
-                              Color(0xC9000000),
+              child: IgnorePointer(
+                ignoring: !_controls,
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Color(0xB3000000),
+                                Colors.transparent,
+                                Color(0xC9000000),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: _fullscreen ? 12 : 2,
+                      left: 4,
+                      right: 8,
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Kembali',
+                            onPressed: () {
+                              if (_fullscreen) {
+                                _setFullscreen(false);
+                              } else {
+                                Navigator.pop(context);
+                              }
+                            },
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'Episode ${_episode.label}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          if (_fullscreen)
+                            IconButton(
+                              tooltip: _fill
+                                  ? 'Tampilkan utuh'
+                                  : 'Penuhi layar',
+                              onPressed: () => setState(() => _fill = !_fill),
+                              icon: const Icon(Icons.aspect_ratio_rounded),
+                            ),
+                          IconButton(
+                            tooltip: 'Pengaturan pemutar',
+                            onPressed: _loading ? null : _settings,
+                            icon: const Icon(Icons.settings_outlined, size: 21),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!_loading)
+                      Positioned.fill(
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Mundur 10 detik',
+                                onPressed: () => _seek(-10),
+                                icon: const Icon(
+                                  Icons.replay_10_rounded,
+                                  size: 30,
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              IconButton.filled(
+                                tooltip: value?.isPlaying == true
+                                    ? 'Jeda'
+                                    : 'Putar',
+                                onPressed: _togglePlay,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: .2,
+                                  ),
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(58, 58),
+                                ),
+                                icon: Icon(
+                                  value?.isPlaying == true
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 34,
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              IconButton(
+                                tooltip: 'Maju 10 detik',
+                                onPressed: () => _seek(10),
+                                icon: const Icon(
+                                  Icons.forward_10_rounded,
+                                  size: 30,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    top: _fullscreen ? 12 : 2,
-                    left: 4,
-                    right: 8,
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Kembali',
-                          onPressed: () {
-                            if (_fullscreen) {
-                              _setFullscreen(false);
-                            } else {
-                              Navigator.pop(context);
-                            }
-                          },
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        Expanded(
-                          child: Text(
-                            'Episode ${_episode.label}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    Positioned(
+                      bottom: 0,
+                      left: 12,
+                      right: 4,
+                      child: Row(
+                        children: [
+                          Text(
+                            '${_time(position)} / ${_time(duration)}',
                             style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 10,
+                              color: Colors.white,
                             ),
                           ),
-                        ),
-                        if (_fullscreen)
-                          IconButton(
-                            tooltip: _fill ? 'Tampilkan utuh' : 'Penuhi layar',
-                            onPressed: () => setState(() => _fill = !_fill),
-                            icon: const Icon(Icons.aspect_ratio_rounded),
-                          ),
-                        IconButton(
-                          tooltip: 'Pengaturan pemutar',
-                          onPressed: _loading ? null : _settings,
-                          icon: const Icon(Icons.settings_outlined, size: 21),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!_loading)
-                    Positioned.fill(
-                      child: Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Mundur 10 detik',
-                              onPressed: () => _seek(-10),
-                              icon: const Icon(
-                                Icons.replay_10_rounded,
-                                size: 30,
-                              ),
-                            ),
-                            const SizedBox(width: 24),
-                            IconButton.filled(
-                              tooltip: value?.isPlaying == true
-                                  ? 'Jeda'
-                                  : 'Putar',
-                              onPressed: _togglePlay,
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: .2,
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 2,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 5,
                                 ),
-                                foregroundColor: Colors.white,
-                                minimumSize: const Size(58, 58),
                               ),
-                              icon: Icon(
-                                value?.isPlaying == true
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 34,
+                              child: Slider(
+                                value: duration.inMilliseconds > 0
+                                    ? (position.inMilliseconds /
+                                              duration.inMilliseconds)
+                                          .clamp(0, 1)
+                                    : 0,
+                                semanticFormatterCallback: (v) => _time(
+                                  Duration(
+                                    milliseconds: (v * duration.inMilliseconds)
+                                        .round(),
+                                  ),
+                                ),
+                                onChanged: duration.inMilliseconds > 0
+                                    ? (v) {
+                                        player?.seekTo(
+                                          Duration(
+                                            milliseconds:
+                                                (duration.inMilliseconds * v)
+                                                    .round(),
+                                          ),
+                                        );
+                                        _scheduleHide();
+                                      }
+                                    : null,
                               ),
                             ),
-                            const SizedBox(width: 24),
-                            IconButton(
-                              tooltip: 'Maju 10 detik',
-                              onPressed: () => _seek(10),
-                              icon: const Icon(
-                                Icons.forward_10_rounded,
-                                size: 30,
-                              ),
+                          ),
+                          IconButton(
+                            tooltip: _fullscreen
+                                ? 'Keluar layar penuh'
+                                : 'Layar penuh',
+                            onPressed: () => _setFullscreen(!_fullscreen),
+                            icon: Icon(
+                              _fullscreen
+                                  ? Icons.fullscreen_exit_rounded
+                                  : Icons.fullscreen_rounded,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  Positioned(
-                    bottom: 0,
-                    left: 12,
-                    right: 4,
-                    child: Row(
-                      children: [
-                        Text(
-                          '${_time(position)} / ${_time(duration)}',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 2,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 5,
-                              ),
-                            ),
-                            child: Slider(
-                              value: duration.inMilliseconds > 0
-                                  ? (position.inMilliseconds /
-                                            duration.inMilliseconds)
-                                        .clamp(0, 1)
-                                  : 0,
-                              semanticFormatterCallback: (v) => _time(
-                                Duration(
-                                  milliseconds: (v * duration.inMilliseconds)
-                                      .round(),
-                                ),
-                              ),
-                              onChanged: duration.inMilliseconds > 0
-                                  ? (v) {
-                                      player?.seekTo(
-                                        Duration(
-                                          milliseconds:
-                                              (duration.inMilliseconds * v)
-                                                  .round(),
-                                        ),
-                                      );
-                                      _scheduleHide();
-                                    }
-                                  : null,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: _fullscreen
-                              ? 'Keluar layar penuh'
-                              : 'Layar penuh',
-                          onPressed: () => _setFullscreen(!_fullscreen),
-                          icon: Icon(
-                            _fullscreen
-                                ? Icons.fullscreen_exit_rounded
-                                : Icons.fullscreen_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (value?.isBuffering == true && !_loading && _error == null)

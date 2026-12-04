@@ -454,11 +454,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: const Text('Nama panggilanmu'),
           content: TextField(
             controller: text,
-            maxLength: 30,
+            maxLength: 24,
             autofocus: true,
             decoration: InputDecoration(
               labelText: 'Nama profil',
-              helperText: '3–30 karakter. Jeda perubahan mengikuti server.',
+              helperText: '3–24 karakter. Jeda perubahan mengikuti server.',
               errorText: error,
             ),
           ),

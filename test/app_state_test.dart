@@ -151,6 +151,14 @@ void main() {
       expect(prefs.getString('bookmarks:user-b'), contains('other'));
     },
   );
+  test(
+    'rename validation matches original backend maximum of 24 characters',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      await expectLater(app.rename('x' * 25), throwsA(isA<AppFailure>()));
+      await expectLater(app.rename('ab'), throwsA(isA<AppFailure>()));
+    },
+  );
   test('preferences persist without changing service configuration', () async {
     await app.setQuality('1080p');
     await app.setAutoplay(false);

@@ -58,6 +58,7 @@ abstract final class K {
       centerTitle: false,
     ),
     dividerColor: border,
+    dividerTheme: const DividerThemeData(color: border, thickness: .5),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: action,

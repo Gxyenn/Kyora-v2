@@ -98,14 +98,17 @@ jobs:
             echo 'Debug only: temporary certificate; not a production release.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Build debug APK
-        run: flutter build apk --debug --dart-define-from-file=config.ci.json
+        run: flutter build apk --debug --split-per-abi --dart-define-from-file=config.ci.json
       - name: Build signed release APK
         if: inputs.signed_release == true
         run: flutter build apk --release --dart-define-from-file=config.ci.json
       - name: Collect APKs
         run: |
           mkdir -p delivery
-          cp build/app/outputs/flutter-apk/app-debug.apk delivery/kyora-v2-debug.apk
+          for apk in build/app/outputs/flutter-apk/app-*-debug.apk; do
+            name="$(basename "$apk" | sed 's/^app-/kyora-v2-/')"
+            cp "$apk" "delivery/$name"
+          done
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
             cp build/app/outputs/flutter-apk/app-release.apk delivery/kyora-v2-release.apk
           fi
@@ -126,7 +129,10 @@ jobs:
           gh release view flutter-latest >/dev/null 2>&1 || gh release create flutter-latest \
             --target "$GITHUB_SHA" --title 'Kyora v2 · latest Flutter build' --prerelease \
             --notes 'Automated stage-1 Flutter build. Debug is not a production release. Google login requires the original Kyora signing secrets. See Actions summary and docs/SIGNING.md.'
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/flutter-latest" \
+            -f sha="$GITHUB_SHA" -F force=true >/dev/null
           gh release upload flutter-latest delivery/* --clobber
+          gh release edit flutter-latest --notes "Stage-1 Flutter build from commit $GITHUB_SHA (Actions run $GITHUB_RUN_ID). APKs are split per ABI; choose arm64-v8a for most current Android phones. Debug is not a production release. Google login requires the original Kyora signing secrets; see docs/SIGNING.md."
           echo 'APKs: https://github.com/${{ github.repository }}/releases/tag/flutter-latest' >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary credentials
         if: always()

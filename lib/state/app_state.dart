@@ -264,8 +264,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> rename(String name) async {
     final clean = name.trim();
-    if (clean.length < 3 || clean.length > 30) {
-      throw const AppFailure('Nama harus berisi 3–30 karakter.');
+    if (clean.length < 3 || clean.length > 24) {
+      throw const AppFailure('Nama harus berisi 3–24 karakter.');
     }
     if (user == null) return;
     user = await cloud.saveProfile({...user!.loginPayload, 'username': clean});
