@@ -143,6 +143,48 @@ class CatalogPage {
   bool get hasNext => nextPage > page;
 }
 
+class GlobalRoom {
+  GlobalRoom.fromJson(Json j)
+    : id = textOf(j['id']),
+      name = textOf(j['name'], 'Room'),
+      description = textOf(j['description']),
+      unread = intOf(j['unread']),
+      lastBody = textOf(j['last_body']);
+  final String id, name, description, lastBody;
+  final int unread;
+}
+
+class GlobalMessage {
+  GlobalMessage.fromJson(Json j)
+    : id = textOf(j['id']),
+      roomId = textOf(j['room_id']),
+      userId = textOf(j['user_id']),
+      body = textOf(j['body']),
+      deleted = j['deleted'] == true,
+      createdAt = intOf(j['created_at']),
+      edited = j['edited'] == true,
+      authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
+      authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
+      authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin';
+  final String id, roomId, userId, body, authorName, authorAvatar;
+  final bool deleted, edited, authorAdmin;
+  final int createdAt;
+}
+
+class ScheduleDay {
+  ScheduleDay.fromJson(Json j)
+    : day = textOf(j['day']),
+      slug = textOf(j['day_slug']),
+      count = intOf(j['count']),
+      items = objectsOf(j['items'])
+          .map(Anime.fromJson)
+          .where((a) => a.slug.isNotEmpty)
+          .toList();
+  final String day, slug;
+  final int count;
+  final List<Anime> items;
+}
+
 class VideoStream {
   VideoStream.fromJson(Json j)
     : url = textOf(j['url']),

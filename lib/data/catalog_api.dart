@@ -290,6 +290,10 @@ class CatalogApi {
     return EpisodeVideo.fromJson(objectOf(response['data']));
   }
 
+  Future<List<ScheduleDay>> schedule() async => objectsOf(
+    (await request('schedule'))['data'],
+  ).map(ScheduleDay.fromJson).where((d) => d.day.isNotEmpty).toList();
+
   Future<void> clearCache() async {
     _memory.clear();
     for (final key in preferences.getKeys().where(

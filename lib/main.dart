@@ -7,8 +7,9 @@ import 'state/app_state.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
+import 'ui/screens/browse_screen.dart';
 import 'ui/screens/profile_screen.dart';
-import 'ui/screens/search_screen.dart';
+import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
 
@@ -193,18 +194,13 @@ class _ShellState extends State<_Shell> {
                   visited.contains(1)
                       ? TickerMode(
                           enabled: tab == 1,
-                          child: const SearchScreen(),
+                          child: const BrowseScreen(),
                         )
                       : const SizedBox.shrink(),
                   visited.contains(2)
                       ? TickerMode(
                           enabled: tab == 2,
-                          child: const _PlaceholderTab(
-                            icon: Icons.calendar_month_rounded,
-                            title: 'Jadwal',
-                            description:
-                                'Jadwal rilis mingguan belum tersedia di versi Flutter.',
-                          ),
+                          child: const ScheduleScreen(),
                         )
                       : const SizedBox.shrink(),
                   visited.contains(3)
@@ -347,50 +343,6 @@ class _KyoraNavBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-  final IconData icon;
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = KyoraDimensScope.of(context).paddingLayar;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 24, pad, 24),
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 8),
-        Text(description, style: const TextStyle(color: K.muted)),
-        const SizedBox(height: 120),
-        Center(
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: Color(0x0DFFFFFF),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 32, color: K.accent),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Center(
-          child: Text(
-            'Fitur ini belum tersedia di versi Flutter.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
     );
   }
 }

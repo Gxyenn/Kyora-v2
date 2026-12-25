@@ -190,6 +190,30 @@ class CloudApi {
     return intOf(data[userId]);
   }
 
+  Future<List<GlobalRoom>> globalRooms() async => objectsOf(
+    (await call('GET', '/global/rooms'))['data'],
+  ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
+
+  Future<List<GlobalMessage>> globalMessages(String roomId) async => objectsOf(
+    (await call(
+      'GET',
+      '/global/messages',
+      query: {'room': roomId, 'limit': '50'},
+    ))['data'],
+  ).map(GlobalMessage.fromJson).where((m) => m.id.isNotEmpty).toList();
+
+  Future<void> sendGlobalMessage(String roomId, String body) async {
+    await call(
+      'POST',
+      '/global/messages',
+      body: {'room': roomId, 'body': body},
+    );
+  }
+
+  Future<void> markGlobalRead(String roomId) async {
+    await call('POST', '/global/read', body: {'room': roomId});
+  }
+
   Future<void> logout() async {
     await call('DELETE', '/session', retry: false);
   }

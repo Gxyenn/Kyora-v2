@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
+import 'global_chat_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
 
@@ -105,6 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _open(Anime anime) => openPage(context, DetailScreen(slug: anime.slug));
 
+  void _openChat() => openPage(context, const GlobalChatScreen());
+
   void _openGenre(Genre g) => openPage(
     context,
     CatalogScreen(
@@ -191,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
               bookmarkCount: app.bookmarks.length,
               onProfile: widget.onProfile,
               onCollection: () => openPage(context, const CollectionScreen()),
+              onChat: _openChat,
             ),
           ),
           Padding(
@@ -394,6 +398,7 @@ class _HomeHeader extends StatelessWidget {
     required this.bookmarkCount,
     required this.onProfile,
     required this.onCollection,
+    required this.onChat,
   });
 
   final UserProfile? user;
@@ -401,6 +406,7 @@ class _HomeHeader extends StatelessWidget {
   final int bookmarkCount;
   final VoidCallback onProfile;
   final VoidCallback onCollection;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -459,6 +465,15 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Obrolan global',
+          onPressed: onChat,
+          icon: const Icon(
+            Icons.forum_outlined,
+            size: 21,
+            color: K.text,
           ),
         ),
         IconButton(
