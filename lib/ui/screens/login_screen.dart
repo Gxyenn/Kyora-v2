@@ -1,177 +1,300 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/app_state.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
+import '../widgets/kyora_logo.dart';
+import 'onboarding_screen.dart';
+import 'splash_screen.dart';
 
+/// Gerbang login Google — port `LoginScreen` di `AuthScreens.kt`.
+///
+/// Sengaja ringkas: logo mengambang, satu judul, satu kalimat, tombol Google
+/// putih bulat, dan satu baris kebijakan privasi. Membuka Google Account Picker
+/// asli milik sistem (bukan WebView).
 class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.onSignedIn});
+  final VoidCallback? onSignedIn;
 
-  void _privacy(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(24, 0, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Ketentuan & privasi',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-              SizedBox(height: 16),
-              Text(
-                'Login menggunakan Google untuk menghubungkan akun Kyora. '
-                'Identitas profil, bookmark, dan riwayat tontonan disimpan di backend Kyora yang sudah ada. '
-                'Token sesi disimpan pada penyimpanan aman perangkat.\n\n'
-                'Katalog dan video disediakan pihak ketiga; ketersediaan dapat berubah. '
-                'Gunakan aplikasi sesuai hukum dan hak distribusi yang berlaku di wilayahmu. '
-                'Jangan menyalahgunakan layanan atau identitas pengguna lain.\n\n'
-                'Keluar dari akun menghapus sesi lokal. Untuk permintaan terkait data akun, '
-                'hubungi pengelola Kyora melalui gxyenndev@gmail.com.',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _masuk(BuildContext context, {bool forcePicker = false}) async {
+    final app = context.read<AppState>();
+    if (!app.termsAccepted) {
+      await app.acceptTerms(true);
+    }
+    await app.signIn(forcePicker: forcePicker);
+    if (app.user != null) onSignedIn?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 500),
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 18),
-                          const Brand(),
-                          const SizedBox(height: 28),
-                          Center(
-                            child: Semantics(
-                              image: true,
-                              label: 'Maskot Kyora',
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(24),
-                                child: Image.asset(
-                                  'assets/images/kyora_mascot.webp',
-                                  height: (constraints.maxHeight * .22).clamp(
-                                    120.0,
-                                    200.0,
-                                  ),
-                                  fit: BoxFit.contain,
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SizedBox(height: 24),
+                        MasukHalus(
+                          naik: 20,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Mengambang(
+                                jarak: 8,
+                                child: KyoraMascotCard(size: 104),
+                              ),
+                              const SizedBox(height: 26),
+                              const Text(
+                                'Masuk ke Kyora',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: K.text,
+                                  fontSize: 29,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.7,
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Simpan bookmark dan riwayat tontonmu.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: K.muted, fontSize: 15),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Cerita baru, setiap hari',
-                            style: TextStyle(
-                              color: K.accent,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Satu tempat.\nSeribu dunia.',
-                            style: Theme.of(context).textTheme.headlineLarge,
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Temukan anime favoritmu. Lanjutkan ceritanya, tepat dari tempat kamu berhenti.',
-                            style: TextStyle(
-                              color: K.secondaryText,
-                              fontSize: 15,
-                              height: 1.55,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          CheckboxListTile(
-                            value: app.termsAccepted,
-                            contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: const Text(
-                              'Saya menyetujui ketentuan & privasi Kyora',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                            onChanged: app.busy
-                                ? null
-                                : (v) => app.acceptTerms(v ?? false),
-                          ),
-                          TextButton(
-                            onPressed: () => _privacy(context),
-                            child: const Text('Baca ketentuan & privasi'),
-                          ),
-                          if (app.authError != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  app.authError!,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(height: 36),
+                        MasukHalus(
+                          delay: const Duration(milliseconds: 200),
+                          naik: 24,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GoogleSignInButton(
+                                busy: app.busy,
+                                onTap: () => _masuk(context),
+                              ),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                child: app.busy && app.statusMuat.isNotEmpty
+                                    ? Padding(
+                                        key: ValueKey(app.statusMuat),
+                                        padding: const EdgeInsets.only(top: 12),
+                                        child: AnimasiMemuatServer(
+                                          teks: app.statusMuat,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                              if (app.authError != null && !app.busy) ...[
+                                const SizedBox(height: 6),
+                                TextButton(
+                                  onPressed: () =>
+                                      _masuk(context, forcePicker: true),
+                                  child: Text(
+                                    'Pilih akun Google',
+                                    style: TextStyle(
+                                      color: K.accent,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: app.busy || !app.termsAccepted
-                                  ? null
-                                  : app.signIn,
-                              icon: app.busy
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                const SizedBox(height: 4),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    app.authError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: K.rose,
+                                      fontSize: 12,
+                                      height: 17 / 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Dengan masuk, kamu menyetujui ',
+                                    style: TextStyle(
+                                      color: K.muted,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => showPrivacySheet(context),
+                                    child: Text(
+                                      'Kebijakan Privasi',
+                                      style: TextStyle(
+                                        color: K.accent,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
-                                    )
-                                  : const Icon(Icons.account_circle_outlined),
-                              label: Text(
-                                app.busy
-                                    ? 'Menghubungkan akun…'
-                                    : 'Lanjutkan dengan Google',
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
+                              const SizedBox(height: 26),
+                            ],
                           ),
-                          const SizedBox(height: 18),
-                          const Center(
-                            child: Text(
-                              'Akun yang sama. Koleksi yang sama. Kyora yang baru.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: K.muted, fontSize: 11),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol Google putih bulat — port `GoogleButton` di `AuthScreens.kt`.
+class GoogleSignInButton extends StatefulWidget {
+  const GoogleSignInButton({
+    super.key,
+    required this.busy,
+    required this.onTap,
+  });
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  State<GoogleSignInButton> createState() => _GoogleSignInButtonState();
+}
+
+class _GoogleSignInButtonState extends State<GoogleSignInButton> {
+  bool _tekan = false;
+  int _titik = 1;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _aturTimer();
+  }
+
+  @override
+  void didUpdateWidget(GoogleSignInButton old) {
+    super.didUpdateWidget(old);
+    if (old.busy != widget.busy) _aturTimer();
+  }
+
+  void _aturTimer() {
+    _timer?.cancel();
+    if (widget.busy) {
+      _timer = Timer.periodic(const Duration(milliseconds: 360), (_) {
+        if (mounted) setState(() => _titik = (_titik % 3) + 1);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: !widget.busy,
+      label: widget.busy ? 'Memuat' : 'Lanjutkan dengan Google',
+      child: GestureDetector(
+        onTapDown: widget.busy ? null : (_) => setState(() => _tekan = true),
+        onTapCancel: () => setState(() => _tekan = false),
+        onTapUp: (_) => setState(() => _tekan = false),
+        onTap: widget.busy ? null : widget.onTap,
+        child: AnimatedScale(
+          scale: _tekan ? 0.97 : 1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Container(
+            width: double.infinity,
+            height: 60,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(60)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: widget.busy
+                    ? [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: K.accent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Memuat${'.' * _titik}',
+                          style: const TextStyle(
+                            color: Color(0xFF1F1F1F),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ]
+                    : [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF1F5FF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Text(
+                            'G',
+                            style: TextStyle(
+                              color: Color(0xFF4285F4),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Flexible(
+                          child: Text(
+                            'Lanjutkan dengan Google',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xFF1F1F1F),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+              ),
+            ),
+          ),
         ),
       ),
     );

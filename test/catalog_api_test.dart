@@ -6,6 +6,8 @@ import 'package:kyora/core/config.dart';
 import 'package:kyora/data/catalog_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const _testBase = 'https://kyora-backend.test/functions/v1/kyora/anime';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences prefs;
@@ -13,22 +15,30 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
   });
-  test('catalog URLs preserve original source and safely encode query', () {
-    final api = CatalogApi(prefs);
-    final uri = api.uri('search', {'q': 'A & B', 'page': '2'});
-    expect(uri.host, 'velydocs.ai.studio');
-    expect(uri.queryParameters['source'], 'kuramanime');
-    expect(uri.queryParameters['q'], 'A & B');
-    api.dispose();
-  });
+  test(
+    'catalog URLs route through Kyora backend proxy without source or key params',
+    () {
+      final api = CatalogApi(prefs, baseUrl: _testBase);
+      final uri = api.uri('search', {'q': 'A & B', 'page': '2'});
+      expect(uri.host, 'kyora-backend.test');
+      expect(uri.path, '/functions/v1/kyora/anime/search');
+      expect(uri.queryParameters.containsKey('source'), false);
+      expect(uri.queryParameters.containsKey('key'), false);
+      expect(uri.queryParameters['q'], 'A & B');
+      api.dispose();
+    },
+  );
   test(
     'catalog responses are cached; fresh request bypasses cached content',
     () async {
       var calls = 0;
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
+        appToken: 'token-test',
         client: MockClient((request) async {
           calls++;
+          expect(request.headers['x-kyora-token'], 'token-test');
           return http.Response(
             jsonEncode({'success': true, 'data': calls}),
             200,
@@ -49,6 +59,7 @@ void main() {
       var offline = false;
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
         client: MockClient((request) async {
           if (offline) throw http.ClientException('offline');
           return http.Response(
@@ -57,9 +68,9 @@ void main() {
           );
         }),
       );
-      await api.request('popular');
+      await api.request('ongoing');
       offline = true;
-      final result = await api.request('popular', fresh: true);
+      final result = await api.request('ongoing', fresh: true);
       expect(result['data'][0]['slug'], 'real');
       api.dispose();
     },
@@ -70,6 +81,7 @@ void main() {
       final requests = <http.Request>[];
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
         client: MockClient((request) async {
           requests.add(request);
           return http.Response(
@@ -94,11 +106,12 @@ void main() {
     },
   );
   test(
-    'episode fresh-link failure falls back to original provider endpoint',
+    'episode fresh-link failure falls back to non-refresh endpoint',
     () async {
       final requests = <http.Request>[];
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
         client: MockClient((request) async {
           requests.add(request);
           if (request.url.queryParameters['refresh'] == 'true') {
@@ -118,6 +131,7 @@ void main() {
     () async {
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
         client: MockClient(
           (request) async => http.Response(
             '{"error":"https://secret.test/?token=private"}',
@@ -144,6 +158,7 @@ void main() {
       await prefs.setString('bookmarks:user-a', '[]');
       final api = CatalogApi(
         prefs,
+        baseUrl: _testBase,
         client: MockClient(
           (r) async => http.Response(
             '{"data":[{"slug":"hentai","name":"Hentai"},{"slug":"action","name":"Action"}]}',

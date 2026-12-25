@@ -6,10 +6,18 @@ import '../core/config.dart';
 import 'models.dart';
 
 class CatalogApi {
-  CatalogApi(this.preferences, {http.Client? client})
-    : _client = client ?? http.Client();
+  CatalogApi(
+    this.preferences, {
+    http.Client? client,
+    String? baseUrl,
+    String appToken = AppConfig.cloudToken,
+  }) : _client = client ?? http.Client(),
+       _baseUrl = baseUrl,
+       _appToken = appToken;
   final SharedPreferences preferences;
   final http.Client _client;
+  final String? _baseUrl;
+  final String _appToken;
   final Map<String, Json> _memory = {};
   final Map<String, Future<Json>> _pending = {};
   final Map<String, Future<AnimeDetail>> _details = {};
@@ -17,13 +25,20 @@ class CatalogApi {
   final Set<String> _safe = {};
   Future<void>? _filterReady;
 
+  String get _base {
+    final raw =
+        _baseUrl ?? (AppConfig.backendConfigured ? AppConfig.catalogBase : '');
+    var v = raw.trim();
+    while (v.endsWith('/')) {
+      v = v.substring(0, v.length - 1);
+    }
+    return v;
+  }
+
   Uri uri(String path, [Map<String, String> query = const {}]) =>
-      Uri.parse('${AppConfig.catalogBase}/$path').replace(
-        queryParameters: {
-          ...query,
-          'source': AppConfig.source,
-          if (AppConfig.catalogKey.isNotEmpty) 'key': AppConfig.catalogKey,
-        },
+      Uri.parse('$_base/$path').replace(
+        // Tanpa `source` dan tanpa kunci katalog: keduanya urusan server.
+        queryParameters: query.isEmpty ? null : query,
       );
 
   Future<Json> request(
@@ -70,14 +85,19 @@ class CatalogApi {
     bool fresh,
   ) async {
     try {
+      if (_base.isEmpty) {
+        throw const AppFailure(
+          'Alamat server Kyora belum disertakan saat build aplikasi.',
+        );
+      }
       final response = await _client
           .get(
             uri(path, query),
             headers: {
               'Accept': 'application/json',
-              'User-Agent': 'Kyora/1.0 (Android)',
-              if (AppConfig.catalogKey.isNotEmpty)
-                'X-API-Key': AppConfig.catalogKey,
+              'User-Agent': AppConfig.apiUserAgent,
+              // Rute /anime/* di belakang gerbang token bersama backend.
+              if (_appToken.isNotEmpty) 'x-kyora-token': _appToken,
               if (!cache || fresh) 'Cache-Control': 'no-cache',
             },
           )
@@ -174,26 +194,29 @@ class CatalogApi {
   }
 
   Future<CatalogPage> list(
-    String action, {
+    String actionIn, {
     int page = 1,
     String? query,
     bool refresh = false,
   }) async {
+    final action = switch (actionIn) {
+      'recent-updates' => 'ongoing',
+      'hype' => 'popular',
+      'anime-list' => 'completed',
+      _ => actionIn,
+    };
+    final params = <String, String>{
+      'page': '$page',
+      if (query != null && query.isNotEmpty) 'q': query,
+      if (action == 'recommended') 'orderby': 'rating',
+    };
     var result = CatalogPage.fromJson(
-      await request(
-        action,
-        fresh: refresh,
-        query: {'page': '$page', 'q': ?query},
-      ),
+      await request(action, fresh: refresh, query: params),
       requestedPage: page,
     );
     if (action == 'search' && page == 1 && result.items.isEmpty) {
       result = CatalogPage.fromJson(
-        await request(
-          action,
-          fresh: true,
-          query: {'page': '$page', 'q': query ?? ''},
-        ),
+        await request(action, fresh: true, query: params),
         requestedPage: page,
       );
     }

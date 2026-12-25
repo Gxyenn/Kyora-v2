@@ -88,7 +88,7 @@ void main() {
       expect(headers.keys.where((k) => k.toLowerCase() == 'referer').length, 1);
     },
   );
-  test('empty headers do not delete required video fallbacks', () {
+  test('empty headers preserve neutral User-Agent and HLS host Referer', () {
     final video = EpisodeVideo.fromJson({
       'stream_headers': {'Referer': ''},
       'streams': [
@@ -96,11 +96,18 @@ void main() {
           'url': 'https://video.test/x',
           'headers': {'User-Agent': ''},
         },
+        {
+          'url': 'https://video.test/master.m3u8',
+          'headers': {'User-Agent': '', 'Referer': ''},
+        },
       ],
     });
-    final headers = video.headersFor(video.streams.single);
-    expect(headers['Referer'], isNotEmpty);
-    expect(headers['User-Agent'], isNotEmpty);
+    final neutral = video.headersFor(video.streams.first);
+    expect(neutral.containsKey('Referer'), false);
+    expect(neutral['User-Agent'], isNotEmpty);
+    final hls = video.headersFor(video.streams.last);
+    expect(hls['Referer'], 'https://play.xtwap.top/');
+    expect(hls['User-Agent'], isNotEmpty);
   });
   test('non-http streams are not passed to native video player', () {
     final video = EpisodeVideo.fromJson({

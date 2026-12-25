@@ -9,9 +9,12 @@ import 'package:kyora/data/models.dart';
 import 'package:kyora/state/app_state.dart';
 import 'package:kyora/ui/screens/home_screen.dart';
 import 'package:kyora/ui/screens/login_screen.dart';
+import 'package:kyora/ui/screens/onboarding_screen.dart';
 import 'package:kyora/ui/screens/profile_screen.dart';
 import 'package:kyora/ui/screens/search_screen.dart';
+import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
+import 'package:kyora/ui/widgets/kyora_logo.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +24,7 @@ class FixtureCatalog extends CatalogApi {
   Future<List<Genre>> genres() async => [const Genre('Action', 'action')];
   @override
   Future<CatalogPage> list(
-    String action, {
+    String actionIn, {
     int page = 1,
     String? query,
     bool refresh = false,
@@ -56,7 +59,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     app = AppState(prefs, catalog: FixtureCatalog(prefs));
+    await app.setReducedMotion(true);
   });
+  tearDown(() => app.dispose());
+
   Future<void> mount(
     WidgetTester tester,
     Widget child, {
@@ -71,14 +77,15 @@ void main() {
         value: app,
         child: MaterialApp(
           theme: K.theme,
+          builder: (context, inner) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: KyoraDimensScope(
+              dimens: KyoraDimens.hitung(size.width),
+              child: KyoraBackdrop(child: inner!),
+            ),
+          ),
           home: RepaintBoundary(key: capture, child: child),
         ),
-      ),
-    );
-    await tester.runAsync(
-      () => precacheImage(
-        const AssetImage('assets/images/kyora_mascot.webp'),
-        capture.currentContext!,
       ),
     );
     await tester.pumpAndSettle();
@@ -97,25 +104,66 @@ void main() {
   }
 
   testWidgets(
-    'login requires explicit terms acceptance and displays real mascot',
+    'splash assembles monogram and completes zoom-through gate cleanly',
     (tester) async {
-      await mount(tester, const LoginScreen());
-      var button = tester.widget<FilledButton>(
-        find.byWidgetPredicate((widget) => widget is FilledButton),
+      var finished = false;
+      var selesai = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: K.theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: SplashScreen(
+            healthCheck: () async => true,
+            onFinished: () => finished = true,
+            onSelesai: () => selesai = true,
+          ),
+        ),
       );
-      expect(button.onPressed, null);
-      await tester.runAsync(() => screenshot('login-mobile'));
-      await tester.ensureVisible(find.byType(CheckboxListTile));
-      await tester.tap(find.byType(CheckboxListTile));
-      await tester.pumpAndSettle();
-      button = tester.widget<FilledButton>(
-        find.byWidgetPredicate((widget) => widget is FilledButton),
-      );
-      expect(button.onPressed, isNotNull);
-      expect(app.termsAccepted, true);
+      expect(find.byType(KyoraMark), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 3500));
+      expect(finished, true);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(selesai, true);
       expect(tester.takeException(), null);
     },
   );
+
+  testWidgets(
+    'onboarding policy acceptance transitions through 3-step intro pager',
+    (tester) async {
+      var accepted = false;
+      await mount(tester, OnboardingScreen(onAccepted: () => accepted = true));
+      expect(find.text('Konten aman & privasi'), findsOneWidget);
+      await tester.tap(find.text('Setuju'));
+      await tester.pumpAndSettle();
+      expect(app.termsAccepted, true);
+      expect(find.text('Tonton tanpa gangguan'), findsOneWidget);
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      expect(find.text('Koleksimu aman'), findsOneWidget);
+      await tester.tap(find.text('Mulai'));
+      await tester.pumpAndSettle();
+      expect(accepted, true);
+      expect(tester.takeException(), null);
+    },
+  );
+
+  testWidgets('login displays Kyora monogram card and Google button', (
+    tester,
+  ) async {
+    await mount(tester, const LoginScreen());
+    expect(find.byType(KyoraMascotCard), findsOneWidget);
+    expect(find.text('Masuk ke Kyora'), findsOneWidget);
+    expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
+    await tester.runAsync(() => screenshot('login-mobile'));
+    expect(tester.takeException(), null);
+  });
+
   for (final size in [
     const Size(320, 720),
     const Size(768, 1024),
@@ -125,42 +173,44 @@ void main() {
       tester,
     ) async {
       await mount(tester, const LoginScreen(), size: size);
-      await tester.ensureVisible(
-        find.byWidgetPredicate((widget) => widget is FilledButton),
-      );
+      await tester.ensureVisible(find.byType(GoogleSignInButton));
       await tester.pumpAndSettle();
       expect(tester.takeException(), null);
     });
   }
+
   testWidgets(
-    'search genre chip loads real result widgets and preserves the query',
+    'search field loads single-row result cards and records recent search',
     (tester) async {
       await mount(tester, const Scaffold(body: SearchScreen()));
       await tester.enterText(find.byType(TextField), 'test');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Anime untuk pengujian'), findsOneWidget);
-      expect(find.text('test'), findsOneWidget);
+      expect(find.text('Hasil untuk “test”'), findsOneWidget);
       expect(tester.takeException(), null);
       await tester.runAsync(() => screenshot('search-mobile-test-fixture'));
     },
   );
+
   testWidgets('home independently displays feed sections without overflow', (
     tester,
   ) async {
     app.user = UserProfile.fromJson({'id': 'test-user', 'name': 'Nakama Uji'});
-    await app.setReducedMotion(true);
     await mount(
       tester,
       Scaffold(
         body: HomeScreen(onSearch: () {}, onProfile: () {}),
       ),
     );
-    expect(find.text('Mau ke dunia mana?'), findsOneWidget);
+    expect(find.text('Nakama Uji'), findsOneWidget);
+    expect(find.text('Cari anime, genre, atau judul…'), findsOneWidget);
+    expect(find.text('Update Terbaru'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
   testWidgets('profile hides admin verification from members', (tester) async {
     app.user = UserProfile.fromJson({
       'id': 'test-user',
@@ -170,6 +220,7 @@ void main() {
     await mount(tester, const Scaffold(body: ProfileScreen()));
     expect(find.byIcon(Icons.verified_rounded), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
+    expect(find.text('Atur @username'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.runAsync(() => screenshot('profile-mobile-test-account'));
   });

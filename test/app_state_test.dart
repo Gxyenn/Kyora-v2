@@ -166,6 +166,11 @@ void main() {
     expect(app.quality, '1080p');
     expect(app.autoplay, false);
     expect(app.reducedMotion, true);
-    expect(AppConfig.source, 'kuramanime');
+    expect(AppConfig.googleClientId, isNotEmpty);
+  });
+  test('handle validation matches backend 3-20 alphanumeric rule', () async {
+    app.user = UserProfile.fromJson({'id': 'user-a'});
+    await expectLater(app.setHandle('ab'), throwsA(isA<AppFailure>()));
+    await expectLater(app.setHandle('bad_handle!'), throwsA(isA<AppFailure>()));
   });
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Palet gelap Kyora — cermin dari `ui/theme/Color.kt`.
+
+      Berkas ini hanya dipakai sebelum Compose hidup (windowBackground saat aplikasi dibuka,
+      splash, dan alias lama). Karena itu isinya harus SAMA dengan palet Compose: dulu di sini
+      masih tersisa biru #3B82F6 / #93C5FD dari tema lama, sehingga sepersekian detik pertama
+      aplikasi berkedip biru sebelum berganti ke aksen ungu.
+
+      Warna aksen di bawah adalah aksen BAWAAN (`KATALOG_AKSEN` pertama, id "kyora"). Aksen
+      pilihan pengguna diterapkan Compose, bukan XML — XML tidak bisa membaca StyleStore.
+    -->
+    <color name="kyora_bg">#16151D</color>          <!-- LatarTengah -->
+    <color name="kyora_card">#1AFFFFFF</color>      <!-- KyoraCard: kaca putih 10% -->
+    <color name="kyora_primary">#7052E8</color>     <!-- KyoraPrimary (aksen bawaan) -->
+    <color name="kyora_accent">#7052E8</color>      <!-- KyoraAccent (aksen bawaan) -->
+    <color name="kyora_on_primary">#FFFFFF</color>  <!-- KyoraPrimaryForeground -->
+    <color name="ic_launcher_background">#16151D</color> <!-- samakan dengan LatarTengah -->
+
+    <!-- Alias kompatibilitas untuk resource project lama bila masih tertinggal. -->
+    <color name="primary">#7052E8</color>
+    <color name="on_primary">#FFFFFF</color>
+</resources>

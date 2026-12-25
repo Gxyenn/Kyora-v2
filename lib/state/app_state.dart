@@ -37,7 +37,9 @@ class AppState extends ChangeNotifier {
   final FlutterSecureStorage storage;
   final GoogleSignIn google;
   UserProfile? user;
-  bool booting = true, busy = false;
+  int? userXp;
+  bool booting = true, busy = false, masukLagi = false;
+  String statusMuat = '';
   String? authError, syncError;
   List<Anime> bookmarks = [];
   List<WatchEntry> history = [];
@@ -46,19 +48,25 @@ class AppState extends ChangeNotifier {
   String get quality => preferences.getString('quality') ?? '720p';
   bool get reducedMotion => preferences.getBool('reduced-motion') ?? false;
   int _generation = 0;
+  Future<void>? _bootFuture;
   String _key(String name, [String? id]) =>
       '$name:${id ?? user?.id ?? 'guest'}';
 
-  Future<void> initialize() async {
+  Future<void> initialize({void Function(String)? onStatus}) =>
+      _bootFuture ??= _doInitialize(onStatus);
+
+  Future<void> _doInitialize(void Function(String)? onStatus) async {
     try {
       cloud.session = await storage.read(key: 'kyora-session');
       final raw = await storage.read(key: 'kyora-profile');
       if (raw != null && cloud.session != null) {
+        onStatus?.call('Memulihkan sesi');
         user = UserProfile.fromJson(objectOf(jsonDecode(raw)));
         _readCollections();
         try {
           user = await cloud.me();
           await _storeProfile();
+          onStatus?.call('Menyelaraskan koleksi');
           await sync();
         } on AppFailure catch (e) {
           if (e.status == 401 || e.status == 403) {
@@ -80,15 +88,28 @@ class AppState extends ChangeNotifier {
 
   Future<void> acceptTerms(bool value) async {
     await preferences.setBool('terms-v1', value);
+    if (value) masukLagi = false;
     notifyListeners();
   }
 
-  Future<void> signIn() async {
+  void clearMasukLagi() {
+    if (!masukLagi) return;
+    masukLagi = false;
+    notifyListeners();
+  }
+
+  Future<void> signIn({bool forcePicker = false}) async {
     if (busy || !termsAccepted) return;
     busy = true;
     authError = null;
+    statusMuat = 'Menghubungkan server';
     notifyListeners();
     try {
+      if (forcePicker) {
+        try {
+          await google.signOut();
+        } catch (_) {}
+      }
       final account = await google.signIn();
       if (account == null) return;
       final token = (await account.authentication).idToken;
@@ -98,6 +119,8 @@ class AppState extends ChangeNotifier {
         );
       }
       await cloud.createSession(token);
+      statusMuat = 'Memuat profil';
+      notifyListeners();
       final payload = <String, dynamic>{
         'id': account.id,
         'email': account.email,
@@ -111,11 +134,15 @@ class AppState extends ChangeNotifier {
       await _storeProfile();
       _generation++;
       _readCollections();
+      statusMuat = 'Menyelaraskan koleksi';
+      notifyListeners();
       await sync();
+      masukLagi = false;
     } catch (e) {
       authError = friendlyError(e);
       await _clearSession();
     } finally {
+      statusMuat = '';
       busy = false;
       notifyListeners();
     }
@@ -196,6 +223,10 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (generation == _generation) syncError = friendlyError(e);
     }
+    try {
+      final xp = await cloud.fetchXp(current.id);
+      if (generation == _generation && xp != null) userXp = xp;
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -273,6 +304,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  static final RegExp _polaHandle = RegExp(r'^[a-zA-Z0-9]{3,20}$');
+  Future<void> setHandle(String raw) async {
+    final bersih = raw.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (!_polaHandle.hasMatch(bersih)) {
+      throw const AppFailure(
+        'Username 3–20 karakter: hanya huruf biasa (a–z) dan angka.',
+      );
+    }
+    final current = user;
+    if (current == null) return;
+    final saved = await cloud.saveHandle(current.id, bersih.toLowerCase());
+    user = UserProfile.fromJson({...current.data, 'handle': saved});
+    await _storeProfile();
+    notifyListeners();
+  }
+
+  Future<void> updateBio(String raw) async {
+    final bersih = raw.trim();
+    if (bersih.length > 160) {
+      throw const AppFailure('Bio maksimal 160 karakter.');
+    }
+    final current = user;
+    if (current == null) return;
+    user = await cloud.saveProfile({...current.loginPayload, 'bio': bersih});
+    await _storeProfile();
+    notifyListeners();
+  }
+
   Future<void> setAutoplay(bool value) async {
     await preferences.setBool('autoplay', value);
     notifyListeners();
@@ -291,6 +350,7 @@ class AppState extends ChangeNotifier {
   Future<void> _clearSession() async {
     _generation++;
     user = null;
+    userXp = null;
     bookmarks = [];
     history = [];
     cloud.session = null;
@@ -320,6 +380,7 @@ class AppState extends ChangeNotifier {
     }
     await catalog.clearCache();
     syncError = null;
+    masukLagi = true;
     busy = false;
     notifyListeners();
   }

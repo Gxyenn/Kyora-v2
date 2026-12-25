@@ -1,32 +1,38 @@
 #!/usr/bin/env python3
-"""Read-only smoke checks against the SAME services as Kotlin. Never logs keys/URLs."""
+"""Read-only smoke checks against the SAME VPS backend as Kotlin. Never logs keys/URLs."""
 import json
 import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 config = json.loads(Path('config.local.json').read_text())
-catalog = 'https://velydocs.ai.studio/gxyenn/api/anime'
-cloud = 'https://exroacinloirouierqkj.supabase.co/functions/v1/kyora'
+cloud = config['KYORA_BACKEND_URL'].strip().rstrip('/')
+catalog = cloud + '/anime'
+headers_common = {
+    'x-kyora-token': config['KYORA_API_TOKEN'],
+    'User-Agent': 'Kyora/1.0 (Android)',
+    'Accept': 'application/json',
+}
 
-def get(base, path, query=None, headers=None):
+
+def get(base, path, query=None):
     url = base + '/' + path
     if query:
         url += '?' + urllib.parse.urlencode(query)
-    request = urllib.request.Request(url, headers=headers or {})
+    request = urllib.request.Request(url, headers=headers_common)
     with urllib.request.urlopen(request, timeout=40) as response:
         return json.load(response)
 
+
 def anime(path, extra=None):
-    return get(catalog, path, {'source': 'kuramanime', **(extra or {})},
-               {'X-API-Key': config['KYORA_CATALOG_KEY'], 'User-Agent': 'Kyora/1.0 (Android)'})
+    return get(catalog, path, extra)
+
 
 failures = 0
 for name, task in [
-    ('existing backend health', lambda: get(cloud, 'health', headers={'x-kyora-token': config['KYORA_API_TOKEN']})),
-    ('catalog recent updates', lambda: anime('recent-updates', {'page': 1})),
+    ('existing backend health', lambda: get(cloud, 'health')),
+    ('catalog ongoing updates', lambda: anime('ongoing', {'page': 1})),
     ('catalog search', lambda: anime('search', {'q': 'Naruto', 'page': 1})),
 ]:
     try:
@@ -38,8 +44,8 @@ for name, task in [
         failures += 1
         print('FAIL:', name, type(error).__name__)
 try:
-    popular = anime('popular', {'page': 1})['data']
-    slug = popular[0]['slug']
+    ongoing = anime('ongoing', {'page': 1})['data']
+    slug = ongoing[0]['slug']
     detail = anime('detail/' + urllib.parse.quote(slug, safe=''))['data']
     print('PASS: anime detail; episode count:', len(detail.get('episodes', [])))
     if '--episode' in sys.argv and detail.get('episodes'):

@@ -5,12 +5,15 @@ import 'package:http/testing.dart';
 import 'package:kyora/core/config.dart';
 import 'package:kyora/data/cloud_api.dart';
 
+const _testCloud = 'https://kyora-backend.test/functions/v1/kyora';
+
 void main() {
   test(
     'Google token exchanges for Kyora session and requests preserve header contract',
     () async {
       final requests = <http.Request>[];
       final api = CloudApi(
+        baseUrl: _testCloud,
         appToken: 'application-test',
         client: MockClient((r) async {
           requests.add(r);
@@ -27,7 +30,7 @@ void main() {
       expect(requests.first.headers['x-google-id-token'], 'google-id-test');
       expect(requests.first.headers['x-kyora-token'], 'application-test');
       expect(requests.last.headers['x-kyora-session'], 'session-test');
-      expect(requests.last.url.host, 'exroacinloirouierqkj.supabase.co');
+      expect(requests.last.url.host, 'kyora-backend.test');
       api.dispose();
     },
   );
@@ -35,6 +38,7 @@ void main() {
     var requests = 0;
     var refreshes = 0;
     final api = CloudApi(
+      baseUrl: _testCloud,
       appToken: 'test',
       client: MockClient((r) async {
         requests++;
@@ -57,6 +61,7 @@ void main() {
   test('persistent 401 cannot cause an authentication refresh loop', () async {
     var count = 0;
     final api = CloudApi(
+      baseUrl: _testCloud,
       appToken: 'test',
       client: MockClient((r) async {
         count++;
@@ -73,6 +78,7 @@ void main() {
     () async {
       var refreshed = false;
       final api = CloudApi(
+        baseUrl: _testCloud,
         appToken: 'wrong',
         client: MockClient(
           (r) async => http.Response('{"error":"Token tidak valid"}', 401),
@@ -88,9 +94,10 @@ void main() {
     },
   );
   test(
-    'history progress uses the original body envelope, never Supabase direct writes',
+    'history progress uses the original body envelope on the configured backend',
     () async {
       final api = CloudApi(
+        baseUrl: _testCloud,
         appToken: 'test',
         client: MockClient((r) async {
           final body = jsonDecode(r.body) as Map;

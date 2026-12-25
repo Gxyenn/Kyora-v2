@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../theme.dart';
+import 'kyora_logo.dart';
+
+export 'kyora_logo.dart';
 
 void message(BuildContext context, Object error) {
   ScaffoldMessenger.of(
@@ -39,70 +42,16 @@ Future<T?> openPage<T>(BuildContext context, Widget page) =>
     );
 
 class Brand extends StatelessWidget {
-  const Brand({super.key, this.small = false});
+  const Brand({super.key, this.small = false, this.subtitle});
   final bool small;
+  final String? subtitle;
+
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: small ? 32 : 40,
-        height: small ? 32 : 40,
-        decoration: BoxDecoration(
-          color: K.action,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: CustomPaint(painter: _Mark()),
-      ),
-      const SizedBox(width: 10),
-      Text(
-        'kyora',
-        style: TextStyle(
-          fontSize: small ? 24 : 29,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1.4,
-        ),
-      ),
-      const SizedBox(width: 8),
-      Text(
-        'v2',
-        style: TextStyle(
-          fontSize: 11,
-          color: K.accent,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => KyoraLogo(
+    markSize: small ? 34 : 38,
+    titleSize: small ? 18 : 20,
+    subtitle: subtitle,
   );
-}
-
-class _Mark extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = Colors.white
-      ..strokeWidth = size.width * .085
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(
-      Offset(size.width * .32, size.height * .25),
-      Offset(size.width * .32, size.height * .75),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width * .65, size.height * .26),
-      Offset(size.width * .34, size.height * .5),
-      p,
-    );
-    canvas.drawLine(
-      Offset(size.width * .37, size.height * .48),
-      Offset(size.width * .68, size.height * .75),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Mark oldDelegate) => false;
 }
 
 class Poster extends StatelessWidget {
@@ -464,6 +413,199 @@ class AnimeGrid extends StatelessWidget {
       ),
       if (footer != null) SliverToBoxAdapter(child: footer),
       const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ],
+  );
+}
+
+/// Satu baris kartu anime horizontal — port `AnimeListRow` di `AnimeCard.kt`.
+/// Dipakai oleh seksi Selesai di Beranda dan daftar hasil di Pencarian supaya
+/// judul utuh tidak terpotong seperti pada grid sempit.
+class AnimeListRow extends StatelessWidget {
+  const AnimeListRow({
+    super.key,
+    required this.anime,
+    required this.onTap,
+    this.index,
+  });
+
+  final Anime anime;
+  final VoidCallback onTap;
+  final int? index;
+
+  String? _labelEpisode(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return null;
+    if (t.toLowerCase().contains('ep')) return t;
+    return '$t Eps';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eps = _labelEpisode(anime.episode);
+    final status = anime.status.trim();
+    final tipe = anime.type.trim();
+    final skor = anime.score.trim();
+
+    return Material(
+      color: const Color(0x0DFFFFFF),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 112,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 80,
+                height: 112,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Poster(
+                      anime.poster,
+                      width: 80,
+                      height: 112,
+                      label: anime.title,
+                    ),
+                    if (index != null)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.58),
+                            borderRadius: const BorderRadius.only(
+                              bottomRight: Radius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            '${index! + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (eps != null || status.isNotEmpty || tipe.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 5),
+                          child: Wrap(
+                            spacing: 5,
+                            runSpacing: 4,
+                            children: [
+                              if (eps != null) _InfoChip(eps, aksen: true),
+                              if (status.isNotEmpty) _InfoChip(status),
+                              if (tipe.isNotEmpty) _InfoChip(tipe),
+                            ],
+                          ),
+                        ),
+                      Text(
+                        anime.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 19 / 15,
+                        ),
+                      ),
+                      if (skor.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 14,
+                              color: K.gold,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              skor,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: 10),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  color: K.muted,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip(this.teks, {this.aksen = false});
+  final String teks;
+  final bool aksen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+    decoration: BoxDecoration(
+      color: aksen ? K.tagIsi : const Color(0x14FFFFFF),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      teks,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: aksen ? K.tagTeks : K.secondaryText,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+class AnimeListSkeleton extends StatelessWidget {
+  const AnimeListSkeleton({super.key, this.count = 5});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < count; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Skeleton(height: 112),
+        ),
     ],
   );
 }

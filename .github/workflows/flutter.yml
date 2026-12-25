@@ -68,14 +68,18 @@ jobs:
       - name: Prepare existing backend client settings
         env:
           KYORA_API_TOKEN: ${{ secrets.KYORA_API_TOKEN }}
-          KYORA_CATALOG_KEY: ${{ secrets.KYORA_CATALOG_KEY }}
+          # Sama dengan workflow Kotlin (build-apk.yml): alamat server VPS Kyora.
+          KYORA_BACKEND_URL: ${{ vars.KYORA_BACKEND_URL }}
         run: |
           python3 - <<'PY'
-          import json, os
+          import json, os, re
           from pathlib import Path
           if not os.environ['KYORA_API_TOKEN']:
               raise SystemExit('Missing KYORA_API_TOKEN: reuse the existing Kyora client configuration. See README.')
-          values = {k: os.environ[k] for k in ('KYORA_API_TOKEN', 'KYORA_CATALOG_KEY')}
+          backend = os.environ.get('KYORA_BACKEND_URL', '').strip().rstrip('/')
+          if not re.fullmatch(r'https?://[A-Za-z0-9._:/-]+', backend):
+              raise SystemExit('Missing/invalid repository variable KYORA_BACKEND_URL (same value as the Kotlin repo). See README.')
+          values = {'KYORA_API_TOKEN': os.environ['KYORA_API_TOKEN'], 'KYORA_BACKEND_URL': backend}
           target = Path('config.ci.json')
           target.write_text(json.dumps(values))
           target.chmod(0o600)

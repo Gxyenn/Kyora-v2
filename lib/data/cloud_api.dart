@@ -5,15 +5,28 @@ import '../core/config.dart';
 import 'models.dart';
 
 class CloudApi {
-  CloudApi({http.Client? client, String appToken = AppConfig.cloudToken})
-    : _client = client ?? http.Client(),
-      _appToken = appToken;
+  CloudApi({
+    http.Client? client,
+    String appToken = AppConfig.cloudToken,
+    String? baseUrl,
+  }) : _client = client ?? http.Client(),
+       _appToken = appToken,
+       _baseUrl = baseUrl;
   final http.Client _client;
   final String _appToken;
+  final String? _baseUrl;
   String? session;
   String? idToken;
   Future<bool> Function()? refreshSession;
   Future<bool>? _refreshing;
+
+  String get _base {
+    var v = (_baseUrl ?? AppConfig.cloudBase).trim();
+    while (v.endsWith('/')) {
+      v = v.substring(0, v.length - 1);
+    }
+    return v;
+  }
 
   Future<Json> call(
     String method,
@@ -22,6 +35,11 @@ class CloudApi {
     Map<String, String> query = const {},
     bool retry = true,
   }) async {
+    if (_base.isEmpty) {
+      throw const AppFailure(
+        'Alamat server Kyora belum disertakan saat build aplikasi.',
+      );
+    }
     if (_appToken.isEmpty) {
       throw const AppFailure(
         'Konfigurasi backend belum disertakan saat build aplikasi.',
@@ -31,7 +49,7 @@ class CloudApi {
       final request = http.Request(
         method,
         Uri.parse(
-          '${AppConfig.cloudBase}$path',
+          '$_base$path',
         ).replace(queryParameters: query.isEmpty ? null : query),
       );
       request.headers.addAll({
@@ -64,7 +82,13 @@ class CloudApi {
           _refreshing = null;
         }
         if (restored) {
-          return call(method, path, body: body, query: query, retry: false);
+          return await call(
+            method,
+            path,
+            body: body,
+            query: query,
+            retry: false,
+          );
         }
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -144,6 +168,26 @@ class CloudApi {
   ).map(WatchEntry.fromJson).toList();
   Future<void> progress(String sub, WatchEntry entry) async {
     await call('POST', '/history', body: {'sub': sub, 'entry': entry.toJson()});
+  }
+
+  Future<String> saveHandle(String sub, String handle) async {
+    final data = objectOf(
+      (await call(
+        'PUT',
+        '/profile/handle',
+        body: {'sub': sub, 'handle': handle},
+      ))['data'],
+    );
+    return textOf(data['handle'], handle);
+  }
+
+  Future<int?> fetchXp(String userId) async {
+    if (userId.isEmpty) return null;
+    final data = objectOf(
+      (await call('GET', '/xp', query: {'ids': userId}))['data'],
+    );
+    if (!data.containsKey(userId)) return null;
+    return intOf(data[userId]);
   }
 
   Future<void> logout() async {

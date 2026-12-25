@@ -1,11 +1,55 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
+import 'onboarding_screen.dart';
+
+/// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
+const Color _permukaanProfil = Color(0x0DFFFFFF);
+const Color _isianProfil = Color(0x0AFFFFFF);
+
+/// Tier level — port `XpStore.kt` & `Level.kt` (1.000 XP = 1 level, mulai Lv.1).
+const int _xpPerLevel = 1000;
+const List<int> _batasTier = [
+  1,
+  50,
+  100,
+  400,
+  1500,
+  5500,
+  10000,
+  25000,
+  75000,
+  150000,
+];
+const List<(String, Color, Color)> _daftarTier = [
+  ('Stone', Color(0xFF9AA3B2), Color(0xFFD3D9E3)),
+  ('Bronze', Color(0xFFE08A45), Color(0xFFFFC890)),
+  ('Silver', Color(0xFFCBD5E6), Color(0xFFFFFFFF)),
+  ('Gold', Color(0xFFFFC53D), Color(0xFFFFF0B0)),
+  ('Emerald', Color(0xFF2FD27A), Color(0xFFB8FFD9)),
+  ('Sapphire', Color(0xFF4FB8FF), Color(0xFFC4EAFF)),
+  ('Amethyst', Color(0xFFB076FF), Color(0xFFE6D0FF)),
+  ('Ruby Star', Color(0xFFFF4D6D), Color(0xFFFFB3C1)),
+  ('Celestial', Color(0xFFFF9F43), Color(0xFFFFE0B0)),
+  ('Eternal', Color(0xFFB794FF), Color(0xFFFF9AE0)),
+];
+
+int _levelDariXp(int xp) => (xp ~/ _xpPerLevel) + 1;
+
+int _indeksTier(int level) {
+  var idx = 0;
+  for (var i = 0; i < _batasTier.length; i++) {
+    if (level >= _batasTier[i]) idx = i;
+  }
+  return idx;
+}
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,6 +59,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _syncing = false;
+  bool _cacheCleared = false;
+
   Future<void> _sync() async {
     setState(() => _syncing = true);
     await context.read<AppState>().sync();
@@ -28,9 +74,151 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _openSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: K.sheetSurface,
+      builder: (sheetCtx) => Consumer<AppState>(
+        builder: (ctx, app, _) {
+          final user = app.user;
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      'Pengaturan',
+                      style: Theme.of(ctx).textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      'Identitas profil, tema aksen, dan pemutar video.',
+                      style: TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (user != null) ...[
+                    _BarisMenu(
+                      icon: Icons.badge_outlined,
+                      title: 'Nama profil',
+                      subtitle: user.name,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _rename();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _BarisMenu(
+                      icon: Icons.alternate_email_rounded,
+                      title: 'Username (@tag)',
+                      subtitle: user.handle.isNotEmpty
+                          ? '@${user.handle}'
+                          : 'Belum diatur',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _editHandle();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _BarisMenu(
+                      icon: Icons.notes_rounded,
+                      title: 'Bio profil',
+                      subtitle: user.bio.isNotEmpty
+                          ? user.bio
+                          : 'Tambahkan bio singkat',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        _editBio();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  _BarisMenu(
+                    icon: Icons.palette_outlined,
+                    title: 'Gaya aplikasi',
+                    subtitle: 'Aksen aktif: ${K.aksen.nama}',
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _theme();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  _BarisMenu(
+                    icon: Icons.high_quality_outlined,
+                    title: 'Kualitas default',
+                    subtitle: app.quality,
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _quality();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Lanjut otomatis',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Putar episode berikutnya otomatis',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.autoplay,
+                      onChanged: app.setAutoplay,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Kurangi animasi',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Transisi layar lebih sederhana',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.reducedMotion,
+                      onChanged: app.setReducedMotion,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _theme() => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: K.sheetSurface,
     builder: (sheetContext) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -124,411 +312,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final user = app.user;
-    final pad = KyoraDimensScope.of(context).paddingLayar;
-    return ListView(
-      key: const PageStorageKey('profile'),
-      padding: EdgeInsets.fromLTRB(pad, 20, pad, 28),
-      children: [
-        Text(
-          'Ruang milikmu.',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Cerita favorit, selalu dekat.',
-          style: TextStyle(color: K.muted, fontSize: 13),
-        ),
-        const SizedBox(height: 24),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: K.surface,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 86,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            K.bannerFrom.withValues(alpha: 0.85),
-                            K.bannerTo.withValues(alpha: 0.18),
-                            K.latarAtas,
-                          ],
-                          stops: const [0.0, 0.55, 1.0],
-                        ),
-                      ),
-                    ),
-                    if (user?.background.isNotEmpty == true &&
-                        user?.data['background_type'] != 'video')
-                      Poster(user!.background, label: 'Latar profil'),
-                    const Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: EdgeInsets.only(right: 20),
-                        child: Text(
-                          'Kyora',
-                          style: TextStyle(
-                            color: K.secondaryText,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 32,
-                          backgroundColor: K.elevated,
-                          backgroundImage: user?.avatar.isNotEmpty == true
-                              ? NetworkImage(user!.avatar)
-                              : null,
-                          child: user?.avatar.isNotEmpty == true
-                              ? null
-                              : Icon(
-                                  Icons.person_outline_rounded,
-                                  size: 32,
-                                  color: K.accent,
-                                ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      user?.name ?? 'Nakama',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
-                                    ),
-                                  ),
-                                  if (user?.isAdmin == true)
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 6),
-                                      child: Icon(
-                                        Icons.verified_rounded,
-                                        color: K.admin,
-                                        size: 19,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                user?.publicId.isNotEmpty == true
-                                    ? 'ID ${user!.publicId}'
-                                    : 'Anggota Kyora',
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Edit nama profil',
-                          onPressed: _rename,
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        user?.email ?? '',
-                        style: const TextStyle(color: K.muted, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Divider(height: 1),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _stat('${app.bookmarks.length}', 'Disimpan'),
-                        ),
-                        Container(width: 1, height: 32, color: K.border),
-                        Expanded(
-                          child: _stat(
-                            '${app.history.map((e) => e.animeSlug).toSet().length}',
-                            'Anime ditonton',
-                          ),
-                        ),
-                        Container(width: 1, height: 32, color: K.border),
-                        Expanded(
-                          child: _stat(
-                            '${app.history.where((e) => e.completed).length}',
-                            'Episode selesai',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => openPage(context, const CollectionScreen()),
-                icon: const Icon(Icons.bookmarks_outlined, size: 19),
-                label: const Text('Bookmark'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    openPage(context, const CollectionScreen(history: true)),
-                icon: const Icon(Icons.history_rounded, size: 19),
-                label: const Text('Riwayat'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 30),
-        Text('Sesuai caramu', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        _panel(
-          children: [
-            ListTile(
-              leading: Icon(Icons.palette_outlined, color: K.accent),
-              title: const Text(
-                'Gaya aplikasi',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Aksen aktif: ${K.aksen.nama}',
-                style: const TextStyle(fontSize: 11, color: K.muted),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: _theme,
-            ),
-            const Divider(height: 1, indent: 56),
-            ListTile(
-              leading: Icon(Icons.high_quality_outlined, color: K.accent),
-              title: const Text(
-                'Kualitas default',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                app.quality,
-                style: const TextStyle(fontSize: 12, color: K.muted),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: _quality,
-            ),
-            const Divider(height: 1, indent: 56),
-            SwitchListTile.adaptive(
-              secondary: Icon(
-                Icons.play_circle_outline_rounded,
-                color: K.accent,
-              ),
-              title: const Text(
-                'Lanjut otomatis',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                'Putar episode berikutnya',
-                style: TextStyle(fontSize: 11, color: K.muted),
-              ),
-              value: app.autoplay,
-              onChanged: app.setAutoplay,
-            ),
-            const Divider(height: 1, indent: 56),
-            SwitchListTile.adaptive(
-              secondary: Icon(
-                Icons.motion_photos_off_outlined,
-                color: K.accent,
-              ),
-              title: const Text(
-                'Kurangi animasi',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                'Transisi lebih sederhana',
-                style: TextStyle(fontSize: 11, color: K.muted),
-              ),
-              value: app.reducedMotion,
-              onChanged: app.setReducedMotion,
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Text('Akun & aplikasi', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        _panel(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.sync_rounded, color: K.success),
-              title: Text(
-                _syncing ? 'Menyinkronkan…' : 'Sinkronkan koleksi',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                app.syncError ?? 'Terhubung ke akun Kyora yang sama',
-                style: const TextStyle(fontSize: 11, color: K.muted),
-              ),
-              trailing: _syncing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right_rounded),
-              onTap: _syncing ? null : _sync,
-            ),
-            const Divider(height: 1, indent: 56),
-            ListTile(
-              leading: Icon(Icons.cleaning_services_outlined, color: K.accent),
-              title: const Text(
-                'Bersihkan cache katalog',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                'Bookmark dan riwayat tetap aman',
-                style: TextStyle(fontSize: 11, color: K.muted),
-              ),
-              onTap: () async {
-                await app.catalog.clearCache();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Cache katalog sudah dibersihkan.'),
-                    ),
-                  );
-                }
-              },
-            ),
-            const Divider(height: 1, indent: 56),
-            ListTile(
-              leading: Icon(Icons.info_outline_rounded, color: K.accent),
-              title: const Text(
-                'Tentang Kyora v2',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => showAboutDialog(
-                context: context,
-                applicationName: 'Kyora v2',
-                applicationVersion: '3.0.0 · Flutter',
-                applicationIcon: Icon(
-                  Icons.play_circle_outline_rounded,
-                  color: K.accent,
-                  size: 42,
-                ),
-                children: const [
-                  Text(
-                    'Dibuat untuk melanjutkan cerita.\n\nMenggunakan akun, katalog VelyDocs/Kuramanime, dan backend Kyora yang sama.\n\nOleh Gxyenn.',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 26),
-        OutlinedButton.icon(
-          onPressed: app.busy
-              ? null
-              : () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('Keluar dari Kyora?'),
-                      content: const Text(
-                        'Data yang sudah tersinkron tetap tersimpan di akunmu. Sesi dan salinan koleksi di perangkat ini akan dihapus.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('Batal'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('Keluar'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirmed == true) await app.signOut();
-                },
-          icon: const Icon(Icons.logout_rounded, color: K.rose),
-          label: const Text(
-            'Keluar dari akun',
-            style: TextStyle(color: K.rose),
-          ),
-        ),
-        const SizedBox(height: 24),
-        const Center(child: Brand(small: true)),
-        const SizedBox(height: 8),
-        const Center(
-          child: Text(
-            'Satu tempat. Seribu dunia.',
-            style: TextStyle(color: K.muted, fontSize: 11),
-          ),
-        ),
-        const SizedBox(height: 20),
-      ],
-    );
-  }
-
-  Widget _stat(String value, String label) => Column(
-    children: [
-      Text(
-        value,
-        style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        label,
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: K.muted, fontSize: 10),
-      ),
-    ],
-  );
-  Widget _panel({required List<Widget> children}) => Material(
-    color: K.surface,
-    borderRadius: BorderRadius.circular(20),
-    clipBehavior: Clip.antiAlias,
-    child: Column(children: children),
-  );
   void _quality() => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (_) => SafeArea(
+    backgroundColor: K.sheetSurface,
+    builder: (sheetCtx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
@@ -537,20 +325,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Text(
               'Kualitas default',
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(sheetCtx).textTheme.titleLarge,
             ),
             const SizedBox(height: 14),
             for (final q in ['360p', '480p', '720p', '1080p'])
               ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 title: Text(q),
                 trailing: context.read<AppState>().quality == q
                     ? Icon(Icons.check_rounded, color: K.accent)
                     : null,
                 onTap: () {
                   context.read<AppState>().setQuality(q);
-                  Navigator.pop(context);
+                  Navigator.pop(sheetCtx);
                 },
               ),
+            const SizedBox(height: 6),
             const Text(
               'Jika tidak tersedia, Kyora mencoba kualitas lainnya.',
               style: TextStyle(color: K.muted, fontSize: 12),
@@ -560,24 +352,193 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     ),
   );
+
+  /// Port `AppInfoSheet` di `Sheets.kt` — tidak membocorkan nama penyedia/DB.
+  void _showAppInfo() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: K.sheetSurface,
+    builder: (sheetCtx) {
+      const rows = [
+        (Icons.info_outline_rounded, 'Versi', AppConfig.appVersion),
+        (Icons.person_outline_rounded, 'Pengembang', 'Gxyenn'),
+        (Icons.account_circle_outlined, 'Masuk dengan', 'Akun Google'),
+        (Icons.bookmark_border_rounded, 'Koleksi', 'Tersimpan di akunmu'),
+      ];
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const KyoraFaceAvatar(size: 38),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tentang Kyora',
+                          style: Theme.of(sheetCtx).textTheme.titleLarge,
+                        ),
+                        const Text(
+                          'Nonton dengan nyaman di Android',
+                          style: TextStyle(color: K.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(r.$1, size: 19, color: K.accent),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            r.$2,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          r.$3,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              const Text(
+                'Seluruh video dialirkan langsung ke aplikasi. Aplikasi ini tidak menyimpan atau meng-host konten apa pun.',
+                style: TextStyle(color: K.muted, fontSize: 11, height: 15 / 11),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Future<void> _confirmSignOut() async {
+    final app = context.read<AppState>();
+    if (app.busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Keluar dari akun?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: const Text(
+          'Koleksi dan riwayatmu tetap tersimpan di akun, jadi tidak ada yang hilang. Untuk kembali, kamu perlu masuk lagi dengan Google.',
+          style: TextStyle(color: K.muted, fontSize: 12.5, height: 18 / 12.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal', style: TextStyle(color: K.muted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: K.rose),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await app.signOut();
+  }
+
   Future<void> _rename() async {
     final app = context.read<AppState>();
-    final text = TextEditingController(text: app.user?.name);
+    await _dialogInput(
+      judul: 'Nama profil',
+      awal: app.user?.name ?? '',
+      label: 'Nama tampilan',
+      bantuan: '3–24 karakter. Jeda perubahan mengikuti server.',
+      maks: 24,
+      onSimpan: app.rename,
+    );
+  }
+
+  Future<void> _editHandle() async {
+    final app = context.read<AppState>();
+    await _dialogInput(
+      judul: 'Atur @username',
+      awal: app.user?.handle ?? '',
+      label: 'Username tanpa @',
+      bantuan:
+          '3–20 karakter huruf kecil (a–z) dan angka. Ganti maks 1×/7 hari.',
+      maks: 20,
+      onSimpan: app.setHandle,
+    );
+  }
+
+  Future<void> _editBio() async {
+    final app = context.read<AppState>();
+    await _dialogInput(
+      judul: 'Bio profil',
+      awal: app.user?.bio ?? '',
+      label: 'Bio singkat',
+      bantuan: 'Maksimal 160 karakter. Kosongkan untuk menghapus.',
+      maks: 160,
+      baris: 3,
+      onSimpan: app.updateBio,
+    );
+  }
+
+  Future<void> _dialogInput({
+    required String judul,
+    required String awal,
+    required String label,
+    required String bantuan,
+    required int maks,
+    int baris = 1,
+    required Future<void> Function(String) onSimpan,
+  }) async {
+    final text = TextEditingController(text: awal);
     String? error;
-    bool saving = false;
+    var saving = false;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Nama panggilanmu'),
+          title: Text(judul),
           content: TextField(
             controller: text,
-            maxLength: 24,
+            maxLength: maks,
+            maxLines: baris,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: 'Nama profil',
-              helperText: '3–24 karakter. Jeda perubahan mengikuti server.',
+              labelText: label,
+              helperText: bantuan,
+              helperMaxLines: 2,
               errorText: error,
+              errorMaxLines: 3,
             ),
           ),
           actions: [
@@ -594,7 +555,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         error = null;
                       });
                       try {
-                        await app.rename(text.text);
+                        await onSimpan(text.text);
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
                       } catch (e) {
                         if (dialogContext.mounted) {
@@ -611,45 +572,850 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
-    // Wait for the closing route animation before releasing its text controller.
     await Future<void>.delayed(K.motion);
     text.dispose();
   }
-}
 
-class CollectionScreen extends StatelessWidget {
-  const CollectionScreen({super.key, this.history = false});
-  final bool history;
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final items = history
+    final user = app.user;
+    final xp = app.userXp;
+    return ListView(
+      key: const PageStorageKey('profile'),
+      padding: const EdgeInsets.only(top: 10, bottom: 28),
+      children: [
+        if (user != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _IdentityCard(
+              user: user,
+              xp: xp,
+              bookmarkCount: app.bookmarks.length,
+              watchedCount: app.history.map((e) => e.animeSlug).toSet().length,
+              completedCount: app.history.where((e) => e.completed).length,
+              onOpenSettings: _openSettings,
+              onAturHandle: _editHandle,
+              onOpenBookmarks: () =>
+                  openPage(context, const CollectionScreen()),
+              onOpenHistory: () =>
+                  openPage(context, const CollectionScreen(history: true)),
+            ),
+          ),
+          if (xp != null) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: _KartuLevel(xp: xp),
+            ),
+          ],
+          const SizedBox(height: 12),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _permukaanProfil,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Column(
+              children: [
+                _BarisMenu(
+                  icon: Icons.bookmarks_outlined,
+                  title: 'Bookmark & riwayat',
+                  subtitle:
+                      '${app.bookmarks.length} disimpan · ${app.history.length} riwayat episode',
+                  onTap: () => openPage(context, const CollectionScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.palette_outlined,
+                  title: 'Gaya aplikasi',
+                  subtitle: 'Aksen aktif: ${K.aksen.nama}',
+                  onTap: _theme,
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.tune_rounded,
+                  title: 'Pengaturan',
+                  subtitle:
+                      'Edit profil, kualitas ${app.quality}, lanjut otomatis',
+                  onTap: _openSettings,
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.history_rounded,
+                  title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
+                  subtitle: app.syncError ?? 'Tarik ulang koleksi & riwayat',
+                  onTap: _syncing ? null : _sync,
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.cleaning_services_outlined,
+                  title: _cacheCleared ? 'Cache bersih' : 'Bersihkan cache',
+                  subtitle: 'Kosongkan cache gambar & data',
+                  onTap: () async {
+                    await app.catalog.clearCache();
+                    if (!context.mounted) return;
+                    setState(() => _cacheCleared = true);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Cache katalog sudah dibersihkan.'),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Kebijakan privasi',
+                  subtitle: 'Cara Kyora menjaga datamu',
+                  onTap: () => showPrivacySheet(context),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.info_outline_rounded,
+                  title: 'Tentang aplikasi',
+                  subtitle: 'Versi dan info Kyora',
+                  onTap: _showAppInfo,
+                ),
+                if (user != null) ...[
+                  const SizedBox(height: 8),
+                  _BarisMenu(
+                    icon: Icons.logout_rounded,
+                    title: 'Keluar',
+                    subtitle: 'Keluar dari akun Google ini',
+                    bahaya: true,
+                    onTap: _confirmSignOut,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kartu identitas utama — port `IdentityCard` di `ProfileScreen.kt`.
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({
+    required this.user,
+    required this.xp,
+    required this.bookmarkCount,
+    required this.watchedCount,
+    required this.completedCount,
+    required this.onOpenSettings,
+    required this.onAturHandle,
+    required this.onOpenBookmarks,
+    required this.onOpenHistory,
+  });
+
+  final UserProfile user;
+  final int? xp;
+  final int bookmarkCount;
+  final int watchedCount;
+  final int completedCount;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onAturHandle;
+  final VoidCallback onOpenBookmarks;
+  final VoidCallback onOpenHistory;
+
+  String _teksBergabung(int epochMs) {
+    const bulan = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final tgl = DateTime.fromMillisecondsSinceEpoch(epochMs);
+    final hari = DateTime.now().difference(tgl).inDays.clamp(0, 999999) + 1;
+    return 'Bergabung ${tgl.day} ${bulan[tgl.month - 1]} ${tgl.year} · $hari hari';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final punyaLencana = user.isDeveloper || user.isAdmin || user.isPremium;
+    final warnaLencana = user.isDeveloper
+        ? K.gold
+        : user.isAdmin
+        ? K.admin
+        : K.accent;
+    final level = xp == null ? null : _levelDariXp(xp!);
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _permukaanProfil,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 230,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        K.bannerFrom.withValues(alpha: 0.85),
+                        K.bannerTo.withValues(alpha: 0.25),
+                        K.latarAtas,
+                      ],
+                      stops: const [0.0, 0.58, 1.0],
+                    ),
+                  ),
+                ),
+                if (user.background.isNotEmpty &&
+                    user.data['background_type'] != 'video')
+                  Poster(user.background, label: 'Latar profil'),
+                // Pudar bawah 110 dp agar avatar menyatu lembut dengan sampul.
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: 110,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          K.latarTengah.withValues(alpha: 0.88),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 14,
+                  top: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: const Text(
+                      'Profil',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Semantics(
+                    button: true,
+                    label: 'Pengaturan',
+                    child: GestureDetector(
+                      onTap: onOpenSettings,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.settings_outlined,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: punyaLencana
+                            ? LinearGradient(colors: [warnaLencana, K.accent])
+                            : LinearGradient(
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.22),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 47,
+                        backgroundColor: K.latarAtas,
+                        backgroundImage: user.avatar.isNotEmpty
+                            ? NetworkImage(user.avatar)
+                            : null,
+                        child: user.avatar.isNotEmpty
+                            ? null
+                            : Icon(
+                                Icons.person_rounded,
+                                size: 40,
+                                color: K.accent,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    user.name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (punyaLencana) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.verified_rounded, color: warnaLencana, size: 19),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          InkWell(
+            borderRadius: BorderRadius.circular(50),
+            onTap: onAturHandle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                user.handle.isNotEmpty ? '@${user.handle}' : 'Atur @username',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: user.handle.isEmpty ? K.accent : K.muted,
+                  fontSize: 12,
+                  fontWeight: user.handle.isEmpty
+                      ? FontWeight.w600
+                      : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: (punyaLencana ? warnaLencana : K.muted).withValues(
+                    alpha: 0.16,
+                  ),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  user.pangkat.toUpperCase(),
+                  style: TextStyle(
+                    color: punyaLencana ? warnaLencana : K.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              if (level != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _daftarTier[_indeksTier(level)].$2.withValues(
+                      alpha: 0.18,
+                    ),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Text(
+                    'Lv.$level',
+                    style: TextStyle(
+                      color: _daftarTier[_indeksTier(level)].$3,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (user.publicId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: user.publicId));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('ID #${user.publicId} disalin.')),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                child: Text(
+                  '#${user.publicId}',
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (user.bio.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                user.bio,
+                textAlign: TextAlign.center,
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 13,
+                  height: 18 / 13,
+                ),
+              ),
+            ),
+          ],
+          if (user.createdAt > 0) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.calendar_month_rounded,
+                  size: 13,
+                  color: K.muted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _teksBergabung(user.createdAt),
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+              ],
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: _isianProfil,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOpenBookmarks,
+                          child: _AngkaRingkas(
+                            nilai: '$bookmarkCount',
+                            label: 'BOOKMARK',
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOpenHistory,
+                          child: _AngkaRingkas(
+                            nilai: '$watchedCount',
+                            label: 'RIWAYAT',
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOpenHistory,
+                          child: _AngkaRingkas(
+                            nilai: '$completedCount',
+                            label: 'SELESAI',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (xp != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: Container(height: 1, color: _isianProfil),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _AngkaRingkas(nilai: '$level', label: 'LEVEL'),
+                        ),
+                        Expanded(
+                          child: _AngkaRingkas(nilai: '$xp', label: 'EXP'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AngkaRingkas extends StatelessWidget {
+  const _AngkaRingkas({required this.nilai, required this.label});
+  final String nilai;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        nilai,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: K.muted,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Kartu progres XP & tier — port `KartuLevel` di `Level.kt`.
+class _KartuLevel extends StatelessWidget {
+  const _KartuLevel({required this.xp});
+  final int xp;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = _levelDariXp(xp);
+    final idx = _indeksTier(level);
+    final tier = _daftarTier[idx];
+    final sisa = xp % _xpPerLevel;
+    final progres = (sisa / _xpPerLevel).clamp(0.0, 1.0);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: idx >= 3
+            ? LinearGradient(
+                colors: [tier.$2.withValues(alpha: 0.20), _permukaanProfil],
+              )
+            : const LinearGradient(
+                colors: [_permukaanProfil, _permukaanProfil],
+              ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tier.$2.withValues(alpha: 0.18),
+            ),
+            child: Icon(Icons.auto_awesome_rounded, color: tier.$2, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Lv.$level · ${tier.$1}',
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$sisa/$_xpPerLevel XP',
+                      style: const TextStyle(color: K.muted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progres,
+                    minHeight: 5,
+                    color: tier.$2,
+                    backgroundColor: Colors.white.withValues(alpha: 0.10),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris menu seragam 68 dp — port `BarisMenu` & `KotakIkon` di `ProfileScreen.kt`.
+class _BarisMenu extends StatelessWidget {
+  const _BarisMenu({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.bahaya = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool bahaya;
+
+  @override
+  Widget build(BuildContext context) {
+    final warnaIkon = bahaya ? K.rose : K.accent;
+    return Material(
+      color: _isianProfil,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 68),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: warnaIkon.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: warnaIkon, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Icon(Icons.chevron_right_rounded, color: K.muted, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CollectionScreen extends StatefulWidget {
+  const CollectionScreen({
+    super.key,
+    this.history = false,
+    this.embedded = false,
+  });
+  final bool history;
+  final bool embedded;
+
+  @override
+  State<CollectionScreen> createState() => _CollectionScreenState();
+}
+
+class _CollectionScreenState extends State<CollectionScreen> {
+  late bool _history = widget.history;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    final items = _history
         ? {
             for (final entry in app.history.reversed)
               entry.animeSlug: entry.anime,
           }.values.toList().reversed.toList()
         : app.bookmarks;
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.embedded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 16, pad, 8),
+            child: Text(
+              'Koleksi',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, 8, pad, 12),
+          child: Row(
+            children: [
+              _TabPil(
+                label: 'Bookmark (${app.bookmarks.length})',
+                aktif: !_history,
+                onTap: () => setState(() => _history = false),
+              ),
+              const SizedBox(width: 8),
+              _TabPil(
+                label: 'Riwayat (${app.history.length})',
+                aktif: _history,
+                onTap: () => setState(() => _history = true),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? StatusPanel(
+                  title: _history
+                      ? 'Belum ada riwayat tontonan'
+                      : 'Belum ada anime tersimpan',
+                  subtitle: _history
+                      ? 'Riwayat akan muncul setelah kamu mulai menonton.'
+                      : 'Ketuk ikon bookmark di halaman anime favoritmu.',
+                  icon: _history
+                      ? Icons.history_rounded
+                      : Icons.bookmark_border_rounded,
+                )
+              : AnimeGrid(
+                  items,
+                  onOpen: (anime) =>
+                      openPage(context, DetailScreen(slug: anime.slug)),
+                ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
-        title: Text(history ? 'Riwayat tontonan' : 'Bookmark kamu'),
+        title: Text(_history ? 'Riwayat tontonan' : 'Bookmark kamu'),
       ),
-      body: items.isEmpty
-          ? StatusPanel(
-              title: history
-                  ? 'Cerita pertamamu menunggu'
-                  : 'Belum ada cerita tersimpan',
-              subtitle: history
-                  ? 'Riwayat akan muncul setelah kamu mulai menonton.'
-                  : 'Ketuk ikon bookmark di halaman anime favoritmu.',
-              icon: history
-                  ? Icons.history_rounded
-                  : Icons.bookmark_border_rounded,
-            )
-          : AnimeGrid(
-              items,
-              onOpen: (anime) =>
-                  openPage(context, DetailScreen(slug: anime.slug)),
-            ),
+      body: body,
     );
   }
+}
+
+class _TabPil extends StatelessWidget {
+  const _TabPil({
+    required this.label,
+    required this.aktif,
+    required this.onTap,
+  });
+  final String label;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: aktif ? K.primaryBrush : null,
+        color: aktif ? null : const Color(0x12FFFFFF),
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: aktif ? Colors.white : K.muted,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
 }

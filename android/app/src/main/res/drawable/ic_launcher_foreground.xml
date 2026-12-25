@@ -1,47 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Bagian depan ikon adaptif: wajah Kyora.
-
-  Kanvas 108 unit — geometrinya sama persis dengan `KyoraFaceMark` di Compose dan dengan PNG
-  `mipmap-*/ic_launcher.png`, jadi bentuk di aplikasi tidak mungkin berbeda dari ikonnya:
-
-      tepi atas wajah (poni)  : gelombang dua lekuk, dari y=32 turun ke ±49 lalu naik ke ±36
-      mata kiri               : bulatan di (36, 66), jari-jari 5
-      mata kanan (kedip)      : garis mendatar (56, 66) → (76, 66), tebal 10, ujung bulat
-      mulut                   : lengkung senyum (44, 79) → (59, 79)
-
-  Seluruh fitur berada jauh di dalam safe zone 72 unit (18..90), jadi tidak mungkin terpotong
-  oleh mask bulat/squircle peluncur.
--->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Wajah: tepi atas bergelombang, lalu menutup sisi kiri/kanan dan dasar. -->
-    <path
-        android:pathData="M0,32 C14,54 30,54 44,40 C58,26 78,46 108,32 L108,108 L0,108 Z"
-        android:fillColor="#FFF4F6F7" />
-
-    <!-- Mata kiri: bulatan. -->
-    <path
-        android:pathData="M31,66 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0 Z"
-        android:fillColor="#FF0B0D10" />
-
-    <!-- Mata kanan: kedipan (garis mendatar berujung bulat). -->
-    <path
-        android:pathData="M56,66 L76,66"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF0B0D10"
-        android:strokeWidth="10"
-        android:strokeLineCap="round" />
-
-    <!-- Mulut: lengkung senyum pendek. -->
-    <path
-        android:pathData="M44,79 Q51.5,86 59,79"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF0B0D10"
-        android:strokeWidth="4"
-        android:strokeLineCap="round" />
+    <path android:pathData="M59.14,31.00 L59.14,45.14 L42.76,59.28 L42.76,45.14 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="42.76" android:startY="31.00"
+                android:endX="65.24" android:endY="77.00">
+                <item android:offset="0.0" android:color="#FF958CFF" />
+                <item android:offset="1.0" android:color="#FF5B52E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54.07,53.48 L65.24,62.86 L65.24,77.00 L45.59,60.92 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="42.76" android:startY="31.00"
+                android:endX="65.24" android:endY="77.00">
+                <item android:offset="0.0" android:color="#FF958CFF" />
+                <item android:offset="1.0" android:color="#FF5B52E8" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

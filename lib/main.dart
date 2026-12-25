@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,10 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'state/app_state.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/login_screen.dart';
+import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'ui/screens/search_screen.dart';
+import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
-import 'ui/widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +19,7 @@ Future<void> main() async {
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: K.sheetSurface,
+      systemNavigationBarColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
@@ -28,7 +27,6 @@ Future<void> main() async {
   await ThemeController.instance.load(preferences);
   final state = AppState(preferences);
   runApp(ChangeNotifierProvider.value(value: state, child: const KyoraApp()));
-  unawaited(state.initialize());
 }
 
 class KyoraApp extends StatelessWidget {
@@ -39,7 +37,7 @@ class KyoraApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: ThemeController.instance,
       builder: (context, _) => MaterialApp(
-        title: 'Kyora v2',
+        title: 'Kyora',
         debugShowCheckedModeBanner: false,
         theme: K.theme,
         builder: (context, child) {
@@ -71,31 +69,87 @@ class KyoraApp extends StatelessWidget {
   }
 }
 
-class _Gate extends StatelessWidget {
+enum _EntryGate { splash, onboarding, login, app }
+
+/// Gerbang masuk aplikasi — port `EntryGate` di `MainActivity.kt`.
+/// Alur: **splash → syarat & perkenalan → login Google → aplikasi**.
+/// Pengguna yang sudah menyetujui syarat dan punya sesi login langsung masuk.
+class _Gate extends StatefulWidget {
   const _Gate();
+  @override
+  State<_Gate> createState() => _GateState();
+}
+
+class _GateState extends State<_Gate> {
+  _EntryGate _gate = _EntryGate.splash;
+  bool _tiraiSplash = false;
+  int _putaranSplash = 0;
+
+  void _tentukanTujuan(AppState app) {
+    setState(() {
+      _tiraiSplash = true;
+      if (app.masukLagi || !app.termsAccepted) {
+        _gate = _EntryGate.onboarding;
+      } else if (app.user == null) {
+        _gate = _EntryGate.login;
+      } else {
+        _gate = _EntryGate.app;
+      }
+      app.clearMasukLagi();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    if (app.booting) {
-      return const Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Brand(),
-              SizedBox(height: 28),
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ],
-          ),
-        ),
-      );
+    // Keluar dari akun memutar ulang seluruh alur pembuka: splash → kebijakan → login.
+    if (app.masukLagi && _gate != _EntryGate.splash && !_tiraiSplash) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _putaranSplash++;
+          _gate = _EntryGate.splash;
+        });
+      });
     }
-    if (app.user == null) return const LoginScreen();
-    return _Shell(key: ValueKey(app.user!.id));
+
+    // Bila sesi kedaluwarsa saat sudah berada di aplikasi, arahkan ke login.
+    final efektif = (_gate == _EntryGate.app && app.user == null)
+        ? (app.termsAccepted ? _EntryGate.login : _EntryGate.onboarding)
+        : (_gate == _EntryGate.login && app.user != null)
+        ? _EntryGate.app
+        : _gate;
+
+    final tujuan = switch (efektif) {
+      _EntryGate.splash => const SizedBox.expand(),
+      _EntryGate.onboarding => OnboardingScreen(
+        onAccepted: () => setState(() {
+          _gate = app.user == null ? _EntryGate.login : _EntryGate.app;
+        }),
+      ),
+      _EntryGate.login => LoginScreen(
+        onSignedIn: () => setState(() => _gate = _EntryGate.app),
+      ),
+      _EntryGate.app => _Shell(key: ValueKey(app.user!.id)),
+    };
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 380),
+          switchInCurve: Curves.easeOutCubic,
+          child: KeyedSubtree(key: ValueKey(efektif), child: tujuan),
+        ),
+        if (_gate == _EntryGate.splash || _tiraiSplash)
+          SplashScreen(
+            key: ValueKey(_putaranSplash),
+            prepare: (status) => app.initialize(onStatus: status),
+            onFinished: () => _tentukanTujuan(app),
+            onSelesai: () => setState(() => _tiraiSplash = false),
+          ),
+      ],
+    );
   }
 }
 
@@ -156,12 +210,7 @@ class _ShellState extends State<_Shell> {
                   visited.contains(3)
                       ? TickerMode(
                           enabled: tab == 3,
-                          child: const _PlaceholderTab(
-                            icon: Icons.bookmark_rounded,
-                            title: 'Koleksi',
-                            description:
-                                'Gunakan tab Profil untuk membuka bookmark dan riwayat.',
-                          ),
+                          child: const CollectionScreen(embedded: true),
                         )
                       : const SizedBox.shrink(),
                   visited.contains(4)

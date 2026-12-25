@@ -25,6 +25,7 @@ class Anime {
     this.episode = '',
     this.status = '',
     this.episodeSlug = '',
+    this.source = '',
   });
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
@@ -35,8 +36,13 @@ class Anime {
     episode: textOf(json['episode']),
     status: textOf(json['status']),
     episodeSlug: textOf(json['episode_slug']),
+    source: textOf(json['source']),
   );
   final String slug, title, poster, type, score, episode, status, episodeSlug;
+
+  /// Nama sumber dari API (Kotlin: `anime.source ?: ""`). Klien tidak lagi
+  /// mengarang nama sumber; urusan server.
+  final String source;
   Json toJson() => {
     'slug': slug,
     'title': title,
@@ -46,7 +52,7 @@ class Anime {
     'episode': episode,
     'status': status,
     'episode_slug': episodeSlug,
-    'source': AppConfig.source,
+    'source': source,
   };
 }
 
@@ -165,12 +171,12 @@ class EpisodeVideo {
     final result = <String, String>{};
     // Header names are case insensitive; stream-specific values win.
     for (final map in [
-      <String, String>{
-        'Referer': AppConfig.streamReferer,
-        'User-Agent': AppConfig.streamAgent,
-      },
+      // Cadangan netral bila API tidak mengirim header apa pun.
+      const <String, String>{'User-Agent': AppConfig.streamAgent},
       headers,
       stream.headers,
+      // Sama dengan Kotlin (PlayerHub): header per host menang bila dikenali.
+      headerStream(stream.url) ?? const <String, String>{},
     ]) {
       for (final entry in map.entries) {
         if (entry.value.trim().isNotEmpty) {
@@ -194,7 +200,22 @@ class UserProfile {
   String get avatar => textOf(data['avatar_url']);
   String get background => textOf(data['background_url']);
   String get publicId => textOf(data['public_id']);
+  String get handle => textOf(data['handle']);
+  String get bio => textOf(data['bio']);
+  String get tag => textOf(data['tag']);
+  int get createdAt => intOf(data['created_at']);
+  bool get isDeveloper => data['is_developer'] == true;
   bool get isAdmin => data['role'] == 'admin';
+  bool get isPremium =>
+      data['premium_aktif'] == true ||
+      intOf(data['premium_until']) > DateTime.now().millisecondsSinceEpoch;
+  String get pangkat {
+    if (isDeveloper) return 'Developer';
+    if (isAdmin) return 'Admin';
+    if (tag.isNotEmpty) return '${tag[0].toUpperCase()}${tag.substring(1)}';
+    return 'Member';
+  }
+
   Json get loginPayload => {
     for (final key in ['id', 'email', 'name', 'avatar_url', 'google_avatar'])
       if (data.containsKey(key)) key: data[key],
