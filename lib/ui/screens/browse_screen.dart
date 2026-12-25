@@ -206,7 +206,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Genre $_genreName',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: K.accent,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

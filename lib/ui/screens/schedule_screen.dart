@@ -193,7 +193,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ),
               Text(
                 '${current.items.length} judul',
-                style: const TextStyle(
+                style: TextStyle(
                   color: K.accent,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
