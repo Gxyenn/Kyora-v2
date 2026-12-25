@@ -630,7 +630,7 @@ class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
       _timer = Timer.periodic(_heroInterval, (_) {
         if (_controller.hasClients &&
             mounted &&
-            TickerMode.valuesOf(context).enabled &&
+            TickerMode.of(context) &&
             (ModalRoute.of(context)?.isCurrent ?? false)) {
           _controller.animateToPage(
             (_index + 1) % widget.items.length,
