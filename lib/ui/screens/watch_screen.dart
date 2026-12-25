@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
+
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -339,13 +341,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'SEKARANG DIPUTAR',
+                              Text(
+                                'Sedang diputar',
                                 style: TextStyle(
                                   color: K.accent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -454,7 +455,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               backgroundColor: K.surface,
                               child: Text(
                                 ep.label,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: K.accent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -538,7 +539,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             onDoubleTap: () {},
           ),
           if (_loading)
-            const Center(child: CircularProgressIndicator(color: K.accent)),
+            Center(child: CircularProgressIndicator(color: K.accent)),
           if (_error != null)
             Center(
               child: SingleChildScrollView(
@@ -734,7 +735,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               ),
             ),
           if (value?.isBuffering == true && !_loading && _error == null)
-            const IgnorePointer(
+            IgnorePointer(
               child: Center(
                 child: SizedBox(
                   width: 30,

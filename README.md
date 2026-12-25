@@ -11,7 +11,7 @@ Aplikasi Android Kyora yang ditulis ulang dengan Flutter. **Provider, database, 
 - **Watch** — pemutar native `video_player` (bukan WebView), signed URL segar, stream headers, fallback kualitas saat inisialisasi, pilihan kualitas dan kecepatan, ±10 detik, seek, fullscreen, episode sebelumnya/berikutnya, autoplay, resume/progres lokal + backend, pause saat aplikasi ke latar belakang.
 - **Profile** — profil akun yang sama, nama panggilan, role dari server, public ID, statistik dari koleksi asli, bookmark/riwayat, kualitas default, autoplay, reduced motion, sync, cache dan logout.
 
-Tema **Midnight Cinema** mempertahankan hitam–violet, Plus Jakarta Sans dan aset Kyora. Section, input, button, loading/error/empty states menggunakan token yang sama. Navigasi bottom hanya menampilkan fitur yang sudah tersedia.
+Tema mengikuti `DESIGN.md` Kyora: gradien latar `#1C1A24 → #16151D → #111017`, permukaan `#141319`, kartu kaca 5% putih, tanpa border default, Plus Jakarta Sans, ukuran adaptif KOMPAK/STANDAR/LEBAR/TABLET, serta **8 tema aksen dinamis** (`ThemeController`, dipilih di Profil → Gaya aplikasi) yang mengubah seluruh tampilan. Navigasi bottom bergaya dok melayang dengan pil aktif gradien aksen (5 tab: Beranda, Jelajahi, Jadwal, Koleksi, Profil; Jadwal dan Koleksi masih placeholder).
 
 > Tahap ini belum mencakup chat, panel admin, FCM, unduhan offline, editor avatar/background, skip-learning, updater APK atau mini-player lintas halaman. Riwayat/cloud tersambung ke akun lama; data preferensi/unduhan lokal Kotlin belum dimigrasikan.
 
@@ -48,6 +48,10 @@ Workflow [`.github/workflows/flutter.yml`](.github/workflows/flutter.yml):
 4. Artifact APK (7 hari), checksums, dan [prerelease `flutter-latest`](https://github.com/Gxyenn/Kyora-v2/releases/tag/flutter-latest), sehingga unduhan tidak bergantung kuota artifact storage.
 
 PR tidak menerima backend/signing secrets atau mempublikasikan APK. Workflow hanya memerlukan `contents: read`; job publikasi APK mendapat `contents: write`. Tidak ada cleanup yang menghapus riwayat workflow lama.
+
+## Backend
+
+Folder `backend/`, `sql/`, `vps/`, dan `start.sh` disalin persis dari repo [Kyora Kotlin](https://github.com/Gxyenn/Kyora) (commit `fd3cc955`) sehingga deployment backend tetap sama. Tidak ada perubahan skema, proxy, atau konfigurasi server baru.
 
 ## Struktur
 

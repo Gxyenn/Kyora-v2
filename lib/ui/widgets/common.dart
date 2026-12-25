@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../theme.dart';
@@ -63,7 +64,7 @@ class Brand extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      const Text(
+      Text(
         'v2',
         style: TextStyle(
           fontSize: 11,
@@ -244,7 +245,12 @@ class SectionTitle extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 28, 16, 14),
+    padding: EdgeInsets.fromLTRB(
+      KyoraDimensScope.of(context).paddingLayar,
+      28,
+      KyoraDimensScope.of(context).paddingLayar - 8,
+      14,
+    ),
     child: Row(
       children: [
         Expanded(
@@ -296,13 +302,16 @@ class AnimeTile extends StatelessWidget {
                     Positioned(
                       left: 8,
                       bottom: 8,
-                      child: Tag('EP ${anime.episode}'),
+                      child: Tag('Ep ${anime.episode}'),
                     ),
                   if (anime.score.isNotEmpty)
                     Positioned(
                       right: 8,
                       top: 8,
-                      child: Tag('★ ${anime.score}'),
+                      child: Tag(
+                        'Skor ${anime.score}',
+                        icon: Icons.star_rounded,
+                      ),
                     ),
                   if (rank != null)
                     Positioned(
@@ -347,25 +356,37 @@ class AnimeTile extends StatelessWidget {
 }
 
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.accent = false});
+  const Tag(this.text, {super.key, this.accent = false, this.icon});
   final String text;
   final bool accent;
+  final IconData? icon;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
     decoration: BoxDecoration(
-      color: accent ? K.action : Colors.black.withValues(alpha: .82),
-      borderRadius: BorderRadius.circular(7),
+      color: accent ? K.action : Colors.black.withValues(alpha: .72),
+      borderRadius: BorderRadius.circular(50),
     ),
-    child: Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        fontSize: 10,
-        color: Colors.white,
-        fontWeight: FontWeight.w700,
-      ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 11, color: Colors.white),
+          const SizedBox(width: 3),
+        ],
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -384,7 +405,9 @@ class AnimeRail extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: 268,
     child: ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: KyoraDimensScope.of(context).paddingLayar,
+      ),
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(width: 14),

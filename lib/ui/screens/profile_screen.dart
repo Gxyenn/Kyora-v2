@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -27,13 +28,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _theme() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Gaya aplikasi',
+              style: Theme.of(sheetContext).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Pilih aksen. Seluruh tampilan langsung mengikuti.',
+              style: TextStyle(color: K.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final aksen in katalogAksen)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Builder(
+                          builder: (context) {
+                            final dipilih =
+                                ThemeController.instance.value.id == aksen.id;
+                            return Material(
+                              color: dipilih ? K.pilihanBrush : K.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                leading: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        aksen.primaryColor,
+                                        aksen.actionFromColor,
+                                      ],
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Container(
+                                      width: 12,
+                                      height: 12,
+                                      decoration: BoxDecoration(
+                                        color: aksen.glowBottomColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                title: Text(
+                                  aksen.nama,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                trailing: dipilih
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        color: K.accent,
+                                        size: 20,
+                                      )
+                                    : null,
+                                onTap: () {
+                                  ThemeController.instance.select(aksen);
+                                  Navigator.pop(sheetContext);
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final user = app.user;
+    final pad = KyoraDimensScope.of(context).paddingLayar;
     return ListView(
       key: const PageStorageKey('profile'),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.fromLTRB(pad, 20, pad, 28),
       children: [
         Text(
           'Ruang milikmu.',
@@ -49,8 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: K.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: K.border),
+            borderRadius: BorderRadius.circular(28),
           ),
           child: Column(
             children: [
@@ -60,7 +157,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Container(color: const Color(0xFF252032)),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            K.bannerFrom.withValues(alpha: 0.85),
+                            K.bannerTo.withValues(alpha: 0.18),
+                            K.latarAtas,
+                          ],
+                          stops: const [0.0, 0.55, 1.0],
+                        ),
+                      ),
+                    ),
                     if (user?.background.isNotEmpty == true &&
                         user?.data['background_type'] != 'video')
                       Poster(user!.background, label: 'Latar profil'),
@@ -69,11 +179,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Padding(
                         padding: EdgeInsets.only(right: 20),
                         child: Text(
-                          'KYORA / NAKAMA',
+                          'Kyora',
                           style: TextStyle(
-                            color: Color(0xFFCAB7F7),
-                            fontSize: 11,
-                            letterSpacing: 2,
+                            color: K.secondaryText,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -96,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : null,
                           child: user?.avatar.isNotEmpty == true
                               ? null
-                              : const Icon(
+                              : Icon(
                                   Icons.person_outline_rounded,
                                   size: 32,
                                   color: K.accent,
@@ -122,7 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       padding: EdgeInsets.only(left: 6),
                                       child: Icon(
                                         Icons.verified_rounded,
-                                        color: Color(0xFF65B8FF),
+                                        color: K.admin,
                                         size: 19,
                                       ),
                                     ),
@@ -213,7 +322,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _panel(
           children: [
             ListTile(
-              leading: const Icon(Icons.high_quality_outlined, color: K.accent),
+              leading: Icon(Icons.palette_outlined, color: K.accent),
+              title: const Text(
+                'Gaya aplikasi',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Aksen aktif: ${K.aksen.nama}',
+                style: const TextStyle(fontSize: 11, color: K.muted),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _theme,
+            ),
+            const Divider(height: 1, indent: 56),
+            ListTile(
+              leading: Icon(Icons.high_quality_outlined, color: K.accent),
               title: const Text(
                 'Kualitas default',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -227,7 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const Divider(height: 1, indent: 56),
             SwitchListTile.adaptive(
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.play_circle_outline_rounded,
                 color: K.accent,
               ),
@@ -244,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const Divider(height: 1, indent: 56),
             SwitchListTile.adaptive(
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.motion_photos_off_outlined,
                 color: K.accent,
               ),
@@ -290,10 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
-              leading: const Icon(
-                Icons.cleaning_services_outlined,
-                color: K.accent,
-              ),
+              leading: Icon(Icons.cleaning_services_outlined, color: K.accent),
               title: const Text(
                 'Bersihkan cache katalog',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -315,7 +435,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const Divider(height: 1, indent: 56),
             ListTile(
-              leading: const Icon(Icons.info_outline_rounded, color: K.accent),
+              leading: Icon(Icons.info_outline_rounded, color: K.accent),
               title: const Text(
                 'Tentang Kyora v2',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -325,7 +445,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 context: context,
                 applicationName: 'Kyora v2',
                 applicationVersion: '3.0.0 · Flutter',
-                applicationIcon: const Icon(
+                applicationIcon: Icon(
                   Icons.play_circle_outline_rounded,
                   color: K.accent,
                   size: 42,
@@ -365,10 +485,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                   if (confirmed == true) await app.signOut();
                 },
-          icon: const Icon(Icons.logout_rounded, color: Color(0xFFFFB4AB)),
+          icon: const Icon(Icons.logout_rounded, color: K.rose),
           label: const Text(
             'Keluar dari akun',
-            style: TextStyle(color: Color(0xFFFFB4AB)),
+            style: TextStyle(color: K.rose),
           ),
         ),
         const SizedBox(height: 24),
@@ -399,12 +519,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     ],
   );
-  Widget _panel({required List<Widget> children}) => Container(
-    decoration: BoxDecoration(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: K.border),
-    ),
+  Widget _panel({required List<Widget> children}) => Material(
+    color: K.surface,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
     child: Column(children: children),
   );
   void _quality() => showModalBottomSheet<void>(
@@ -426,7 +544,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ListTile(
                 title: Text(q),
                 trailing: context.read<AppState>().quality == q
-                    ? const Icon(Icons.check_rounded, color: K.accent)
+                    ? Icon(Icons.check_rounded, color: K.accent)
                     : null,
                 onTap: () {
                   context.read<AppState>().setQuality(q);

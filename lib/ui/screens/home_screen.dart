@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -69,9 +71,11 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
           if (!snapshot.hasData) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
+            return Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: KyoraDimensScope.of(context).paddingLayar,
+              ),
+              child: const Row(
                 children: [
                   Expanded(child: Skeleton(height: 245)),
                   SizedBox(width: 14),
@@ -95,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final pad = KyoraDimensScope.of(context).paddingLayar;
     final history = <String, WatchEntry>{};
     for (final entry in app.history.where(
       (h) => !h.completed && h.positionMs > 0,
@@ -114,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
         key: const PageStorageKey('home'),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 16, 8),
+            padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
             child: Row(
               children: [
                 const Brand(small: true),
@@ -137,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
+            padding: EdgeInsets.fromLTRB(pad, 14, pad, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -160,19 +165,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: K.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: K.border),
+                        color: K.input,
+                        borderRadius: BorderRadius.circular(50),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.search_rounded, color: K.muted),
-                          SizedBox(width: 12),
-                          Text(
+                          const Icon(Icons.search_rounded, color: K.muted),
+                          const SizedBox(width: 12),
+                          const Text(
                             'Cari cerita favoritmu…',
                             style: TextStyle(color: K.muted, fontSize: 14),
                           ),
-                          Spacer(),
+                          const Spacer(),
                           Icon(Icons.tune_rounded, size: 19, color: K.accent),
                         ],
                       ),
@@ -188,9 +192,9 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!snapshot.hasData || snapshot.data!.items.isEmpty) {
                 return snapshot.hasError
                     ? const SizedBox.shrink()
-                    : const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 24),
-                        child: Skeleton(height: 360),
+                    : Padding(
+                        padding: EdgeInsets.symmetric(horizontal: pad),
+                        child: const Skeleton(height: 360),
                       );
               }
               return _Featured(
@@ -208,7 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 126,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: EdgeInsets.symmetric(horizontal: pad),
                 itemCount: history.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
@@ -269,8 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            const Padding(
-                              padding: EdgeInsets.only(right: 12),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 12),
                               child: Icon(
                                 Icons.play_circle_fill_rounded,
                                 color: K.accent,
@@ -304,8 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 32),
           const Center(
             child: Text(
-              'SELALU ADA CERITA BERIKUTNYA',
-              style: TextStyle(color: K.muted, fontSize: 9, letterSpacing: 2),
+              'Selalu ada cerita berikutnya',
+              style: TextStyle(color: K.muted, fontSize: 11),
             ),
           ),
           const SizedBox(height: 32),
@@ -382,7 +386,7 @@ class _FeaturedState extends State<_Featured> {
                           colors: [
                             Color(0x10000000),
                             Color(0x50000000),
-                            Color(0xF508090D),
+                            Color(0xFF16151D),
                           ],
                           stops: [0, .35, 1],
                         ),
@@ -393,9 +397,13 @@ class _FeaturedState extends State<_Featured> {
                       left: 20,
                       child: Row(
                         children: [
-                          const Tag('PILIHAN KYORA', accent: true),
+                          const Tag('Pilihan Kyora', accent: true),
                           const SizedBox(width: 8),
-                          if (anime.score.isNotEmpty) Tag('★ ${anime.score}'),
+                          if (anime.score.isNotEmpty)
+                            Tag(
+                              'Skor ${anime.score}',
+                              icon: Icons.star_rounded,
+                            ),
                         ],
                       ),
                     ),
@@ -407,11 +415,10 @@ class _FeaturedState extends State<_Featured> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${anime.type.isEmpty ? 'ANIME' : anime.type.toUpperCase()}  /  SUB INDO',
-                            style: const TextStyle(
-                              color: Color(0xFFDFD5FF),
-                              fontSize: 10,
-                              letterSpacing: 1.5,
+                            '${anime.type.isEmpty ? 'Anime' : anime.type} · Sub Indo',
+                            style: TextStyle(
+                              color: K.secondaryText,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

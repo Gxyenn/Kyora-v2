@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -90,14 +91,14 @@ class _DetailScreenState extends State<DetailScreen> {
                   fit: StackFit.expand,
                   children: [
                     Poster(anime.poster, label: anime.title),
-                    const DecoratedBox(
+                    DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Color(0x88000000),
-                            Color(0x00000000),
+                            const Color(0x88000000),
+                            const Color(0x00000000),
                             K.background,
                           ],
                           stops: [0, .32, 1],
@@ -168,7 +169,10 @@ class _DetailScreenState extends State<DetailScreen> {
                               if (anime.type.isNotEmpty)
                                 Tag(anime.type, accent: true),
                               if (anime.score.isNotEmpty)
-                                Tag('★ ${anime.score}'),
+                                Tag(
+                                  'Skor ${anime.score}',
+                                  icon: Icons.star_rounded,
+                                ),
                               if (anime.status.isNotEmpty) Tag(anime.status),
                             ],
                           ),
@@ -325,7 +329,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                 ),
                                 child: Text(
                                   episode.label,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     color: K.accent,
                                   ),

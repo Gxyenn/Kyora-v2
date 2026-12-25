@@ -1,0 +1,9 @@
+# DOMAIN kosong  → melayani HTTP biasa di port 80 (cukup, karena APK mengizinkan cleartext).
+# DOMAIN=nama.domain.kamu → Caddy otomatis mengurus sertifikat HTTPS.
+{$DOMAIN::80} {
+	encode gzip
+	# Header panel terminal hanya berlaku dari jaringan internal Docker.
+	reverse_proxy kyora:8787 {
+		header_up -X-Kyora-Panel
+	}
+}

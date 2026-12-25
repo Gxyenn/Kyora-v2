@@ -1,0 +1,122 @@
+# ============================================================================================
+#  Kyora di VPS sendiri
+#
+#  Isi:  db (Postgres 17) · postgrest · sqld (libSQL lokal) · kyora (backend Deno)
+#        caddy (pintu masuk HTTP/HTTPS) · cron (pemindaian notifikasi episode baru)
+#
+#  Cara pakai ada di docs/VPS.md. Singkatnya:  ./siapkan.sh http://IP_VPS  lalu  docker compose up -d
+# ============================================================================================
+name: kyora
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgrest:
+    image: postgrest/postgrest:v12.2.3
+    restart: unless-stopped
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_MAX_ROWS: "1000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  sqld:
+    # Versi DIKUNCI (bukan :latest) supaya `docker compose pull` tidak mengganti sqld diam-diam.
+    # sqld 0.24.33 punya bug write-lock yang membuat tulisan macet permanen lalu seluruh
+    # permintaan dijawab 429 "Timed out while opening database connection" (libsql issue #2286).
+    # Bila ingin menaikkan versi, ganti tag di sini dengan sengaja, lalu jalankan
+    # `bash sehat-sqld.sh` setelahnya. Jangan pakai :latest.
+    image: ghcr.io/tursodatabase/libsql-server:v0.24.33
+    restart: unless-stopped
+    environment:
+      SQLD_NODE: primary
+      # Checkpoint otomatis berbasis frame (bawaan SQLite) adalah PEMICU bug di atas: checkpoint
+      # ikut antre di antara penulis lalu meninggalkan kunci tulis di koneksi yang sudah menutup
+      # stream. Diganti checkpoint berbasis waktu: 60 detik sekali, bukan 1000 frame sekali.
+      # WAL tidak membengkak dan antrean tulis tidak diperebutkan tiap commit.
+      SQLD_CHECKPOINT_INTERVAL_S: "60"
+    volumes:
+      - sqldata:/var/lib/sqld
+
+  kyora:
+    build:
+      context: ..
+      dockerfile: vps/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8787"
+      KYORA_PUBLIC_URL: ${PUBLIC_URL}
+      KYORA_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      KYORA_REST_BASE: http://postgrest:3000
+      KYORA_DB_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      KYORA_SQLD_URL: http://sqld:8080
+      KYORA_SQLD_TOKEN: lokal
+    healthcheck:
+      # Hidup = server menjawab HTTP apa pun (401 tanpa token pun berarti hidup); mati = koneksi ditolak.
+      test: ["CMD", "deno", "eval", "await fetch('http://127.0.0.1:8787/health', { signal: AbortSignal.timeout(4000) })"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+      postgrest:
+        condition: service_started
+      sqld:
+        condition: service_started
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - kyora
+
+  cron:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      KYORA_CRON_TOKEN: ${KYORA_CRON_TOKEN}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          sleep 300
+          curl -s -m 90 -X POST -H "x-kyora-cron: $$KYORA_CRON_TOKEN" http://kyora:8787/push/scan > /dev/null || true
+        done
+    depends_on:
+      - kyora
+
+volumes:
+  pgdata:
+  sqldata:
+  caddy_data:
+  caddy_config:

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -80,13 +81,12 @@ class LoginScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          const Text(
-                            'CERITA BARU, SETIAP HARI',
+                          Text(
+                            'Cerita baru, setiap hari',
                             style: TextStyle(
                               color: K.accent,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -98,9 +98,9 @@ class LoginScreen extends StatelessWidget {
                           const Text(
                             'Temukan anime favoritmu. Lanjutkan ceritanya, tepat dari tempat kamu berhenti.',
                             style: TextStyle(
-                              color: K.muted,
-                              fontSize: 16,
-                              height: 1.65,
+                              color: K.secondaryText,
+                              fontSize: 15,
+                              height: 1.55,
                             ),
                           ),
                           const SizedBox(height: 24),
