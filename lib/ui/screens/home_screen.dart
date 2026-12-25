@@ -621,17 +621,18 @@ class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
   final PageController _controller = PageController();
   Timer? _timer;
   int _index = 0;
+  bool _tickerAktif = true;
+  bool _ruteAktif = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _tickerAktif = TickerMode.of(context);
+    _ruteAktif = ModalRoute.of(context)?.isCurrent ?? false;
     _timer?.cancel();
     if (!MediaQuery.disableAnimationsOf(context) && widget.items.length > 1) {
       _timer = Timer.periodic(_heroInterval, (_) {
-        if (_controller.hasClients &&
-            mounted &&
-            TickerMode.of(context) &&
-            (ModalRoute.of(context)?.isCurrent ?? false)) {
+        if (_controller.hasClients && mounted && _tickerAktif && _ruteAktif) {
           _controller.animateToPage(
             (_index + 1) % widget.items.length,
             duration: const Duration(milliseconds: 450),

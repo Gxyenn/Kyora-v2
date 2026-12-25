@@ -146,10 +146,16 @@ class Mengambang extends StatefulWidget {
 
 class _MengambangState extends State<Mengambang>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  )..repeat(reverse: true);
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..repeat(reverse: true);
+  }
 
   @override
   void dispose() {
@@ -194,14 +200,12 @@ class MasukHalus extends StatefulWidget {
 
 class _MasukHalusState extends State<MasukHalus>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: widget.durasi,
-  );
+  late final AnimationController _c;
 
   @override
   void initState() {
     super.initState();
+    _c = AnimationController(vsync: this, duration: widget.durasi);
     Future.delayed(widget.delay, () {
       if (mounted) _c.forward();
     });

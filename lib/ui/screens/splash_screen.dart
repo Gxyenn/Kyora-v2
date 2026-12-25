@@ -57,18 +57,9 @@ Future<bool> serverSiap() async {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _rakit = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1900),
-  );
-  late final AnimationController _kata = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1300),
-  );
-  late final AnimationController _tembus = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1250),
-  );
+  late final AnimationController _rakit;
+  late final AnimationController _kata;
+  late final AnimationController _tembus;
   final GlobalKey _logoKey = GlobalKey();
   final GlobalKey _rootKey = GlobalKey();
   String _status = 'Menghubungkan server';
@@ -77,6 +68,18 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    _rakit = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    );
+    _kata = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    );
+    _tembus = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1250),
+    );
     Future.delayed(const Duration(milliseconds: 250), () {
       if (_hidup) _rakit.forward();
     });
