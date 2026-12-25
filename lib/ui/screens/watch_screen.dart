@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'comments_sheet.dart';
 
 class WatchScreen extends StatefulWidget {
   const WatchScreen({
@@ -386,6 +387,27 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                       size: 18,
                                     ),
                                     label: Text('$_speed×'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => showModalBottomSheet<void>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: K.sheetSurface,
+                                      shape: const RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(30),
+                                        ),
+                                      ),
+                                      builder: (_) => CommentsSheet(
+                                        episodeSlug: _episode.slug,
+                                        animeSlug: widget.detail.anime.slug,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Komentar'),
                                   ),
                                 ],
                               ),

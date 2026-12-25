@@ -190,6 +190,34 @@ class CloudApi {
     return intOf(data[userId]);
   }
 
+  Future<List<CommentItem>> comments(String episodeSlug) async => objectsOf(
+    (await call(
+      'GET',
+      '/comments',
+      query: {'episode': episodeSlug},
+    ))['data'],
+  ).map(CommentItem.fromJson).where((c) => c.id.isNotEmpty).toList();
+
+  Future<void> postComment({
+    required String episodeSlug,
+    required String animeSlug,
+    required String body,
+    required Json author,
+    String? parentId,
+  }) async {
+    await call(
+      'POST',
+      '/comments',
+      body: {
+        'episode_slug': episodeSlug,
+        'anime_slug': animeSlug,
+        'parent_id': parentId ?? '',
+        'body': body,
+        'author': author,
+      },
+    );
+  }
+
   Future<List<GlobalRoom>> globalRooms() async => objectsOf(
     (await call('GET', '/global/rooms'))['data'],
   ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();

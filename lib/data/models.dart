@@ -143,6 +143,23 @@ class CatalogPage {
   bool get hasNext => nextPage > page;
 }
 
+class CommentItem {
+  CommentItem.fromJson(Json j)
+    : id = textOf(j['id']),
+      body = textOf(j['body']),
+      createdAt = intOf(j['created_at']),
+      likes = intOf(j['likes']),
+      liked = j['liked'] == true,
+      authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
+      authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
+      authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
+      replies = objectsOf(j['replies']).map(CommentItem.fromJson).toList();
+  final String id, body, authorName, authorAvatar;
+  final bool liked, authorAdmin;
+  final int createdAt, likes;
+  final List<CommentItem> replies;
+}
+
 class GlobalRoom {
   GlobalRoom.fromJson(Json j)
     : id = textOf(j['id']),
