@@ -23,9 +23,9 @@ Di **Settings → Secrets and variables → Actions** repo `Gxyenn/Kyora-v2`, gu
 
 GitHub tidak mengizinkan pembacaan nilai secret yang sudah tersimpan di repo lain. Pemilik perlu menyalin password/alias dari sumber kredensialnya sendiri, atau membagikan organization secrets ke kedua repo. Jangan menaruh password di issue, commit, chat atau log CI.
 
-Workflow normal membuat APK debug. Jika signing lengkap, **debug juga menggunakan key asli** untuk menjaga SHA-1 OAuth. Jika signing belum lengkap, workflow memberi peringatan dan memakai temporary debug key. APK itu hanya untuk pengujian build; jangan dianggap rilis produksi atau bukti login Google bekerja.
+Workflow normal (push `main` / manual) membuat **APK debug dan release dalam satu run**. Jika signing lengkap, **debug dan release sama-sama menggunakan key asli** untuk menjaga SHA-1 OAuth; APK release ditambahkan ke artifact dan prerelease. Jika signing belum lengkap (mis. `KEYSTORE_PASSWORD` belum diisi), workflow memberi peringatan, tetap membangun APK debug dengan temporary debug key, dan **melewati build release** dengan keterangan di Actions summary. APK debug itu hanya untuk pengujian build; jangan dianggap rilis produksi atau bukti login Google bekerja.
 
-Untuk rilis: jalankan **Actions → Flutter analyzer, tests & APK → Run workflow → signed_release = true**. Workflow berhenti jika secret kurang, key tidak bisa dibuka, atau SHA-1 berbeda. Tidak ada fallback release ke debug signing.
+Untuk memaksa rilis: jalankan **Actions → Flutter analyzer, tests & APK → Run workflow → signed_release = true**. Mode ini berhenti jika secret kurang, key tidak bisa dibuka, atau SHA-1 berbeda. Tidak ada fallback release ke debug signing.
 
 ## Lokal
 

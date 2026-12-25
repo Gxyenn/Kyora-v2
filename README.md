@@ -36,16 +36,17 @@ python3 tools/smoke_backend.py --episode   # read-only; butuh config.local.json
 flutter build apk --debug --dart-define-from-file=config.local.json
 ```
 
-**Google login/upgrade memerlukan signing asli**, bukan debug key baru. Lihat [panduan signing](docs/SIGNING.md). Release sengaja gagal bila key/password belum lengkap.
+**Google login/upgrade memerlukan signing asli**, bukan debug key baru. Lihat [panduan signing](docs/SIGNING.md). Release hanya dibangun bila keystore asli dan password tersedia; tidak ada fallback release ke debug signing.
 
 ## GitHub Actions & APK
 
 Workflow [`.github/workflows/flutter.yml`](.github/workflows/flutter.yml):
 
 1. Push / PR / manual → format, analyzer, unit dan widget tests.
-2. Push `main` / manual (setelah checks sukses) → APK debug terpisah per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-3. Manual `signed_release=true` → tambahan APK release dengan keystore asli, SHA-1 diverifikasi.
-4. Artifact APK (7 hari), checksums, dan [prerelease `flutter-latest`](https://github.com/Gxyenn/Kyora-v2/releases/tag/flutter-latest), sehingga unduhan tidak bergantung kuota artifact storage.
+2. Push `main` / manual (setelah checks sukses) → satu run membangun **APK debug per ABI** (`arm64-v8a`, `armeabi-v7a`, `x86_64`) dan **APK release** bila signing lengkap (keystore asli, SHA-1 diverifikasi).
+3. Bila `KEYSTORE_PASSWORD` (atau secret signing lain) belum diisi, debug tetap dibangun dengan sertifikat sementara dan release dilewati dengan keterangan di Actions summary.
+4. Manual `signed_release=true` → gagal bila secret signing belum lengkap (tidak ada fallback debug).
+5. Artifact APK (7 hari, debug + release bila ada), checksums, dan [prerelease `flutter-latest`](https://github.com/Gxyenn/Kyora-v2/releases/tag/flutter-latest), sehingga unduhan tidak bergantung kuota artifact storage.
 
 PR tidak menerima backend/signing secrets atau mempublikasikan APK. Workflow hanya memerlukan `contents: read`; job publikasi APK mendapat `contents: write`. Tidak ada cleanup yang menghapus riwayat workflow lama.
 
