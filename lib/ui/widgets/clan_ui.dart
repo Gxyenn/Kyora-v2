@@ -196,18 +196,21 @@ class PlatClan extends StatelessWidget {
           child: Container(
             height: tinggi * .84,
             padding: EdgeInsets.only(left: tinggi * .65, right: tinggi * .55),
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [Color.lerp(warna, Colors.black, .55)!, warna],
               ),
             ),
-            child: Text(
-              tag.toUpperCase(),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: tinggi * .32,
-                fontWeight: FontWeight.w900,
+            // widthFactor 1: pita selebar tag saja, tidak melar selebar layar.
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                tag.toUpperCase(),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: tinggi * .32,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),

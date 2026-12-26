@@ -50,15 +50,12 @@ class LencanaClanUser extends StatelessWidget {
     builder: (_, peta, _) {
       final l = peta[userId];
       if (l == null) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: PlatClan(
-          tag: l.tag,
-          emblem: l.emblem,
-          warna: warnaHexClan(l.warna, const Color(0xFF64748B)),
-          level: 1,
-          tinggi: 28,
-        ),
+      return PlatClan(
+        tag: l.tag,
+        emblem: l.emblem,
+        warna: warnaHexClan(l.warna, const Color(0xFF64748B)),
+        level: 1,
+        tinggi: 28,
       );
     },
   );

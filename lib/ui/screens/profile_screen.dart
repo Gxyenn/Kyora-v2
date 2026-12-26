@@ -6,6 +6,7 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/clan_ui.dart' show ribuan;
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
@@ -762,10 +763,10 @@ class _IdentityCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: _AngkaRingkas(nilai: '$level', label: 'LEVEL'),
+                          child: _AngkaRingkas(nilai: ribuan(level), label: 'LEVEL'),
                         ),
                         Expanded(
-                          child: _AngkaRingkas(nilai: '$xp', label: 'EXP'),
+                          child: _AngkaRingkas(nilai: ribuan(xp!), label: 'EXP'),
                         ),
                       ],
                     ),
