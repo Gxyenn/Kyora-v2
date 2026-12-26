@@ -159,7 +159,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     unit: 'hour',
                     reason: 'Moderasi profil',
                   );
-                  if (mounted) message(context, const AppFailure('Pengguna dibisukan 1 jam.'));
+                  if (mounted) {
+                    message(context, const AppFailure('Pengguna dibisukan 1 jam.'));
+                  }
                 },
               ),
               ListTile(
@@ -168,7 +170,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 onTap: () async {
                   Navigator.pop(ctx);
                   await cloud.unmuteUser(p.id);
-                  if (mounted) message(context, const AppFailure('Bisu dicabut.'));
+                  if (mounted) {
+                    message(context, const AppFailure('Bisu dicabut.'));
+                  }
                 },
               ),
               ListTile(
@@ -177,7 +181,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 onTap: () async {
                   Navigator.pop(ctx);
                   await cloud.banUser(userId: p.id, reason: 'Pelanggaran aturan komunitas');
-                  if (mounted) message(context, const AppFailure('Akun berhasil diblokir.'));
+                  if (mounted) {
+                    message(context, const AppFailure('Akun berhasil diblokir.'));
+                  }
                 },
               ),
               ListTile(
@@ -186,7 +192,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 onTap: () async {
                   Navigator.pop(ctx);
                   await cloud.unbanUser(p.id);
-                  if (mounted) message(context, const AppFailure('Blokir dicabut.'));
+                  if (mounted) {
+                    message(context, const AppFailure('Blokir dicabut.'));
+                  }
                 },
               ),
             ],

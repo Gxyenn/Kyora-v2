@@ -7,7 +7,7 @@ import 'kyora_icons.dart';
 import 'theme.dart';
 
 /// 26 efek animasi latar chat — port 1:1 dari `BubbleTheme.kt` & `ThemeEffects.kt` Kotlin.
-enum EfekChat { halus, bintang, aurora, sakura, komet, matrix, kilau, konfeti, kembang_api, salju, kristal, roket, plasma, pusaran, pelangi, gelembung, not, lampu, hati, petir, bara, glitch, rune, kilap, tinta, campur }
+enum EfekChat { halus, bintang, aurora, sakura, komet, matrix, kilau, konfeti, kembangApi, salju, kristal, roket, plasma, pusaran, pelangi, gelembung, not, lampu, hati, petir, bara, glitch, rune, kilap, tinta, campur }
 
 class TemaChat {
   const TemaChat({
@@ -210,7 +210,7 @@ const List<TemaChat> katalogTemaChat = [
     nama: 'Fireworks',
     deskripsi: 'Ledakan kembang api dan percikan.',
     kategori: 'Perayaan',
-    efek: EfekChat.kembang_api,
+    efek: EfekChat.kembangApi,
     dari: Color(0xFFFFFFFF),
     ke: Color(0xFFFFFFFF),
     teks: Color(0xFFFFFFFF),
@@ -441,7 +441,7 @@ const List<TemaChat> katalogTemaChat = [
     nama: 'Star Burst',
     deskripsi: 'Ledakan bintang dengan gelombang dan pecahan.',
     kategori: 'Ramai',
-    efek: EfekChat.kembang_api,
+    efek: EfekChat.kembangApi,
     dari: Color(0xFFFFFFFF),
     ke: Color(0xFFFFFFFF),
     teks: Color(0xFFFFFFFF),

@@ -93,8 +93,8 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                       Transform(
                         alignment: Alignment.center,
                         transform: Matrix4.identity()
-                          ..translate(_shiftX * 160, _shiftY * 120)
-                          ..scale(_scale),
+                          ..translateByDouble(_shiftX * 160, _shiftY * 120, 0, 1)
+                          ..scaleByDouble(_scale, _scale, _scale, 1),
                         child: Image.network(
                           widget.imageUrl,
                           fit: BoxFit.cover,

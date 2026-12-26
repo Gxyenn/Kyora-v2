@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/models.dart';
+import '../kyora_icons.dart';
 import '../../data/clan.dart';
 import '../../core/config.dart';
 import '../../state/app_state.dart';
