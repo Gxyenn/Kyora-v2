@@ -10,11 +10,13 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/common.dart';
+import 'browse_screen.dart';
 import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
 import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
 import 'notifications_screen.dart';
+import 'premium_screen.dart';
 import 'search_screen.dart';
 import '../kyora_icons.dart';
 
@@ -145,13 +147,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadUnread();
   }
 
-  void _openGenre(Genre g) => openPage(
-    context,
-    CatalogScreen(
-      action: 'genre/${Uri.encodeComponent(g.slug)}',
-      title: g.name,
-    ),
-  );
+  void _openGenre(Genre g) =>
+      openPage(context, GenreBrowseScreen(initialSlug: g.slug));
 
   void _showAllGenres() {
     if (_genres.isEmpty) return;
@@ -225,7 +222,10 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.fromLTRB(pad, 12, pad, 16),
             child: _HomeHeader(
               user: app.user,
-              historyCount: app.historyMode.map((e) => e.animeSlug).toSet().length,
+              historyCount: app.historyMode
+                  .map((e) => e.animeSlug)
+                  .toSet()
+                  .length,
               bookmarkCount: app.bookmarksMode.length,
               onProfile: widget.onProfile,
               unread: _unread,
@@ -238,20 +238,28 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
             child: _KyoraSearchBar(onTap: widget.onSearch),
           ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+            child: ChatTicker(onOpen: _openChat),
+          ),
           if (heroItems.isNotEmpty)
             Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
               child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
             )
           else if (_loadingOngoing)
             Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
               child: const Skeleton(height: 212),
             ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
-            child: ChatTicker(onOpen: _openChat),
-          ),
+          if (app.user != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 4),
+              child: _PremiumBanner(
+                user: app.user!,
+                onOpen: () => openPage(context, const PremiumScreen()),
+              ),
+            ),
           if (_genres.isNotEmpty) ...[
             SectionTitle('Genre', action: 'Semua', onTap: _showAllGenres),
             Padding(
@@ -409,6 +417,159 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Banner "Kyora Premium" di Beranda — port `BannerPremium` Kotlin.
+class _PremiumBanner extends StatelessWidget {
+  const _PremiumBanner({required this.user, required this.onOpen});
+  final UserProfile user;
+  final VoidCallback onOpen;
+
+  String _sisa(int untilMs) {
+    final sisa = untilMs - DateTime.now().millisecondsSinceEpoch;
+    if (sisa <= 0) return '';
+    final hari = sisa ~/ Duration.millisecondsPerDay;
+    final jam =
+        (sisa % Duration.millisecondsPerDay) ~/ Duration.millisecondsPerHour;
+    if (hari >= 1) return '$hari hari';
+    if (jam >= 1) return '$jam jam';
+    return '${(sisa ~/ Duration.millisecondsPerMinute).clamp(1, 59)} menit';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = user.isPremium;
+    final sisa = user.premiumUntil > 0 ? _sisa(user.premiumUntil) : '';
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: K.accent.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: K.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    KyoraIcons.verified,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        aktif ? 'Kamu sedang Premium' : 'Kyora Premium',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        aktif
+                            ? (sisa.isEmpty ? 'Premium aktif' : 'Sisa $sisa')
+                            : 'Mulai Rp5.000 · semua fitur terbuka',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: K.muted, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 9, 8),
+                  decoration: BoxDecoration(
+                    color: K.accent,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        aktif ? 'Tambah' : 'Beli',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Icon(
+                        KyoraIcons.chevronRight,
+                        color: Colors.white,
+                        size: 15,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (!aktif) ...[
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (ikon, label) in const [
+                      (KyoraIcons.speed, '3x XP'),
+                      (KyoraIcons.verified, 'Centang biru'),
+                      (KyoraIcons.image, 'Background & GIF'),
+                      (KyoraIcons.chatBubble, 'Popup chat'),
+                      (KyoraIcons.comment, '15 komentar'),
+                      (KyoraIcons.gift, 'Bonus Kyrstal'),
+                    ])
+                      Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: K.surface,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(ikon, color: K.accent, size: 13),
+                            const SizedBox(width: 5),
+                            Text(
+                              label,
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

@@ -190,10 +190,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         Navigator.pop(sheetCtx);
                         openPage(
                           context,
-                          CatalogScreen(
-                            action: 'genre/${Uri.encodeComponent(g.slug)}',
-                            title: g.name,
-                          ),
+                          GenreBrowseScreen(initialSlug: g.slug),
                         );
                       },
                       child: Container(

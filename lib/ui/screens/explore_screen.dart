@@ -1,22 +1,27 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
 import 'catur_screen.dart';
 import 'clan_screen.dart';
-import 'downloads_screen.dart';
-import 'kyrstal_screen.dart';
 import 'kyroom_screen.dart';
+import 'kyrstal_screen.dart';
 import 'leaderboard_screen.dart';
-import 'premium_screen.dart';
 
-/// Explore — port tampilan `ExploreScreen.kt`: banner Leaderboard dan menu fitur.
-/// Banner Leaderboard sudah tersambung ke data asli; menu komunitas menyusul
-/// di batch berikutnya (lihat docs/PORTING.md).
+/// Explore — port tampilan `ExploreScreen.kt`: banner Leaderboard berisi
+/// podium Giveaway/Level/Clan yang berganti otomatis, lalu lima kartu menu
+/// komunitas (Afinitas, Clan, Gacha, Game, Kyroom).
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
   @override
@@ -39,11 +44,18 @@ const _menu = [
     Icons.shield_rounded,
   ),
   _Menu(
-    'Kyrstal',
-    'Gacha border & warna',
+    'Gacha',
+    'Summon border',
     Color(0xFF7052E8),
     Color(0xFF3B1FA8),
     Icons.diamond_rounded,
+  ),
+  _Menu(
+    'Game',
+    'Duel catur',
+    Color(0xFF14B8A6),
+    Color(0xFF047857),
+    KyoraIcons.caturKuda,
   ),
   _Menu(
     'Kyroom',
@@ -51,27 +63,6 @@ const _menu = [
     Color(0xFFF59E0B),
     Color(0xFFE11D48),
     Icons.mic_rounded,
-  ),
-  _Menu(
-    'Premium',
-    'Langganan & manfaat',
-    Color(0xFFFFB020),
-    Color(0xFFB45309),
-    Icons.workspace_premium_rounded,
-  ),
-  _Menu(
-    'Game',
-    'Duel catur',
-    Color(0xFF10B981),
-    Color(0xFF047857),
-    KyoraIcons.caturKuda,
-  ),
-  _Menu(
-    'Unduhan',
-    'Tonton offline',
-    Color(0xFF14B8A6),
-    Color(0xFF0F766E),
-    Icons.download_rounded,
   ),
 ];
 
@@ -81,10 +72,6 @@ class _Menu {
   final Color warna, warna2;
   final IconData ikon;
 }
-
-void _segera(BuildContext context, String nama) => ScaffoldMessenger.of(context)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text('$nama belum tersedia di Kyora v2')));
 
 class _ExploreScreenState extends State<ExploreScreen>
     with SingleTickerProviderStateMixin {
@@ -203,18 +190,12 @@ class _KartuMenu extends StatelessWidget {
         final page = switch (menu.judul) {
           'Afinitas' => const AfinitasScreen(),
           'Clan' => const ClanScreen(),
-          'Kyrstal' => const KyrstalScreen(),
-          'Kyroom' => const KyroomScreen(),
-          'Premium' => const PremiumScreen(),
+          'Gacha' => const KyrstalScreen(),
           'Game' => const GameCaturScreen(),
-          'Unduhan' => const DownloadsScreen(),
+          'Kyroom' => const KyroomScreen(),
           _ => null,
         };
-        if (page != null) {
-          openPage(context, page);
-        } else {
-          _segera(context, menu.judul);
-        }
+        if (page != null) openPage(context, page);
       },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
@@ -319,6 +300,8 @@ class _KartuMenu extends StatelessWidget {
   );
 }
 
+/// Banner Leaderboard dengan data asli Giveaway, Level, dan Clan.
+/// Tab bisa diketuk atau digeser; banner berganti otomatis tiap 5 detik.
 class _BannerLeaderboard extends StatefulWidget {
   const _BannerLeaderboard({required this.fase, required this.onOpen});
   final Animation<double> fase;
@@ -330,11 +313,91 @@ class _BannerLeaderboard extends StatefulWidget {
 
 class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   int _tab = 0;
+  bool _loading = true;
+  String? _error;
+  List<GiveawayLeaderEntry> _giveaway = const [];
+  List<LeaderLevelEntry> _level = const [];
+  List<ClanLeaderEntry> _clan = const [];
+  Timer? _auto;
+  final _page = PageController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _auto = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || _loading) return;
+      final next = (_tab + 1) % 3;
+      _pilihTab(next, auto: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    _page.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final cloud = context.read<AppState>().cloud;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    await Future.wait([
+      () async {
+        try {
+          final rows = await cloud.leaderboardGiveaway();
+          if (mounted) setState(() => _giveaway = rows);
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final rows = await cloud.leaderboardLevel();
+          if (mounted) setState(() => _level = rows);
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final rows = await cloud.leaderboardClan(limit: 3);
+          if (mounted) setState(() => _clan = rows);
+        } catch (_) {}
+      }(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (_giveaway.isEmpty && _level.isEmpty && _clan.isEmpty) {
+        _error = 'Peringkat belum bisa dimuat. Coba lagi nanti.';
+      }
+    });
+  }
+
+  void _pilihTab(int tab, {bool auto = false}) {
+    if (tab == _tab) return;
+    setState(() => _tab = tab);
+    if (!auto && _page.hasClients) {
+      _page.animateToPage(
+        tab,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!auto) {
+      _auto?.cancel();
+      _auto = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!mounted || _loading) return;
+        final next = (_tab + 1) % 3;
+        _pilihTab(next, auto: true);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final tab = [
-      ('GIVEAWAY', K.gold),
+      ('GIVEAWAY', const Color(0xFF10B981)),
       ('LEVEL', K.accent),
       ('CLAN', const Color(0xFF38BDF8)),
     ];
@@ -347,7 +410,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           foregroundPainter: _Kilau(widget.fase),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 280),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 12),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -362,72 +425,118 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.star_rounded, color: aksen, size: 18),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'LEADERBOARD',
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .8,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Icon(Icons.star_rounded, color: aksen, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'LEADERBOARD',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .8,
+                          ),
                         ),
                       ),
-                    ),
-                    const Text(
-                      'Lihat semua ›',
-                      style: TextStyle(
-                        color: K.muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      const Text(
+                        'Lihat semua ›',
+                        style: TextStyle(
+                          color: K.muted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      for (var i = 0; i < tab.length; i++)
+                        GestureDetector(
+                          onTap: () => _pilihTab(i),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (i == _tab ? tab[i].$2 : K.muted)
+                                  .withValues(alpha: i == _tab ? .18 : .10),
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Text(
+                              tab[i].$1,
+                              style: TextStyle(
+                                color: i == _tab ? tab[i].$2 : K.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 176,
+                  child: _loading
+                      ? const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        )
+                      : PageView(
+                          controller: _page,
+                          onPageChanged: (i) => _pilihTab(i, auto: true),
+                          children: [
+                            _halaman(_barisGiveaway, 'Belum ada giveaway'),
+                            _halaman(_barisLevel, 'Belum ada peringkat level'),
+                            _halaman(_barisClan, 'Belum ada peringkat clan'),
+                          ],
+                        ),
                 ),
                 const SizedBox(height: 8),
                 Row(
-                  spacing: 6,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (var i = 0; i < tab.length; i++)
-                      GestureDetector(
-                        onTap: () {
-                          setState(() => _tab = i);
-                          widget.onOpen(i);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (i == _tab ? tab[i].$2 : K.muted).withValues(
-                              alpha: i == _tab ? .18 : .10,
-                            ),
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            tab[i].$1,
-                            style: TextStyle(
-                              color: i == _tab ? tab[i].$2 : K.muted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                    for (var i = 0; i < 3; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        height: 6,
+                        width: i == _tab ? 18 : 6,
+                        decoration: BoxDecoration(
+                          color: i == _tab
+                              ? aksen
+                              : K.muted.withValues(alpha: .35),
+                          borderRadius: BorderRadius.circular(50),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    Expanded(child: _Podium(2, 46, 44, Color(0xFFCBD5E6))),
-                    Expanded(child: _Podium(1, 58, 60, Color(0xFFFFC53D))),
-                    Expanded(child: _Podium(3, 46, 34, Color(0xFFE08A45))),
                   ],
                 ),
               ],
@@ -437,47 +546,210 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
       ),
     );
   }
+
+  Widget _halaman(List<_PapanBaris> Function() ambil, String kosong) {
+    final baris = ambil();
+    if (baris.isEmpty) {
+      return Center(
+        child: Text(
+          kosong,
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
+      );
+    }
+    final top = baris.take(3).toList();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _kolom(top.length > 1 ? top[1] : null, 2),
+          _kolom(top.isNotEmpty ? top[0] : null, 1),
+          _kolom(top.length > 2 ? top[2] : null, 3),
+        ],
+      ),
+    );
+  }
+
+  List<_PapanBaris> _barisGiveaway() => [
+    for (final e in _giveaway)
+      _PapanBaris(
+        rank: e.rank,
+        nama: e.username,
+        avatar: e.avatarUrl,
+        frame: e.avatarFrame,
+        centang: warnaCentang(
+          admin: e.role == 'admin',
+          tag: e.tag,
+          devTagStyle: e.devTagStyle,
+          adminTagStyle: e.adminTagStyle,
+        ),
+        nilai: '${e.totalDays} hari',
+        keterangan: '${e.recipients} penerima',
+      ),
+  ];
+
+  List<_PapanBaris> _barisLevel() => [
+    for (final e in _level)
+      _PapanBaris(
+        rank: e.rank,
+        nama: e.username,
+        avatar: e.avatarUrl,
+        frame: e.avatarFrame,
+        centang: warnaCentang(
+          admin: e.role == 'admin',
+          tag: e.tag,
+          devTagStyle: e.devTagStyle,
+          adminTagStyle: e.adminTagStyle,
+        ),
+        nilai: 'Lv.${e.level}',
+        keterangan: '${e.xp} XP',
+      ),
+  ];
+
+  List<_PapanBaris> _barisClan() => [
+    for (final e in _clan)
+      _PapanBaris(
+        rank: e.rank,
+        nama: e.name,
+        avatar: e.logoUrl,
+        clan: true,
+        emblem: e.equippedEmblemIcon,
+        warnaClan: e.equippedColorHex,
+        nilai: 'Lv.${e.level}',
+        keterangan: '${e.memberCount} anggota',
+      ),
+  ];
+
+  Color _medali(int rank) => switch (rank) {
+    1 => K.gold,
+    2 => const Color(0xFFCBD5E1),
+    3 => const Color(0xFFFB923C),
+    _ => K.muted,
+  };
+
+  Widget _kolom(_PapanBaris? b, int rank) {
+    final medali = _medali(rank);
+    final juara = rank == 1;
+    final ukuran = juara ? 52.0 : 42.0;
+    final tinggi = rank == 1 ? 50.0 : (rank == 2 ? 40.0 : 32.0);
+    return Expanded(
+      flex: juara ? 112 : 92,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (juara) Icon(Icons.star_rounded, color: medali, size: 16),
+          Container(
+            width: ukuran + 10,
+            height: ukuran + 10,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: medali, width: juara ? 3 : 2),
+              color: const Color(0x14FFFFFF),
+            ),
+            child: b == null
+                ? Icon(Icons.person_rounded, color: K.muted, size: ukuran * .6)
+                : b.clan
+                ? (b.avatar.isNotEmpty
+                      ? ClipOval(
+                          child: Poster(
+                            b.avatar,
+                            width: ukuran,
+                            height: ukuran,
+                            label: b.nama,
+                          ),
+                        )
+                      : MedaliEmblem(
+                          emblem: b.emblem,
+                          warna: warnaHexClan(b.warnaClan),
+                          ukuran: ukuran * .82,
+                        ))
+                : FramedAvatar(url: b.avatar, size: ukuran, frameId: b.frame),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  b?.nama ?? '—',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: juara ? 12 : 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (b?.centang != null) ...[
+                const SizedBox(width: 2),
+                Icon(KyoraIcons.verified, color: b!.centang, size: 11),
+              ],
+            ],
+          ),
+          Text(
+            b?.nilai ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: medali,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            height: tinggi,
+            width: double.infinity,
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.only(top: 3),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  medali.withValues(alpha: .55),
+                  medali.withValues(alpha: .08),
+                ],
+              ),
+            ),
+            child: Text(
+              '$rank',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Kolom podium kosong: data peringkat belum disambungkan.
-class _Podium extends StatelessWidget {
-  const _Podium(this.posisi, this.avatar, this.tinggi, this.warna);
-  final int posisi;
-  final double avatar, tinggi;
-  final Color warna;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: avatar,
-        height: avatar,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0x1AFFFFFF),
-          border: Border.all(color: warna, width: posisi == 1 ? 3 : 2),
-        ),
-        child: const Icon(Icons.person_rounded, color: K.muted),
-      ),
-      const SizedBox(height: 8),
-      Container(
-        height: tinggi,
-        width: double.infinity,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: warna.withValues(alpha: .22),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        ),
-        child: Text(
-          '$posisi',
-          style: TextStyle(
-            color: warna,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    ],
-  );
+class _PapanBaris {
+  const _PapanBaris({
+    required this.rank,
+    required this.nama,
+    required this.avatar,
+    required this.nilai,
+    required this.keterangan,
+    this.frame = '',
+    this.centang,
+    this.clan = false,
+    this.emblem = '',
+    this.warnaClan = '',
+  });
+  final int rank;
+  final String nama, avatar, nilai, keterangan, frame;
+  final Color? centang;
+  final bool clan;
+  final String emblem, warnaClan;
 }

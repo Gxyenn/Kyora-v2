@@ -10,6 +10,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/papan_clan.dart';
 import '../widgets/verified_badge.dart';
 import 'public_profile_screen.dart';
 
@@ -31,7 +32,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   late int _tab = widget.initialTab.clamp(0, 2);
   List<GiveawayLeaderEntry> _giveaway = [];
   List<LeaderLevelEntry> _level = [];
-  List<ClanLeaderEntry> _clan = [];
   bool _loading = true;
   String? _error;
 
@@ -44,7 +44,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   bool get _sudahAda => switch (_tab) {
     0 => _giveaway.isNotEmpty,
     1 => _level.isNotEmpty,
-    _ => _clan.isNotEmpty,
+    _ => false,
   };
 
   Future<void> _load() async {
@@ -64,9 +64,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         if (!mounted || _tab != tab) return;
         setState(() => _level = rows);
       } else {
-        final rows = await cloud.leaderboardClan();
+        // Tab Clan memakai PapanClan yang memuat datanya sendiri.
         if (!mounted || _tab != tab) return;
-        setState(() => _clan = rows);
       }
       if (!mounted || _tab != tab) return;
       setState(() {
@@ -226,7 +225,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
         children: [
-          _Podium(label: 'GIVEAWAY', aksen: _warnaGiveaway, baris: podium),
+          _Podium(
+            label: 'GIVEAWAY',
+            aksen: _warnaGiveaway,
+            baris: podium,
+            hias: true,
+          ),
           const SizedBox(height: 14),
           for (final e in _giveaway.where((e) => e.rank > 3))
             Padding(
@@ -277,7 +281,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
         children: [
-          _Podium(label: 'LEVEL', aksen: K.accent, baris: podium),
+          _Podium(label: 'LEVEL', aksen: K.accent, baris: podium, hias: true),
           const SizedBox(height: 14),
           for (final e in _level.where((e) => e.rank > 3))
             Padding(
@@ -298,52 +302,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
-  Widget _papanClan(double pad) {
-    if (_clan.isEmpty) {
-      return const StatusPanel(
-        title: 'Belum ada clan',
-        subtitle: 'Clan yang aktif akan tampil di peringkat ini.',
-        icon: KyoraIcons.groups,
-      );
-    }
-    final podium = _clan.take(3).map((e) {
-      return _BarisPapan(
-        rank: e.rank,
-        name: e.name,
-        avatar: e.logoUrl,
-        nilai: 'Lv.${e.level}',
-        sub: e.tag.isEmpty ? '' : '[${e.tag}]',
-      );
-    }).toList();
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
-        children: [
-          _Podium(
-            label: 'CLAN',
-            aksen: const Color(0xFF38BDF8),
-            baris: podium,
-            hias: false,
-          ),
-          const SizedBox(height: 14),
-          for (final e in _clan.where((e) => e.rank > 3))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _KartuPeringkat(
-                rank: e.rank,
-                name: e.name,
-                avatar: e.logoUrl,
-                badge: e.tag,
-                nilai: 'Lv.${e.level}',
-                sub: '${_angka(e.totalXp)} XP · ${e.memberCount} anggota',
-                aksen: const Color(0xFF38BDF8),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _papanClan(double pad) => const PapanClan();
 }
 
 String _angka(int value) {
@@ -411,7 +370,7 @@ class _Podium extends StatefulWidget {
     required this.label,
     required this.aksen,
     required this.baris,
-    this.hias = true,
+    required this.hias,
   });
   final String label;
   final Color aksen;

@@ -9,6 +9,188 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
 
+/// Jelajah genre — port `GenreBrowseScreen` Kotlin: pemilih genre di atas,
+/// daftar judul per genre dengan paging dan state loading/empty/error.
+class GenreBrowseScreen extends StatefulWidget {
+  const GenreBrowseScreen({super.key, this.initialSlug = ''});
+  final String initialSlug;
+  @override
+  State<GenreBrowseScreen> createState() => _GenreBrowseScreenState();
+}
+
+class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
+  List<Genre> _genres = [];
+  String _pilih = '';
+  List<Anime> _items = [];
+  bool _loading = true, _loadingMore = false;
+  String? _error;
+  int _next = 0;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pilih = widget.initialSlug;
+    _muatGenre();
+  }
+
+  Future<void> _muatGenre() async {
+    try {
+      final g = await context.read<AppState>().catalog.genres();
+      if (!mounted) return;
+      final slug = _pilih.isNotEmpty && g.any((x) => x.slug == _pilih)
+          ? _pilih
+          : (g.isNotEmpty ? g.first.slug : '');
+      setState(() {
+        _genres = g;
+        _pilih = slug;
+      });
+      if (slug.isNotEmpty) {
+        await _load();
+      } else {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = friendlyError(e);
+      });
+    }
+  }
+
+  Future<void> _load({bool more = false}) async {
+    if (_pilih.isEmpty) return;
+    if (more && (_loadingMore || _next == 0)) return;
+    final id = ++_request;
+    setState(() {
+      if (more) {
+        _loadingMore = true;
+      } else {
+        _loading = true;
+        _error = null;
+        _items = [];
+        _next = 0;
+      }
+    });
+    try {
+      final res = await context.read<AppState>().catalog.list(
+        'genre/${Uri.encodeComponent(_pilih)}',
+        page: more ? _next : 1,
+      );
+      if (!mounted || id != _request) return;
+      setState(() {
+        _items = more ? [..._items, ...res.items] : res.items;
+        _next = res.hasNext ? res.nextPage : 0;
+        _loading = false;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || id != _request) return;
+      setState(() {
+        _loading = false;
+        _loadingMore = false;
+        if (_items.isEmpty) _error = friendlyError(e);
+      });
+    }
+  }
+
+  String get _judulGenre =>
+      _genres.where((g) => g.slug == _pilih).firstOrNull?.name ?? 'Genre';
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Header(title: 'Genre', subtitle: _judulGenre),
+            SizedBox(
+              height: 42,
+              child: _genres.isEmpty
+                  ? const SizedBox.shrink()
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.symmetric(horizontal: pad),
+                      itemCount: _genres.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final g = _genres[i];
+                        return _Chip(
+                          label: g.name,
+                          aktif: g.slug == _pilih,
+                          onTap: () {
+                            if (g.slug == _pilih) return;
+                            setState(() => _pilih = g.slug);
+                            _load();
+                          },
+                        );
+                      },
+                    ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _isi()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _isi() {
+    if (_loading) return const LoadingPage();
+    if (_error != null) return StatusPanel(title: _error!, onRetry: _load);
+    if (_items.isEmpty) {
+      return StatusPanel(
+        title: 'Belum ada judul untuk genre ini',
+        icon: KyoraIcons.movieCreation,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          KyoraDimensScope.of(context).paddingLayar,
+          0,
+          KyoraDimensScope.of(context).paddingLayar,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          for (final a in _items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AnimeListRow(
+                anime: a,
+                onTap: () => openPage(context, DetailScreen(slug: a.slug)),
+              ),
+            ),
+          if (_next > 0)
+            Center(
+              child: _loadingMore
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: () => _load(more: true),
+                      child: const Text('Muat lagi'),
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 const _tipe = [
   ('tv', 'TV'),
   ('movie', 'Movie'),

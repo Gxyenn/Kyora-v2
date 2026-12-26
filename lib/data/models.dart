@@ -949,6 +949,7 @@ class UserProfile {
   bool get isDeveloper => data['is_developer'] == true;
   bool get isAdmin => data['role'] == 'admin';
   bool get isOwner => data['is_owner'] == true;
+  int get premiumUntil => intOf(data['premium_until']);
   bool get isPremium =>
       data['premium_aktif'] == true ||
       intOf(data['premium_until']) > DateTime.now().millisecondsSinceEpoch;
