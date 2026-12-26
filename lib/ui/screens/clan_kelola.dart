@@ -6,6 +6,7 @@ import '../../data/clan.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/clan_ui.dart';
 
 const _peringkat = {
   'leader': 50,
@@ -159,11 +160,22 @@ class _ClanKelolaState extends State<ClanKelola> {
     );
   }
 
-  Widget _baris(String judul, String nilai, VoidCallback onTap) => ListTile(
+  Widget _baris(
+    String judul,
+    String nilai,
+    VoidCallback onTap, [
+    IconData ikon = Icons.edit_rounded,
+  ]) => ListTile(
     contentPadding: EdgeInsets.zero,
-    title: Text(judul),
-    subtitle: Text(nilai, maxLines: 2, overflow: TextOverflow.ellipsis),
-    trailing: const Icon(Icons.chevron_right_rounded),
+    leading: Icon(ikon, size: 20, color: K.accent),
+    title: Text(judul, style: const TextStyle(fontSize: 13.5)),
+    subtitle: Text(
+      nilai,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: K.muted, fontSize: 12),
+    ),
+    trailing: const Icon(Icons.chevron_right_rounded, color: K.muted),
     onTap: _sibuk ? null : onTap,
   );
 
@@ -206,11 +218,30 @@ class _ClanKelolaState extends State<ClanKelola> {
     ],
   );
 
-  Widget _seksi(String judul, List<Widget> isi) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    childrenPadding: const EdgeInsets.only(bottom: 12),
-    title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w700)),
-    children: isi,
+  Widget _seksi(
+    String judul,
+    String keterangan,
+    IconData ikon,
+    List<Widget> isi, {
+    Color? warna,
+  }) => KartuClan(
+    padding: 4,
+    child: Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        leading: IkonClan(ikon, warna: warna),
+        title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          keterangan,
+          style: const TextStyle(color: K.muted, fontSize: 11.5),
+        ),
+        children: isi,
+      ),
+    ),
   );
 
   @override
@@ -233,7 +264,7 @@ class _ClanKelolaState extends State<ClanKelola> {
     return Column(
       children: [
         if (_boleh('edit_clan'))
-          _seksi('Profil clan', [
+          _seksi('Profil clan', 'Nama, tag, deskripsi, level minimal', Icons.shield_rounded, [
             _ubahTeks('Nama', 'name', 24),
             _ubahTeks('Tag', 'tag', 6),
             _ubahTeks('Deskripsi', 'description', 300),
@@ -247,7 +278,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             ),
           ]),
         if (_boleh('edit_settings'))
-          _seksi('Cara bergabung', [
+          _seksi('Cara bergabung', 'Terbuka, persetujuan, atau undangan', Icons.login_rounded, [
             for (final o in const [
               ('public', 'Terbuka', 'Langsung gabung'),
               ('approval', 'Persetujuan', 'Pengurus menyetujui'),
@@ -264,7 +295,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
           ]),
         if (_boleh('manage_wallet'))
-          _seksi('Slot anggota', [
+          _seksi('Slot anggota', 'Tambah kapasitas dari kas clan', Icons.group_add_rounded, [
             _baris('Beli 1 slot', '5.000 Kyrstal dari kas clan', () async {
               if (await _yakin('Beli 1 slot seharga 5.000 Kyrstal?')) {
                 await _aksi('member-slots', {'amount': 1});
@@ -272,7 +303,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             }),
           ]),
         if (_boleh('change_role'))
-          _seksi('Role anggota', [
+          _seksi('Role anggota', 'Atur jabatan anggota', Icons.workspace_premium_rounded, [
             if (diatur.isEmpty)
               const Text('Belum ada anggota yang bisa diatur.'),
             for (final m in diatur)
@@ -295,7 +326,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
           ]),
         if (_boleh('kick_member'))
-          _seksi('Blacklist', [
+          _seksi('Blacklist', 'Pengguna yang diblokir dari clan', Icons.block_rounded, [
             if (_blacklist.isEmpty) const Text('Blacklist kosong.'),
             for (final b in _blacklist)
               ListTile(
@@ -313,7 +344,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
           ]),
         if (_pemilik)
-          _seksi('Pemilik clan', [
+          _seksi('Pemilik clan', 'Pindah pemilik atau hapus clan', Icons.key_rounded, [
             for (final m in _anggota.where((m) => m.userId != saya))
               _baris(
                 'Pindahkan ke ${m.name}',

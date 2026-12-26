@@ -235,7 +235,7 @@ class _Pita extends CustomClipper<Path> {
   bool shouldReclip(_Pita oldClipper) => false;
 }
 
-/// Kartu gelap bertepi tipis seperti di Kotlin.
+/// Kartu tanpa garis tepi (DESIGN.md Kyora: pisahkan lewat jarak dan permukaan).
 class KartuClan extends StatelessWidget {
   const KartuClan({super.key, required this.child, this.padding = 16});
   final Widget child;
@@ -247,9 +247,8 @@ class KartuClan extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 12),
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
-      color: const Color(0x12FFFFFF),
+      color: const Color(0x0DFFFFFF),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0x22FFFFFF)),
     ),
     child: child,
   );
@@ -267,5 +266,30 @@ class BarClan extends StatelessWidget {
     backgroundColor: K.muted.withValues(alpha: .22),
     minHeight: 8,
     borderRadius: BorderRadius.circular(8),
+  );
+}
+
+/// Gaya tombol sekunder: isi lembut, tanpa garis tepi.
+final tombolLembut = FilledButton.styleFrom(
+  backgroundColor: const Color(0x1FFFFFFF),
+  foregroundColor: K.text,
+  shape: const StadiumBorder(),
+);
+
+/// Judul kartu dengan lencana ikon beraksen.
+class IkonClan extends StatelessWidget {
+  const IkonClan(this.ikon, {super.key, this.warna});
+  final IconData ikon;
+  final Color? warna;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      color: (warna ?? K.accent).withValues(alpha: .18),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(ikon, size: 19, color: warna ?? K.accent),
   );
 }

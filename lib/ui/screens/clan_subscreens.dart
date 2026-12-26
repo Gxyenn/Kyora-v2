@@ -353,9 +353,6 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       decoration: BoxDecoration(
                         color: K.surface,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border(
-                          left: BorderSide(color: K.accent, width: 2),
-                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1214,12 +1211,8 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: .1),
+        color: warna.withValues(alpha: it.equipped ? .3 : .08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: it.equipped ? warna : warna.withValues(alpha: .25),
-          width: it.equipped ? 2 : 1,
-        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1643,7 +1636,8 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                               label: const Text('Donasi'),
                             ),
                             if (widget.canSpend) ...[
-                              OutlinedButton.icon(
+                              FilledButton.icon(
+style: tombolLembut,
                                 onPressed: _busy ? null : _spend,
                                 icon: const Icon(
                                   Icons.payments_rounded,
@@ -1651,7 +1645,8 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                                 ),
                                 label: const Text('Pengeluaran'),
                               ),
-                              OutlinedButton.icon(
+                              FilledButton.icon(
+style: tombolLembut,
                                 onPressed: _busy ? null : _slots,
                                 icon: const Icon(
                                   Icons.group_add_rounded,

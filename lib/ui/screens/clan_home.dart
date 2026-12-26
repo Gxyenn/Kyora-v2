@@ -184,7 +184,8 @@ class _ClanHomeState extends State<ClanHome> {
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
-              OutlinedButton(
+              FilledButton(
+style: tombolLembut,
                 onPressed: _sibuk || diklaim || tunggu > 0
                     ? null
                     : () => _kirim('daily-reward/claim', {}),

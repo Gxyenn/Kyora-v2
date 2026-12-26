@@ -5,6 +5,7 @@ import '../../data/clan.dart';
 import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_kelola.dart';
 
@@ -107,9 +108,25 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ],
   );
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(top: 16),
-    child: Text(text, style: const TextStyle(color: K.muted)),
+  Widget _kartu(String judul, IconData ikon, List<Widget> isi) => KartuClan(
+    padding: 12,
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IkonClan(ikon),
+              const SizedBox(width: 10),
+              Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...isi,
+        ],
+      ),
+    ),
   );
 
   @override
@@ -126,11 +143,11 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   ClanKelola(clanId: id, view: widget.view),
-                  if (_reviews) ...[
-                    _heading('Permintaan gabung'),
+                  if (_reviews)
+                    _kartu('Permintaan gabung', Icons.person_add_rounded, [
                     if (_requests.isEmpty) const Text('Belum ada.'),
                     for (final r in _requests)
                       _tile(
@@ -141,9 +158,9 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                           ),
                         ),
                       ),
-                  ],
-                  if (_kicks.isNotEmpty) ...[
-                    _heading('Permintaan kick'),
+                  ]),
+                  if (_kicks.isNotEmpty)
+                    _kartu('Permintaan kick', Icons.person_remove_rounded, [
                     for (final k in _kicks)
                       _tile(
                         k,
@@ -152,9 +169,9 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                               _act(() => cloud.reviewClanKick(id, k.id, yes)),
                         ),
                       ),
-                  ],
-                  if (_invites) ...[
-                    _heading('Undang teman'),
+                  ]),
+                  if (_invites)
+                    _kartu('Undang teman', Icons.group_add_rounded, [
                     if (_candidates.isEmpty)
                       const Text('Tidak ada teman yang bisa diundang.'),
                     for (final c in _candidates)
@@ -172,7 +189,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                           ),
                         ),
                       ),
-                  ],
+                  ]),
                 ],
               ),
             ),

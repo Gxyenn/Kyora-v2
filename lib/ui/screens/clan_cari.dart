@@ -76,7 +76,6 @@ class PodiumClan extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(16),
                 ),
-                border: Border(top: BorderSide(color: warna[i], width: 3)),
               ),
               child: Text(
                 '${i + 1}',

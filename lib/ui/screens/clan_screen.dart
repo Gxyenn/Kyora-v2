@@ -5,6 +5,7 @@ import '../../data/clan.dart';
 import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/clan_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import 'clan_cari.dart';
@@ -560,7 +561,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       child: const Text('Tolak undangan'),
                     ),
                   if (v.isMember && v.permissions.isNotEmpty)
-                    OutlinedButton.icon(
+                    FilledButton.icon(
+style: tombolLembut,
                       icon: const Icon(Icons.manage_accounts_rounded),
                       label: const Text('Kelola clan'),
                       onPressed: () async {
