@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
@@ -14,8 +15,12 @@ class CommentsSheet extends StatefulWidget {
     super.key,
     required this.episodeSlug,
     required this.animeSlug,
+    this.inline = false,
   });
   final String episodeSlug, animeSlug;
+
+  /// true = menyatu di halaman Tonton, false = lembar bawah.
+  final bool inline;
 
   @override
   State<CommentsSheet> createState() => _CommentsSheetState();
@@ -26,6 +31,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   List<CommentItem> _comments = [];
   bool _loading = true;
   bool _sending = false;
+  bool _populer = false;
   String? _error;
 
   @override
@@ -110,14 +116,16 @@ class _CommentsSheetState extends State<CommentsSheet> {
     final app = context.watch<AppState>();
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final tinggi = MediaQuery.sizeOf(context).height * 0.72;
+    final inline = widget.inline;
     return Padding(
-      padding: EdgeInsets.only(bottom: bottom),
+      padding: EdgeInsets.only(bottom: inline ? 0 : bottom),
       child: SizedBox(
-        height: tinggi,
+        height: inline ? null : tinggi,
         child: Column(
+          mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+              padding: EdgeInsets.fromLTRB(inline ? 0 : 16, 0, inline ? 0 : 8, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -126,15 +134,25 @@ class _CommentsSheetState extends State<CommentsSheet> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                  ),
+                  for (final populer in const [false, true]) ...[
+                    ChoiceChip(
+                      label: Text(populer ? 'Populer' : 'Terbaru'),
+                      selected: _populer == populer,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _populer = populer),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (!inline)
+                    IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(KyoraIcons.close, size: 20),
+                    ),
                 ],
               ),
             ),
-            Expanded(child: _buildList()),
+            if (inline) _buildList() else Expanded(child: _buildList()),
             if (app.user == null)
               const Padding(
                 padding: EdgeInsets.all(16),
@@ -146,7 +164,12 @@ class _CommentsSheetState extends State<CommentsSheet> {
               )
             else
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: EdgeInsets.fromLTRB(
+                  inline ? 0 : 16,
+                  8,
+                  inline ? 0 : 16,
+                  16,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -184,7 +207,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                                 ),
                               )
                             : const Icon(
-                                Icons.send_rounded,
+                                KyoraIcons.send,
                                 size: 19,
                                 color: Colors.white,
                               ),
@@ -210,13 +233,26 @@ class _CommentsSheetState extends State<CommentsSheet> {
       return const StatusPanel(
         title: 'Belum ada komentar',
         subtitle: 'Jadilah yang pertama berkomentar di episode ini.',
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: KyoraIcons.chatBubble,
       );
     }
+    final daftar = [..._comments]
+      ..sort(
+        (a, b) => _populer
+            ? b.likes.compareTo(a.likes)
+            : b.createdAt.compareTo(a.createdAt),
+      );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      shrinkWrap: widget.inline,
+      physics: widget.inline ? const NeverScrollableScrollPhysics() : null,
+      padding: EdgeInsets.fromLTRB(
+        widget.inline ? 0 : 16,
+        0,
+        widget.inline ? 0 : 16,
+        12,
+      ),
       children: [
-        for (final comment in _comments) ...[
+        for (final comment in daftar) ...[
           _CommentTile(
             comment: comment,
             waktu: _waktu(comment.createdAt),
