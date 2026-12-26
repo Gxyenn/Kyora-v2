@@ -8,11 +8,12 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../kyora_icons.dart';
 import 'detail_screen.dart';
 
 const String _kunciRiwayatCari = 'kyora_search_recent';
 
-/// Pencarian & jelajah genre — port `SearchScreen.kt`.
+/// Pencarian anime — port `SearchScreen.kt`.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
   @override
@@ -23,10 +24,9 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _text = TextEditingController();
   final ScrollController _scroll = ScrollController();
   Timer? _debounce;
-  late Future<List<Genre>> _genres;
   List<String> _recent = [];
   List<Anime> _items = [];
-  String _query = '', _genre = '', _genreName = '';
+  String _query = '';
   String? _error;
   bool _loading = false;
   int _next = 0, _request = 0;
@@ -35,7 +35,6 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     final app = context.read<AppState>();
-    _genres = app.catalog.genres();
     _recent = (app.preferences.getStringList(_kunciRiwayatCari) ?? [])
         .where((s) => s.trim().isNotEmpty)
         .toList();
@@ -58,9 +57,15 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Future<void> _hapusTerakhir() async {
-    setState(() => _recent = []);
-    await context.read<AppState>().preferences.remove(_kunciRiwayatCari);
+  Future<void> _hapusTerakhir([String? kata]) async {
+    final baru = kata == null
+        ? <String>[]
+        : _recent.where((s) => s != kata).toList();
+    setState(() => _recent = baru);
+    await context.read<AppState>().preferences.setStringList(
+      _kunciRiwayatCari,
+      baru,
+    );
   }
 
   void _changed(String value) {
@@ -73,10 +78,9 @@ class _SearchScreenState extends State<SearchScreen> {
       _items = [];
       _error = null;
       _next = 0;
-      _loading = bersih.length >= 2 || (bersih.isEmpty && _genre.isNotEmpty);
+      _loading = bersih.length >= 2;
     });
-    if (bersih.isEmpty && _genre.isEmpty) return;
-    if (bersih.isNotEmpty && bersih.length < 2) return;
+    if (bersih.length < 2) return;
     _debounce = Timer(const Duration(milliseconds: 450), () => _fetch());
   }
 
@@ -86,17 +90,13 @@ class _SearchScreenState extends State<SearchScreen> {
       text: kata,
       selection: TextSelection.collapsed(offset: kata.length),
     );
-    setState(() {
-      _query = kata;
-      _genre = '';
-      _genreName = '';
-    });
+    setState(() => _query = kata);
     _fetch();
   }
 
   Future<void> _fetch({bool more = false}) async {
     if (more && (_loading || _next == 0)) return;
-    if ((_query.isEmpty || _query.length < 2) && _genre.isEmpty) {
+    if (_query.length < 2) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -108,11 +108,10 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!more) _items = [];
     });
     try {
-      final pakaiKata = kataDicari.length >= 2;
       final result = await context.read<AppState>().catalog.list(
-        pakaiKata ? 'search' : 'genre/${Uri.encodeComponent(_genre)}',
+        'search',
         page: more ? _next : 1,
-        query: pakaiKata ? kataDicari : null,
+        query: kataDicari,
       );
       if (!mounted || id != _request) return;
       setState(() {
@@ -123,7 +122,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _next = result.nextPage;
         _loading = false;
       });
-      if (!more && pakaiKata && result.items.isNotEmpty) {
+      if (!more && result.items.isNotEmpty) {
         unawaited(_simpanTerakhir(kataDicari));
       }
     } catch (e) {
@@ -147,11 +146,9 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final browsing = _query.isEmpty && _genre.isEmpty;
+    final browsing = _query.isEmpty;
     final terlaluPendek = _query.isNotEmpty && _query.length < 2;
-    final judulHasil = _query.length >= 2
-        ? 'Hasil untuk “$_query”'
-        : 'Genre $_genreName';
+    final judulHasil = 'Hasil untuk “$_query”';
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: pad),
@@ -176,102 +173,31 @@ class _SearchScreenState extends State<SearchScreen> {
               }
             },
           ),
-          if (_genre.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: InputChip(
-                label: Text(_genreName),
-                onDeleted: () {
-                  setState(() {
-                    _genre = '';
-                    _genreName = '';
-                  });
-                  _fetch();
-                },
-              ),
-            ),
           const SizedBox(height: 12),
           Expanded(
             child: browsing
-                ? ListView(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    children: [
-                      if (_recent.isNotEmpty) ...[
-                        _RecentSearches(
-                          items: _recent,
-                          onPick: _pilihTerakhir,
-                          onClear: _hapusTerakhir,
-                        ),
-                        const SizedBox(height: 22),
-                      ],
-                      const Text(
-                        'Jelajah genre',
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      FutureBuilder<List<Genre>>(
-                        future: _genres,
-                        builder: (context, snapshot) {
-                          if (snapshot.hasError) {
-                            return StatusPanel(
-                              title: friendlyError(snapshot.error!),
-                              onRetry: () => setState(() {
-                                _genres = context
-                                    .read<AppState>()
-                                    .catalog
-                                    .genres();
-                              }),
-                            );
-                          }
-                          if (!snapshot.hasData) {
-                            return const Skeleton(height: 160);
-                          }
-                          if (snapshot.data!.isEmpty) {
-                            return const StatusPanel(
-                              title: 'Genre belum tersedia',
-                              icon: Icons.explore_outlined,
-                            );
-                          }
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: snapshot.data!
-                                .map(
-                                  (genre) => ActionChip(
-                                    label: Text(genre.name),
-                                    onPressed: () {
-                                      setState(() {
-                                        _genre = genre.slug;
-                                        _genreName = genre.name;
-                                      });
-                                      _fetch();
-                                    },
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        },
-                      ),
-                      if (_recent.isEmpty) ...[
-                        const SizedBox(height: 28),
-                        const StatusPanel(
+                ? _recent.isEmpty
+                      ? const StatusPanel(
                           title: 'Cari anime favoritmu',
-                          icon: Icons.search_rounded,
-                          subtitle:
-                              'Ketik judul di atas atau pilih salah satu genre.',
-                        ),
-                      ],
-                    ],
-                  )
+                          icon: KyoraIcons.search,
+                          subtitle: 'Ketik judul di atas.',
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          children: [
+                            _RecentSearches(
+                              items: _recent,
+                              onPick: _pilihTerakhir,
+                              onRemove: _hapusTerakhir,
+                              onClear: _hapusTerakhir,
+                            ),
+                          ],
+                        )
                 : terlaluPendek
                 ? const StatusPanel(
                     title: 'Mencari…',
                     subtitle: 'Ketik minimal 2 huruf.',
-                    icon: Icons.search_rounded,
+                    icon: KyoraIcons.search,
                   )
                 : _loading && _items.isEmpty
                 ? ListView(
@@ -297,7 +223,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 : _items.isEmpty
                 ? StatusPanel(
                     title: 'Anime tidak ditemukan',
-                    icon: Icons.search_off_rounded,
+                    icon: KyoraIcons.searchOff,
                     subtitle: 'Coba kata kunci lain, misalnya “naruto”.',
                     onRetry: _next > 0 ? () => _fetch(more: true) : null,
                     action: 'Cari di halaman berikutnya',
@@ -420,7 +346,7 @@ class _SearchField extends StatelessWidget {
                       color: K.accent,
                     ),
                   )
-                : Icon(Icons.search_rounded, color: K.accent, size: 21),
+                : Icon(KyoraIcons.search, color: K.accent, size: 21),
           ),
         ),
         const SizedBox(width: 10),
@@ -456,7 +382,7 @@ class _SearchField extends StatelessWidget {
                   color: const Color(0x1AFFFFFF),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.close_rounded, color: K.text, size: 16),
+                child: const Icon(KyoraIcons.close, color: K.text, size: 16),
               ),
             ),
           ),
@@ -465,21 +391,21 @@ class _SearchField extends StatelessWidget {
   );
 }
 
-/// Riwayat pencarian terakhir — port `RecentSearches` di `SearchScreen.kt`.
+/// Riwayat pencarian terakhir; tiap baris bisa ditutup sendiri.
 class _RecentSearches extends StatelessWidget {
   const _RecentSearches({
     required this.items,
     required this.onPick,
+    required this.onRemove,
     required this.onClear,
   });
 
   final List<String> items;
-  final ValueChanged<String> onPick;
+  final ValueChanged<String> onPick, onRemove;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(
         children: [
@@ -493,61 +419,47 @@ class _RecentSearches extends StatelessWidget {
               ),
             ),
           ),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: onClear,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Text(
-                'Hapus',
-                style: TextStyle(
-                  color: K.accent,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+          TextButton(onPressed: onClear, child: const Text('Hapus semua')),
+        ],
+      ),
+      for (final kata in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: K.surface,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onPick(kata),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14, right: 4),
+                child: Row(
+                  children: [
+                    const Icon(KyoraIcons.history, size: 18, color: K.muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        kata,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: K.text, fontSize: 13.5),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Hapus $kata',
+                      onPressed: () => onRemove(kata),
+                      icon: const Icon(
+                        KyoraIcons.close,
+                        size: 16,
+                        color: K.muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final kata in items)
-            Material(
-              color: const Color(0x14FFFFFF),
-              borderRadius: BorderRadius.circular(50),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(50),
-                onTap: () => onPick(kata),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.search_rounded,
-                        size: 13,
-                        color: K.muted,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        kata,
-                        maxLines: 1,
-                        style: const TextStyle(color: K.text, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
     ],
   );
 }
@@ -610,11 +522,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
         : items.isEmpty
         ? StatusPanel(
             title: 'Belum ada judul di halaman ini',
-            icon: Icons.movie_outlined,
+            icon: KyoraIcons.movieCreation,
             onRetry: next > 0 ? _load : null,
             action: 'Halaman berikutnya',
           )
-        : AnimeGrid(
+        : AnimeRows(
             items,
             onOpen: (a) => openPage(context, DetailScreen(slug: a.slug)),
             footer: error != null

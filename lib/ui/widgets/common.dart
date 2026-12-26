@@ -412,8 +412,9 @@ class AnimeRail extends StatelessWidget {
   );
 }
 
-class AnimeGrid extends StatelessWidget {
-  const AnimeGrid(
+/// Daftar kartu baris, sama dengan seksi Selesai Tayang di Beranda.
+class AnimeRows extends StatelessWidget {
+  const AnimeRows(
     this.items, {
     super.key,
     required this.onOpen,
@@ -426,37 +427,28 @@ class AnimeGrid extends StatelessWidget {
   final ScrollController? controller;
   final Widget? footer, header;
   @override
-  Widget build(BuildContext context) => CustomScrollView(
-    controller: controller,
-    slivers: [
-      if (header != null) SliverToBoxAdapter(child: header),
-      SliverPadding(
-        padding: const EdgeInsets.all(24),
-        sliver: SliverLayoutBuilder(
-          builder: (context, constraints) => SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: (constraints.crossAxisExtent / 166).floor().clamp(
-                2,
-                6,
-              ),
-              mainAxisSpacing: 24,
-              crossAxisSpacing: 14,
-              childAspectRatio: .55,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (context, i) =>
-                  AnimeTile(items[i], onTap: () => onOpen(items[i])),
-              childCount: items.length,
-            ),
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return CustomScrollView(
+      controller: controller,
+      slivers: [
+        if (header != null) SliverToBoxAdapter(child: header),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 4, pad, 0),
+          sliver: SliverList.separated(
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, i) =>
+                AnimeListRow(anime: items[i], onTap: () => onOpen(items[i])),
           ),
         ),
-      ),
-      if (footer != null) SliverToBoxAdapter(child: footer),
-      SliverToBoxAdapter(
-        child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
-      ),
-    ],
-  );
+        if (footer != null) SliverToBoxAdapter(child: footer),
+        SliverToBoxAdapter(
+          child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+        ),
+      ],
+    );
+  }
 }
 
 /// Satu baris kartu anime horizontal — port `AnimeListRow` di `AnimeCard.kt`.

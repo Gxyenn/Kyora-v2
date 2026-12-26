@@ -1245,7 +1245,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                       ? KyoraIcons.history
                       : KyoraIcons.bookmarkBorder,
                 )
-              : AnimeGrid(
+              : AnimeRows(
                   items,
                   onOpen: (anime) =>
                       openPage(context, DetailScreen(slug: anime.slug)),
