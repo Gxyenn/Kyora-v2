@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/cloud_api.dart';
 import '../theme.dart';
+import 'clan_badge.dart';
 
 /// Level & XP — port `XpStore.kt` + `Level.kt`: 1.000 XP = 1 level, mulai Lv.1.
 const int xpPerLevel = 1000;
@@ -467,6 +468,13 @@ class LencanaLevelUser extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [_level(), LencanaClanUser(userId)],
+    );
+  }
+
+  Widget _level() {
     if (developer) return const LencanaLevel(xp: xpEternal);
     XpStore.minta(cloud, userId);
     return ValueListenableBuilder<Map<String, int>>(

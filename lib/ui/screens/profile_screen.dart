@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
 import 'afinitas_screen.dart';
@@ -827,6 +828,7 @@ class _IdentityCard extends StatelessWidget {
                   xp: user.isDeveloper ? xpEternal : xp!,
                   besar: true,
                 ),
+              LencanaClanUser(user.id),
             ],
           ),
           if (user.publicId.isNotEmpty) ...[

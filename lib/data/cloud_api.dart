@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
+
 import '../core/config.dart';
 import 'models.dart';
+import '../ui/widgets/clan_badge.dart';
 import 'extra_models.dart';
 
 class CloudApi {
@@ -50,9 +53,8 @@ class CloudApi {
     try {
       final request = http.Request(
         method,
-        Uri.parse(
-          '$_base$path',
-        ).replace(queryParameters: query.isEmpty ? null : query),
+        Uri.parse('$_base$path')
+            .replace(queryParameters: query.isEmpty ? null : query),
       );
       request.headers.addAll({
         'Accept': 'application/json',
@@ -127,12 +129,12 @@ class CloudApi {
         throw AppFailure(switch (response.statusCode) {
           401 => 'Sesi perlu diperbarui. Silakan masuk kembali.',
           403 => 'Akses ditolak. Periksa status akun Kyora kamu.',
-          409 =>
-            'Perubahan belum bisa disimpan. Coba nama lain atau tunggu jeda perubahan.',
+          409 => 'Perubahan belum bisa disimpan. Coba nama lain atau tunggu jeda perubahan.',
           429 => 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
           _ => 'Server belum bisa memproses permintaan. Coba lagi nanti.',
         }, status: response.statusCode);
       }
+      catatLencanaClan(result);
       return result;
     } on AppFailure {
       rethrow;
@@ -312,9 +314,10 @@ class CloudApi {
     await call('DELETE', '/inbox', body: {'id': id});
   }
 
-  Future<List<Anime>> bookmarks(String sub) async => objectsOf(
-    (await call('GET', '/bookmarks', query: {'sub': sub}))['data'],
-  ).map(Anime.fromJson).toList();
+  Future<List<Anime>> bookmarks(String sub) async =>
+      objectsOf((await call('GET', '/bookmarks', query: {'sub': sub}))['data'])
+          .map(Anime.fromJson)
+          .toList();
   Future<void> bookmark(String sub, Anime anime, bool add) async {
     await call(
       add ? 'POST' : 'DELETE',
@@ -518,9 +521,11 @@ class CloudApi {
     );
   }
 
-  Future<List<GlobalRoom>> globalRooms() async => objectsOf(
-    (await call('GET', '/global/rooms'))['data'],
-  ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
+  Future<List<GlobalRoom>> globalRooms() async =>
+      objectsOf((await call('GET', '/global/rooms'))['data'])
+          .map(GlobalRoom.fromJson)
+          .where((r) => r.id.isNotEmpty)
+          .toList();
 
   Future<List<GlobalMessage>> globalMessages(String roomId) async => objectsOf(
     (await call(
@@ -570,9 +575,11 @@ class CloudApi {
         intOf(data['global_chat']);
   }
 
-  Future<List<ChatPerson>> chatThreads() async => objectsOf(
-    (await call('GET', '/chat/threads'))['data'],
-  ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+  Future<List<ChatPerson>> chatThreads() async =>
+      objectsOf((await call('GET', '/chat/threads'))['data'])
+          .map(ChatPerson.fromJson)
+          .where((p) => p.id.isNotEmpty)
+          .toList();
 
   Future<List<ChatPerson>> searchPeople(String query) async => objectsOf(
     (await call('GET', '/chat/search', query: {'q': query}))['data'],
@@ -705,9 +712,9 @@ class CloudApi {
         query: {'limit': '$limit'},
       ))['data'],
     );
-    return objectsOf(
-      data['entries'],
-    ).map(GiveawayLeaderEntry.fromJson).toList();
+    return objectsOf(data['entries'])
+        .map(GiveawayLeaderEntry.fromJson)
+        .toList();
   }
 
   Future<List<ClanLeaderEntry>> leaderboardClan({
@@ -734,9 +741,10 @@ class CloudApi {
 
   Future<(List<String>, int)> stikerDaftar() async {
     final data = objectOf((await call('GET', '/stiker'))['data']);
-    final urls = objectsOf(
-      data['stiker'],
-    ).map((e) => textOf(e['url'])).where((e) => e.isNotEmpty).toList();
+    final urls = objectsOf(data['stiker'])
+        .map((e) => textOf(e['url']))
+        .where((e) => e.isNotEmpty)
+        .toList();
     return (urls, intOf(data['maks'], 30));
   }
 
@@ -1015,9 +1023,10 @@ class CloudApi {
   Future<BanInfo> banStatus() async =>
       BanInfo.fromJson(objectOf((await call('GET', '/ban-status'))['data']));
 
-  Future<List<BanEntry>> bans() async => objectsOf(
-    (await call('GET', '/bans'))['data'],
-  ).map(BanEntry.fromJson).toList();
+  Future<List<BanEntry>> bans() async =>
+      objectsOf((await call('GET', '/bans'))['data'])
+          .map(BanEntry.fromJson)
+          .toList();
 
   Future<AksiHasil> banUser({
     required String userId,
@@ -1069,9 +1078,10 @@ class CloudApi {
   Future<void> unmuteUser(String userId) =>
       call('DELETE', '/mutes', body: {'user_id': userId});
 
-  Future<List<AdminEntry>> admins() async => objectsOf(
-    (await call('GET', '/admins'))['data'],
-  ).map(AdminEntry.fromJson).toList();
+  Future<List<AdminEntry>> admins() async =>
+      objectsOf((await call('GET', '/admins'))['data'])
+          .map(AdminEntry.fromJson)
+          .toList();
 
   Future<AksiHasil> addAdmin({
     required String email,
@@ -1114,9 +1124,10 @@ class CloudApi {
     body: {'id': id, 'approve': approve},
   );
 
-  Future<List<InboxItem>> systemFeedback() async => objectsOf(
-    (await call('GET', '/system/feedback'))['data'],
-  ).map(InboxItem.fromJson).toList();
+  Future<List<InboxItem>> systemFeedback() async =>
+      objectsOf((await call('GET', '/system/feedback'))['data'])
+          .map(InboxItem.fromJson)
+          .toList();
 
   Future<void> markSystemFeedbackRead() =>
       call('POST', '/system/feedback/read');
@@ -1157,9 +1168,10 @@ class CloudApi {
 
   /* ------------------------------------------------------------------ Kyroom ---- */
 
-  Future<List<KyroomRoom>> kyroomRooms() async => objectsOf(
-    objectOf((await call('GET', '/kyroom/rooms'))['data'])['rooms'],
-  ).map(KyroomRoom.fromJson).toList();
+  Future<List<KyroomRoom>> kyroomRooms() async =>
+      objectsOf(objectOf((await call('GET', '/kyroom/rooms'))['data'])['rooms'])
+          .map(KyroomRoom.fromJson)
+          .toList();
 
   Future<KyroomRoom> kyroomBuat(String nama) async => KyroomRoom.fromJson(
     objectOf(

@@ -510,8 +510,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                             ),
                       child: const Text('Tolak undangan'),
                     ),
-                  if (v.permissions.contains('review_requests') ||
-                      v.permissions.contains('invite_member'))
+                  if (v.isMember && v.permissions.isNotEmpty)
                     OutlinedButton.icon(
                       icon: const Icon(Icons.manage_accounts_rounded),
                       label: const Text('Kelola clan'),

@@ -1,0 +1,347 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/config.dart';
+import '../../data/clan.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+
+const _peringkat = {
+  'leader': 50,
+  'vice': 40,
+  'admiral': 30,
+  'officer': 20,
+  'member': 10,
+};
+const _labelRole = {
+  'leader': 'Leader',
+  'vice': 'Vice Leader',
+  'admiral': 'Admiral',
+  'officer': 'Officer',
+  'member': 'Member',
+};
+
+/// Bagian pengelolaan dari `ClanKelola.kt`: profil, syarat gabung, target,
+/// role, slot, blacklist, pindah pemilik, dan hapus clan.
+class ClanKelola extends StatefulWidget {
+  const ClanKelola({super.key, required this.clanId, required this.view});
+  final String clanId;
+  final ClanView view;
+
+  @override
+  State<ClanKelola> createState() => _ClanKelolaState();
+}
+
+class _ClanKelolaState extends State<ClanKelola> {
+  Json _clan = {};
+  List<ClanMember> _anggota = [];
+  List<Json> _blacklist = [];
+  bool _pemilik = false, _sibuk = false, _memuat = true;
+
+  bool _boleh(String izin) => widget.view.permissions.contains(izin);
+  String get _id => widget.clanId;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  void _pesan(String teks) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<Json> _panggil(String method, String path, [Json? body]) async =>
+      objectOf(
+        (await context.read<AppState>().cloud.call(
+          method,
+          path,
+          body: body,
+        ))['data'],
+      );
+
+  Future<void> _muat() async {
+    final cloud = context.read<AppState>().cloud;
+    try {
+      final me = await _panggil('GET', '/clan/me');
+      final anggota = <ClanMember>[];
+      var kursor = '';
+      do {
+        final hal = await cloud.clanMembers(_id, cursor: kursor);
+        anggota.addAll(hal.items);
+        kursor = hal.nextCursor;
+      } while (kursor.isNotEmpty && mounted);
+      if (!mounted) return;
+      final blacklist = _boleh('kick_member')
+          ? objectsOf((await _panggil('GET', '/clan/$_id/blacklist'))['items'])
+          : <Json>[];
+      if (!mounted) return;
+      setState(() {
+        _clan = objectOf(me['clan']);
+        _pemilik = objectOf(me['membership'])['is_owner'] == true;
+        _anggota = anggota;
+        _blacklist = blacklist.toList();
+        _memuat = false;
+      });
+    } catch (e) {
+      _pesan(e is AppFailure ? e.message : 'Data clan gagal dimuat.');
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  Future<bool> _kirim(String method, String path, [Json? body]) async {
+    if (_sibuk) return false;
+    setState(() => _sibuk = true);
+    var berhasil = false;
+    try {
+      await _panggil(method, path, body);
+      berhasil = true;
+      _pesan('Tersimpan.');
+    } catch (e) {
+      _pesan(e is AppFailure ? e.message : 'Belum bisa memproses. Coba lagi.');
+    }
+    if (mounted) setState(() => _sibuk = false);
+    return berhasil;
+  }
+
+  Future<void> _simpan(Json perubahan) async {
+    if (await _kirim('PATCH', '/clan/$_id', perubahan)) await _muat();
+  }
+
+  Future<void> _aksi(String path, [Json? body]) async {
+    if (await _kirim('POST', '/clan/$_id/$path', body)) await _muat();
+  }
+
+  Future<bool> _yakin(String judul) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(judul),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Ya'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<String?> _isian(String judul, String awal, int maks) {
+    var teks = awal;
+    return showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(judul),
+        content: TextFormField(
+          initialValue: awal,
+          maxLength: maks,
+          autofocus: true,
+          onChanged: (v) => teks = v,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, teks.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _baris(String judul, String nilai, VoidCallback onTap) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(judul),
+    subtitle: Text(nilai, maxLines: 2, overflow: TextOverflow.ellipsis),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: _sibuk ? null : onTap,
+  );
+
+  Widget _ubahTeks(String judul, String kunci, int maks) =>
+      _baris(judul, textOf(_clan[kunci], '-'), () async {
+        final v = await _isian(judul, textOf(_clan[kunci]), maks);
+        if (v == null || v == textOf(_clan[kunci])) return;
+        // Ganti nama/tag dipotong dari kas clan, jadi dikonfirmasi dulu.
+        if (kunci != 'description' &&
+            !await _yakin('Ganti $judul? 10.000 Kyr diambil dari kas clan.')) {
+          return;
+        }
+        await _simpan({kunci: v});
+      });
+
+  Widget _angka(
+    String judul,
+    int nilai,
+    int langkah,
+    int min,
+    int maks,
+    ValueChanged<int> ubah,
+  ) => Row(
+    children: [
+      Expanded(child: Text('$judul: $nilai')),
+      IconButton(
+        tooltip: 'Kurangi',
+        icon: const Icon(Icons.remove_rounded),
+        onPressed: _sibuk || nilai <= min
+            ? null
+            : () => ubah((nilai - langkah).clamp(min, maks)),
+      ),
+      IconButton(
+        tooltip: 'Tambah',
+        icon: const Icon(Icons.add_rounded),
+        onPressed: _sibuk || nilai >= maks
+            ? null
+            : () => ubah((nilai + langkah).clamp(min, maks)),
+      ),
+    ],
+  );
+
+  Widget _seksi(String judul, List<Widget> isi) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 12),
+    title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w700)),
+    children: isi,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_memuat) return const LinearProgressIndicator();
+    final role = widget.view.role;
+    final rankSaya = _peringkat[role] ?? 0;
+    final saya = context.read<AppState>().user?.id;
+    final bisaDiberi = [
+      for (final r in ['member', 'officer', 'admiral', 'vice'])
+        if (rankSaya > _peringkat[r]!) r,
+      if (_pemilik && role == 'leader') 'leader',
+    ];
+    final diatur = _anggota.where(
+      (m) =>
+          m.userId != saya &&
+          (rankSaya > (_peringkat[m.role] ?? 0) ||
+              (_pemilik && m.role == 'leader')),
+    );
+    return Column(
+      children: [
+        if (_boleh('edit_clan'))
+          _seksi('Profil clan', [
+            _ubahTeks('Nama', 'name', 24),
+            _ubahTeks('Tag', 'tag', 6),
+            _ubahTeks('Deskripsi', 'description', 300),
+            _angka(
+              'Level akun minimal',
+              intOf(_clan['min_level']).clamp(1, 99995),
+              5,
+              1,
+              99995,
+              (v) => _simpan({'min_level': v}),
+            ),
+          ]),
+        if (_boleh('edit_settings'))
+          _seksi('Cara bergabung', [
+            for (final o in const [
+              ('public', 'Terbuka', 'Langsung gabung'),
+              ('approval', 'Persetujuan', 'Pengurus menyetujui'),
+              ('invite_only', 'Undangan', 'Hanya lewat undangan'),
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(o.$2),
+                subtitle: Text(o.$3),
+                trailing: textOf(_clan['membership_type']) == o.$1
+                    ? Icon(Icons.check_rounded, color: K.accent)
+                    : null,
+                onTap: _sibuk ? null : () => _simpan({'membership_type': o.$1}),
+              ),
+          ]),
+        if (_boleh('manage_wallet'))
+          _seksi('Slot anggota', [
+            _baris('Beli 1 slot', '5.000 Kyrstal dari kas clan', () async {
+              if (await _yakin('Beli 1 slot seharga 5.000 Kyrstal?')) {
+                await _aksi('member-slots', {'amount': 1});
+              }
+            }),
+          ]),
+        if (_boleh('change_role'))
+          _seksi('Role anggota', [
+            if (diatur.isEmpty)
+              const Text('Belum ada anggota yang bisa diatur.'),
+            for (final m in diatur)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(m.name),
+                subtitle: Text(_labelRole[m.role] ?? 'Member'),
+                trailing: PopupMenuButton<String>(
+                  tooltip: 'Ganti role',
+                  enabled: !_sibuk,
+                  onSelected: (r) => _aksi(
+                    'members/${Uri.encodeComponent(m.userId)}/role',
+                    {'role': r},
+                  ),
+                  itemBuilder: (_) => [
+                    for (final r in bisaDiberi)
+                      PopupMenuItem(value: r, child: Text(_labelRole[r]!)),
+                  ],
+                ),
+              ),
+          ]),
+        if (_boleh('kick_member'))
+          _seksi('Blacklist', [
+            if (_blacklist.isEmpty) const Text('Blacklist kosong.'),
+            for (final b in _blacklist)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(textOf(b['name'], 'Pengguna')),
+                subtitle: Text(textOf(b['reason'])),
+                trailing: TextButton(
+                  onPressed: _sibuk
+                      ? null
+                      : () => _aksi('blacklist/remove', {
+                          'user_id': textOf(b['user_id']),
+                        }),
+                  child: const Text('Buka'),
+                ),
+              ),
+          ]),
+        if (_pemilik)
+          _seksi('Pemilik clan', [
+            for (final m in _anggota.where((m) => m.userId != saya))
+              _baris(
+                'Pindahkan ke ${m.name}',
+                _labelRole[m.role] ?? '',
+                () async {
+                  if (await _yakin('Pindahkan kepemilikan ke ${m.name}?') &&
+                      await _kirim('POST', '/clan/$_id/transfer', {
+                        'user_id': m.userId,
+                      }) &&
+                      context.mounted) {
+                    Navigator.pop(context);
+                  }
+                },
+              ),
+            TextButton(
+              onPressed: _sibuk
+                  ? null
+                  : () async {
+                      if (await _yakin('Hapus clan secara permanen?') &&
+                          await _kirim('POST', '/clan/$_id/disband') &&
+                          context.mounted) {
+                        Navigator.pop(context);
+                      }
+                    },
+              child: const Text('Hapus clan', style: TextStyle(color: K.rose)),
+            ),
+          ]),
+      ],
+    );
+  }
+}

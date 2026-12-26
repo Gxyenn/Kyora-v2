@@ -6,6 +6,7 @@ import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'clan_kelola.dart';
 
 /// ACC permintaan gabung, persetujuan kick, dan undang teman.
 class ClanManageScreen extends StatefulWidget {
@@ -72,9 +73,8 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(_error(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_error(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -128,6 +128,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
+                  ClanKelola(clanId: id, view: widget.view),
                   if (_reviews) ...[
                     _heading('Permintaan gabung'),
                     if (_requests.isEmpty) const Text('Belum ada.'),
