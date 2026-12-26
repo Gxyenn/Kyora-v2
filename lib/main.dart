@@ -7,11 +7,13 @@ import 'state/app_state.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
-import 'ui/screens/browse_screen.dart';
+import 'ui/screens/explore_screen.dart';
+import 'ui/screens/search_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -187,14 +189,21 @@ class _ShellState extends State<_Shell> {
                   TickerMode(
                     enabled: tab == 0,
                     child: HomeScreen(
-                      onSearch: () => select(1),
+                      onSearch: () => openPage(
+                        context,
+                        const KyoraBackdrop(
+                          child: Scaffold(
+                            body: SafeArea(child: SearchScreen()),
+                          ),
+                        ),
+                      ),
                       onProfile: () => select(4),
                     ),
                   ),
                   visited.contains(1)
                       ? TickerMode(
                           enabled: tab == 1,
-                          child: const BrowseScreen(),
+                          child: const ExploreScreen(),
                         )
                       : const SizedBox.shrink(),
                   visited.contains(2)
@@ -247,7 +256,7 @@ class _KyoraNavBar extends StatelessWidget {
 
   static const _tabs = [
     ('Beranda', Icons.home_rounded),
-    ('Jelajahi', Icons.grid_view_rounded),
+    ('Explore', Icons.explore_rounded),
     ('Jadwal', Icons.calendar_month_rounded),
     ('Koleksi', Icons.bookmark_rounded),
     ('Profil', Icons.person_rounded),
