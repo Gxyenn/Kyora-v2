@@ -450,7 +450,7 @@ class _PremiumBanner extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: K.accent.withValues(alpha: .12),
+          color: K.surface,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Column(
@@ -723,7 +723,7 @@ class _KyoraSearchBar extends StatelessWidget {
     button: true,
     label: 'Cari anime, genre, atau judul',
     child: Material(
-      color: const Color(0x14FFFFFF),
+      color: K.surface,
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
@@ -787,7 +787,7 @@ class _GenrePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = unggulan ? K.accent : K.text.withValues(alpha: 0.95);
     return Material(
-      color: const Color(0x12FFFFFF),
+      color: K.surface,
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),

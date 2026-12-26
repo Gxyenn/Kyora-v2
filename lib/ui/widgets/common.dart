@@ -251,7 +251,7 @@ class AnimeTile extends StatelessWidget {
       button: true,
       label: '${judul(anime)}${ep.isEmpty ? '' : ', episode $ep'}',
       child: Material(
-        color: const Color(0xFF111114),
+        color: K.surface,
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -553,8 +553,8 @@ class AnimeListRow extends StatelessWidget {
     );
 
     return Material(
-      color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(18),
+      color: K.surface,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
