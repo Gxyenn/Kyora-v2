@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/level.dart';
 import 'detail_screen.dart';
 import 'onboarding_screen.dart';
+import '../kyora_icons.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
 const Color _permukaanProfil = Color(0x0DFFFFFF);
@@ -72,7 +73,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
                   if (user != null) ...[
                     _BarisMenu(
-                      icon: Icons.badge_outlined,
+                      icon: KyoraIcons.accountCircle,
                       title: 'Nama profil',
                       subtitle: user.name,
                       onTap: () {
@@ -117,7 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 8),
                   _BarisMenu(
-                    icon: Icons.high_quality_outlined,
+                    icon: KyoraIcons.highQuality,
                     title: 'Kualitas default',
                     subtitle: app.quality,
                     onTap: () {
@@ -252,7 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                                 trailing: dipilih
                                     ? Icon(
-                                        Icons.check_circle_rounded,
+                                        KyoraIcons.checkCircle,
                                         color: K.accent,
                                         size: 20,
                                       )
@@ -324,10 +325,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     backgroundColor: K.sheetSurface,
     builder: (sheetCtx) {
       const rows = [
-        (Icons.info_outline_rounded, 'Versi', AppConfig.appVersion),
-        (Icons.person_outline_rounded, 'Pengembang', 'Gxyenn'),
-        (Icons.account_circle_outlined, 'Masuk dengan', 'Akun Google'),
-        (Icons.bookmark_border_rounded, 'Koleksi', 'Tersimpan di akunmu'),
+        (KyoraIcons.info, 'Versi', AppConfig.appVersion),
+        (KyoraIcons.person, 'Pengembang', 'Gxyenn'),
+        (KyoraIcons.accountCircle, 'Masuk dengan', 'Akun Google'),
+        (KyoraIcons.bookmarkBorder, 'Koleksi', 'Tersimpan di akunmu'),
       ];
       return SafeArea(
         child: Padding(
@@ -589,7 +590,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 _BarisMenu(
-                  icon: Icons.bookmarks_outlined,
+                  icon: KyoraIcons.bookmark,
                   title: 'Bookmark & riwayat',
                   subtitle:
                       '${app.bookmarks.length} disimpan · ${app.history.length} riwayat episode',
@@ -604,7 +605,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
-                  icon: Icons.tune_rounded,
+                  icon: KyoraIcons.settings,
                   title: 'Pengaturan',
                   subtitle:
                       'Edit profil, kualitas ${app.quality}, lanjut otomatis',
@@ -612,14 +613,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
-                  icon: Icons.history_rounded,
+                  icon: KyoraIcons.history,
                   title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
                   subtitle: app.syncError ?? 'Tarik ulang koleksi & riwayat',
                   onTap: _syncing ? null : _sync,
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
-                  icon: Icons.cleaning_services_outlined,
+                  icon: KyoraIcons.deleteSweep,
                   title: _cacheCleared ? 'Cache bersih' : 'Bersihkan cache',
                   subtitle: 'Kosongkan cache gambar & data',
                   onTap: () async {
@@ -635,14 +636,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
-                  icon: Icons.lock_outline_rounded,
+                  icon: KyoraIcons.lock,
                   title: 'Kebijakan privasi',
                   subtitle: 'Cara Kyora menjaga datamu',
                   onTap: () => showPrivacySheet(context),
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
-                  icon: Icons.info_outline_rounded,
+                  icon: KyoraIcons.info,
                   title: 'Tentang aplikasi',
                   subtitle: 'Versi dan info Kyora',
                   onTap: _showAppInfo,
@@ -650,7 +651,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (user != null) ...[
                   const SizedBox(height: 8),
                   _BarisMenu(
-                    icon: Icons.logout_rounded,
+                    icon: KyoraIcons.logout,
                     title: 'Keluar',
                     subtitle: 'Keluar dari akun Google ini',
                     bahaya: true,
@@ -809,7 +810,7 @@ class _IdentityCard extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.settings_outlined,
+                          KyoraIcons.settings,
                           color: Colors.white,
                           size: 18,
                         ),
@@ -845,7 +846,7 @@ class _IdentityCard extends StatelessWidget {
                         child: user.avatar.isNotEmpty
                             ? null
                             : Icon(
-                                Icons.person_rounded,
+                                KyoraIcons.person,
                                 size: 40,
                                 color: K.accent,
                               ),
@@ -878,7 +879,7 @@ class _IdentityCard extends StatelessWidget {
                 ),
                 if (punyaLencana) ...[
                   const SizedBox(width: 6),
-                  Icon(Icons.verified_rounded, color: warnaLencana, size: 19),
+                  Icon(KyoraIcons.verified, color: warnaLencana, size: 19),
                 ],
               ],
             ),
@@ -983,7 +984,7 @@ class _IdentityCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.calendar_month_rounded,
+                  KyoraIcons.calendarMonth,
                   size: 13,
                   color: K.muted,
                 ),
@@ -1166,7 +1167,7 @@ class _BarisMenu extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              const Icon(Icons.chevron_right_rounded, color: K.muted, size: 20),
+              const Icon(KyoraIcons.chevronRight, color: K.muted, size: 20),
             ],
           ),
         ),
@@ -1241,8 +1242,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                       ? 'Riwayat akan muncul setelah kamu mulai menonton.'
                       : 'Ketuk ikon bookmark di halaman anime favoritmu.',
                   icon: _history
-                      ? Icons.history_rounded
-                      : Icons.bookmark_border_rounded,
+                      ? KyoraIcons.history
+                      : KyoraIcons.bookmarkBorder,
                 )
               : AnimeGrid(
                   items,

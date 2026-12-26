@@ -14,6 +14,7 @@ import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/common.dart';
+import 'ui/kyora_icons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -261,11 +262,11 @@ class _KyoraNavBar extends StatelessWidget {
   final KyoraDimens dimens;
 
   static const _tabs = [
-    ('Home', Icons.home_rounded),
-    ('Explore', Icons.explore_rounded),
-    ('Schedule', Icons.calendar_month_rounded),
-    ('Library', Icons.bookmark_rounded),
-    ('Profile', Icons.person_rounded),
+    ('Home', KyoraIcons.home),
+    ('Explore', KyoraIcons.apps),
+    ('Schedule', KyoraIcons.calendarMonth),
+    ('Library', KyoraIcons.bookmark),
+    ('Profile', KyoraIcons.person),
   ];
 
   @override

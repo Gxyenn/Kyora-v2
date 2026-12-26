@@ -13,6 +13,7 @@ import 'detail_screen.dart';
 import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
 import 'search_screen.dart';
+import '../kyora_icons.dart';
 
 const int _heroSlides = 3;
 const Duration _heroInterval = Duration(milliseconds: 5200);
@@ -242,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _GenrePill(
                     label: 'Semua Genre',
                     unggulan: true,
-                    icon: Icons.grid_view_rounded,
+                    icon: KyoraIcons.apps,
                     onTap: _showAllGenres,
                   ),
                   for (final g in _genres.take(8))
@@ -277,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
           else if (ongoingUnik.isEmpty)
             const StatusPanel(
               title: 'Belum ada data',
-              icon: Icons.movie_outlined,
+              icon: KyoraIcons.movieCreation,
             )
           else
             AnimeRail(ongoingUnik.take(18).toList(), onOpen: _open),
@@ -300,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : selesaiUnik.isEmpty
                 ? const StatusPanel(
                     title: 'Belum ada data',
-                    icon: Icons.movie_outlined,
+                    icon: KyoraIcons.movieCreation,
                   )
                 : Column(
                     children: [
@@ -381,12 +382,12 @@ class _HomeHeader extends StatelessWidget {
                       Row(
                         children: [
                           _MiniStat(
-                            icon: Icons.history_rounded,
+                            icon: KyoraIcons.history,
                             label: '$historyCount',
                           ),
                           const SizedBox(width: 10),
                           _MiniStat(
-                            icon: Icons.bookmark_rounded,
+                            icon: KyoraIcons.bookmark,
                             label: '$bookmarkCount',
                           ),
                         ],
@@ -405,7 +406,7 @@ class _HomeHeader extends StatelessWidget {
             isLabelVisible: unread > 0,
             backgroundColor: K.rose,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: const Icon(Icons.forum_outlined, size: 21, color: K.text),
+            child: const Icon(KyoraIcons.chatBubble, size: 21, color: K.text),
           ),
         ),
       ],
@@ -456,7 +457,7 @@ class _KyoraSearchBar extends StatelessWidget {
           padding: const EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
           child: Row(
             children: [
-              Icon(Icons.search_rounded, color: K.accent, size: 20),
+              Icon(KyoraIcons.search, color: K.accent, size: 20),
               const SizedBox(width: 11),
               const Expanded(
                 child: Text(
@@ -535,7 +536,7 @@ class _GenrePill extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Icon(
-                Icons.chevron_right_rounded,
+                KyoraIcons.chevronRight,
                 size: 14,
                 color: unggulan
                     ? K.accent.withValues(alpha: 0.85)
@@ -750,7 +751,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                                 accent: true,
                               ),
                             if (anime.score.isNotEmpty)
-                              Tag(anime.score, icon: Icons.star_rounded),
+                              Tag(anime.score, icon: KyoraIcons.star),
                             if (anime.type.isNotEmpty) Tag(anime.type),
                           ],
                         ),
@@ -768,7 +769,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.play_arrow_rounded,
+                                KyoraIcons.playArrow,
                                 color: Colors.white,
                                 size: 17,
                               ),

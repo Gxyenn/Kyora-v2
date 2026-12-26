@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
+import '../kyora_icons.dart';
 
 /// Chat Global — port `GlobalChatScreen.kt`.
 ///
@@ -284,14 +285,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!(_room?.isAnnouncement ?? false))
-                item(Icons.reply_rounded, 'Balas', () {
+                item(KyoraIcons.reply, 'Balas', () {
                   setState(() {
                     _reply = msg;
                     _edit = null;
                   });
                 }),
               if (msg.caption.isNotEmpty)
-                item(Icons.copy_rounded, 'Salin', () {
+                item(KyoraIcons.contentCopy, 'Salin', () {
                   Clipboard.setData(ClipboardData(text: msg.caption));
                 }),
               // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
@@ -299,7 +300,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   msg.sticker.isEmpty &&
                   !msg.body.startsWith('#gift ') &&
                   !msg.body.startsWith('#poll '))
-                item(Icons.edit_rounded, 'Edit', () {
+                item(KyoraIcons.edit, 'Edit', () {
                   setState(() {
                     _edit = msg;
                     _reply = null;
@@ -307,7 +308,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   });
                 }),
               if (mine || owner)
-                item(Icons.delete_outline_rounded, 'Hapus', () async {
+                item(KyoraIcons.deleteSweep, 'Hapus', () async {
                   if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
                   if (!mounted) return;
                   final cloud = context.read<AppState>().cloud;
@@ -375,7 +376,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         IconButton(
           tooltip: 'Kembali',
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: Icon(Icons.arrow_back_rounded, color: K.accent),
+          icon: Icon(KyoraIcons.arrowBack, color: K.accent),
         ),
         if (widget.peer case final peer?)
           Expanded(
@@ -405,7 +406,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
             onPressed: _purge,
-            icon: Icon(Icons.delete_sweep_rounded, color: K.accent),
+            icon: Icon(KyoraIcons.deleteSweep, color: K.accent),
           ),
       ],
     ),
@@ -462,14 +463,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     if (_roomId == null) {
       return const StatusPanel(
         title: 'Belum ada room',
-        icon: Icons.forum_outlined,
+        icon: KyoraIcons.chatBubble,
       );
     }
     if (_messages.isEmpty) {
       return const StatusPanel(
         title: 'Belum ada pesan',
         subtitle: 'Jadilah yang pertama menyapa.',
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: KyoraIcons.chatBubble,
       );
     }
     final announcement = _room?.isAnnouncement ?? false;
@@ -543,7 +544,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   if (msg.authorAdmin) ...[
                     const SizedBox(width: 4),
                     const Icon(
-                      Icons.verified_rounded,
+                      KyoraIcons.verified,
                       size: 13,
                       color: K.admin,
                     ),
@@ -647,7 +648,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       },
       background: Align(
         alignment: Alignment.centerLeft,
-        child: Icon(Icons.reply_rounded, color: K.accent),
+        child: Icon(KyoraIcons.reply, color: K.accent),
       ),
       child: row,
     );
@@ -690,7 +691,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             Row(
               children: [
                 Icon(
-                  _edit != null ? Icons.edit_rounded : Icons.reply_rounded,
+                  _edit != null ? KyoraIcons.edit : KyoraIcons.reply,
                   size: 18,
                   color: K.accent,
                 ),
@@ -712,7 +713,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     _edit = null;
                     _reply = null;
                   }),
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: const Icon(KyoraIcons.close, size: 18),
                 ),
               ],
             ),
@@ -762,7 +763,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                             style: const TextStyle(color: Colors.white),
                           )
                         : const Icon(
-                            Icons.send_rounded,
+                            KyoraIcons.send,
                             size: 19,
                             color: Colors.white,
                           ),

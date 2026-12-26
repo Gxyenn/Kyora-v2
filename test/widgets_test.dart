@@ -17,6 +17,7 @@ import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kyora/ui/kyora_icons.dart';
 
 class FixtureCatalog extends CatalogApi {
   FixtureCatalog(super.preferences);
@@ -218,7 +219,7 @@ void main() {
       'email': 'test@example.test',
     });
     await mount(tester, const Scaffold(body: ProfileScreen()));
-    expect(find.byIcon(Icons.verified_rounded), findsNothing);
+    expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
     expect(find.text('Atur @username'), findsOneWidget);
     expect(tester.takeException(), null);

@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'level.dart';
+import '../kyora_icons.dart';
 
 /// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
 class ChatTicker extends StatefulWidget {
@@ -171,7 +172,7 @@ class _ChatTickerState extends State<ChatTicker> {
                                       chat.authorDeveloper) ...[
                                     const SizedBox(width: 4),
                                     const Icon(
-                                      Icons.verified_rounded,
+                                      KyoraIcons.verified,
                                       size: 14,
                                       color: K.admin,
                                     ),
@@ -208,7 +209,7 @@ class _ChatTickerState extends State<ChatTicker> {
                           ),
                         ),
                         const Icon(
-                          Icons.chevron_right_rounded,
+                          KyoraIcons.chevronRight,
                           size: 16,
                           color: K.muted,
                         ),
