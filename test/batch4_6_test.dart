@@ -271,28 +271,76 @@ void main() {
     expect(pull.refundKyrstal, 300);
   });
 
-  test(
-    'content mode, saved gifs and draft prefs persist',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      FlutterSecureStorage.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final app = AppState(prefs);
-      addTearDown(app.dispose);
-      expect(app.contentMode, 'anime');
-      expect(app.appModeLabel, 'Anime');
-      await app.setContentMode('manhwa');
-      expect(app.contentMode, 'manhwa');
-      expect(app.appModeLabel, 'Manhwa');
-      expect(app.catalog.mode, 'manhwa');
-      await app.saveGif('https://x.test/a.gif');
-      await app.saveGif('https://x.test/b.gif');
-      await app.saveGif('https://x.test/a.gif');
-      expect(app.savedGifs, ['https://x.test/b.gif', 'https://x.test/a.gif']);
-      await app.removeGif('https://x.test/a.gif');
-      expect(app.savedGifs, ['https://x.test/b.gif']);
-      final raw = jsonDecode(jsonEncode({'ok': true}));
-      expect(raw['ok'], true);
-    },
-  );
+  test('chat person, inbox affinity and premium expiry parse', () {
+    final person = ChatPerson.fromJson({
+      'id': 'u1',
+      'username': 'Nakama',
+      'name': 'Nama Lama',
+      'avatar_frame': 'mythic',
+      'role': 'admin',
+      'tag': 'Staff',
+      'dev_tag_style': 'neon',
+      'admin_tag_style': 'gold',
+      'is_developer': true,
+      'is_owner': true,
+      'email': 'a@example.test',
+      'premium_aktif': true,
+      'is_friend': true,
+    });
+    expect(person.name, 'Nakama');
+    expect(person.avatarFrame, 'mythic');
+    expect(person.isDeveloper, true);
+    expect(person.isOwner, true);
+    expect(person.premium, true);
+    expect(person.isFriend, true);
+    final friend = ChatPerson.friend({
+      'id': 'req-1',
+      'user_id': 'u2',
+      'username': 'Teman',
+      'avatar_frame': 'emas',
+    });
+    expect(friend.id, 'u2');
+    expect(friend.requestId, 'req-1');
+    expect(friend.avatarFrame, 'emas');
+    final inbox = InboxItem.fromJson({
+      'id': 'i1',
+      'kind': 'affinity',
+      'from_name': 'Teman',
+      'from_avatar_frame': 'emas',
+      'reply_id': 'r1',
+      'reply_preview': 'Halo',
+    });
+    expect(inbox.isAffinity, true);
+    expect(inbox.isFriend, false);
+    expect(inbox.isChat, false);
+    expect(inbox.replyId, 'r1');
+    expect(inbox.fromAvatarFrame, 'emas');
+    final premium = UserProfile.fromJson({
+      'id': 'u1',
+      'premium_until': 1700000000,
+    });
+    expect(premium.premiumUntil, 1700000000);
+  });
+
+  test('content mode, saved gifs and draft prefs persist', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final app = AppState(prefs);
+    addTearDown(app.dispose);
+    expect(app.contentMode, 'anime');
+    expect(app.appModeLabel, 'Anime');
+    await app.setContentMode('manhwa');
+    expect(app.contentMode, 'manhwa');
+    expect(app.appModeLabel, 'Manhwa');
+    expect(app.catalog.mode, 'manhwa');
+    await app.saveGif('https://x.test/a.gif');
+    await app.saveGif('https://x.test/b.gif');
+    await app.saveGif('https://x.test/a.gif');
+    expect(app.savedGifs, ['https://x.test/b.gif', 'https://x.test/a.gif']);
+    await app.removeGif('https://x.test/a.gif');
+    expect(app.savedGifs, ['https://x.test/b.gif']);
+    final raw = jsonDecode(jsonEncode({'ok': true}));
+    expect(raw['ok'], true);
+  });
 }

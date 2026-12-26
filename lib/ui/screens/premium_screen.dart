@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/config.dart';
 import '../../data/extra_models.dart';
@@ -376,143 +377,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
               if (_tab == 1) ...[
                 for (final b in _daftarBenefit) _benefitCard(b),
               ] else if (_tab == 0) ...[
-              const Text(
-                'Pilih paket',
-                style: TextStyle(
-                  color: K.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (final p in info.packages)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selected = p.id),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _selected == p.id
-                          ? K.accent.withValues(alpha: .18)
-                          : K.surface,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _selected == p.id
-                              ? KyoraIcons.checkCircle
-                              : KyoraIcons.playCircle,
-                          color: _selected == p.id ? K.accent : K.muted,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                p.name,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                '${p.durationLabel}${p.bonusKyrstal >= 0 ? ' · bonus ${p.bonusKyrstal} Kyrstal' : ''}',
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 10.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (p.normalPrice > p.price)
-                              Text(
-                                _rupiah(p.normalPrice),
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 10,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
-                              ),
-                            Text(
-                              _rupiah(p.price),
-                              style: TextStyle(
-                                color: K.accent,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              if (_order != null) _orderCard(_order!),
-              if (info.midtransSiap) ...[
-                FilledButton(
-                  onPressed: _busy || _selected == null
-                      ? null
-                      : () {
-                          final p = info.packages.firstWhere(
-                            (e) => e.id == _selected,
-                            orElse: () => info.packages.first,
-                          );
-                          _bayar(p);
-                        },
-                  child: Text(
-                    _busy ? 'Memproses…' : 'Bayar dengan QRIS Midtrans',
-                  ),
-                ),
-              ] else ...[
-                if (info.qris.isNotEmpty ||
-                    info.packages.any((p) => p.qris.isNotEmpty)) ...[
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Pindai QRIS berikut lalu unggah bukti pembayaran.',
-                    style: TextStyle(color: K.muted, fontSize: 11.5),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                FilledButton.icon(
-                  onPressed: _busy || _selected == null
-                      ? null
-                      : () {
-                          final p = info.packages.firstWhere(
-                            (e) => e.id == _selected,
-                            orElse: () => info.packages.first,
-                          );
-                          _unggahBukti(p);
-                        },
-                  icon: Icon(KyoraIcons.image, size: 18),
-                  label: Text(
-                    _busy ? 'Mengunggah…' : 'Unggah bukti pembayaran',
-                  ),
-                ),
-              ],
-              ] else ...[
-              if (info.history.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text(
-                      'Belum ada riwayat transaksi.',
-                      style: TextStyle(color: K.muted, fontSize: 12.5),
-                    ),
-                  ),
-                )
-              else ...[
                 const Text(
-                  'Riwayat transaksi',
+                  'Pilih paket',
                   style: TextStyle(
                     color: K.muted,
                     fontSize: 12,
@@ -520,54 +386,259 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (final h in info.history.take(20))
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: K.surface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                h.packageName,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                for (final p in info.packages)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selected = p.id),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _selected == p.id
+                            ? K.accent.withValues(alpha: .18)
+                            : K.surface,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _selected == p.id
+                                ? KyoraIcons.checkCircle
+                                : KyoraIcons.playCircle,
+                            color: _selected == p.id ? K.accent : K.muted,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.name,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
+                                Text(
+                                  '${p.durationLabel}${p.bonusKyrstal >= 0 ? ' · bonus ${p.bonusKyrstal} Kyrstal' : ''}',
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (p.normalPrice > p.price)
+                                Text(
+                                  _rupiah(p.normalPrice),
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 10,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
                               Text(
-                                '${_rupiah(h.amount)} · ${_tanggal(h.createdAt)}',
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 10.5,
+                                _rupiah(p.price),
+                                style: TextStyle(
+                                  color: K.accent,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        Text(
-                          h.status,
-                          style: TextStyle(
-                            color: h.status == 'approved' || h.status == 'paid'
-                                ? K.success
-                                : h.status == 'rejected'
-                                ? K.rose
-                                : K.muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-              ],
+                const SizedBox(height: 8),
+                if (info.packages.isNotEmpty &&
+                    _selected != null &&
+                    (info.modeManual ||
+                        info.pending ||
+                        !info.midtransSiap)) ...[
+                  Builder(
+                    builder: (_) {
+                      final p = info.packages.firstWhere(
+                        (e) => e.id == _selected,
+                        orElse: () => info.packages.first,
+                      );
+                      final qr = p.qris.isNotEmpty ? p.qris : info.qris;
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: K.surface,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Pembayaran QRIS manual',
+                              style: TextStyle(
+                                color: K.text,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${p.name} · ${_rupiah(p.price)}. Pindai QRIS DANA Business, lalu unggah bukti pembayaran.',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11.5,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (qr.isNotEmpty)
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: QrImageView(
+                                    data: qr,
+                                    version: QrVersions.auto,
+                                    size: 210,
+                                    backgroundColor: Colors.white,
+                                  ),
+                                ),
+                              )
+                            else
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 18),
+                                child: Text(
+                                  'QRIS belum tersedia. Coba lagi nanti atau hubungi developer.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: K.rose,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            if (qr.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Nominal sudah termasuk di QRIS. Setelah membayar, unggah foto bukti agar pesanan diverifikasi.',
+                                style: TextStyle(
+                                  color: K.muted,
+                                  fontSize: 10.5,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: _busy ? null : () => _unggahBukti(p),
+                              icon: Icon(KyoraIcons.image, size: 18),
+                              label: Text(
+                                _busy
+                                    ? 'Mengunggah…'
+                                    : 'Unggah bukti pembayaran',
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ] else if (info.midtransSiap) ...[
+                  if (_order != null) _orderCard(_order!),
+                  FilledButton(
+                    onPressed: _busy || _selected == null
+                        ? null
+                        : () {
+                            final p = info.packages.firstWhere(
+                              (e) => e.id == _selected,
+                              orElse: () => info.packages.first,
+                            );
+                            _bayar(p);
+                          },
+                    child: Text(
+                      _busy ? 'Memproses…' : 'Bayar dengan QRIS Midtrans',
+                    ),
+                  ),
+                ],
+              ] else ...[
+                if (info.history.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        'Belum ada riwayat transaksi.',
+                        style: TextStyle(color: K.muted, fontSize: 12.5),
+                      ),
+                    ),
+                  )
+                else ...[
+                  const Text(
+                    'Riwayat transaksi',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final h in info.history.take(20))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: K.surface,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  h.packageName,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '${_rupiah(h.amount)} · ${_tanggal(h.createdAt)}',
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            h.status,
+                            style: TextStyle(
+                              color:
+                                  h.status == 'approved' || h.status == 'paid'
+                                  ? K.success
+                                  : h.status == 'rejected'
+                                  ? K.rose
+                                  : K.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             ],
           ],
@@ -724,13 +795,28 @@ class _PremiumScreenState extends State<PremiumScreen> {
           style: const TextStyle(color: K.muted, fontSize: 10.5),
         ),
         if (order.qrString.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SelectableText(
-            order.qrString,
-            style: const TextStyle(color: K.muted, fontSize: 10),
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: QrImageView(
+                data: order.qrString,
+                version: QrVersions.auto,
+                size: 210,
+                backgroundColor: Colors.white,
+              ),
+            ),
           ),
-        ],
-        if (order.qrUrl.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Pindai QRIS di atas dengan e-wallet atau mobile banking. Premium aktif otomatis setelah pembayaran masuk.',
+            style: TextStyle(color: K.muted, fontSize: 10.5, height: 1.4),
+          ),
+        ] else if (order.qrUrl.isNotEmpty) ...[
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(14),

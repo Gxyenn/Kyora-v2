@@ -365,32 +365,60 @@ class ChatPerson {
     this.lastAt = 0,
     this.unread = 0,
     this.isFriend = false,
+    this.role = 'member',
+    this.tag = '',
+    this.avatarFrame = '',
+    this.devTagStyle = '',
+    this.adminTagStyle = '',
+    this.isDeveloper = false,
+    this.isOwner = false,
+    this.email = '',
+    this.premium = false,
   });
 
   /// Baris `/chat/search` dan `/chat/threads` memakai `id` sebagai id pengguna.
   factory ChatPerson.fromJson(Json j) => ChatPerson(
     id: textOf(j['id']),
-    name: textOf(j['name'], 'Pengguna'),
+    name: textOf(j['username'], textOf(j['name'], 'Pengguna')),
     avatar: textOf(j['avatar_url']),
     publicId: textOf(j['public_id']),
     last: textOf(j['last']),
     lastAt: intOf(j['last_at']),
     unread: intOf(j['unread']),
     isFriend: j['is_friend'] == true,
+    role: textOf(j['role'], 'member'),
+    tag: textOf(j['tag']),
+    avatarFrame: textOf(j['avatar_frame']),
+    devTagStyle: textOf(j['dev_tag_style']),
+    adminTagStyle: textOf(j['admin_tag_style']),
+    isDeveloper: j['is_developer'] == true,
+    isOwner: j['is_owner'] == true,
+    email: textOf(j['email']),
+    premium: j['premium_aktif'] == true,
   );
 
   /// Baris `/friends`: `id` adalah id permintaan, `user_id` id orangnya.
   factory ChatPerson.friend(Json j) => ChatPerson(
     id: textOf(j['user_id']),
     requestId: textOf(j['id']),
-    name: textOf(j['name'], 'Pengguna'),
+    name: textOf(j['username'], textOf(j['name'], 'Pengguna')),
     avatar: textOf(j['avatar_url']),
     publicId: textOf(j['public_id']),
+    role: textOf(j['role'], 'member'),
+    tag: textOf(j['tag']),
+    avatarFrame: textOf(j['avatar_frame']),
+    devTagStyle: textOf(j['dev_tag_style']),
+    adminTagStyle: textOf(j['admin_tag_style']),
+    isDeveloper: j['is_developer'] == true,
+    isOwner: j['is_owner'] == true,
+    email: textOf(j['email']),
+    premium: j['premium_aktif'] == true,
   );
 
   final String id, name, avatar, publicId, requestId, last;
+  final String role, tag, avatarFrame, devTagStyle, adminTagStyle, email;
   final int lastAt, unread;
-  final bool isFriend;
+  final bool isFriend, isDeveloper, isOwner, premium;
 }
 
 class FriendState {
@@ -1158,14 +1186,20 @@ class InboxItem {
       fromAvatar = textOf(j['from_avatar']),
       isRead = j['is_read'] == true,
       createdAt = intOf(j['created_at']),
+      replyId = textOf(j['reply_id']),
       replyPreview = textOf(j['reply_preview']),
       fromRole = textOf(j['from_role']),
-      fromTag = textOf(j['from_tag']);
+      fromTag = textOf(j['from_tag']),
+      fromAvatarFrame = textOf(j['from_avatar_frame']);
   final String id, kind, title, body, refId, refSlug, fromId, fromName;
-  final String fromAvatar, replyPreview, fromRole, fromTag;
+  final String fromAvatar, replyId, replyPreview, fromRole, fromTag;
+  final String fromAvatarFrame;
   final bool isRead;
   final int createdAt;
   bool get isReply => kind == 'reply';
+  bool get isChat => kind == 'chat';
+  bool get isAffinity => kind == 'affinity';
+  bool get isFriend => kind == 'friend';
 }
 
 class InboxState {

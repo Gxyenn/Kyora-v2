@@ -364,6 +364,31 @@ void main() {
     expect(prefs.getBool('notif'), false);
   });
   test(
+    'popup chat and hidden icon preferences follow premium access',
+    () async {
+      expect(app.premiumAccess, false);
+      expect(app.chatPopupAktif, false);
+      await app.setChatPopupAktif(true);
+      expect(app.chatPopupAktif, false);
+      expect(prefs.getBool('chat_popup'), false);
+      app.user = UserProfile.fromJson({'id': 'user-a', 'premium_aktif': true});
+      expect(app.premiumAccess, true);
+      expect(app.chatPopupAktif, false);
+      await app.setChatPopupAktif(true);
+      expect(app.chatPopupAktif, true);
+      expect(prefs.getBool('chat_popup'), true);
+      expect(app.chatIkonDisembunyikan, false);
+      await app.setChatIkonDisembunyikan(true);
+      expect(app.chatIkonDisembunyikan, true);
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      expect(app.premiumAccess, false);
+      expect(app.chatPopupAktif, false);
+      await app.setChatPopupAktif(true);
+      expect(app.chatPopupAktif, false);
+    },
+  );
+
+  test(
     'watch session sends seconds and raises XP popup only when allowed',
     () async {
       app.user = UserProfile.fromJson({'id': 'user-a'});

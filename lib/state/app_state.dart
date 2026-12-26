@@ -71,6 +71,32 @@ class AppState extends ChangeNotifier {
 
   bool get maintenance => remoteConfig?.maintenance.active ?? false;
   String get contentMode => preferences.getString('content_mode') ?? 'anime';
+  bool get premiumAccess {
+    final u = user;
+    if (u == null) return false;
+    return u.isPremium ||
+        u.isAdmin ||
+        u.isDeveloper ||
+        AppConfig.isOwner(u.email);
+  }
+
+  /// Popup chat mengambang khusus Premium/admin/Developer — nonaktif bawaan.
+  bool get chatPopupAktif =>
+      premiumAccess && (preferences.getBool('chat_popup') ?? false);
+  bool get chatIkonDisembunyikan =>
+      preferences.getBool('chat_ikon_disembunyi') ?? false;
+
+  Future<void> setChatPopupAktif(bool value) async {
+    final boleh = value && premiumAccess;
+    await preferences.setBool('chat_popup', boleh);
+    notifyListeners();
+  }
+
+  Future<void> setChatIkonDisembunyikan(bool value) async {
+    await preferences.setBool('chat_ikon_disembunyi', value);
+    notifyListeners();
+  }
+
   List<Anime> get bookmarksMode => bookmarks
       .where((a) => CatalogApi.modeSlug(a.slug) == contentMode)
       .toList();
@@ -790,6 +816,10 @@ class AppState extends ChangeNotifier {
     history = [];
     cloud.session = null;
     cloud.idToken = null;
+    await preferences.setBool('chat_popup', false);
+    await preferences.setBool('chat_ikon_disembunyi', false);
+    await preferences.setBool('chat_popup', false);
+    await preferences.setBool('chat_ikon_disembunyi', false);
     await storage.delete(key: 'kyora-session');
     await storage.delete(key: 'kyora-profile');
   }

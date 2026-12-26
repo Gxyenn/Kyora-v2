@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
@@ -23,6 +26,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   int _tab = 0;
   List<InboxItem> _items = [];
   FriendState _friends = const FriendState();
+  AffinityState _affinity = AffinityState.fromJson(const {});
   int _unreadInbox = 0;
   int _unreadChat = 0;
   bool _loading = true, _busy = false;
@@ -59,6 +63,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _unreadChat = await cloud.chatUnread();
         } catch (_) {
           _unreadChat = 0;
+        }
+      }(),
+      () async {
+        try {
+          _affinity = await cloud.affinityState();
+        } catch (_) {
+          // Permintaan afinitas opsional; tab lain tetap tampil.
         }
       }(),
     ]);
@@ -170,28 +181,37 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: pad),
-              child: Row(
-                spacing: 8,
-                children: [
-                  _Pil(
-                    label: 'Semua',
-                    aktif: _tab == 0,
-                    titik: _unreadInbox + jumlahTemanMasuk > 0,
-                    onTap: () => setState(() => _tab = 0),
-                  ),
-                  _Pil(
-                    label: 'Komentar',
-                    aktif: _tab == 1,
-                    titik: _unreadInbox > 0,
-                    onTap: () => setState(() => _tab = 1),
-                  ),
-                  _Pil(
-                    label: 'Teman',
-                    aktif: _tab == 2,
-                    titik: jumlahTemanMasuk > 0,
-                    onTap: () => setState(() => _tab = 2),
-                  ),
-                ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    _Pil(
+                      label: 'Semua',
+                      aktif: _tab == 0,
+                      titik: _unreadInbox + jumlahTemanMasuk > 0,
+                      onTap: () => setState(() => _tab = 0),
+                    ),
+                    _Pil(
+                      label: 'Komentar',
+                      aktif: _tab == 1,
+                      titik: _unreadInbox > 0,
+                      onTap: () => setState(() => _tab = 1),
+                    ),
+                    _Pil(
+                      label: 'Teman',
+                      aktif: _tab == 2,
+                      titik: jumlahTemanMasuk > 0,
+                      onTap: () => setState(() => _tab = 2),
+                    ),
+                    _Pil(
+                      label: 'Afinitas',
+                      aktif: _tab == 3,
+                      titik: _affinity.incoming.isNotEmpty,
+                      onTap: () => setState(() => _tab = 3),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -234,6 +254,53 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               waktu: _waktu(item.createdAt),
               onTap: () => _openReply(item),
               onDelete: () => _delete(item),
+            ),
+          ),
+        );
+      }
+    }
+    if (_tab == 0 || _tab == 3) {
+      for (final a in _affinity.incoming) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _kartu(
+              leading: FramedAvatar(
+                url: a.avatarUrl,
+                size: 42,
+                frameId: a.avatarFrame,
+              ),
+              title: '${a.kind.label} dari ${a.name}',
+              subtitle: a.status == 'pending'
+                  ? 'Ingin terhubung sebagai ${a.kind.label.toLowerCase()}'
+                  : a.status,
+              onTap: () => openPage(context, const AfinitasScreen()),
+              actions: a.status == 'pending' && !a.fromMe
+                  ? [
+                      _tombol(
+                        'Terima',
+                        _busy
+                            ? null
+                            : () => _act(
+                                () => context
+                                    .read<AppState>()
+                                    .cloud
+                                    .decideAffinity(a.id, a.kind, true),
+                              ),
+                      ),
+                      _tombol(
+                        'Tolak',
+                        _busy
+                            ? null
+                            : () => _act(
+                                () => context
+                                    .read<AppState>()
+                                    .cloud
+                                    .decideAffinity(a.id, a.kind, false),
+                              ),
+                      ),
+                    ]
+                  : const [],
             ),
           ),
         );
@@ -469,13 +536,10 @@ class _NotifTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipOval(
-              child: Poster(
-                item.fromAvatar,
-                width: 42,
-                height: 42,
-                label: item.fromName,
-              ),
+            FramedAvatar(
+              url: item.fromAvatar,
+              size: 42,
+              frameId: item.fromAvatarFrame,
             ),
             const SizedBox(width: 12),
             Expanded(

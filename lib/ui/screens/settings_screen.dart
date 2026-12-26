@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
+import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 
 const Color _permukaan = Color(0x0DFFFFFF);
@@ -146,12 +147,35 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             _Bagian(
+              icon: KyoraIcons.verified,
+              judul: 'Kyora Premium',
+              keterangan: app.premiumAccess
+                  ? 'Aktif — 3x XP, centang biru'
+                  : 'Mulai Rp5.000 · 3x XP, centang biru',
+              isi: [
+                _Aksi(
+                  app.premiumAccess
+                      ? 'Lihat / perpanjang Premium'
+                      : 'Beli Premium',
+                  () => openPage(context, const PremiumScreen()),
+                ),
+              ],
+            ),
+            _Bagian(
               icon: Icons.military_tech_rounded,
               judul: 'Level & XP',
               keterangan: '100 XP per menit menonton, 1.000 XP per level',
               isi: [
                 if (user != null && xp != null) ...[
                   KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
+                  const SizedBox(height: 8),
+                  _Aksi(
+                    'Lihat tier dan progres level',
+                    () => tampilkanPopupLevel(
+                      context,
+                      user.isDeveloper ? xpEternal : xp,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 _Sakelar(
@@ -176,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
               isi: [
                 _Sakelar(
                   'Notifikasi',
-                  'Episode baru, balasan komentar, dan pesan pribadi',
+                  'Episode baru, balasan komentar, dan pesan pribadi. Global Chat tidak termasuk.',
                   app.notificationsEnabled,
                   // Satu sakelar seperti di Kotlin: keduanya ikut berubah.
                   (v) async {

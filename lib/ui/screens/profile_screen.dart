@@ -18,7 +18,6 @@ import 'downloads_screen.dart';
 import 'panel_trx_screen.dart';
 import 'system_screen.dart';
 import 'onboarding_screen.dart';
-import 'profile_settings_screen.dart';
 import 'settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
@@ -279,14 +278,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Profil',
-                    style: Theme.of(context).textTheme.headlineMedium,
+                if (user == null) ...[
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Profil',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ],
                 if (user != null) ...[
                   _IdentityCard(
                     user: user,
@@ -306,6 +307,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       context,
                       const CollectionScreen(history: true),
                     ),
+                    onGantiMode: _pilihModeKonten,
+                    onOpenSettings: _openSettings,
                   ),
                   if (xp != null) ...[
                     const SizedBox(height: 12),
@@ -317,37 +320,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _BagianProfil(
                   judul: 'Menu',
                   items: [
-                    if (user != null)
-                      _BarisMenu(
-                        icon: KyoraIcons.edit,
-                        title: 'Edit profil',
-                        subtitle: 'Foto, banner, nama, bio & bingkai',
-                        onTap: () =>
-                            openPage(context, const ProfileSettingsScreen()),
-                      ),
-                    _BarisMenu(
-                      icon: KyoraIcons.settings,
-                      title: 'Pengaturan',
-                      subtitle: 'Gaya aplikasi, pemutar, notifikasi & privasi',
-                      onTap: _openSettings,
-                    ),
                     _BarisMenu(
                       icon: KyoraIcons.download,
                       title: 'Unduhan',
                       subtitle: 'Simpan episode untuk ditonton offline',
                       onTap: () => openPage(context, const DownloadsScreen()),
                     ),
-                    _BarisMenu(
-                      icon: KyoraIcons.tukar,
-                      title: 'Mode konten',
-                      subtitle: 'Aktif: ${app.appModeLabel}',
-                      onTap: _pilihModeKonten,
-                    ),
                     if (user != null)
                       _BarisMenu(
                         icon: KyoraIcons.history,
                         title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
-                        subtitle: app.syncError ?? 'Tarik ulang koleksi & riwayat',
+                        subtitle:
+                            app.syncError ?? 'Tarik ulang koleksi & riwayat',
                         onTap: _syncing ? null : _sync,
                       ),
                     _BarisMenu(
@@ -416,6 +400,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+class _PilKaca extends StatelessWidget {
+  const _PilKaca({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: Colors.black.withValues(alpha: .38),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: Colors.white, size: 19),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Kartu identitas utama — port `IdentityCard` di `ProfileScreen.kt`.
 class _IdentityCard extends StatelessWidget {
   const _IdentityCard({
@@ -427,6 +440,8 @@ class _IdentityCard extends StatelessWidget {
     required this.onAturHandle,
     required this.onOpenBookmarks,
     required this.onOpenHistory,
+    required this.onGantiMode,
+    required this.onOpenSettings,
   });
 
   final UserProfile user;
@@ -437,6 +452,8 @@ class _IdentityCard extends StatelessWidget {
   final VoidCallback onAturHandle;
   final VoidCallback onOpenBookmarks;
   final VoidCallback onOpenHistory;
+  final VoidCallback onGantiMode;
+  final VoidCallback onOpenSettings;
 
   String _teksBergabung(int epochMs) {
     const bulan = [
@@ -494,6 +511,47 @@ class _IdentityCard extends StatelessWidget {
                   scale: user.backgroundScale,
                   shiftX: user.backgroundShiftX,
                   shiftY: user.backgroundShiftY,
+                ),
+                Positioned(
+                  left: 14,
+                  top: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .45),
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: const Text(
+                      'Profil',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Row(
+                    children: [
+                      _PilKaca(
+                        tooltip: 'Ganti mode',
+                        icon: KyoraIcons.tukar,
+                        onTap: onGantiMode,
+                      ),
+                      const SizedBox(width: 8),
+                      _PilKaca(
+                        tooltip: 'Pengaturan',
+                        icon: KyoraIcons.settings,
+                        onTap: onOpenSettings,
+                      ),
+                    ],
+                  ),
                 ),
                 // Pudar bawah 110 dp agar avatar menyatu lembut dengan sampul.
                 Align(

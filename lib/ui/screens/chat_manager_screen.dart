@@ -4,16 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cloud_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/verified_badge.dart';
 import 'global_chat_screen.dart';
+import 'premium_screen.dart';
+import 'public_profile_screen.dart';
+import 'system_screen.dart';
 
 /// Chat Manager — port `ChatManagerScreen.kt`: cari orang, teman dan
 /// permintaan, room global, serta percakapan pribadi.
 class ChatManagerScreen extends StatefulWidget {
-  const ChatManagerScreen({super.key});
+  const ChatManagerScreen({super.key, this.embedded = false, this.onClose});
+  final bool embedded;
+  final VoidCallback? onClose;
   @override
   State<ChatManagerScreen> createState() => _ChatManagerScreenState();
 }
@@ -29,6 +38,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   bool _loading = true;
   bool _busy = false;
   bool _friendsTab = false;
+  ChatPerson? _developer;
+  int _systemUnread = 0;
 
   @override
   void initState() {
@@ -62,11 +73,29 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       }
     }
 
+    final app = context.read<AppState>();
+    final staf =
+        app.user != null &&
+        (app.user!.isAdmin ||
+            app.user!.isDeveloper ||
+            AppConfig.isOwner(app.user!.email));
     // Tiap bagian berdiri sendiri: satu yang gagal tidak mengosongkan lainnya.
     await Future.wait([
       part(() async => _rooms = await cloud.globalRooms()),
       part(() async => _threads = await cloud.chatThreads()),
       part(() async => _friends = await cloud.friends()),
+      if (staf)
+        part(() async {
+          final items = await cloud.systemFeedback();
+          _systemUnread = items.where((i) => !i.isRead).length;
+        }),
+      if (_developer == null && !_loading)
+        part(() async {
+          final found = await cloud.searchPeople('gxyenndev@gmail.com');
+          _developer =
+              found.where((p) => p.isOwner || p.isDeveloper).firstOrNull ??
+              found.firstOrNull;
+        }),
     ]);
     if (!mounted) return;
     setState(() {
@@ -108,6 +137,107 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     if (mounted) await _load();
   }
 
+  Future<void> _bukaProfil(ChatPerson p) async {
+    await openPage(context, PublicProfileScreen(userId: p.id));
+    if (mounted) await _load();
+  }
+
+  Future<void> _pengaturanChat() async {
+    final app = context.read<AppState>();
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, atur) => AlertDialog(
+          backgroundColor: K.sheetSurface,
+          title: const Text(
+            'Pengaturan chat',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!app.premiumAccess)
+                Material(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(
+                      KyoraIcons.lock,
+                      color: K.gold,
+                      size: 20,
+                    ),
+                    title: const Text(
+                      'Popup chat',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Gelembung chat mengambang · khusus Premium',
+                      style: TextStyle(fontSize: 11, color: K.muted),
+                    ),
+                    trailing: const Text(
+                      'Premium',
+                      style: TextStyle(
+                        color: K.gold,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.pop(dialog);
+                      if (mounted) {
+                        openPage(this.context, const PremiumScreen());
+                      }
+                    },
+                  ),
+                )
+              else
+                Material(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  child: SwitchListTile.adaptive(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    secondary: Icon(
+                      KyoraIcons.chatBubble,
+                      color: K.accent,
+                      size: 19,
+                    ),
+                    title: const Text(
+                      'Popup chat',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Gelembung chat mengambang di dalam aplikasi',
+                      style: TextStyle(fontSize: 11, color: K.muted),
+                    ),
+                    value: app.chatPopupAktif,
+                    onChanged: (v) async {
+                      await app.setChatPopupAktif(v);
+                      atur(() {});
+                    },
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Selesai'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _remove(ChatPerson friend) async {
     final yes = await showDialog<bool>(
       context: context,
@@ -145,9 +275,17 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(Icons.arrow_back_rounded, color: K.accent),
+                    tooltip: widget.embedded ? 'Tutup' : 'Kembali',
+                    onPressed: widget.embedded
+                        ? (widget.onClose ??
+                              () => Navigator.of(context).maybePop())
+                        : () => Navigator.of(context).maybePop(),
+                    icon: Icon(
+                      widget.embedded
+                          ? Icons.close_rounded
+                          : Icons.arrow_back_rounded,
+                      color: K.accent,
+                    ),
                   ),
                   Expanded(
                     child: TextField(
@@ -187,6 +325,12 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                       ),
                     ),
                   ),
+                  if (!widget.embedded)
+                    IconButton(
+                      tooltip: 'Pengaturan chat',
+                      onPressed: _pengaturanChat,
+                      icon: Icon(KyoraIcons.settings, color: K.accent),
+                    ),
                 ],
               ),
             ),
@@ -225,45 +369,102 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     );
   }
 
-  List<Widget> _chatItems() => [
-    if (_friends.incoming.isNotEmpty)
-      _row(
-        icon: Icons.group_rounded,
-        title: '${_friends.incoming.length} permintaan teman',
-        onTap: () => setState(() => _friendsTab = true),
-      ),
-    _label('Global'),
-    for (final room in _rooms)
-      _row(
-        icon: room.isAnnouncement
-            ? Icons.campaign_rounded
-            : Icons.chat_bubble_rounded,
-        title: room.name,
-        subtitle: room.isAnnouncement ? 'Kabar resmi' : 'Ngobrol bareng semua',
-        unread: room.unread,
-        onTap: () => _open(roomId: room.id),
-      ),
-    _label('Pesan'),
-    if (_threads.isEmpty) _empty('Belum ada pesan'),
-    for (final person in _threads)
-      _row(
-        avatar: person.avatar,
-        title: person.name,
-        subtitle: _summary(person.last),
-        unread: person.unread,
-        onTap: () => _open(peer: person),
-      ),
-  ];
+  List<Widget> _chatItems() {
+    final app = context.read<AppState>();
+    final staf =
+        app.user != null &&
+        (app.user!.isAdmin ||
+            app.user!.isDeveloper ||
+            AppConfig.isOwner(app.user!.email));
+    final dev = _developer;
+    final sudahAdaDev = dev == null || _threads.any((t) => t.id == dev.id);
+    return [
+      if (_friends.incoming.isNotEmpty)
+        _row(
+          icon: Icons.group_rounded,
+          title: '${_friends.incoming.length} permintaan teman',
+          onTap: () => setState(() => _friendsTab = true),
+        ),
+      if (staf) ...[
+        _label('Sistem'),
+        _row(
+          icon: Icons.campaign_rounded,
+          title: 'System',
+          subtitle: 'Masukan pengguna',
+          unread: _systemUnread,
+          onTap: () async {
+            await openPage(context, const SystemScreen());
+            if (mounted) await _load();
+          },
+        ),
+      ],
+      _label('Global'),
+      if (_rooms.isEmpty) _empty('Belum ada room'),
+      for (final room in _rooms)
+        _row(
+          icon: room.isAnnouncement
+              ? Icons.campaign_rounded
+              : Icons.chat_bubble_rounded,
+          title: room.name,
+          subtitle: room.isAnnouncement
+              ? 'Kabar resmi'
+              : 'Ngobrol bareng semua',
+          unread: room.unread,
+          onTap: () => _open(roomId: room.id),
+        ),
+      _label('Pesan'),
+      if (dev != null && !sudahAdaDev)
+        _personRow(
+          dev,
+          subtitle: dev.isFriend ? 'Ketuk untuk chat' : 'Developer Utama',
+          onTap: dev.isFriend ? () => _open(peer: dev) : () => _bukaProfil(dev),
+        ),
+      if (_threads.isEmpty && dev == null) _empty('Belum ada pesan'),
+      for (final person in _threads)
+        _personRow(
+          person,
+          subtitle: _summary(person.last),
+          unread: person.unread,
+          onTap: () => _open(peer: person),
+        ),
+    ];
+  }
+
+  Color? _centang(ChatPerson p) => warnaCentang(
+    developer: p.isDeveloper || p.isOwner,
+    admin: p.role == 'admin',
+    premium: p.premium,
+    tag: p.tag,
+    devTagStyle: p.devTagStyle,
+    adminTagStyle: p.adminTagStyle,
+  );
+
+  Widget _personRow(
+    ChatPerson p, {
+    String? subtitle,
+    int unread = 0,
+    VoidCallback? onTap,
+    List<Widget> actions = const [],
+  }) => _row(
+    avatar: p.avatar,
+    frame: p.avatarFrame,
+    verified: _centang(p),
+    title: p.name,
+    subtitle: subtitle,
+    unread: unread,
+    onTap: onTap,
+    actions: actions,
+  );
 
   List<Widget> _friendItems() {
     final cloud = context.read<AppState>().cloud;
     return [
       if (_friends.incoming.isNotEmpty) _label('Permintaan masuk'),
       for (final p in _friends.incoming)
-        _row(
-          avatar: p.avatar,
-          title: p.name,
+        _personRow(
+          p,
           subtitle: 'Ingin berteman',
+          onTap: () => _bukaProfil(p),
           actions: [
             _button(
               'Terima',
@@ -277,10 +478,10 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         ),
       if (_friends.outgoing.isNotEmpty) _label('Terkirim'),
       for (final p in _friends.outgoing)
-        _row(
-          avatar: p.avatar,
-          title: p.name,
+        _personRow(
+          p,
           subtitle: 'Menunggu',
+          onTap: () => _bukaProfil(p),
           actions: [
             _button('Batal', () => _act(() => cloud.cancelFriend(p.requestId))),
           ],
@@ -288,9 +489,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       _label('Teman · ${_friends.friends.length}'),
       if (_friends.friends.isEmpty) _empty('Belum ada teman'),
       for (final p in _friends.friends)
-        _row(
-          avatar: p.avatar,
-          title: p.name,
+        _personRow(
+          p,
           subtitle: 'Ketuk untuk chat',
           onTap: () => _open(peer: p),
           actions: [_button('Hapus', () => _remove(p))],
@@ -303,31 +503,43 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     final results = _results!;
     return [
       _label(results.isEmpty ? 'Tidak ada hasil' : 'Hasil'),
-      for (final p in results) _searchRow(cloud.requestFriend, p),
+      for (final p in results) _searchRow(cloud, p),
     ];
   }
 
-  Widget _searchRow(Future<void> Function(String) request, ChatPerson p) {
+  Widget _searchRow(CloudApi cloud, ChatPerson p) {
+    final self = context.read<AppState>().user?.id == p.id;
     final friend = p.isFriend || _friends.friends.any((f) => f.id == p.id);
-    final pending =
-        _friends.outgoing.any((f) => f.id == p.id) ||
-        _friends.incoming.any((f) => f.id == p.id);
-    return _row(
-      avatar: p.avatar,
-      title: p.name,
+    final masuk = _friends.incoming.where((f) => f.id == p.id).firstOrNull;
+    final keluar = _friends.outgoing.where((f) => f.id == p.id).firstOrNull;
+    return _personRow(
+      p,
       subtitle: p.publicId.isEmpty ? null : 'ID ${p.publicId}',
-      onTap: friend ? () => _open(peer: p) : null,
+      onTap: () {
+        if (friend) {
+          _open(peer: p);
+        } else {
+          _bukaProfil(p);
+        }
+      },
       actions: [
-        if (!friend && pending)
-          _button('Lihat', () {
-            setState(() {
-              _results = null;
-              _friendsTab = true;
-              _query.clear();
-            });
-          }),
-        if (!friend && !pending)
-          _button('Tambah', () => _act(() => request(p.id))),
+        if (!self && !friend && masuk != null) ...[
+          _button(
+            'Terima',
+            () => _act(() => cloud.decideFriend(masuk.requestId, true)),
+          ),
+          _button(
+            'Tolak',
+            () => _act(() => cloud.decideFriend(masuk.requestId, false)),
+          ),
+        ],
+        if (!self && !friend && masuk == null && keluar != null)
+          _button(
+            'Batal',
+            () => _act(() => cloud.cancelFriend(keluar.requestId)),
+          ),
+        if (!self && !friend && masuk == null && keluar == null)
+          _button('Tambah', () => _act(() => cloud.requestFriend(p.id))),
       ],
     );
   }
@@ -362,6 +574,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     required String title,
     String? subtitle,
     String? avatar,
+    String? frame,
+    Color? verified,
     IconData? icon,
     int unread = 0,
     VoidCallback? onTap,
@@ -377,19 +591,30 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         onTap: onTap,
         leading: icon != null
             ? Icon(icon, color: K.accent)
-            : ClipOval(
-                child: Poster(
-                  avatar ?? '',
-                  width: 46,
-                  height: 46,
-                  label: 'Avatar',
+            : FramedAvatar(
+                url: avatar ?? '',
+                size: 44,
+                frameId: frame ?? '',
+                badgeColor: verified,
+              ),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
                 ),
               ),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            if (verified != null) ...[
+              const SizedBox(width: 4),
+              Icon(KyoraIcons.verified, color: verified, size: 15),
+            ],
+          ],
         ),
         subtitle: subtitle == null
             ? null

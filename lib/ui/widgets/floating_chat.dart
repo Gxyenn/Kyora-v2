@@ -7,10 +7,12 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../screens/chat_manager_screen.dart';
 import '../theme.dart';
-import 'common.dart';
 
-/// Tombol chat mengambang — pengganti floating chat bubble Kotlin.
-/// Menampilkan jumlah pesan belum dibaca dan membuka Chat Manager.
+/// Popup chat mengambang — port `FloatingChatPopupOverlay` Kotlin.
+/// Hanya aktif bila pengguna mengaktifkan sakelar "Popup chat" di Pengaturan
+/// Chat Manager (khusus Premium/admin/Developer). Gelembung bisa digeser,
+/// tekan lama untuk menyembunyikan ke tab tepi, dan membuka jendela chat
+/// tertanam (Chat Manager → Global/DM) tanpa keluar dari layar.
 class FloatingChatButton extends StatefulWidget {
   const FloatingChatButton({super.key, required this.bottom});
   final double bottom;
@@ -23,12 +25,13 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
   Timer? _timer;
   int _unread = 0;
   bool _loading = false;
+  Offset _drag = Offset.zero;
 
   @override
   void initState() {
     super.initState();
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 25), (_) => _refresh());
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
   }
 
   @override
@@ -40,7 +43,10 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
   Future<void> _refresh() async {
     if (_loading || !mounted) return;
     final app = context.read<AppState>();
-    if (app.user == null) return;
+    if (app.user == null || !app.chatPopupAktif) {
+      if (mounted && _unread != 0) setState(() => _unread = 0);
+      return;
+    }
     _loading = true;
     try {
       final n = await app.cloud.chatUnread();
@@ -52,21 +58,102 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
     }
   }
 
-  Future<void> _open() async {
-    await openPage(context, const ChatManagerScreen());
+  Future<void> _bukaPopup() async {
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .45),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: K.background,
+        insetPadding: EdgeInsets.fromLTRB(12, 56, 12, widget.bottom + 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => ChatManagerScreen(
+                embedded: true,
+                onClose: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     if (mounted) await _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    if (app.user == null || !app.chatPopupAktif) {
+      return const SizedBox.shrink();
+    }
+    if (app.chatIkonDisembunyikan) {
+      return Positioned(
+        right: 0,
+        bottom: widget.bottom + 30,
+        child: Semantics(
+          button: true,
+          label: 'Tampilkan popup chat',
+          child: GestureDetector(
+            onTap: () => app.setChatIkonDisembunyikan(false),
+            child: Container(
+              width: 26,
+              height: 54,
+              decoration: BoxDecoration(
+                color: K.sheetSurface,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(16),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .30),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(Icons.chevron_left_rounded, color: K.text, size: 18),
+                  if (_unread > 0)
+                    Positioned(
+                      top: 6,
+                      right: 4,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: K.rose,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final size = MediaQuery.sizeOf(context);
+    final right = (16 - _drag.dx).clamp(4.0, size.width - 60);
+    final bottom = (widget.bottom - _drag.dy).clamp(
+      8.0,
+      (size.height - 120).clamp(8.0, double.infinity),
+    );
     return Positioned(
-      right: 16,
-      bottom: widget.bottom,
+      right: right,
+      bottom: bottom,
       child: Semantics(
         button: true,
-        label: _unread > 0 ? 'Chat, $_unread belum dibaca' : 'Chat',
+        label: _unread > 0 ? 'Popup chat, $_unread belum dibaca' : 'Popup chat',
         child: GestureDetector(
-          onTap: _open,
+          onTap: _bukaPopup,
+          onLongPress: () => app.setChatIkonDisembunyikan(true),
+          onPanUpdate: (d) => setState(() => _drag += d.delta),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
