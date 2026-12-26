@@ -60,6 +60,9 @@ class _SplashScreenState extends State<SplashScreen>
   late final AnimationController _rakit;
   late final AnimationController _kata;
   late final AnimationController _tembus;
+
+  /// Putaran tanpa henti untuk aura, orbit, kilau nama, dan garis muat.
+  late final AnimationController _aura;
   final GlobalKey _logoKey = GlobalKey();
   final GlobalKey _rootKey = GlobalKey();
   String _status = 'Menghubungkan server';
@@ -80,6 +83,10 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1250),
     );
+    _aura = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    );
     Future.delayed(const Duration(milliseconds: 250), () {
       if (_hidup) _rakit.forward();
     });
@@ -87,6 +94,16 @@ class _SplashScreenState extends State<SplashScreen>
       if (_hidup) _kata.forward();
     });
     unawaited(_jalan());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _aura.stop();
+    } else if (!_aura.isAnimating) {
+      _aura.repeat();
+    }
   }
 
   Future<void> _jalan() async {
@@ -134,6 +151,7 @@ class _SplashScreenState extends State<SplashScreen>
     _rakit.dispose();
     _kata.dispose();
     _tembus.dispose();
+    _aura.dispose();
     super.dispose();
   }
 
@@ -149,7 +167,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnimatedBuilder(
-      animation: Listenable.merge([_rakit, _kata, _tembus]),
+      animation: Listenable.merge([_rakit, _kata, _tembus, _aura]),
       builder: (context, _) {
         final rakit = _lembut.transform(_rakit.value);
         final kata = _lembut.transform(_kata.value);
@@ -169,12 +187,15 @@ class _SplashScreenState extends State<SplashScreen>
                     Opacity(
                       // Saat menembus, logo digambar oleh jendela di atas.
                       opacity: p > 0 ? 0 : 1,
-                      child: Transform.scale(
-                        scale: 0.92 + 0.08 * rakit,
-                        child: KyoraMark(
-                          key: _logoKey,
-                          size: 120,
-                          rakit: rakit,
+                      child: CustomPaint(
+                        painter: _Aura(_aura.value, rakit),
+                        child: Transform.scale(
+                          scale: 0.92 + 0.08 * rakit,
+                          child: KyoraMark(
+                            key: _logoKey,
+                            size: 120,
+                            rakit: rakit,
+                          ),
                         ),
                       ),
                     ),
@@ -183,13 +204,21 @@ class _SplashScreenState extends State<SplashScreen>
                       opacity: (kata * teksPudar).clamp(0.0, 1.0),
                       child: Transform.translate(
                         offset: Offset(0, (1 - kata) * 14),
-                        child: Text(
-                          'Kyora',
-                          style: TextStyle(
-                            color: K.text,
-                            fontSize: 36,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 3 - 2 * kata,
+                        child: ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: (r) => LinearGradient(
+                            begin: Alignment(-3 + 6 * _aura.value, -0.4),
+                            end: Alignment(-1.6 + 6 * _aura.value, 0.4),
+                            colors: const [K.text, kBilahAwal, K.text],
+                          ).createShader(r),
+                          child: Text(
+                            'Kyora',
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 3 - 2 * kata,
+                            ),
                           ),
                         ),
                       ),
@@ -217,6 +246,12 @@ class _SplashScreenState extends State<SplashScreen>
                               child: AnimasiMemuatServer(teks: _status),
                             ),
                     ),
+                    SizedBox(
+                      width: 132,
+                      height: 3,
+                      child: CustomPaint(painter: _GarisMuat(_aura.value)),
+                    ),
+                    const SizedBox(height: 14),
                     const Text(
                       'v${AppConfig.appVersion}',
                       style: TextStyle(
@@ -254,6 +289,94 @@ class _SplashScreenState extends State<SplashScreen>
       },
     );
   }
+}
+
+/// Pendar ungu bernapas dan dua ekor cahaya yang mengorbit monogram.
+class _Aura extends CustomPainter {
+  _Aura(this.t, this.muncul);
+  final double t;
+  final double muncul;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final alfa = muncul.clamp(0.0, 1.0);
+    if (alfa <= 0) return;
+    final c = size.center(Offset.zero);
+    final napas = 0.5 + 0.5 * math.sin(t * 2 * math.pi);
+    final r = size.longestSide * (0.95 + 0.12 * napas);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            kBilahAwal.withValues(alpha: (0.22 + 0.12 * napas) * alfa),
+            kBilahAwal.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    for (final (jari, arah, fase) in const [(0.68, 1.0, 0.0), (0.82, -1.0, 0.5)]) {
+      final kotak = Rect.fromCircle(center: c, radius: size.longestSide * jari);
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(arah * (t + fase) * 2 * math.pi);
+      canvas.translate(-c.dx, -c.dy);
+      canvas.drawArc(
+        kotak,
+        0,
+        math.pi * 0.8,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 2
+          ..shader = SweepGradient(
+            endAngle: math.pi * 0.8,
+            colors: [
+              kBilahAkhir.withValues(alpha: 0),
+              kBilahAwal.withValues(alpha: alfa),
+            ],
+          ).createShader(kotak),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Aura old) => old.t != t || old.muncul != muncul;
+}
+
+/// Garis muat tipis: seberkas cahaya yang meluncur bolak-balik.
+class _GarisMuat extends CustomPainter {
+  _GarisMuat(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final jalur = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height),
+    );
+    canvas.drawRRect(jalur, Paint()..color = const Color(0x14FFFFFF));
+    final lebar = size.width * 0.45;
+    final geser = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
+    final berkas = Rect.fromLTWH(
+      geser * (size.width - lebar),
+      0,
+      lebar,
+      size.height,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(berkas, Radius.circular(size.height)),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [kBilahAkhir, kBilahAwal],
+        ).createShader(berkas),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GarisMuat old) => old.t != t;
 }
 
 /// Geometri zoom-through: bilah logo jadi jendela ke layar di bawah splash,

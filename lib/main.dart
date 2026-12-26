@@ -86,6 +86,22 @@ class KyoraApp extends StatelessWidget {
 
 enum _EntryGate { splash, onboarding, login, app }
 
+/// Pekerjaan selama splash: sesi dulu, lalu isi Beranda dipanaskan ke cache
+/// (hanya halaman pertama) supaya Beranda langsung terisi.
+Future<void> _siapkan(AppState app, void Function(String) status) async {
+  await app.initialize(onStatus: status);
+  status('Memuat update terbaru');
+  try {
+    await Future.wait<Object>([
+      app.catalog.list('ongoing'),
+      app.catalog.list('completed'),
+      app.catalog.genres(),
+    ]).timeout(const Duration(seconds: 8));
+  } catch (_) {
+    // Beranda memuat ulang sendiri bila gagal atau kelamaan.
+  }
+}
+
 /// Gerbang masuk aplikasi — port `EntryGate` di `MainActivity.kt`.
 /// Alur: **splash → syarat & perkenalan → login Google → aplikasi**.
 /// Pengguna yang sudah menyetujui syarat dan punya sesi login langsung masuk.
@@ -166,7 +182,7 @@ class _GateState extends State<_Gate> {
         if (_gate == _EntryGate.splash || _tiraiSplash)
           SplashScreen(
             key: ValueKey(_putaranSplash),
-            prepare: (status) => app.initialize(onStatus: status),
+            prepare: (status) => _siapkan(app, status),
             onFinished: () => _tentukanTujuan(app),
             onSelesai: () => setState(() => _tiraiSplash = false),
           ),
