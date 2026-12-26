@@ -26,7 +26,9 @@ const _labelRole = {
 /// Bagian pengelolaan dari `ClanKelola.kt`: profil, syarat gabung, target,
 /// role, slot, blacklist, pindah pemilik, dan hapus clan.
 class ClanKelola extends StatefulWidget {
-  const ClanKelola({super.key, required this.clanId, required this.view});
+  const ClanKelola({super.key, required this.clanId, required this.view, required this.tab});
+  /// 0 Profil, 1 Anggota, 2 Upgrade, 3 Lainnya.
+  final int tab;
   final String clanId;
   final ClanView view;
 
@@ -35,7 +37,9 @@ class ClanKelola extends StatefulWidget {
 }
 
 class _ClanKelolaState extends State<ClanKelola> {
-  Json _clan = {};
+  Json _clan = {}, _config = {};
+  int _slot = 1;
+  final _isiSlot = TextEditingController(text: '1');
   List<ClanMember> _anggota = [];
   List<Json> _blacklist = [];
   List<ClanGachaItem> _koleksi = [];
@@ -47,6 +51,7 @@ class _ClanKelolaState extends State<ClanKelola> {
   @override
   void dispose() {
     _cariHitam.dispose();
+    _isiSlot.dispose();
     super.dispose();
   }
 
@@ -96,8 +101,17 @@ class _ClanKelolaState extends State<ClanKelola> {
       } catch (_) {
         // Koleksi opsional; bagian lain tetap tampil.
       }
+      var config = <String, dynamic>{};
+      if (_boleh('manage_wallet')) {
+        try {
+          config = await _panggil('GET', '/clan/config');
+        } catch (_) {
+          // Pakai harga bawaan.
+        }
+      }
       if (!mounted) return;
       setState(() {
+        _config = config;
         _koleksi = koleksi;
         _clan = objectOf(me['clan']);
         _pemilik = objectOf(me['membership'])['is_owner'] == true;
@@ -279,6 +293,73 @@ class _ClanKelolaState extends State<ClanKelola> {
     ],
   );
 
+  Future<void> _ketikLevel(int awal) async {
+    final v = int.tryParse(
+      await _isian('Level akun minimal', '$awal', 5) ?? '',
+    );
+    if (v == null || v == awal) return;
+    if (v < 1 || v > 99995) return _pesan('Isi level 1 sampai 99.995.');
+    await _simpan({'min_level': v});
+  }
+
+  void _aturSlot(int n, int sisa) {
+    final v = n.clamp(1, sisa);
+    _isiSlot.value = TextEditingValue(
+      text: '$v',
+      selection: TextSelection.collapsed(offset: '$v'.length),
+    );
+    setState(() => _slot = v);
+  }
+
+  Widget _beliSlot() {
+    final harga = intOf(_config['member_slot_price'], 5000);
+    final batas = intOf(_config['member_slot_max_extra'], 1000);
+    final sisa = batas - intOf(_clan['extra_member_slots']);
+    if (sisa <= 0) return const Text('Batas slot tambahan sudah tercapai.');
+    final jumlah = _slot.clamp(1, sisa);
+    final total = ribuan(harga * jumlah);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _isiSlot,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Jumlah slot (maks ${ribuan(sisa)})',
+          ),
+          onChanged: (t) {
+            final n = int.tryParse(t) ?? 0;
+            if (n > sisa) {
+              _aturSlot(sisa, sisa);
+            } else {
+              setState(() => _slot = n);
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final n in [1, 5, 10, 50, 100])
+              if (n <= sisa)
+                ActionChip(label: Text('$n'), onPressed: () => _aturSlot(n, sisa)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: _sibuk || _slot < 1
+              ? null
+              : () async {
+                  if (await _yakin('Beli $jumlah slot seharga $total Kyrstal?')) {
+                    await _aksi('member-slots', {'amount': jumlah});
+                  }
+                },
+          child: Text('Beli $jumlah slot · $total Kyrstal'),
+        ),
+      ],
+    );
+  }
+
   Widget _seksi(
     String judul,
     String keterangan,
@@ -286,6 +367,7 @@ class _ClanKelolaState extends State<ClanKelola> {
     List<Widget> isi, {
     Color? warna,
   }) => KartuClan(
+    key: ValueKey(judul),
     padding: 4,
     child: Material(
       type: MaterialType.transparency,
@@ -324,7 +406,11 @@ class _ClanKelolaState extends State<ClanKelola> {
     );
     return Column(
       children: [
-        if (_boleh('edit_clan'))
+        if (widget.tab == 2 && !_boleh('manage_wallet') && !_boleh('edit_settings'))
+          const Text('Kamu belum punya izin upgrade clan.'),
+        if (widget.tab == 3 && !_pemilik)
+          const Text('Pengaturan ini khusus pemilik clan.'),
+        if (widget.tab == 0 && _boleh('edit_clan'))
           _seksi(
             'Profil clan',
             'Nama, tag, deskripsi, level minimal',
@@ -341,9 +427,14 @@ class _ClanKelolaState extends State<ClanKelola> {
                 99995,
                 (v) => _simpan({'min_level': v}),
               ),
+              _baris(
+                'Ketik level minimal',
+                'Isi angka langsung',
+                () => _ketikLevel(intOf(_clan['min_level'], 1)),
+              ),
             ],
           ),
-        if (_boleh('edit_settings'))
+        if (widget.tab == 0 && _boleh('edit_settings'))
           _seksi(
             'Cara bergabung',
             'Terbuka, persetujuan, atau undangan',
@@ -367,7 +458,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                 ),
             ],
           ),
-        if (const ['leader', 'vice'].contains(role))
+        if (widget.tab == 0 && const ['leader', 'vice'].contains(role))
           _seksi(
             'Emblem & warna',
             'Hasil gacha, berlaku se-clan',
@@ -394,7 +485,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                 ),
             ],
           ),
-        if (_clan['unlock_all'] == true &&
+        if (widget.tab == 0 &&
+            _clan['unlock_all'] == true &&
             const ['leader', 'vice'].contains(role))
           _seksi(
             'Badge clan',
@@ -423,7 +515,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
             ],
           ),
-        if (_boleh('edit_settings'))
+        if (widget.tab == 2 && _boleh('edit_settings'))
           _seksi('Target donasi', '0% berarti dimatikan', Icons.flag_rounded, [
             _angka(
               'Persen klaim harian',
@@ -434,20 +526,14 @@ class _ClanKelolaState extends State<ClanKelola> {
               (v) => _aksi('daily-target', {'pct': v}),
             ),
           ]),
-        if (_boleh('manage_wallet'))
+        if (widget.tab == 2 && _boleh('manage_wallet'))
           _seksi(
             'Slot anggota',
             'Tambah kapasitas dari kas clan',
             Icons.group_add_rounded,
-            [
-              _baris('Beli 1 slot', '5.000 Kyrstal dari kas clan', () async {
-                if (await _yakin('Beli 1 slot seharga 5.000 Kyrstal?')) {
-                  await _aksi('member-slots', {'amount': 1});
-                }
-              }),
-            ],
+            [_beliSlot()],
           ),
-        if (_boleh('change_role'))
+        if (widget.tab == 1 && _boleh('change_role'))
           _seksi(
             'Role anggota',
             'Atur jabatan anggota',
@@ -475,7 +561,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                 ),
             ],
           ),
-        if (_boleh('kick_member'))
+        if (widget.tab == 1 && _boleh('kick_member'))
           _seksi(
             'Blacklist',
             'Pengguna yang diblokir dari clan',
@@ -581,7 +667,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ),
             ],
           ),
-        if (_pemilik)
+        if (widget.tab == 3 && _pemilik)
           _seksi(
             'Pemilik clan',
             'Pindah pemilik atau hapus clan',

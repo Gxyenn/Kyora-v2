@@ -282,36 +282,35 @@ style: tombolLembut,
         if (widget.menu.isNotEmpty)
           KartuClan(
             padding: 10,
-            child: Row(
-              children: [
-                for (final m in widget.menu)
-                  Expanded(
-                    child: InkWell(
-                      onTap: m.$3,
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              color: biruClan.withValues(alpha: .35),
-                              borderRadius: BorderRadius.circular(14),
+            child: LayoutBuilder(
+              builder: (_, c) => Wrap(
+                runSpacing: 12,
+                children: [
+                  for (final m in widget.menu)
+                    SizedBox(
+                      width: c.maxWidth / 4,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: m.$3,
+                        child: Column(
+                          children: [
+                            IkonClan(m.$1),
+                            const SizedBox(height: 6),
+                            Text(
+                              m.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                            child: Icon(m.$1),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            m.$2,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         if (pengumuman.isNotEmpty)

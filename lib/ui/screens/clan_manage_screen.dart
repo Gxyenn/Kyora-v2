@@ -22,6 +22,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
   List<ClanEntry> _requests = [], _kicks = [], _candidates = [];
   final Set<String> _invited = {};
   String? _failure;
+  int _tab = 0;
   bool _loading = true, _busy = false;
 
   bool get _reviews => widget.view.permissions.contains('review_requests');
@@ -129,6 +130,45 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ),
   );
 
+  Widget _tabBar() => Container(
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: const Color(0x0DFFFFFF),
+      borderRadius: BorderRadius.circular(30),
+    ),
+    child: Row(
+      children: [
+        for (final (i, label)
+            in const ['Profil', 'Anggota', 'Upgrade', 'Lainnya'].indexed)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _tab = i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _tab == i ? K.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: _tab == i ? Colors.white : K.muted,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final cloud = context.read<AppState>().cloud;
@@ -140,13 +180,17 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
           ? const LoadingPage()
           : _failure != null
           ? StatusPanel(title: _failure!, onRetry: _load)
-          : RefreshIndicator(
+          : Column(
+              children: [
+                _tabBar(),
+                Expanded(
+                  child: RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  ClanKelola(clanId: id, view: widget.view),
-                  if (_reviews)
+                  ClanKelola(clanId: id, view: widget.view, tab: _tab),
+                  if (_tab == 1 && _reviews)
                     _kartu('Permintaan gabung', Icons.person_add_rounded, [
                     if (_requests.isEmpty) const Text('Belum ada.'),
                     for (final r in _requests)
@@ -159,7 +203,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                         ),
                       ),
                   ]),
-                  if (_kicks.isNotEmpty)
+                  if (_tab == 1 && _kicks.isNotEmpty)
                     _kartu('Permintaan kick', Icons.person_remove_rounded, [
                     for (final k in _kicks)
                       _tile(
@@ -170,7 +214,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                         ),
                       ),
                   ]),
-                  if (_invites)
+                  if (_tab == 1 && _invites)
                     _kartu('Undang teman', Icons.group_add_rounded, [
                     if (_candidates.isEmpty)
                       const Text('Tidak ada teman yang bisa diundang.'),
@@ -192,6 +236,9 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                   ]),
                 ],
               ),
+                  ),
+                ),
+              ],
             ),
     );
   }

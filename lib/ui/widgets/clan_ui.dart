@@ -4,7 +4,8 @@ import '../theme.dart';
 import 'clan_emblem_data.dart';
 
 const emasClan = Color(0xFFF5B301);
-const biruClan = Color(0xFF2F6FE4);
+/// Aksen halaman clan: selalu ikut tema aktif.
+Color get biruClan => K.accent;
 
 Color warnaHexClan(String hex, [Color cadangan = const Color(0xFF7052E8)]) {
   final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
