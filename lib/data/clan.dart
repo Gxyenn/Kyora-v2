@@ -34,9 +34,19 @@ class ClanMember {
       name = textOf(j['username'], textOf(j['name'], 'Pengguna')),
       avatarUrl = textOf(j['avatar_url']),
       avatarFrame = textOf(j['avatar_frame']),
-      level = intOf(j['level']) < 1 ? 1 : intOf(j['level']);
+      level = intOf(j['level']) < 1 ? 1 : intOf(j['level']),
+      userRole = textOf(j['role_global'], 'member'),
+      tag = textOf(j['tag']),
+      isDeveloper = j['is_developer'] == true,
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']),
+      premium = j['premium_aktif'] == true;
   final String userId, role, name, avatarUrl, avatarFrame;
   final int level;
+
+  /// Peran global + gaya tag (payload sama dengan `ClanMemberItem` Kotlin).
+  final String userRole, tag, devTagStyle, adminTagStyle;
+  final bool isDeveloper, premium;
 }
 
 class ClanView {
@@ -276,6 +286,8 @@ class ClanChatMessage {
       userRole = textOf(j['user_role'], 'member'),
       userTag = textOf(j['user_tag']),
       isDeveloper = j['is_developer'] == true,
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']),
       online = j['online'] == true,
       replyId = textOf(j['reply_id']),
       replyName = textOf(j['reply_name']),
@@ -285,6 +297,7 @@ class ClanChatMessage {
       createdAt = textOf(j['created_at']);
   final String id, userId, name, avatarUrl, avatarFrame, role, body;
   final String publicId, userRole, userTag, replyId, replyName, replyPreview;
+  final String devTagStyle, adminTagStyle;
   final bool isDeveloper, online, replyIsPhoto, edited;
   final String createdAt;
 }
@@ -317,8 +330,20 @@ class ClanHallRoom {
 }
 
 class ClanHallViewer {
-  const ClanHallViewer(this.userId, this.name, this.avatarUrl);
-  final String userId, name, avatarUrl;
+  const ClanHallViewer(
+    this.userId,
+    this.name,
+    this.avatarUrl, {
+    this.avatarFrame = '',
+    this.tag = '',
+    this.userRole = 'member',
+    this.isDeveloper = false,
+    this.devTagStyle = '',
+    this.adminTagStyle = '',
+  });
+  final String userId, name, avatarUrl, avatarFrame, tag, userRole;
+  final String devTagStyle, adminTagStyle;
+  final bool isDeveloper;
 }
 
 class ClanHallMessage {
@@ -328,9 +353,17 @@ class ClanHallMessage {
     this.name,
     this.avatarUrl,
     this.body,
-    this.createdAt,
-  );
+    this.createdAt, {
+    this.avatarFrame = '',
+    this.tag = '',
+    this.userRole = 'member',
+    this.isDeveloper = false,
+    this.devTagStyle = '',
+    this.adminTagStyle = '',
+  });
   final String id, userId, name, avatarUrl, body, createdAt;
+  final String avatarFrame, tag, userRole, devTagStyle, adminTagStyle;
+  final bool isDeveloper;
 }
 
 class ClanHallData {
@@ -377,8 +410,9 @@ class ClanGachaHistory {
       actorName = textOf(j['actor_name']),
       actorAvatar = textOf(j['actor_avatar']),
       createdAt = textOf(j['created_at']),
-      batchSize = intOf(j['batch_size'], 1);
-  final String id, itemId, itemName, kind, rarity, colorHex;
+      batchSize = intOf(j['batch_size'], 1),
+      icon = textOf(j['icon']);
+  final String id, itemId, itemName, kind, rarity, colorHex, icon;
   final bool isDuplicate;
   final int refundKyrstal, batchSize;
   final String actorName, actorAvatar, createdAt;
@@ -394,12 +428,16 @@ class ClanGachaInfo {
     required this.costSingle,
     required this.costTen,
     required this.refunds,
+    this.rates = const {},
   });
   final List<ClanGachaItem> items;
   final List<ClanGachaHistory> history;
   final int pullsSinceLegendary, pullsSinceMythic, totalPulls;
   final int costSingle, costTen;
   final Map<String, int> refunds;
+
+  /// Peluang per tingkat raritas (persen) dari server.
+  final Map<String, int> rates;
 }
 
 class ClanGachaResult {
@@ -534,6 +572,12 @@ extension ClanChatApi on CloudApi {
             textOf(v['user_id']),
             textOf(v['name'], 'Pengguna'),
             textOf(v['avatar_url']),
+            avatarFrame: textOf(v['avatar_frame']),
+            tag: textOf(v['tag'], textOf(v['user_tag'])),
+            userRole: textOf(v['user_role'], textOf(v['role'], 'member')),
+            isDeveloper: v['is_developer'] == true,
+            devTagStyle: textOf(v['dev_tag_style']),
+            adminTagStyle: textOf(v['admin_tag_style']),
           ),
       ],
       messages: [
@@ -545,6 +589,12 @@ extension ClanChatApi on CloudApi {
             textOf(m['avatar_url']),
             textOf(m['body']),
             textOf(m['created_at']),
+            avatarFrame: textOf(m['avatar_frame']),
+            tag: textOf(m['tag'], textOf(m['user_tag'])),
+            userRole: textOf(m['user_role'], textOf(m['role'], 'member')),
+            isDeveloper: m['is_developer'] == true,
+            devTagStyle: textOf(m['dev_tag_style']),
+            adminTagStyle: textOf(m['admin_tag_style']),
           ),
       ],
     );
@@ -591,7 +641,10 @@ extension ClanChatApi on CloudApi {
       costSingle: intOf(costs['single'], 500),
       costTen: intOf(costs['ten'], 5000),
       refunds: {
-        for (final k in ['C', 'R', 'E', 'L', 'M']) k: intOf(refundsRaw[k]),
+        for (final k in ['C', 'R', 'E', 'L', 'M', 'I']) k: intOf(refundsRaw[k]),
+      },
+      rates: {
+        for (final e in objectOf(d['rates']).entries) e.key: intOf(e.value),
       },
     );
   }
@@ -612,6 +665,12 @@ extension ClanChatApi on CloudApi {
 
   Future<void> clanGachaEquip(String id, String itemId) =>
       _clan('POST', '/clan/$id/gacha/equip', body: {'item_id': itemId});
+
+  /// Batas pity gacha clan (Legendaris, Mythic) dari `/clan/config`.
+  Future<(int, int)> clanGachaPity() async {
+    final data = await _clan('GET', '/clan/config');
+    return (intOf(data['pity_legendary'], 50), intOf(data['pity_mythic'], 100));
+  }
 
   Future<ClanWalletData> clanWallet(String id, {String cursor = ''}) async {
     final d = await _clan(

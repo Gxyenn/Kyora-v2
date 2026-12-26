@@ -10,6 +10,8 @@ import '../theme.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/tag_user.dart';
+import '../widgets/verified_badge.dart';
 import 'clan_cari.dart';
 import 'clan_home.dart';
 import 'clan_manage_screen.dart';
@@ -470,7 +472,12 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         ClanHallScreen(
           clanId: widget.clanId,
           clanName: v.clan.name,
-          canHost: const ['leader', 'vice', 'admiral', 'officer'].contains(v.role),
+          canHost: const [
+            'leader',
+            'vice',
+            'admiral',
+            'officer',
+          ].contains(v.role),
         ),
       ),
     ),
@@ -506,15 +513,18 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       KyoraIcons.gift,
       'Harian',
       () => _act(() async {
-        final res = await context
-            .read<AppState>()
-            .cloud
-            .clanClaimDailyReward(widget.clanId);
+        final res = await context.read<AppState>().cloud.clanClaimDailyReward(
+          widget.clanId,
+        );
         if (!mounted) return;
         final kyr = intOf(res['reward_kyrstal']);
         message(
           context,
-          AppFailure(kyr > 0 ? 'Hadiah harian +$kyr Kyrstal diklaim!' : 'Hadiah harian diklaim.'),
+          AppFailure(
+            kyr > 0
+                ? 'Hadiah harian +$kyr Kyrstal diklaim!'
+                : 'Hadiah harian diklaim.',
+          ),
         );
       }),
     ),
@@ -586,7 +596,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     ),
                   if (v.isMember && v.permissions.isNotEmpty)
                     FilledButton.icon(
-style: tombolLembut,
+                      style: tombolLembut,
                       icon: const Icon(Icons.manage_accounts_rounded),
                       label: const Text('Kelola clan'),
                       onPressed: () async {
@@ -607,10 +617,42 @@ style: tombolLembut,
                         size: 42,
                         frameId: m.avatarFrame,
                       ),
-                      title: Text(
-                        m.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: m.name,
+                              centang: warnaCentang(
+                                developer: m.isDeveloper,
+                                admin: m.userRole == 'admin',
+                                premium: m.premium,
+                                tag: m.tag,
+                                devTagStyle: m.devTagStyle,
+                                adminTagStyle: m.adminTagStyle,
+                              ),
+                              bingkai: bingkaiCentangUntuk(
+                                developer: m.isDeveloper,
+                                admin: m.userRole == 'admin',
+                                tag: m.tag,
+                                devTagStyle: m.devTagStyle,
+                                adminTagStyle: m.adminTagStyle,
+                              ),
+                              avatarFrame: m.avatarFrame,
+                              warna: K.text,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          LencanaPeranUser(
+                            developer: m.isDeveloper,
+                            admin: m.userRole == 'admin',
+                            tag: m.tag,
+                            devTagStyle: m.devTagStyle,
+                            adminTagStyle: m.adminTagStyle,
+                            fontSize: 9.5,
+                          ),
+                        ],
                       ),
                       subtitle: Text(
                         '${_roles[m.role] ?? m.role}, Lv.${m.level}',

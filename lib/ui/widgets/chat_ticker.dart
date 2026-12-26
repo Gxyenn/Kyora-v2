@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'level.dart';
 import '../kyora_icons.dart';
+import 'tag_user.dart';
 import 'verified_badge.dart';
 
 /// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
@@ -85,25 +86,6 @@ class _ChatTickerState extends State<ChatTicker> {
     }
   }
 
-  Widget _chip(String label) => Container(
-    margin: const EdgeInsets.only(right: 5),
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-    decoration: BoxDecoration(
-      color: K.tagIsi,
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: K.tagTeks,
-        fontSize: 9.5,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final chat = _latest;
@@ -158,32 +140,28 @@ class _ChatTickerState extends State<ChatTicker> {
                               Row(
                                 children: [
                                   Flexible(
-                                    child: Text(
-                                      chat.authorName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: K.text,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  if (warnaCentang(
+                                    child: NamaBercentangUser(
+                                      nama: chat.authorName,
+                                      centang: warnaCentang(
                                         developer: chat.authorDeveloper,
                                         admin: chat.authorAdmin,
                                         tag: chat.authorTag,
                                         devTagStyle: chat.authorDevTagStyle,
                                         adminTagStyle: chat.authorAdminTagStyle,
-                                      )
-                                      case final centang?) ...[
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      KyoraIcons.verified,
-                                      size: 14,
-                                      color: centang,
+                                      ),
+                                      bingkai: bingkaiCentangUntuk(
+                                        developer: chat.authorDeveloper,
+                                        admin: chat.authorAdmin,
+                                        tag: chat.authorTag,
+                                        devTagStyle: chat.authorDevTagStyle,
+                                        adminTagStyle: chat.authorAdminTagStyle,
+                                      ),
+                                      avatarFrame: chat.authorAvatarFrame,
+                                      warna: K.text,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
                               if (_xp != null || chat.authorTag.isNotEmpty)
@@ -195,9 +173,15 @@ class _ChatTickerState extends State<ChatTicker> {
                                         LencanaLevel(xp: _xp!),
                                         const SizedBox(width: 5),
                                       ],
-                                      if (chat.authorTag.isNotEmpty &&
-                                          !adalahTagPremium(chat.authorTag))
-                                        Flexible(child: _chip(chat.authorTag)),
+                                      LencanaPeranUser(
+                                        developer: chat.authorDeveloper,
+                                        admin: chat.authorAdmin,
+                                        tag: chat.authorTag,
+                                        devTagStyle: chat.authorDevTagStyle,
+                                        adminTagStyle: chat.authorAdminTagStyle,
+                                        fontSize: 8.5,
+                                        tampilkanSemua: true,
+                                      ),
                                     ],
                                   ),
                                 ),

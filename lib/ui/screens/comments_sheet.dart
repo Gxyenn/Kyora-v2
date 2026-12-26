@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
 import 'public_profile_screen.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 
 /// Lembar komentar episode — port `CommentsSection.kt`: komentar terbaru di atas,
@@ -1328,28 +1329,35 @@ class _CommentTile extends StatelessWidget {
                     spacing: 5,
                     runSpacing: 2,
                     children: [
-                      Text(
-                        comment.authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: comment.authorAdmin ? K.admin : K.text,
-                          fontSize: compact ? 12 : 12.5,
-                          fontWeight: FontWeight.w700,
+                      NamaBercentangUser(
+                        nama: comment.authorName,
+                        centang: warnaCentang(
+                          developer:
+                              comment.authorDeveloper || comment.authorOwner,
+                          admin: comment.authorAdmin,
+                          tag: comment.authorTag,
+                          devTagStyle: comment.authorDevTagStyle,
+                          adminTagStyle: comment.authorAdminTagStyle,
                         ),
+                        bingkai: bingkaiCentangUntuk(
+                          developer:
+                              comment.authorDeveloper || comment.authorOwner,
+                          admin: comment.authorAdmin,
+                          tag: comment.authorTag,
+                          devTagStyle: comment.authorDevTagStyle,
+                          adminTagStyle: comment.authorAdminTagStyle,
+                        ),
+                        avatarFrame: comment.authorAvatarFrame,
+                        warna: comment.authorAdmin ? K.admin : K.text,
+                        fontSize: compact ? 12 : 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
-                      if (warnaCentang(
-                            developer:
-                                comment.authorDeveloper || comment.authorOwner,
-                            admin: comment.authorAdmin,
-                            tag: comment.authorTag,
-                            devTagStyle: comment.authorDevTagStyle,
-                            adminTagStyle: comment.authorAdminTagStyle,
-                          )
-                          case final centang?)
-                        Icon(Icons.verified_rounded, size: 13, color: centang),
                       if (roleLabel.isNotEmpty)
-                        RoleTag(label: roleLabel, styleCode: tagStyle),
+                        RoleTag(
+                          label: roleLabel,
+                          styleCode: tagStyle,
+                          fontSize: 9.5,
+                        ),
                       LencanaLevelUser(
                         cloud: context.read<AppState>().cloud,
                         userId: comment.userId,

@@ -5,9 +5,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'kyora_icons.dart';
 import 'theme.dart';
+import 'widgets/kyora_komponen.dart';
 
 /// 26 efek animasi latar chat — port 1:1 dari `BubbleTheme.kt` & `ThemeEffects.kt` Kotlin.
-enum EfekChat { halus, bintang, aurora, sakura, komet, matrix, kilau, konfeti, kembangApi, salju, kristal, roket, plasma, pusaran, pelangi, gelembung, not, lampu, hati, petir, bara, glitch, rune, kilap, tinta, campur }
+enum EfekChat {
+  halus,
+  bintang,
+  aurora,
+  sakura,
+  komet,
+  matrix,
+  kilau,
+  konfeti,
+  kembangApi,
+  salju,
+  kristal,
+  roket,
+  plasma,
+  pusaran,
+  pelangi,
+  gelembung,
+  not,
+  lampu,
+  hati,
+  petir,
+  bara,
+  glitch,
+  rune,
+  kilap,
+  tinta,
+  campur,
+}
 
 class TemaChat {
   const TemaChat({
@@ -25,20 +53,45 @@ class TemaChat {
   final String id, nama, deskripsi, kategori;
   final EfekChat efek;
   final Color dari, ke, teks, aksen;
+
+  bool get beranimasi => efek != EfekChat.halus;
+  bool get bawaan => id == idTemaBawaan;
+
+  @override
+  bool operator ==(Object other) => other is TemaChat && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
-/// Katalog tema bubble chat — disinkronkan persis dengan `KATALOG_TEMA` Kotlin.
-const List<TemaChat> katalogTemaChat = [
+/// Id tema bawaan; satu-satunya tema untuk akun tanpa akses Premium.
+const String idTemaBawaan = 'kyora';
+
+/// Kategori tema, urut persis `KATEGORI_TEMA` Kotlin.
+const List<String> kategoriTema = [
+  'Alam',
+  'Neon',
+  'Perayaan',
+  'Gaya',
+  'Aksesori',
+  'Ramai',
+];
+
+/// Katalog 39 tema chat — warna persis `KATALOG_TEMA` BubbleTheme.kt.
+/// Bukan const: tema bawaan mengikuti aksen aktif (KyoraChatFrom/To/Accent),
+/// sama seperti katalog Kotlin yang dibangun ulang tiap dibaca.
+List<TemaChat> get katalogTemaChat => [
   TemaChat(
     id: 'kyora',
     nama: 'Kyora',
-    deskripsi: 'Tema bawaan — mengikuti warna aksen pilihanmu, tanpa animasi ramai.',
+    deskripsi:
+        'Tema bawaan — mengikuti warna aksen pilihanmu, tanpa animasi ramai.',
     kategori: 'Gaya',
     efek: EfekChat.halus,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: K.chatFrom,
+    ke: K.chatTo,
+    teks: Colors.white,
+    aksen: K.accent,
   ),
   TemaChat(
     id: 'aurora',
@@ -46,10 +99,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Cahaya aurora bergeser lembut di langit malam.',
     kategori: 'Alam',
     efek: EfekChat.aurora,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6D5BD0),
+    ke: Color(0xFF3FBFA8),
+    teks: Colors.white,
+    aksen: Color(0xFF7BF1D0),
   ),
   TemaChat(
     id: 'galaxy',
@@ -57,10 +110,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Peta bintang berpendar dengan bokeh jauh.',
     kategori: 'Alam',
     efek: EfekChat.bintang,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF5B4BC4),
+    ke: Color(0xFF8B5CF6),
+    teks: Colors.white,
+    aksen: Color(0xFFC4B5FD),
   ),
   TemaChat(
     id: 'sakura',
@@ -68,10 +121,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Kelopak sakura beterbangan lembut.',
     kategori: 'Alam',
     efek: EfekChat.sakura,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFD8699E),
+    ke: Color(0xFFF0A8C6),
+    teks: Colors.white,
+    aksen: Color(0xFFFFC2DA),
   ),
   TemaChat(
     id: 'snow',
@@ -79,10 +132,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Salju turun tertiup angin.',
     kategori: 'Alam',
     efek: EfekChat.salju,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF4A6FA5),
+    ke: Color(0xFF9CC4E8),
+    teks: Colors.white,
+    aksen: Color(0xFFE8F4FF),
   ),
   TemaChat(
     id: 'crystal',
@@ -90,10 +143,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Kristal es tumbuh, salju turun perlahan.',
     kategori: 'Alam',
     efek: EfekChat.kristal,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF3E8FB8),
+    ke: Color(0xFF8FD8E8),
+    teks: Colors.white,
+    aksen: Color(0xFFD6F6FF),
   ),
   TemaChat(
     id: 'ocean',
@@ -101,10 +154,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Gelombang biru dan gelembung naik.',
     kategori: 'Alam',
     efek: EfekChat.gelembung,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF2A6FA8),
+    ke: Color(0xFF4FB3D9),
+    teks: Colors.white,
+    aksen: Color(0xFFAEE8FA),
   ),
   TemaChat(
     id: 'petir',
@@ -112,10 +165,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Badai petir dengan kilatan sesaat.',
     kategori: 'Alam',
     efek: EfekChat.petir,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF3B4A8C),
+    ke: Color(0xFF7C86E8),
+    teks: Colors.white,
+    aksen: Color(0xFFE8EAFF),
   ),
   TemaChat(
     id: 'inferno',
@@ -123,10 +176,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Api nyata dan bara yang naik.',
     kategori: 'Alam',
     efek: EfekChat.bara,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB03A1A),
+    ke: Color(0xFFF07316),
+    teks: Colors.white,
+    aksen: Color(0xFFFFC24B),
   ),
   TemaChat(
     id: 'volcano',
@@ -134,10 +187,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Api, petir, dan meteor sekaligus — paling ramai.',
     kategori: 'Ramai',
     efek: EfekChat.campur,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF8C1F14),
+    ke: Color(0xFFE04A1E),
+    teks: Colors.white,
+    aksen: Color(0xFFFFB13B),
   ),
   TemaChat(
     id: 'cyberpunk',
@@ -145,10 +198,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Laser, glitch, dan aliran data neon.',
     kategori: 'Neon',
     efek: EfekChat.glitch,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6A1FB0),
+    ke: Color(0xFF00D4FF),
+    teks: Colors.white,
+    aksen: Color(0xFF00F5D4),
   ),
   TemaChat(
     id: 'neon',
@@ -156,10 +209,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Cincin neon berdenyut dengan kilau.',
     kategori: 'Neon',
     efek: EfekChat.rune,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF5B2BE0),
+    ke: Color(0xFFB14BFF),
+    teks: Colors.white,
+    aksen: Color(0xFF00E5FF),
   ),
   TemaChat(
     id: 'matrix',
@@ -167,10 +220,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Garis pindai dan hujan karakter digital.',
     kategori: 'Neon',
     efek: EfekChat.matrix,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF1F6B3A),
+    ke: Color(0xFF3DDC84),
+    teks: Colors.white,
+    aksen: Color(0xFF7CFF9E),
   ),
   TemaChat(
     id: 'plasma',
@@ -178,10 +231,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Inti plasma dengan busur dan cincin.',
     kategori: 'Neon',
     efek: EfekChat.plasma,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF5A2BC4),
+    ke: Color(0xFFB44BFF),
+    teks: Colors.white,
+    aksen: Color(0xFF7BF1FF),
   ),
   TemaChat(
     id: 'vortex',
@@ -189,10 +242,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Partikel spiral terhisap menuju pusat.',
     kategori: 'Neon',
     efek: EfekChat.pusaran,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF4A2A9E),
+    ke: Color(0xFF9B6BFF),
+    teks: Colors.white,
+    aksen: Color(0xFFD3BBFF),
   ),
   TemaChat(
     id: 'reactor',
@@ -200,10 +253,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Cincin energi berputar dan berdenyut.',
     kategori: 'Neon',
     efek: EfekChat.rune,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF1F7A8C),
+    ke: Color(0xFF3DD9C0),
+    teks: Colors.white,
+    aksen: Color(0xFF9BFFF0),
   ),
   TemaChat(
     id: 'fireworks',
@@ -211,10 +264,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Ledakan kembang api dan percikan.',
     kategori: 'Perayaan',
     efek: EfekChat.kembangApi,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF7A2BC4),
+    ke: Color(0xFFE04BB0),
+    teks: Colors.white,
+    aksen: Color(0xFFFFD166),
   ),
   TemaChat(
     id: 'confetti',
@@ -222,10 +275,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Hujan konfeti warna-warni.',
     kategori: 'Perayaan',
     efek: EfekChat.konfeti,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB03AA0),
+    ke: Color(0xFFE86BB0),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE066),
   ),
   TemaChat(
     id: 'natal',
@@ -233,10 +286,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Salju, lampu kelap-kelip, dan bintang.',
     kategori: 'Perayaan',
     efek: EfekChat.lampu,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF1F6B4A),
+    ke: Color(0xFF3FBF7F),
+    teks: Colors.white,
+    aksen: Color(0xFFFF5A5A),
   ),
   TemaChat(
     id: 'eid',
@@ -244,10 +297,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Bulan sabit, lentera, dan bintang.',
     kategori: 'Perayaan',
     efek: EfekChat.bintang,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF1F7A6B),
+    ke: Color(0xFF46C4A0),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE08A),
   ),
   TemaChat(
     id: 'merdeka',
@@ -255,10 +308,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Merah putih dengan kilau perayaan.',
     kategori: 'Perayaan',
     efek: EfekChat.kilau,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB01B1B),
+    ke: Color(0xFFE04A4A),
+    teks: Colors.white,
+    aksen: Color(0xFFFFF5F5),
   ),
   TemaChat(
     id: 'lofi',
@@ -266,10 +319,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Not musik melayang santai.',
     kategori: 'Gaya',
     efek: EfekChat.not,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6B5B8C),
+    ke: Color(0xFFA88BC4),
+    teks: Colors.white,
+    aksen: Color(0xFFE0C8FF),
   ),
   TemaChat(
     id: 'macaron',
@@ -277,10 +330,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Warna pastel lembut, tanpa keramaian.',
     kategori: 'Gaya',
     efek: EfekChat.kilau,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB48BC4),
+    ke: Color(0xFFF0B8D8),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE0F0),
   ),
   TemaChat(
     id: 'chrome',
@@ -288,9 +341,9 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Kilau logam berputar.',
     kategori: 'Gaya',
     efek: EfekChat.kilap,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
+    dari: Color(0xFF5A5F7A),
+    ke: Color(0xFF9BA3C4),
+    teks: Colors.white,
     aksen: Color(0xFFFFFFFF),
   ),
   TemaChat(
@@ -299,10 +352,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Warna tebal bergaya komik.',
     kategori: 'Gaya',
     efek: EfekChat.konfeti,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF3B5BC4),
+    ke: Color(0xFF6B8BFF),
+    teks: Colors.white,
+    aksen: Color(0xFFFFD93B),
   ),
   TemaChat(
     id: 'notebook',
@@ -310,10 +363,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Kertas catatan dengan garis tipis.',
     kategori: 'Gaya',
     efek: EfekChat.halus,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6B6250),
+    ke: Color(0xFF9C8F76),
+    teks: Color(0xFF1A1610),
+    aksen: Color(0xFFE8DCC0),
   ),
   TemaChat(
     id: 'polaroid',
@@ -321,10 +374,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Bingkai foto jadul dengan kilau.',
     kategori: 'Gaya',
     efek: EfekChat.kilap,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6B6355),
+    ke: Color(0xFFA89880),
+    teks: Colors.white,
+    aksen: Color(0xFFF5EDE0),
   ),
   TemaChat(
     id: 'brutalist',
@@ -332,10 +385,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Bentuk tegas, warna berani.',
     kategori: 'Gaya',
     efek: EfekChat.glitch,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB01B1B),
+    ke: Color(0xFFE85A1B),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE03B),
   ),
   TemaChat(
     id: 'tinta',
@@ -343,10 +396,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Sapuan kuas tinta dan stempel merah.',
     kategori: 'Gaya',
     efek: EfekChat.tinta,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF3A3A3A),
+    ke: Color(0xFF6B6B6B),
+    teks: Colors.white,
+    aksen: Color(0xFFD93030),
   ),
   TemaChat(
     id: 'pelangi',
@@ -354,10 +407,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Pita pelangi mengalir.',
     kategori: 'Gaya',
     efek: EfekChat.pelangi,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF7A5BC4),
+    ke: Color(0xFFE86BA8),
+    teks: Colors.white,
+    aksen: Color(0xFFFFD166),
   ),
   TemaChat(
     id: 'heart',
@@ -365,10 +418,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Hati berdenyut lembut.',
     kategori: 'Aksesori',
     efek: EfekChat.hati,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFFB03A6B),
+    ke: Color(0xFFE86B9E),
+    teks: Colors.white,
+    aksen: Color(0xFFFFB8D4),
   ),
   TemaChat(
     id: 'magical',
@@ -376,10 +429,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Rune mengorbit dengan sinar surgawi.',
     kategori: 'Aksesori',
     efek: EfekChat.rune,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF8B4BC4),
+    ke: Color(0xFFE0A8FF),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE8A8),
   ),
   TemaChat(
     id: 'disco',
@@ -387,10 +440,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Kilau berputar seperti bola disko.',
     kategori: 'Aksesori',
     efek: EfekChat.kilap,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF5A2BA8),
+    ke: Color(0xFFB44BE8),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE066),
   ),
   TemaChat(
     id: 'sparkle',
@@ -398,10 +451,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Badai kilau kecil di seluruh layar.',
     kategori: 'Aksesori',
     efek: EfekChat.kilau,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6B4BC4),
+    ke: Color(0xFFB49CFF),
+    teks: Colors.white,
+    aksen: Color(0xFFFFF5B8),
   ),
   TemaChat(
     id: 'fairy',
@@ -409,10 +462,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Lampu kecil berkedip di sepanjang tali.',
     kategori: 'Aksesori',
     efek: EfekChat.lampu,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF7A5BA8),
+    ke: Color(0xFFC49BE8),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE8A8),
   ),
   TemaChat(
     id: 'komet',
@@ -420,9 +473,9 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Komet melintas cepat di antara bintang.',
     kategori: 'Ramai',
     efek: EfekChat.komet,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
+    dari: Color(0xFF4B5BC4),
+    ke: Color(0xFF8B9CFF),
+    teks: Colors.white,
     aksen: Color(0xFFFFFFFF),
   ),
   TemaChat(
@@ -431,10 +484,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Roket meluncur dengan jejak dan asap.',
     kategori: 'Ramai',
     efek: EfekChat.roket,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF8C5A1F),
+    ke: Color(0xFFE0A03B),
+    teks: Colors.white,
+    aksen: Color(0xFFFFE9B8),
   ),
   TemaChat(
     id: 'ledakan',
@@ -442,10 +495,10 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Ledakan bintang dengan gelombang dan pecahan.',
     kategori: 'Ramai',
     efek: EfekChat.kembangApi,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6A2BC4),
+    ke: Color(0xFFC44BFF),
+    teks: Colors.white,
+    aksen: Color(0xFFFFF0A8),
   ),
   TemaChat(
     id: 'campur',
@@ -453,40 +506,105 @@ const List<TemaChat> katalogTemaChat = [
     deskripsi: 'Semua efek sekaligus — paling ramai.',
     kategori: 'Ramai',
     efek: EfekChat.campur,
-    dari: Color(0xFFFFFFFF),
-    ke: Color(0xFFFFFFFF),
-    teks: Color(0xFFFFFFFF),
-    aksen: Color(0xFFFFFFFF),
+    dari: Color(0xFF6D28D9),
+    ke: Color(0xFFC44BFF),
+    teks: Colors.white,
+    aksen: Color(0xFF7BF1FF),
   ),
 ];
 
-TemaChat temaChatById(String? id) => katalogTemaChat.firstWhere(
-  (t) => t.id == id,
-  orElse: () => katalogTemaChat.first,
-);
+/// Tema dikelompokkan per kategori, urut [kategoriTema] (`temaPerKategori`).
+List<(String, List<TemaChat>)> temaPerKategori() => [
+  for (final kategori in kategoriTema)
+    if (katalogTemaChat.where((t) => t.kategori == kategori).isNotEmpty)
+      (kategori, katalogTemaChat.where((t) => t.kategori == kategori).toList()),
+];
+
+/// Cari tema per id (trim + huruf kecil seperti `temaChat()` Kotlin);
+/// kosong/tak dikenal kembali ke bawaan.
+TemaChat temaChatById(String? id) {
+  final kunci = (id ?? '').trim().toLowerCase();
+  if (kunci.isEmpty) return katalogTemaChat.first;
+  return katalogTemaChat.firstWhere(
+    (t) => t.id == kunci,
+    orElse: () => katalogTemaChat.first,
+  );
+}
+
+/// Gerbang Premium tema chat (`ThemeStore.kt`): tema selain bawaan hanya
+/// untuk Premium/admin/Developer/owner (`AppState.premiumAccess`).
+bool bolehPakaiTemaChat({
+  required bool premiumAccess,
+  required String temaId,
+}) => premiumAccess || temaId == idTemaBawaan;
 
 /// Penyimpanan tema chat aktif — port `ThemeStore.kt` Kotlin.
+///
+/// Fitur Premium: akun tanpa hak selalu memakai tema bawaan, dan tema yang
+/// pernah tersimpan **dihapus** (bukan sekadar diabaikan) supaya tidak
+/// muncul lagi saat masa Premium habis. Pengecualian Kotlin: saat akun
+/// belum dikenal (aplikasi baru dibuka) jangan hapus apa pun, supaya tema
+/// milik akun Premium tidak hilang sebelum login — [akunDikenal] false.
 class ChatThemeStore extends ValueNotifier<TemaChat> {
   ChatThemeStore() : super(katalogTemaChat.first);
 
   static final ChatThemeStore instance = ChatThemeStore();
   static const _prefKey = 'kyora_chat_tema';
 
-  Future<void> load([SharedPreferences? prefs]) async {
+  Future<void> load({
+    SharedPreferences? prefs,
+    bool premiumAccess = false,
+    bool akunDikenal = false,
+  }) async {
     final p = prefs ?? await SharedPreferences.getInstance();
-    // Tanpa nilai tersimpan (mis. setelah logout wipe) kembali ke bawaan.
+    if (!premiumAccess) {
+      if (akunDikenal) await p.remove(_prefKey);
+      value = katalogTemaChat.first;
+      return;
+    }
     value = temaChatById(p.getString(_prefKey));
   }
 
-  Future<void> select(TemaChat tema, [SharedPreferences? prefs]) async {
-    if (value.id == tema.id) return;
-    value = tema;
+  /// Simpan pilihan; true bila tema yang diminta benar-benar terpasang.
+  /// Non-Premium: tersimpan dihapus + kembali bawaan (Kotlin `simpan`).
+  Future<bool> select(
+    TemaChat tema, {
+    SharedPreferences? prefs,
+    bool premiumAccess = false,
+  }) async {
     final p = prefs ?? await SharedPreferences.getInstance();
+    if (!premiumAccess) {
+      await p.remove(_prefKey);
+      value = katalogTemaChat.first;
+      return tema.bawaan;
+    }
+    if (value.id == tema.id) return true;
+    value = tema;
     await p.setString(_prefKey, tema.id);
+    return true;
+  }
+
+  /// Hapus tema tersimpan + kembali bawaan (`hapusTersimpan` Kotlin).
+  Future<void> hapusTersimpan([SharedPreferences? prefs]) async {
+    final p = prefs ?? await SharedPreferences.getInstance();
+    await p.remove(_prefKey);
+    value = katalogTemaChat.first;
   }
 }
 
 /// Renderer animasi Canvas untuk seluruh 26 [EfekChat] tanpa aset gambar eksternal.
+/// Gradasi dasar latar tema (`gambarLatarTema` ThemeEffects.kt):
+/// dari 7% di atas hitam → hitam pekat → ke 4% di atas hitam, vertikal.
+LinearGradient gradasiLatarTema(TemaChat tema) => LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Color.alphaBlend(tema.dari.withValues(alpha: 0.07), Colors.black),
+    Colors.black,
+    Color.alphaBlend(tema.ke.withValues(alpha: 0.04), Colors.black),
+  ],
+);
+
 class ChatThemeBackdrop extends StatefulWidget {
   const ChatThemeBackdrop({super.key, required this.tema});
   final TemaChat tema;
@@ -519,17 +637,7 @@ class _ChatThemeBackdropState extends State<ChatThemeBackdrop>
     if (widget.tema.efek == EfekChat.halus ||
         MediaQuery.disableAnimationsOf(context)) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              widget.tema.aksen.withValues(alpha: .08),
-              Colors.transparent,
-              widget.tema.dari.withValues(alpha: .06),
-            ],
-          ),
-        ),
+        decoration: BoxDecoration(gradient: gradasiLatarTema(widget.tema)),
       );
     }
     return AnimatedBuilder(
@@ -552,15 +660,7 @@ class _ChatEffectPainter extends CustomPainter {
     if (size.isEmpty) return;
     final accent = tema.aksen;
     final bgPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          accent.withValues(alpha: .09),
-          Colors.transparent,
-          tema.dari.withValues(alpha: .07),
-        ],
-      ).createShader(Offset.zero & size);
+      ..shader = gradasiLatarTema(tema).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, bgPaint);
 
     final count = tema.efek == EfekChat.campur ? 34 : 22;
@@ -584,9 +684,12 @@ class _ChatEffectPainter extends CustomPainter {
             Offset(cx, cy),
             r,
             Paint()
-              ..shader = RadialGradient(
-                colors: [accent.withValues(alpha: .10), Colors.transparent],
-              ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: r)),
+              ..shader =
+                  RadialGradient(
+                    colors: [accent.withValues(alpha: .10), Colors.transparent],
+                  ).createShader(
+                    Rect.fromCircle(center: Offset(cx, cy), radius: r),
+                  ),
           );
           break;
         case EfekChat.komet:
@@ -597,7 +700,9 @@ class _ChatEffectPainter extends CustomPainter {
           canvas.drawLine(
             Offset(sx, sy),
             Offset(sx - 26, sy - 18),
-            p..strokeWidth = 1.6..strokeCap = StrokeCap.round,
+            p
+              ..strokeWidth = 1.6
+              ..strokeCap = StrokeCap.round,
           );
           break;
         case EfekChat.gelembung:
@@ -643,154 +748,145 @@ class _ChatEffectPainter extends CustomPainter {
       oldDelegate.t != t || oldDelegate.tema.id != tema.id;
 }
 
-/// Bottom sheet pemilih tema bubble chat — mengikuti aturan `DESIGN.md` (#141319).
-Future<void> showChatThemeSheet(BuildContext context) async {
+/// Bottom sheet pemilih tema chat. Tema selain bawaan khusus Premium
+/// (gerbang `ThemeStore.kt`): non-Premium melihat kunci emas dan ketukan
+/// membuka penjelasan, tidak memasang tema.
+Future<void> showChatThemeSheet(
+  BuildContext context, {
+  bool premiumAccess = false,
+}) async {
   final aktif = ChatThemeStore.instance.value;
-  final kategoriList = katalogTemaChat.map((e) => e.kategori).toSet().toList();
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: K.sheetSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-    ),
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .72,
-      maxChildSize: .92,
-      minChildSize: .45,
-      builder: (_, scroll) => SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Tema obrolan',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: K.text,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${katalogTemaChat.length} tema bubble & ${EfekChat.values.length} efek latar Canvas',
-                          style: const TextStyle(fontSize: 12, color: K.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(KyoraIcons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                controller: scroll,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                children: [
-                  for (final kat in kategoriList) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-                      child: Text(
-                        kat,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: K.muted,
-                        ),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final t in katalogTemaChat.where(
-                          (x) => x.kategori == kat,
-                        ))
-                          GestureDetector(
-                            onTap: () async {
-                              await ChatThemeStore.instance.select(t);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            child: Container(
-                              width: 158,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: t.id == aktif.id
-                                    ? K.pilihanBrush
-                                    : K.surface,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 30,
-                                    height: 30,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        colors: [t.dari, t.ke],
-                                      ),
-                                    ),
-                                    child: t.id == aktif.id
-                                        ? Icon(
-                                            KyoraIcons.checkCircle,
-                                            size: 16,
-                                            color: t.teks,
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          t.nama,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: K.text,
-                                          ),
-                                        ),
-                                        Text(
-                                          t.deskripsi,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 10.5,
-                                            color: K.muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+  await showKyoraSheet<void>(
+    context,
+    tinggiMaks: 0.92,
+    builder: (ctx) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KyoraSheetHeader(
+          judul: 'Tema obrolan',
+          subjudul: premiumAccess
+              ? '${katalogTemaChat.length} tema bubble & ${EfekChat.values.length} efek latar'
+              : 'Tema selain Kyora khusus Premium',
+          ikon: KyoraIcons.star,
+          onClose: () => Navigator.pop(ctx),
         ),
+        for (final (kat, daftar) in temaPerKategori()) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+            child: Text(
+              kat,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: K.muted,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in daftar)
+                _UbinTema(
+                  tema: t,
+                  aktif: t.id == aktif.id,
+                  terkunci: !bolehPakaiTemaChat(
+                    premiumAccess: premiumAccess,
+                    temaId: t.id,
+                  ),
+                  onTap: () async {
+                    if (!bolehPakaiTemaChat(
+                      premiumAccess: premiumAccess,
+                      temaId: t.id,
+                    )) {
+                      await showKyoraDialog<void>(
+                        ctx,
+                        judul: 'Khusus Premium',
+                        isi:
+                            'Tema ${t.nama} hanya untuk Premium, admin, '
+                            'dan Developer. Akunmu memakai tema bawaan Kyora.',
+                        labelBatal: null,
+                      );
+                      return;
+                    }
+                    await ChatThemeStore.instance.select(
+                      t,
+                      premiumAccess: premiumAccess,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _UbinTema extends StatelessWidget {
+  const _UbinTema({
+    required this.tema,
+    required this.aktif,
+    required this.terkunci,
+    required this.onTap,
+  });
+  final TemaChat tema;
+  final bool aktif;
+  final bool terkunci;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => KyoraClickable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(K.radiusBaris),
+    child: Container(
+      width: 158,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: aktif ? K.pilihanBrush : K.surface,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: [tema.dari, tema.ke]),
+            ),
+            child: aktif
+                ? Icon(KyoraIcons.checkCircle, size: 16, color: tema.teks)
+                : terkunci
+                ? const Icon(KyoraIcons.lock, size: 14, color: K.gold)
+                : null,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tema.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: K.text,
+                  ),
+                ),
+                Text(
+                  tema.deskripsi,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10.5, color: K.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     ),
   );

@@ -14,7 +14,9 @@ import '../widgets/gift_card.dart';
 import '../widgets/profile_backdrop.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
+import '../widgets/warna_nama.dart';
 
 /// Profil publik pengguna lain — port `UserProfileScreen.kt` + aktivitas publik.
 class PublicProfileScreen extends StatefulWidget {
@@ -160,7 +162,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     reason: 'Moderasi profil',
                   );
                   if (mounted) {
-                    message(context, const AppFailure('Pengguna dibisukan 1 jam.'));
+                    message(
+                      context,
+                      const AppFailure('Pengguna dibisukan 1 jam.'),
+                    );
                   }
                 },
               ),
@@ -177,12 +182,21 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
               ListTile(
                 leading: const Icon(KyoraIcons.lock, color: K.rose),
-                title: const Text('Blokir akun', style: TextStyle(color: K.rose)),
+                title: const Text(
+                  'Blokir akun',
+                  style: TextStyle(color: K.rose),
+                ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  await cloud.banUser(userId: p.id, reason: 'Pelanggaran aturan komunitas');
+                  await cloud.banUser(
+                    userId: p.id,
+                    reason: 'Pelanggaran aturan komunitas',
+                  );
                   if (mounted) {
-                    message(context, const AppFailure('Akun berhasil diblokir.'));
+                    message(
+                      context,
+                      const AppFailure('Akun berhasil diblokir.'),
+                    );
                   }
                 },
               ),
@@ -239,7 +253,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ),
                 if (clanTag.isNotEmpty)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: K.tagIsi,
                       borderRadius: BorderRadius.circular(50),
@@ -407,29 +424,42 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      Text(
+                      NamaWarna(
                         p.displayName,
+                        id: idWarnaNama(p.avatarFrame),
+                        cadangan: K.text,
+                        ukuran: 21,
+                        fontWeight: FontWeight.w800,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
                       ),
                       if (warnaCentang(
                             developer: p.isDeveloper,
                             admin: p.isAdmin,
                             premium: p.isPremium,
+                            tag: p.tag,
                             devTagStyle: p.devTagStyle,
                             adminTagStyle: p.adminTagStyle,
                           )
                           case final centang?)
-                        Icon(KyoraIcons.verified, size: 18, color: centang),
-                      RoleTag(
-                        label: p.roleLabel,
-                        styleCode: p.isDeveloper
-                            ? p.devTagStyle
-                            : p.adminTagStyle,
+                        CentangUser(
+                          warna: centang,
+                          ukuran: 18,
+                          bingkai: bingkaiCentangUntuk(
+                            developer: p.isDeveloper,
+                            admin: p.isAdmin,
+                            tag: p.tag,
+                            devTagStyle: p.devTagStyle,
+                            adminTagStyle: p.adminTagStyle,
+                          ),
+                        ),
+                      LencanaPeranUser(
+                        developer: p.isDeveloper,
+                        admin: p.isAdmin,
+                        tag: p.tag,
+                        devTagStyle: p.devTagStyle,
+                        adminTagStyle: p.adminTagStyle,
+                        fontSize: 11,
+                        tampilkanSemua: true,
                       ),
                     ],
                   ),

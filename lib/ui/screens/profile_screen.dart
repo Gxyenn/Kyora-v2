@@ -22,7 +22,9 @@ import 'onboarding_screen.dart';
 import 'settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
+import '../widgets/warna_nama.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
 const Color _permukaanProfil = Color(0x0DFFFFFF);
@@ -594,21 +596,28 @@ class _IdentityCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
-                  child: Text(
+                  child: NamaWarna(
                     user.name,
-                    maxLines: 2,
+                    id: idWarnaNama(user.avatarFrame),
+                    cadangan: K.text,
+                    ukuran: 22,
+                    fontWeight: FontWeight.w800,
                     textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
                   ),
                 ),
                 if (warnaLencana != null) ...[
                   const SizedBox(width: 6),
-                  Icon(KyoraIcons.verified, color: warnaLencana, size: 19),
+                  CentangUser(
+                    warna: warnaLencana,
+                    ukuran: 19,
+                    bingkai: bingkaiCentangUntuk(
+                      developer: user.isDeveloper,
+                      admin: user.isAdmin,
+                      tag: user.tag,
+                      devTagStyle: user.devTagStyle,
+                      adminTagStyle: user.adminTagStyle,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -640,11 +649,14 @@ class _IdentityCard extends StatelessWidget {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              RoleTag(
-                label: user.pangkat,
-                styleCode: user.isDeveloper
-                    ? user.devTagStyle
-                    : user.adminTagStyle,
+              LencanaPeranUser(
+                developer: user.isDeveloper,
+                admin: user.isAdmin,
+                tag: user.tag,
+                devTagStyle: user.devTagStyle,
+                adminTagStyle: user.adminTagStyle,
+                fontSize: 11,
+                tampilkanSemua: true,
               ),
               if (xp != null)
                 LencanaLevel(
@@ -763,10 +775,16 @@ class _IdentityCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: _AngkaRingkas(nilai: ribuan(level!), label: 'LEVEL'),
+                          child: _AngkaRingkas(
+                            nilai: ribuan(level!),
+                            label: 'LEVEL',
+                          ),
                         ),
                         Expanded(
-                          child: _AngkaRingkas(nilai: ribuan(xp!), label: 'EXP'),
+                          child: _AngkaRingkas(
+                            nilai: ribuan(xp!),
+                            label: 'EXP',
+                          ),
                         ),
                       ],
                     ),

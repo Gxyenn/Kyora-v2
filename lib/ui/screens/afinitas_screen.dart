@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'public_profile_screen.dart';
 
@@ -180,26 +181,38 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
               Row(
                 children: [
                   Flexible(
-                    child: Text(
-                      e.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                    child: NamaBercentangUser(
+                      nama: e.name,
+                      centang: warnaCentang(
+                        developer: e.isDeveloper,
+                        admin: e.role == 'admin',
+                        premium: e.premium,
+                        tag: e.tag,
+                        devTagStyle: e.devTagStyle,
+                        adminTagStyle: e.adminTagStyle,
                       ),
-                    ),
-                  ),
-                  if (warnaCentang(
+                      bingkai: bingkaiCentangUntuk(
                         developer: e.isDeveloper,
                         admin: e.role == 'admin',
                         tag: e.tag,
-                      )
-                      case final c?) ...[
-                    const SizedBox(width: 4),
-                    Icon(KyoraIcons.verified, size: 13, color: c),
-                  ],
+                        devTagStyle: e.devTagStyle,
+                        adminTagStyle: e.adminTagStyle,
+                      ),
+                      avatarFrame: e.avatarFrame,
+                      warna: K.text,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  LencanaPeranUser(
+                    developer: e.isDeveloper,
+                    admin: e.role == 'admin',
+                    tag: e.tag,
+                    devTagStyle: e.devTagStyle,
+                    adminTagStyle: e.adminTagStyle,
+                    fontSize: 9.5,
+                  ),
                 ],
               ),
               const SizedBox(height: 2),

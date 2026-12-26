@@ -176,56 +176,142 @@ class ThemeController extends ValueNotifier<Aksen> {
   }
 }
 
-/// Token warna Kyora — mengikuti DESIGN.md §2 dan `ui/theme/Color.kt`.
+/// Token Kyora — nilai persis `ui/theme/Color.kt` + `StyleStore.kt` Kotlin
+/// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
+/// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Latar & permukaan
+  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog)
   static const Color latarAtas = Color(0xFF1C1A24);
   static const Color latarAtasTengah = Color(0xFF1A1822);
   static const Color latarTengah = Color(0xFF16151D);
   static const Color latarBawah = Color(0xFF111017);
   static const Color sheetSurface = Color(0xFF141319);
+  static const Color kacaDialog = sheetSurface;
+  static const Color glassSurface = latarAtas;
+  static const Color glassNavSurface = latarAtas;
+
+  /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
+  static const Color kartuTipis = Color(0x0DFFFFFF);
+  static const Color card = kartuTipis;
+
+  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
+  static const Color secondary = Color(0x1FFFFFFF);
+  static const Color mutedSurface = secondary;
+
+  /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
+  static const Color borderFill = Color(0x24FFFFFF);
+  static const Color glassSurfaceSoft = borderFill;
+  static const Color surfaceTint = Color(0x14FFFFFF);
   static const Color input = Color(0x1AFFFFFF);
+  static const Color kacaIsi = Color(0x1AFFFFFF);
   static const Color kolomPopup = Color(0x17FFFFFF);
   static const Color panelGelap = Color(0x1AFFFFFF);
   static const Color panelIsi = Color(0x14FFFFFF);
+  static const Color panelGaris = Color(0x1FFFFFFF);
   static const Color hairline = Color(0x1FFFFFFF);
   static const Color hairlineSoft = Color(0x0FFFFFFF);
+  static const Color sheetBorder = hairline;
+  static const Color glassBorder = hairline;
+  static const Color kacaGaris = hairline;
 
-  // Teks
+  /// KyoraGarisForm: garis lembut khusus kontrol form (checkbox/kolom).
+  static const Color garisForm = Color(0x40FFFFFF);
+
+  // Teks. `muted` = KyoraMutedForeground setelah turunkanWarnaPermukaan()
+  // (nilai awal 0xFFA1ADC4 selalu ditimpa 0xFFAAB4C8 saat tema dimuat).
   static const Color text = Color(0xFFF5F4F8);
+  static const Color cardForeground = text;
   static const Color secondaryText = Color(0xFFD8D4E4);
   static const Color muted = Color(0xFFAAB4C8);
   static const Color primaryForeground = Color(0xFFFFFFFF);
+  static const Color accentForeground = Color(0xFF1A1030);
 
   // Semantik (tetap, tidak ikut tema)
   static const Color success = Color(0xFF22C55E);
   static const Color gold = Color(0xFFF5B301);
   static const Color rose = Color(0xFFF43F5E);
   static const Color destructive = Color(0xFFEF4444);
+
+  /// Merah tombol popup bahaya (`KyoraAlertDialog(bahaya = true)`).
   static const Color destructiveDeep = Color(0xFFDC2626);
   static const Color admin = Color(0xFF1D9BF0);
   static const Color member = Color(0xFF9C97AC);
 
-  // Token struktural (dibaca dari aksen aktif)
+  // Alias lama yang dipakai luas di layar.
   static Color get background => latarTengah;
-  static Color get surface => const Color(0x0DFFFFFF);
-  static Color get elevated => const Color(0x1FFFFFFF);
+  static Color get surface => kartuTipis;
+  static Color get elevated => secondary;
   static Color get border => hairline;
 
   static Aksen get aksen => ThemeController.instance.value;
+
+  /// KyoraPrimary/KyoraAccent/KyoraRing/KyoraViolet: aksen terang teks/ikon.
   static Color get accent => aksen.primaryColor;
+  static Color get primary => accent;
+  static Color get ring => accent;
+  static Color get violet => accent;
+
+  /// KyoraAksiIsi/KyoraBiruPopup: isian solid tombol/chip aktif.
   static Color get action => aksen.actionFromColor;
+  static Color get aksiIsi => action;
+  static Color get biruPopup => action;
   static Color get actionTo => aksen.actionToColor;
+
+  /// Nama lama Kotlin: violetDeep = glowTop, violetSoft = actionTo.
+  static Color get violetDeep => aksen.glowTopColor;
+  static Color get violetSoft => aksen.actionToColor;
   static Color get glowTop => aksen.glowTopColor;
   static Color get glowBottom => aksen.glowBottomColor;
   static Color get bannerFrom => aksen.bannerFromColor;
   static Color get bannerTo => aksen.bannerToColor;
+  static Color get bannerMid => Color.lerp(bannerFrom, bannerTo, 0.5)!;
+  static Color get chatFrom => aksen.chatFromColor;
+  static Color get chatTo => aksen.chatToColor;
+  static Color get chatAccent => accent;
 
+  /// KyoraPrimaryBrush: actionFrom dicampur putih 6% di ujung atas.
+  // Brush.linearGradient Kotlin: diagonal kiri-atas → kanan-bawah.
   static LinearGradient get primaryBrush => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
     colors: [Color.lerp(action, Colors.white, 0.06)!, action],
   );
+
+  /// KyoraIkonBrush: gradien ikon aksen terang → aksen pekat.
+  static LinearGradient get ikonBrush => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [accent, action],
+  );
+
+  /// kilapBrush: gradien ikon diagonal dua warna.
+  static LinearGradient kilapBrush(List<Color> c) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: c,
+  );
+
+  /// PaletGradien Kotlin: tiga variasi aksen aktif untuk ikon.
+  static List<List<Color>> get paletGradien {
+    final p = accent;
+    final f = action;
+    return [
+      [Color.lerp(p, Colors.white, 0.10)!, f],
+      [p, Color.lerp(f, Colors.black, 0.18)!],
+      [Color.lerp(p, Colors.white, 0.24)!, Color.lerp(f, Colors.white, 0.12)!],
+    ];
+  }
+
+  /// gradienDari: pilihan stabil dari teks, hashCode String Java/Kotlin.
+  static List<Color> gradienDari(String seed) {
+    var h = 0;
+    for (final unit in seed.codeUnits) {
+      h = (31 * h + unit) & 0xFFFFFFFF;
+    }
+    if (h >= 0x80000000) h -= 0x100000000;
+    final palet = paletGradien;
+    return palet[(h & 0x7fffffff) % palet.length];
+  }
 
   static Color get pilihanBrush => action.withValues(alpha: 0.28);
   static Color get tagIsi => action.withValues(alpha: 0.30);
@@ -238,8 +324,26 @@ abstract final class K {
     colors: [latarAtas, latarAtasTengah, latarTengah, latarBawah],
   );
 
-  static const double space = 24.0;
+  // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
+  static const double space4 = 4;
+  static const double space8 = 8;
+  static const double space12 = 12;
+  static const double space16 = 16;
+  static const double space24 = 24;
+
+  // Radius DESIGN.md §3 + token komponen Kotlin.
+  static const double radiusInput = 14;
+  static const double radiusBaris = 16;
+  static const double radiusKartu = 20;
+  static const double radiusListCard = 22;
+  static const double radiusPopup = 28;
+  static const double radiusSheet = 30;
+
+  /// Alias lama; pakai token radius bernama di kode baru.
+  static const double space = space24;
   static const double radius = 18.0;
+
+  /// Transisi DESIGN.md §11: 140–260 ms.
   static const Duration motion = Duration(milliseconds: 240);
 
   static ThemeData get theme {
@@ -251,71 +355,104 @@ abstract final class K {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: Colors.transparent,
       fontFamily: 'PlusJakartaSans',
+      // Persis darkColorScheme di Theme.kt.
       colorScheme: ColorScheme.dark(
         primary: primary,
-        onPrimary: Colors.white,
-        secondary: const Color(0x1FFFFFFF),
+        onPrimary: primaryForeground,
+        primaryContainer: primary,
+        onPrimaryContainer: primaryForeground,
+        secondary: secondary,
         onSecondary: secondaryText,
-        surface: sheetSurface,
+        tertiary: primary,
+        onTertiary: accentForeground,
+        surface: kacaDialog,
         onSurface: text,
-        error: rose,
-        onError: Colors.white,
+        surfaceContainerLowest: kacaDialog,
+        surfaceContainerLow: kacaDialog,
+        surfaceContainer: kacaDialog,
+        surfaceContainerHigh: kacaDialog,
+        surfaceContainerHighest: latarAtas,
+        // surfaceVariant Kotlin (KyoraMuted) deprecated di Flutter;
+        // onSurfaceVariant tetap muted persis Theme.kt.
+        onSurfaceVariant: muted,
+        error: destructive,
+        onError: primaryForeground,
+        outline: hairline,
+        outlineVariant: hairlineSoft,
+        scrim: background,
       ),
+      // Persis KyoraTypography Theme.kt (display/headlineLarge = bawaan
+      // Material3 yang hanya diganti fontFamily-nya di Kotlin).
       textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          fontSize: 27,
-          fontWeight: FontWeight.w800,
-          height: 1.18,
-          letterSpacing: -.5,
+        displayLarge: TextStyle(
+          fontSize: 57,
+          height: 64 / 57,
+          letterSpacing: -0.25,
           color: text,
         ),
+        displayMedium: TextStyle(fontSize: 45, height: 52 / 45, color: text),
+        displaySmall: TextStyle(
+          fontSize: 27,
+          fontWeight: FontWeight.w800,
+          height: 33 / 27,
+          letterSpacing: -0.5,
+          color: text,
+        ),
+        headlineLarge: TextStyle(fontSize: 32, height: 40 / 32, color: text),
         headlineMedium: TextStyle(
           fontSize: 23,
           fontWeight: FontWeight.w800,
-          height: 1.26,
-          letterSpacing: -.4,
+          height: 29 / 23,
+          letterSpacing: -0.4,
           color: text,
         ),
         headlineSmall: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          height: 1.3,
-          letterSpacing: -.3,
+          height: 26 / 20,
+          letterSpacing: -0.3,
           color: text,
         ),
         titleLarge: TextStyle(
           fontSize: 18.5,
           fontWeight: FontWeight.w700,
-          letterSpacing: -.2,
+          height: 25 / 18.5,
+          letterSpacing: -0.2,
           color: text,
         ),
         titleMedium: TextStyle(
           fontSize: 15.5,
           fontWeight: FontWeight.w700,
+          height: 21 / 15.5,
+          letterSpacing: -0.1,
           color: text,
         ),
         titleSmall: TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
+          height: 19 / 13.5,
           color: text,
         ),
-        bodyLarge: TextStyle(fontSize: 15, height: 1.47, color: text),
-        bodyMedium: TextStyle(fontSize: 14, height: 1.43, color: secondaryText),
-        bodySmall: TextStyle(fontSize: 12.5, height: 1.44, color: muted),
+        bodyLarge: TextStyle(fontSize: 15, height: 22 / 15, color: text),
+        bodyMedium: TextStyle(fontSize: 14, height: 20 / 14, color: text),
+        bodySmall: TextStyle(fontSize: 12.5, height: 18 / 12.5, color: text),
         labelLarge: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
+          height: 18 / 13,
           color: text,
         ),
         labelMedium: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: secondaryText,
+          height: 16 / 11.5,
+          color: text,
         ),
         labelSmall: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w600,
-          color: muted,
+          height: 14 / 10.5,
+          color: text,
         ),
       ),
       appBarTheme: const AppBarTheme(
@@ -330,16 +467,17 @@ abstract final class K {
         style: FilledButton.styleFrom(
           backgroundColor: actionColor,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: const Color(0x1FFFFFFF),
+          disabledBackgroundColor: secondary,
           disabledForegroundColor: muted,
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(50),
           ),
           textStyle: const TextStyle(
             fontFamily: 'PlusJakartaSans',
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
+            height: 18 / 13,
           ),
         ),
       ),
@@ -347,7 +485,7 @@ abstract final class K {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
           foregroundColor: text,
-          backgroundColor: const Color(0x1FFFFFFF),
+          backgroundColor: secondary,
           side: BorderSide.none,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(50),
@@ -385,32 +523,41 @@ abstract final class K {
           vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radiusInput),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radiusInput),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: primary, width: 1.4),
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide.none,
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radiusInput),
           borderSide: BorderSide.none,
         ),
       ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: primary,
+        selectionColor: actionColor.withValues(alpha: 0.28),
+        selectionHandleColor: primary,
+      ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0x1FFFFFFF),
+        backgroundColor: secondary,
         selectedColor: actionColor.withValues(alpha: 0.28),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
-        labelStyle: const TextStyle(fontSize: 12, color: secondaryText),
+        labelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: secondaryText,
+        ),
         padding: const EdgeInsets.all(8),
       ),
       checkboxTheme: CheckboxThemeData(
-        side: const BorderSide(color: Color(0x66FFFFFF), width: 1.5),
+        side: const BorderSide(color: garisForm, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       switchTheme: SwitchThemeData(
@@ -418,10 +565,9 @@ abstract final class K {
           (s) => s.contains(WidgetState.selected) ? Colors.white : muted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected)
-              ? actionColor
-              : const Color(0x1FFFFFFF),
+          (s) => s.contains(WidgetState.selected) ? actionColor : secondary,
         ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -430,20 +576,39 @@ abstract final class K {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: sheetSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusPopup),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: text,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 12,
+          height: 18 / 12,
+          color: muted,
+        ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: sheetSurface,
         modalBackgroundColor: sheetSurface,
         showDragHandle: true,
+        // KyoraDragHandle: 44x4, putih 22%.
         dragHandleColor: Color(0x38FFFFFF),
+        dragHandleSize: Size(44, 4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(radiusSheet),
+          ),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: primary,
-        linearTrackColor: const Color(0x1FFFFFFF),
+        linearTrackColor: secondary,
       ),
     );
   }
@@ -591,45 +756,140 @@ class _PelukisDebu extends CustomPainter {
 /// Kelas lebar layar Kyora — port `UkuranUi.kt` (KOMPAK/STANDAR/LEBAR/TABLET).
 enum KelasLayar { kompak, standar, lebar, tablet }
 
+/// Token ukuran adaptif — port penuh `UkuranUi.kt` (nilai per kelas persis).
 class KyoraDimens {
   const KyoraDimens({
     required this.kelas,
     required this.lebarLayar,
     required this.paddingLayar,
     required this.lebarMaksKonten,
+    this.lebarMaksChat = double.infinity,
+    this.kolomGridAnime = 3,
     required this.navBarTinggi,
     required this.navBarPaddingH,
     required this.navBarPaddingV,
     required this.navBarMaksLebar,
     required this.navBarIkon,
     required this.navBarLabelSp,
+    this.navBarBobotAktif = 2.3,
+    this.tabTinggiMin = 40,
+    this.tabFontSp = 12,
+    this.chatPaddingH = 16,
+    this.chatAvatar = 44,
+    this.chatAvatarSlot = 64,
+    this.chatMarginLawan = 24,
+    this.chatGelembungMaks = double.infinity,
+    this.chatGelembungPadH = 12,
+    this.chatGelembungPadV = 9,
+    this.chatUsernameSp = 15.5,
+    this.chatBodySp = 14.5,
+    this.chatBodyLineHeight = 21,
+    this.chatBadgeSp = 11.5,
+    this.chatIdSp = 11,
+    this.chatWaktuSp = 11,
+    this.chatFotoMaks = 192,
+    this.chatKutipanMaks = 216,
+    this.chatStiker = 104,
+    this.chatStikerVideo = 140,
+    this.chatGiftMaks = 264,
+    this.chatTombolIkon = 40,
+    this.chatInputSp = 14,
+    this.chatInputLineHeight = 20,
+    this.chatDokPaddingH = 16,
+    this.chatDokPaddingV = 10,
+    this.giftIkonBanner = 32,
+    this.giftIkonKartu = 42,
+    this.giftPadKartu = 14,
   });
   final KelasLayar kelas;
   final double lebarLayar;
   final double paddingLayar;
   final double lebarMaksKonten;
+  final double lebarMaksChat;
+  final int kolomGridAnime;
   final double navBarTinggi;
   final double navBarPaddingH;
   final double navBarPaddingV;
   final double navBarMaksLebar;
   final double navBarIkon;
   final double navBarLabelSp;
+  final double navBarBobotAktif;
+  final double tabTinggiMin;
+  final double tabFontSp;
+  final double chatPaddingH;
+  final double chatAvatar;
+  final double chatAvatarSlot;
+  final double chatMarginLawan;
+  final double chatGelembungMaks;
+  final double chatGelembungPadH;
+  final double chatGelembungPadV;
+  final double chatUsernameSp;
+  final double chatBodySp;
+  final double chatBodyLineHeight;
+  final double chatBadgeSp;
+  final double chatIdSp;
+  final double chatWaktuSp;
+  final double chatFotoMaks;
+  final double chatKutipanMaks;
+  final double chatStiker;
+  final double chatStikerVideo;
+  final double chatGiftMaks;
+  final double chatTombolIkon;
+  final double chatInputSp;
+  final double chatInputLineHeight;
+  final double chatDokPaddingH;
+  final double chatDokPaddingV;
+  final double giftIkonBanner;
+  final double giftIkonKartu;
+  final double giftPadKartu;
 
   bool get kompak => kelas == KelasLayar.kompak;
+  bool get tablet => kelas == KelasLayar.tablet;
 
   static KyoraDimens hitung(double lebarDp) {
     if (lebarDp < 360) {
-      return const KyoraDimens(
+      return KyoraDimens(
         kelas: KelasLayar.kompak,
-        lebarLayar: 0,
+        lebarLayar: lebarDp,
         paddingLayar: 12,
         lebarMaksKonten: double.infinity,
+        lebarMaksChat: double.infinity,
+        kolomGridAnime: 3,
         navBarTinggi: 60,
         navBarPaddingH: 10,
         navBarPaddingV: 8,
         navBarMaksLebar: double.infinity,
         navBarIkon: 20,
         navBarLabelSp: 11.5,
+        navBarBobotAktif: 2.15,
+        tabTinggiMin: 38,
+        tabFontSp: 11.5,
+        chatPaddingH: 12,
+        chatAvatar: 40,
+        chatAvatarSlot: 58,
+        chatMarginLawan: 14,
+        chatGelembungMaks: double.infinity,
+        chatGelembungPadH: 11,
+        chatGelembungPadV: 8,
+        chatUsernameSp: 14.5,
+        chatBodySp: 14,
+        chatBodyLineHeight: 20,
+        chatBadgeSp: 10.5,
+        chatIdSp: 10,
+        chatWaktuSp: 10.5,
+        chatFotoMaks: 168,
+        chatKutipanMaks: 176,
+        chatStiker: 96,
+        chatStikerVideo: 124,
+        chatGiftMaks: 236,
+        chatTombolIkon: 36,
+        chatInputSp: 13.5,
+        chatInputLineHeight: 19,
+        chatDokPaddingH: 12,
+        chatDokPaddingV: 8,
+        giftIkonBanner: 28,
+        giftIkonKartu: 38,
+        giftPadKartu: 12,
       );
     }
     if (lebarDp < 420) {
@@ -638,12 +898,43 @@ class KyoraDimens {
         lebarLayar: lebarDp,
         paddingLayar: 16,
         lebarMaksKonten: double.infinity,
+        lebarMaksChat: double.infinity,
+        kolomGridAnime: 3,
         navBarTinggi: 64,
         navBarPaddingH: 14,
         navBarPaddingV: 10,
         navBarMaksLebar: double.infinity,
         navBarIkon: 22,
         navBarLabelSp: 12,
+        navBarBobotAktif: 2.3,
+        tabTinggiMin: 40,
+        tabFontSp: 12,
+        chatPaddingH: 16,
+        chatAvatar: 44,
+        chatAvatarSlot: 64,
+        chatMarginLawan: 24,
+        chatGelembungMaks: double.infinity,
+        chatGelembungPadH: 12,
+        chatGelembungPadV: 9,
+        chatUsernameSp: 15.5,
+        chatBodySp: 14.5,
+        chatBodyLineHeight: 21,
+        chatBadgeSp: 11.5,
+        chatIdSp: 11,
+        chatWaktuSp: 11,
+        chatFotoMaks: 192,
+        chatKutipanMaks: 216,
+        chatStiker: 104,
+        chatStikerVideo: 140,
+        chatGiftMaks: 264,
+        chatTombolIkon: 40,
+        chatInputSp: 14,
+        chatInputLineHeight: 20,
+        chatDokPaddingH: 16,
+        chatDokPaddingV: 10,
+        giftIkonBanner: 32,
+        giftIkonKartu: 42,
+        giftPadKartu: 14,
       );
     }
     if (lebarDp < 600) {
@@ -652,26 +943,90 @@ class KyoraDimens {
         lebarLayar: lebarDp,
         paddingLayar: 18,
         lebarMaksKonten: double.infinity,
+        lebarMaksChat: 560,
+        kolomGridAnime: 3,
         navBarTinggi: 64,
         navBarPaddingH: 16,
         navBarPaddingV: 10,
         navBarMaksLebar: 480,
         navBarIkon: 22,
         navBarLabelSp: 12,
+        navBarBobotAktif: 2.3,
+        tabTinggiMin: 40,
+        tabFontSp: 12,
+        chatPaddingH: 18,
+        chatAvatar: 46,
+        chatAvatarSlot: 68,
+        chatMarginLawan: 32,
+        chatGelembungMaks: 340,
+        chatGelembungPadH: 12,
+        chatGelembungPadV: 9,
+        chatUsernameSp: 16,
+        chatBodySp: 15,
+        chatBodyLineHeight: 22,
+        chatBadgeSp: 12,
+        chatIdSp: 11,
+        chatWaktuSp: 11,
+        chatFotoMaks: 216,
+        chatKutipanMaks: 240,
+        chatStiker: 108,
+        chatStikerVideo: 144,
+        chatGiftMaks: 280,
+        chatTombolIkon: 40,
+        chatInputSp: 14,
+        chatInputLineHeight: 20,
+        chatDokPaddingH: 18,
+        chatDokPaddingV: 10,
+        giftIkonBanner: 32,
+        giftIkonKartu: 42,
+        giftPadKartu: 14,
       );
     }
-    return KyoraDimens(
-      kelas: KelasLayar.tablet,
-      lebarLayar: lebarDp,
-      paddingLayar: 24,
-      lebarMaksKonten: 760,
-      navBarTinggi: 64,
-      navBarPaddingH: 20,
-      navBarPaddingV: 10,
-      navBarMaksLebar: 520,
-      navBarIkon: 22,
-      navBarLabelSp: 12.5,
-    );
+    {
+      return KyoraDimens(
+        kelas: KelasLayar.tablet,
+        lebarLayar: lebarDp,
+        paddingLayar: 24,
+        lebarMaksKonten: 760,
+        lebarMaksChat: 640,
+        kolomGridAnime: lebarDp >= 840 ? 5 : 4,
+        navBarTinggi: 64,
+        navBarPaddingH: 20,
+        navBarPaddingV: 10,
+        navBarMaksLebar: 520,
+        navBarIkon: 22,
+        navBarLabelSp: 12.5,
+        navBarBobotAktif: 2.3,
+        tabTinggiMin: 42,
+        tabFontSp: 12.5,
+        chatPaddingH: 24,
+        chatAvatar: 46,
+        chatAvatarSlot: 68,
+        chatMarginLawan: 48,
+        chatGelembungMaks: 420,
+        chatGelembungPadH: 13,
+        chatGelembungPadV: 10,
+        chatUsernameSp: 16,
+        chatBodySp: 15,
+        chatBodyLineHeight: 22,
+        chatBadgeSp: 12,
+        chatIdSp: 11.5,
+        chatWaktuSp: 11,
+        chatFotoMaks: 240,
+        chatKutipanMaks: 280,
+        chatStiker: 112,
+        chatStikerVideo: 148,
+        chatGiftMaks: 296,
+        chatTombolIkon: 42,
+        chatInputSp: 14.5,
+        chatInputLineHeight: 21,
+        chatDokPaddingH: 24,
+        chatDokPaddingV: 10,
+        giftIkonBanner: 34,
+        giftIkonKartu: 44,
+        giftPadKartu: 16,
+      );
+    }
   }
 }
 
@@ -689,7 +1044,8 @@ class KyoraDimensScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(KyoraDimensScope oldWidget) =>
-      oldWidget.dimens.lebarLayar != dimens.lebarLayar;
+      oldWidget.dimens.lebarLayar != dimens.lebarLayar ||
+      oldWidget.dimens.kelas != dimens.kelas;
 }
 
 TextScaler skalaFontAman(TextScaler base) =>

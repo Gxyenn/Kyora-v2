@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Katalog Warna Nama gacha, disalin dari WarnaNama.kt Kyora Kotlin.
@@ -22,80 +24,344 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
   'vb018': ('Stroberi', [Color(0xFFFF5C8A)]),
   'vb019': ('Karamel', [Color(0xFFD9A066)]),
   'vb020': ('Mocha', [Color(0xFFC4A484)]),
-  've001': ('Senja Bali', [Color(0xFFFF7E5F), Color(0xFFFEB47B), Color(0xFFFF5F9E)]),
-  've002': ('Laut Banda', [Color(0xFF0093E9), Color(0xFF80D0C7), Color(0xFF4F7BFF)]),
-  've003': ('Kebun Teh', [Color(0xFF56AB2F), Color(0xFFA8E063), Color(0xFF3FD6A0)]),
-  've004': ('Gulali', [Color(0xFFFF9A9E), Color(0xFFFAD0C4), Color(0xFFA18CD1)]),
-  've005': ('Listrik Kota', [Color(0xFF00F2FE), Color(0xFF4FACFE), Color(0xFFB06BFF)]),
-  've006': ('Jeruk Nipis', [Color(0xFFF9F871), Color(0xFFA8FF78), Color(0xFF3FD6A0)]),
-  've007': ('Anggur Beku', [Color(0xFFC471F5), Color(0xFFA5E8FF), Color(0xFFFA71CD)]),
-  've008': ('Kopi Susu', [Color(0xFFC79A6B), Color(0xFFF5E0C3), Color(0xFFA9754F)]),
-  've009': ('Terumbu Karang', [Color(0xFFFF758C), Color(0xFFFFB199), Color(0xFF2DD4BF)]),
-  've010': ('Malam Jakarta', [Color(0xFF5B86E5), Color(0xFFB06BFF), Color(0xFFFF6FB1)]),
-  've011': ('Embun Pagi', [Color(0xFFD4FC79), Color(0xFF96E6A1), Color(0xFFA5E8FF)]),
-  've012': ('Sirup Merah', [Color(0xFFFF416C), Color(0xFFFF9068), Color(0xFFFFD1DC)]),
-  've013': ('Kristal Ungu', [Color(0xFF8E7CFF), Color(0xFFE0C3FC), Color(0xFF8EC5FC)]),
-  've014': ('Sunset Pantai', [Color(0xFFF7971E), Color(0xFFFFD200), Color(0xFFFF6A88)]),
-  've015': ('Daun Gugur', [Color(0xFFD1913C), Color(0xFFFFD194), Color(0xFFE5533D)]),
-  've016': ('Ombak Mint', [Color(0xFF43E97B), Color(0xFF38F9D7), Color(0xFF4FACFE)]),
-  've017': ('Kembang Api', [Color(0xFFFF0844), Color(0xFFFFB199), Color(0xFFFFE259)]),
-  've018': ('Salju Biru', [Color(0xFFE6F0FF), Color(0xFF9EC5FF), Color(0xFFC2E9FB)]),
-  've019': ('Neon Arcade', [Color(0xFFFF00CC), Color(0xFF00E5FF), Color(0xFFF9F871)]),
-  've020': ('Buah Naga', [Color(0xFFEC008C), Color(0xFFFC6767), Color(0xFFFF9EE5)]),
-  'vl001': ('Tahta Surya', [Color(0xFFFFF6B7), Color(0xFFFFC300), Color(0xFFFF7A00), Color(0xFFFFE259)]),
-  'vl002': ('Lautan Abadi', [Color(0xFF00C6FF), Color(0xFF0072FF), Color(0xFF7CF0FF), Color(0xFFFFFFFF)]),
-  'vl003': ('Api Leluhur', [Color(0xFFFF0000), Color(0xFFFF7300), Color(0xFFFFD500), Color(0xFFFF2E63)]),
-  'vl004': ('Rimba Keramat', [Color(0xFF00FFA3), Color(0xFF03E1FF), Color(0xFFDCFF5C), Color(0xFF00C853)]),
-  'vl005': ('Ratu Malam', [Color(0xFF8A2BE2), Color(0xFFFF00E5), Color(0xFF6A5BFF), Color(0xFFE9D5FF)]),
-  'vl006': ('Berlian', [Color(0xFFFFFFFF), Color(0xFFB9F2FF), Color(0xFFE0C3FC), Color(0xFFFFF1F9)]),
-  'vl007': ('Merah Kencana', [Color(0xFFFF1744), Color(0xFFFFD700), Color(0xFFFF6F61), Color(0xFFFFF3B0)]),
-  'vl008': ('Kosmos', [Color(0xFF12C2E9), Color(0xFFC471ED), Color(0xFFF64F59), Color(0xFFFFE259)]),
-  'vl009': ('Perak Rembulan', [Color(0xFFF5F7FA), Color(0xFFA8C0FF), Color(0xFFC3CFE2), Color(0xFFFFFFFF)]),
-  'vl010': ('Sakura Abadi', [Color(0xFFFF77A9), Color(0xFFFFE0EC), Color(0xFFFF4D8D), Color(0xFFD8B4FE)]),
+  've001': (
+    'Senja Bali',
+    [Color(0xFFFF7E5F), Color(0xFFFEB47B), Color(0xFFFF5F9E)],
+  ),
+  've002': (
+    'Laut Banda',
+    [Color(0xFF0093E9), Color(0xFF80D0C7), Color(0xFF4F7BFF)],
+  ),
+  've003': (
+    'Kebun Teh',
+    [Color(0xFF56AB2F), Color(0xFFA8E063), Color(0xFF3FD6A0)],
+  ),
+  've004': (
+    'Gulali',
+    [Color(0xFFFF9A9E), Color(0xFFFAD0C4), Color(0xFFA18CD1)],
+  ),
+  've005': (
+    'Listrik Kota',
+    [Color(0xFF00F2FE), Color(0xFF4FACFE), Color(0xFFB06BFF)],
+  ),
+  've006': (
+    'Jeruk Nipis',
+    [Color(0xFFF9F871), Color(0xFFA8FF78), Color(0xFF3FD6A0)],
+  ),
+  've007': (
+    'Anggur Beku',
+    [Color(0xFFC471F5), Color(0xFFA5E8FF), Color(0xFFFA71CD)],
+  ),
+  've008': (
+    'Kopi Susu',
+    [Color(0xFFC79A6B), Color(0xFFF5E0C3), Color(0xFFA9754F)],
+  ),
+  've009': (
+    'Terumbu Karang',
+    [Color(0xFFFF758C), Color(0xFFFFB199), Color(0xFF2DD4BF)],
+  ),
+  've010': (
+    'Malam Jakarta',
+    [Color(0xFF5B86E5), Color(0xFFB06BFF), Color(0xFFFF6FB1)],
+  ),
+  've011': (
+    'Embun Pagi',
+    [Color(0xFFD4FC79), Color(0xFF96E6A1), Color(0xFFA5E8FF)],
+  ),
+  've012': (
+    'Sirup Merah',
+    [Color(0xFFFF416C), Color(0xFFFF9068), Color(0xFFFFD1DC)],
+  ),
+  've013': (
+    'Kristal Ungu',
+    [Color(0xFF8E7CFF), Color(0xFFE0C3FC), Color(0xFF8EC5FC)],
+  ),
+  've014': (
+    'Sunset Pantai',
+    [Color(0xFFF7971E), Color(0xFFFFD200), Color(0xFFFF6A88)],
+  ),
+  've015': (
+    'Daun Gugur',
+    [Color(0xFFD1913C), Color(0xFFFFD194), Color(0xFFE5533D)],
+  ),
+  've016': (
+    'Ombak Mint',
+    [Color(0xFF43E97B), Color(0xFF38F9D7), Color(0xFF4FACFE)],
+  ),
+  've017': (
+    'Kembang Api',
+    [Color(0xFFFF0844), Color(0xFFFFB199), Color(0xFFFFE259)],
+  ),
+  've018': (
+    'Salju Biru',
+    [Color(0xFFE6F0FF), Color(0xFF9EC5FF), Color(0xFFC2E9FB)],
+  ),
+  've019': (
+    'Neon Arcade',
+    [Color(0xFFFF00CC), Color(0xFF00E5FF), Color(0xFFF9F871)],
+  ),
+  've020': (
+    'Buah Naga',
+    [Color(0xFFEC008C), Color(0xFFFC6767), Color(0xFFFF9EE5)],
+  ),
+  'vl001': (
+    'Tahta Surya',
+    [
+      Color(0xFFFFF6B7),
+      Color(0xFFFFC300),
+      Color(0xFFFF7A00),
+      Color(0xFFFFE259),
+    ],
+  ),
+  'vl002': (
+    'Lautan Abadi',
+    [
+      Color(0xFF00C6FF),
+      Color(0xFF0072FF),
+      Color(0xFF7CF0FF),
+      Color(0xFFFFFFFF),
+    ],
+  ),
+  'vl003': (
+    'Api Leluhur',
+    [
+      Color(0xFFFF0000),
+      Color(0xFFFF7300),
+      Color(0xFFFFD500),
+      Color(0xFFFF2E63),
+    ],
+  ),
+  'vl004': (
+    'Rimba Keramat',
+    [
+      Color(0xFF00FFA3),
+      Color(0xFF03E1FF),
+      Color(0xFFDCFF5C),
+      Color(0xFF00C853),
+    ],
+  ),
+  'vl005': (
+    'Ratu Malam',
+    [
+      Color(0xFF8A2BE2),
+      Color(0xFFFF00E5),
+      Color(0xFF6A5BFF),
+      Color(0xFFE9D5FF),
+    ],
+  ),
+  'vl006': (
+    'Berlian',
+    [
+      Color(0xFFFFFFFF),
+      Color(0xFFB9F2FF),
+      Color(0xFFE0C3FC),
+      Color(0xFFFFF1F9),
+    ],
+  ),
+  'vl007': (
+    'Merah Kencana',
+    [
+      Color(0xFFFF1744),
+      Color(0xFFFFD700),
+      Color(0xFFFF6F61),
+      Color(0xFFFFF3B0),
+    ],
+  ),
+  'vl008': (
+    'Kosmos',
+    [
+      Color(0xFF12C2E9),
+      Color(0xFFC471ED),
+      Color(0xFFF64F59),
+      Color(0xFFFFE259),
+    ],
+  ),
+  'vl009': (
+    'Perak Rembulan',
+    [
+      Color(0xFFF5F7FA),
+      Color(0xFFA8C0FF),
+      Color(0xFFC3CFE2),
+      Color(0xFFFFFFFF),
+    ],
+  ),
+  'vl010': (
+    'Sakura Abadi',
+    [
+      Color(0xFFFF77A9),
+      Color(0xFFFFE0EC),
+      Color(0xFFFF4D8D),
+      Color(0xFFD8B4FE),
+    ],
+  ),
 };
 
 /// Id warna dari kode bingkai: `kb001,nc=vb001` atau `nc=vb001`.
+/// `null` bila tidak ada atau tidak dikenal (`idWarnaNamaDari` Kotlin).
 String? idWarnaNama(String kode) {
   for (final token in kode.toLowerCase().split(',')) {
     final t = token.trim();
-    if (t.startsWith('nc=')) return t.substring(3);
+    if (t.startsWith('nc=')) {
+      final id = t.substring(3);
+      return katalogWarnaNama.containsKey(id) ? id : null;
+    }
   }
   return null;
 }
 
-/// Nama pengguna dengan warna/gradasi hasil gacha.
-class NamaWarna extends StatelessWidget {
+/// Timing animasi per raritas (`GayaWarnaNama` Kotlin): awalan id menentukan
+/// raritas — vb=Basic, ve=Epik, vl=Legendaris.
+({int alirMs, int kilapMs, double kilapAlpha}) timingWarnaNama(String? id) =>
+    switch ((id ?? '').substring(0, math.min(2, (id ?? '').length))) {
+      've' => (alirMs: 4000, kilapMs: 2100, kilapAlpha: .68),
+      'vl' => (alirMs: 3200, kilapMs: 1700, kilapAlpha: .80),
+      _ => (alirMs: 6000, kilapMs: 3400, kilapAlpha: .40),
+    };
+
+/// Nama pengguna dengan warna/gradasi hasil gacha (`NamaBerwarna` +
+/// `Modifier.warnaNama` Kotlin): palet mengalir kiri→kanan (panjang 1.3×
+/// lebar, tile ulang) ditambah sapuan kilau di atas huruf. Warna polos
+/// (Basic) tetap dapat sapuan kilau. Tanpa warna gacha: [cadangan].
+class NamaWarna extends StatefulWidget {
   const NamaWarna(
     this.teks, {
     super.key,
     this.id,
     this.cadangan = Colors.white,
     this.ukuran = 14,
+    this.fontWeight = FontWeight.w800,
+    this.berat,
+    this.textAlign,
+    this.animasi = true,
   });
   final String teks;
   final String? id;
   final Color cadangan;
   final double ukuran;
+  final FontWeight fontWeight;
+  final FontWeight? berat;
+  final TextAlign? textAlign;
+  final bool animasi;
+
+  @override
+  State<NamaWarna> createState() => _NamaWarnaState();
+}
+
+class _NamaWarnaState extends State<NamaWarna>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 100),
+  );
+  double _lebar = 48;
+
+  bool get _bergerak =>
+      widget.animasi &&
+      katalogWarnaNama.containsKey(widget.id) &&
+      !MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_bergerak && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!_bergerak && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void didUpdateWidget(NamaWarna old) {
+    super.didUpdateWidget(old);
+    if (_bergerak && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!_bergerak && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Text _teks(Color warna) => Text(
+    widget.teks,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    textAlign: widget.textAlign,
+    style: TextStyle(
+      fontSize: widget.ukuran,
+      fontWeight: widget.berat ?? widget.fontWeight,
+      color: warna,
+      height: 1.15,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final warna = katalogWarnaNama[id]?.$2;
-    final polos = warna == null || warna.length < 2;
-    final isi = Text(
-      teks,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: ukuran,
-        fontWeight: FontWeight.w800,
-        color: polos ? (warna?.first ?? cadangan) : Colors.white,
+    final warna = katalogWarnaNama[widget.id]?.$2;
+    if (warna == null) return _teks(widget.cadangan);
+    final polos = warna.length < 2;
+    final timing = timingWarnaNama(widget.id);
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    Widget lapis(double faseAlir, double faseKilap) {
+      final dasar = ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) {
+          _lebar = math.max(r.width, 48);
+          final panjang = _lebar * 1.3;
+          final palet = polos
+              ? [warna.first, warna.first]
+              : [...warna, warna.first];
+          return LinearGradient(
+            colors: palet,
+            tileMode: TileMode.repeated,
+            transform: _GeserNama(polos ? 0 : faseAlir * panjang, panjang),
+          ).createShader(Rect.fromLTWH(0, 0, panjang, r.height));
+        },
+        child: _teks(Colors.white),
+      );
+      final x = (faseKilap * 2.2 - .6) * _lebar;
+      return Stack(
+        children: [
+          dasar,
+          Positioned.fill(
+            child: ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) => LinearGradient(
+                colors: [
+                  Colors.transparent,
+                  Colors.white.withValues(alpha: timing.kilapAlpha),
+                  Colors.transparent,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                transform: _GeserNama(x, _lebar * .45),
+              ).createShader(Rect.fromLTWH(0, 0, _lebar * .45, r.height * .5)),
+              child: _teks(Colors.white),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (!_bergerak) return lapis(.08, .08);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => lapis(
+        (sekarang % timing.alirMs) / timing.alirMs,
+        (sekarang % timing.kilapMs) / timing.kilapMs,
       ),
     );
-    if (polos) return isi;
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: (r) => LinearGradient(colors: warna).createShader(r),
-      child: isi,
-    );
   }
+}
+
+class _GeserNama extends GradientTransform {
+  const _GeserNama(this.dx, this.periode);
+  final double dx, periode;
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(dx, 0, 0);
 }

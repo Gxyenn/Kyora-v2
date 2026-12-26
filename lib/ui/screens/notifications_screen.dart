@@ -12,6 +12,8 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/tag_user.dart';
+import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
 import 'clan_screen.dart';
@@ -664,6 +666,50 @@ class _NotifTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (item.fromId.isNotEmpty &&
+                      (item.fromDeveloper ||
+                          item.fromRole == 'admin' ||
+                          item.fromTag.isNotEmpty ||
+                          item.fromPremium)) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: NamaBercentangUser(
+                            nama: item.fromName,
+                            centang: warnaCentang(
+                              developer: item.fromDeveloper,
+                              admin: item.fromRole == 'admin',
+                              premium: item.fromPremium,
+                              tag: item.fromTag,
+                              devTagStyle: item.fromDevTagStyle,
+                              adminTagStyle: item.fromAdminTagStyle,
+                            ),
+                            bingkai: bingkaiCentangUntuk(
+                              developer: item.fromDeveloper,
+                              admin: item.fromRole == 'admin',
+                              tag: item.fromTag,
+                              devTagStyle: item.fromDevTagStyle,
+                              adminTagStyle: item.fromAdminTagStyle,
+                            ),
+                            avatarFrame: item.fromAvatarFrame,
+                            warna: K.text,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        LencanaPeranUser(
+                          developer: item.fromDeveloper,
+                          admin: item.fromRole == 'admin',
+                          tag: item.fromTag,
+                          devTagStyle: item.fromDevTagStyle,
+                          adminTagStyle: item.fromAdminTagStyle,
+                          fontSize: 8.5,
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     item.body,

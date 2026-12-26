@@ -32,6 +32,8 @@ class Anime {
     this.synopsis = '',
     this.studio = '',
     this.genres = const [],
+    this.tanggal = '',
+    this.totalEpisodes = '',
   });
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
@@ -53,7 +55,26 @@ class Anime {
     synopsis: textOf(json['synopsis']),
     studio: textOf(json['studio']),
     genres: _namaGenre(json['genres']),
+    // Kotlin `tanggal`: aired/released/.../updated, hanya tanggal mulai.
+    // Untuk komik ini teks relatif ("3 jam lalu") sumber jadwal rilis.
+    tanggal: _tanggal(json),
+    totalEpisodes: textOf(json['total_episodes']),
   );
+  static String _tanggal(Json json) {
+    for (final k in const [
+      'aired',
+      'released',
+      'release_date',
+      'start_date',
+      'updated',
+      'updated_at',
+    ]) {
+      final v = textOf(json[k]);
+      if (v.isNotEmpty) return v.split(' s/d').first.trim();
+    }
+    return '';
+  }
+
   static List<String> _namaGenre(dynamic value) => value is List
       ? value
             .map((g) => textOf(g is Map ? g['name'] : g))
@@ -70,6 +91,10 @@ class Anime {
   /// Hanya untuk tampilan kartu daftar, tidak ikut disimpan di [toJson].
   final String synopsis, studio;
   final List<String> genres;
+
+  /// Tanggal tayang / teks update relatif; hanya tampilan + jadwal komik.
+  final String tanggal;
+  final String totalEpisodes;
   Json toJson() => {
     'slug': slug,
     'title': title,
@@ -450,6 +475,12 @@ class FriendState {
 }
 
 class ScheduleDay {
+  const ScheduleDay({
+    required this.day,
+    required this.slug,
+    required this.count,
+    required this.items,
+  });
   ScheduleDay.fromJson(Json j)
     : day = textOf(j['day']),
       slug = textOf(j['day_slug']),
@@ -1200,6 +1231,10 @@ class InboxItem {
     this.fromRole = '',
     this.fromTag = '',
     this.fromAvatarFrame = '',
+    this.fromDeveloper = false,
+    this.fromDevTagStyle = '',
+    this.fromAdminTagStyle = '',
+    this.fromPremium = false,
   });
 
   InboxItem.fromJson(Json j)
@@ -1218,11 +1253,23 @@ class InboxItem {
       replyPreview = textOf(j['reply_preview']),
       fromRole = textOf(j['from_role']),
       fromTag = textOf(j['from_tag']),
-      fromAvatarFrame = textOf(j['from_avatar_frame'], textOf(j['from_frame']));
+      fromAvatarFrame = textOf(j['from_avatar_frame'], textOf(j['from_frame'])),
+      fromDeveloper =
+          j['from_is_developer'] == true || j['is_developer'] == true,
+      fromDevTagStyle = textOf(
+        j['from_dev_tag_style'],
+        textOf(j['dev_tag_style']),
+      ),
+      fromAdminTagStyle = textOf(
+        j['from_admin_tag_style'],
+        textOf(j['admin_tag_style']),
+      ),
+      fromPremium =
+          j['from_premium_aktif'] == true || j['premium_aktif'] == true;
   final String id, kind, title, body, refId, refSlug, fromId, fromName;
   final String fromAvatar, replyId, replyPreview, fromRole, fromTag;
-  final String fromAvatarFrame;
-  final bool isRead;
+  final String fromAvatarFrame, fromDevTagStyle, fromAdminTagStyle;
+  final bool isRead, fromDeveloper, fromPremium;
   final int createdAt;
   bool get isReply => kind == 'reply';
   bool get isChat => kind == 'chat';
@@ -1246,6 +1293,10 @@ class InboxItem {
     fromRole: fromRole,
     fromTag: fromTag,
     fromAvatarFrame: fromAvatarFrame,
+    fromDeveloper: fromDeveloper,
+    fromDevTagStyle: fromDevTagStyle,
+    fromAdminTagStyle: fromAdminTagStyle,
+    fromPremium: fromPremium,
   );
 
   /// Bentuk JSON yang sama dengan `NotifikasiLokal.keJson` Kotlin.
@@ -1262,6 +1313,10 @@ class InboxItem {
     'from_role': fromRole,
     'from_tag': fromTag,
     'from_frame': fromAvatarFrame,
+    'from_is_developer': fromDeveloper,
+    'from_dev_tag_style': fromDevTagStyle,
+    'from_admin_tag_style': fromAdminTagStyle,
+    'from_premium_aktif': fromPremium,
     'reply_id': replyId,
     'reply_preview': replyPreview,
     'is_read': isRead,

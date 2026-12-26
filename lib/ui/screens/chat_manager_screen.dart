@@ -11,6 +11,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'global_chat_screen.dart';
 import 'premium_screen.dart';
@@ -449,6 +450,21 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     avatar: p.avatar,
     frame: p.avatarFrame,
     verified: _centang(p),
+    bingkai: bingkaiCentangUntuk(
+      developer: p.isDeveloper || p.isOwner,
+      admin: p.role == 'admin',
+      tag: p.tag,
+      devTagStyle: p.devTagStyle,
+      adminTagStyle: p.adminTagStyle,
+    ),
+    lencana: LencanaPeranUser(
+      developer: p.isDeveloper || p.isOwner,
+      admin: p.role == 'admin',
+      tag: p.tag,
+      devTagStyle: p.devTagStyle,
+      adminTagStyle: p.adminTagStyle,
+      fontSize: 9.5,
+    ),
     title: p.name,
     subtitle: subtitle,
     unread: unread,
@@ -576,6 +592,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     String? avatar,
     String? frame,
     Color? verified,
+    BingkaiTagUser? bingkai,
+    Widget? lencana,
     IconData? icon,
     int unread = 0,
     VoidCallback? onTap,
@@ -600,20 +618,17 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         title: Row(
           children: [
             Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
+              child: NamaBercentangUser(
+                nama: title,
+                centang: verified,
+                bingkai: bingkai,
+                avatarFrame: frame ?? '',
+                warna: K.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            if (verified != null) ...[
-              const SizedBox(width: 4),
-              Icon(KyoraIcons.verified, color: verified, size: 15),
-            ],
+            if (lencana != null) ...[const SizedBox(width: 6), lencana],
           ],
         ),
         subtitle: subtitle == null

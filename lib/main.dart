@@ -358,7 +358,13 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
     if (bersihkanTema) {
       unawaited(ThemeController.instance.load(app.preferences));
-      unawaited(ChatThemeStore.instance.load(app.preferences));
+      unawaited(
+        ChatThemeStore.instance.load(
+          prefs: app.preferences,
+          premiumAccess: app.premiumAccess,
+          akunDikenal: app.user != null,
+        ),
+      );
     }
     _timerBroadcast?.cancel();
     _broadcastTerjadwal = null;

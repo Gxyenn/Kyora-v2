@@ -27,14 +27,17 @@ class AffinityEntry {
       isDeveloper =
           j['is_developer'] == true || textOf(j['role']) == 'developer',
       avatarFrame = textOf(j['avatar_frame']),
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']),
+      premium = j['premium_aktif'] == true,
       kind = AffinityKind.fromWire(textOf(j['kind'], 'friend')),
       status = textOf(j['status'], 'pending'),
       fromMe = j['from_me'] == true || j['fromMe'] == true,
       createdAt = intOf(j['created_at'], intOf(j['createdAt'])),
       updatedAt = intOf(j['updated_at'], intOf(j['updatedAt']));
   final String id, userId, publicId, name, avatarUrl, role, tag;
-  final String avatarFrame;
-  final bool isDeveloper, fromMe;
+  final String avatarFrame, devTagStyle, adminTagStyle;
+  final bool isDeveloper, fromMe, premium;
   final AffinityKind kind;
   final String status;
   final int createdAt, updatedAt;

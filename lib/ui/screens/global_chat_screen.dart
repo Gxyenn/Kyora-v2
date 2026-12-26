@@ -23,6 +23,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/warna_nama.dart';
 import '../kyora_icons.dart';
 import 'public_profile_screen.dart';
+import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 
 /// Chat Global — port `GlobalChatScreen.kt`.
@@ -73,7 +74,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   @override
   void initState() {
     super.initState();
-    ChatThemeStore.instance.load();
+    final app = context.read<AppState>();
+    ChatThemeStore.instance.load(
+      prefs: app.preferences,
+      premiumAccess: app.premiumAccess,
+      akunDikenal: app.user != null,
+    );
     if (widget.peer != null) ChatAktif.peer = widget.peer!.id;
     ChatAktif.sinyal.addListener(_sinyalPush);
     _loadRooms();
@@ -430,22 +436,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<bool> _confirm(String title, String action) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          backgroundColor: K.sheetSurface,
-          title: Text(title),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: Text(action, style: const TextStyle(color: K.destructive)),
-            ),
-          ],
-        ),
+      await showKyoraDialog<bool>(
+        context,
+        judul: title,
+        labelKonfirmasi: action,
+        bahaya: true,
       ) ??
       false;
 
@@ -627,15 +622,42 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           ),
         if (widget.peer case final peer?)
           Expanded(
-            child: Text(
-              peer.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: NamaBercentangUser(
+                    nama: peer.name,
+                    centang: warnaCentang(
+                      developer: peer.isDeveloper || peer.isOwner,
+                      admin: peer.role == 'admin',
+                      premium: peer.premium,
+                      tag: peer.tag,
+                      devTagStyle: peer.devTagStyle,
+                      adminTagStyle: peer.adminTagStyle,
+                    ),
+                    bingkai: bingkaiCentangUntuk(
+                      developer: peer.isDeveloper || peer.isOwner,
+                      admin: peer.role == 'admin',
+                      tag: peer.tag,
+                      devTagStyle: peer.devTagStyle,
+                      adminTagStyle: peer.adminTagStyle,
+                    ),
+                    avatarFrame: peer.avatarFrame,
+                    warna: K.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                LencanaPeranUser(
+                  developer: peer.isDeveloper || peer.isOwner,
+                  admin: peer.role == 'admin',
+                  tag: peer.tag,
+                  devTagStyle: peer.devTagStyle,
+                  adminTagStyle: peer.adminTagStyle,
+                  fontSize: 10.5,
+                ),
+              ],
             ),
           )
         else
@@ -664,7 +686,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           ),
         IconButton(
           tooltip: 'Tema obrolan',
-          onPressed: () => showChatThemeSheet(context),
+          onPressed: () => showChatThemeSheet(
+            context,
+            premiumAccess: context.read<AppState>().premiumAccess,
+          ),
           icon: Icon(KyoraIcons.star, color: K.accent),
         ),
         if (owner)
@@ -889,8 +914,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     ),
                   ),
                   if (centang != null) ...[
-                    const SizedBox(width: 4),
-                    Icon(KyoraIcons.verified, size: 15, color: centang),
+                    const SizedBox(width: 3),
+                    CentangUser(
+                      warna: centang,
+                      ukuran: 16.5,
+                      bingkai: bingkaiCentangUntuk(
+                        developer: msg.authorDeveloper,
+                        admin: msg.authorAdmin,
+                        tag: msg.authorTag,
+                        devTagStyle: msg.authorDevTagStyle,
+                        adminTagStyle: msg.authorAdminTagStyle,
+                      ),
+                    ),
                   ],
                   if (msg.authorPublicId.isNotEmpty) ...[
                     const SizedBox(width: 6),
@@ -903,13 +938,28 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
             ),
             const SizedBox(height: 5),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: LencanaLevelUser(
-                cloud: context.read<AppState>().cloud,
-                userId: msg.userId,
-                developer: msg.authorDeveloper,
-              ),
+            Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                LencanaPeranUser(
+                  developer: msg.authorDeveloper,
+                  admin: msg.authorAdmin,
+                  tag: msg.authorTag,
+                  devTagStyle: msg.authorDevTagStyle,
+                  adminTagStyle: msg.authorAdminTagStyle,
+                  fontSize: 10.5,
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: LencanaLevelUser(
+                    cloud: context.read<AppState>().cloud,
+                    userId: msg.userId,
+                    developer: msg.authorDeveloper,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 7),
           ],
