@@ -131,16 +131,16 @@ void main() {
       expect(app.bookmarks.single.slug, 'real');
     },
   );
-  test('expired server session cannot leave a cached user signed in', () async {
+  test('boot 401 keeps cached user and session (no auto-logout)', () async {
     FlutterSecureStorage.setMockInitialValues({
       'kyora-session': 'expired',
       'kyora-profile': jsonEncode({'id': 'user-a'}),
     });
     cloud.failMe = true;
     await app.initialize();
-    expect(app.user, null);
-    expect(cloud.session, null);
-    expect(app.authError, isNotNull);
+    expect(app.user?.id, 'user-a');
+    expect(cloud.session, 'expired');
+    expect(app.perluMasukUlang, false);
   });
   test(
     'failed bookmark mutation is not shown as a successful bookmark',
@@ -191,20 +191,18 @@ void main() {
       expect(cloud.progressWrites, 2);
     },
   );
-  test(
-    'logout clears sensitive state without deleting another account preferences',
-    () async {
-      app.user = UserProfile.fromJson({'id': 'user-a'});
-      await prefs.setString('bookmarks:user-a', '[]');
-      await prefs.setString('bookmarks:user-b', '[{"slug":"other"}]');
-      await app.signOut();
-      expect(app.user, null);
-      expect(app.history, isEmpty);
-      expect(cloud.session, null);
-      expect(prefs.getString('bookmarks:user-a'), null);
-      expect(prefs.getString('bookmarks:user-b'), contains('other'));
-    },
-  );
+  test('logout wipes preferences like a fresh install', () async {
+    app.user = UserProfile.fromJson({'id': 'user-a'});
+    await prefs.setString('bookmarks:user-a', '[]');
+    await prefs.setString('bookmarks:user-b', '[{"slug":"other"}]');
+    await app.signOut();
+    expect(app.user, null);
+    expect(app.history, isEmpty);
+    expect(cloud.session, null);
+    expect(prefs.getString('bookmarks:user-a'), null);
+    expect(prefs.getString('bookmarks:user-b'), null);
+    expect(app.masukLagi, true);
+  });
 
   test(
     'deleting history hides the anime locally and retries cloud deletion on sync',

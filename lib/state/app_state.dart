@@ -88,11 +88,26 @@ class AppState extends ChangeNotifier {
   int notifUnread = 0;
   int clanNotifUnread = 0;
   bool appDiDepan = true;
+
+  /// Sesi ada tetapi profil tidak bisa dipulihkan sama sekali; layar
+  /// masuk-ulang tampil di gerbang (setelah ban). Tidak pernah diisi
+  /// hanya karena kegagalan jaringan sesaat.
+  bool perluMasukUlang = false;
+
+  /// Naik tiap ganti mode konten; gerbang menutup player + ulang splash.
+  int revisiMode = 0;
   Timer? _timerPresence;
+  Timer? _timerBerkala;
+  Timer? _timerRetrySesi;
+  int _sesiTerakhirDiperiksa = 0;
   int _generation = 0;
   Future<void>? _bootFuture;
 
-  bool get maintenance => remoteConfig?.maintenance.active ?? false;
+  /// Maintenance berlaku untuk semua kecuali owner (cermin Kotlin),
+  /// supaya owner selalu bisa masuk untuk mematikannya.
+  bool get maintenance =>
+      (remoteConfig?.maintenance.blocksNow() ?? false) &&
+      !AppConfig.isOwner(user?.email ?? '');
   String get contentMode => preferences.getString('content_mode') ?? 'anime';
   bool get premiumAccess {
     final u = user;
@@ -138,23 +153,26 @@ class AppState extends ChangeNotifier {
 
   BroadcastInfo? get broadcastToShow {
     final b = remoteConfig?.broadcast;
-    if (b == null || !b.active || b.message.isEmpty) return null;
+    if (b == null || !b.hasContent) return null;
+    if (!b.showOnce) return b;
     final seen = preferences.getString('broadcast_seen') ?? '';
-    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
-    return seen == key ? null : b;
+    return seen == b.fingerprint ? null : b;
   }
 
   Future<void> dismissBroadcast() async {
     final b = remoteConfig?.broadcast;
     if (b == null) return;
-    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
-    await preferences.setString('broadcast_seen', key);
+    await preferences.setString('broadcast_seen', b.fingerprint);
     notifyListeners();
   }
 
   Future<void> setContentMode(String mode) async {
+    if (mode == contentMode) return;
     await preferences.setString('content_mode', mode);
     catalog.mode = mode;
+    // Gerbang mendengarkan revisi ini: tutup player lalu ulang splash,
+    // sama seperti ganti mode di Kotlin.
+    revisiMode++;
     notifyListeners();
   }
 
@@ -177,12 +195,32 @@ class AppState extends ChangeNotifier {
       final config = await cloud.remoteConfig();
       remoteConfig = config;
       final update = config.update;
-      if (update.url.isNotEmpty && update.newerThan(AppConfig.appVersionCode)) {
-        availableUpdate = update;
-      }
+      availableUpdate = update.newerThan(AppConfig.appVersionCode)
+          ? update
+          : null;
       notifyListeners();
     } catch (_) {
       // Konfigurasi jauh opsional; kegagalan tidak menghentikan aplikasi.
+    }
+  }
+
+  /// Cek rilis terbaru di latar; hasil diingat 60 detik (cermin
+  /// `refreshUpdateInfoCepat` Kotlin) supaya buka-tutup app tidak
+  /// membanjiri server. Semua rilis lebih baru memblokir, bukan hanya
+  /// yang ditandai mandatory.
+  Future<void> refreshUpdateCepat({bool paksa = false}) async {
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final terakhir = preferences.getInt('update_checked_at') ?? 0;
+    if (!paksa && sekarang - terakhir < 60000) return;
+    await preferences.setInt('update_checked_at', sekarang);
+    try {
+      final update = await cloud.refreshUpdate();
+      availableUpdate = update.newerThan(AppConfig.appVersionCode)
+          ? update
+          : null;
+      notifyListeners();
+    } catch (_) {
+      // Gagal cek update tidak menghentikan aplikasi.
     }
   }
 
@@ -218,27 +256,75 @@ class AppState extends ChangeNotifier {
     try {
       cloud.session = await storage.read(key: 'kyora-session');
       final raw = await storage.read(key: 'kyora-profile');
-      if (raw != null && cloud.session != null) {
-        onStatus?.call('Memulihkan sesi');
-        user = UserProfile.fromJson(objectOf(jsonDecode(raw)));
+      UserProfile? tersimpan;
+      if (raw != null) {
+        try {
+          tersimpan = UserProfile.fromJson(objectOf(jsonDecode(raw)));
+          if (tersimpan.id.isEmpty) tersimpan = null;
+        } catch (_) {
+          tersimpan = null;
+        }
+      }
+      if (tersimpan != null) {
+        user = tersimpan;
         _readCollections();
+      }
+      if (cloud.session != null || tersimpan != null) {
+        onStatus?.call('Memulihkan sesi');
         try {
           user = await cloud.me();
+          perluMasukUlang = false;
+          _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
           await _storeProfile();
+          _readCollections();
           onStatus?.call('Menyelaraskan koleksi');
           await sync();
         } on AppFailure catch (e) {
           if (e.status == 401 || e.status == 403) {
-            await _clearSession();
+            // Refresh dulu, jangan clear sesi/auto-logout: sesi Kyora
+            // permanen dan penolakan sesaat tidak mengeluarkan pengguna.
+            final pulih = await _refreshSession();
+            var berhasil = false;
+            if (pulih) {
+              try {
+                user = await cloud.me();
+                berhasil = true;
+                await _storeProfile();
+                _readCollections();
+                await sync();
+              } catch (_) {}
+            }
+            if (berhasil) {
+              perluMasukUlang = false;
+              _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
+            } else if (tersimpan == null) {
+              // Token ada tapi profil hilang dan tidak bisa dipulihkan.
+              perluMasukUlang = cloud.session != null;
+              authError = e.message;
+            } else {
+              // Profil tersimpan tetap dipakai; dicoba lagi berkala.
+              syncError = e.message;
+            }
+          } else if (tersimpan == null && cloud.session != null) {
+            perluMasukUlang = true;
             authError = e.message;
           } else {
             syncError = e.message;
           }
+        } catch (e) {
+          if (user == null && cloud.session != null) {
+            perluMasukUlang = true;
+            authError = friendlyError(e);
+          } else {
+            syncError = friendlyError(e);
+          }
         }
       }
     } catch (_) {
-      await _clearSession();
-      authError = 'Sesi lokal belum bisa dipulihkan. Silakan masuk kembali.';
+      // Kegagalan baca lokal tidak menghapus sesi yang mungkin masih sah.
+      if (user == null) {
+        authError = 'Sesi lokal belum bisa dipulihkan. Silakan masuk kembali.';
+      }
     } finally {
       englishTitles.value = englishTitlesPref;
       await loadRemoteConfig();
@@ -249,6 +335,8 @@ class AppState extends ChangeNotifier {
       booting = false;
       ChatAktif.userIdSaya = user?.id;
       _aturPresence();
+      _aturBerkala();
+      unawaited(refreshUpdateCepat());
       unawaited(sinkronNotifikasi());
       unawaited(imporLegacySekali());
       await segarkanBadgeNotifikasi();
@@ -288,7 +376,13 @@ class AppState extends ChangeNotifier {
           'Google belum memberikan izin. Coba pilih akun kembali.',
         );
       }
-      await cloud.createSession(token);
+      // ID token disimpan lebih dulu supaya permintaan beridentitas tetap
+      // terbukti walau pembuatan sesi permanen gagal sementara.
+      cloud.idToken = token;
+      // Sesi akun sebelumnya tidak boleh ikut terpakai bila pembuatan
+      // sesi baru gagal; retry latar yang akan membentuk sesi baru.
+      cloud.session = null;
+      final sesi = await _buatSesiAwal(token);
       statusMuat = 'Memuat profil';
       notifyListeners();
       final payload = <String, dynamic>{
@@ -298,11 +392,25 @@ class AppState extends ChangeNotifier {
         'avatar_url': account.photoUrl ?? '',
       };
       // Match the source login sync: never overwrite background or server roles.
-      user = await cloud.saveProfile(payload);
-      if (user!.id.isEmpty) user = await cloud.me();
-      await storage.write(key: 'kyora-session', value: cloud.session);
+      // Profil server gagal diambil pun pengguna tetap masuk dengan profil
+      // Google (cermin Kotlin), diselaraskan lagi di latar.
+      try {
+        user = await cloud.saveProfile(payload);
+        if (user!.id.isEmpty) user = await cloud.me();
+      } catch (e) {
+        user = UserProfile.fromJson(payload);
+        syncError = friendlyError(e);
+      }
+      if (cloud.session != null) {
+        await storage.write(key: 'kyora-session', value: cloud.session);
+      } else {
+        await storage.delete(key: 'kyora-session');
+      }
       await _storeProfile();
       _generation++;
+      final generation = _generation;
+      perluMasukUlang = false;
+      if (sesi == null) _jadwalkanRetrySesi(token, generation);
       _readCollections();
       statusMuat = 'Menyelaraskan koleksi';
       notifyListeners();
@@ -313,16 +421,76 @@ class AppState extends ChangeNotifier {
       masukLagi = false;
       ChatAktif.userIdSaya = user?.id;
       _aturPresence();
+      _aturBerkala();
+      unawaited(refreshUpdateCepat());
       unawaited(sinkronNotifikasi());
       unawaited(imporLegacySekali());
     } catch (e) {
+      // Gagal memilih akun/token tidak menghapus sesi lama yang masih sah.
       authError = friendlyError(e);
-      await _clearSession();
     } finally {
       statusMuat = '';
       busy = false;
       notifyListeners();
     }
+  }
+
+  /// Tukar ID token jadi sesi permanen, coba ulang singkat (cermin
+  /// `buatSesiDenganPemulihan` Kotlin: 5x, jeda 700ms bertahap).
+  Future<String?> _buatSesiAwal(String token) async {
+    for (var percobaan = 0; percobaan < 5; percobaan++) {
+      try {
+        return await cloud.createSession(token);
+      } catch (_) {
+        if (percobaan < 4) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 700 * (percobaan + 1)),
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Pembuatan sesi gagal saat login: ulangi di latar 8 kali — langsung,
+  /// lalu jeda 3 detik berlipat maks 240 detik (cermin Kotlin). Pengguna
+  /// tetap masuk selama itu.
+  void _jadwalkanRetrySesi(String token, int generation) {
+    _timerRetrySesi?.cancel();
+    var jeda = Duration.zero;
+    var sisa = 8;
+    void jadwal() {
+      _timerRetrySesi = Timer(jeda, () async {
+        if (generation != _generation || user == null) return;
+        if (cloud.session != null) return;
+        try {
+          final sesi = await cloud.createSession(cloud.idToken ?? token);
+          if (generation != _generation) {
+            // Akun sudah berganti/keluar selama percobaan: jangan
+            // tinggalkan sesi akun lama di memori.
+            if (cloud.session == sesi) {
+              cloud.session = null;
+              cloud.idToken = null;
+            }
+            return;
+          }
+          await storage.write(key: 'kyora-session', value: sesi);
+          perluMasukUlang = false;
+          _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
+          notifyListeners();
+          return;
+        } catch (_) {}
+        if (--sisa <= 0) return;
+        jeda = jeda == Duration.zero
+            ? const Duration(seconds: 3)
+            : Duration(
+                milliseconds: (jeda.inMilliseconds * 2).clamp(0, 240000),
+              );
+        jadwal();
+      });
+    }
+
+    jadwal();
   }
 
   Future<bool> _refreshSession() async {
@@ -340,10 +508,97 @@ class AppState extends ChangeNotifier {
         return false;
       }
       await storage.write(key: 'kyora-session', value: refreshed);
+      perluMasukUlang = false;
       return generation == _generation;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Pulihkan profil dari token sesi yang masih tersimpan (token ada,
+  /// profil hilang). Berhasil: pengguna kembali masuk tanpa login ulang.
+  /// Gagal: tetap di layar masuk-ulang, sesi tidak dihapus.
+  Future<bool> cobaPulihkanSesi() async {
+    if (user != null) {
+      perluMasukUlang = false;
+      return true;
+    }
+    cloud.session ??= await storage.read(key: 'kyora-session');
+    if (cloud.session == null) return false;
+    UserProfile? pulih;
+    try {
+      pulih = await cloud.me();
+    } on AppFailure catch (e) {
+      if (e.status == 401 || e.status == 403) {
+        if (await _refreshSession()) {
+          try {
+            pulih = await cloud.me();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    if (pulih == null || pulih.id.isEmpty) return false;
+    user = pulih;
+    perluMasukUlang = false;
+    authError = null;
+    _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
+    await _storeProfile();
+    _readCollections();
+    await sync();
+    await refreshBanStatus();
+    await loadMuteStatus();
+    ChatAktif.userIdSaya = user?.id;
+    _aturPresence();
+    _aturBerkala();
+    unawaited(sinkronNotifikasi());
+    notifyListeners();
+    return true;
+  }
+
+  /// Pastikan sesi masih bisa dipakai; konservatif seperti Kotlin:
+  /// kegagalan jaringan/sementara tidak pernah mengeluarkan pengguna.
+  Future<bool> pastikanSesi({bool paksa = false}) async {
+    if (user == null) return cobaPulihkanSesi();
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    if (!paksa && sekarang - _sesiTerakhirDiperiksa < 10 * 60 * 1000) {
+      return true;
+    }
+    if (cloud.session == null) {
+      await _refreshSession();
+    }
+    try {
+      banInfo = await cloud.banStatus();
+      perluMasukUlang = false;
+      _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
+      notifyListeners();
+      return true;
+    } on AppFailure catch (e) {
+      if (e.status == 401 || e.status == 403) {
+        if (await _refreshSession()) {
+          _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
+        }
+      }
+      // Token lama tetap dipakai; pemeriksaan berikutnya mencoba lagi.
+      return user != null;
+    } catch (_) {
+      return user != null;
+    }
+  }
+
+  /// Refresh berkala selama app terbuka: config+ban+mute tiap 60 detik,
+  /// sesi tiap 10 menit (di dalam [pastikanSesi] sendiri).
+  void _aturBerkala() {
+    _timerBerkala?.cancel();
+    _timerBerkala = null;
+    if (user == null) return;
+    _timerBerkala = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!appDiDepan || user == null) return;
+      unawaited(loadRemoteConfig());
+      unawaited(refreshBanStatus());
+      unawaited(loadMuteStatus());
+      unawaited(pastikanSesi());
+      unawaited(refreshUpdateCepat());
+    });
   }
 
   Future<void> _storeProfile() => storage.write(
@@ -754,7 +1009,8 @@ class AppState extends ChangeNotifier {
     }
     final current = user;
     if (current == null) return;
-    user = await cloud.saveProfile({...current.loginPayload, 'bio': bersih});
+    final tersimpan = await cloud.saveBio(bersih);
+    user = UserProfile.fromJson({...current.data, 'bio': tersimpan});
     await _storeProfile();
     notifyListeners();
   }
@@ -1051,6 +1307,7 @@ class AppState extends ChangeNotifier {
     banInfo = null;
     muteInfo = null;
     availableUpdate = null;
+    perluMasukUlang = false;
     _watchSeconds = 0;
     _secondsSinceXpPopup = 0;
     bookmarks = [];
@@ -1058,23 +1315,35 @@ class AppState extends ChangeNotifier {
     cloud.session = null;
     cloud.idToken = null;
     ChatAktif.userIdSaya = null;
+    ChatAktif.peer = null;
+    ChatAktif.room = null;
     _timerPresence?.cancel();
     _timerPresence = null;
-    await preferences.setBool('chat_popup', false);
-    await preferences.setBool('chat_ikon_disembunyi', false);
-    await preferences.setBool('chat_popup', false);
-    await preferences.setBool('chat_ikon_disembunyi', false);
+    _timerBerkala?.cancel();
+    _timerBerkala = null;
+    _timerRetrySesi?.cancel();
+    _timerRetrySesi = null;
     await storage.delete(key: 'kyora-session');
     await storage.delete(key: 'kyora-profile');
   }
 
+  /// Keluar = seperti baru dipasang (cermin `bersihkanUntukKeluar`
+  /// Kotlin): seluruh prefs dibersihkan (terms/mode/tema/search/
+  /// broadcast/koleksi/notifikasi lokal/cache katalog), unduhan
+  /// dipertahankan karena milik perangkat.
   Future<void> signOut() async {
     busy = true;
     notifyListeners();
-    final id = user?.id;
     try {
-      final token = preferences.getString('push_token') ?? '';
-      await cloud.unregisterDevice(token: token.isEmpty ? null : token);
+      var token = preferences.getString('push_token') ?? '';
+      if (token.isEmpty) {
+        token = await PushService.instance.tokenFcm() ?? '';
+      }
+      // Tanpa token yang diketahui, jangan kirim body kosong: server
+      // menafsirkannya sebagai hapus semua token perangkat akun ini.
+      if (token.isNotEmpty) {
+        await cloud.unregisterDevice(token: token);
+      }
     } catch (_) {}
     try {
       await cloud.logout();
@@ -1087,15 +1356,19 @@ class AppState extends ChangeNotifier {
       /* Provider can be unavailable offline. */
     }
     await _clearSession();
-    if (id != null) {
-      await preferences.remove(_key('bookmarks', id));
-      await preferences.remove(_key('history', id));
-      await preferences.remove(_key('history-deleted', id));
-      await preferences.remove(_key('history-deleted-ep', id));
-    }
     _historyDeleted.clear();
     _historyDeletedEpisodes.clear();
     await catalog.clearCache();
+    final unduhan = preferences.getString('downloads:v1');
+    await preferences.clear();
+    if (unduhan != null) {
+      await preferences.setString('downloads:v1', unduhan);
+    }
+    catalog.mode = 'anime';
+    englishTitles.value = false;
+    remoteConfig = null;
+    notifUnread = 0;
+    clanNotifUnread = 0;
     syncError = null;
     masukLagi = true;
     busy = false;
@@ -1104,6 +1377,9 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _timerPresence?.cancel();
+    _timerBerkala?.cancel();
+    _timerRetrySesi?.cancel();
     catalog.dispose();
     cloud.dispose();
     super.dispose();

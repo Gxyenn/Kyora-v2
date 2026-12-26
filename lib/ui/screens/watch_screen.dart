@@ -17,6 +17,7 @@ import '../../state/app_state.dart';
 import '../../state/mini_player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/broadcast_offline.dart';
 import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
@@ -760,27 +761,35 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_fullscreen,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _fullscreen) _setFullscreen(false);
-    },
-    child: KyoraBackdrop(
-      child: Scaffold(
-        backgroundColor: _fullscreen ? Colors.black : Colors.transparent,
-        body: _fullscreen
-            ? SizedBox.expand(child: _playerArea())
-            : SafeArea(
-                child: Column(
-                  children: [
-                    AspectRatio(aspectRatio: 16 / 9, child: _playerArea()),
-                    Expanded(child: _halaman(context)),
-                  ],
+  Widget build(BuildContext context) {
+    // Episode yang berkasnya sudah terunduh adalah halaman luring:
+    // popup offline tidak boleh menutupinya (cermin Kotlin).
+    final unduhan = DownloadManager.instance.byEpisode(_episode.slug);
+    final luring =
+        unduhan != null && unduhan.done && unduhan.filePath.isNotEmpty;
+    final isi = PopScope(
+      canPop: !_fullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _fullscreen) _setFullscreen(false);
+      },
+      child: KyoraBackdrop(
+        child: Scaffold(
+          backgroundColor: _fullscreen ? Colors.black : Colors.transparent,
+          body: _fullscreen
+              ? SizedBox.expand(child: _playerArea())
+              : SafeArea(
+                  child: Column(
+                    children: [
+                      AspectRatio(aspectRatio: 16 / 9, child: _playerArea()),
+                      Expanded(child: _halaman(context)),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
-    ),
-  );
+    );
+    return luring ? PenandaHalamanLuring(child: isi) : isi;
+  }
 
   Widget _halaman(BuildContext context) {
     final anime = widget.detail.anime;

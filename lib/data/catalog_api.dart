@@ -32,6 +32,9 @@ class CatalogApi {
     if (_mode == value) return;
     _mode = value;
     _memory.clear();
+    _blocked.clear();
+    _safe.clear();
+    _filterReady = null;
     _details.clear();
   }
 

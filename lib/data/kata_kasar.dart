@@ -24,7 +24,10 @@ abstract final class KataKasar {
   }) {
     if (!aktif || daftarKata.isEmpty || teks.trim().isEmpty) return null;
     final norm = _normalisasi(teks);
-    final tokens = norm.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toSet();
+    final tokens = norm
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toSet();
     for (final raw in daftarKata) {
       final kata = _normalisasi(raw).trim();
       if (kata.isEmpty) continue;
@@ -119,6 +122,9 @@ Future<void> showFilterKataSheet(BuildContext context, AppState app) async {
     await app.cloud.putSetting('chat_filter', {
       'enabled': enabled,
       'extra_words': words,
+      // Kata bawaan yang dimatikan tidak boleh ikut terhapus saat panel
+      // ini menyimpan daftar tambahan.
+      'disabled_base': app.remoteConfig?.chatFilterDisabledBase ?? const [],
     });
     await app.loadRemoteConfig();
   }

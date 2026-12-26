@@ -349,7 +349,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       final kena = KataKasar.temukan(
         text,
         aktif: rc.chatFilterEnabled,
-        daftarKata: rc.chatFilterExtra,
+        daftarKata: rc.chatFilterWords,
       );
       if (kena != null) {
         message(

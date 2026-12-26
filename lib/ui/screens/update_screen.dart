@@ -28,7 +28,9 @@ class _UpdateScreenState extends State<UpdateScreen> {
     super.initState();
     _update = widget.update ?? context.read<AppState>().availableUpdate;
     if (_update != null) _loading = false;
-    _check();
+    // Layar gerbang sudah membawa hasil cek startup/berkala; jangan
+    // memanggil /update/check lagi tiap layar ini tampil.
+    if (!widget.mandatory || _update == null) _check();
   }
 
   Future<void> _check() async {
@@ -72,116 +74,120 @@ class _UpdateScreenState extends State<UpdateScreen> {
   @override
   Widget build(BuildContext context) {
     final u = _update;
-    return Scaffold(
-      backgroundColor: K.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.mandatory,
-        title: const Text('Perbarui Kyora'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .2),
-                    shape: BoxShape.circle,
+    return PopScope(
+      // Gerbang update tidak bisa ditunda dengan tombol kembali.
+      canPop: !widget.mandatory,
+      child: Scaffold(
+        backgroundColor: K.background,
+        appBar: AppBar(
+          automaticallyImplyLeading: !widget.mandatory,
+          title: const Text('Perbarui Kyora'),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: K.accent.withValues(alpha: .2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(KyoraIcons.download, color: K.accent, size: 28),
                   ),
-                  child: Icon(KyoraIcons.download, color: K.accent, size: 28),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  u == null
-                      ? 'Kyora sudah versi terbaru'
-                      : 'Versi ${u.version} tersedia',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Versi terpasang: ${AppConfig.appVersion} (${AppConfig.appVersionCode})',
-                  style: const TextStyle(color: K.muted, fontSize: 11.5),
-                ),
-                if (_loading) ...[
-                  const SizedBox(height: 16),
-                  const CircularProgressIndicator(),
-                ],
-                if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                    _error!,
+                    u == null
+                        ? 'Kyora sudah versi terbaru'
+                        : 'Versi ${u.version} tersedia',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.rose, fontSize: 11.5),
-                  ),
-                ],
-                if (u != null && u.notes.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: K.elevated,
-                      borderRadius: BorderRadius.circular(14),
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                     ),
-                    child: Text(
-                      u.notes,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 12,
-                        height: 1.5,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Versi terpasang: ${AppConfig.appVersion} (${AppConfig.appVersionCode})',
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+                  if (_loading) ...[
+                    const SizedBox(height: 16),
+                    const CircularProgressIndicator(),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.rose, fontSize: 11.5),
+                    ),
+                  ],
+                  if (u != null && u.notes.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: K.elevated,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        u.notes,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (u != null)
-            FilledButton.icon(
-              onPressed: _busy ? null : _buka,
-              icon: const Icon(KyoraIcons.openInNew, size: 18),
-              label: Text(
-                _busy
-                    ? 'Membuka…'
-                    : widget.mandatory
-                    ? 'Perbarui sekarang'
-                    : 'Unduh pembaruan',
               ),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: _loading ? null : _check,
-              icon: const Icon(KyoraIcons.refresh, size: 18),
-              label: const Text('Periksa ulang'),
             ),
-          if (!widget.mandatory) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              child: const Text('Nanti saja'),
+            const SizedBox(height: 16),
+            if (u != null)
+              FilledButton.icon(
+                onPressed: _busy ? null : _buka,
+                icon: const Icon(KyoraIcons.openInNew, size: 18),
+                label: Text(
+                  _busy
+                      ? 'Membuka…'
+                      : widget.mandatory
+                      ? 'Perbarui sekarang'
+                      : 'Unduh pembaruan',
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _loading ? null : _check,
+                icon: const Icon(KyoraIcons.refresh, size: 18),
+                label: const Text('Periksa ulang'),
+              ),
+            if (!widget.mandatory) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('Nanti saja'),
+              ),
+            ],
+            const SizedBox(height: 12),
+            const Text(
+              'Pembaruan diunduh dari rilis resmi GitHub Kyora. Setelah terunduh, buka berkas APK untuk memasangnya.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: K.muted, fontSize: 11, height: 1.4),
             ),
           ],
-          const SizedBox(height: 12),
-          const Text(
-            'Pembaruan diunduh dari rilis resmi GitHub Kyora. Setelah terunduh, buka berkas APK untuk memasangnya.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: K.muted, fontSize: 11, height: 1.4),
-          ),
-        ],
+        ),
       ),
     );
   }

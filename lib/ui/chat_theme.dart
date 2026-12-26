@@ -474,8 +474,8 @@ class ChatThemeStore extends ValueNotifier<TemaChat> {
 
   Future<void> load([SharedPreferences? prefs]) async {
     final p = prefs ?? await SharedPreferences.getInstance();
-    final id = p.getString(_prefKey);
-    if (id != null) value = temaChatById(id);
+    // Tanpa nilai tersimpan (mis. setelah logout wipe) kembali ke bawaan.
+    value = temaChatById(p.getString(_prefKey));
   }
 
   Future<void> select(TemaChat tema, [SharedPreferences? prefs]) async {
