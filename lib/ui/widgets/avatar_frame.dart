@@ -10,6 +10,7 @@ import 'verified_badge.dart';
 
 part 'avatar_frame_gacha.dart';
 part 'avatar_frame_legendaris.dart';
+part 'avatar_frame_painter.dart';
 
 class AvatarFrameStyle {
   const AvatarFrameStyle(
@@ -343,20 +344,17 @@ class _FramedAvatarState extends State<FramedAvatar>
     if (style == null) return avatar;
     final colors = _frameColors(style, widget.frameId);
     final noWing = widget.frameId.toLowerCase().split(',').contains('nowing');
-    final legend = RegExp(r'^kl0(0[1-9]|10)$').hasMatch(style.id)
-        ? int.parse(style.id.substring(2)) - 1
-        : null;
     return SizedBox(
       width: size,
       height: size,
       child: RepaintBoundary(
         child: CustomPaint(
-          painter: legend != null
-              ? _LegendPainter(legend, pad, _clock)
-              : _FramePainter(style, colors, _clock, wings: !noWing),
-          foregroundPainter: legend != null
-              ? null
-              : _FramePainter(style, colors, _clock, front: true),
+          painter: style.id.startsWith('mh')
+              ? _FramePainter(style, colors, _clock, wings: !noWing)
+              : _FullPainter(style, colors, pad, _clock, !noWing),
+          foregroundPainter: style.id.startsWith('mh')
+              ? _FramePainter(style, colors, _clock, front: true)
+              : null,
           child: Center(child: avatar),
         ),
       ),
@@ -364,26 +362,32 @@ class _FramedAvatarState extends State<FramedAvatar>
   }
 }
 
-/// Legendaris digambar seluruhnya di belakang foto, seperti di Kotlin.
-class _LegendPainter extends CustomPainter {
-  _LegendPainter(this.index, this.pad, this.clock) : super(repaint: clock);
-  final int index;
+/// Semua lapisan digambar di belakang foto, seperti di Kotlin.
+class _FullPainter extends CustomPainter {
+  _FullPainter(this.style, this.colors, this.pad, this.clock, this.wings)
+    : super(repaint: clock);
+  final AvatarFrameStyle style;
+  final List<Color> colors;
   final double pad;
   final Animation<double> clock;
+  final bool wings;
 
   @override
-  void paint(Canvas canvas, Size size) => _paintLegendaris(
-    canvas,
-    size.center(Offset.zero),
-    size.shortestSide / 2 - pad,
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - pad;
     // Avatar diam memakai pose yang sama dengan Kotlin.
-    clock.isAnimating ? clock.value : 0.06,
-    index,
-  );
+    final t = clock.isAnimating ? clock.value : 0.06;
+    if (RegExp(r'^kl0(0[1-9]|10)$').hasMatch(style.id)) {
+      _paintLegendaris(canvas, c, r, t, int.parse(style.id.substring(2)) - 1);
+    } else {
+      _Pelukis(canvas, style, colors, c, r, t, wings).gambar();
+    }
+  }
 
   @override
-  bool shouldRepaint(_LegendPainter old) =>
-      old.index != index || old.pad != pad;
+  bool shouldRepaint(_FullPainter old) =>
+      old.style != style || old.pad != pad || old.wings != wings;
 }
 
 /// [front] = lapisan di atas foto (hiasan puncak dan partikel).
