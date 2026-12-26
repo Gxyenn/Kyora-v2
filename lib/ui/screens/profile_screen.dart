@@ -763,7 +763,7 @@ class _IdentityCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: _AngkaRingkas(nilai: ribuan(level), label: 'LEVEL'),
+                          child: _AngkaRingkas(nilai: ribuan(level!), label: 'LEVEL'),
                         ),
                         Expanded(
                           child: _AngkaRingkas(nilai: ribuan(xp!), label: 'EXP'),
