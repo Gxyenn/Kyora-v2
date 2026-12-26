@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
+import 'extra_models.dart';
 import 'models.dart';
 
 class CatalogApi {
@@ -24,6 +25,54 @@ class CatalogApi {
   final Set<String> _blocked = {};
   final Set<String> _safe = {};
   Future<void>? _filterReady;
+  String _mode = 'anime';
+
+  String get mode => _mode;
+  set mode(String value) {
+    if (_mode == value) return;
+    _mode = value;
+    _memory.clear();
+    _details.clear();
+  }
+
+  static const _prefixMode = {
+    'donghua': 'dh--',
+    'manga': 'mg--',
+    'manhwa': 'mw--',
+    'manhua': 'mh--',
+  };
+
+  bool get komik => const ['manga', 'manhwa', 'manhua'].contains(_mode);
+  String get _prefix => _prefixMode[_mode] ?? '';
+  String _polos(String slug) {
+    for (final p in _prefixMode.values) {
+      if (slug.startsWith(p)) return slug.substring(p.length);
+    }
+    return slug;
+  }
+
+  String _tandai(String slug) {
+    if (slug.isEmpty || _prefix.isEmpty) return slug;
+    return slug.startsWith(_prefix) ? slug : '$_prefix$slug';
+  }
+
+  Anime _tandaiAnime(Anime a) => _prefix.isEmpty
+      ? a
+      : Anime(
+          slug: _tandai(a.slug),
+          title: a.title,
+          titleEnglish: a.titleEnglish,
+          poster: a.poster,
+          type: a.type,
+          score: a.score,
+          episode: a.episode,
+          status: a.status,
+          episodeSlug: _tandai(a.episodeSlug),
+          source: a.source,
+          synopsis: a.synopsis,
+          studio: a.studio,
+          genres: a.genres,
+        );
 
   String get _base {
     final raw =
@@ -35,8 +84,14 @@ class CatalogApi {
     return v;
   }
 
+  String get _baseMode {
+    if (_mode == 'anime') return _base;
+    final root = _base.replaceFirst(RegExp(r'/anime$'), '');
+    return '$root/$_mode';
+  }
+
   Uri uri(String path, [Map<String, String> query = const {}]) =>
-      Uri.parse('$_base/$path').replace(
+      Uri.parse('$_baseMode/$path').replace(
         // Tanpa `source` dan tanpa kunci katalog: keduanya urusan server.
         queryParameters: query.isEmpty ? null : query,
       );
@@ -49,7 +104,7 @@ class CatalogApi {
     Duration ttl = const Duration(minutes: 10),
   }) async {
     // Cache identifiers intentionally do not contain API credentials.
-    final key = 'catalog:$path:${Uri(queryParameters: query).query}';
+    final key = 'catalog:$_mode:$path:${Uri(queryParameters: query).query}';
     if (!fresh && cache) {
       final local = _memory[key] ?? _read(key);
       if (local != null &&
@@ -223,7 +278,7 @@ class CatalogApi {
     final safe = await filter(result.items);
     result.items
       ..clear()
-      ..addAll(safe);
+      ..addAll(safe.map(_tandaiAnime));
     return result;
   }
 
@@ -279,16 +334,41 @@ class CatalogApi {
     if (_details.containsKey(slug)) return _details[slug]!;
     final work = () async {
       try {
-        return AnimeDetail.fromJson(
+        final raw = AnimeDetail.fromJson(
           objectOf(
             (await request(
-              'detail/${Uri.encodeComponent(slug)}',
+              'detail/${Uri.encodeComponent(_polos(slug))}',
               fresh: fresh,
               query: fresh ? {'refresh': 'true'} : {},
               ttl: const Duration(minutes: 3),
             ))['data'],
           ),
         );
+        if (_prefix.isEmpty) return raw;
+        Map<String, dynamic> markAnime(Anime a) {
+          final json = a.toJson();
+          json['slug'] = _tandai(a.slug);
+          if (a.episodeSlug.isNotEmpty) {
+            json['episode_slug'] = _tandai(a.episodeSlug);
+          }
+          return json;
+        }
+
+        return AnimeDetail.fromJson({
+          ...raw.metadata,
+          'slug': _tandai(raw.anime.slug),
+          'episode_slug': _tandai(raw.anime.episodeSlug),
+          'episodes': [
+            for (final e in raw.episodes)
+              {
+                'slug': _tandai(e.slug),
+                'title': e.title,
+                'episode_number': e.number,
+              },
+          ],
+          'related_anime': raw.related.map(markAnime).toList(),
+          'recommendations': raw.recommendations.map(markAnime).toList(),
+        });
       } finally {
         _details.remove(slug);
       }
@@ -325,6 +405,15 @@ class CatalogApi {
       );
     }
     return EpisodeVideo.fromJson(objectOf(response['data']));
+  }
+
+  Future<ChapterPage> chapter(String slug) async {
+    final raw = await request(
+      'chapter/${Uri.encodeComponent(_polos(slug))}',
+      cache: true,
+      ttl: const Duration(minutes: 30),
+    );
+    return ChapterPage.fromJson(objectOf(raw['data']));
   }
 
   Future<List<ScheduleDay>> schedule() async => objectsOf(

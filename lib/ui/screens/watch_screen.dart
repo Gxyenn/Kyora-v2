@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/config.dart';
 import '../../core/system_controls.dart';
 import '../../core/title_pref.dart';
+import '../../data/download_service.dart';
 import '../../data/models.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
@@ -166,6 +168,24 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _skipDoneUntil = -1;
     });
     try {
+      final offline = DownloadManager.instance.byEpisode(_episode.slug);
+      if (offline != null &&
+          offline.done &&
+          offline.filePath.isNotEmpty &&
+          await File(offline.filePath).exists()) {
+        final previous = _app.entryFor(_episode.slug);
+        final resume =
+            resumeOverride ??
+            (previous != null && !previous.completed
+                ? Duration(milliseconds: previous.positionMs)
+                : Duration.zero);
+        final ok = await _initializeLocalFile(
+          offline.filePath,
+          resume,
+          generation,
+        );
+        if (ok) return;
+      }
       final data = await _app.catalog.episode(_episode.slug);
       if (!mounted || generation != _generation) return;
       if (data.streams.isEmpty) {
@@ -268,6 +288,45 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     } catch (_) {
       controller.removeListener(_tick);
       if (identical(_player, controller)) _player = null;
+      await controller.dispose();
+      return false;
+    }
+  }
+
+  Future<bool> _initializeLocalFile(
+    String path,
+    Duration position,
+    int generation,
+  ) async {
+    final controller = VideoPlayerController.file(File(path));
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 20));
+      if (!mounted || generation != _generation) {
+        await controller.dispose();
+        return false;
+      }
+      final duration = controller.value.duration;
+      var target = position;
+      if (duration > Duration.zero && target >= duration) {
+        target = Duration.zero;
+      }
+      if (target > Duration.zero) await controller.seekTo(target);
+      await controller.setPlaybackSpeed(_speed);
+      _player = controller;
+      _stream = null;
+      controller.addListener(_tick);
+      await controller.play();
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+          _recovering = false;
+          _recoverTried = false;
+        });
+      }
+      _scheduleHide();
+      return true;
+    } catch (_) {
       await controller.dispose();
       return false;
     }
@@ -1081,6 +1140,15 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   onTap: () => setState(() => _fill = !_fill),
                                 ),
                                 const SizedBox(width: 6),
+                                _Bulat(
+                                  label: 'Mode gambar-dalam-gambar',
+                                  icon: KyoraIcons.pictureInPictureAlt,
+                                  ukuran: 32,
+                                  ikon: 18,
+                                  onTap: () =>
+                                      unawaited(SystemControls.enterPip()),
+                                ),
+                                const SizedBox(width: 6),
                               ],
                               _Pil(
                                 label: 'Kecepatan',
@@ -1541,6 +1609,35 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   },
                 ),
               ),
+              if (_video != null) ...[
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      _unduhEpisode();
+                    },
+                    icon: const Icon(KyoraIcons.download, size: 18),
+                    label: const Text('Unduh episode'),
+                  ),
+                ),
+              ],
+              if (AppConfig.isOwner(_app.user?.email ?? '') ||
+                  (_app.user?.isDeveloper ?? false)) ...[
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      _aturSkipManual();
+                    },
+                    icon: const Icon(KyoraIcons.edit, size: 16),
+                    label: const Text('Atur skip manual'),
+                  ),
+                ),
+              ],
               const Text(
                 'Geser kiri/kanan layar ke atas-bawah untuk kecerahan/volume. Subtitle Indonesia biasanya menyatu di video.',
                 style: TextStyle(color: K.muted, fontSize: 11),
@@ -1552,6 +1649,230 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     ).then((_) {
       if (mounted) _scheduleHide();
     });
+  }
+
+  Future<void> _unduhEpisode() async {
+    final video = _video;
+    if (video == null) return;
+    final sources = <({String label, List<DownloadSource> options})>[];
+    for (final dq in video.downloads) {
+      final opts = <DownloadSource>[];
+      for (final link in dq.links) {
+        final stream = VideoStream.fromJson({
+          'url': link.url,
+          'quality': dq.quality,
+        });
+        opts.add(
+          DownloadSource(
+            quality: dq.quality,
+            host: link.host,
+            url: link.url,
+            headers: video.headersFor(stream),
+          ),
+        );
+      }
+      if (opts.isNotEmpty) {
+        sources.add((label: dq.quality, options: opts));
+      }
+    }
+    if (sources.isEmpty) {
+      final sorted = [...video.streams]
+        ..sort(
+          (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+            angkaKualitasStream(a) ?? 0,
+          ),
+        );
+      for (final stream in sorted) {
+        sources.add((
+          label: stream.quality,
+          options: [
+            DownloadSource(
+              quality: stream.quality,
+              host: stream.provider.isEmpty ? 'Stream utama' : stream.provider,
+              url: stream.url,
+              headers: video.headersFor(stream),
+            ),
+          ],
+        ));
+      }
+    }
+    if (sources.isEmpty) {
+      message(context, const AppFailure('Sumber unduhan belum tersedia.'));
+      return;
+    }
+    final pilihan =
+        await showModalBottomSheet<
+          ({String label, List<DownloadSource> options})
+        >(
+          context: context,
+          backgroundColor: K.sheetSurface,
+          showDragHandle: true,
+          builder: (sheet) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 4, 18, 8),
+                  child: Text(
+                    'Pilih kualitas unduhan',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                for (final s in sources)
+                  ListTile(
+                    leading: Icon(KyoraIcons.download, color: K.accent),
+                    title: Text(s.label),
+                    subtitle: Text(
+                      '${s.options.length} host · ${s.options.first.host}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onTap: () => Navigator.pop(sheet, s),
+                  ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 4, 18, 14),
+                  child: Text(
+                    'Unduhan berjalan di latar aplikasi. MP4 mendukung lanjut dari posisi terakhir; HLS mengunduh semua segmen.',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 10.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    if (pilihan == null || !mounted) return;
+    final task = await DownloadManager.instance.enqueue(
+      episodeSlug: _episode.slug,
+      animeSlug: widget.detail.anime.slug,
+      animeTitle: judul(widget.detail.anime),
+      episodeTitle: 'Episode ${_episode.label}',
+      poster: widget.detail.anime.poster,
+      sources: pilihan.options,
+    );
+    if (!mounted) return;
+    if (task == null) {
+      message(context, const AppFailure('Unduhan belum bisa dimulai.'));
+    } else {
+      message(
+        context,
+        AppFailure(
+          'Unduhan ${pilihan.label} dimulai. Lihat progres di menu Unduhan offline.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _aturSkipManual() async {
+    final video = _video;
+    if (video == null) return;
+    final anime = video.animeSlug.isNotEmpty
+        ? video.animeSlug
+        : widget.detail.anime.slug;
+    String angka(RentangSkip? r, {required bool akhir}) =>
+        r == null ? '' : (akhir ? r.selesai : r.mulai).toStringAsFixed(1);
+    final opS = TextEditingController(text: angka(_skip.op, akhir: false));
+    final opE = TextEditingController(text: angka(_skip.op, akhir: true));
+    final edS = TextEditingController(text: angka(_skip.ed, akhir: false));
+    final edE = TextEditingController(text: angka(_skip.ed, akhir: true));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Atur skip manual'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: opS,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Intro mulai (detik)',
+                ),
+              ),
+              TextField(
+                controller: opE,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Intro selesai (detik)',
+                ),
+              ),
+              TextField(
+                controller: edS,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Outro mulai (detik)',
+                ),
+              ),
+              TextField(
+                controller: edE,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Outro selesai (detik)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              try {
+                await _app.cloud.deleteSkipManual(anime, _episode.label);
+                if (d.mounted) Navigator.pop(d, false);
+                if (mounted) await _loadSkip();
+              } catch (e) {
+                if (mounted) message(context, e);
+              }
+            },
+            child: const Text('Hapus tanda'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      try {
+        await _app.cloud.skipManual(
+          anime: anime,
+          episode: _episode.label,
+          opStart: double.tryParse(opS.text.trim()),
+          opEnd: double.tryParse(opE.text.trim()),
+          edStart: double.tryParse(edS.text.trim()),
+          edEnd: double.tryParse(edE.text.trim()),
+        );
+        await _loadSkip();
+      } catch (e) {
+        if (mounted) message(context, e);
+      }
+    }
+    opS.dispose();
+    opE.dispose();
+    edS.dispose();
+    edE.dispose();
   }
 }
 

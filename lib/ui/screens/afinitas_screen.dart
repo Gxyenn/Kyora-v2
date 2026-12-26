@@ -1,0 +1,393 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/config.dart';
+import '../../data/extra_models.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/verified_badge.dart';
+import 'public_profile_screen.dart';
+
+/// Afinitas — peta hubungan Partner/Best Friend/Sibling/Trusted.
+class AfinitasScreen extends StatefulWidget {
+  const AfinitasScreen({super.key});
+  @override
+  State<AfinitasScreen> createState() => _AfinitasScreenState();
+}
+
+class _AfinitasScreenState extends State<AfinitasScreen> {
+  AffinityState? _state;
+  bool _loading = true, _busy = false;
+  int _tab = 0;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final state = await context.read<AppState>().cloud.affinityState();
+      if (!mounted) return;
+      setState(() {
+        _state = state;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyError(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _tambah() async {
+    final cloud = context.read<AppState>().cloud;
+    final cari = TextEditingController();
+    var kind = AffinityKind.friend;
+    List<ChatPerson> hasil = [];
+    final pilihan =
+        await showModalBottomSheet<({ChatPerson user, AffinityKind kind})>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: K.sheetSurface,
+          builder: (sheet) => StatefulBuilder(
+            builder: (context, atur) => Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.viewInsetsOf(context).bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Tambah afinitas',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final k in AffinityKind.semua)
+                        ChoiceChip(
+                          label: Text(k.label),
+                          selected: kind == k,
+                          onSelected: (_) => atur(() => kind = k),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: cari,
+                    onChanged: (v) async {
+                      if (v.trim().length < 2) return;
+                      try {
+                        final list = await cloud.searchPeople(v.trim());
+                        if (sheet.mounted) {
+                          atur(() => hasil = list.take(8).toList());
+                        }
+                      } catch (_) {}
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'Cari nama atau username',
+                      prefixIcon: Icon(KyoraIcons.search, size: 18),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final p in hasil)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: ClipOval(
+                        child: Poster(
+                          p.avatar,
+                          width: 36,
+                          height: 36,
+                          label: p.name,
+                        ),
+                      ),
+                      title: Text(p.name),
+                      subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
+                      trailing: Icon(
+                        KyoraIcons.chevronRight,
+                        size: 16,
+                        color: K.muted,
+                      ),
+                      onTap: () => Navigator.pop(sheet, (user: p, kind: kind)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+    cari.dispose();
+    if (pilihan == null || !mounted) return;
+    await _run(() => cloud.requestAffinity(pilihan.user.id, pilihan.kind));
+  }
+
+  Widget _entry(AffinityEntry e, String mode) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        GestureDetector(
+          onTap: e.userId.isEmpty
+              ? null
+              : () => openPage(context, PublicProfileScreen(userId: e.userId)),
+          child: ClipOval(
+            child: Poster(e.avatarUrl, width: 42, height: 42, label: e.name),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      e.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (warnaCentang(
+                        developer: e.isDeveloper,
+                        admin: e.role == 'admin',
+                        tag: e.tag,
+                      )
+                      case final c?) ...[
+                    const SizedBox(width: 4),
+                    Icon(KyoraIcons.verified, size: 13, color: c),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${e.kind.label} · ${e.active ? 'aktif' : (e.fromMe ? 'menunggu jawaban' : 'mengirim permintaan')}',
+                style: const TextStyle(color: K.muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        if (mode == 'incoming') ...[
+          IconButton(
+            tooltip: 'Tolak',
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () => context.read<AppState>().cloud.decideAffinity(
+                      e.id,
+                      e.kind,
+                      false,
+                    ),
+                  ),
+            icon: const Icon(KyoraIcons.close, size: 19, color: K.rose),
+          ),
+          IconButton(
+            tooltip: 'Terima',
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () => context.read<AppState>().cloud.decideAffinity(
+                      e.id,
+                      e.kind,
+                      true,
+                    ),
+                  ),
+            icon: Icon(KyoraIcons.checkCircle, size: 21, color: K.success),
+          ),
+        ] else
+          IconButton(
+            tooltip: mode == 'outgoing' ? 'Batalkan' : 'Akhiri afinitas',
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () => mode == 'outgoing'
+                        ? context.read<AppState>().cloud.cancelAffinity(e.id)
+                        : context.read<AppState>().cloud.endAffinity(e.id),
+                  ),
+            icon: Icon(KyoraIcons.close, size: 19, color: K.muted),
+          ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    final list = state == null
+        ? const <AffinityEntry>[]
+        : _tab == 0
+        ? state.active
+        : _tab == 1
+        ? state.incoming
+        : state.outgoing;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Afinitas'),
+        actions: [
+          IconButton(
+            tooltip: 'Tambah afinitas',
+            onPressed: _loading || _busy ? null : _tambah,
+            icon: Icon(KyoraIcons.plus, color: K.accent),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Tampilkan afinitas di profil',
+                      style: TextStyle(fontSize: 13.5),
+                    ),
+                    value: state?.publicEnabled ?? true,
+                    onChanged: state == null || _busy
+                        ? null
+                        : (v) => _run(
+                            () => context
+                                .read<AppState>()
+                                .cloud
+                                .setAffinityPreferences(
+                                  publicEnabled: v,
+                                  requestsEnabled: state.requestsEnabled,
+                                ),
+                          ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Terima permintaan afinitas',
+                      style: TextStyle(fontSize: 13.5),
+                    ),
+                    value: state?.requestsEnabled ?? true,
+                    onChanged: state == null || _busy
+                        ? null
+                        : (v) => _run(
+                            () => context
+                                .read<AppState>()
+                                .cloud
+                                .setAffinityPreferences(
+                                  publicEnabled: state.publicEnabled,
+                                  requestsEnabled: v,
+                                ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _tab = i),
+                        child: Container(
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: _tab == i ? K.primaryBrush : null,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            ['Aktif', 'Masuk', 'Keluar'][i],
+                            style: TextStyle(
+                              color: _tab == i ? Colors.white : K.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              const AnimeListSkeleton(count: 4)
+            else if (_error != null)
+              StatusPanel(title: _error!, onRetry: _load)
+            else if (list.isEmpty)
+              StatusPanel(
+                title: _tab == 0
+                    ? 'Belum ada afinitas aktif'
+                    : _tab == 1
+                    ? 'Tidak ada permintaan masuk'
+                    : 'Tidak ada permintaan keluar',
+                subtitle: 'Tekan tombol + untuk mengundang teman.',
+                icon: KyoraIcons.favoriteBorder,
+              )
+            else
+              for (final e in list)
+                _entry(
+                  e,
+                  _tab == 0 ? 'active' : (_tab == 1 ? 'incoming' : 'outgoing'),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}

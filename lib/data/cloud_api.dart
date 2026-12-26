@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../core/config.dart';
 import 'models.dart';
+import 'extra_models.dart';
 
 class CloudApi {
   CloudApi({
@@ -102,6 +103,19 @@ class CloudApi {
                 path.startsWith('/comments') ||
                 path.startsWith('/profile') ||
                 path.startsWith('/clan') ||
+                path.startsWith('/affinity') ||
+                path.startsWith('/kyrstal') ||
+                path.startsWith('/premium') ||
+                path.startsWith('/stiker') ||
+                path.startsWith('/admins') ||
+                path.startsWith('/staff-requests') ||
+                path.startsWith('/bans') ||
+                path.startsWith('/mutes') ||
+                path.startsWith('/ban-status') ||
+                path.startsWith('/mute-status') ||
+                path.startsWith('/settings') ||
+                path.startsWith('/kyroom') ||
+                path.startsWith('/push') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&
@@ -390,6 +404,34 @@ class CloudApi {
     );
     return SkipTimes.fromJson(data);
   }
+
+  Future<SkipTimes> skipManual({
+    required String anime,
+    required String episode,
+    double? opStart,
+    double? opEnd,
+    double? edStart,
+    double? edEnd,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'POST',
+        '/skip/manual',
+        body: {
+          'anime': anime,
+          'episode': episode,
+          'op_start': ?opStart,
+          'op_end': ?opEnd,
+          'ed_start': ?edStart,
+          'ed_end': ?edEnd,
+        },
+      ))['data'],
+    );
+    return SkipTimes.fromJson(data);
+  }
+
+  Future<void> deleteSkipManual(String anime, String episode) =>
+      call('POST', '/skip/hapus', body: {'anime': anime, 'episode': episode});
 
   Future<void> skipSample({
     required String anime,
@@ -687,6 +729,541 @@ class CloudApi {
     );
     return objectsOf(data['items']).map(ClanLeaderEntry.fromJson).toList();
   }
+
+  /* ---------------------------------------------------------------- stiker/GIF ---- */
+
+  Future<(List<String>, int)> stikerDaftar() async {
+    final data = objectOf((await call('GET', '/stiker'))['data']);
+    final urls = objectsOf(
+      data['stiker'],
+    ).map((e) => textOf(e['url'])).where((e) => e.isNotEmpty).toList();
+    return (urls, intOf(data['maks'], 30));
+  }
+
+  Future<void> stikerTambah(String url) =>
+      call('POST', '/stiker', body: {'url': url});
+
+  Future<void> stikerHapus(String url) =>
+      call('DELETE', '/stiker', body: {'url': url});
+
+  /* ------------------------------------------------------- polling & reaksi chat ---- */
+
+  Future<Map<String, HasilPoll>> pollHasil(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/global/poll',
+        query: {'ids': ids.join(',')},
+      ))['data'],
+    );
+    return data.map((k, v) => MapEntry(k, HasilPoll.fromJson(objectOf(v))));
+  }
+
+  Future<void> pollPilih(String messageId, int option) => call(
+    'POST',
+    '/global/poll/vote',
+    body: {'message_id': messageId, 'option': option},
+  );
+
+  Future<Map<String, HasilPoll>> reaksiHasil(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/global/react',
+        query: {'ids': ids.join(',')},
+      ))['data'],
+    );
+    return data.map((k, v) => MapEntry(k, HasilPoll.fromJson(objectOf(v))));
+  }
+
+  Future<void> reaksiPilih(String messageId, int reaction) => call(
+    'POST',
+    '/global/react',
+    body: {'message_id': messageId, 'reaction': reaction},
+  );
+
+  Future<List<String>> mentionSuggestions(
+    String query, {
+    String? clanId,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/handle/cari',
+        query: {
+          'q': query,
+          if (clanId != null && clanId.isNotEmpty) 'clan': clanId,
+        },
+      ))['data'],
+    );
+    return objectsOf(data['saran'])
+        .map((e) => textOf(e['handle'], textOf(e['username'])))
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  /* ------------------------------------------------------------------ Afinitas ---- */
+
+  Future<AffinityState> affinityState() async => AffinityState.fromJson(
+    objectOf((await call('GET', '/affinity'))['data']),
+  );
+
+  Future<AffinityProfile> affinityProfile(String id) async =>
+      AffinityProfile.fromJson(
+        objectOf(
+          (await call('GET', '/affinity/profile', query: {'id': id}))['data'],
+        ),
+      );
+
+  Future<void> requestAffinity(String targetId, AffinityKind kind) => call(
+    'POST',
+    '/affinity/request',
+    body: {'target_id': targetId, 'kind': kind.wire},
+  );
+
+  Future<void> decideAffinity(String id, AffinityKind kind, bool accept) =>
+      call(
+        'POST',
+        '/affinity/decision',
+        body: {'id': id, 'kind': kind.wire, 'accept': accept},
+      );
+
+  Future<void> cancelAffinity(String id) =>
+      call('POST', '/affinity/cancel', body: {'id': id});
+
+  Future<void> endAffinity(String id) =>
+      call('POST', '/affinity/end', body: {'id': id});
+
+  Future<void> setAffinityPreferences({
+    required bool publicEnabled,
+    required bool requestsEnabled,
+  }) => call(
+    'POST',
+    '/affinity/preferences',
+    body: {'public': publicEnabled, 'requests_enabled': requestsEnabled},
+  );
+
+  /* ------------------------------------------------------------------- Kyrstal ---- */
+
+  Future<KyrstalInfo> kyrstalInfo() async =>
+      KyrstalInfo.fromJson(objectOf((await call('GET', '/kyrstal'))['data']));
+
+  Future<HasilGacha> kyrstalGacha(int jumlah, {bool warna = false}) async =>
+      HasilGacha.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/kyrstal/gacha',
+            body: {'jumlah': jumlah, if (warna) 'jenis': 'warna'},
+          ))['data'],
+        ),
+      );
+
+  Future<void> kyrstalPasang(String id, {List<String>? warnaHex}) =>
+      call('POST', '/kyrstal/equip', body: {'id': id, 'warna': ?warnaHex});
+
+  Future<void> kyrstalPasangWarna(String id) =>
+      call('POST', '/kyrstal/equip-warna', body: {'id': id});
+
+  Future<(String, int)> kyrstalGift(String target, int jumlah) async {
+    final data = objectOf(
+      (await call(
+        'POST',
+        '/kyrstal/gift',
+        body: {'target': target, 'jumlah': jumlah},
+      ))['data'],
+    );
+    return (textOf(data['nama']), intOf(data['saldo']));
+  }
+
+  /* ---------------------------------------------------------------------- Gift ---- */
+
+  Future<HasilKirimGift> kirimGift({
+    required int days,
+    int slots = 1,
+    String to = '',
+    String room = '',
+    String episodeSlug = '',
+    String animeSlug = '',
+    String pesan = '',
+    int jedaDetik = 0,
+    String konteks = '',
+  }) async => HasilKirimGift.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/premium/gift',
+        body: {
+          'days': days,
+          'slots': slots,
+          'to': to,
+          'room': room,
+          'episode_slug': episodeSlug,
+          'anime_slug': animeSlug,
+          'message': pesan,
+          'delay_seconds': jedaDetik,
+          if (konteks.isNotEmpty) 'context': konteks,
+        },
+      ))['data'],
+    ),
+  );
+
+  Future<Map<String, GiftStatus>> statusGiftBanyak(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/premium/gift',
+        query: {'ids': ids.join(',')},
+      ))['data'],
+    );
+    return data.map((k, v) => MapEntry(k, GiftStatus.fromJson(objectOf(v))));
+  }
+
+  Future<HasilKlaimGift> klaimGift(String id) async => HasilKlaimGift.fromJson(
+    objectOf(
+      (await call('POST', '/premium/gift/claim', body: {'id': id}))['data'],
+    ),
+  );
+
+  /* ------------------------------------------------------------------- Premium ---- */
+
+  Future<PremiumInfo> premiumInfo() async =>
+      PremiumInfo.fromJson(objectOf((await call('GET', '/premium'))['data']));
+
+  Future<void> premiumKirimBukti({
+    required String packageId,
+    required String proofUrl,
+    String catatan = '',
+  }) => call(
+    'POST',
+    '/premium/request',
+    body: {'package_id': packageId, 'proof_url': proofUrl, 'note': catatan},
+  );
+
+  Future<MidtransOrder> premiumMidtransCheckout(String packageId) async =>
+      MidtransOrder.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/premium/midtrans/checkout',
+            body: {'package_id': packageId},
+          ))['data'],
+        ),
+      );
+
+  Future<MidtransOrder> premiumMidtransStatus(String orderId) async =>
+      MidtransOrder.fromJson(
+        objectOf(
+          (await call(
+            'GET',
+            '/premium/midtrans/status',
+            query: {'order_id': orderId},
+          ))['data'],
+        ),
+      );
+
+  Future<List<PremiumHistory>> premiumRequests({
+    String status = 'pending',
+    String query = '',
+  }) async => objectsOf(
+    (await call(
+      'GET',
+      '/premium/requests',
+      query: {'status': status, if (query.isNotEmpty) 'q': query},
+    ))['data'],
+  ).map(PremiumHistory.fromJson).toList();
+
+  Future<void> premiumPutuskan(
+    String id, {
+    required bool setuju,
+    String alasan = '',
+  }) => call(
+    'POST',
+    '/premium/requests/decide',
+    body: {'id': id, 'approve': setuju, 'reason': alasan},
+  );
+
+  Future<Json> kelolaPremium() async =>
+      objectOf((await call('GET', '/premium/manage'))['data']);
+
+  Future<void> simpanKelolaPremium(Json payload) =>
+      call('PUT', '/premium/manage', body: payload);
+
+  Future<void> premiumRevoke(String userId, {String reason = ''}) => call(
+    'POST',
+    '/premium/revoke',
+    body: {'user_id': userId, 'reason': reason},
+  );
+
+  /* ------------------------------------------------------- Remote config & update ---- */
+
+  Future<RemoteConfig> remoteConfig() async =>
+      RemoteConfig.fromJson(objectOf((await call('GET', '/settings'))['data']));
+
+  Future<void> putSetting(String key, Json value) =>
+      call('PUT', '/settings', body: {'key': key, 'value': value});
+
+  Future<AppUpdate> refreshUpdate() async => AppUpdate.fromJson(
+    objectOf((await call('POST', '/update/check'))['data']),
+  );
+
+  /* ------------------------------------------------------------- Ban, mute & admin ---- */
+
+  Future<BanInfo> banStatus() async =>
+      BanInfo.fromJson(objectOf((await call('GET', '/ban-status'))['data']));
+
+  Future<List<BanEntry>> bans() async => objectsOf(
+    (await call('GET', '/bans'))['data'],
+  ).map(BanEntry.fromJson).toList();
+
+  Future<AksiHasil> banUser({
+    required String userId,
+    required String reason,
+    int untilMs = 0,
+  }) async => AksiHasil.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/bans',
+        body: {'user_id': userId, 'reason': reason, 'until_ms': untilMs},
+      ))['data'],
+    ),
+  );
+
+  Future<void> unbanUser(String userId) =>
+      call('DELETE', '/bans', body: {'user_id': userId});
+
+  Future<MuteInfo> muteStatus({String? userId}) async => MuteInfo.fromJson(
+    objectOf(
+      (await call(
+        'GET',
+        '/mute-status',
+        query: {if (userId != null && userId.isNotEmpty) 'user_id': userId},
+      ))['data'],
+    ),
+  );
+
+  Future<MuteInfo> muteUser({
+    required String userId,
+    required int duration,
+    required String unit,
+    String reason = '',
+  }) async => MuteInfo.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/mutes',
+        body: {
+          'user_id': userId,
+          'duration': duration,
+          'unit': unit,
+          'reason': reason,
+        },
+      ))['data'],
+    ),
+  );
+
+  Future<void> unmuteUser(String userId) =>
+      call('DELETE', '/mutes', body: {'user_id': userId});
+
+  Future<List<AdminEntry>> admins() async => objectsOf(
+    (await call('GET', '/admins'))['data'],
+  ).map(AdminEntry.fromJson).toList();
+
+  Future<AksiHasil> addAdmin({
+    required String email,
+    String tag = '',
+    bool? isDeveloper,
+    String adminTagStyle = '',
+    String name = '',
+    String userId = '',
+  }) async => AksiHasil.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/admins',
+        body: {
+          'tag': tag,
+          if (userId.isNotEmpty) 'user_id': userId else 'email': email,
+          if (name.isNotEmpty) 'name': name,
+          'is_developer': ?isDeveloper,
+          if (adminTagStyle.isNotEmpty) 'admin_tag_style': adminTagStyle,
+        },
+      ))['data'],
+    ),
+  );
+
+  Future<void> removeAdmin(String email) =>
+      call('DELETE', '/admins', body: {'email': email});
+
+  Future<List<StaffRequest>> staffRequests({String status = 'pending'}) async =>
+      objectsOf(
+        (await call(
+          'GET',
+          '/staff-requests',
+          query: {if (status.isNotEmpty) 'status': status},
+        ))['data'],
+      ).map(StaffRequest.fromJson).toList();
+
+  Future<void> decideStaffRequest(String id, bool approve) => call(
+    'POST',
+    '/staff-requests/decide',
+    body: {'id': id, 'approve': approve},
+  );
+
+  Future<List<InboxItem>> systemFeedback() async => objectsOf(
+    (await call('GET', '/system/feedback'))['data'],
+  ).map(InboxItem.fromJson).toList();
+
+  Future<void> markSystemFeedbackRead() =>
+      call('POST', '/system/feedback/read');
+
+  /* -------------------------------------------------------------------- Push ---- */
+
+  Future<void> registerDevice({
+    required String token,
+    required bool enabled,
+    bool reply = true,
+    String deviceId = '',
+  }) => call(
+    'POST',
+    '/push/register',
+    body: {
+      'token': token,
+      'enabled': enabled,
+      'reply': reply,
+      'platform': 'android',
+      'device_id': deviceId,
+    },
+  );
+
+  Future<void> setPushEnabled(bool enabled) =>
+      call('POST', '/push/enabled', body: {'enabled': enabled});
+
+  Future<void> setReplyPush(bool enabled) =>
+      call('POST', '/push/reply', body: {'enabled': enabled});
+
+  Future<int> kirimNotifikasiUji() async =>
+      intOf(objectOf((await call('POST', '/push/test'))['data'])['terkirim']);
+
+  Future<void> unregisterDevice({String? token}) => call(
+    'POST',
+    '/push/unregister',
+    body: {if (token != null && token.isNotEmpty) 'token': token},
+  );
+
+  /* ------------------------------------------------------------------ Kyroom ---- */
+
+  Future<List<KyroomRoom>> kyroomRooms() async => objectsOf(
+    objectOf((await call('GET', '/kyroom/rooms'))['data'])['rooms'],
+  ).map(KyroomRoom.fromJson).toList();
+
+  Future<KyroomRoom> kyroomBuat(String nama) async => KyroomRoom.fromJson(
+    objectOf(
+      (await call('POST', '/kyroom/rooms', body: {'nama': nama}))['data'],
+    ),
+  );
+
+  Future<KyroomRoom> kyroomLihat(String id) async => KyroomRoom.fromJson(
+    objectOf((await call('GET', '/kyroom/rooms/$id'))['data']),
+  );
+
+  Future<KyroomRoom> kyroomGabung(String id) async => KyroomRoom.fromJson(
+    objectOf((await call('POST', '/kyroom/rooms/$id/join'))['data']),
+  );
+
+  Future<void> kyroomKeluar(String id) =>
+      call('POST', '/kyroom/rooms/$id/leave');
+
+  Future<void> kyroomMic(String id, bool bisu) =>
+      call('POST', '/kyroom/rooms/$id/mic', body: {'bisu': bisu});
+
+  Future<KyroomRoom> kyroomAksi(String id, String target, String aksi) async =>
+      KyroomRoom.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/kyroom/rooms/$id/aksi',
+            body: {'target': target, 'aksi': aksi},
+          ))['data'],
+        ),
+      );
+
+  Future<KyroomRoom> kyroomLayar(String id, bool aktif) async =>
+      KyroomRoom.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/kyroom/rooms/$id/layar',
+            body: {'aktif': aktif},
+          ))['data'],
+        ),
+      );
+
+  Future<void> kyroomEmote(String id, String ke, String kode) =>
+      call('POST', '/kyroom/rooms/$id/emote', body: {'ke': ke, 'kode': kode});
+
+  Future<KyroomMessage> kyroomChat(String id, String teks) async =>
+      KyroomMessage.fromJson(
+        objectOf(
+          objectOf(
+            (await call(
+              'POST',
+              '/kyroom/rooms/$id/chat',
+              body: {'teks': teks},
+            ))['data'],
+          )['pesan'],
+        ),
+      );
+
+  Future<KyroomRoom> kyroomNobar(
+    String id, {
+    required String eps,
+    String judul = '',
+    int posisiMs = 0,
+    bool main = true,
+    double speed = 1,
+    String animeSlug = '',
+  }) async => KyroomRoom.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/kyroom/rooms/$id/nobar',
+        body: {
+          'eps': eps,
+          'judul': judul,
+          'anime_slug': animeSlug,
+          'posisi': posisiMs / 1000,
+          'main': main,
+          'speed': speed,
+        },
+      ))['data'],
+    ),
+  );
+
+  Future<KyroomSuara> kyroomSuara(
+    String id, {
+    required int sejak,
+    int? nobarRev,
+    int? emoteN,
+    int? chatN,
+  }) async => KyroomSuara.fromJson(
+    objectOf(
+      (await call(
+        'GET',
+        '/kyroom/rooms/$id/suara',
+        query: {
+          'sejak': '$sejak',
+          if (nobarRev != null) 'nobar_rev': '$nobarRev',
+          if (emoteN != null) 'emote_n': '$emoteN',
+          if (chatN != null) 'chat_n': '$chatN',
+        },
+      ))['data'],
+    ),
+  );
 
   Future<void> logout() async {
     await call('DELETE', '/session', retry: false);

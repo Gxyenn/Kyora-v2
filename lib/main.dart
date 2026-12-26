@@ -3,8 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/download_service.dart';
 import 'state/app_state.dart';
 import 'ui/screens/home_screen.dart';
+import 'ui/screens/maintenance_screen.dart';
+import 'ui/screens/update_screen.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/explore_screen.dart';
@@ -14,6 +17,7 @@ import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/common.dart';
+import 'ui/widgets/floating_chat.dart';
 import 'ui/widgets/mini_player.dart';
 import 'ui/widgets/xp_popup.dart';
 import 'ui/kyora_icons.dart';
@@ -30,6 +34,7 @@ Future<void> main() async {
     ),
   );
   final preferences = await SharedPreferences.getInstance();
+  await DownloadManager.instance.init(preferences);
   await ThemeController.instance.load(preferences);
   final state = AppState(preferences);
   runApp(ChangeNotifierProvider.value(value: state, child: const KyoraApp()));
@@ -126,7 +131,7 @@ class _GateState extends State<_Gate> {
         ? _EntryGate.app
         : _gate;
 
-    final tujuan = switch (efektif) {
+    final dasar = switch (efektif) {
       _EntryGate.splash => const SizedBox.expand(),
       _EntryGate.onboarding => OnboardingScreen(
         onAccepted: () => setState(() {
@@ -138,6 +143,13 @@ class _GateState extends State<_Gate> {
       ),
       _EntryGate.app => _Shell(key: ValueKey(app.user!.id)),
     };
+    final tujuan = app.maintenance
+        ? const MaintenanceScreen()
+        : (app.user != null && app.banInfo?.banned == true)
+        ? const BanScreen()
+        : (app.user != null && app.availableUpdate?.mandatory == true)
+        ? UpdateScreen(mandatory: true, update: app.availableUpdate)
+        : dasar;
 
     return Stack(
       fit: StackFit.expand,
@@ -168,6 +180,43 @@ class _Shell extends StatefulWidget {
 class _ShellState extends State<_Shell> {
   int tab = 0;
   final Set<int> visited = {0};
+  String _broadcastShown = '';
+
+  void _maybeBroadcast(AppState app) {
+    final b = app.broadcastToShow;
+    if (b == null) return;
+    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
+    if (_broadcastShown == key) return;
+    _broadcastShown = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (d) => AlertDialog(
+          backgroundColor: K.sheetSurface,
+          title: Text(
+            b.title.isEmpty ? 'Pengumuman' : b.title,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          content: Text(
+            b.message,
+            style: const TextStyle(color: K.muted, fontSize: 13, height: 1.5),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(d);
+                app.dismissBroadcast();
+              },
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
   void select(int value) => setState(() {
     tab = value;
     visited.add(value);
@@ -176,6 +225,7 @@ class _ShellState extends State<_Shell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    _maybeBroadcast(app);
     final dimens = KyoraDimensScope.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final reserved =
@@ -252,6 +302,7 @@ class _ShellState extends State<_Shell> {
                 ),
               ),
             ),
+            FloatingChatButton(bottom: reserved + 80),
             if (app.xpPopup != null)
               XpPopupOverlay(gain: app.xpPopup!, onClose: app.clearXpPopup),
             Positioned(

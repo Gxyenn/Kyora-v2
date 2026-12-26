@@ -44,4 +44,22 @@ abstract final class SystemControls {
       });
     } catch (_) {}
   }
+
+  static Future<bool> openUrl(String url) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('openUrl', {'url': url});
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> enterPip() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('enterPip');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

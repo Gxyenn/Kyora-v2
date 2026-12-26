@@ -9,6 +9,7 @@ import '../core/title_pref.dart';
 import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
 import '../data/models.dart';
+import '../data/extra_models.dart';
 
 class AppState extends ChangeNotifier {
   AppState(
@@ -31,6 +32,7 @@ class AppState extends ChangeNotifier {
              scopes: const ['email', 'profile'],
            ) {
     this.cloud.refreshSession = _refreshSession;
+    this.catalog.mode = preferences.getString('content_mode') ?? 'anime';
   }
   final SharedPreferences preferences;
   final CatalogApi catalog;
@@ -43,6 +45,10 @@ class AppState extends ChangeNotifier {
   int _watchSeconds = 0;
   int _secondsSinceXpPopup = 0;
   bool booting = true, busy = false, masukLagi = false;
+  RemoteConfig? remoteConfig;
+  BanInfo? banInfo;
+  MuteInfo? muteInfo;
+  AppUpdate? availableUpdate;
   String statusMuat = '';
   String? authError, syncError;
   List<Anime> bookmarks = [];
@@ -59,8 +65,100 @@ class AppState extends ChangeNotifier {
   bool get popupXp => preferences.getBool('popup_xp') ?? true;
   bool get popupLevel => preferences.getBool('popup_level') ?? true;
   bool get notificationsEnabled => preferences.getBool('notif') ?? true;
+  bool get replyPushEnabled => preferences.getBool('notif_reply') ?? true;
   int _generation = 0;
   Future<void>? _bootFuture;
+
+  bool get maintenance => remoteConfig?.maintenance.active ?? false;
+  String get contentMode => preferences.getString('content_mode') ?? 'anime';
+  String get chatTheme => preferences.getString('chat_theme') ?? 'kyora';
+  List<String> get savedGifs =>
+      preferences.getStringList('chat_gif_saved') ?? const [];
+  String get appModeLabel => switch (contentMode) {
+    'donghua' => 'Donghua',
+    'manga' => 'Manga',
+    'manhwa' => 'Manhwa',
+    'manhua' => 'Manhua',
+    _ => 'Anime',
+  };
+
+  BroadcastInfo? get broadcastToShow {
+    final b = remoteConfig?.broadcast;
+    if (b == null || !b.active || b.message.isEmpty) return null;
+    final seen = preferences.getString('broadcast_seen') ?? '';
+    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
+    return seen == key ? null : b;
+  }
+
+  Future<void> dismissBroadcast() async {
+    final b = remoteConfig?.broadcast;
+    if (b == null) return;
+    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
+    await preferences.setString('broadcast_seen', key);
+    notifyListeners();
+  }
+
+  Future<void> setContentMode(String mode) async {
+    await preferences.setString('content_mode', mode);
+    catalog.mode = mode;
+    notifyListeners();
+  }
+
+  Future<void> setChatTheme(String id) async {
+    await preferences.setString('chat_theme', id);
+    notifyListeners();
+  }
+
+  Future<void> saveGif(String url) async {
+    final list = [...savedGifs];
+    if (list.contains(url)) return;
+    list.insert(0, url);
+    await preferences.setStringList('chat_gif_saved', list.take(60).toList());
+    notifyListeners();
+  }
+
+  Future<void> removeGif(String url) async {
+    final list = [...savedGifs]..remove(url);
+    await preferences.setStringList('chat_gif_saved', list);
+    notifyListeners();
+  }
+
+  Future<void> loadRemoteConfig() async {
+    try {
+      final config = await cloud.remoteConfig();
+      remoteConfig = config;
+      final update = config.update;
+      if (update.url.isNotEmpty && update.newerThan(AppConfig.appVersionCode)) {
+        availableUpdate = update;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Konfigurasi jauh opsional; kegagalan tidak menghentikan aplikasi.
+    }
+  }
+
+  Future<void> refreshBanStatus() async {
+    if (user == null) {
+      banInfo = null;
+      return;
+    }
+    try {
+      banInfo = await cloud.banStatus();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> loadMuteStatus() async {
+    if (user == null) {
+      muteInfo = null;
+      return;
+    }
+    try {
+      muteInfo = await cloud.muteStatus();
+      notifyListeners();
+    } catch (_) {}
+  }
+
   String _key(String name, [String? id]) =>
       '$name:${id ?? user?.id ?? 'guest'}';
 
@@ -94,6 +192,11 @@ class AppState extends ChangeNotifier {
       authError = 'Sesi lokal belum bisa dipulihkan. Silakan masuk kembali.';
     } finally {
       englishTitles.value = englishTitlesPref;
+      await loadRemoteConfig();
+      if (user != null) {
+        await refreshBanStatus();
+        await loadMuteStatus();
+      }
       booting = false;
       notifyListeners();
     }
@@ -150,6 +253,9 @@ class AppState extends ChangeNotifier {
       statusMuat = 'Menyelaraskan koleksi';
       notifyListeners();
       await sync();
+      await loadRemoteConfig();
+      await refreshBanStatus();
+      await loadMuteStatus();
       masukLagi = false;
     } catch (e) {
       authError = friendlyError(e);
@@ -643,7 +749,31 @@ class AppState extends ChangeNotifier {
 
   Future<void> setNotificationsEnabled(bool value) async {
     await preferences.setBool('notif', value);
+    try {
+      await cloud.setPushEnabled(value);
+    } catch (_) {
+      // Preferensi lokal tetap tersimpan saat jaringan tidak tersedia.
+    }
     notifyListeners();
+  }
+
+  Future<void> setReplyPushEnabled(bool value) async {
+    await preferences.setBool('notif_reply', value);
+    try {
+      await cloud.setReplyPush(value);
+    } catch (_) {
+      // Preferensi lokal tetap tersimpan saat jaringan tidak tersedia.
+    }
+    notifyListeners();
+  }
+
+  /// Dipanggil integrasi FCM saat token perangkat tersedia.
+  Future<void> registerPushToken(String token) async {
+    await cloud.registerDevice(
+      token: token,
+      enabled: notificationsEnabled,
+      reply: replyPushEnabled,
+    );
   }
 
   Future<void> _clearSession() async {
@@ -651,6 +781,9 @@ class AppState extends ChangeNotifier {
     user = null;
     userXp = null;
     xpPopup = null;
+    banInfo = null;
+    muteInfo = null;
+    availableUpdate = null;
     _watchSeconds = 0;
     _secondsSinceXpPopup = 0;
     bookmarks = [];

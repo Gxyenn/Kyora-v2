@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'reader_screen.dart';
 import 'watch_screen.dart';
 
 class DetailScreen extends StatefulWidget {
@@ -52,8 +53,20 @@ class _DetailScreenState extends State<DetailScreen> {
     return detail;
   }
 
-  void _watch(AnimeDetail detail, Episode episode) =>
-      openPage(context, WatchScreen(detail: detail, initialEpisode: episode));
+  void _watch(AnimeDetail detail, Episode episode) {
+    final slug = episode.slug.isNotEmpty ? episode.slug : detail.anime.slug;
+    if (slug.startsWith('mg--') ||
+        slug.startsWith('mw--') ||
+        slug.startsWith('mh--')) {
+      openPage(
+        context,
+        ReaderScreen(slug: slug, title: judul(detail.anime), detail: detail),
+      );
+      return;
+    }
+    openPage(context, WatchScreen(detail: detail, initialEpisode: episode));
+  }
+
   @override
   Widget build(BuildContext context) => KyoraBackdrop(
     child: Scaffold(

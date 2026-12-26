@@ -14,7 +14,8 @@ String textOf(dynamic value, [String fallback = '']) {
       : text;
 }
 
-int intOf(dynamic value) => num.tryParse('$value')?.toInt() ?? 0;
+int intOf(dynamic value, [int fallback = 0]) =>
+    num.tryParse('$value')?.toInt() ?? fallback;
 
 class Anime {
   const Anime({
@@ -222,6 +223,45 @@ class GlobalRoom {
   bool get isAnnouncement => kind == 'announcement';
 }
 
+/// Polling di channel Pengumuman: `#poll {"q":"...","o":["...","..."]}`.
+class ChatPoll {
+  const ChatPoll(this.question, this.options);
+  factory ChatPoll.fromBody(String body) {
+    final t = body.trim();
+    if (!t.startsWith('#poll ')) return const ChatPoll('', []);
+    try {
+      final o = objectOf(jsonDecode(t.substring(6)));
+      final opts = (o['o'] is List ? o['o'] as List : const [])
+          .map((e) => textOf(e))
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final q = textOf(o['q']);
+      if (q.isEmpty || opts.length < 2) return const ChatPoll('', []);
+      return ChatPoll(q, opts);
+    } catch (_) {
+      return const ChatPoll('', []);
+    }
+  }
+  final String question;
+  final List<String> options;
+  bool get valid => question.isNotEmpty && options.length >= 2;
+  String toBody() =>
+      '#poll ${jsonEncode({'q': question.trim(), 'o': options.map((e) => e.trim()).toList()})}';
+}
+
+/// Jumlah suara per pilihan + pilihan milikku (-1 = belum memilih).
+class HasilPoll {
+  const HasilPoll(this.counts, this.mine);
+  factory HasilPoll.fromJson(Json j) => HasilPoll(
+    (j['counts'] is List ? j['counts'] as List : const [])
+        .map((e) => intOf(e))
+        .toList(),
+    j['mine'] == null ? -1 : intOf(j['mine'], -1),
+  );
+  final List<int> counts;
+  final int mine;
+}
+
 class GlobalMessage {
   GlobalMessage.fromJson(Json j)
     : id = textOf(j['id']),
@@ -236,6 +276,8 @@ class GlobalMessage {
       authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
+      authorAvatarFrame = textOf(objectOf(j['author'])['avatar_frame']),
+      authorPublicId = textOf(objectOf(j['author'])['public_id']),
       authorTag = textOf(objectOf(j['author'])['tag']),
       authorDevTagStyle = textOf(objectOf(j['author'])['dev_tag_style']),
       authorAdminTagStyle = textOf(objectOf(j['author'])['admin_tag_style']),
@@ -244,6 +286,7 @@ class GlobalMessage {
           objectOf(j['author'])['is_owner'] == true;
   final String id, userId, body, authorName, authorAvatar, authorTag;
   final String authorDevTagStyle, authorAdminTagStyle;
+  final String authorAvatarFrame, authorPublicId;
   final String replyId, replyPreview;
   final bool deleted, edited, authorAdmin, authorDeveloper, replyIsPhoto;
   final int createdAt;
@@ -270,28 +313,34 @@ class GlobalMessage {
   }
 
   /// Teks yang ditampilkan di bawah gambar/stiker (atau isi pesan biasa).
+  ChatPoll get poll => ChatPoll.fromBody(body);
+  String get giftId {
+    final t = body.trim();
+    return t.startsWith('#gift ') ? t.substring(6).trim() : '';
+  }
+
+  List<String> get mentions => RegExp(
+    r'@([a-zA-Z0-9_]{2,30})',
+  ).allMatches(body).map((m) => m.group(1)!.toLowerCase()).toSet().toList();
+
   String get caption {
     final t = body.trim();
     if (t.startsWith('#imgs ') || t.startsWith('#img ')) {
       return t.split('\n').skip(1).join('\n').trim();
     }
     if (sticker.isNotEmpty) return '';
-    if (t.startsWith('#gift ')) return 'Gift Premium (klaim di Kyora utama)';
-    if (t.startsWith('#poll ')) return _poll(t.substring(6));
-    return t;
-  }
-
-  static String _poll(String raw) {
-    try {
-      final p = objectOf(jsonDecode(raw));
-      final options = p['o'] is List ? p['o'] as List : const [];
-      return [
-        'Polling: ${textOf(p['q'])}',
-        for (final o in options) '• $o',
-      ].join('\n');
-    } on FormatException {
+    if (t.startsWith('#gift ')) return 'Gift Premium';
+    if (t.startsWith('#poll ')) {
+      final p = poll;
+      if (p.valid) {
+        return [
+          'Polling: ${p.question}',
+          for (final o in p.options) '• $o',
+        ].join('\n');
+      }
       return 'Polling';
     }
+    return t;
   }
 
   /// Ringkasan satu baris untuk kutipan dan ticker beranda.
@@ -899,6 +948,7 @@ class UserProfile {
   int get createdAt => intOf(data['created_at']);
   bool get isDeveloper => data['is_developer'] == true;
   bool get isAdmin => data['role'] == 'admin';
+  bool get isOwner => data['is_owner'] == true;
   bool get isPremium =>
       data['premium_aktif'] == true ||
       intOf(data['premium_until']) > DateTime.now().millisecondsSinceEpoch;

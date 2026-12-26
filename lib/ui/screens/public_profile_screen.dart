@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_card.dart';
 import '../widgets/profile_backdrop.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
@@ -25,6 +27,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   PublicProfile? _profile;
   ProfileActivity? _activity;
   FriendState _friends = const FriendState();
+  AffinityProfile? _affinity;
   bool _loading = true, _busy = false;
   String? _error;
 
@@ -52,11 +55,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       try {
         friends = await cloud.friends();
       } catch (_) {}
+      AffinityProfile? affinity;
+      try {
+        affinity = await cloud.affinityProfile(widget.userId);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _profile = profile;
         _activity = activity;
         _friends = friends;
+        _affinity = affinity;
         _loading = false;
       });
     } catch (e) {
@@ -331,6 +339,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ],
             ),
           ),
+          if (!self) ...[const SizedBox(height: 14), _kartuAfinitas(p)],
           const SizedBox(height: 14),
           if (activity == null)
             const Padding(
@@ -362,6 +371,156 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _kartuAfinitas(PublicProfile p) {
+    final a = _affinity;
+    if (a == null) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: K.surface,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.favorite_rounded, color: K.rose, size: 17),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Afinitas',
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Kirim gift Premium',
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final sent = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => GiftDialog(
+                            contextKind: 'profil',
+                            fixedTarget: p.id,
+                          ),
+                        );
+                        if (sent == true && mounted) {
+                          message(context, 'Gift Premium terkirim.');
+                        }
+                      },
+                icon: Icon(
+                  Icons.card_giftcard_rounded,
+                  color: K.accent,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          if (!a.visible)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Pengguna ini menyembunyikan daftar afinitasnya.',
+                style: TextStyle(color: K.muted, fontSize: 11.5),
+              ),
+            )
+          else if (a.relationships.isEmpty && a.pair == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Belum ada hubungan afinitas.',
+                style: TextStyle(color: K.muted, fontSize: 11.5),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final r in [
+                    if (a.pair != null) a.pair!,
+                    ...a.relationships,
+                  ])
+                    GestureDetector(
+                      onTap: () => openPage(
+                        context,
+                        PublicProfileScreen(userId: r.userId),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: K.elevated,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          '${r.kind.label} · ${r.name}',
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (a.canRequest && a.requestEnabled && !a.isFriend && a.pair == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _kirimAfinitas(p),
+                icon: const Icon(Icons.favorite_border_rounded, size: 17),
+                label: const Text('Ajukan afinitas'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _kirimAfinitas(PublicProfile p) async {
+    final kind = await showModalBottomSheet<AffinityKind>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                'Pilih jenis afinitas',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final k in AffinityKind.semua)
+              ListTile(
+                leading: const Icon(Icons.favorite_rounded, color: K.rose),
+                title: Text(k.label),
+                subtitle: Text('Maksimal ${k.limit} orang'),
+                onTap: () => Navigator.pop(sheet, k),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (kind == null || !mounted) return;
+    await _act(
+      () => context.read<AppState>().cloud.requestAffinity(p.id, kind),
     );
   }
 

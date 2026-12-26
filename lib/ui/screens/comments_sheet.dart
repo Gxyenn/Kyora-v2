@@ -10,6 +10,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
 import 'public_profile_screen.dart';
 import '../widgets/verified_badge.dart';
@@ -866,7 +867,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
       ..sort(
         (a, b) => (b.likes + b.replyCount).compareTo(a.likes + a.replyCount),
       );
-    return ListView.separated(
+    final user = context.watch<AppState>().user;
+    return ListView(
       shrinkWrap: widget.inline,
       physics: widget.inline ? const NeverScrollableScrollPhysics() : null,
       padding: EdgeInsets.fromLTRB(
@@ -875,9 +877,30 @@ class _CommentsSheetState extends State<CommentsSheet> {
         widget.inline ? 0 : 16,
         12,
       ),
-      itemCount: sorted.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => _GiftCommentCard(comment: sorted[i]),
+      children: [
+        if (user != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => GiftDialog(
+                    contextKind: 'komentar',
+                    episodeSlug: widget.episodeSlug,
+                    animeSlug: widget.animeSlug,
+                  ),
+                );
+                if (ok == true && mounted) await _load(silent: true);
+              },
+              icon: const Icon(KyoraIcons.gift, size: 17),
+              label: const Text('Giveaway Premium'),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (final c in sorted) _buildThread(c),
+      ],
     );
   }
 
@@ -1389,7 +1412,11 @@ class _CommentTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 if (comment.isGift)
-                  _GiftCommentCard(comment: comment)
+                  GiftCard(
+                    giftId: comment.giftId,
+                    compact: true,
+                    onDelete: canDelete ? onDelete : null,
+                  )
                 else
                   Text(
                     comment.body,
@@ -1477,70 +1504,4 @@ class _ActionLabel extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GiftCommentCard extends StatelessWidget {
-  const _GiftCommentCard({required this.comment});
-  final CommentItem comment;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      gradient: LinearGradient(
-        colors: [
-          K.accent.withValues(alpha: .34),
-          K.gold.withValues(alpha: .20),
-          K.accent.withValues(alpha: .10),
-        ],
-      ),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .22),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(KyoraIcons.gift, color: K.gold, size: 20),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'GIFT PREMIUM',
-                style: TextStyle(
-                  color: K.gold,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .8,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Giveaway dari ${comment.authorName}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Giveaway Premium di episode ini',
-                style: TextStyle(color: K.muted, fontSize: 10.5),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }

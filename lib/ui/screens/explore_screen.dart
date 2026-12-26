@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'afinitas_screen.dart';
 import 'clan_screen.dart';
+import 'downloads_screen.dart';
+import 'kyrstal_screen.dart';
+import 'kyroom_screen.dart';
 import 'leaderboard_screen.dart';
+import 'premium_screen.dart';
 
 /// Explore — port tampilan `ExploreScreen.kt`: banner Leaderboard dan menu fitur.
 /// Banner Leaderboard sudah tersambung ke data asli; menu komunitas menyusul
@@ -32,18 +37,11 @@ const _menu = [
     Icons.shield_rounded,
   ),
   _Menu(
-    'Gacha',
-    'Summon border',
+    'Kyrstal',
+    'Gacha border & warna',
     Color(0xFF7052E8),
     Color(0xFF3B1FA8),
     Icons.diamond_rounded,
-  ),
-  _Menu(
-    'Game',
-    'Duel catur',
-    Color(0xFF14B8A6),
-    Color(0xFF047857),
-    Icons.sports_esports_rounded,
   ),
   _Menu(
     'Kyroom',
@@ -51,6 +49,20 @@ const _menu = [
     Color(0xFFF59E0B),
     Color(0xFFE11D48),
     Icons.mic_rounded,
+  ),
+  _Menu(
+    'Premium',
+    'Langganan & manfaat',
+    Color(0xFFFFB020),
+    Color(0xFFB45309),
+    Icons.workspace_premium_rounded,
+  ),
+  _Menu(
+    'Unduhan',
+    'Tonton offline',
+    Color(0xFF10B981),
+    Color(0xFF047857),
+    Icons.download_rounded,
   ),
 ];
 
@@ -178,9 +190,22 @@ class _KartuMenu extends StatelessWidget {
     button: true,
     label: menu.judul,
     child: GestureDetector(
-      onTap: () => menu.judul == 'Clan'
-          ? openPage(context, const ClanScreen())
-          : _segera(context, menu.judul),
+      onTap: () {
+        final page = switch (menu.judul) {
+          'Afinitas' => const AfinitasScreen(),
+          'Clan' => const ClanScreen(),
+          'Kyrstal' => const KyrstalScreen(),
+          'Kyroom' => const KyroomScreen(),
+          'Premium' => const PremiumScreen(),
+          'Unduhan' => const DownloadsScreen(),
+          _ => null,
+        };
+        if (page != null) {
+          openPage(context, page);
+        } else {
+          _segera(context, menu.judul);
+        }
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: SizedBox(

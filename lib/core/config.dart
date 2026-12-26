@@ -59,6 +59,10 @@ abstract final class AppConfig {
     'KYORA_VERSION_NAME',
     defaultValue: '3.0.3',
   );
+  static const appVersionCode = int.fromEnvironment(
+    'KYORA_VERSION_CODE',
+    defaultValue: 30003,
+  );
 }
 
 /// Header video menurut host — port `ApiConfig.headerStream` Kotlin.

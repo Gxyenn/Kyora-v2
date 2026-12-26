@@ -244,3 +244,417 @@ extension ClanManageApi on CloudApi {
     body: {'role': role},
   );
 }
+
+// ---------------------------------------------------------------------------
+// Chat clan, Clan Hall, gacha emblem/warna, wallet bersama, aktivitas & notifikasi
+// ---------------------------------------------------------------------------
+
+class ClanChatMessage {
+  ClanChatMessage.fromJson(Json j)
+    : id = textOf(j['id']),
+      userId = textOf(j['user_id']),
+      name = textOf(j['name'], 'Pengguna'),
+      avatarUrl = textOf(j['avatar_url']),
+      avatarFrame = textOf(j['avatar_frame']),
+      role = textOf(j['role'], 'member'),
+      body = textOf(j['body']),
+      publicId = textOf(j['public_id']),
+      userRole = textOf(j['user_role'], 'member'),
+      userTag = textOf(j['user_tag']),
+      isDeveloper = j['is_developer'] == true,
+      online = j['online'] == true,
+      replyId = textOf(j['reply_id']),
+      replyName = textOf(j['reply_name']),
+      replyPreview = textOf(j['reply_preview']),
+      replyIsPhoto = j['reply_is_foto'] == true,
+      edited = j['edited'] == true,
+      createdAt = textOf(j['created_at']);
+  final String id, userId, name, avatarUrl, avatarFrame, role, body;
+  final String publicId, userRole, userTag, replyId, replyName, replyPreview;
+  final bool isDeveloper, online, replyIsPhoto, edited;
+  final String createdAt;
+}
+
+class ClanChatPage {
+  const ClanChatPage(this.items, this.nextCursor, this.onlineCount);
+  final List<ClanChatMessage> items;
+  final String nextCursor;
+  final int onlineCount;
+}
+
+class ClanHallRoom {
+  ClanHallRoom.fromJson(Json j)
+    : animeSlug = textOf(j['anime_slug']),
+      animeTitle = textOf(j['anime_title']),
+      episodeSlug = textOf(j['episode_slug']),
+      episodeTitle = textOf(j['episode_title']),
+      positionSeconds = double.tryParse('${j['position_seconds']}') ?? 0,
+      isPlaying = j['is_playing'] == true,
+      hostId = textOf(j['host_id']),
+      updatedAt = textOf(j['updated_at']);
+  final String animeSlug,
+      animeTitle,
+      episodeSlug,
+      episodeTitle,
+      hostId,
+      updatedAt;
+  final double positionSeconds;
+  final bool isPlaying;
+}
+
+class ClanHallViewer {
+  const ClanHallViewer(this.userId, this.name, this.avatarUrl);
+  final String userId, name, avatarUrl;
+}
+
+class ClanHallMessage {
+  const ClanHallMessage(
+    this.id,
+    this.userId,
+    this.name,
+    this.avatarUrl,
+    this.body,
+    this.createdAt,
+  );
+  final String id, userId, name, avatarUrl, body, createdAt;
+}
+
+class ClanHallData {
+  const ClanHallData({
+    required this.room,
+    required this.serverTime,
+    required this.viewers,
+    required this.messages,
+  });
+  final ClanHallRoom room;
+  final String serverTime;
+  final List<ClanHallViewer> viewers;
+  final List<ClanHallMessage> messages;
+}
+
+class ClanGachaItem {
+  ClanGachaItem.fromJson(Json j)
+    : id = textOf(j['id']),
+      kind = textOf(j['kind']),
+      name = textOf(j['name'], 'Item'),
+      description = textOf(j['description']),
+      rarity = textOf(j['rarity'], 'C'),
+      colorHex = textOf(j['color_hex'], '#8B5CF6'),
+      symbol = textOf(j['symbol']),
+      owned = j['owned'] == true,
+      equipped = j['equipped'] == true,
+      icon = textOf(j['icon']),
+      weight = intOf(j['weight'], 1);
+  final String id, kind, name, description, rarity, colorHex, symbol, icon;
+  final bool owned, equipped;
+  final int weight;
+}
+
+class ClanGachaHistory {
+  ClanGachaHistory.fromJson(Json j)
+    : id = textOf(j['id']),
+      itemId = textOf(j['item_id']),
+      itemName = textOf(j['item_name']),
+      kind = textOf(j['kind']),
+      rarity = textOf(j['rarity'], 'C'),
+      colorHex = textOf(j['color_hex'], '#8B5CF6'),
+      isDuplicate = j['is_duplicate'] == true,
+      refundKyrstal = intOf(j['refund_kyrstal']),
+      actorName = textOf(j['actor_name']),
+      actorAvatar = textOf(j['actor_avatar']),
+      createdAt = textOf(j['created_at']),
+      batchSize = intOf(j['batch_size'], 1);
+  final String id, itemId, itemName, kind, rarity, colorHex;
+  final bool isDuplicate;
+  final int refundKyrstal, batchSize;
+  final String actorName, actorAvatar, createdAt;
+}
+
+class ClanGachaInfo {
+  const ClanGachaInfo({
+    required this.items,
+    required this.history,
+    required this.pullsSinceLegendary,
+    required this.pullsSinceMythic,
+    required this.totalPulls,
+    required this.costSingle,
+    required this.costTen,
+    required this.refunds,
+  });
+  final List<ClanGachaItem> items;
+  final List<ClanGachaHistory> history;
+  final int pullsSinceLegendary, pullsSinceMythic, totalPulls;
+  final int costSingle, costTen;
+  final Map<String, int> refunds;
+}
+
+class ClanGachaResult {
+  ClanGachaResult.fromJson(Json j)
+    : itemId = textOf(j['item_id']),
+      name = textOf(j['name'], 'Item'),
+      kind = textOf(j['kind']),
+      rarity = textOf(j['rarity'], 'C'),
+      colorHex = textOf(j['color_hex'], '#8B5CF6'),
+      isDuplicate = j['is_duplicate'] == true,
+      refundKyrstal = intOf(j['refund_kyrstal']),
+      icon = textOf(j['icon']);
+  final String itemId, name, kind, rarity, colorHex, icon;
+  final bool isDuplicate;
+  final int refundKyrstal;
+}
+
+class ClanGachaPull {
+  const ClanGachaPull(
+    this.cost,
+    this.refundTotal,
+    this.balanceAfter,
+    this.results,
+  );
+  final int cost, refundTotal, balanceAfter;
+  final List<ClanGachaResult> results;
+}
+
+class ClanWallet {
+  const ClanWallet(this.balance, this.totalIn, this.totalOut);
+  final int balance, totalIn, totalOut;
+}
+
+class ClanLedgerItem {
+  ClanLedgerItem.fromJson(Json j)
+    : id = textOf(j['id']),
+      txType = textOf(j['tx_type']),
+      amount = intOf(j['amount']),
+      actorName = textOf(j['actor_name']),
+      note = textOf(j['note']),
+      balanceAfter = intOf(j['balance_after']),
+      createdAt = textOf(j['created_at']);
+  final String id, txType, actorName, note, createdAt;
+  final int amount, balanceAfter;
+}
+
+class ClanWalletData {
+  const ClanWalletData(this.wallet, this.items, this.nextCursor);
+  final ClanWallet wallet;
+  final List<ClanLedgerItem> items;
+  final String nextCursor;
+}
+
+class ClanActivity {
+  ClanActivity.fromJson(Json j)
+    : id = textOf(j['id']),
+      actionType = textOf(j['action_type']),
+      actorName = textOf(j['actor_name']),
+      summary = textOf(j['summary']),
+      createdAt = textOf(j['created_at']);
+  final String id, actionType, actorName, summary, createdAt;
+}
+
+class ClanNotification {
+  ClanNotification.fromJson(Json j)
+    : id = textOf(j['id']),
+      title = textOf(j['title']),
+      body = textOf(j['body']),
+      readAt = textOf(j['read_at']),
+      createdAt = textOf(j['created_at']);
+  final String id, title, body, readAt, createdAt;
+  bool get isRead => readAt.isNotEmpty;
+}
+
+extension ClanChatApi on CloudApi {
+  Future<ClanChatPage> clanChat(
+    String id, {
+    String cursor = '',
+    String after = '',
+  }) async {
+    final data = await _clan(
+      'GET',
+      '/clan/$id/chat',
+      query: {
+        'limit': '30',
+        if (cursor.isNotEmpty) 'cursor': cursor,
+        if (after.isNotEmpty) 'after': after,
+      },
+    );
+    return ClanChatPage(
+      objectsOf(data['items']).map(ClanChatMessage.fromJson).toList(),
+      textOf(data['next_cursor']),
+      intOf(data['online_count']),
+    );
+  }
+
+  Future<void> sendClanChat(String id, String body, {String replyId = ''}) =>
+      _clan(
+        'POST',
+        '/clan/$id/chat',
+        body: {'body': body, if (replyId.isNotEmpty) 'reply_id': replyId},
+      );
+
+  Future<void> editClanChat(String id, String msgId, String body) =>
+      _clan('PATCH', '/clan/$id/chat/$msgId', body: {'body': body});
+
+  Future<void> deleteClanChat(String id, String msgId) =>
+      _clan('DELETE', '/clan/$id/chat/$msgId');
+
+  Future<void> muteClanMember(
+    String id,
+    String userId, {
+    int minutes = 30,
+    String reason = '',
+  }) => _clan(
+    'POST',
+    '/clan/$id/chat/mute',
+    body: {'user_id': userId, 'minutes': minutes, 'reason': reason},
+  );
+
+  Future<void> unmuteClanMember(String id, String userId) =>
+      _clan('POST', '/clan/$id/chat/unmute', body: {'user_id': userId});
+
+  Future<ClanHallData> clanHall(String id) async {
+    final d = await _clan('GET', '/clan/$id/hall');
+    return ClanHallData(
+      room: ClanHallRoom.fromJson(objectOf(d['room'])),
+      serverTime: textOf(d['server_time']),
+      viewers: [
+        for (final v in objectsOf(d['viewers']))
+          ClanHallViewer(
+            textOf(v['user_id']),
+            textOf(v['name'], 'Pengguna'),
+            textOf(v['avatar_url']),
+          ),
+      ],
+      messages: [
+        for (final m in objectsOf(d['messages']))
+          ClanHallMessage(
+            textOf(m['id']),
+            textOf(m['user_id']),
+            textOf(m['name'], 'Pengguna'),
+            textOf(m['avatar_url']),
+            textOf(m['body']),
+            textOf(m['created_at']),
+          ),
+      ],
+    );
+  }
+
+  Future<void> updateClanHall(
+    String id, {
+    required String animeSlug,
+    required String animeTitle,
+    required String episodeSlug,
+    required String episodeTitle,
+    required double positionSeconds,
+    required bool isPlaying,
+  }) => _clan(
+    'POST',
+    '/clan/$id/hall/update',
+    body: {
+      'anime_slug': animeSlug,
+      'anime_title': animeTitle,
+      'episode_slug': episodeSlug,
+      'episode_title': episodeTitle,
+      'position_seconds': positionSeconds,
+      'is_playing': isPlaying,
+    },
+  );
+
+  Future<void> clanHallHeartbeat(String id) =>
+      _clan('POST', '/clan/$id/hall/heartbeat');
+
+  Future<void> sendClanHallChat(String id, String body) =>
+      _clan('POST', '/clan/$id/hall/chat', body: {'body': body});
+
+  Future<ClanGachaInfo> clanGacha(String id) async {
+    final d = await _clan('GET', '/clan/$id/gacha');
+    final pity = objectOf(d['pity']);
+    final costs = objectOf(d['costs']);
+    final refundsRaw = objectOf(d['refunds']);
+    return ClanGachaInfo(
+      items: objectsOf(d['items']).map(ClanGachaItem.fromJson).toList(),
+      history: objectsOf(d['history']).map(ClanGachaHistory.fromJson).toList(),
+      pullsSinceLegendary: intOf(pity['pulls_since_legendary']),
+      pullsSinceMythic: intOf(pity['pulls_since_mythic']),
+      totalPulls: intOf(pity['total_pulls']),
+      costSingle: intOf(costs['single'], 500),
+      costTen: intOf(costs['ten'], 5000),
+      refunds: {
+        for (final k in ['C', 'R', 'E', 'L', 'M']) k: intOf(refundsRaw[k]),
+      },
+    );
+  }
+
+  Future<ClanGachaPull> clanGachaPull(String id, int count) async {
+    final d = await _clan(
+      'POST',
+      '/clan/$id/gacha/pull',
+      body: {'count': count},
+    );
+    return ClanGachaPull(
+      intOf(d['cost']),
+      intOf(d['refund_total']),
+      intOf(d['balance_after']),
+      objectsOf(d['results']).map(ClanGachaResult.fromJson).toList(),
+    );
+  }
+
+  Future<void> clanGachaEquip(String id, String itemId) =>
+      _clan('POST', '/clan/$id/gacha/equip', body: {'item_id': itemId});
+
+  Future<ClanWalletData> clanWallet(String id, {String cursor = ''}) async {
+    final d = await _clan(
+      'GET',
+      '/clan/$id/wallet',
+      query: {'limit': '20', if (cursor.isNotEmpty) 'cursor': cursor},
+    );
+    final w = objectOf(d['wallet']);
+    return ClanWalletData(
+      ClanWallet(
+        intOf(w['balance']),
+        intOf(w['total_in']),
+        intOf(w['total_out']),
+      ),
+      objectsOf(d['items']).map(ClanLedgerItem.fromJson).toList(),
+      textOf(d['next_cursor']),
+    );
+  }
+
+  Future<void> donateClan(String id, int amount, {String note = ''}) => _clan(
+    'POST',
+    '/clan/$id/donate',
+    body: {
+      'amount': amount,
+      'note': note,
+      'idempotency_key': '${DateTime.now().microsecondsSinceEpoch}-$id-$amount',
+    },
+  );
+
+  Future<void> spendClanWallet(String id, int amount, {required String note}) =>
+      _clan(
+        'POST',
+        '/clan/$id/wallet/spend',
+        body: {
+          'amount': amount,
+          'note': note,
+          'idempotency_key':
+              '${DateTime.now().microsecondsSinceEpoch}-$id-spend',
+        },
+      );
+
+  Future<void> buyClanSlots(String id, int amount) =>
+      _clan('POST', '/clan/$id/member-slots', body: {'amount': amount});
+
+  Future<List<ClanActivity>> clanActivity(String id) async {
+    final d = await _clan('GET', '/clan/$id/activity', query: {'limit': '30'});
+    return objectsOf(d['items']).map(ClanActivity.fromJson).toList();
+  }
+
+  Future<(List<ClanNotification>, int)> clanNotifications() async {
+    final d = await _clan('GET', '/clan/notifications', query: {'limit': '30'});
+    return (
+      objectsOf(d['items']).map(ClanNotification.fromJson).toList(),
+      intOf(d['unread']),
+    );
+  }
+
+  Future<void> markClanNotificationsRead() =>
+      _clan('POST', '/clan/notifications/read');
+}

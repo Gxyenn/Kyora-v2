@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/chat_themes.dart';
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/chat_extras.dart';
 import '../widgets/common.dart';
+import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
 import '../kyora_icons.dart';
 import 'public_profile_screen.dart';
@@ -41,12 +45,17 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   Timer? _poll, _tick;
   List<GlobalRoom> _rooms = [];
   List<GlobalMessage> _messages = [];
+  final Map<String, HasilPoll> _pollHasil = {};
+  final Map<String, HasilPoll> _reaksi = {};
   GlobalMessage? _reply, _edit;
   String? _roomId, _error, _highlight;
   bool _loading = true;
   bool _sending = false;
   int _cooldown = 0;
   int _quiet = 0;
+  XFile? _photo;
+  List<String> _mentions = [];
+  Timer? _mentionDebounce;
 
   GlobalRoom? get _room => _rooms.where((r) => r.id == _roomId).firstOrNull;
 
@@ -60,6 +69,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   void dispose() {
     _poll?.cancel();
     _tick?.cancel();
+    _mentionDebounce?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -136,6 +146,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         _loading = false;
         _error = null;
       });
+      unawaited(_refreshExtras(list));
       if (changed && widget.peer == null) {
         unawaited(cloud.markGlobalRead(roomId).then((_) {}, onError: (_) {}));
       }
@@ -148,12 +159,125 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
   }
 
+  Future<void> _refreshExtras(List<GlobalMessage> list) async {
+    if (widget.peer != null) return;
+    final cloud = context.read<AppState>().cloud;
+    final pollIds = list
+        .where((m) => m.poll.valid)
+        .map((m) => m.id)
+        .take(50)
+        .toList();
+    final reactIds = list.map((m) => m.id).take(50).toList();
+    try {
+      final polls = await cloud.pollHasil(pollIds);
+      final reacts = await cloud.reaksiHasil(reactIds);
+      if (!mounted) return;
+      setState(() {
+        _pollHasil.addAll(polls);
+        _reaksi.addAll(reacts);
+      });
+    } catch (_) {
+      // Hasil polling/reaksi opsional; pesan tetap tampil.
+    }
+  }
+
+  Future<void> _kirimStiker(String url) async {
+    final roomId = _roomId;
+    if (roomId == null || _sending) return;
+    final cloud = context.read<AppState>().cloud;
+    final reply = _reply;
+    setState(() => _sending = true);
+    try {
+      if (widget.peer != null) {
+        await cloud.sendDirectMessage(
+          roomId,
+          '#stk $url',
+          replyId: reply?.id,
+          replyPreview: reply?.preview,
+        );
+      } else {
+        await cloud.sendGlobalMessage(roomId, '#stk $url', replyId: reply?.id);
+      }
+      if (!mounted) return;
+      setState(() => _reply = null);
+      _startCooldown(
+        _room?.isAnnouncement == true ? _room!.slowSeconds : _cooldownSeconds,
+      );
+      await _refresh();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _kirimPoll(ChatPoll poll) async {
+    final roomId = _roomId;
+    if (roomId == null || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await context.read<AppState>().cloud.sendGlobalMessage(
+        roomId,
+        poll.toBody(),
+      );
+      if (!mounted) return;
+      await _refresh();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _pilihFoto() async {
+    final pick = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 88,
+    );
+    if (pick == null || !mounted) return;
+    setState(() => _photo = pick);
+  }
+
+  void _onInputChanged(String value) {
+    _mentionDebounce?.cancel();
+    final match = RegExp(r'(?:^|\s)@([a-zA-Z0-9_]{1,30})$').firstMatch(value);
+    if (match == null) {
+      if (_mentions.isNotEmpty) setState(() => _mentions = []);
+      return;
+    }
+    final q = match.group(1)!;
+    _mentionDebounce = Timer(const Duration(milliseconds: 280), () async {
+      try {
+        final list = await context.read<AppState>().cloud.mentionSuggestions(q);
+        if (mounted) setState(() => _mentions = list.take(6).toList());
+      } catch (_) {}
+    });
+  }
+
+  void _insertMention(String handle) {
+    final text = _input.text;
+    final match = RegExp(r'@([a-zA-Z0-9_]{1,30})$').firstMatch(text);
+    if (match == null) return;
+    final next = '${text.substring(0, match.start)}@$handle ';
+    _input.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() => _mentions = []);
+  }
+
   void _selectRoom(GlobalRoom room) {
     if (room.id == _roomId) return;
     setState(() {
       _roomId = room.id;
       _messages = [];
       _keys.clear();
+      _pollHasil.clear();
+      _reaksi.clear();
+      _photo = null;
+      _mentions = [];
       _reply = null;
       if (_edit != null) _input.clear();
       _edit = null;
@@ -180,32 +304,48 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final roomId = _roomId;
     final edit = _edit;
     final reply = _reply;
-    if (text.isEmpty || roomId == null || _sending) return;
+    final photo = _photo;
+    if ((text.isEmpty && (photo == null || edit != null)) ||
+        roomId == null ||
+        _sending) {
+      return;
+    }
     if (edit == null && _cooldown > 0) return;
     final cloud = context.read<AppState>().cloud;
     setState(() => _sending = true);
     try {
+      var body = text;
+      if (photo != null && edit == null) {
+        final url = await uploadChatPhoto(
+          context: context,
+          file: photo,
+          jenis: widget.peer == null ? 'chat_global' : 'chat_pb',
+        );
+        body = '#imgs $url${text.isEmpty ? '' : '\n$text'}';
+      }
       if (widget.peer != null) {
         if (edit != null) {
-          await cloud.editDirectMessage(edit.id, text);
+          await cloud.editDirectMessage(edit.id, body);
         } else {
           await cloud.sendDirectMessage(
             roomId,
-            text,
+            body,
             replyId: reply?.id,
             replyPreview: reply?.preview,
           );
         }
       } else if (edit != null) {
-        await cloud.editGlobalMessage(edit.id, text);
+        await cloud.editGlobalMessage(edit.id, body);
       } else {
-        await cloud.sendGlobalMessage(roomId, text, replyId: reply?.id);
+        await cloud.sendGlobalMessage(roomId, body, replyId: reply?.id);
       }
       if (!mounted) return;
       _input.clear();
       setState(() {
         _edit = null;
         _reply = null;
+        _photo = null;
+        _mentions = [];
       });
       if (edit == null) {
         final room = _room;
@@ -298,6 +438,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               if (msg.caption.isNotEmpty)
                 item(KyoraIcons.contentCopy, 'Salin', () {
                   Clipboard.setData(ClipboardData(text: msg.caption));
+                }),
+              if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
+                item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
+                  final url = msg.sticker.isNotEmpty
+                      ? msg.sticker
+                      : msg.images.first;
+                  await context.read<AppState>().saveGif(url);
+                  if (mounted) {
+                    message(context, const AppFailure('GIF disimpan.'));
+                  }
                 }),
               // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
               if (mine &&
@@ -405,6 +555,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               child: Row(children: [for (final room in _rooms) _tab(room)]),
             ),
           ),
+        IconButton(
+          tooltip: 'Tema gelembung chat',
+          onPressed: _pilihTemaChat,
+          icon: Icon(Icons.palette_rounded, color: K.accent),
+        ),
         if (owner && _messages.isNotEmpty)
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
@@ -519,8 +674,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         color: _highlight == msg.id
             ? K.tagIsi
             : mine
-            ? K.pilihanBrush
+            ? null
             : K.surface,
+        gradient: mine && _highlight != msg.id
+            ? LinearGradient(
+                colors: [
+                  chatThemeById(context.watch<AppState>().chatTheme).from,
+                  chatThemeById(context.read<AppState>().chatTheme).to,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -585,20 +750,83 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
             ),
           if (msg.sticker.isNotEmpty)
-            Poster(
-              msg.sticker,
-              width: 128,
-              height: 128,
-              fit: BoxFit.contain,
-              label: 'Stiker',
+            GestureDetector(
+              onTap: () => _viewImage(msg.sticker),
+              child: Image.network(
+                msg.sticker,
+                width: 128,
+                height: 128,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox(
+                  width: 128,
+                  height: 128,
+                  child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                ),
+              ),
             ),
-          if (msg.caption.isNotEmpty)
+          if (msg.poll.valid)
+            PollCard(
+              poll: msg.poll,
+              hasil: _pollHasil[msg.id],
+              onVote: (opsi) async {
+                final cloud = context.read<AppState>().cloud;
+                try {
+                  await cloud.pollPilih(msg.id, opsi);
+                  final hasil = await cloud.pollHasil([msg.id]);
+                  if (mounted && hasil[msg.id] != null) {
+                    setState(() => _pollHasil[msg.id] = hasil[msg.id]!);
+                  }
+                } catch (e) {
+                  if (mounted) message(context, e);
+                }
+              },
+            ),
+          if (msg.giftId.isNotEmpty)
+            GiftCard(giftId: msg.giftId, compact: true),
+          if (msg.caption.isNotEmpty && !msg.poll.valid && msg.giftId.isEmpty)
             Text(
               msg.caption,
               style: const TextStyle(
                 color: K.text,
                 fontSize: 13.5,
                 height: 1.4,
+              ),
+            ),
+          if (widget.peer == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: ReactionBar(
+                hasil: _reaksi[msg.id],
+                onReact: (r) async {
+                  final before = _reaksi[msg.id];
+                  final mine = before?.mine ?? -1;
+                  final next = mine == r ? -1 : r;
+                  final counts = List<int>.generate(
+                    6,
+                    (i) =>
+                        before?.counts.length != null &&
+                            i < before!.counts.length
+                        ? before.counts[i]
+                        : 0,
+                  );
+                  if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
+                    counts[mine]--;
+                  }
+                  if (next >= 0 && next < counts.length) counts[next]++;
+                  setState(() {
+                    _reaksi[msg.id] = HasilPoll(counts, next);
+                  });
+                  try {
+                    await context.read<AppState>().cloud.reaksiPilih(
+                      msg.id,
+                      next,
+                    );
+                  } catch (e) {
+                    if (mounted && before != null) {
+                      setState(() => _reaksi[msg.id] = before);
+                    }
+                  }
+                },
               ),
             ),
           const SizedBox(height: 2),
@@ -702,13 +930,135 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     ),
   );
 
+  Future<void> _pilihTemaChat() async {
+    final app = context.read<AppState>();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tema gelembung chat',
+                style: Theme.of(sheet).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Mengubah warna gelembung pesanmu sendiri.',
+                style: TextStyle(color: K.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final t in chatThemes)
+                    GestureDetector(
+                      onTap: () async {
+                        await app.setChatTheme(t.id);
+                        if (sheet.mounted) Navigator.pop(sheet);
+                      },
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [t.from, t.to],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              border: app.chatTheme == t.id
+                                  ? Border.all(color: Colors.white, width: 2)
+                                  : null,
+                            ),
+                            child: app.chatTheme == t.id
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.name,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _composer(double pad) {
     final target = _edit ?? _reply;
     final waiting = _edit == null && _cooldown > 0;
+    final room = _room;
+    final announcement = room?.isAnnouncement ?? false;
+    final owner = AppConfig.isOwner(context.read<AppState>().user?.email ?? '');
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
       child: Column(
         children: [
+          if (_mentions.isNotEmpty)
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _mentions.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (_, i) => ActionChip(
+                  label: Text('@${_mentions[i]}'),
+                  onPressed: () => _insertMention(_mentions[i]),
+                ),
+              ),
+            ),
+          if (_photo != null && _edit == null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(KyoraIcons.image, size: 16, color: K.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _photo!.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.text, fontSize: 11.5),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus foto',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _photo = null),
+                    icon: const Icon(KyoraIcons.close, size: 16),
+                  ),
+                ],
+              ),
+            ),
           if (target != null)
             Row(
               children: [
@@ -741,6 +1091,64 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
           Row(
             children: [
+              if (_edit == null && !announcement)
+                IconButton(
+                  tooltip: 'Stiker & GIF',
+                  onPressed: _sending
+                      ? null
+                      : () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: K.sheetSurface,
+                          builder: (_) => StickerGifSheet(
+                            jenisUpload: widget.peer == null
+                                ? 'chat_global'
+                                : 'chat_pb',
+                            onSend: _kirimStiker,
+                          ),
+                        ),
+                  icon: Icon(KyoraIcons.sticker, color: K.accent, size: 22),
+                ),
+              if (_edit == null)
+                IconButton(
+                  tooltip: 'Foto',
+                  onPressed: _sending ? null : _pilihFoto,
+                  icon: Icon(KyoraIcons.image, color: K.accent, size: 22),
+                ),
+              if (_edit == null && announcement && owner)
+                IconButton(
+                  tooltip: 'Buat polling',
+                  onPressed: _sending
+                      ? null
+                      : () async {
+                          final poll = await showDialog<ChatPoll>(
+                            context: context,
+                            builder: (_) => const PollDialog(),
+                          );
+                          if (poll != null) await _kirimPoll(poll);
+                        },
+                  icon: Icon(KyoraIcons.campaign, color: K.accent, size: 22),
+                ),
+              if (_edit == null && !announcement)
+                IconButton(
+                  tooltip: 'Gift Premium',
+                  onPressed: _sending
+                      ? null
+                      : () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (_) => GiftDialog(
+                              contextKind: widget.peer == null
+                                  ? 'chat_global'
+                                  : 'profil',
+                              roomId: _roomId ?? '',
+                              fixedTarget: widget.peer?.id,
+                            ),
+                          );
+                          if (ok == true) await _refresh();
+                        },
+                  icon: const Icon(KyoraIcons.gift, color: K.gold, size: 21),
+                ),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -748,8 +1156,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   maxLines: 4,
                   maxLength: 1000,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis pesan…',
+                  onChanged: _onInputChanged,
+                  decoration: InputDecoration(
+                    hintText: _photo != null
+                        ? 'Keterangan foto…'
+                        : 'Tulis pesan…',
                     counterText: '',
                     isDense: true,
                   ),

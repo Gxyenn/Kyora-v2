@@ -10,8 +10,14 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
+import 'afinitas_screen.dart';
 import 'detail_screen.dart';
+import 'downloads_screen.dart';
 import 'feedback_screen.dart';
+import 'kyrstal_screen.dart';
+import 'premium_screen.dart';
+import 'system_screen.dart';
+import 'update_screen.dart';
 import 'onboarding_screen.dart';
 import 'profile_settings_screen.dart';
 import 'watch_screen.dart';
@@ -41,6 +47,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(app.syncError ?? 'Koleksi dan riwayat sudah diperbarui.'),
+      ),
+    );
+  }
+
+  Future<void> _pilihModeKonten() async {
+    final app = context.read<AppState>();
+    const modes = [
+      ('anime', 'Anime', 'Katalog anime'),
+      ('donghua', 'Donghua', 'Katalog donghua'),
+      ('manga', 'Manga', 'Baca komik Jepang'),
+      ('manhwa', 'Manhwa', 'Baca komik Korea'),
+      ('manhua', 'Manhua', 'Baca komik China'),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: K.sheetSurface,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mode konten',
+                style: Theme.of(sheetCtx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Katalog dan menu utama mengikuti mode yang dipilih.',
+                style: TextStyle(color: K.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              for (final m in modes)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.$2),
+                  subtitle: Text(
+                    m.$3,
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+                  trailing: app.contentMode == m.$1
+                      ? Icon(Icons.check_rounded, color: K.accent)
+                      : null,
+                  onTap: () async {
+                    await app.setContentMode(m.$1);
+                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Mode ${m.$2} aktif.')),
+                      );
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -272,6 +336,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       value: app.notificationsEnabled,
                       onChanged: app.setNotificationsEnabled,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Notifikasi balasan',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Kabar balasan komentar, chat, dan tag saat aplikasi tertutup',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.replyPushEnabled,
+                      onChanged: app.setReplyPushEnabled,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -744,6 +830,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       'Edit profil, kualitas ${app.quality}, lanjut otomatis',
                   onTap: _openSettings,
                 ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.tune_rounded,
+                  title: 'Mode konten',
+                  subtitle:
+                      'Aktif: ${app.appModeLabel} (anime, donghua, komik)',
+                  onTap: _pilihModeKonten,
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.workspace_premium_rounded,
+                  title: 'Premium',
+                  subtitle: user?.isPremium == true
+                      ? 'Aktif · kelola langganan'
+                      : 'Langganan, paket & pembayaran',
+                  onTap: () => openPage(context, const PremiumScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.diamond_rounded,
+                  title: 'Kyrstal & gacha',
+                  subtitle: 'Border, warna nama & koleksi',
+                  onTap: () => openPage(context, const KyrstalScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.favorite_rounded,
+                  title: 'Afinitas',
+                  subtitle: 'Pasangan, sahabat & keluarga',
+                  onTap: () => openPage(context, const AfinitasScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.download_rounded,
+                  title: 'Unduhan offline',
+                  subtitle: 'Episode tersimpan di perangkat',
+                  onTap: () => openPage(context, const DownloadsScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
+                  icon: Icons.system_update_rounded,
+                  title: 'Perbarui aplikasi',
+                  subtitle: 'Periksa rilis terbaru Kyora',
+                  onTap: () => openPage(context, const UpdateScreen()),
+                ),
+                if (user != null &&
+                    (user.isAdmin || user.isDeveloper || user.isOwner)) ...[
+                  const SizedBox(height: 8),
+                  _BarisMenu(
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: 'Panel Admin',
+                    subtitle: 'Premium, pengguna, filter & sistem',
+                    onTap: () => openPage(context, const SystemScreen()),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 _BarisMenu(
                   icon: KyoraIcons.history,

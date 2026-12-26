@@ -1,0 +1,795 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/config.dart';
+import '../../data/chat_gif.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import 'common.dart';
+
+/// Panel stiker & GIF untuk chat: koleksi stiker akun (server `/stiker`),
+/// pencarian GIF Giphy, GIF tersimpan, dan unggah stiker baru.
+class StickerGifSheet extends StatefulWidget {
+  const StickerGifSheet({
+    super.key,
+    required this.onSend,
+    required this.jenisUpload,
+  });
+  final ValueChanged<String> onSend;
+  final String jenisUpload;
+
+  @override
+  State<StickerGifSheet> createState() => _StickerGifSheetState();
+}
+
+class _StickerGifSheetState extends State<StickerGifSheet> {
+  final _cari = TextEditingController();
+  int _tab = 0;
+  List<String> _stiker = [];
+  int _maks = 30;
+  bool _loading = true, _uploading = false;
+  String? _error;
+  List<GifItem> _gif = [];
+  bool _gifLoading = false;
+  String? _gifError;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStiker();
+    _loadGif('');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _cari.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadStiker() async {
+    try {
+      final (list, maks) = await context.read<AppState>().cloud.stikerDaftar();
+      if (!mounted) return;
+      setState(() {
+        _stiker = list;
+        _maks = maks;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyError(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadGif(String q) async {
+    setState(() {
+      _gifLoading = true;
+      _gifError = null;
+    });
+    try {
+      final list = q.trim().isEmpty
+          ? await GifService.trending()
+          : await GifService.search(q);
+      if (!mounted) return;
+      setState(() {
+        _gif = list;
+        _gifLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _gif = [];
+        _gifLoading = false;
+        _gifError =
+            'GIF online belum bisa dimuat. Kamu masih bisa memakai GIF tersimpan atau menempel tautan GIF.';
+      });
+    }
+  }
+
+  Future<void> _tambahStiker() async {
+    if (_uploading) return;
+    if (_stiker.length >= _maks) {
+      message(
+        context,
+        AppFailure(
+          'Koleksi stiker penuh (maks $_maks). Hapus stiker lama dulu.',
+        ),
+      );
+      return;
+    }
+    final pick = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1080,
+      maxHeight: 1080,
+    );
+    if (pick == null || !mounted) return;
+    final bytes = await pick.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 10 * 1024 * 1024) {
+      message(context, const AppFailure('Ukuran stiker maksimal 10 MB.'));
+      return;
+    }
+    setState(() => _uploading = true);
+    try {
+      final mime = _mimeDari(pick.name);
+      final cloud = context.read<AppState>().cloud;
+      final url = await cloud.uploadMedia(
+        Uint8List.fromList(bytes),
+        mime,
+        'stiker',
+      );
+      await cloud.stikerTambah(url);
+      await _loadStiker();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _hapusStiker(String url) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Hapus stiker ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Hapus', style: TextStyle(color: K.destructive)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await context.read<AppState>().cloud.stikerHapus(url);
+      await _loadStiker();
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  void _kirim(String url) {
+    Navigator.pop(context);
+    widget.onSend(url);
+  }
+
+  static String _mimeDari(String name) {
+    final n = name.toLowerCase();
+    if (n.endsWith('.gif')) return 'image/gif';
+    if (n.endsWith('.png')) return 'image/png';
+    if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.mp4')) return 'video/mp4';
+    return 'image/jpeg';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final saved = app.savedGifs;
+    final tinggi = MediaQuery.sizeOf(context).height * .62;
+    return SafeArea(
+      child: SizedBox(
+        height: tinggi,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: K.surface,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < 2; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _tab = i),
+                                child: Container(
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    gradient: _tab == i ? K.primaryBrush : null,
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: Text(
+                                    i == 0 ? 'Stiker' : 'GIF',
+                                    style: TextStyle(
+                                      color: _tab == i ? Colors.white : K.muted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(KyoraIcons.close, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: _tab == 0 ? _gridStiker() : _gridGif(app, saved)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gridStiker() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null && _stiker.isEmpty) {
+      return StatusPanel(title: _error!, onRetry: _loadStiker);
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 84,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
+      itemCount: _stiker.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _tambahStiker,
+            child: Container(
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (_uploading)
+                    const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    const Icon(KyoraIcons.plus, color: K.text, size: 22),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Buat',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '${_stiker.length}/$_maks',
+                    style: const TextStyle(color: K.muted, fontSize: 9),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final url = _stiker[i - 1];
+        return GestureDetector(
+          onTap: () => _kirim(url),
+          onLongPress: () => _hapusStiker(url),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ColoredBox(
+              color: K.surface,
+              child: Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    const Icon(KyoraIcons.brokenImage, color: K.muted),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _gridGif(AppState app, List<String> saved) {
+    final savedItems = saved
+        .map((u) => GifItem(u, u, u, 'GIF tersimpan'))
+        .toList();
+    final items = _cari.text.trim().isEmpty ? [...savedItems, ..._gif] : _gif;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _cari,
+                  onChanged: (v) {
+                    _debounce?.cancel();
+                    _debounce = Timer(
+                      const Duration(milliseconds: 450),
+                      () => _loadGif(v),
+                    );
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Cari GIF…',
+                    prefixIcon: Icon(KyoraIcons.search, size: 18),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Tambah tautan GIF',
+                onPressed: () => _tambahUrlGif(app),
+                icon: Icon(KyoraIcons.plus, color: K.accent),
+              ),
+            ],
+          ),
+        ),
+        if (saved.isNotEmpty && _cari.text.trim().isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(18, 0, 18, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'GIF tersimpan',
+                style: TextStyle(color: K.muted, fontSize: 11),
+              ),
+            ),
+          ),
+        Expanded(
+          child: _gifLoading && _gif.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : items.isEmpty
+              ? StatusPanel(
+                  title: _gifError ?? 'GIF tidak ditemukan',
+                  subtitle:
+                      'Coba kata lain, atau tambahkan tautan GIF langsung dengan tombol +.',
+                  icon: KyoraIcons.image,
+                  onRetry: _gifError != null
+                      ? () => _loadGif(_cari.text)
+                      : null,
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 128,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 1.1,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) {
+                    final g = items[i];
+                    final isSaved = saved.contains(g.url);
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            onTap: () => _kirim(g.url),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: ColoredBox(
+                                color: K.surface,
+                                child: Image.network(
+                                  g.preview,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    KyoraIcons.brokenImage,
+                                    color: K.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 2,
+                          top: 2,
+                          child: IconButton(
+                            tooltip: isSaved
+                                ? 'Hapus dari GIF tersimpan'
+                                : 'Simpan GIF',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () async {
+                              if (isSaved) {
+                                await app.removeGif(g.url);
+                              } else {
+                                await app.saveGif(g.url);
+                              }
+                            },
+                            icon: Icon(
+                              isSaved
+                                  ? KyoraIcons.bookmark
+                                  : KyoraIcons.bookmarkBorder,
+                              size: 17,
+                              color: isSaved ? K.gold : Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _tambahUrlGif(AppState app) async {
+    final ctrl = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Tambah tautan GIF'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'https://…'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (url == null || !url.startsWith('http') || !mounted) return;
+    await app.saveGif(url);
+    if (mounted) setState(() {});
+  }
+}
+
+/// Kartu polling dengan bilah persentase setelah memilih.
+class PollCard extends StatelessWidget {
+  const PollCard({
+    super.key,
+    required this.poll,
+    required this.hasil,
+    required this.onVote,
+  });
+  final ChatPoll poll;
+  final HasilPoll? hasil;
+  final ValueChanged<int> onVote;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = poll.options
+        .asMap()
+        .entries
+        .map(
+          (e) => hasil?.counts.length != null && e.key < hasil!.counts.length
+              ? hasil!.counts[e.key]
+              : 0,
+        )
+        .toList();
+    final total = counts.fold<int>(0, (a, b) => a + b);
+    final mine = hasil?.mine ?? -1;
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: K.elevated,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            poll.question,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < poll.options.length; i++) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onVote(i),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: mine == i
+                      ? K.accent.withValues(alpha: .22)
+                      : Colors.white.withValues(alpha: .06),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            poll.options[i],
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 12.5,
+                              fontWeight: mine == i
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (mine >= 0)
+                          Text(
+                            total == 0
+                                ? '0%'
+                                : '${((counts[i] * 100) / total).round()}%',
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (mine >= 0) ...[
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(50),
+                        child: LinearProgressIndicator(
+                          value: total == 0 ? 0 : counts[i] / total,
+                          minHeight: 4,
+                          backgroundColor: Colors.white12,
+                          color: K.accent,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          Text(
+            total == 0
+                ? 'Pilih salah satu jawaban'
+                : '$total suara · ketuk untuk mengganti pilihan',
+            style: const TextStyle(color: K.muted, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris reaksi pengumuman/chat global (6 reaksi).
+class ReactionBar extends StatelessWidget {
+  const ReactionBar({super.key, required this.hasil, required this.onReact});
+  final HasilPoll? hasil;
+  final ValueChanged<int> onReact;
+  static const _emoji = ['👍', '❤️', '🔥', '😂', '😮', '😢'];
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var i = 0; i < _emoji.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onReact(i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: hasil?.mine == i
+                      ? K.accent.withValues(alpha: .24)
+                      : Colors.white.withValues(alpha: .06),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_emoji[i], style: const TextStyle(fontSize: 13)),
+                    if ((hasil?.counts.length ?? 0) > i &&
+                        hasil!.counts[i] > 0) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        '${hasil!.counts[i]}',
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Dialog membuat polling (2–6 pilihan).
+class PollDialog extends StatefulWidget {
+  const PollDialog({super.key});
+  @override
+  State<PollDialog> createState() => _PollDialogState();
+}
+
+class _PollDialogState extends State<PollDialog> {
+  final _q = TextEditingController();
+  final _opsi = [TextEditingController(), TextEditingController()];
+  String? _error;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    for (final c in _opsi) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: K.sheetSurface,
+    title: const Text('Buat polling'),
+    content: SizedBox(
+      width: 360,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _q,
+              maxLength: 160,
+              decoration: const InputDecoration(
+                labelText: 'Pertanyaan',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _opsi.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: _opsi[i],
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                    labelText: 'Pilihan ${i + 1}',
+                    counterText: '',
+                    suffixIcon: _opsi.length > 2
+                        ? IconButton(
+                            tooltip: 'Hapus pilihan',
+                            onPressed: () => setState(() {
+                              _opsi.removeAt(i).dispose();
+                            }),
+                            icon: const Icon(KyoraIcons.close, size: 16),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            if (_opsi.length < 6)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _opsi.add(TextEditingController())),
+                  icon: const Icon(KyoraIcons.plus, size: 16),
+                  label: const Text('Tambah pilihan'),
+                ),
+              ),
+            if (_error != null)
+              Text(
+                _error!,
+                style: const TextStyle(color: K.rose, fontSize: 11.5),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final q = _q.text.trim();
+          final opts = _opsi
+              .map((c) => c.text.trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+          if (q.isEmpty || opts.length < 2) {
+            setState(() => _error = 'Isi pertanyaan dan minimal 2 pilihan.');
+            return;
+          }
+          Navigator.pop(context, ChatPoll(q, opts));
+        },
+        child: const Text('Kirim'),
+      ),
+    ],
+  );
+}
+
+/// Helper unggah foto chat; mengembalikan URL media atau melempar error.
+Future<String> uploadChatPhoto({
+  required BuildContext context,
+  required XFile file,
+  required String jenis,
+}) async {
+  final cloud = context.read<AppState>().cloud;
+  final bytes = await file.readAsBytes();
+  if (bytes.length > 8 * 1024 * 1024) {
+    throw const AppFailure('Ukuran foto maksimal 8 MB.');
+  }
+  final name = file.name.toLowerCase();
+  final mime = name.endsWith('.gif')
+      ? 'image/gif'
+      : name.endsWith('.png')
+      ? 'image/png'
+      : name.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+  return cloud.uploadMedia(Uint8List.fromList(bytes), mime, jenis);
+}
+
+/// MIME helper untuk nama berkas.
+String mimeForName(String name) {
+  final n = name.toLowerCase();
+  if (n.endsWith('.gif')) return 'image/gif';
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  if (n.endsWith('.mp4')) return 'video/mp4';
+  return 'image/jpeg';
+}
+
+/// Pastikan URL media memakai server aktif bila relatif.
+String resolveMediaUrl(String url) {
+  if (!url.startsWith('/')) return url;
+  if (!AppConfig.backendConfigured) return url;
+  final u = Uri.parse(AppConfig.backendUrl);
+  return '${u.scheme}://${u.authority}$url';
+}

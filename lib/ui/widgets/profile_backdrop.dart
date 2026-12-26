@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:video_player/video_player.dart';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -39,10 +40,12 @@ class ProfileBackdrop extends StatelessWidget {
             stops: const [0.0, 0.58, 1.0],
           ),
         );
-    if (url.isEmpty || type == 'video') {
+    if (url.isEmpty) {
       return DecoratedBox(decoration: dasar, child: const SizedBox.expand());
     }
-    Widget media = type == 'gif'
+    Widget media = type == 'video'
+        ? _VideoBackdrop(url: url, fallback: dasar)
+        : type == 'gif'
         ? Image.network(
             url,
             fit: BoxFit.cover,
@@ -92,6 +95,84 @@ class ProfileBackdrop extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Latar video MP4 tanpa suara, berulang, untuk banner profil Premium.
+class _VideoBackdrop extends StatefulWidget {
+  const _VideoBackdrop({required this.url, required this.fallback});
+  final String url;
+  final Decoration fallback;
+  @override
+  State<_VideoBackdrop> createState() => _VideoBackdropState();
+}
+
+class _VideoBackdropState extends State<_VideoBackdrop> {
+  VideoPlayerController? _controller;
+  bool _siap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _mulai();
+  }
+
+  @override
+  void didUpdateWidget(_VideoBackdrop old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _controller?.dispose();
+      _controller = null;
+      _siap = false;
+      _mulai();
+    }
+  }
+
+  Future<void> _mulai() async {
+    try {
+      final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      await c.initialize().timeout(const Duration(seconds: 20));
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      await c.setVolume(0);
+      await c.setLooping(true);
+      await c.play();
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      setState(() {
+        _controller = c;
+        _siap = true;
+      });
+    } catch (_) {
+      // Fallback ke gradien bila video gagal dimuat.
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _controller;
+    if (!_siap || c == null) {
+      return DecoratedBox(decoration: widget.fallback);
+    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        width: c.value.size.width > 0 ? c.value.size.width : 16,
+        height: c.value.size.height > 0 ? c.value.size.height : 9,
+        child: VideoPlayer(c),
+      ),
     );
   }
 }

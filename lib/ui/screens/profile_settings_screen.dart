@@ -253,6 +253,45 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Future<void> _pilihVideoBanner() async {
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user == null || _busy) return;
+    if (!(user.isPremium || user.isAdmin || user.isDeveloper)) {
+      _info('Banner profil khusus pengguna Premium.', error: true);
+      return;
+    }
+    try {
+      final file = await _picker.pickVideo(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 10 * 1024 * 1024) {
+        _info('Ukuran video harus di bawah 10 MB.', error: true);
+        return;
+      }
+      setState(() => _busy = true);
+      _info('Mengunggah video banner…');
+      final url = await app.cloud.uploadMedia(
+        Uint8List.fromList(bytes),
+        'video/mp4',
+        'background',
+      );
+      if (!mounted) return;
+      setState(() {
+        _bgUrl = url;
+        _bgType = 'video';
+        _bgDirty = true;
+        _busy = false;
+      });
+      _info('Video siap. Atur tampilan lalu tekan Simpan tampilan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
   Future<void> _simpanBanner() async {
     if (_busy || !_bgDirty) return;
     setState(() => _busy = true);
@@ -919,9 +958,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               onTap: _simpanBanner,
             ),
             const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: _busy ? null : _pilihVideoBanner,
+              icon: const Icon(Icons.movie_outlined, size: 16),
+              label: const Text('Pilih video MP4 (tanpa suara)'),
+            ),
             const Text(
-              'Gambar/GIF di bawah 10 MB. Penggantian banner dibatasi 1× per 24 jam. '
-              'Background video MP4 belum tersedia di Flutter.',
+              'Gambar/GIF/MP4 di bawah 10 MB. Penggantian banner dibatasi 1× per 24 jam. '
+              'Video diputar tanpa suara dan berulang.',
               style: TextStyle(color: K.muted, fontSize: 11),
             ),
           ],

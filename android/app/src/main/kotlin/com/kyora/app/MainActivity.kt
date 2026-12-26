@@ -1,7 +1,12 @@
 package com.kyora.app
 
+import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.util.Rational
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -50,6 +55,25 @@ class MainActivity : FlutterActivity() {
                             val target = (value * max).roundToInt().coerceIn(0, max)
                             am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                             result.success(target.toDouble() / max)
+                        }
+                        "openUrl" -> {
+                            val url = call.argument<String>("url") ?: ""
+                            if (url.startsWith("http://") || url.startsWith("https://")) {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                result.success(true)
+                            } else {
+                                result.success(false)
+                            }
+                        }
+                        "enterPip" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                val params = PictureInPictureParams.Builder()
+                                    .setAspectRatio(Rational(16, 9))
+                                    .build()
+                                result.success(enterPictureInPictureMode(params))
+                            } else {
+                                result.success(false)
+                            }
                         }
                         else -> result.notImplemented()
                     }
