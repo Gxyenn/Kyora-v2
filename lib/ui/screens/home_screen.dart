@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
 import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
@@ -38,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _ongoing = [];
   List<Anime> _completed = [];
   List<Genre> _genres = [];
+  int _unread = 0;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
   String? _errorOngoing;
@@ -47,6 +49,16 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_loadUnread());
+  }
+
+  Future<void> _loadUnread() async {
+    try {
+      final count = await context.read<AppState>().cloud.chatUnread();
+      if (mounted) setState(() => _unread = count);
+    } catch (_) {
+      // Lencana hanya pelengkap.
+    }
   }
 
   Future<void> _load({bool refresh = false}) async {
@@ -106,7 +118,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _open(Anime anime) => openPage(context, DetailScreen(slug: anime.slug));
 
-  void _openChat() => openPage(context, const GlobalChatScreen());
+  Future<void> _openChat() async {
+    await openPage(context, const GlobalChatScreen());
+    if (mounted) await _loadUnread();
+  }
+
+  Future<void> _openChatManager() async {
+    await openPage(context, const ChatManagerScreen());
+    if (mounted) await _loadUnread();
+  }
 
   void _openGenre(Genre g) => openPage(
     context,
@@ -175,7 +195,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }.values.take(10).toList();
 
     return RefreshIndicator(
-      onRefresh: () => _load(refresh: true),
+      onRefresh: () async {
+        await Future.wait([_load(refresh: true), _loadUnread()]);
+      },
       child: ListView(
         key: const PageStorageKey('home'),
         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
@@ -187,7 +209,8 @@ class _HomeScreenState extends State<HomeScreen> {
               historyCount: app.history.map((e) => e.animeSlug).toSet().length,
               bookmarkCount: app.bookmarks.length,
               onProfile: widget.onProfile,
-              onChat: _openChat,
+              unread: _unread,
+              onChat: _openChatManager,
             ),
           ),
           Padding(
@@ -305,6 +328,7 @@ class _HomeHeader extends StatelessWidget {
     required this.historyCount,
     required this.bookmarkCount,
     required this.onProfile,
+    required this.unread,
     required this.onChat,
   });
 
@@ -312,6 +336,7 @@ class _HomeHeader extends StatelessWidget {
   final int historyCount;
   final int bookmarkCount;
   final VoidCallback onProfile;
+  final int unread;
   final VoidCallback onChat;
 
   @override
@@ -374,12 +399,13 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Obrolan global',
+          tooltip: 'Chat',
           onPressed: onChat,
-          icon: const Icon(
-            Icons.forum_outlined,
-            size: 21,
-            color: K.text,
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            backgroundColor: K.rose,
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: const Icon(Icons.forum_outlined, size: 21, color: K.text),
           ),
         ),
       ],

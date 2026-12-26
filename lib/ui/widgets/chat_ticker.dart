@@ -20,6 +20,7 @@ class ChatTicker extends StatefulWidget {
 class _ChatTickerState extends State<ChatTicker> {
   GlobalMessage? _latest;
   String? _roomId;
+  int? _level;
   Timer? _timer;
   bool _busy = false;
 
@@ -61,7 +62,19 @@ class _ChatTickerState extends State<ChatTicker> {
       if (!mounted || list.isEmpty) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
-        setState(() => _latest = list.last);
+        final latest = list.last;
+        int? xp;
+        try {
+          xp = await cloud.fetchXp(latest.userId);
+        } catch (_) {
+          // Tanpa XP, banner tetap tampil tanpa level.
+        }
+        if (!mounted) return;
+        setState(() {
+          _latest = latest;
+          // Sama dengan `XpStore.level` Kotlin: 100 XP per level.
+          _level = xp == null ? null : xp ~/ 100 + 1;
+        });
       }
     } catch (_) {
       // Ticker hanya pelengkap; dicoba lagi pada putaran berikutnya.
@@ -69,6 +82,25 @@ class _ChatTickerState extends State<ChatTicker> {
       _busy = false;
     }
   }
+
+  Widget _chip(String label) => Container(
+    margin: const EdgeInsets.only(right: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+    decoration: BoxDecoration(
+      color: K.tagIsi,
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: K.tagTeks,
+        fontSize: 9.5,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +112,7 @@ class _ChatTickerState extends State<ChatTicker> {
       child: InkWell(
         onTap: widget.onOpen,
         child: SizedBox(
-          height: 72,
+          height: 84,
           child: chat == null
               ? const Center(
                   child: Text(
@@ -121,16 +153,42 @@ class _ChatTickerState extends State<ChatTicker> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                chat.authorName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      chat.authorName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: K.text,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (chat.authorAdmin ||
+                                      chat.authorDeveloper) ...[
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 14,
+                                      color: K.admin,
+                                    ),
+                                  ],
+                                ],
                               ),
+                              if (_level != null || chat.authorTag.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Row(
+                                    children: [
+                                      if (_level != null) _chip('Lv $_level'),
+                                      if (chat.authorTag.isNotEmpty)
+                                        Flexible(child: _chip(chat.authorTag)),
+                                    ],
+                                  ),
+                                ),
                               const SizedBox(height: 3),
                               Text(
                                 chat.preview,

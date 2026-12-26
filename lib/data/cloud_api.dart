@@ -95,7 +95,9 @@ class CloudApi {
         // Penolakan chat (jeda, mute, kata kasar) berisi alasan yang perlu
         // dibaca pengguna. Pesan lain dari server tidak diteruskan.
         final reason = textOf(result['error']);
-        if (path.startsWith('/global/') &&
+        if ((path.startsWith('/global/') ||
+                path.startsWith('/inbox/') ||
+                path.startsWith('/friends')) &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&
             reason.length <= 160 &&
@@ -270,6 +272,100 @@ class CloudApi {
 
   Future<void> markGlobalRead(String roomId) async {
     await call('POST', '/global/read', body: {'room': roomId});
+  }
+
+  /// Jumlah belum dibaca untuk ikon Chat: pribadi + pengumuman + global.
+  Future<int> chatUnread() async {
+    final data = objectOf((await call('GET', '/chat/unread'))['data']);
+    return intOf(data['dm']) +
+        intOf(data['announcement'] ?? data['global']) +
+        intOf(data['global_chat']);
+  }
+
+  Future<List<ChatPerson>> chatThreads() async => objectsOf(
+    (await call('GET', '/chat/threads'))['data'],
+  ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+
+  Future<List<ChatPerson>> searchPeople(String query) async => objectsOf(
+    (await call('GET', '/chat/search', query: {'q': query}))['data'],
+  ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+
+  Future<FriendState> friends() async =>
+      FriendState.fromJson(objectOf((await call('GET', '/friends'))['data']));
+
+  Future<void> requestFriend(String userId) async {
+    await call('POST', '/friends/request', body: {'target_id': userId});
+  }
+
+  Future<void> decideFriend(String requestId, bool accept) async {
+    await call(
+      'POST',
+      '/friends/decision',
+      body: {'id': requestId, 'accept': accept},
+    );
+  }
+
+  Future<void> cancelFriend(String requestId) async {
+    await call('POST', '/friends/cancel', body: {'id': requestId});
+  }
+
+  Future<void> removeFriend(String requestId) async {
+    await call('POST', '/friends/remove', body: {'id': requestId});
+  }
+
+  /// Percakapan pribadi, dibentuk seperti [GlobalMessage] supaya satu layar
+  /// chat bisa dipakai untuk keduanya. Pesan yang belum dibaca ditandai.
+  Future<List<GlobalMessage>> directMessages(String userId) async {
+    final rows = objectsOf(
+      (await call('GET', '/inbox/thread', query: {'with': userId}))['data'],
+    );
+    final unread = [
+      for (final r in rows)
+        if (r['from_id'] == userId && r['is_read'] != true) textOf(r['id']),
+    ];
+    if (unread.isNotEmpty) {
+      unawaited(
+        call(
+          'POST',
+          '/inbox/read',
+          body: {'ids': unread},
+        ).then((_) {}, onError: (_) {}),
+      );
+    }
+    return [
+      for (final r in rows)
+        GlobalMessage.fromJson({
+          ...r,
+          'user_id': r['from_id'],
+          'author': {'name': r['from_name'], 'avatar_url': r['from_avatar']},
+        }),
+    ];
+  }
+
+  Future<void> sendDirectMessage(
+    String userId,
+    String body, {
+    String? replyId,
+    String? replyPreview,
+  }) async {
+    await call(
+      'POST',
+      '/inbox/chat',
+      body: {
+        'to': userId,
+        'body': body,
+        'reply_id': ?replyId,
+        'reply_preview': ?replyPreview,
+      },
+    );
+  }
+
+  Future<void> editDirectMessage(String id, String text) async {
+    await call('PUT', '/inbox/chat', body: {'id': id, 'text': text});
+  }
+
+  Future<void> deleteDirectMessage(String id) async {
+    await call('DELETE', '/inbox', body: {'id': id});
   }
 
   Future<void> logout() async {

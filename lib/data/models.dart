@@ -203,10 +203,14 @@ class GlobalMessage {
       replyIsPhoto = j['reply_is_foto'] == true,
       authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
-      authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin';
-  final String id, userId, body, authorName, authorAvatar;
+      authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
+      authorTag = textOf(objectOf(j['author'])['tag']),
+      authorDeveloper =
+          objectOf(j['author'])['is_developer'] == true ||
+          objectOf(j['author'])['is_owner'] == true;
+  final String id, userId, body, authorName, authorAvatar, authorTag;
   final String replyId, replyPreview;
-  final bool deleted, edited, authorAdmin, replyIsPhoto;
+  final bool deleted, edited, authorAdmin, authorDeveloper, replyIsPhoto;
   final int createdAt;
 
   String get sticker {
@@ -263,6 +267,65 @@ class GlobalMessage {
     }
     return caption;
   }
+}
+
+/// Orang di Chat Manager: hasil pencarian, teman, atau lawan bicara.
+class ChatPerson {
+  const ChatPerson({
+    required this.id,
+    required this.name,
+    this.avatar = '',
+    this.publicId = '',
+    this.requestId = '',
+    this.last = '',
+    this.lastAt = 0,
+    this.unread = 0,
+    this.isFriend = false,
+  });
+
+  /// Baris `/chat/search` dan `/chat/threads` memakai `id` sebagai id pengguna.
+  factory ChatPerson.fromJson(Json j) => ChatPerson(
+    id: textOf(j['id']),
+    name: textOf(j['name'], 'Pengguna'),
+    avatar: textOf(j['avatar_url']),
+    publicId: textOf(j['public_id']),
+    last: textOf(j['last']),
+    lastAt: intOf(j['last_at']),
+    unread: intOf(j['unread']),
+    isFriend: j['is_friend'] == true,
+  );
+
+  /// Baris `/friends`: `id` adalah id permintaan, `user_id` id orangnya.
+  factory ChatPerson.friend(Json j) => ChatPerson(
+    id: textOf(j['user_id']),
+    requestId: textOf(j['id']),
+    name: textOf(j['name'], 'Pengguna'),
+    avatar: textOf(j['avatar_url']),
+    publicId: textOf(j['public_id']),
+  );
+
+  final String id, name, avatar, publicId, requestId, last;
+  final int lastAt, unread;
+  final bool isFriend;
+}
+
+class FriendState {
+  const FriendState({
+    this.incoming = const [],
+    this.outgoing = const [],
+    this.friends = const [],
+  });
+  factory FriendState.fromJson(Json j) {
+    List<ChatPerson> read(String key) => objectsOf(
+      j[key],
+    ).map(ChatPerson.friend).where((p) => p.id.isNotEmpty).toList();
+    return FriendState(
+      incoming: read('incoming'),
+      outgoing: read('outgoing'),
+      friends: read('friends'),
+    );
+  }
+  final List<ChatPerson> incoming, outgoing, friends;
 }
 
 class ScheduleDay {

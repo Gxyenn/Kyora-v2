@@ -16,7 +16,14 @@ import '../widgets/common.dart';
 /// kutipan untuk melompat ke pesan asal. Pengumuman hanya ditulis Developer
 /// Utama. Semua izin tetap ditegakkan server.
 class GlobalChatScreen extends StatefulWidget {
-  const GlobalChatScreen({super.key});
+  const GlobalChatScreen({super.key, this.roomId, this.peer});
+
+  /// Room yang langsung dibuka; `null` = room percakapan pertama.
+  final String? roomId;
+
+  /// Diisi untuk chat pribadi dengan seorang teman.
+  final ChatPerson? peer;
+
   @override
   State<GlobalChatScreen> createState() => _GlobalChatScreenState();
 }
@@ -59,11 +66,19 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       _loading = true;
       _error = null;
     });
+    final peer = widget.peer;
+    if (peer != null) {
+      _roomId = peer.id;
+      await _refresh();
+      _schedule();
+      return;
+    }
     try {
       final rooms = await context.read<AppState>().cloud.globalRooms();
       if (!mounted) return;
       // Bawaan: room percakapan, bukan Pengumuman.
       final first =
+          rooms.where((r) => r.id == widget.roomId).firstOrNull ??
           rooms.where((r) => !r.isAnnouncement).firstOrNull ??
           rooms.firstOrNull;
       setState(() {
@@ -102,9 +117,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     if (roomId == null) return;
     final cloud = context.read<AppState>().cloud;
     try {
-      final list = (await cloud.globalMessages(
-        roomId,
-      )).where((m) => !m.deleted).toList();
+      final list = (widget.peer == null
+              ? await cloud.globalMessages(roomId)
+              : await cloud.directMessages(roomId))
+          .where((m) => !m.deleted).toList();
       if (!mounted || _roomId != roomId) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       final changed = list.lastOrNull?.id != _messages.lastOrNull?.id;
@@ -114,7 +130,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         _loading = false;
         _error = null;
       });
-      if (changed) {
+      if (changed && widget.peer == null) {
         unawaited(cloud.markGlobalRead(roomId).then((_) {}, onError: (_) {}));
       }
     } catch (e) {
@@ -163,7 +179,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final cloud = context.read<AppState>().cloud;
     setState(() => _sending = true);
     try {
-      if (edit != null) {
+      if (widget.peer != null) {
+        if (edit != null) {
+          await cloud.editDirectMessage(edit.id, text);
+        } else {
+          await cloud.sendDirectMessage(
+            roomId,
+            text,
+            replyId: reply?.id,
+            replyPreview: reply?.preview,
+          );
+        }
+      } else if (edit != null) {
         await cloud.editGlobalMessage(edit.id, text);
       } else {
         await cloud.sendGlobalMessage(roomId, text, replyId: reply?.id);
@@ -283,7 +310,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
                   if (!mounted) return;
                   final cloud = context.read<AppState>().cloud;
-                  await _run(() => cloud.deleteGlobalMessage(msg.id));
+                  await _run(
+                    () => widget.peer == null
+                        ? cloud.deleteGlobalMessage(msg.id)
+                        : cloud.deleteDirectMessage(msg.id),
+                  );
                 }),
             ],
           ),
@@ -317,7 +348,9 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final user = context.watch<AppState>().user;
-    final owner = AppConfig.isOwner(user?.email ?? '');
+    // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
+    final owner =
+        widget.peer == null && AppConfig.isOwner(user?.email ?? '');
     final readOnly = (_room?.isAnnouncement ?? false) && !owner;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -343,7 +376,21 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: Icon(Icons.arrow_back_rounded, color: K.accent),
         ),
-        Expanded(
+        if (widget.peer case final peer?)
+          Expanded(
+            child: Text(
+              peer.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          )
+        else
+          Expanded(
           child: Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
