@@ -372,6 +372,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Widget _gambar(String url, int index, int cacheW) => Image.network(
     url,
+    headers: _chapter?.headers,
     width: double.infinity,
     cacheWidth: cacheW,
     fit: _arah == _ArahBaca.bawah ? BoxFit.fitWidth : BoxFit.contain,

@@ -101,6 +101,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _isi(BuildContext context, AnimeDetail detail) {
     final anime = detail.anime;
     final app = context.watch<AppState>();
+    final unit = app.catalog.komik ? 'Chapter' : 'Episode';
     final resume = app.resumeFor(anime.slug);
     final resumeEpisodes = detail.episodes.where(
       (e) => e.slug == resume?.episodeSlug,
@@ -142,7 +143,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: lanjut != null
                         ? _KartuLanjut(
                             poster: anime.poster,
-                            episode: 'Episode ${lanjut.label}',
+                            episode: '$unit ${lanjut.label}',
                             progres: app.entryFor(lanjut.slug)?.progress,
                             onTap: () => _watch(detail, lanjut),
                           )
@@ -176,10 +177,10 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
               isian(_kepalaEpisode(detail, semua.length, kata.isNotEmpty)),
               if (semua.isEmpty)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: StatusPanel(
-                    title: 'Belum ada episode',
-                    subtitle: 'Coba lagi nanti atau ubah pencarian episode.',
+                    title: 'Belum ada $unit',
+                    subtitle: 'Coba lagi nanti atau ubah pencarian $unit.',
                     icon: Icons.video_library_outlined,
                   ),
                 ),
@@ -583,6 +584,7 @@ class _DetailScreenState extends State<DetailScreen> {
       icon: Icon(icon, size: 20),
     );
     final total = detail.episodes.length;
+    final unit = context.read<AppState>().catalog.komik ? 'Chapter' : 'Episode';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -591,7 +593,7 @@ class _DetailScreenState extends State<DetailScreen> {
             children: [
               Expanded(
                 child: Text(
-                  mencari ? 'Episode ($cocok/$total)' : 'Episode ($total)',
+                  mencari ? '$unit ($cocok/$total)' : '$unit ($total)',
                   style: const TextStyle(
                     color: K.text,
                     fontSize: 20,
@@ -618,7 +620,7 @@ class _DetailScreenState extends State<DetailScreen> {
             const SizedBox(height: 12),
             TextField(
               decoration: const InputDecoration(
-                hintText: 'Cari episode…',
+                hintText: 'Cari ${unit.toLowerCase()}…',
                 prefixIcon: Icon(Icons.search_rounded, size: 18),
                 isDense: true,
               ),

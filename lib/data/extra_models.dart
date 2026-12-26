@@ -697,8 +697,15 @@ class ChapterPage {
           .map((e) => textOf(e is Map ? (e['url'] ?? e['src']) : e))
           .where((e) => e.startsWith('http'))
           .toList(),
-      prev = textOf(j['prev'], textOf(j['prev_chapter'])),
-      next = textOf(j['next'], textOf(j['next_chapter']));
+      prev = textOf(objectOf(j['navigation'])['prev_chapter']),
+      next = textOf(objectOf(j['navigation'])['next_chapter']),
+      headers = {
+        for (final h in objectOf(j['image_headers']).entries)
+          h.key: textOf(h.value),
+      };
   final String slug, title, prev, next;
   final List<String> images;
+
+  /// Wajib dikirim saat memuat gambar, kalau tidak CDN membalas 403.
+  final Map<String, String> headers;
 }

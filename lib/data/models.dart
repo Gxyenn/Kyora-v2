@@ -40,9 +40,15 @@ class Anime {
     poster: textOf(json['poster']),
     type: textOf(json['type']),
     score: textOf(json['score']),
-    episode: textOf(json['episode']),
+    episode: textOf(
+      json['episode'],
+      textOf(json['latest_chapter']).replaceFirst('Chapter', 'Ch.'),
+    ),
     status: textOf(json['status']),
-    episodeSlug: textOf(json['episode_slug']),
+    episodeSlug: textOf(
+      json['episode_slug'],
+      textOf(json['latest_chapter_slug']),
+    ),
     source: textOf(json['source']),
     synopsis: textOf(json['synopsis']),
     studio: textOf(json['studio']),
@@ -92,7 +98,10 @@ class Episode {
   factory Episode.fromJson(Json j) => Episode(
     textOf(j['slug']),
     textOf(j['title'], 'Episode'),
-    textOf(j['episode_number'], textOf(j['episode'])),
+    textOf(
+      j['episode_number'],
+      textOf(j['chapter_number'], textOf(j['episode'])),
+    ),
   );
   final String slug, title, number;
   double get order {
@@ -116,7 +125,7 @@ class AnimeDetail {
     : anime = Anime.fromJson(j),
       synopsis = textOf(j['synopsis']),
       genres = objectsOf(j['genres']).map(Genre.fromJson).toList(),
-      episodes = _episodes(j['episodes']),
+      episodes = _episodes(j['episodes'] ?? j['chapters']),
       related = objectsOf(j['related_anime']).map(Anime.fromJson).toList(),
       recommendations = objectsOf(
         j['recommendations'],

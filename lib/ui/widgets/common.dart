@@ -463,7 +463,7 @@ class AnimeListRow extends StatelessWidget {
   String? _labelEpisode(String raw) {
     final t = raw.trim();
     if (t.isEmpty) return null;
-    if (t.toLowerCase().contains('ep')) return t;
+    if (t.toLowerCase().contains('ep') || t.startsWith('Ch')) return t;
     return '$t Eps';
   }
 

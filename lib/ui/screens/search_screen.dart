@@ -416,12 +416,14 @@ class _SearchScreenState extends State<SearchScreen> {
                   icon: KyoraIcons.apps,
                   onTap: _pilihGenre,
                 ),
+                if (!context.read<AppState>().catalog.komik) ...[
                 const SizedBox(width: 8),
                 _ShortcutChip(
                   label: 'Tipe',
                   icon: KyoraIcons.liveTv,
                   onTap: () => openPage(context, const TypeBrowseScreen()),
                 ),
+                ],
                 const SizedBox(width: 8),
                 _ShortcutChip(
                   label: 'A–Z',

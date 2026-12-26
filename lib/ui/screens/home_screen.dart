@@ -1021,7 +1021,8 @@ class _FeaturedBrowseCard extends StatelessWidget {
                           children: [
                             if (anime.episode.isNotEmpty)
                               Tag(
-                                anime.episode.toLowerCase().contains('ep')
+                                anime.episode.toLowerCase().contains('ep') ||
+                                        anime.episode.startsWith('Ch')
                                     ? anime.episode
                                     : 'Ep ${anime.episode}',
                                 accent: true,

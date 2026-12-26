@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/title_pref.dart';
+import '../../data/catalog_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
+import 'reader_screen.dart';
 import 'watch_screen.dart';
 
 /// Buka pemutar dari slug episode. Bila `animeSlug` diketahui, langsung dipakai;
@@ -30,6 +33,7 @@ Future<void> openEpisodeSlug(
     tambah(animeSlug.trim());
   } else {
     for (final pola in [
+      RegExp(r'^(.*?)-chapter-.*$', caseSensitive: false),
       RegExp(r'^(.*?)-episode-.*$', caseSensitive: false),
       RegExp(r'^(.*?)-eps?-?\d+.*$', caseSensitive: false),
       RegExp(r'^(.*?)-ep-?\d+.*$', caseSensitive: false),
@@ -67,7 +71,13 @@ Future<void> openEpisodeSlug(
       if (episode == null) continue;
       await openPage(
         context,
-        WatchScreen(detail: detail, initialEpisode: episode),
+        CatalogApi.modeSlug(episode.slug) == 'anime'
+            ? WatchScreen(detail: detail, initialEpisode: episode)
+            : ReaderScreen(
+                slug: episode.slug,
+                title: judul(detail.anime),
+                detail: detail,
+              ),
       );
       return;
     }

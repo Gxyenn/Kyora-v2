@@ -229,6 +229,7 @@ class CatalogApi {
       await Future.wait(
         candidates.skip(i).take(6).map((anime) async {
           if (_safe.contains(anime.slug)) return;
+          if (modeSlug(anime.slug) != 'anime') return;
           try {
             final detail = await _detail(anime.slug);
             if (detail.isExplicit) {
@@ -437,7 +438,21 @@ class CatalogApi {
       ttl: const Duration(minutes: 30),
       mode: modeSlug(slug),
     );
-    return ChapterPage.fromJson(objectOf(raw['data']));
+    final data = objectOf(raw['data']);
+    final nav = objectOf(data['navigation']);
+    final m = modeSlug(slug);
+    String? tandai(String key) {
+      final s = textOf(nav[key]);
+      return s.isEmpty ? null : _tandaiUntuk(s, m);
+    }
+
+    return ChapterPage.fromJson({
+      ...data,
+      'navigation': {
+        'prev_chapter': tandai('prev_chapter'),
+        'next_chapter': tandai('next_chapter'),
+      },
+    });
   }
 
   Future<List<ScheduleDay>> schedule() async {
