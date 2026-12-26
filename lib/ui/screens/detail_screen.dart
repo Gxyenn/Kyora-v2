@@ -619,9 +619,9 @@ class _DetailScreenState extends State<DetailScreen> {
           if (total > 12) ...[
             const SizedBox(height: 12),
             TextField(
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Cari ${unit.toLowerCase()}…',
-                prefixIcon: Icon(Icons.search_rounded, size: 18),
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _episodeQuery = v),
