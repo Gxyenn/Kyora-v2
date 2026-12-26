@@ -1311,6 +1311,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 _Bulat(
                                   label: 'Kunci layar',
                                   icon: KyoraIcons.lock,
+                                  ukuran: 30,
+                                  ikon: 18,
+                                  latar: false,
                                   onTap: () => setState(() {
                                     _locked = true;
                                     _controls = true;
