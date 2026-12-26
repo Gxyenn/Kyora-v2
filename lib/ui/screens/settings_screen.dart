@@ -1,0 +1,385 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/common.dart';
+import '../widgets/level.dart';
+import 'premium_screen.dart';
+import 'profile_settings_screen.dart';
+
+const Color _permukaan = Color(0x0DFFFFFF);
+const Color _isian = Color(0x0AFFFFFF);
+
+/// Halaman Pengaturan — mengikuti susunan `SettingsScreen.kt`.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final user = app.user;
+    final xp = app.userXp;
+    final premium = user?.isPremium == true;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengaturan')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 32),
+          children: [
+            if (user != null) ...[
+              Material(
+                color: _permukaan,
+                borderRadius: BorderRadius.circular(28),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(15),
+                  leading: FramedAvatar(
+                    url: user.avatar,
+                    size: 56,
+                    frameId: user.avatarFrame,
+                  ),
+                  title: Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('Ubah foto, nama, dan dekorasi'),
+                  trailing: const Icon(KyoraIcons.chevronRight),
+                  onTap: () => openPage(context, const ProfileSettingsScreen()),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _Bagian(
+              icon: KyoraIcons.highQuality,
+              judul: 'Kualitas default',
+              keterangan: 'Dipakai saat video mulai diputar',
+              isi: [
+                Row(
+                  children: [
+                    for (final q in const ['360p', '480p', '720p', '1080p'])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Material(
+                            color: q == app.quality ? K.accent : _isian,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => app.setQuality(q),
+                              child: SizedBox(
+                                height: 52,
+                                child: Center(
+                                  child: Text(
+                                    q,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: Icons.play_circle_outline_rounded,
+              judul: 'Gestur Kyora',
+              keterangan: 'Kendali saat menonton',
+              isi: [
+                _Sakelar(
+                  'Gestur layar',
+                  'Ketuk dua kali untuk lompat 10 detik',
+                  app.gestures,
+                  app.setGestures,
+                ),
+                _Sakelar(
+                  'Putar episode berikutnya',
+                  'Lanjut otomatis saat video selesai',
+                  app.autoplay,
+                  app.setAutoplay,
+                ),
+                _Sakelar(
+                  'Judul English',
+                  'Judul anime dalam bahasa Inggris bila tersedia',
+                  app.englishTitlesPref,
+                  app.setEnglishTitles,
+                ),
+                _Sakelar(
+                  'Kurangi animasi',
+                  'Transisi layar lebih sederhana',
+                  app.reducedMotion,
+                  app.setReducedMotion,
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: Icons.workspace_premium_rounded,
+              judul: 'Kyora Premium',
+              keterangan: premium
+                  ? 'Aktif: 3× XP dan centang biru'
+                  : 'Mulai Rp5.000 per bulan: 3× XP dan centang biru',
+              isi: [
+                _Aksi(
+                  premium ? 'Lihat atau perpanjang Premium' : 'Beli Premium',
+                  () => openPage(context, const PremiumScreen()),
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: Icons.military_tech_rounded,
+              judul: 'Level & XP',
+              keterangan: '100 XP per menit menonton, 1.000 XP per level',
+              isi: [
+                if (user != null && xp != null) ...[
+                  KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
+                  const SizedBox(height: 8),
+                ],
+                _Sakelar(
+                  'Popup XP',
+                  'Tampilkan XP yang didapat setelah menonton',
+                  app.popupXp,
+                  app.setPopupXp,
+                ),
+                _Sakelar(
+                  'Animasi naik level',
+                  'Perayaan saat levelmu naik',
+                  app.popupLevel,
+                  app.setPopupLevel,
+                ),
+              ],
+            ),
+            if (user != null) _Privasi(key: ValueKey(user.id), id: user.id),
+            _Bagian(
+              icon: KyoraIcons.campaign,
+              judul: 'Notifikasi',
+              keterangan: 'Kabar Kyora di notifikasi HP',
+              isi: [
+                _Sakelar(
+                  'Notifikasi',
+                  'Episode baru, balasan komentar, dan pesan pribadi',
+                  app.notificationsEnabled,
+                  // Satu sakelar seperti di Kotlin: keduanya ikut berubah.
+                  (v) async {
+                    await app.setNotificationsEnabled(v);
+                    await app.setReplyPushEnabled(v);
+                  },
+                ),
+                if (user != null && (user.isAdmin || user.isDeveloper))
+                  _Aksi('Kirim notifikasi uji', () async {
+                    final pesan = ScaffoldMessenger.of(context);
+                    String hasil;
+                    try {
+                      hasil = await app.cloud.kirimNotifikasiUji() > 0
+                          ? 'Terkirim. Cek panel notifikasi HP-mu.'
+                          : 'Belum terkirim. Buka ulang aplikasi lalu coba lagi.';
+                    } catch (_) {
+                      hasil = 'Server tidak terjangkau. Coba lagi nanti.';
+                    }
+                    pesan.showSnackBar(SnackBar(content: Text(hasil)));
+                  }),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Privasi extends StatefulWidget {
+  const _Privasi({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<_Privasi> createState() => _PrivasiState();
+}
+
+class _PrivasiState extends State<_Privasi> {
+  bool? _publik;
+  bool _sibuk = false;
+  String? _galat;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    setState(() => _galat = null);
+    try {
+      final a = await context.read<AppState>().cloud.profileActivity(widget.id);
+      if (mounted) setState(() => _publik = a.isPublic);
+    } catch (_) {
+      if (mounted) setState(() => _galat = 'Pengaturan privasi gagal dimuat.');
+    }
+  }
+
+  Future<void> _ubah(bool baru) async {
+    setState(() {
+      _publik = baru;
+      _sibuk = true;
+      _galat = null;
+    });
+    try {
+      await context.read<AppState>().cloud.setActivityPublic(baru);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _publik = !baru;
+          _galat = 'Gagal menyimpan. Coba lagi.';
+        });
+      }
+    }
+    if (mounted) setState(() => _sibuk = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final publik = _publik;
+    return _Bagian(
+      icon: KyoraIcons.lock,
+      judul: 'Privasi',
+      keterangan: 'Atur apa yang bisa dilihat orang lain di profilmu',
+      isi: [
+        if (publik != null)
+          _Sakelar(
+            'Aktivitas publik',
+            publik
+                ? 'Orang lain bisa melihat komentar dan riwayat tontonmu'
+                : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu',
+            publik,
+            _sibuk ? null : _ubah,
+          )
+        else if (_galat == null)
+          const Text('Memuat…', style: TextStyle(color: K.muted, fontSize: 12))
+        else
+          _Aksi('Coba lagi', _muat),
+        if (_galat != null)
+          Text(_galat!, style: const TextStyle(color: K.rose, fontSize: 11)),
+      ],
+    );
+  }
+}
+
+class _Bagian extends StatelessWidget {
+  const _Bagian({
+    required this.icon,
+    required this.judul,
+    required this.keterangan,
+    required this.isi,
+  });
+
+  final IconData icon;
+  final String judul, keterangan;
+  final List<Widget> isi;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: _permukaan,
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: K.accent, size: 23),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    keterangan,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...isi,
+      ],
+    ),
+  );
+}
+
+class _Sakelar extends StatelessWidget {
+  const _Sakelar(this.judul, this.keterangan, this.aktif, this.onChanged);
+
+  final String judul, keterangan;
+  final bool aktif;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: _isian,
+      borderRadius: BorderRadius.circular(22),
+      child: SwitchListTile.adaptive(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          judul,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          keterangan,
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
+        value: aktif,
+        onChanged: onChanged,
+      ),
+    ),
+  );
+}
+
+class _Aksi extends StatelessWidget {
+  const _Aksi(this.label, this.onTap);
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _isian,
+    borderRadius: BorderRadius.circular(22),
+    child: ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(label),
+      trailing: const Icon(KyoraIcons.chevronRight, color: K.muted),
+      onTap: onTap,
+    ),
+  );
+}
