@@ -33,7 +33,10 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart format lib test
-      - run: flutter analyze --fatal-infos
+      - run: |
+          flutter analyze --fatal-infos > a.txt 2>&1 || true
+          grep '•' a.txt | head -9 | sed 's/^/::error::/'
+          exit 1
       - run: flutter test --coverage
       - name: Upload coverage
         uses: actions/upload-artifact@v4
