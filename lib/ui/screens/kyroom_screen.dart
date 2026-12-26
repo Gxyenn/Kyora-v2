@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -9,11 +10,10 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'episode_open.dart';
+import '../widgets/kyroom_nobar.dart';
 
 /// Kyroom — daftar room, buat/gabung, chat, emote, mic state, dan sinyal nobar.
-/// Catatan: transport suara WebRTC belum tersedia di build Flutter ini; status mic
-/// dan kontrol room tetap tersinkron dengan server.
+/// Catatan: transport suara belum tersedia di build Flutter ini.
 class KyroomScreen extends StatefulWidget {
   const KyroomScreen({super.key});
   @override
@@ -127,27 +127,6 @@ class _KyroomScreenState extends State<KyroomScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Icon(KyoraIcons.info, color: K.accent, size: 18),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Kyroom saat ini mendukung room, chat, emote, dan sinyal nobar. '
-                    'Audio suara WebRTC belum tersedia di build Flutter ini.',
-                    style: TextStyle(color: K.muted, fontSize: 11, height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           if (_loading)
             const AnimeListSkeleton(count: 3)
           else if (_error != null)
@@ -232,20 +211,30 @@ class KyroomRoomScreen extends StatefulWidget {
   State<KyroomRoomScreen> createState() => _KyroomRoomScreenState();
 }
 
-class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
+class _KyroomRoomScreenState extends State<KyroomRoomScreen>
+    with WidgetsBindingObserver {
   final _chat = TextEditingController();
   final _scroll = ScrollController();
   KyroomRoom? _room;
   Timer? _poll;
-  bool _loading = true, _busy = false, _mic = false;
+  bool _loading = true, _busy = false, _layarPenuh = false, _aktif = true;
   String? _error;
+  SinyalNobar? _nobar;
+  final _panel = GlobalKey();
+  final Map<String, (int, String)> _lemparan = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _room = widget.awal;
-    if (_room != null) _loading = false;
+    if (_room != null) {
+      _loading = false;
+      _terimaNobar(_room!.nobar, _room!.nobarRev);
+    }
     _muat();
+    _layar(true);
+    _dengar();
     _poll = Timer.periodic(const Duration(seconds: 3), (_) {
       final route = ModalRoute.of(context);
       if (mounted && (route?.isCurrent ?? true)) _muat(silent: true);
@@ -254,10 +243,75 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
 
   @override
   void dispose() {
+    _aktif = false;
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _layar(false);
+    if (_layarPenuh) _kembalikanLayar();
     _chat.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  late final _cloud = context.read<AppState>().cloud;
+  int _rev = -1;
+
+  void _terimaNobar(KyroomNobar? n, int rev) {
+    // Balasan lama yang datang belakangan tidak boleh memundurkan video.
+    if (rev < _rev) return;
+    _rev = rev;
+    _nobar = n == null || n.eps.isEmpty ? null : SinyalNobar(n);
+  }
+
+  Future<void> _layar(bool aktif) async {
+    try {
+      await _cloud.kyroomLayar(widget.roomId, aktif);
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      (_panel.currentState as dynamic)?.jeda();
+      _layar(false);
+    } else if (state == AppLifecycleState.resumed) {
+      _layar(true);
+      _muat(silent: true);
+    }
+  }
+
+  /// Long-poll: sinyal nobar dan emote sampai tanpa menunggu poll berkala.
+  Future<void> _dengar() async {
+    var sejak = -1, emoteN = -1;
+    while (_aktif) {
+      try {
+        final d = await _cloud.kyroomSuara(
+          widget.roomId,
+          sejak: sejak,
+          nobarRev: _rev < 0 ? null : _rev,
+          emoteN: emoteN,
+          chatN: _room?.chatN,
+        );
+        if (!mounted) return;
+        final awal = sejak < 0;
+        sejak = d.n;
+        emoteN = d.emoteN;
+        final chatBaru = d.chat.isNotEmpty;
+        setState(() {
+          if (d.adaNobarRev) _terimaNobar(d.nobar, d.nobarRev);
+          for (final e in d.emote) {
+            _lemparan[e.ke] = (e.n, e.kode);
+          }
+        });
+        if (chatBaru) {
+          await _muat(silent: true);
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        if (awal) await Future<void>.delayed(const Duration(seconds: 1));
+      } catch (_) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    }
   }
 
   Future<void> _muat({bool silent = false}) async {
@@ -269,6 +323,7 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
       final sebelumnya = _room?.chat.length ?? 0;
       setState(() {
         _room = room;
+        _terimaNobar(room.nobar, room.nobarRev);
         _loading = false;
         _error = null;
       });
@@ -388,57 +443,138 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
   }
 
   Future<void> _mulaiNobar() async {
-    final slug = TextEditingController();
-    final judul = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Mulai nobar'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: slug,
-              decoration: const InputDecoration(labelText: 'Slug episode'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: judul,
-              decoration: const InputDecoration(labelText: 'Judul episode'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Mulai'),
-          ),
-        ],
-      ),
+    final pilih =
+        await showModalBottomSheet<
+          ({String eps, String judul, String animeSlug})
+        >(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: K.sheetSurface,
+          builder: (_) => const CariNobar(),
+        );
+    if (pilih == null || !mounted) return;
+    await _kirimNobar(
+      eps: pilih.eps,
+      judul: pilih.judul,
+      animeSlug: pilih.animeSlug,
+      posisiMs: 0,
+      main: true,
+      speed: 1,
     );
-    if (ok == true && mounted) {
-      final s = slug.text.trim();
-      if (s.isNotEmpty) {
-        await _run(() async {
-          await context.read<AppState>().cloud.kyroomNobar(
-            widget.roomId,
-            eps: s,
-            judul: judul.text.trim(),
-            posisiMs: 0,
-            main: true,
-          );
-        });
-      }
-    }
-    slug.dispose();
-    judul.dispose();
   }
 
+  Future<void> _kirimNobar({
+    required String eps,
+    required String judul,
+    required String animeSlug,
+    required int posisiMs,
+    required bool main,
+    required double speed,
+  }) async {
+    try {
+      final room = await _cloud.kyroomNobar(
+        widget.roomId,
+        eps: eps,
+        judul: judul,
+        animeSlug: animeSlug,
+        posisiMs: posisiMs,
+        main: main,
+        speed: speed,
+      );
+      if (!mounted) return;
+      setState(() {
+        _room = room;
+        _terimaNobar(room.nobar, room.nobarRev);
+        if (_nobar == null && _layarPenuh) _aturLayarPenuh(false);
+      });
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  void _kembalikanLayar() {
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  void _aturLayarPenuh(bool penuh) {
+    setState(() => _layarPenuh = penuh);
+    if (penuh) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      _kembalikanLayar();
+    }
+  }
+
+  Future<void> _aksiHost(KyroomMember target, String aksi) => _run(() async {
+    await _cloud.kyroomAksi(widget.roomId, target.id, aksi);
+  });
+
+  Widget _anggota(KyroomRoom room, KyroomMember a) {
+    final lempar = _lemparan[a.id];
+    final emote = lempar == null
+        ? null
+        : _daftarEmoteKyroom.where((e) => e.kode == lempar.$2).firstOrNull;
+    return SizedBox(
+      width: 76,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: a.saya ? null : () => _pilihEmoteLempar(a),
+        child: Column(
+          children: [
+            Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                ClipOval(
+                  child: Poster(
+                    a.avatarUrl,
+                    width: 52,
+                    height: 52,
+                    label: a.nama,
+                  ),
+                ),
+                if (emote != null)
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey(lempar!.$1),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 1600),
+                    builder: (_, t, _) => Opacity(
+                      opacity: t < .7 ? 1 : (1 - t) / .3,
+                      child: Transform.scale(
+                        scale: Curves.elasticOut.transform(
+                          (t * 2).clamp(0.0, 1.0),
+                        ),
+                        child: CustomPaint(
+                          size: const Size.square(38),
+                          painter: _EmoteKyroomPainter(emote.kode, emote.warna),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              a.saya ? 'You' : a.nama,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: K.text, fontSize: 11.5),
+            ),
+            if (a.id == room.host || a.dibisukan)
+              Text(
+                a.id == room.host ? 'Host' : 'Muted',
+                style: const TextStyle(color: K.muted, fontSize: 10),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _pilihEmoteLempar(KyroomMember target) async {
     final kode = await showModalBottomSheet<String>(
@@ -462,6 +598,34 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (_room?.sayaHost ?? false)
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(s);
+                        _aksiHost(
+                          target,
+                          target.dibisukan ? 'izinkan' : 'bisukan',
+                        );
+                      },
+                      icon: const Icon(KyoraIcons.volumeOff, size: 18),
+                      label: Text(target.dibisukan ? 'Unmute' : 'Mute'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(s);
+                        _aksiHost(target, 'keluarkan');
+                      },
+                      icon: const Icon(
+                        KyoraIcons.logout,
+                        size: 18,
+                        color: K.rose,
+                      ),
+                      label: const Text('Remove'),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 12),
               GridView.count(
                 shrinkWrap: true,
@@ -513,11 +677,12 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
         kode,
       );
       if (mounted) {
-        final item = _daftarEmoteKyroom.firstWhere(
-          (e) => e.kode == kode,
-          orElse: () => _daftarEmoteKyroom.first,
+        setState(
+          () => _lemparan[target.id] = (
+            DateTime.now().millisecondsSinceEpoch,
+            kode,
+          ),
         );
-        message(context, AppFailure('Melempar ${item.label} ke ${target.nama}!'));
       }
     } catch (e) {
       if (mounted) message(context, e);
@@ -529,6 +694,36 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
     final room = _room;
     final saya = room?.anggota.where((a) => a.saya).firstOrNull;
     final sayaHost = room?.sayaHost ?? false;
+    final sinyal = _nobar;
+    final video = sinyal == null || room == null
+        ? null
+        : PanelNobar(
+            key: _panel,
+            sinyal: sinyal,
+            pegang: saya != null && saya.id == room.pengendali,
+            layarPenuh: _layarPenuh,
+            onLayarPenuh: _aturLayarPenuh,
+            onKirim: _kirimNobar,
+            onStop: sayaHost
+                ? () => _kirimNobar(
+                    eps: '',
+                    judul: '',
+                    animeSlug: '',
+                    posisiMs: 0,
+                    main: false,
+                    speed: 1,
+                  )
+                : null,
+          );
+    if (_layarPenuh && video != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _aturLayarPenuh(false);
+        },
+        child: Scaffold(backgroundColor: Colors.black, body: video),
+      );
+    }
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -545,190 +740,81 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null || room == null
-          ? StatusPanel(title: _error ?? 'Room tidak ditemukan', onRetry: _muat)
+          ? StatusPanel(title: _error ?? 'Room not found', onRetry: _muat)
           : Column(
               children: [
+                if (video != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                    child: video,
+                  )
+                else if (sayaHost)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _mulaiNobar,
+                        icon: const Icon(KyoraIcons.playArrow, size: 18),
+                        label: const Text('Watch together'),
+                      ),
+                    ),
+                  ),
+                if (video != null && sayaHost)
+                  TextButton.icon(
+                    onPressed: _mulaiNobar,
+                    icon: const Icon(KyoraIcons.search, size: 16),
+                    label: const Text('Change series'),
+                  ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: K.surface,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Anggota (${room.anggota.length}/${room.maks})',
-                                    style: const TextStyle(
-                                      color: K.text,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: _mic
-                                      ? 'Matikan mic'
-                                      : 'Nyalakan mic',
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _run(() async {
-                                          final baru = !_mic;
-                                          await context
-                                              .read<AppState>()
-                                              .cloud
-                                              .kyroomMic(widget.roomId, baru);
-                                          _mic = baru;
-                                        }),
-                                  icon: Icon(
-                                    _mic
-                                        ? KyoraIcons.volumeUp
-                                        : KyoraIcons.volumeOff,
-                                    color: _mic ? K.success : K.muted,
-                                    size: 20,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final a in room.anggota)
-                                  GestureDetector(
-                                    onTap: () => _pilihEmoteLempar(a),
-                                    child: Chip(
-                                      avatar: ClipOval(
-                                        child: Poster(
-                                          a.avatarUrl,
-                                          width: 24,
-                                          height: 24,
-                                          label: a.nama,
-                                        ),
-                                      ),
-                                      label: Text(
-                                        '${a.nama}${a.id == room.host ? ' · host' : ''}${a.dibisukan ? ' · dibisukan' : ''}${a.bisu ? ' · mic mati' : ''}',
-                                        style: const TextStyle(fontSize: 10.5),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (saya?.dibisukan == true)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8),
-                                child: Text(
-                                  'Kamu dibisukan host. Tunggu host mengizinkan.',
-                                  style: TextStyle(color: K.rose, fontSize: 11),
-                                ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              saya?.dibisukan == true
+                                  ? 'You are muted by the host'
+                                  : '${room.anggota.length}/${room.maks} people',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 12,
                               ),
-                          ],
-                        ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: saya?.bisu == false
+                                ? 'Mic on'
+                                : 'Mic off',
+                            onPressed: _busy || saya == null
+                                ? null
+                                : () => _run(
+                                    () => _cloud.kyroomMic(
+                                      widget.roomId,
+                                      !saya.bisu,
+                                    ),
+                                  ),
+                            icon: Icon(
+                              saya?.bisu == false
+                                  ? KyoraIcons.volumeUp
+                                  : KyoraIcons.volumeOff,
+                              color: saya?.bisu == false ? K.success : K.muted,
+                              size: 20,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: K.surface,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  KyoraIcons.liveTv,
-                                  color: K.accent,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    room.nobar?.eps.isNotEmpty == true
-                                        ? 'Nobar: ${room.nobar!.judul.isEmpty ? room.nobar!.eps : room.nobar!.judul}'
-                                        : 'Nobar belum dimulai',
-                                    style: const TextStyle(
-                                      color: K.text,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                if (sayaHost &&
-                                    room.nobar?.eps.isNotEmpty != true)
-                                  Expanded(
-                                    child: FilledButton.icon(
-                                      onPressed: _busy ? null : _mulaiNobar,
-                                      icon: const Icon(
-                                        KyoraIcons.playArrow,
-                                        size: 17,
-                                      ),
-                                      label: const Text('Mulai nobar'),
-                                    ),
-                                  )
-                                else if (sayaHost)
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _run(() async {
-                                              await context
-                                                  .read<AppState>()
-                                                  .cloud
-                                                  .kyroomNobar(
-                                                    widget.roomId,
-                                                    eps: '',
-                                                    main: false,
-                                                  );
-                                            }),
-                                      icon: const Icon(
-                                        KyoraIcons.close,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Hentikan nobar'),
-                                    ),
-                                  ),
-                                if (room.nobar?.eps.isNotEmpty == true) ...[
-                                  if (sayaHost &&
-                                      room.nobar?.eps.isNotEmpty != true)
-                                    const SizedBox(width: 8),
-                                  Expanded(
-                                    child: FilledButton.icon(
-                                      onPressed: () => openEpisodeSlug(
-                                        context,
-                                        room.nobar!.eps,
-                                        animeSlug: room.nobar!.animeSlug,
-                                        animeTitle: room.nobar!.judul,
-                                      ),
-                                      icon: const Icon(
-                                        KyoraIcons.playCircle,
-                                        size: 17,
-                                      ),
-                                      label: const Text('Buka episode'),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 12,
+                        children: [
+                          for (final a in room.anggota) _anggota(room, a),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Chat room',
+                        'Room chat',
                         style: TextStyle(
                           color: K.muted,
                           fontSize: 11.5,
@@ -740,7 +826,7 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),
                           child: Text(
-                            'Belum ada chat. Sapa anggota lain.',
+                            'No messages yet. Say hi.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: K.muted, fontSize: 11.5),
                           ),
@@ -811,7 +897,7 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
                           controller: _chat,
                           maxLength: 1000,
                           decoration: const InputDecoration(
-                            hintText: 'Tulis chat room…',
+                            hintText: 'Message',
                             counterText: '',
                             isDense: true,
                           ),
