@@ -118,4 +118,49 @@ void main() {
       api.dispose();
     },
   );
+
+  test(
+    'comment like, delete, feedback and leaderboard use backend routes',
+    () async {
+      final seen = <String>[];
+      final api = CloudApi(
+        baseUrl: _testCloud,
+        appToken: 'test',
+        client: MockClient((r) async {
+          final path = r.url.path.replaceFirst('/functions/v1/kyora', '');
+          seen.add('${r.method} $path?${r.url.query}');
+          if (path == '/comments/like') {
+            return http.Response('{"data":{"likes":5,"liked":true}}', 200);
+          }
+          if (path == '/leaderboard/level') {
+            return http.Response(
+              '{"data":{"entries":[{"rank":1,"user_id":"u","username":"A","xp":1000,"level":2}]}}',
+              200,
+            );
+          }
+          if (path == '/clan/leaderboard') {
+            return http.Response(
+              '{"data":{"items":[{"rank":1,"clan_id":"c","name":"C","level":2,"total_xp":50}]}}',
+              200,
+            );
+          }
+          return http.Response('{"data":{"ok":true}}', 200);
+        }),
+      );
+      expect(await api.likeComment('c1', true, sub: 'u1'), 5);
+      await api.deleteComment('c1', sub: 'u1', email: 'a@b.test');
+      await api.sendFeedback(sub: 'u1', body: 'Masukan', category: 'Saran');
+      expect((await api.leaderboardLevel()).single.username, 'A');
+      expect((await api.leaderboardClan()).single.name, 'C');
+      expect(seen.any((s) => s.startsWith('POST /comments/like?')), true);
+      expect(seen.any((s) => s.startsWith('DELETE /comments?')), true);
+      expect(seen.any((s) => s.startsWith('POST /feedback?')), true);
+      expect(
+        seen.any((s) => s.contains('GET /leaderboard/level?limit=100')),
+        true,
+      );
+      expect(seen.any((s) => s.contains('GET /clan/leaderboard?')), true);
+      api.dispose();
+    },
+  );
 }

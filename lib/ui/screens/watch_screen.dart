@@ -535,6 +535,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               if (_controls) _scheduleHide();
             },
             onDoubleTapDown: (details) {
+              if (!_app.gestures) return;
               final width =
                   context.size?.width ?? MediaQuery.sizeOf(context).width;
               _seek(details.localPosition.dx < width / 2 ? -10 : 10);
@@ -680,74 +681,74 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Row(
-                        children: [
-                          Text(
-                            _time(position),
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Expanded(
-                            child: SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 4,
-                                activeTrackColor: K.accent,
-                                inactiveTrackColor: Colors.white24,
-                                thumbColor: Colors.white,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 5,
-                                ),
+                          children: [
+                            Text(
+                              _time(position),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.white,
                               ),
-                              child: Slider(
-                                value: duration.inMilliseconds > 0
-                                    ? (position.inMilliseconds /
-                                              duration.inMilliseconds)
-                                          .clamp(0, 1)
-                                    : 0,
-                                semanticFormatterCallback: (v) => _time(
-                                  Duration(
-                                    milliseconds: (v * duration.inMilliseconds)
-                                        .round(),
+                            ),
+                            Expanded(
+                              child: SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 4,
+                                  activeTrackColor: K.accent,
+                                  inactiveTrackColor: Colors.white24,
+                                  thumbColor: Colors.white,
+                                  thumbShape: const RoundSliderThumbShape(
+                                    enabledThumbRadius: 5,
                                   ),
                                 ),
-                                onChanged: duration.inMilliseconds > 0
-                                    ? (v) {
-                                        player?.seekTo(
-                                          Duration(
-                                            milliseconds:
-                                                (duration.inMilliseconds * v)
-                                                    .round(),
-                                          ),
-                                        );
-                                        _scheduleHide();
-                                      }
-                                    : null,
+                                child: Slider(
+                                  value: duration.inMilliseconds > 0
+                                      ? (position.inMilliseconds /
+                                                duration.inMilliseconds)
+                                            .clamp(0, 1)
+                                      : 0,
+                                  semanticFormatterCallback: (v) => _time(
+                                    Duration(
+                                      milliseconds:
+                                          (v * duration.inMilliseconds).round(),
+                                    ),
+                                  ),
+                                  onChanged: duration.inMilliseconds > 0
+                                      ? (v) {
+                                          player?.seekTo(
+                                            Duration(
+                                              milliseconds:
+                                                  (duration.inMilliseconds * v)
+                                                      .round(),
+                                            ),
+                                          );
+                                          _scheduleHide();
+                                        }
+                                      : null,
+                                ),
                               ),
                             ),
-                          ),
-                          Text(
-                            _time(duration),
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: Colors.white,
+                            Text(
+                              _time(duration),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          _Bulat(
-                            label: _fullscreen
-                                ? 'Keluar layar penuh'
-                                : 'Layar penuh',
-                            icon: _fullscreen
-                                ? KyoraIcons.fullscreenExit
-                                : KyoraIcons.fullscreen,
-                            ukuran: 30,
-                            ikon: 18,
-                            latar: false,
-                            onTap: () => _setFullscreen(!_fullscreen),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 6),
+                            _Bulat(
+                              label: _fullscreen
+                                  ? 'Keluar layar penuh'
+                                  : 'Layar penuh',
+                              icon: _fullscreen
+                                  ? KyoraIcons.fullscreenExit
+                                  : KyoraIcons.fullscreen,
+                              ukuran: 30,
+                              ikon: 18,
+                              latar: false,
+                              onTap: () => _setFullscreen(!_fullscreen),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -793,72 +794,72 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       isScrollControlled: true,
       backgroundColor: K.sheetSurface,
       builder: (dialogContext) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Kualitas video', style: TextStyle(color: K.muted)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: (_video?.streams ?? [])
-                      .map(
-                        (stream) => ChoiceChip(
-                          label: Text(stream.quality),
-                          selected: stream == _stream,
-                          onSelected: (_) {
-                            Navigator.pop(dialogContext);
-                            _quality(stream);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 22),
-                const Text('Kecepatan', style: TextStyle(color: K.muted)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0]
-                      .map(
-                        (speed) => ChoiceChip(
-                          label: Text('$speed×'),
-                          selected: speed == _speed,
-                          onSelected: (_) {
-                            _player?.setPlaybackSpeed(speed);
-                            setState(() => _speed = speed);
-                            Navigator.pop(dialogContext);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 12),
-                StatefulBuilder(
-                  builder: (context, atur) => SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Lanjut otomatis',
-                      style: TextStyle(fontSize: 14),
-                    ),
-                    value: _app.autoplay,
-                    onChanged: (v) async {
-                      await _app.setAutoplay(v);
-                      if (context.mounted) atur(() {});
-                    },
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Kualitas video', style: TextStyle(color: K.muted)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: (_video?.streams ?? [])
+                    .map(
+                      (stream) => ChoiceChip(
+                        label: Text(stream.quality),
+                        selected: stream == _stream,
+                        onSelected: (_) {
+                          Navigator.pop(dialogContext);
+                          _quality(stream);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 22),
+              const Text('Kecepatan', style: TextStyle(color: K.muted)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                    .map(
+                      (speed) => ChoiceChip(
+                        label: Text('$speed×'),
+                        selected: speed == _speed,
+                        onSelected: (_) {
+                          _player?.setPlaybackSpeed(speed);
+                          setState(() => _speed = speed);
+                          Navigator.pop(dialogContext);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+              StatefulBuilder(
+                builder: (context, atur) => SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Lanjut otomatis',
+                    style: TextStyle(fontSize: 14),
                   ),
+                  value: _app.autoplay,
+                  onChanged: (v) async {
+                    await _app.setAutoplay(v);
+                    if (context.mounted) atur(() {});
+                  },
                 ),
-                const Text(
-                  'Subtitle Indonesia biasanya menyatu di video.',
-                  style: TextStyle(color: K.muted, fontSize: 11),
-                ),
-              ],
-            ),
+              ),
+              const Text(
+                'Subtitle Indonesia biasanya menyatu di video.',
+                style: TextStyle(color: K.muted, fontSize: 11),
+              ),
+            ],
           ),
+        ),
       ),
     ).then((_) {
       if (mounted) _scheduleHide();

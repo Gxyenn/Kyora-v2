@@ -8,10 +8,12 @@ import 'package:kyora/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MemoryCloud extends CloudApi {
-  bool failBookmarks = false, failMe = false;
+  bool failBookmarks = false, failMe = false, failDeleteHistory = false;
   int progressWrites = 0;
   List<Anime> saved = [];
   List<WatchEntry> entries = [];
+  final List<String> deletedAnime = [];
+  int clearHistoryCalls = 0;
   @override
   Future<UserProfile> me() async {
     if (failMe) throw const AppFailure('Sesi habis', status: 401);
@@ -34,6 +36,19 @@ class MemoryCloud extends CloudApi {
   @override
   Future<void> progress(String sub, WatchEntry entry) async {
     progressWrites++;
+  }
+
+  @override
+  Future<void> deleteHistoryAnime(String sub, String animeSlug) async {
+    if (failDeleteHistory) throw const AppFailure('Offline');
+    deletedAnime.add(animeSlug);
+    entries = entries.where((e) => e.animeSlug != animeSlug).toList();
+  }
+
+  @override
+  Future<void> clearHistory(String sub) async {
+    clearHistoryCalls++;
+    entries = [];
   }
 
   @override
@@ -151,6 +166,71 @@ void main() {
       expect(prefs.getString('bookmarks:user-b'), contains('other'));
     },
   );
+
+  test(
+    'deleting history hides the anime locally and retries cloud deletion on sync',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      cloud.entries = [
+        WatchEntry.fromJson({
+          'anime_slug': 'a',
+          'anime_title': 'A',
+          'episode_slug': 'a-1',
+          'updated_at': 200,
+        }),
+        WatchEntry.fromJson({
+          'anime_slug': 'b',
+          'anime_title': 'B',
+          'episode_slug': 'b-1',
+          'updated_at': 100,
+        }),
+      ];
+      await app.sync();
+      expect(app.history.length, 2);
+      cloud.failDeleteHistory = true;
+      await app.deleteHistoryAnime('a');
+      expect(app.history.map((e) => e.animeSlug), ['b']);
+      expect(cloud.deletedAnime, isEmpty);
+      // Server masih mengembalikan entri lama: harus tetap tersaring lokal.
+      await app.sync();
+      expect(app.history.map((e) => e.animeSlug), ['b']);
+      // Saat server kembali online, sync mengirim ulang penghapusan.
+      cloud.failDeleteHistory = false;
+      await app.sync();
+      expect(cloud.deletedAnime, ['a']);
+      expect(cloud.entries.map((e) => e.animeSlug), ['b']);
+    },
+  );
+  test(
+    'clear history empties local entries and calls the cloud once',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      await app.saveProgress(
+        WatchEntry.fromJson({
+          'anime_slug': 'a',
+          'episode_slug': 'a-1',
+          'updated_at': 10,
+        }),
+      );
+      await app.clearHistory();
+      expect(app.history, isEmpty);
+      expect(cloud.clearHistoryCalls, 1);
+    },
+  );
+  test('removing a bookmark uses the same server-backed mutation', () async {
+    app.user = UserProfile.fromJson({'id': 'user-a'});
+    const anime = Anime(slug: 'slug', title: 'Anime');
+    await app.toggleBookmark(anime);
+    expect(app.isBookmarked('slug'), true);
+    await app.removeBookmark(anime);
+    expect(app.isBookmarked('slug'), false);
+  });
+  test('gesture preference defaults on and persists per device', () async {
+    expect(app.gestures, true);
+    await app.setGestures(false);
+    expect(app.gestures, false);
+    expect(prefs.getBool('gestures'), false);
+  });
   test(
     'rename validation matches original backend maximum of 24 characters',
     () async {

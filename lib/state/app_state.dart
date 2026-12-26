@@ -47,6 +47,7 @@ class AppState extends ChangeNotifier {
   bool get autoplay => preferences.getBool('autoplay') ?? true;
   String get quality => preferences.getString('quality') ?? '720p';
   bool get reducedMotion => preferences.getBool('reduced-motion') ?? false;
+  bool get gestures => preferences.getBool('gestures') ?? true;
   int _generation = 0;
   Future<void>? _bootFuture;
   String _key(String name, [String? id]) =>
@@ -186,6 +187,27 @@ class AppState extends ChangeNotifier {
     bookmarks = read('bookmarks').map(Anime.fromJson).toList();
     history = read('history').map(WatchEntry.fromJson).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    _historyDeleted
+      ..clear()
+      ..addAll(
+        (preferences.getStringList(_key('history-deleted')) ?? const []).where(
+          (slug) => slug.isNotEmpty,
+        ),
+      );
+    history = history
+        .where((e) => !_historyDeleted.contains(e.animeSlug))
+        .toList();
+  }
+
+  final Set<String> _historyDeleted = {};
+
+  Future<void> _persistHistoryDeleted() async {
+    final id = user?.id;
+    if (id == null) return;
+    await preferences.setStringList(
+      _key('history-deleted', id),
+      _historyDeleted.toList(),
+    );
   }
 
   Future<void> _persistCollections() async {
@@ -204,12 +226,28 @@ class AppState extends ChangeNotifier {
     final generation = _generation;
     if (current == null) return;
     try {
+      // Kirim dulu penghapusan riwayat yang tertunda supaya server tidak
+      // mengembalikan entri yang sudah dihapus pengguna.
+      for (final slug in _historyDeleted.toList()) {
+        try {
+          await cloud.deleteHistoryAnime(current.id, slug);
+          if (generation != _generation) return;
+          _historyDeleted.remove(slug);
+        } catch (_) {
+          // Tetap disaring lokal; dicoba lagi pada sinkronisasi berikutnya.
+        }
+      }
+      await _persistHistoryDeleted();
       final remoteBookmarks = await cloud.bookmarks(current.id);
       final remoteHistory = await cloud.history(current.id);
       if (generation != _generation) return;
       bookmarks = remoteBookmarks;
-      final merged = {for (final h in remoteHistory) h.episodeSlug: h};
+      final merged = {
+        for (final h in remoteHistory)
+          if (!_historyDeleted.contains(h.animeSlug)) h.episodeSlug: h,
+      };
       for (final local in history) {
+        if (_historyDeleted.contains(local.animeSlug)) continue;
         if (local.updatedAt > (merged[local.episodeSlug]?.updatedAt ?? 0)) {
           merged[local.episodeSlug] = local;
           await cloud.progress(current.id, local);
@@ -272,6 +310,9 @@ class AppState extends ChangeNotifier {
     final current = user;
     final generation = _generation;
     if (current == null) return;
+    if (_historyDeleted.remove(entry.animeSlug)) {
+      await _persistHistoryDeleted();
+    }
     history = [
       entry,
       ...history.where((h) => h.episodeSlug != entry.episodeSlug),
@@ -291,6 +332,59 @@ class AppState extends ChangeNotifier {
       }
     });
     await _progressQueue;
+  }
+
+  Future<void> removeBookmark(Anime anime) async {
+    if (!isBookmarked(anime.slug)) return;
+    await toggleBookmark(anime);
+  }
+
+  /// Hapus semua riwayat tontonan satu judul (lokal + server).
+  /// Bila server sedang offline, penghapusan tetap disaring lokal dan dikirim ulang saat sync.
+  Future<void> deleteHistoryAnime(String animeSlug) async {
+    final current = user;
+    final generation = _generation;
+    if (current == null || animeSlug.isEmpty) return;
+    history = history.where((h) => h.animeSlug != animeSlug).toList();
+    _historyDeleted.add(animeSlug);
+    await _persistCollections();
+    await _persistHistoryDeleted();
+    notifyListeners();
+    try {
+      await cloud.deleteHistoryAnime(current.id, animeSlug);
+      if (generation != _generation) return;
+      _historyDeleted.remove(animeSlug);
+      await _persistHistoryDeleted();
+    } catch (e) {
+      if (generation == _generation) {
+        syncError = friendlyError(e);
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Hapus seluruh riwayat tontonan akun.
+  Future<void> clearHistory() async {
+    final current = user;
+    final generation = _generation;
+    if (current == null) return;
+    final slugs = history.map((h) => h.animeSlug).where((s) => s.isNotEmpty);
+    history = [];
+    _historyDeleted.addAll(slugs);
+    await _persistCollections();
+    await _persistHistoryDeleted();
+    notifyListeners();
+    try {
+      await cloud.clearHistory(current.id);
+      if (generation != _generation) return;
+      _historyDeleted.clear();
+      await _persistHistoryDeleted();
+    } catch (e) {
+      if (generation == _generation) {
+        syncError = friendlyError(e);
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> rename(String name) async {
@@ -347,6 +441,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setGestures(bool value) async {
+    await preferences.setBool('gestures', value);
+    notifyListeners();
+  }
+
   Future<void> _clearSession() async {
     _generation++;
     user = null;
@@ -377,7 +476,9 @@ class AppState extends ChangeNotifier {
     if (id != null) {
       await preferences.remove(_key('bookmarks', id));
       await preferences.remove(_key('history', id));
+      await preferences.remove(_key('history-deleted', id));
     }
+    _historyDeleted.clear();
     await catalog.clearCache();
     syncError = null;
     masukLagi = true;

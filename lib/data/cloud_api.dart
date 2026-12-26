@@ -97,7 +97,9 @@ class CloudApi {
         final reason = textOf(result['error']);
         if ((path.startsWith('/global/') ||
                 path.startsWith('/inbox/') ||
-                path.startsWith('/friends')) &&
+                path.startsWith('/friends') ||
+                path.startsWith('/comments') ||
+                path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&
             reason.length <= 160 &&
@@ -182,6 +184,18 @@ class CloudApi {
     await call('POST', '/history', body: {'sub': sub, 'entry': entry.toJson()});
   }
 
+  Future<void> deleteHistoryAnime(String sub, String animeSlug) async {
+    await call(
+      'DELETE',
+      '/history',
+      body: {'sub': sub, 'anime_slug': animeSlug},
+    );
+  }
+
+  Future<void> clearHistory(String sub) async {
+    await call('DELETE', '/history', body: {'sub': sub});
+  }
+
   Future<String> saveHandle(String sub, String handle) async {
     final data = objectOf(
       (await call(
@@ -212,13 +226,47 @@ class CloudApi {
     };
   }
 
-  Future<List<CommentItem>> comments(String episodeSlug) async => objectsOf(
-    (await call(
-      'GET',
+  Future<List<CommentItem>> comments(String episodeSlug, {String? sub}) async {
+    final rows = objectsOf(
+      (await call(
+        'GET',
+        '/comments',
+        query: {'episode': episodeSlug, 'sub': ?sub},
+      ))['data'],
+    );
+    // Server sudah mengirim pohon; parser rekursif di model menangani cabang.
+    return rows
+        .map(CommentItem.fromJson)
+        .where((c) => c.id.isNotEmpty)
+        .toList();
+  }
+
+  Future<int> likeComment(
+    String commentId,
+    bool liked, {
+    required String sub,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'POST',
+        '/comments/like',
+        body: {'comment_id': commentId, 'liked': liked, 'sub': sub},
+      ))['data'],
+    );
+    return intOf(data['likes']);
+  }
+
+  Future<void> deleteComment(
+    String id, {
+    required String sub,
+    String email = '',
+  }) async {
+    await call(
+      'DELETE',
       '/comments',
-      query: {'episode': episodeSlug},
-    ))['data'],
-  ).map(CommentItem.fromJson).where((c) => c.id.isNotEmpty).toList();
+      body: {'id': id, 'sub': sub, 'email': email},
+    );
+  }
 
   Future<void> postComment({
     required String episodeSlug,
@@ -376,6 +424,78 @@ class CloudApi {
 
   Future<void> deleteDirectMessage(String id) async {
     await call('DELETE', '/inbox', body: {'id': id});
+  }
+
+  Future<void> sendFeedback({
+    required String sub,
+    required String body,
+    required String category,
+    String email = '',
+    String name = '',
+    String avatar = '',
+    String device = '',
+    String appVersion = '',
+  }) async {
+    await call(
+      'POST',
+      '/feedback',
+      body: {
+        'sub': sub,
+        'email': email,
+        'name': name,
+        'avatar_url': avatar,
+        'body': body,
+        'kategori': category,
+        'device': device,
+        'app_version': appVersion,
+      },
+    );
+  }
+
+  Future<List<LeaderLevelEntry>> leaderboardLevel({int limit = 100}) async {
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/leaderboard/level',
+        query: {'limit': '$limit'},
+      ))['data'],
+    );
+    return objectsOf(data['entries']).map(LeaderLevelEntry.fromJson).toList();
+  }
+
+  Future<List<GiveawayLeaderEntry>> leaderboardGiveaway({
+    int limit = 100,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/leaderboard/giveaway',
+        query: {'limit': '$limit'},
+      ))['data'],
+    );
+    return objectsOf(
+      data['entries'],
+    ).map(GiveawayLeaderEntry.fromJson).toList();
+  }
+
+  Future<List<ClanLeaderEntry>> leaderboardClan({
+    String metric = 'xp',
+    String period = 'all',
+    int limit = 50,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/clan/leaderboard',
+        query: {
+          'metric': metric,
+          'period': period,
+          'limit': '$limit',
+          'offset': '0',
+        },
+      ))['data'],
+    );
+    return objectsOf(data['items']).map(ClanLeaderEntry.fromJson).toList();
   }
 
   Future<void> logout() async {

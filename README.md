@@ -11,9 +11,9 @@ Aplikasi Android Kyora yang ditulis ulang dengan Flutter. **Provider, database, 
 - **Watch** — pemutar native `video_player` (bukan WebView), signed URL segar, stream headers, fallback kualitas saat inisialisasi, pilihan kualitas dan kecepatan, ±10 detik, seek, fullscreen, episode sebelumnya/berikutnya, autoplay, resume/progres lokal + backend, pause saat aplikasi ke latar belakang.
 - **Profile** — profil akun yang sama, nama panggilan, role dari server, public ID, statistik dari koleksi asli, bookmark/riwayat, kualitas default, autoplay, reduced motion, sync, cache dan logout.
 
-Tema mengikuti `DESIGN.md` Kyora: gradien latar `#1C1A24 → #16151D → #111017`, permukaan `#141319`, kartu kaca 5% putih, tanpa border default, Plus Jakarta Sans, ukuran adaptif KOMPAK/STANDAR/LEBAR/TABLET, serta **8 tema aksen dinamis** (`ThemeController`, dipilih di Profil → Gaya aplikasi) yang mengubah seluruh tampilan. Navigasi bottom bergaya dok melayang dengan pil aktif gradien aksen (5 tab: Beranda, Jelajahi, Jadwal, Koleksi, Profil; Jadwal dan Koleksi masih placeholder).
+Tema mengikuti `DESIGN.md` Kyora: gradien latar `#1C1A24 → #16151D → #111017`, permukaan `#141319`, kartu kaca 5% putih, tanpa border default, Plus Jakarta Sans, ukuran adaptif KOMPAK/STANDAR/LEBAR/TABLET, serta **8 tema aksen dinamis** (`ThemeController`, dipilih di Profil → Gaya aplikasi) yang mengubah seluruh tampilan. Navigasi bottom bergaya dok melayang dengan pil aktif gradien aksen (5 tab: Beranda, Jelajahi, Jadwal, Koleksi, Profil). Status paritas fitur dan rencana batch ada di [docs/PORTING.md](docs/PORTING.md).
 
-> Tahap ini belum mencakup chat, panel admin, FCM, unduhan offline, editor avatar/background, skip-learning, updater APK atau mini-player lintas halaman. Riwayat/cloud tersambung ke akun lama; data preferensi/unduhan lokal Kotlin belum dimigrasikan.
+> Tahap ini sudah mencakup chat, komentar bertingkat, leaderboard, jadwal, koleksi, dan kirim masukan; panel admin, FCM, unduhan offline, editor avatar/background, skip-learning, updater APK, clan, gacha, Kyroom, dan mini-player lintas halaman belum di-port (lihat docs/PORTING.md). Riwayat/cloud tersambung ke akun lama; data preferensi/unduhan lokal Kotlin belum dimigrasikan.
 
 ## Menjalankan
 

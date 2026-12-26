@@ -178,4 +178,77 @@ void main() {
       expect(user.loginPayload.containsKey('username'), false);
     },
   );
+
+  test('comment tree keeps pinned, edited, parent and nested reply counts', () {
+    final roots = [
+      CommentItem.fromJson({
+        'id': 'c1',
+        'body': 'Induk',
+        'created_at': 100,
+        'updated_at': 200,
+        'pinned': true,
+        'author': {'id': 'u1', 'name': 'Admin', 'role': 'admin'},
+        'likes': 3,
+        'liked': true,
+        'replies': [
+          {
+            'id': 'c2',
+            'parent_id': 'c1',
+            'body': 'Balasan',
+            'created_at': 150,
+            'author': {'id': 'u2', 'name': 'Member'},
+            'replies': [
+              {
+                'id': 'c3',
+                'parent_id': 'c2',
+                'body': 'Balasan bertingkat',
+                'created_at': 180,
+                'author': {'id': 'u3', 'name': 'Member 2'},
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    final c1 = roots.single;
+    expect(c1.pinned, true);
+    expect(c1.edited, true);
+    expect(c1.liked, true);
+    expect(c1.userId, 'u1');
+    expect(c1.replyCount, 2);
+    expect(c1.latestActivity, 180);
+    expect(c1.replies.single.parentId, 'c1');
+    expect(c1.replies.single.replies.single.parentId, 'c2');
+  });
+  test('leaderboard entries parse defensive values and defaults', () {
+    final level = LeaderLevelEntry.fromJson({
+      'rank': 1,
+      'user_id': 'u1',
+      'username': 'Penonton',
+      'xp': '2500',
+      'level': 3,
+      'tier': 'Silver',
+    });
+    expect(level.rank, 1);
+    expect(level.xp, 2500);
+    expect(level.level, 3);
+    expect(level.tier, 'Silver');
+    final giveaway = GiveawayLeaderEntry.fromJson({
+      'rank': 2,
+      'username': '',
+      'total_days': 30,
+      'recipients': 4,
+    });
+    expect(giveaway.username, 'Penonton');
+    expect(giveaway.totalDays, 30);
+    final clan = ClanLeaderEntry.fromJson({
+      'rank': 3,
+      'clan_id': 'c1',
+      'name': 'Squad',
+      'level': 0,
+      'total_xp': '1200',
+    });
+    expect(clan.level, 1);
+    expect(clan.totalXp, 1200);
+  });
 }

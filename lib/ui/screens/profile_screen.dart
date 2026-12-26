@@ -9,7 +9,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
 import 'detail_screen.dart';
+import 'feedback_screen.dart';
 import 'onboarding_screen.dart';
+import 'watch_screen.dart';
 import '../kyora_icons.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
@@ -146,6 +148,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       value: app.autoplay,
                       onChanged: app.setAutoplay,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Ketuk dua kali ±10 detik',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Ketuk kiri/kanan pemutar untuk lompat 10 detik',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.gestures,
+                      onChanged: app.setGestures,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -636,6 +660,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
+                  icon: KyoraIcons.campaign,
+                  title: 'Kirim masukan',
+                  subtitle: 'Laporan masalah atau saran untuk Developer',
+                  onTap: () => openPage(context, const FeedbackScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
                   icon: KyoraIcons.lock,
                   title: 'Kebijakan privasi',
                   subtitle: 'Cara Kyora menjaga datamu',
@@ -983,11 +1014,7 @@ class _IdentityCard extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  KyoraIcons.calendarMonth,
-                  size: 13,
-                  color: K.muted,
-                ),
+                const Icon(KyoraIcons.calendarMonth, size: 13, color: K.muted),
                 const SizedBox(width: 6),
                 Text(
                   _teksBergabung(user.createdAt),
@@ -1191,17 +1218,114 @@ class CollectionScreen extends StatefulWidget {
 
 class _CollectionScreenState extends State<CollectionScreen> {
   late bool _history = widget.history;
+  String? _opening;
+  String? _busySlug;
+
+  /// Riwayat dikelompokkan per anime: ambil episode terbaru tiap judul.
+  List<WatchEntry> _historyPerAnime(List<WatchEntry> history) {
+    final seen = <String>{};
+    final out = <WatchEntry>[];
+    for (final entry in history) {
+      if (entry.animeSlug.isEmpty || !seen.add(entry.animeSlug)) continue;
+      out.add(entry);
+    }
+    return out;
+  }
+
+  Future<void> _openHistory(WatchEntry entry) async {
+    if (_opening != null) return;
+    setState(() => _opening = entry.episodeSlug);
+    try {
+      final detail = await context.read<AppState>().catalog.detail(
+        entry.animeSlug,
+      );
+      if (!mounted) return;
+      final episode = detail.episodes
+          .where((e) => e.slug == entry.episodeSlug)
+          .firstOrNull;
+      if (episode == null) {
+        message(context, 'Episode ini sudah tidak tersedia di katalog.');
+        return;
+      }
+      await openPage(
+        context,
+        WatchScreen(detail: detail, initialEpisode: episode),
+      );
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(action, style: const TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
+    );
+    return yes == true;
+  }
+
+  Future<void> _removeBookmark(Anime anime) async {
+    if (_busySlug != null) return;
+    final yes = await _confirm(
+      'Hapus bookmark?',
+      '“${anime.title}” akan dihapus dari koleksimu.',
+      'Hapus',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _busySlug = anime.slug);
+    try {
+      await context.read<AppState>().removeBookmark(anime);
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busySlug = null);
+    }
+  }
+
+  Future<void> _deleteHistory(WatchEntry entry) async {
+    final yes = await _confirm(
+      'Hapus riwayat ini?',
+      'Riwayat “${entry.animeTitle}” akan dihapus dari Library dan Aktivitas. '
+          'Level dan XP tidak berubah.',
+      'Hapus',
+    );
+    if (!yes || !mounted) return;
+    await context.read<AppState>().deleteHistoryAnime(entry.animeSlug);
+  }
+
+  Future<void> _clearHistory() async {
+    final yes = await _confirm(
+      'Hapus semua riwayat?',
+      'Seluruh riwayat tontonan akan dihapus dari akun ini. '
+          'Level dan XP tidak berubah.',
+      'Hapus semua',
+    );
+    if (!yes || !mounted) return;
+    await context.read<AppState>().clearHistory();
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final items = _history
-        ? {
-            for (final entry in app.history.reversed)
-              entry.animeSlug: entry.anime,
-          }.values.toList().reversed.toList()
-        : app.bookmarks;
+    final history = _historyPerAnime(app.history);
+    final items = app.bookmarks;
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1215,7 +1339,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
             ),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 8, pad, 12),
+          padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
           child: Row(
             children: [
               _TabPil(
@@ -1225,31 +1349,94 @@ class _CollectionScreenState extends State<CollectionScreen> {
               ),
               const SizedBox(width: 8),
               _TabPil(
-                label: 'Riwayat (${app.history.length})',
+                label: 'Riwayat (${history.length})',
                 aktif: _history,
                 onTap: () => setState(() => _history = true),
               ),
+              const Spacer(),
+              if (_history && history.isNotEmpty)
+                IconButton(
+                  tooltip: 'Hapus semua riwayat',
+                  onPressed: _clearHistory,
+                  icon: Icon(KyoraIcons.deleteSweep, color: K.rose, size: 20),
+                ),
             ],
           ),
         ),
+        if (_history && history.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad + 4, 0, pad + 4, 8),
+            child: const Text(
+              'Ketuk untuk lanjut menonton.',
+              style: TextStyle(color: K.muted, fontSize: 11.5),
+            ),
+          )
+        else if (!_history && items.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad + 4, 0, pad + 4, 8),
+            child: const Text(
+              'Tahan kartu untuk menghapus bookmark.',
+              style: TextStyle(color: K.muted, fontSize: 11.5),
+            ),
+          ),
         Expanded(
-          child: items.isEmpty
-              ? StatusPanel(
-                  title: _history
-                      ? 'Belum ada riwayat tontonan'
-                      : 'Belum ada anime tersimpan',
-                  subtitle: _history
-                      ? 'Riwayat akan muncul setelah kamu mulai menonton.'
-                      : 'Ketuk ikon bookmark di halaman anime favoritmu.',
-                  icon: _history
-                      ? KyoraIcons.history
-                      : KyoraIcons.bookmarkBorder,
-                )
-              : AnimeRows(
-                  items,
-                  onOpen: (anime) =>
-                      openPage(context, DetailScreen(slug: anime.slug)),
-                ),
+          child: _history
+              ? (history.isEmpty
+                    ? const StatusPanel(
+                        title: 'Belum ada riwayat tontonan',
+                        subtitle:
+                            'Riwayat akan muncul setelah kamu mulai menonton.',
+                        icon: KyoraIcons.history,
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          pad,
+                          2,
+                          pad,
+                          28 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: history.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) {
+                          final entry = history[i];
+                          return _KartuRiwayat(
+                            entry: entry,
+                            membuka: _opening == entry.episodeSlug,
+                            onTap: () => _openHistory(entry),
+                            onDelete: () => _deleteHistory(entry),
+                          );
+                        },
+                      ))
+              : (items.isEmpty
+                    ? const StatusPanel(
+                        title: 'Belum ada anime tersimpan',
+                        subtitle:
+                            'Ketuk ikon bookmark di halaman anime favoritmu.',
+                        icon: KyoraIcons.bookmarkBorder,
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          pad,
+                          2,
+                          pad,
+                          28 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) {
+                          final anime = items[i];
+                          return GestureDetector(
+                            onLongPress: () => _removeBookmark(anime),
+                            child: AnimeListRow(
+                              anime: anime,
+                              onTap: () => openPage(
+                                context,
+                                DetailScreen(slug: anime.slug),
+                              ),
+                            ),
+                          );
+                        },
+                      )),
         ),
       ],
     );
@@ -1262,6 +1449,147 @@ class _CollectionScreenState extends State<CollectionScreen> {
       body: body,
     );
   }
+}
+
+class _KartuRiwayat extends StatelessWidget {
+  const _KartuRiwayat({
+    required this.entry,
+    required this.membuka,
+    required this.onTap,
+    required this.onDelete,
+  });
+  final WatchEntry entry;
+  final bool membuka;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  String _posisi() {
+    final total = entry.durationMs;
+    if (total <= 0) return '';
+    final sisa = (total - entry.positionMs).clamp(0, total) ~/ 1000;
+    final menit = sisa ~/ 60;
+    final detik = (sisa % 60).toString().padLeft(2, '0');
+    return 'Sisa $menit:$detik';
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: K.surface,
+    borderRadius: BorderRadius.circular(18),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: membuka ? null : onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Poster(
+                    entry.poster,
+                    width: 64,
+                    height: 88,
+                    label: entry.animeTitle,
+                  ),
+                  if (membuka)
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .52),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        KyoraIcons.playArrow,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.animeTitle.isEmpty ? 'Tanpa judul' : entry.animeTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    entry.episodeTitle.isEmpty ? 'Episode' : entry.episodeTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(50),
+                    child: LinearProgressIndicator(
+                      value: entry.progress,
+                      minHeight: 4,
+                      backgroundColor: K.elevated,
+                      color: K.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(
+                        entry.completed
+                            ? 'Selesai'
+                            : (_posisi().isEmpty
+                                  ? '${(entry.progress * 100).round()}%'
+                                  : _posisi()),
+                        style: const TextStyle(
+                          color: K.muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onDelete,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            KyoraIcons.deleteSweep,
+                            size: 17,
+                            color: K.rose,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _TabPil extends StatelessWidget {

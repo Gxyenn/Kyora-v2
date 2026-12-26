@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../widgets/common.dart';
+import 'leaderboard_screen.dart';
 
 /// Explore — port tampilan `ExploreScreen.kt`: banner Leaderboard dan menu fitur.
-/// Fitur di balik banner belum dibuat.
+/// Banner Leaderboard sudah tersambung ke data asli; menu komunitas menyusul
+/// di batch berikutnya (lihat docs/PORTING.md).
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
   @override
@@ -57,10 +60,9 @@ class _Menu {
   final IconData ikon;
 }
 
-void _segera(BuildContext context, String nama) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$nama segera hadir')));
+void _segera(BuildContext context, String nama) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text('$nama belum tersedia di Kyora v2')));
 
 class _ExploreScreenState extends State<ExploreScreen>
     with SingleTickerProviderStateMixin {
@@ -98,7 +100,11 @@ class _ExploreScreenState extends State<ExploreScreen>
       children: [
         Text('Explore', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 14),
-        _BannerLeaderboard(fase: _fase),
+        _BannerLeaderboard(
+          fase: _fase,
+          onOpen: (tab) =>
+              openPage(context, LeaderboardScreen(initialTab: tab)),
+        ),
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 16, 4, 12),
           child: Text(
@@ -276,8 +282,9 @@ class _KartuMenu extends StatelessWidget {
 }
 
 class _BannerLeaderboard extends StatefulWidget {
-  const _BannerLeaderboard({required this.fase});
+  const _BannerLeaderboard({required this.fase, required this.onOpen});
   final Animation<double> fase;
+  final ValueChanged<int> onOpen;
 
   @override
   State<_BannerLeaderboard> createState() => _BannerLeaderboardState();
@@ -295,7 +302,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
     ];
     final aksen = tab[_tab].$2;
     return GestureDetector(
-      onTap: () => _segera(context, 'Leaderboard'),
+      onTap: () => widget.onOpen(_tab),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: CustomPaint(
@@ -348,7 +355,10 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   children: [
                     for (var i = 0; i < tab.length; i++)
                       GestureDetector(
-                        onTap: () => setState(() => _tab = i),
+                        onTap: () {
+                          setState(() => _tab = i);
+                          widget.onOpen(i);
+                        },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,

@@ -165,21 +165,30 @@ class CommentItem {
     : id = textOf(j['id']),
       body = textOf(j['body']),
       createdAt = intOf(j['created_at']),
+      updatedAt = intOf(j['updated_at']),
       likes = intOf(j['likes']),
       liked = j['liked'] == true,
+      pinned = j['pinned'] == true,
+      parentId = textOf(j['parent_id']),
       authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
-      userId = textOf(j['user_id']),
+      userId = textOf(objectOf(j['author'])['id'], textOf(j['user_id'])),
       authorDeveloper =
           objectOf(j['author'])['is_developer'] == true ||
           objectOf(j['author'])['is_owner'] == true,
       replies = objectsOf(j['replies']).map(CommentItem.fromJson).toList();
-  final String id, body, authorName, authorAvatar;
+  final String id, body, authorName, authorAvatar, parentId;
   final String userId;
-  final bool liked, authorAdmin, authorDeveloper;
-  final int createdAt, likes;
+  final bool liked, pinned, authorAdmin, authorDeveloper;
+  final int createdAt, updatedAt, likes;
   final List<CommentItem> replies;
+  bool get edited => updatedAt > createdAt && createdAt > 0;
+  int get replyCount => replies.fold(0, (total, r) => total + 1 + r.replyCount);
+  int get latestActivity => replies.fold(
+    createdAt,
+    (latest, r) => r.latestActivity > latest ? r.latestActivity : latest,
+  );
 }
 
 class GlobalRoom {
@@ -338,10 +347,9 @@ class ScheduleDay {
     : day = textOf(j['day']),
       slug = textOf(j['day_slug']),
       count = intOf(j['count']),
-      items = objectsOf(j['items'])
-          .map(Anime.fromJson)
-          .where((a) => a.slug.isNotEmpty)
-          .toList();
+      items = objectsOf(
+        j['items'],
+      ).map(Anime.fromJson).where((a) => a.slug.isNotEmpty).toList();
   final String day, slug;
   final int count;
   final List<Anime> items;
@@ -464,4 +472,59 @@ class WatchEntry {
     'updated_at': updatedAt,
     'selesai': completed,
   };
+}
+
+/// Satu baris Leaderboard Level (XP tontonan). Developer utama sudah dibuang server.
+class LeaderLevelEntry {
+  LeaderLevelEntry.fromJson(Json j)
+    : rank = intOf(j['rank']),
+      userId = textOf(j['user_id']),
+      username = textOf(j['username'], 'Penonton'),
+      avatarUrl = textOf(j['avatar_url']),
+      publicId = textOf(j['public_id']),
+      xp = intOf(j['xp']),
+      level = intOf(j['level']) == 0 ? 1 : intOf(j['level']),
+      tier = textOf(j['tier'], 'Stone'),
+      tierIndex = intOf(j['tier_index']),
+      role = textOf(j['role'], 'member'),
+      tag = textOf(j['tag']);
+  final int rank, xp, level, tierIndex;
+  final String userId, username, avatarUrl, publicId, tier, role, tag;
+}
+
+/// Satu baris Leaderboard Giveaway — pemberi hari Premium terbanyak.
+class GiveawayLeaderEntry {
+  GiveawayLeaderEntry.fromJson(Json j)
+    : rank = intOf(j['rank']),
+      userId = textOf(j['user_id']),
+      username = textOf(j['username'], 'Penonton'),
+      avatarUrl = textOf(j['avatar_url']),
+      publicId = textOf(j['public_id']),
+      totalDays = intOf(j['total_days']),
+      recipients = intOf(j['recipients']),
+      giveawayCount = intOf(j['giveaway_count']),
+      role = textOf(j['role'], 'member'),
+      tag = textOf(j['tag']);
+  final int rank, totalDays, recipients, giveawayCount;
+  final String userId, username, avatarUrl, publicId, role, tag;
+}
+
+/// Satu baris Leaderboard Clan.
+class ClanLeaderEntry {
+  ClanLeaderEntry.fromJson(Json j)
+    : rank = intOf(j['rank']),
+      clanId = textOf(j['clan_id']),
+      name = textOf(j['name'], 'Clan'),
+      tag = textOf(j['tag']),
+      logoUrl = textOf(j['logo_url']),
+      bannerUrl = textOf(j['banner_url']),
+      equippedColorHex = textOf(j['equipped_color_hex']),
+      equippedEmblemIcon = textOf(j['equipped_emblem_icon']),
+      level = intOf(j['level']) == 0 ? 1 : intOf(j['level']),
+      totalXp = intOf(j['total_xp']),
+      memberCount = intOf(j['member_count']),
+      score = intOf(j['score']);
+  final int rank, level, totalXp, memberCount, score;
+  final String clanId, name, tag, logoUrl, bannerUrl;
+  final String equippedColorHex, equippedEmblemIcon;
 }
