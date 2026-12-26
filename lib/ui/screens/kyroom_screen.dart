@@ -439,6 +439,91 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
     judul.dispose();
   }
 
+
+  Future<void> _pilihEmoteLempar(KyroomMember target) async {
+    final kode = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (s) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Lempar emote ke ${target.nama}',
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 4,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                children: [
+                  for (final e in _daftarEmoteKyroom)
+                    GestureDetector(
+                      onTap: () => Navigator.pop(s, e.kode),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: K.surface,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CustomPaint(
+                              size: const Size.square(26),
+                              painter: _EmoteKyroomPainter(e.kode, e.warna),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              e.label,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (kode == null || !mounted) return;
+    try {
+      await context.read<AppState>().cloud.kyroomEmote(
+        widget.roomId,
+        target.id,
+        kode,
+      );
+      if (mounted) {
+        final item = _daftarEmoteKyroom.firstWhere(
+          (e) => e.kode == kode,
+          orElse: () => _daftarEmoteKyroom.first,
+        );
+        message(context, AppFailure('Melempar ${item.label} ke ${target.nama}!'));
+      }
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final room = _room;
@@ -517,18 +602,21 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
                               runSpacing: 8,
                               children: [
                                 for (final a in room.anggota)
-                                  Chip(
-                                    avatar: ClipOval(
-                                      child: Poster(
-                                        a.avatarUrl,
-                                        width: 24,
-                                        height: 24,
-                                        label: a.nama,
+                                  GestureDetector(
+                                    onTap: () => _pilihEmoteLempar(a),
+                                    child: Chip(
+                                      avatar: ClipOval(
+                                        child: Poster(
+                                          a.avatarUrl,
+                                          width: 24,
+                                          height: 24,
+                                          label: a.nama,
+                                        ),
                                       ),
-                                    ),
-                                    label: Text(
-                                      '${a.nama}${a.id == room.host ? ' · host' : ''}${a.dibisukan ? ' · dibisukan' : ''}${a.bisu ? ' · mic mati' : ''}',
-                                      style: const TextStyle(fontSize: 10.5),
+                                      label: Text(
+                                        '${a.nama}${a.id == room.host ? ' · host' : ''}${a.dibisukan ? ' · dibisukan' : ''}${a.bisu ? ' · mic mati' : ''}',
+                                        style: const TextStyle(fontSize: 10.5),
+                                      ),
                                     ),
                                   ),
                               ],
@@ -742,4 +830,70 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen> {
             ),
     );
   }
+}
+
+class _ItemEmoteKyroom {
+  const _ItemEmoteKyroom(this.kode, this.label, this.warna);
+  final String kode, label;
+  final Color warna;
+}
+
+const List<_ItemEmoteKyroom> _daftarEmoteKyroom = [
+  _ItemEmoteKyroom('tomat', 'Tomat', Color(0xFFEF4444)),
+  _ItemEmoteKyroom('hati', 'Hati', Color(0xFFF43F5E)),
+  _ItemEmoteKyroom('kue', 'Kue', Color(0xFFF5B301)),
+  _ItemEmoteKyroom('bunga', 'Bunga', Color(0xFFEC4899)),
+  _ItemEmoteKyroom('salju', 'Salju', Color(0xFF38BDF8)),
+  _ItemEmoteKyroom('api', 'Api', Color(0xFFF97316)),
+  _ItemEmoteKyroom('bintang', 'Bintang', Color(0xFFFACC15)),
+  _ItemEmoteKyroom('petir', 'Petir', Color(0xFFA855F7)),
+];
+
+class _EmoteKyroomPainter extends CustomPainter {
+  const _EmoteKyroomPainter(this.kode, this.warna);
+  final String kode;
+  final Color warna;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final fill = Paint()..color = warna;
+    final hi = Paint()..color = Colors.white.withValues(alpha: .75);
+    switch (kode) {
+      case 'tomat':
+        canvas.drawCircle(Offset(w * .5, h * .58), w * .36, fill);
+        canvas.drawOval(Rect.fromCenter(center: Offset(w * .5, h * .24), width: w * .38, height: h * .14), Paint()..color = const Color(0xFF22C55E));
+      case 'hati':
+        canvas.drawCircle(Offset(w * .34, h * .38), w * .22, fill);
+        canvas.drawCircle(Offset(w * .66, h * .38), w * .22, fill);
+        canvas.drawPath(Path()..moveTo(w * .14, h * .46)..lineTo(w * .86, h * .46)..lineTo(w * .5, h * .86)..close(), fill);
+      case 'kue':
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .16, h * .44, w * .68, h * .40), const Radius.circular(6)), fill);
+        canvas.drawRect(Rect.fromLTWH(w * .45, h * .20, w * .10, h * .24), hi);
+        canvas.drawCircle(Offset(w * .5, h * .16), w * .08, Paint()..color = const Color(0xFFF97316));
+      case 'bunga':
+        for (var i = 0; i < 5; i++) {
+          final dx = i == 0 ? 1.0 : (i == 1 ? .31 : (i == 2 ? -.81 : (i == 3 ? -.81 : .31)));
+          final dy = i == 0 ? 0.0 : (i == 1 ? .95 : (i == 2 ? .59 : (i == 3 ? -.59 : -.95)));
+          canvas.drawCircle(Offset(w * .5 + w * .24 * dx, h * .5 + h * .24 * dy), w * .17, fill);
+        }
+        canvas.drawCircle(Offset(w * .5, h * .5), w * .13, Paint()..color = const Color(0xFFFEF08A));
+      case 'salju':
+        final p = Paint()..color = warna..strokeWidth = 2.2..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(w * .5, h * .14), Offset(w * .5, h * .86), p);
+        canvas.drawLine(Offset(w * .14, h * .5), Offset(w * .86, h * .5), p);
+        canvas.drawLine(Offset(w * .24, h * .24), Offset(w * .76, h * .76), p);
+        canvas.drawLine(Offset(w * .76, h * .24), Offset(w * .24, h * .76), p);
+      case 'api':
+        canvas.drawPath(Path()..moveTo(w * .5, h * .12)..quadraticBezierTo(w * .86, h * .46, w * .72, h * .82)..quadraticBezierTo(w * .5, h * .94, w * .28, h * .82)..quadraticBezierTo(w * .14, h * .46, w * .5, h * .12)..close(), fill);
+        canvas.drawCircle(Offset(w * .5, h * .66), w * .16, Paint()..color = const Color(0xFFFEF08A));
+      case 'bintang':
+        canvas.drawPath(Path()..moveTo(w * .5, h * .10)..lineTo(w * .62, h * .38)..lineTo(w * .90, h * .50)..lineTo(w * .62, h * .62)..lineTo(w * .50, h * .90)..lineTo(w * .38, h * .62)..lineTo(w * .10, h * .50)..lineTo(w * .38, h * .38)..close(), fill);
+      default: // petir
+        canvas.drawPath(Path()..moveTo(w * .58, h * .10)..lineTo(w * .24, h * .54)..lineTo(w * .48, h * .54)..lineTo(w * .40, h * .90)..lineTo(w * .76, h * .44)..lineTo(w * .52, h * .44)..close(), fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EmoteKyroomPainter old) => old.kode != kode || old.warna != warna;
 }

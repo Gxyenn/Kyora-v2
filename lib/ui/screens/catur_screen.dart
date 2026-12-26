@@ -1,0 +1,1043 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/config.dart';
+import '../../data/game_models.dart';
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// 4 tema papan catur (port `TemaCatur.kt`).
+class _TemaPapan {
+  const _TemaPapan(this.id, this.nama, this.terang, this.gelap);
+  final String id, nama;
+  final Color terang, gelap;
+}
+
+const List<_TemaPapan> _temaPapanList = [
+  _TemaPapan('kayu', 'Klasik Kayu', Color(0xFFEED9B7), Color(0xFFB58863)),
+  _TemaPapan('zamrud', 'Zamrud', Color(0xFFEEEED2), Color(0xFF769656)),
+  _TemaPapan('biru', 'Batu Biru', Color(0xFFDEE3E6), Color(0xFF8CA2AD)),
+  _TemaPapan('kyora', 'Ungu Kyora', Color(0xFFE6E0F8), Color(0xFF6D5BD0)),
+];
+
+/// Lobi Duel Catur 2D: Matching, Room, dan Tonton (port `GameScreen.kt`).
+class GameCaturScreen extends StatefulWidget {
+  const GameCaturScreen({super.key});
+  @override
+  State<GameCaturScreen> createState() => _GameCaturScreenState();
+}
+
+class _GameCaturScreenState extends State<GameCaturScreen> {
+  List<RoomGame> _rooms = [];
+  bool _loading = true, _busy = false;
+  String? _error;
+  int _tab = 0; // 0 = Matching, 1 = Room, 2 = Tonton
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await context.read<AppState>().cloud.gameDaftar();
+      if (!mounted) return;
+      setState(() {
+        _rooms = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyError(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _cariLawan() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final room = await context.read<AppState>().cloud.gameBuat(cari: true);
+      if (!mounted) return;
+      await openPage(context, PapanCaturScreen(awal: room));
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _buatRoom() async {
+    final ctrl = TextEditingController();
+    final ajak = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Buat Room Catur'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 32,
+          decoration: const InputDecoration(
+            labelText: 'Username lawan (opsional, kosong = terbuka)',
+            counterText: '',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
+            child: const Text('Buat'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (ajak == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final room = await context.read<AppState>().cloud.gameBuat(ajak: ajak);
+      if (!mounted) return;
+      await openPage(context, PapanCaturScreen(awal: room));
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _gabung(RoomGame room, {bool tonton = false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final cloud = context.read<AppState>().cloud;
+      if (!tonton) await cloud.gameGabung(room.id);
+      final latest = await cloud.gameLihat(room.id);
+      if (!mounted) return;
+      await openPage(context, PapanCaturScreen(awal: latest));
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final menunggu = _rooms.where((r) => r.tamu == null).toList();
+    final berlangsung = _rooms.where((r) => r.tamu != null).toList();
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Duel Catur'),
+        actions: [
+          IconButton(
+            tooltip: 'Buat room',
+            onPressed: _busy ? null : _buatRoom,
+            icon: Icon(KyoraIcons.plus, color: K.accent),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFF10B981).withValues(alpha: .28),
+                    K.surface,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: .25),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      KyoraIcons.caturKuda,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Arena Catur 2D',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Duel cepat 10 menit, undang teman, atau tonton pertandingan langsung.',
+                          style: TextStyle(color: K.muted, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  for (final (i, label) in const [
+                    (0, 'Matching'),
+                    (1, 'Room'),
+                    (2, 'Tonton'),
+                  ])
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _tab = i),
+                        child: AnimatedContainer(
+                          duration: K.motion,
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: _tab == i
+                                ? K.accent.withValues(alpha: .26)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _tab == i ? K.text : K.muted,
+                              fontSize: 12,
+                              fontWeight: _tab == i
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_tab == 0) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      KyoraIcons.caturKuda,
+                      color: K.text,
+                      size: 38,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Cari lawan otomatis',
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Server akan memasangkanmu dengan pemain lain secara acak (waktu 10 menit per pemain).',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _busy ? null : _cariLawan,
+                        child: Text(_busy ? 'Mencari…' : 'Mulai Matching'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : _buatRoom,
+                        child: const Text('Buat Room / Undang Teman'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (_loading)
+              const AnimeListSkeleton(count: 3)
+            else if (_error != null)
+              StatusPanel(title: _error!, onRetry: _load)
+            else ...[
+              for (final r in (_tab == 1 ? menunggu : berlangsung))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: K.surface,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipOval(
+                        child: Poster(
+                          r.tuan?.avatarUrl ?? '',
+                          width: 42,
+                          height: 42,
+                          label: r.tuan?.nama ?? '?',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.tamu == null
+                                  ? '${r.tuan?.nama ?? 'Pemain'} menunggu lawan'
+                                  : '${r.tuan?.nama ?? '?'} vs ${r.tamu?.nama ?? '?'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              r.tamu == null
+                                  ? (r.diajak != null
+                                        ? 'Undangan untuk @${r.diajak!.handle}'
+                                        : 'Room terbuka · 10 menit')
+                                  : '${r.main?.riwayat.length ?? 0} langkah · ${r.penonton.length} penonton',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _gabung(r, tonton: _tab == 2),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        child: Text(_tab == 2 ? 'Tonton' : 'Gabung'),
+                      ),
+                    ],
+                  ),
+                ),
+              if ((_tab == 1 ? menunggu : berlangsung).isEmpty)
+                StatusPanel(
+                  title: _tab == 1
+                      ? 'Belum ada room terbuka'
+                      : 'Belum ada duel berlangsung',
+                  subtitle: _tab == 1
+                      ? 'Buat room baru atau mulai Matching.'
+                      : 'Tarik ke bawah untuk memuat ulang.',
+                  icon: KyoraIcons.caturKuda,
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Papan Catur 2D interaktif penuh (port `PapanCaturScreen.kt` + `PapanCatur2D.kt`).
+class PapanCaturScreen extends StatefulWidget {
+  const PapanCaturScreen({super.key, required this.awal});
+  final RoomGame awal;
+  @override
+  State<PapanCaturScreen> createState() => _PapanCaturScreenState();
+}
+
+class _PapanCaturScreenState extends State<PapanCaturScreen> {
+  late RoomGame _room = widget.awal;
+  Timer? _poll, _clock;
+  String? _selectedSq;
+  bool _busy = false;
+  int _temaIdx = 0;
+  int _wTuanMs = 600000, _wTamuMs = 600000;
+  final _chatCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _syncClock(_room);
+    _loadTema();
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      final m = _room.main;
+      if (m == null || m.alasan.isNotEmpty || !mounted) return;
+      setState(() {
+        if (m.giliran == 'tuan' && _wTuanMs > 0) {
+          _wTuanMs = math.max(0, _wTuanMs - 1000);
+        } else if (m.giliran == 'tamu' && _wTamuMs > 0) {
+          _wTamuMs = math.max(0, _wTamuMs - 1000);
+        }
+      });
+    });
+  }
+
+  Future<void> _loadTema() async {
+    final p = await SharedPreferences.getInstance();
+    final saved = p.getString('tema_catur') ?? 'kayu';
+    final idx = _temaPapanList.indexWhere((t) => t.id == saved);
+    if (idx >= 0 && mounted) setState(() => _temaIdx = idx);
+  }
+
+  Future<void> _setTema(int idx) async {
+    setState(() => _temaIdx = idx);
+    final p = await SharedPreferences.getInstance();
+    await p.setString('tema_catur', _temaPapanList[idx].id);
+  }
+
+  void _syncClock(RoomGame r) {
+    if (r.main != null) {
+      _wTuanMs = r.main!.waktuTuanMs;
+      _wTamuMs = r.main!.waktuTamuMs;
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _clock?.cancel();
+    _chatCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final next = await context.read<AppState>().cloud.gameLihat(_room.id);
+      if (!mounted) return;
+      setState(() {
+        _room = next;
+        _syncClock(next);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _keluar() async {
+    try {
+      await context.read<AppState>().cloud.gameKeluar(_room.id);
+    } catch (_) {}
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _kirimLangkah(String dari, String ke, [String promosi = '']) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _selectedSq = null;
+    });
+    try {
+      final next = await context.read<AppState>().cloud.gameJalan(
+        _room.id,
+        dari,
+        ke,
+        promosi,
+      );
+      if (!mounted) return;
+      setState(() {
+        _room = next;
+        _syncClock(next);
+      });
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _tapPetak(String sq, Map<String, String> board) async {
+    final m = _room.main;
+    if (m == null || m.alasan.isNotEmpty || _busy) return;
+    if (_room.peranSaya.isEmpty || m.giliran != _room.peranSaya) return;
+
+    if (_selectedSq != null) {
+      final prefix = '$_selectedSq$sq';
+      final cocok = m.langkah.where((l) => l.startsWith(prefix)).toList();
+      if (cocok.isNotEmpty) {
+        if (cocok.any((l) => l.length == 5)) {
+          final promo = await _pilihPromosi();
+          if (promo != null) await _kirimLangkah(_selectedSq!, sq, promo);
+        } else {
+          await _kirimLangkah(_selectedSq!, sq);
+        }
+        return;
+      }
+    }
+
+    final piece = board[sq];
+    final putih = _room.peranSaya == 'tuan';
+    if (piece != null && (putih ? piece == piece.toUpperCase() : piece == piece.toLowerCase())) {
+      setState(() => _selectedSq = _selectedSq == sq ? null : sq);
+    } else {
+      setState(() => _selectedSq = null);
+    }
+  }
+
+  Future<String?> _pilihPromosi() => showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: K.sheetSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Promosi Pion',
+              style: TextStyle(
+                color: K.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (final (code, nama) in const [
+                  ('q', 'Menteri'),
+                  ('r', 'Benteng'),
+                  ('b', 'Gajah'),
+                  ('n', 'Kuda'),
+                ])
+                  FilledButton(
+                    onPressed: () => Navigator.pop(s, code),
+                    child: Text(nama),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _kirimChat() async {
+    final teks = _chatCtrl.text.trim();
+    if (teks.isEmpty) return;
+    _chatCtrl.clear();
+    try {
+      final next = await context.read<AppState>().cloud.gameChat(_room.id, teks);
+      if (mounted) setState(() => _room = next);
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  void _bukaTemaSheet() => showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: K.sheetSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tema Papan Catur',
+              style: TextStyle(
+                color: K.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < _temaPapanList.length; i++)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 18, height: 18, color: _temaPapanList[i].terang),
+                    Container(width: 18, height: 18, color: _temaPapanList[i].gelap),
+                  ],
+                ),
+                title: Text(
+                  _temaPapanList[i].nama,
+                  style: const TextStyle(color: K.text, fontSize: 13.5),
+                ),
+                trailing: i == _temaIdx
+                    ? Icon(KyoraIcons.checkCircle, color: K.accent, size: 20)
+                    : null,
+                onTap: () {
+                  _setTema(i);
+                  Navigator.pop(s);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  static String _fmtClock(int ms) {
+    final sec = (ms / 1000).ceil().clamp(0, 3600);
+    final m = (sec ~/ 60).toString().padLeft(2, '0');
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  static Map<String, String> _parseFen(String fen) {
+    final out = <String, String>{};
+    if (fen.isEmpty) return out;
+    final rows = fen.split(' ').first.split('/');
+    for (var r = 0; r < rows.length && r < 8; r++) {
+      var col = 0;
+      for (final ch in rows[r].split('')) {
+        final d = int.tryParse(ch);
+        if (d != null) {
+          col += d;
+        } else {
+          final sq = '${String.fromCharCode(97 + col)}${8 - r}';
+          out[sq] = ch;
+          col++;
+        }
+      }
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _room.main;
+    final flipped = _room.peranSaya == 'tamu';
+    final tema = _temaPapanList[_temaIdx];
+    final board = _parseFen(
+      m?.fen.isNotEmpty == true
+          ? m!.fen
+          : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    );
+    final legalTargets = <String>{
+      if (_selectedSq != null && m != null)
+        for (final l in m.langkah)
+          if (l.startsWith(_selectedSq!) && l.length >= 4) l.substring(2, 4),
+    };
+    final lastFrom = (m != null && m.terakhir.length >= 4)
+        ? m.terakhir.substring(0, 2)
+        : '';
+    final lastTo = (m != null && m.terakhir.length >= 4)
+        ? m.terakhir.substring(2, 4)
+        : '';
+
+    final atasPemain = flipped ? _room.tuan : _room.tamu;
+    final bawahPemain = flipped ? _room.tamu : _room.tuan;
+    final atasWaktu = flipped ? _wTuanMs : _wTamuMs;
+    final bawahWaktu = flipped ? _wTamuMs : _wTuanMs;
+    final atasAktif = m != null && m.alasan.isEmpty && m.giliran == (flipped ? 'tuan' : 'tamu');
+    final bawahAktif = m != null && m.alasan.isEmpty && m.giliran == (flipped ? 'tamu' : 'tuan');
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Duel Catur'),
+        actions: [
+          IconButton(
+            tooltip: 'Tema papan',
+            onPressed: _bukaTemaSheet,
+            icon: Icon(KyoraIcons.settings, color: K.text),
+          ),
+          IconButton(
+            tooltip: 'Keluar',
+            onPressed: _keluar,
+            icon: const Icon(KyoraIcons.close, color: K.rose),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (m != null && m.alasan.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: .22),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                m.pemenang.isEmpty
+                    ? 'Permainan berakhir seri (${m.alasan})'
+                    : 'Pemenang: ${m.pemenang == 'tuan' ? (_room.tuan?.nama ?? 'Putih') : (_room.tamu?.nama ?? 'Hitam')} (${m.alasan})',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          _playerCard(atasPemain, atasWaktu, atasAktif, flipped ? 'Putih' : 'Hitam'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Column(
+                  children: [
+                    for (var r = 0; r < 8; r++)
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (var c = 0; c < 8; c++)
+                              Expanded(
+                                child: Builder(
+                                  builder: (_) {
+                                    final rank = flipped ? r + 1 : 8 - r;
+                                    final fileIdx = flipped ? 7 - c : c;
+                                    final sq = '${String.fromCharCode(97 + fileIdx)}$rank';
+                                    final isLight = (r + c).isEven;
+                                    final piece = board[sq];
+                                    final selected = _selectedSq == sq;
+                                    final isLegal = legalTargets.contains(sq);
+                                    final isLast = sq == lastFrom || sq == lastTo;
+                                    final kingCheck = m != null &&
+                                        m.skak &&
+                                        ((m.giliran == 'tuan' && piece == 'K') ||
+                                            (m.giliran == 'tamu' && piece == 'k'));
+                                    return GestureDetector(
+                                      onTap: () => _tapPetak(sq, board),
+                                      child: Container(
+                                        color: selected
+                                            ? K.accent.withValues(alpha: .72)
+                                            : kingCheck
+                                            ? K.rose.withValues(alpha: .75)
+                                            : isLast
+                                            ? K.gold.withValues(alpha: .42)
+                                            : isLight
+                                            ? tema.terang
+                                            : tema.gelap,
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            if (piece != null)
+                                              CustomPaint(
+                                                size: const Size.square(36),
+                                                painter: _BidakPainter(piece),
+                                              ),
+                                            if (isLegal)
+                                              Container(
+                                                width: piece == null ? 11 : 28,
+                                                height: piece == null ? 11 : 28,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: piece == null
+                                                      ? Colors.black.withValues(alpha: .28)
+                                                      : Colors.transparent,
+                                                  border: piece == null
+                                                      ? null
+                                                      : Border.all(
+                                                          color: Colors.black.withValues(alpha: .35),
+                                                          width: 3,
+                                                        ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _playerCard(bawahPemain, bawahWaktu, bawahAktif, flipped ? 'Hitam' : 'Putih'),
+          if (m != null && m.riwayat.isNotEmpty)
+            SizedBox(
+              height: 28,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                children: [
+                  for (var i = 0; i < m.riwayat.length; i++)
+                    Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: K.surface,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${i.isEven ? '${i ~/ 2 + 1}. ' : ''}${m.riwayat[i]}',
+                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              reverse: true,
+              children: [
+                for (final p in _room.pesan.reversed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '${p.nama}: ${p.teks}',
+                      style: const TextStyle(color: K.secondaryText, fontSize: 11.5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              14,
+              4,
+              14,
+              10 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _chatCtrl,
+                    maxLength: 200,
+                    decoration: const InputDecoration(
+                      hintText: 'Chat pertandingan…',
+                      counterText: '',
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _kirimChat(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: _kirimChat,
+                  icon: Icon(KyoraIcons.send, color: K.accent),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playerCard(PemainGame? p, int ms, bool active, String sisi) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: active ? K.accent.withValues(alpha: .18) : K.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          ClipOval(
+            child: Poster(
+              p?.avatarUrl ?? '',
+              width: 32,
+              height: 32,
+              label: p?.nama ?? '?',
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p?.nama ?? 'Menunggu lawan…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  sisi,
+                  style: const TextStyle(color: K.muted, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: active ? K.accent : K.sheetSurface,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              _fmtClock(ms),
+              style: TextStyle(
+                color: active ? Colors.white : K.text,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Gambar vektor bidak catur bersih di Canvas (tanpa emoji OS).
+class _BidakPainter extends CustomPainter {
+  const _BidakPainter(this.code);
+  final String code;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final isWhite = code == code.toUpperCase();
+    final fill = Paint()..color = isWhite ? const Color(0xFFFAFAFC) : const Color(0xFF1E1B28);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round
+      ..color = isWhite ? const Color(0xFF2B2638) : const Color(0xFFE2E0EC);
+
+    final w = size.width;
+    final h = size.height;
+    final base = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * .20, h * .76, w * .60, h * .14),
+      const Radius.circular(4),
+    );
+
+    final type = code.toLowerCase();
+    final body = Path();
+    switch (type) {
+      case 'p':
+        canvas.drawCircle(Offset(w * .50, h * .34), w * .15, fill);
+        canvas.drawCircle(Offset(w * .50, h * .34), w * .15, stroke);
+        body
+          ..moveTo(w * .32, h * .76)
+          ..quadraticBezierTo(w * .38, h * .50, w * .50, h * .46)
+          ..quadraticBezierTo(w * .62, h * .50, w * .68, h * .76)
+          ..close();
+      case 'r':
+        body
+          ..moveTo(w * .26, h * .76)
+          ..lineTo(w * .30, h * .38)
+          ..lineTo(w * .24, h * .38)
+          ..lineTo(w * .24, h * .20)
+          ..lineTo(w * .36, h * .20)
+          ..lineTo(w * .36, h * .28)
+          ..lineTo(w * .44, h * .28)
+          ..lineTo(w * .44, h * .20)
+          ..lineTo(w * .56, h * .20)
+          ..lineTo(w * .56, h * .28)
+          ..lineTo(w * .64, h * .28)
+          ..lineTo(w * .64, h * .20)
+          ..lineTo(w * .76, h * .20)
+          ..lineTo(w * .76, h * .38)
+          ..lineTo(w * .70, h * .38)
+          ..lineTo(w * .74, h * .76)
+          ..close();
+      case 'n':
+        body
+          ..moveTo(w * .28, h * .76)
+          ..lineTo(w * .32, h * .46)
+          ..lineTo(w * .24, h * .40)
+          ..lineTo(w * .34, h * .22)
+          ..lineTo(w * .46, h * .16)
+          ..lineTo(w * .66, h * .28)
+          ..quadraticBezierTo(w * .74, h * .48, w * .68, h * .76)
+          ..close();
+      case 'b':
+        canvas.drawCircle(Offset(w * .50, h * .20), w * .07, fill);
+        canvas.drawCircle(Offset(w * .50, h * .20), w * .07, stroke);
+        body
+          ..moveTo(w * .30, h * .76)
+          ..quadraticBezierTo(w * .28, h * .46, w * .50, h * .26)
+          ..quadraticBezierTo(w * .72, h * .46, w * .70, h * .76)
+          ..close();
+      case 'q':
+        body
+          ..moveTo(w * .28, h * .76)
+          ..lineTo(w * .18, h * .30)
+          ..lineTo(w * .36, h * .48)
+          ..lineTo(w * .50, h * .22)
+          ..lineTo(w * .64, h * .48)
+          ..lineTo(w * .82, h * .30)
+          ..lineTo(w * .72, h * .76)
+          ..close();
+      default: // king
+        body
+          ..moveTo(w * .28, h * .76)
+          ..lineTo(w * .24, h * .42)
+          ..quadraticBezierTo(w * .36, h * .30, w * .50, h * .38)
+          ..quadraticBezierTo(w * .64, h * .30, w * .76, h * .42)
+          ..lineTo(w * .72, h * .76)
+          ..close();
+        canvas.drawLine(Offset(w * .50, h * .14), Offset(w * .50, h * .36), stroke);
+        canvas.drawLine(Offset(w * .40, h * .22), Offset(w * .60, h * .22), stroke);
+    }
+
+    canvas.drawPath(body, fill);
+    canvas.drawPath(body, stroke);
+    canvas.drawRRect(base, fill);
+    canvas.drawRRect(base, stroke);
+  }
+
+  @override
+  bool shouldRepaint(_BidakPainter old) => old.code != code;
+}

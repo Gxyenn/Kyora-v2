@@ -401,8 +401,12 @@ class BroadcastInfo {
     : id = textOf(j?['id']),
       title = textOf(j?['title']),
       message = textOf(j?['message'], textOf(j?['body'])),
+      imageUrl = textOf(j?['image_url'], textOf(j?['imageUrl'])),
+      icon = textOf(j?['icon'], 'kyora'),
+      link = textOf(j?['link']),
+      linkLabel = textOf(j?['link_label'], textOf(j?['linkLabel'])),
       active = j?['active'] == true || j?['enabled'] == true;
-  final String id, title, message;
+  final String id, title, message, imageUrl, icon, link, linkLabel;
   final bool active;
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/download_service.dart';
 import 'state/app_state.dart';
+import 'ui/screens/downloads_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/maintenance_screen.dart';
 import 'ui/screens/update_screen.dart';
@@ -16,6 +19,7 @@ import 'ui/screens/profile_screen.dart';
 import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/broadcast_offline.dart';
 import 'ui/widgets/common.dart';
 import 'ui/widgets/floating_chat.dart';
 import 'ui/widgets/mini_player.dart';
@@ -181,6 +185,34 @@ class _ShellState extends State<_Shell> {
   int tab = 0;
   final Set<int> visited = {0};
   String _broadcastShown = '';
+  bool _offline = false, _offlineDismissed = false;
+  Timer? _netTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _cekNet();
+    _netTimer = Timer.periodic(const Duration(seconds: 20), (_) => _cekNet());
+  }
+
+  @override
+  void dispose() {
+    _netTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _cekNet() async {
+    final ok = await cekKoneksiInternet();
+    if (!mounted) return;
+    if (ok && _offline) {
+      setState(() {
+        _offline = false;
+        _offlineDismissed = false;
+      });
+    } else if (!ok && !_offline) {
+      setState(() => _offline = true);
+    }
+  }
 
   void _maybeBroadcast(AppState app) {
     final b = app.broadcastToShow;
@@ -190,29 +222,10 @@ class _ShellState extends State<_Shell> {
     _broadcastShown = key;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (d) => AlertDialog(
-          backgroundColor: K.sheetSurface,
-          title: Text(
-            b.title.isEmpty ? 'Pengumuman' : b.title,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          content: Text(
-            b.message,
-            style: const TextStyle(color: K.muted, fontSize: 13, height: 1.5),
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(d);
-                app.dismissBroadcast();
-              },
-              child: const Text('Mengerti'),
-            ),
-          ],
-        ),
+      await showBroadcastDialog(
+        context,
+        b,
+        onDismiss: () => app.dismissBroadcast(),
       );
     });
   }
@@ -303,6 +316,19 @@ class _ShellState extends State<_Shell> {
                 ),
               ),
             ),
+            if (_offline && !_offlineDismissed)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: OfflineBanner(
+                  jumlahSiap: DownloadManager.instance.tasks
+                      .where((d) => d.status == 'done')
+                      .length,
+                  onOpenDownloads: () => openPage(context, const DownloadsScreen()),
+                  onDismiss: () => setState(() => _offlineDismissed = true),
+                ),
+              ),
             FloatingChatButton(bottom: reserved + 80),
             if (app.xpPopup != null)
               XpPopupOverlay(gain: app.xpPopup!, onClose: app.clearXpPopup),

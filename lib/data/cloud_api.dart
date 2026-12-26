@@ -8,6 +8,7 @@ import '../core/config.dart';
 import 'models.dart';
 import '../ui/widgets/clan_badge.dart';
 import 'extra_models.dart';
+import 'game_models.dart';
 
 class CloudApi {
   CloudApi({
@@ -117,6 +118,7 @@ class CloudApi {
                 path.startsWith('/mute-status') ||
                 path.startsWith('/settings') ||
                 path.startsWith('/kyroom') ||
+                path.startsWith('/game') ||
                 path.startsWith('/push') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
@@ -1310,4 +1312,61 @@ class CloudApi {
   }
 
   void dispose() => _client.close();
+
+  // ── Duel Catur 2D (port GameApi dari Game.kt) ─────────────────────────────
+
+  Future<List<RoomGame>> gameDaftar() async =>
+      objectsOf(objectOf((await call('GET', '/game/rooms'))['data'])['rooms'])
+          .map(RoomGame.fromJson)
+          .toList();
+
+  Future<RoomGame> gameLihat(String id) async => RoomGame.fromJson(
+    objectOf((await call('GET', '/game/rooms/$id'))['data']),
+  );
+
+  Future<RoomGame> gameBuat({String ajak = '', bool cari = false}) async =>
+      RoomGame.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/game/rooms',
+            body: {'ajak': ajak, 'mode': cari ? 'cari' : 'room'},
+          ))['data'],
+        ),
+      );
+
+  Future<void> gameGabung(String id) =>
+      call('POST', '/game/rooms/$id/join', body: const {});
+
+  Future<void> gameKeluar(String id) =>
+      call('POST', '/game/rooms/$id/leave', body: const {});
+
+  Future<RoomGame> gameJalan(
+    String id,
+    String dari,
+    String ke, [
+    String promosi = '',
+  ]) async => RoomGame.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/game/rooms/$id/move',
+        body: {'dari': dari, 'ke': ke, 'promosi': promosi},
+      ))['data'],
+    ),
+  );
+
+  Future<RoomGame> gameChat(
+    String id,
+    String teks, {
+    bool emote = false,
+  }) async => RoomGame.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/game/rooms/$id/chat',
+        body: {'teks': teks, 'emote': emote},
+      ))['data'],
+    ),
+  );
 }

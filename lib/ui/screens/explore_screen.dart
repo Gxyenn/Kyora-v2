@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'afinitas_screen.dart';
+import 'catur_screen.dart';
 import 'clan_screen.dart';
 import 'downloads_screen.dart';
 import 'kyrstal_screen.dart';
@@ -58,10 +60,17 @@ const _menu = [
     Icons.workspace_premium_rounded,
   ),
   _Menu(
-    'Unduhan',
-    'Tonton offline',
+    'Game',
+    'Duel catur',
     Color(0xFF10B981),
     Color(0xFF047857),
+    KyoraIcons.caturKuda,
+  ),
+  _Menu(
+    'Unduhan',
+    'Tonton offline',
+    Color(0xFF14B8A6),
+    Color(0xFF0F766E),
     Icons.download_rounded,
   ),
 ];
@@ -197,6 +206,7 @@ class _KartuMenu extends StatelessWidget {
           'Kyrstal' => const KyrstalScreen(),
           'Kyroom' => const KyroomScreen(),
           'Premium' => const PremiumScreen(),
+          'Game' => const GameCaturScreen(),
           'Unduhan' => const DownloadsScreen(),
           _ => null,
         };
