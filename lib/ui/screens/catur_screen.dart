@@ -11,6 +11,8 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/tag_user.dart';
+import '../widgets/verified_badge.dart';
 
 /// 4 tema papan catur (port `TemaCatur.kt`).
 class _TemaPapan {
@@ -266,11 +268,7 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(
-                      KyoraIcons.caturKuda,
-                      color: K.text,
-                      size: 38,
-                    ),
+                    const Icon(KyoraIcons.caturKuda, color: K.text, size: 38),
                     const SizedBox(height: 10),
                     const Text(
                       'Cari lawan otomatis',
@@ -472,7 +470,11 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _kirimLangkah(String dari, String ke, [String promosi = '']) async {
+  Future<void> _kirimLangkah(
+    String dari,
+    String ke, [
+    String promosi = '',
+  ]) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -518,7 +520,8 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
 
     final piece = board[sq];
     final putih = _room.peranSaya == 'tuan';
-    if (piece != null && (putih ? piece == piece.toUpperCase() : piece == piece.toLowerCase())) {
+    if (piece != null &&
+        (putih ? piece == piece.toUpperCase() : piece == piece.toLowerCase())) {
       setState(() => _selectedSq = _selectedSq == sq ? null : sq);
     } else {
       setState(() => _selectedSq = null);
@@ -572,7 +575,10 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     if (teks.isEmpty) return;
     _chatCtrl.clear();
     try {
-      final next = await context.read<AppState>().cloud.gameChat(_room.id, teks);
+      final next = await context.read<AppState>().cloud.gameChat(
+        _room.id,
+        teks,
+      );
       if (mounted) setState(() => _room = next);
     } catch (e) {
       if (mounted) message(context, e);
@@ -607,8 +613,16 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                 leading: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(width: 18, height: 18, color: _temaPapanList[i].terang),
-                    Container(width: 18, height: 18, color: _temaPapanList[i].gelap),
+                    Container(
+                      width: 18,
+                      height: 18,
+                      color: _temaPapanList[i].terang,
+                    ),
+                    Container(
+                      width: 18,
+                      height: 18,
+                      color: _temaPapanList[i].gelap,
+                    ),
                   ],
                 ),
                 title: Text(
@@ -682,8 +696,14 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     final bawahPemain = flipped ? _room.tamu : _room.tuan;
     final atasWaktu = flipped ? _wTuanMs : _wTamuMs;
     final bawahWaktu = flipped ? _wTamuMs : _wTuanMs;
-    final atasAktif = m != null && m.alasan.isEmpty && m.giliran == (flipped ? 'tuan' : 'tamu');
-    final bawahAktif = m != null && m.alasan.isEmpty && m.giliran == (flipped ? 'tamu' : 'tuan');
+    final atasAktif =
+        m != null &&
+        m.alasan.isEmpty &&
+        m.giliran == (flipped ? 'tuan' : 'tamu');
+    final bawahAktif =
+        m != null &&
+        m.alasan.isEmpty &&
+        m.giliran == (flipped ? 'tamu' : 'tuan');
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -724,7 +744,12 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                 ),
               ),
             ),
-          _playerCard(atasPemain, atasWaktu, atasAktif, flipped ? 'Putih' : 'Hitam'),
+          _playerCard(
+            atasPemain,
+            atasWaktu,
+            atasAktif,
+            flipped ? 'Putih' : 'Hitam',
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: AspectRatio(
@@ -743,16 +768,21 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                                   builder: (_) {
                                     final rank = flipped ? r + 1 : 8 - r;
                                     final fileIdx = flipped ? 7 - c : c;
-                                    final sq = '${String.fromCharCode(97 + fileIdx)}$rank';
+                                    final sq =
+                                        '${String.fromCharCode(97 + fileIdx)}$rank';
                                     final isLight = (r + c).isEven;
                                     final piece = board[sq];
                                     final selected = _selectedSq == sq;
                                     final isLegal = legalTargets.contains(sq);
-                                    final isLast = sq == lastFrom || sq == lastTo;
-                                    final kingCheck = m != null &&
+                                    final isLast =
+                                        sq == lastFrom || sq == lastTo;
+                                    final kingCheck =
+                                        m != null &&
                                         m.skak &&
-                                        ((m.giliran == 'tuan' && piece == 'K') ||
-                                            (m.giliran == 'tamu' && piece == 'k'));
+                                        ((m.giliran == 'tuan' &&
+                                                piece == 'K') ||
+                                            (m.giliran == 'tamu' &&
+                                                piece == 'k'));
                                     return GestureDetector(
                                       onTap: () => _tapPetak(sq, board),
                                       child: Container(
@@ -780,12 +810,17 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                                                 decoration: BoxDecoration(
                                                   shape: BoxShape.circle,
                                                   color: piece == null
-                                                      ? Colors.black.withValues(alpha: .28)
+                                                      ? Colors.black.withValues(
+                                                          alpha: .28,
+                                                        )
                                                       : Colors.transparent,
                                                   border: piece == null
                                                       ? null
                                                       : Border.all(
-                                                          color: Colors.black.withValues(alpha: .35),
+                                                          color: Colors.black
+                                                              .withValues(
+                                                                alpha: .35,
+                                                              ),
                                                           width: 3,
                                                         ),
                                                 ),
@@ -805,7 +840,12 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               ),
             ),
           ),
-          _playerCard(bawahPemain, bawahWaktu, bawahAktif, flipped ? 'Hitam' : 'Putih'),
+          _playerCard(
+            bawahPemain,
+            bawahWaktu,
+            bawahAktif,
+            flipped ? 'Hitam' : 'Putih',
+          ),
           if (m != null && m.riwayat.isNotEmpty)
             SizedBox(
               height: 28,
@@ -816,7 +856,10 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                   for (var i = 0; i < m.riwayat.length; i++)
                     Container(
                       margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: K.surface,
                         borderRadius: BorderRadius.circular(8),
@@ -839,7 +882,10 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '${p.nama}: ${p.teks}',
-                      style: const TextStyle(color: K.secondaryText, fontSize: 11.5),
+                      style: const TextStyle(
+                        color: K.secondaryText,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ),
               ],
@@ -879,65 +925,101 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     );
   }
 
-  Widget _playerCard(PemainGame? p, int ms, bool active, String sisi) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: active ? K.accent.withValues(alpha: .18) : K.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          ClipOval(
-            child: Poster(
-              p?.avatarUrl ?? '',
-              width: 32,
-              height: 32,
-              label: p?.nama ?? '?',
-            ),
+  Widget _playerCard(PemainGame? p, int ms, bool active, String sisi) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: active ? K.accent.withValues(alpha: .18) : K.surface,
+            borderRadius: BorderRadius.circular(14),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p?.nama ?? 'Menunggu lawan…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
+          child: Row(
+            children: [
+              ClipOval(
+                child: Poster(
+                  p?.avatarUrl ?? '',
+                  width: 32,
+                  height: 32,
+                  label: p?.nama ?? '?',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: NamaBercentangUser(
+                            nama: p?.nama ?? 'Menunggu lawan…',
+                            centang: p == null
+                                ? null
+                                : warnaCentang(
+                                    developer: p.developer,
+                                    admin: p.peran == 'admin',
+                                    tag: p.tag,
+                                    devTagStyle: p.gayaDev,
+                                    adminTagStyle: p.gayaAdmin,
+                                  ),
+                            bingkai: p == null
+                                ? null
+                                : bingkaiCentangUntuk(
+                                    developer: p.developer,
+                                    admin: p.peran == 'admin',
+                                    tag: p.tag,
+                                    devTagStyle: p.gayaDev,
+                                    adminTagStyle: p.gayaAdmin,
+                                  ),
+                            avatarFrame: p?.bingkai ?? '',
+                            warna: K.text,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (p != null) ...[
+                          const SizedBox(width: 5),
+                          LencanaPeranUser(
+                            developer: p.developer,
+                            admin: p.peran == 'admin',
+                            tag: p.tag,
+                            devTagStyle: p.gayaDev,
+                            adminTagStyle: p.gayaAdmin,
+                            fontSize: 8.5,
+                          ),
+                        ],
+                      ],
+                    ),
+                    Text(
+                      sisi,
+                      style: const TextStyle(color: K.muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: active ? K.accent : K.sheetSurface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _fmtClock(ms),
+                  style: TextStyle(
+                    color: active ? Colors.white : K.text,
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
-                  sisi,
-                  style: const TextStyle(color: K.muted, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? K.accent : K.sheetSurface,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              _fmtClock(ms),
-              style: TextStyle(
-                color: active ? Colors.white : K.text,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
 
 /// Gambar vektor bidak catur bersih di Canvas (tanpa emoji OS).
@@ -948,7 +1030,8 @@ class _BidakPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final isWhite = code == code.toUpperCase();
-    final fill = Paint()..color = isWhite ? const Color(0xFFFAFAFC) : const Color(0xFF1E1B28);
+    final fill = Paint()
+      ..color = isWhite ? const Color(0xFFFAFAFC) : const Color(0xFF1E1B28);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
@@ -1028,8 +1111,16 @@ class _BidakPainter extends CustomPainter {
           ..quadraticBezierTo(w * .64, h * .30, w * .76, h * .42)
           ..lineTo(w * .72, h * .76)
           ..close();
-        canvas.drawLine(Offset(w * .50, h * .14), Offset(w * .50, h * .36), stroke);
-        canvas.drawLine(Offset(w * .40, h * .22), Offset(w * .60, h * .22), stroke);
+        canvas.drawLine(
+          Offset(w * .50, h * .14),
+          Offset(w * .50, h * .36),
+          stroke,
+        );
+        canvas.drawLine(
+          Offset(w * .40, h * .22),
+          Offset(w * .60, h * .22),
+          stroke,
+        );
     }
 
     canvas.drawPath(body, fill);

@@ -459,6 +459,8 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Chip genre/kategori — port `GenreChip` Kotlin: terpilih gradien aksen +
+/// teks putih; tidak terpilih KyoraSecondary (K.elevated) + teks 92%.
 class _Chip extends StatelessWidget {
   const _Chip({required this.label, required this.aktif, required this.onTap});
   final String label;
@@ -469,18 +471,20 @@ class _Chip extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
+      alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.surface,
+        color: aktif ? null : K.elevated,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
         label,
+        maxLines: 1,
         style: TextStyle(
-          color: aktif ? Colors.white : K.muted,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
+          color: aktif ? Colors.white : K.text.withValues(alpha: .92),
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ),

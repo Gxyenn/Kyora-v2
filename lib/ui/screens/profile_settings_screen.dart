@@ -12,6 +12,9 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_backdrop.dart';
+import '../widgets/tag_user.dart';
+import '../widgets/verified_badge.dart';
+import '../widgets/warna_nama.dart';
 import 'background_adjust_screen.dart';
 import 'image_crop_screen.dart';
 
@@ -41,6 +44,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   String? _pesan;
   bool _galat = false;
   List<({String id, String url, String label})> _avatarIcons = [];
+
+  // Editor tag rakitan bebas: pilihan lokal + kode tersimpan di server.
+  GayaTagUser? _tagDipilih;
+  String _tagTersimpan = '';
+  String _tagUserId = '';
 
   bool? _activityPublic;
   bool _activityBusy = false;
@@ -430,7 +438,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     try {
       await app.setTagStyle(code);
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _tagTersimpan = code;
+      });
       _info('Gaya badge diterapkan.');
     } catch (e) {
       if (!mounted) return;
@@ -1065,20 +1076,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
+                  NamaWarna(
                     user.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    id: idWarnaNama(user.avatarFrame),
+                    cadangan: K.text,
+                    ukuran: 14,
+                    fontWeight: FontWeight.w800,
                   ),
                   if (user.isDeveloper || user.isAdmin)
                     RoleTag(
-                      label: user.isDeveloper ? 'Developer' : 'Admin',
-                      styleCode: currentTag,
+                      label: user.tag.isNotEmpty
+                          ? user.tag
+                          : user.isDeveloper
+                          ? 'Developer'
+                          : 'Admin',
+                      styleCode: _tagDipilih?.kode ?? currentTag,
+                      fontSize: 9.5,
                     ),
                 ],
               ),
@@ -1102,51 +1115,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             style: TextStyle(color: K.muted, fontSize: 11.5),
           )
         else ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in tagStyles)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _busy ? null : () => _pilihTag(s.code),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: currentTag == s.code
-                          ? s.color.withValues(alpha: .24)
-                          : K.elevated,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            color: s.color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          s.name,
-                          style: TextStyle(
-                            color: currentTag == s.code ? s.color : K.text,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          _editorTag(user),
           const SizedBox(height: 16),
           const Text(
             'Bingkai avatar',
@@ -1176,6 +1145,340 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       ],
     );
   }
+
+  /// Editor tag rakitan bebas (port kartu "Gaya Badge" ProfileSettingsScreen
+  /// Kotlin, dilengkapi pemilih ikon/tema/bingkai dari katalog DevTag.kt):
+  /// warna x bentuk x ikon x tema x bingkai centang x warna centang, dengan
+  /// pratinjau langsung. Simpan lewat POST /profile/dev-tag-style yang sama.
+  Widget _editorTag(UserProfile user) {
+    final pemilik = AppConfig.isOwner(user.email) || user.isOwner;
+    final adalahDev =
+        pemilik ||
+        user.isDeveloper ||
+        user.tag.trim().toLowerCase() == 'developer';
+    final izin = izinTagUser(
+      developer: adalahDev,
+      admin: user.isAdmin,
+      pemilik: pemilik,
+      tag: user.tag,
+    );
+    if (_tagUserId != user.id || _tagDipilih == null) {
+      _tagUserId = user.id;
+      final kodeAwal = adalahDev
+          ? user.devTagStyle
+          : (user.adminTagStyle.isEmpty
+                ? 'azure.kapsul.perisai'
+                : user.adminTagStyle);
+      _tagDipilih = gayaTagUser(kodeAwal);
+      _tagTersimpan = _tagDipilih!.kode;
+    }
+    final gaya = _tagDipilih!;
+    final teksBadge = user.tag.trim().isEmpty
+        ? (adalahDev ? 'DEVELOPER' : 'ADMIN')
+        : user.tag.trim().toUpperCase();
+    final warnaCek = warnaCentangDariGaya(gaya.kode);
+    final berubah = gaya.kode != _tagTersimpan;
+
+    void ubah(GayaTagUser g) => setState(() => _tagDipilih = g);
+
+    Widget label(String teks) => Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 8),
+      child: Text(
+        teks,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Pratinjau: pita + centang, persis kotak preview Kotlin.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
+          decoration: BoxDecoration(
+            color: K.elevated,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: TagUserBanner(gaya: gaya, teks: teksBadge, fontSize: 11),
+              ),
+              if (warnaCek != null) ...[
+                const SizedBox(width: 8),
+                CentangUser(warna: warnaCek, ukuran: 20, bingkai: gaya.bingkai),
+              ],
+            ],
+          ),
+        ),
+        label('Warna pita'),
+        for (var i = 0; i < warnaTagUser.length; i += 7)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final w in warnaTagUser.skip(i).take(7))
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // Memilih warna mereset tema (perilaku editor Kotlin).
+                  onTap: () => ubah(gaya.copyWith(warna: w, hapusTema: true)),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: gaya.warna.id == w.id
+                          ? w.warna.withValues(alpha: .22)
+                          : Colors.transparent,
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: w.warna.withValues(alpha: .85),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        label('Bentuk pita'),
+        for (var i = 0; i < BentukTagUser.values.length; i += 4)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                for (final b in BentukTagUser.values.skip(i).take(4))
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => ubah(gaya.copyWith(bentuk: b)),
+                      child: Column(
+                        children: [
+                          CustomPaint(
+                            size: const Size(54, 24),
+                            painter: _BentukPreviewPainter(b, gaya.warna.warna),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            b.nama,
+                            style: TextStyle(
+                              color: gaya.bentuk == b ? K.text : K.muted,
+                              fontSize: 9.5,
+                              fontWeight: gaya.bentuk == b
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                for (
+                  var sisa = 4 - BentukTagUser.values.skip(i).take(4).length;
+                  sisa > 0;
+                  sisa--
+                )
+                  const Expanded(child: SizedBox()),
+              ],
+            ),
+          ),
+        label('Ikon pita'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final ikon in ikonTagUser)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ubah(gaya.copyWith(ikon: ikon)),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(11),
+                    color: gaya.ikon.id == ikon.id
+                        ? gaya.warna.warna.withValues(alpha: .22)
+                        : K.border.withValues(alpha: .22),
+                  ),
+                  alignment: Alignment.center,
+                  child: ikon.ikon == null
+                      ? Text(
+                          '—',
+                          style: TextStyle(
+                            color: gaya.ikon.id == ikon.id ? K.text : K.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : Icon(
+                          ikon.ikon,
+                          size: 18,
+                          color: gaya.ikon.id == ikon.id
+                              ? warnaTeksTag(gaya.warna.warna)
+                              : K.muted,
+                          semanticLabel: ikon.nama,
+                        ),
+                ),
+              ),
+          ],
+        ),
+        label('Tema pita'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final tema in izin.temaBolehDipilih)
+              _chipPilihan(
+                label: tema.nama,
+                terpilih: (gaya.tema?.id ?? 'klasik') == tema.id,
+                warna: gaya.warna.warna,
+                onTap: () => ubah(
+                  tema.id == 'klasik'
+                      ? gaya.copyWith(hapusTema: true)
+                      : gaya.copyWith(tema: tema),
+                ),
+                awalan: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: [
+                        gaya.warna.warna,
+                        tema.id == 'klasik'
+                            ? warnaPasanganTag(gaya.warna.warna)
+                            : tema.warnaKedua,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        label('Bingkai centang'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final bingkai in izin.bingkaiBolehDipilih)
+              _chipPilihan(
+                label: bingkai.nama,
+                terpilih: (gaya.bingkai ?? BingkaiTagUser.bawaan) == bingkai,
+                warna: gaya.warna.warna,
+                onTap: () => ubah(
+                  bingkai == BingkaiTagUser.bawaan
+                      ? gaya.copyWith(hapusBingkai: true)
+                      : gaya.copyWith(bingkai: bingkai),
+                ),
+                awalan: CentangUser(
+                  warna: warnaCek ?? warnaCentangBiru,
+                  ukuran: 15,
+                  bingkai: bingkai,
+                ),
+              ),
+          ],
+        ),
+        label('Centang di samping nama'),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final (id, _, warna) in [
+              ...warnaCentangTagUser,
+              ('off', 'Off', K.muted),
+            ])
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ubah(gaya.copyWith(centang: id)),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: gaya.centang == id
+                        ? warna.withValues(alpha: .22)
+                        : Colors.transparent,
+                  ),
+                  alignment: Alignment.center,
+                  child: id == 'off'
+                      ? Text(
+                          'Off',
+                          style: TextStyle(
+                            color: warna,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : Icon(KyoraIcons.verified, size: 20, color: warna),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                onPressed: berubah && !_busy
+                    ? () => ubah(gayaTagUser(_tagTersimpan))
+                    : null,
+                child: const Text('Batal'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: berubah && !_busy
+                    ? () => _pilihTag(gaya.kode)
+                    : null,
+                child: const Text('Simpan Badge'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _chipPilihan({
+    required String label,
+    required bool terpilih,
+    required Color warna,
+    required VoidCallback onTap,
+    required Widget awalan,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: terpilih ? warna.withValues(alpha: .24) : K.elevated,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          awalan,
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: terpilih ? warnaTeksTag(warna) : K.text,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _frameTile(
     String id,
@@ -1285,4 +1588,31 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ),
     ],
   );
+}
+
+/// Pratinjau bentuk pita 54x24 (`PilihanBentuk` Kotlin): isian gradien
+/// `isianTag` — warna dasar & pasangannya digelapkan 18%/26%.
+class _BentukPreviewPainter extends CustomPainter {
+  _BentukPreviewPainter(this.bentuk, this.warna);
+  final BentukTagUser bentuk;
+  final Color warna;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final kedua = warnaPasanganTag(warna);
+    canvas.drawPath(
+      pathBentukTag(bentuk, size),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Color.lerp(warna, Colors.black, .18)!,
+            Color.lerp(kedua, Colors.black, .26)!,
+          ],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BentukPreviewPainter old) =>
+      old.bentuk != bentuk || old.warna != warna;
 }

@@ -5,8 +5,10 @@ import '../../core/config.dart';
 import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../theme.dart';
+import 'kyora_komponen.dart';
 import 'kyora_logo.dart';
 
+export 'kyora_komponen.dart';
 export 'kyora_logo.dart';
 
 void message(BuildContext context, Object error) {
@@ -149,21 +151,17 @@ class StatusPanel extends StatelessWidget {
   );
 }
 
+/// Blok skeleton shimmer — alias [KyoraSkeleton] (dasar 0x1AFFFFFF,
+/// radius bawaan 10, sapuan 1,5 dtk) supaya pemanggil lama ikut paritas.
 class Skeleton extends StatelessWidget {
-  const Skeleton({super.key, this.height = 180, this.width});
+  const Skeleton({super.key, this.height = 180, this.width, this.radius});
   final double height;
   final double? width;
+  final double? radius;
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Sedang memuat',
-    child: Container(
-      height: height,
-      width: width,
-      decoration: BoxDecoration(
-        color: K.surface,
-        borderRadius: BorderRadius.circular(K.radius),
-      ),
-    ),
+    child: KyoraSkeleton(width: width, height: height, radius: radius ?? 10),
   );
 }
 
@@ -236,6 +234,62 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
+/// Nilai episode yang layak jadi badge (port `EpisodeBadgeText` Kotlin):
+/// awalan Episode/Eps/Ep/Ch dibuang, sisanya harus mengandung angka.
+String? episodeBadgeText(String raw) {
+  var t = raw.trim();
+  if (t.isEmpty) return null;
+  final rendah = t.toLowerCase();
+  for (final awalan in const ['episode', 'chapter', 'eps', 'ep', 'ch']) {
+    if (rendah.startsWith(awalan)) {
+      t = t.substring(awalan.length);
+      break;
+    }
+  }
+  t = t.trim().replaceFirst(RegExp(r'^[.:\-\s]+'), '');
+  return (t.isNotEmpty && t.contains(RegExp(r'\d'))) ? t : null;
+}
+
+/// "9.30" -> "9.3"; bukan angka dibiarkan apa adanya (port `formatScore`).
+String formatScore(String raw) {
+  final v = double.tryParse(raw.trim());
+  return v == null ? raw : v.toStringAsFixed(1);
+}
+
+/// Badge "EP n" / "CH n" di atas poster (port `EpisodeBadge` overPoster):
+/// radius 8, hitam 62%, padding 7/3, 10sp w600 ls 0.3.
+class EpisodeBadge extends StatelessWidget {
+  const EpisodeBadge(this.nomor, {super.key, required this.komik});
+  final String nomor;
+  final bool komik;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: .62),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      komik ? 'CH $nomor' : 'EP $nomor',
+      maxLines: 1,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.w600,
+        letterSpacing: .3,
+      ),
+    ),
+  );
+}
+
+bool slugKomik(String slug) =>
+    slug.startsWith('mg--') ||
+    slug.startsWith('mw--') ||
+    slug.startsWith('mh--');
+
+/// Kartu anime — port `AnimeCard.kt`: poster 2:3 radius 14 mengapung tanpa
+/// kotak/bingkai, scrim kaki poster, badge episode + skor di dalam poster,
+/// judul di bawahnya.
 class AnimeTile extends StatelessWidget {
   const AnimeTile(this.anime, {super.key, required this.onTap, this.rank});
   final Anime anime;
@@ -243,88 +297,139 @@ class AnimeTile extends StatelessWidget {
   final int? rank;
   @override
   Widget build(BuildContext context) {
-    final ep = anime.episode.replaceFirst(
-      RegExp(r'^\s*(episode|eps?)\.?\s*', caseSensitive: false),
-      '',
-    );
+    final ep = episodeBadgeText(anime.episode);
+    final skor = anime.score.trim();
+    final sub = anime.type.trim().isNotEmpty
+        ? anime.type.trim()
+        : anime.status.trim();
     return Semantics(
       button: true,
-      label: '${judul(anime)}${ep.isEmpty ? '' : ', episode $ep'}',
-      child: Material(
-        color: K.surface,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
+      label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(
+              aspectRatio: 2 / 3,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Poster(anime.poster, label: judul(anime)),
-                    if (ep.isNotEmpty)
+                    ColoredBox(color: K.surface),
+                    if (anime.poster.isNotEmpty)
+                      Poster(anime.poster, label: judul(anime))
+                    else
+                      const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: K.muted,
+                          size: 20,
+                        ),
+                      ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [.62, 1],
+                          colors: [Color(0x00000000), Color(0xB3000000)],
+                        ),
+                      ),
+                    ),
+                    if (ep != null)
                       Positioned(
-                        left: 8,
-                        bottom: 8,
+                        left: 7,
+                        bottom: 7,
+                        child: EpisodeBadge(ep, komik: slugKomik(anime.slug)),
+                      ),
+                    if (skor.isNotEmpty)
+                      Positioned(
+                        right: 7,
+                        top: 7,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                            horizontal: 6,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .65),
-                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.black.withValues(alpha: .68),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Text(
-                            'Ep $ep',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 3,
+                            children: [
+                              const Text(
+                                '★',
+                                style: TextStyle(color: K.gold, fontSize: 10.5),
+                              ),
+                              Text(
+                                formatScore(skor),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     if (rank != null)
                       Positioned(
                         left: 9,
-                        top: 6,
+                        top: 9,
                         child: Text(
                           '${rank!}'.padLeft(2, '0'),
-                          style: const TextStyle(
-                            fontSize: 28,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            shadows: [
-                              Shadow(blurRadius: 8, color: Colors.black),
-                            ],
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white.withValues(alpha: .85),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1,
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-              SizedBox(
-                height: 56,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 9, 6),
-                  child: Text(
-                    judul(anime),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                      height: 1.25,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // minLines = 2 di Kotlin: tinggi judul selalu 2 baris.
+                  SizedBox(
+                    height: 32,
+                    child: Text(
+                      judul(anime),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 16 / 12.5,
+                      ),
                     ),
                   ),
-                ),
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 10),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -386,7 +491,8 @@ class AnimeRail extends StatelessWidget {
   final bool ranked;
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 232,
+    // Lebar 130: poster 2:3 = 195, judul 2 baris + subjudul di bawahnya.
+    height: 257,
     child: ListView.separated(
       padding: EdgeInsets.symmetric(
         horizontal: KyoraDimensScope.of(context).paddingLayar,
@@ -460,18 +566,22 @@ class AnimeListRow extends StatelessWidget {
   final VoidCallback onTap;
   final int? index;
 
-  String? _labelEpisode(String raw) {
-    final t = raw.trim();
+  String? _labelEpisode(Anime a) {
+    // Kotlin: totalEpisodes ?: badge episode, lalu suffix " Eps".
+    final t =
+        (a.totalEpisodes.trim().isNotEmpty
+                ? a.totalEpisodes.trim()
+                : episodeBadgeText(a.episode) ?? '')
+            .trim();
     if (t.isEmpty) return null;
-    if (t.toLowerCase().contains('ep') || t.startsWith('Ch')) return t;
-    return '$t Eps';
+    return t.toLowerCase().contains('eps') ? t : '$t Eps';
   }
 
   @override
   Widget build(BuildContext context) {
-    final eps = _labelEpisode(anime.episode);
+    final eps = _labelEpisode(anime);
     final status = anime.status.trim();
-    final tipe = anime.type.trim();
+    final tanggal = anime.tanggal.trim();
     final skor = anime.score.trim();
 
     final sinopsis = anime.synopsis.trim();
@@ -484,14 +594,14 @@ class AnimeListRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 5,
         children: [
-          if (eps != null || status.isNotEmpty || tipe.isNotEmpty)
+          if (eps != null || status.isNotEmpty || tanggal.isNotEmpty)
             Row(
               spacing: 5,
               children: [
                 if (eps != null) _InfoChip(eps),
                 if (status.isNotEmpty) Flexible(child: _InfoChip(status)),
                 const Spacer(),
-                if (tipe.isNotEmpty) _InfoChip(tipe),
+                if (tanggal.isNotEmpty) _InfoChip(tanggal),
               ],
             ),
           Text(
@@ -528,10 +638,10 @@ class AnimeListRow extends StatelessWidget {
                 if (studio.isNotEmpty && skor.isNotEmpty)
                   const Text('  •  ', style: kecil),
                 if (skor.isNotEmpty) ...[
-                  const Icon(Icons.star_rounded, size: 13, color: K.gold),
+                  const Icon(Icons.star, size: 13, color: K.gold),
                   const SizedBox(width: 3),
                   Text(
-                    skor,
+                    formatScore(skor),
                     style: const TextStyle(
                       color: K.text,
                       fontSize: 12,
@@ -633,24 +743,22 @@ class _InfoChip extends StatelessWidget {
       style: TextStyle(
         color: netral ? K.muted : K.tagTeks,
         fontSize: netral ? 10 : 9.5,
+        height: 13 / (netral ? 10 : 9.5),
         fontWeight: FontWeight.w600,
       ),
     ),
   );
 }
 
+/// Daftar skeleton baris — geometri `AnimeListSkeleton` Kotlin lewat
+/// [KyoraListSkeleton]. [tepi] bawaan 0 karena pemanggil Flutter sudah
+/// memberi padding layar sendiri (Kotlin: 13 di dalam lebarkan 16).
 class AnimeListSkeleton extends StatelessWidget {
-  const AnimeListSkeleton({super.key, this.count = 5});
+  const AnimeListSkeleton({super.key, this.count = 8, this.tepi = 0});
   final int count;
+  final double tepi;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < count; i++)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Skeleton(height: 176),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      KyoraListSkeleton(count: count, tepi: tepi);
 }

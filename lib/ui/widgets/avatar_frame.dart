@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'tag_user.dart';
 import 'verified_badge.dart';
 
 part 'avatar_frame_gacha.dart';
@@ -650,64 +651,28 @@ class _FramePainter extends CustomPainter {
       old.style != style || old.wings != wings || old.colors != colors;
 }
 
-class TagStyle {
-  const TagStyle(this.code, this.name, this.color);
-  final String code, name;
-  final Color color;
-}
-
-const List<TagStyle> tagStyles = [
-  TagStyle('violet.pita.star.klasik.bawaan', 'Violet Pita', Color(0xFF8B5CF6)),
-  TagStyle(
-    'azure.kapsul.verified.klasik.bawaan',
-    'Azure Kapsul',
-    Color(0xFF3B82F6),
-  ),
-  TagStyle(
-    'emerald.lancip.verified.klasik.bawaan',
-    'Emerald Lancip',
-    Color(0xFF10B981),
-  ),
-  TagStyle('amber.pita.mahkota.emas.bawaan', 'Amber Emas', Color(0xFFF59E0B)),
-  TagStyle('crimson.pita.api.lava.bawaan', 'Crimson Lava', Color(0xFFEF4444)),
-  TagStyle('cyan.kapsul.petir.aurora.bawaan', 'Cyan Aurora', Color(0xFF22D3EE)),
-  TagStyle('pink.kapsul.hati.sakura.bawaan', 'Pink Sakura', Color(0xFFEC4899)),
-  TagStyle('slate.lurus.kode.klasik.bawaan', 'Kelabu Kotak', Color(0xFF94A3B8)),
-];
-
-Color _tagColor(String? code) {
-  final id = (code ?? '').split('.').first.trim().toLowerCase();
-  for (final s in tagStyles) {
-    if (s.code.split('.').first == id) return s.color;
-  }
-  return K.admin;
-}
-
 /// Pita label role (DEVELOPER/ADMIN) mengikuti kode gaya dari server.
+/// Render penuh (warna/bentuk/ikon/tema) ada di `tag_user.dart`.
 class RoleTag extends StatelessWidget {
-  const RoleTag({super.key, required this.label, this.styleCode = ''});
+  const RoleTag({
+    super.key,
+    required this.label,
+    this.styleCode = '',
+    this.fontSize = 9.5,
+  });
   final String label, styleCode;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     // PREMIUM cukup ditandai centang biru, tanpa pita.
-    if (adalahTagPremium(label)) return const SizedBox.shrink();
-    final color = _tagColor(styleCode);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .18),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          color: color,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w900,
-          letterSpacing: .5,
-        ),
-      ),
+    if (adalahTagPremium(label) || label.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return TagUserBanner.dariKode(
+      styleCode,
+      teks: label.trim().toUpperCase(),
+      fontSize: fontSize,
     );
   }
 }

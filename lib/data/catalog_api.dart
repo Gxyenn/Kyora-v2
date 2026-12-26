@@ -69,6 +69,8 @@ class CatalogApi {
           synopsis: a.synopsis,
           studio: a.studio,
           genres: a.genres,
+          tanggal: a.tanggal,
+          totalEpisodes: a.totalEpisodes,
         );
 
   String get _base {
@@ -460,14 +462,48 @@ class CatalogApi {
 
   Future<List<ScheduleDay>> schedule() async {
     final m = _mode;
+    // Katalog komik tidak punya endpoint jadwal: disusun dari waktu update
+    // daftar ongoing (Kotlin `VelyApi.rilisTerbaru`).
+    if (komik) return _rilisTerbaru(m);
     final raw = objectsOf((await request('schedule', mode: m))['data']);
     for (final day in raw) {
       day['items'] = [
         for (final item in objectsOf(day['items']))
-          {...item, 'slug': _tandaiUntuk(textOf(item['slug']), m)},
+          {
+            ...item,
+            'slug': _tandaiUntuk(textOf(item['slug']), m),
+            // Jadwal donghua menyertakan jam tayang, ditampilkan di tempat
+            // tanggal (Kotlin `parseSchedule`).
+            if (textOf(item['time']).isNotEmpty) 'aired': textOf(item['time']),
+          },
       ];
     }
-    return raw.map(ScheduleDay.fromJson).where((d) => d.day.isNotEmpty).toList();
+    return raw
+        .map(ScheduleDay.fromJson)
+        .where((d) => d.day.isNotEmpty)
+        .toList();
+  }
+
+  /// Rilis chapter 7 hari terakhir dari `ongoing` halaman 1–4.
+  /// Halaman pertama gagal = error diteruskan; halaman berikutnya gagal =
+  /// berhenti dengan yang sudah terkumpul.
+  Future<List<ScheduleDay>> _rilisTerbaru(String m) async {
+    final semua = <Anime>[];
+    for (var halaman = 1; halaman <= 4; halaman++) {
+      final CatalogPage hasil;
+      try {
+        hasil = CatalogPage.fromJson(
+          await request('ongoing', query: {'page': '$halaman'}, mode: m),
+          requestedPage: halaman,
+        );
+      } catch (_) {
+        if (halaman == 1) rethrow;
+        break;
+      }
+      semua.addAll(hasil.items.map((a) => _tandaiAnime(a, m)));
+      if (!hasil.hasNext) break;
+    }
+    return sintesisJadwalKomik(semua);
   }
 
   Future<void> clearCache() async {
@@ -480,4 +516,58 @@ class CatalogApi {
   }
 
   void dispose() => _client.close();
+}
+
+/// Umur rilis dalam hari (0–6) dari teks relatif `updated`
+/// ("3 jam lalu", "kemarin", "2 hari lalu"); `null` bila lebih lama dari
+/// 7 hari atau tidak terbaca. Port `umurHari` Kotlin.
+int? umurHariRilis(String teks) {
+  final t = teks.toLowerCase();
+  if (t.contains('detik') ||
+      t.contains('menit') ||
+      t.contains('jam') ||
+      t.contains('baru')) {
+    return 0;
+  }
+  if (t.contains('kemarin')) return 1;
+  final n = int.tryParse(RegExp(r'(\d+)\s*hari').firstMatch(t)?[1] ?? '');
+  return (n != null && n >= 0 && n <= 6) ? n : null;
+}
+
+/// Kelompokkan rilis komik per hari, umur menaik (hari ini dulu), nama hari
+/// Indonesia diturunkan dari [sekarang]. Duplikat slug dibuang, urutan
+/// sumber dipertahankan di dalam hari.
+List<ScheduleDay> sintesisJadwalKomik(List<Anime> semua, {DateTime? sekarang}) {
+  const namaHari = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+  final kini = sekarang ?? DateTime.now();
+  final terlihat = <String>{};
+  final perUmur = <int, List<Anime>>{};
+  for (final a in semua) {
+    if (!terlihat.add(a.slug)) continue;
+    final umur = umurHariRilis(a.tanggal);
+    if (umur == null) continue;
+    perUmur.putIfAbsent(umur, () => []).add(a);
+  }
+  final umurUrut = perUmur.keys.toList()..sort();
+  return [
+    for (final umur in umurUrut)
+      () {
+        final nama = namaHari[(kini.weekday - 1 - umur) % 7];
+        final daftar = perUmur[umur]!;
+        return ScheduleDay(
+          day: nama,
+          slug: nama.toLowerCase(),
+          count: daftar.length,
+          items: daftar,
+        );
+      }(),
+  ];
 }
