@@ -14,9 +14,11 @@ on:
 permissions:
   contents: read
 
+# Di main tiap commit punya grup sendiri, jadi push baru tidak menghentikan
+# build sebelumnya. PR tetap membatalkan run lama supaya hemat antrean.
 concurrency:
-  group: flutter-${{ github.ref }}
-  cancel-in-progress: true
+  group: flutter-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'pr' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   analyze:
@@ -146,6 +148,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Build lama yang selesai belakangan tidak boleh menimpa APK yang lebih baru.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...flutter-latest" --jq .status 2>/dev/null || true)
+          if [ "$status" = "ahead" ]; then
+            echo 'Prerelease sudah berisi commit yang lebih baru; publikasi dilewati.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh release view flutter-latest >/dev/null 2>&1 || gh release create flutter-latest \
             --target "$GITHUB_SHA" --title 'Kyora v2 · latest Flutter build' --prerelease \
             --notes 'Automated Flutter build. Debug is not a production release. Google login requires the original Kyora signing secrets. See Actions summary and docs/SIGNING.md.'
