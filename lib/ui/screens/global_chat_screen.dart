@@ -521,29 +521,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         ),
       ),
     );
-    return Stack(
-      children: [
-        daftar,
-        Positioned(
-          right: pad,
-          bottom: 8,
-          child: ListenableBuilder(
-            listenable: _scroll,
-            builder: (_, _) => _scroll.hasClients && _scroll.offset > 240
-                ? TombolChat(
-                    Icons.keyboard_arrow_down_rounded,
-                    'Pesan terbaru',
-                    () => _scroll.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-      ],
-    );
   }
 
   /// Tombol kembali dan tab room dalam satu kapsul, seperti di Kotlin.
@@ -711,6 +688,29 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           ],
         ),
       ),
+    );
+    return Stack(
+      children: [
+        daftar,
+        Positioned(
+          right: pad,
+          bottom: 8,
+          child: ListenableBuilder(
+            listenable: _scroll,
+            builder: (_, _) => _scroll.hasClients && _scroll.offset > 240
+                ? TombolChat(
+                    Icons.keyboard_arrow_down_rounded,
+                    'Pesan terbaru',
+                    () => _scroll.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
     );
   }
 
