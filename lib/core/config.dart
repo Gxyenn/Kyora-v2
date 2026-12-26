@@ -57,7 +57,7 @@ abstract final class AppConfig {
   /// Versi aplikasi yang tampil di splash (sama dengan `version` pubspec).
   static const appVersion = String.fromEnvironment(
     'KYORA_VERSION_NAME',
-    defaultValue: '3.0.1',
+    defaultValue: '3.0.2',
   );
 }
 
