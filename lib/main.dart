@@ -181,8 +181,14 @@ class _ShellState extends State<_Shell> {
         bottom: false,
         child: Stack(
           children: [
-            Padding(
-              padding: EdgeInsets.only(bottom: reserved),
+            // Konten lewat di bawah navbar (melayang, seperti Kotlin). Ruang gulir
+            // bawah diteruskan lewat MediaQuery ke tiap tab.
+            MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: MediaQuery.paddingOf(context).copyWith(
+                  bottom: reserved,
+                ),
+              ),
               child: IndexedStack(
                 index: tab,
                 children: [
@@ -255,11 +261,11 @@ class _KyoraNavBar extends StatelessWidget {
   final KyoraDimens dimens;
 
   static const _tabs = [
-    ('Beranda', Icons.home_rounded),
+    ('Home', Icons.home_rounded),
     ('Explore', Icons.explore_rounded),
-    ('Jadwal', Icons.calendar_month_rounded),
-    ('Koleksi', Icons.bookmark_rounded),
-    ('Profil', Icons.person_rounded),
+    ('Schedule', Icons.calendar_month_rounded),
+    ('Library', Icons.bookmark_rounded),
+    ('Profile', Icons.person_rounded),
   ];
 
   @override
@@ -303,7 +309,10 @@ class _KyoraNavBar extends StatelessWidget {
                     label: tab.$1,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelect(i),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onSelect(i);
+                      },
                       child: AnimatedContainer(
                         duration: MediaQuery.disableAnimationsOf(context)
                             ? Duration.zero
@@ -312,6 +321,15 @@ class _KyoraNavBar extends StatelessWidget {
                         height: double.infinity,
                         decoration: BoxDecoration(
                           gradient: selected ? K.primaryBrush : null,
+                          boxShadow: selected
+                              ? [
+                                  BoxShadow(
+                                    color: K.action.withValues(alpha: .22),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
                           borderRadius: BorderRadius.circular(50),
                         ),
                         padding: EdgeInsets.symmetric(

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../core/config.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -180,28 +181,88 @@ class GlobalRoom {
   GlobalRoom.fromJson(Json j)
     : id = textOf(j['id']),
       name = textOf(j['name'], 'Room'),
-      description = textOf(j['description']),
-      unread = intOf(j['unread']),
-      lastBody = textOf(j['last_body']);
-  final String id, name, description, lastBody;
-  final int unread;
+      slug = textOf(j['slug']),
+      kind = textOf(j['kind'], 'room'),
+      slowSeconds = intOf(j['slow_seconds']),
+      unread = intOf(j['unread']);
+  final String id, name, slug, kind;
+  final int slowSeconds, unread;
+  bool get isAnnouncement => kind == 'announcement';
 }
 
 class GlobalMessage {
   GlobalMessage.fromJson(Json j)
     : id = textOf(j['id']),
-      roomId = textOf(j['room_id']),
       userId = textOf(j['user_id']),
       body = textOf(j['body']),
       deleted = j['deleted'] == true,
       createdAt = intOf(j['created_at']),
       edited = j['edited'] == true,
+      replyId = textOf(j['reply_id']),
+      replyPreview = textOf(j['reply_preview']),
+      replyIsPhoto = j['reply_is_foto'] == true,
       authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin';
-  final String id, roomId, userId, body, authorName, authorAvatar;
-  final bool deleted, edited, authorAdmin;
+  final String id, userId, body, authorName, authorAvatar;
+  final String replyId, replyPreview;
+  final bool deleted, edited, authorAdmin, replyIsPhoto;
   final int createdAt;
+
+  String get sticker {
+    final t = body.trim();
+    if (!t.startsWith('#stk ')) return '';
+    final url = t.substring(5).trim();
+    return url.startsWith('http') ? url : '';
+  }
+
+  List<String> get images {
+    final t = body.trim();
+    if (t.startsWith('#imgs ') || t.startsWith('#img ')) {
+      final head = t.split('\n').first;
+      return head
+          .substring(head.indexOf(' ') + 1)
+          .split('|')
+          .map((u) => u.trim())
+          .where((u) => u.startsWith('http'))
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Teks yang ditampilkan di bawah gambar/stiker (atau isi pesan biasa).
+  String get caption {
+    final t = body.trim();
+    if (t.startsWith('#imgs ') || t.startsWith('#img ')) {
+      return t.split('\n').skip(1).join('\n').trim();
+    }
+    if (sticker.isNotEmpty) return '';
+    if (t.startsWith('#gift ')) return 'Gift Premium (klaim di Kyora utama)';
+    if (t.startsWith('#poll ')) return _poll(t.substring(6));
+    return t;
+  }
+
+  static String _poll(String raw) {
+    try {
+      final p = objectOf(jsonDecode(raw));
+      final options = p['o'] is List ? p['o'] as List : const [];
+      return [
+        'Polling: ${textOf(p['q'])}',
+        for (final o in options) '• $o',
+      ].join('\n');
+    } on FormatException {
+      return 'Polling';
+    }
+  }
+
+  /// Ringkasan satu baris untuk kutipan dan ticker beranda.
+  String get preview {
+    if (sticker.isNotEmpty) return 'Stiker';
+    if (images.isNotEmpty) {
+      return caption.isEmpty ? 'Foto' : 'Foto · $caption';
+    }
+    return caption;
+  }
 }
 
 class ScheduleDay {

@@ -92,6 +92,16 @@ class CloudApi {
         }
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        // Penolakan chat (jeda, mute, kata kasar) berisi alasan yang perlu
+        // dibaca pengguna. Pesan lain dari server tidak diteruskan.
+        final reason = textOf(result['error']);
+        if (path.startsWith('/global/') &&
+            const [400, 403, 409, 429].contains(response.statusCode) &&
+            reason.isNotEmpty &&
+            reason.length <= 160 &&
+            !reason.contains('://')) {
+          throw AppFailure(reason, status: response.statusCode);
+        }
         // Do not expose arbitrary upstream messages (which can contain URLs/tokens).
         throw AppFailure(switch (response.statusCode) {
           401 => 'Sesi perlu diperbarui. Silakan masuk kembali.',
@@ -230,11 +240,31 @@ class CloudApi {
     ))['data'],
   ).map(GlobalMessage.fromJson).where((m) => m.id.isNotEmpty).toList();
 
-  Future<void> sendGlobalMessage(String roomId, String body) async {
+  Future<void> sendGlobalMessage(
+    String roomId,
+    String body, {
+    String? replyId,
+  }) async {
     await call(
       'POST',
       '/global/messages',
-      body: {'room': roomId, 'body': body},
+      body: {'room': roomId, 'body': body, 'reply_id': ?replyId},
+    );
+  }
+
+  Future<void> editGlobalMessage(String id, String text) async {
+    await call('PUT', '/global/messages', body: {'id': id, 'text': text});
+  }
+
+  Future<void> deleteGlobalMessage(String id) async {
+    await call('DELETE', '/global/messages', body: {'id': id});
+  }
+
+  Future<void> purgeGlobalRoom(String roomId) async {
+    await call(
+      'DELETE',
+      '/global/messages',
+      body: {'all': true, 'room': roomId},
     );
   }
 

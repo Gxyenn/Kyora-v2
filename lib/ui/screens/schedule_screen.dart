@@ -99,7 +99,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildBody(double pad) {
     if (_loading) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24 + MediaQuery.paddingOf(context).bottom),
         children: const [
           Skeleton(height: 76),
           SizedBox(height: 14),
@@ -124,7 +124,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           SizedBox(
             height: 76,

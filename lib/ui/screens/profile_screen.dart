@@ -583,7 +583,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final xp = app.userXp;
     return ListView(
       key: const PageStorageKey('profile'),
-      padding: const EdgeInsets.only(top: 10, bottom: 28),
+      padding: EdgeInsets.only(
+        top: 10,
+        bottom: 28 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         if (user != null) ...[
           Padding(

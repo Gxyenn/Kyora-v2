@@ -452,7 +452,9 @@ class AnimeGrid extends StatelessWidget {
         ),
       ),
       if (footer != null) SliverToBoxAdapter(child: footer),
-      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      SliverToBoxAdapter(
+        child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+      ),
     ],
   );
 }

@@ -89,7 +89,12 @@ class _ExploreScreenState extends State<ExploreScreen>
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 16, pad, 24),
+      padding: EdgeInsets.fromLTRB(
+        pad,
+        16,
+        pad,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Text('Explore', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 14),

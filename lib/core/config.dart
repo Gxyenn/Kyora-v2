@@ -9,6 +9,11 @@
 /// langsung: kunci katalog hanya hidup sebagai secret server. Parameter `source`
 /// tidak pernah dikirim (penyedia membalas 404 bila ada).
 abstract final class AppConfig {
+  /// Developer Utama, sama dengan `AccountConfig.isOwner` di Kotlin. Server
+  /// tetap yang menegakkan izinnya; ini hanya menentukan tombol yang tampil.
+  static bool isOwner(String email) =>
+      email.trim().toLowerCase() == 'gxyenndev@gmail.com';
+
   static const String _backendMentah = String.fromEnvironment(
     'KYORA_BACKEND_URL',
   );

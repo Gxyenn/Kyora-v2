@@ -9,8 +9,8 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
+import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
-import 'profile_screen.dart';
 import 'search_screen.dart';
 
 const int _heroSlides = 3;
@@ -168,12 +168,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final resumeMap = <String, WatchEntry>{};
-    for (final entry in app.history.where(
-      (h) => !h.completed && h.positionMs > 0,
-    )) {
-      resumeMap.putIfAbsent(entry.animeSlug, () => entry);
-    }
     final heroItems = _ongoing.take(_heroSlides).toList();
     final ongoingUnik = {for (final a in _ongoing) a.slug: a}.values.toList();
     final selesaiUnik = {
@@ -184,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: () => _load(refresh: true),
       child: ListView(
         key: const PageStorageKey('home'),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(pad, 12, pad, 16),
@@ -193,13 +187,16 @@ class _HomeScreenState extends State<HomeScreen> {
               historyCount: app.history.map((e) => e.animeSlug).toSet().length,
               bookmarkCount: app.bookmarks.length,
               onProfile: widget.onProfile,
-              onCollection: () => openPage(context, const CollectionScreen()),
               onChat: _openChat,
             ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
             child: _KyoraSearchBar(onTap: widget.onSearch),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+            child: ChatTicker(onOpen: _openChat),
           ),
           if (heroItems.isNotEmpty)
             Padding(
@@ -211,95 +208,6 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.symmetric(horizontal: pad),
               child: const Skeleton(height: 212),
             ),
-          if (resumeMap.isNotEmpty) ...[
-            SectionTitle(
-              'Lanjutkan tontonan',
-              action: 'Riwayat',
-              onTap: () =>
-                  openPage(context, const CollectionScreen(history: true)),
-            ),
-            SizedBox(
-              height: 118,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                itemCount: resumeMap.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final entry = resumeMap.values.elementAt(index);
-                  return SizedBox(
-                    width: 288,
-                    child: Material(
-                      color: K.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _open(entry.anime),
-                        child: Row(
-                          children: [
-                            Poster(
-                              entry.poster,
-                              width: 78,
-                              height: 118,
-                              label: entry.animeTitle,
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      entry.animeTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      entry.episodeTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: K.muted,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(3),
-                                      child: LinearProgressIndicator(
-                                        value: entry.progress,
-                                        minHeight: 3.5,
-                                        color: K.accent,
-                                        backgroundColor: K.border,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: Icon(
-                                Icons.play_circle_fill_rounded,
-                                color: K.accent,
-                                size: 26,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
           if (_genres.isNotEmpty) ...[
             SectionTitle('Genre', action: 'Semua', onTap: _showAllGenres),
             Padding(
@@ -397,7 +305,6 @@ class _HomeHeader extends StatelessWidget {
     required this.historyCount,
     required this.bookmarkCount,
     required this.onProfile,
-    required this.onCollection,
     required this.onChat,
   });
 
@@ -405,7 +312,6 @@ class _HomeHeader extends StatelessWidget {
   final int historyCount;
   final int bookmarkCount;
   final VoidCallback onProfile;
-  final VoidCallback onCollection;
   final VoidCallback onChat;
 
   @override
@@ -475,11 +381,6 @@ class _HomeHeader extends StatelessWidget {
             size: 21,
             color: K.text,
           ),
-        ),
-        IconButton(
-          tooltip: 'Koleksi tersimpan',
-          onPressed: onCollection,
-          icon: const Icon(Icons.bookmarks_outlined, size: 21, color: K.text),
         ),
       ],
     );
