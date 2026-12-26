@@ -15,6 +15,65 @@ import '../data/notifikasi_lokal.dart';
 import '../data/push_payload.dart';
 import '../data/push_service.dart';
 
+/// Nomor episode dari slug: angka **terakhir** (slug berbentuk
+/// `5039__judul__episode-2`), `-1` bila tidak ada angka. Persis
+/// `episodeNumberFrom` Kotlin.
+int episodeNumberFromSlug(String slug) =>
+    int.tryParse(RegExp(r'(\d+)(?!.*\d)').firstMatch(slug)?.group(1) ?? '') ??
+    -1;
+
+/// Urutan wakil grup: episode tertinggi menang, seri → paling baru diubah.
+int _bandingEpisode(WatchEntry a, WatchEntry b) {
+  final nomor = episodeNumberFromSlug(
+    b.episodeSlug,
+  ).compareTo(episodeNumberFromSlug(a.episodeSlug));
+  return nomor != 0 ? nomor : b.updatedAt.compareTo(a.updatedAt);
+}
+
+/// Entri lanjut dari daftar episode satu anime: episode tertinggi yang
+/// belum selesai; bila semua selesai, episode tertinggi (diputar ulang
+/// dari awal). Bukan yang paling baru dibuka — membuka ulang episode 1
+/// tidak memundurkan perkembangan tontonan.
+WatchEntry? _lanjutDari(List<WatchEntry> episodes) {
+  if (episodes.isEmpty) return null;
+  final urut = [...episodes]..sort(_bandingEpisode);
+  return urut.where((e) => !e.completed).firstOrNull ?? urut.first;
+}
+
+/// Riwayat satu anime: seluruh episode yang pernah ditonton di dalam
+/// satu grup, diwakili entri [lanjut] pada daftar Koleksi.
+class HistoryGroup {
+  HistoryGroup(this.animeSlug, List<WatchEntry> episodes)
+    : episodes = ([...episodes]..sort(_bandingEpisode));
+  final String animeSlug;
+
+  /// Episode-episode dalam grup, tertinggi di depan.
+  final List<WatchEntry> episodes;
+
+  /// Wakil grup sekaligus tujuan ketuk kartu (lanjut menonton).
+  WatchEntry get lanjut => _lanjutDari(episodes)!;
+
+  /// Aktivitas terakhir grup (episode mana pun) — kunci urutan daftar.
+  int get updatedAt =>
+      episodes.fold(0, (m, e) => e.updatedAt > m ? e.updatedAt : m);
+}
+
+/// Satu perubahan bookmark yang belum sampai ke server (antrean sinkron).
+/// `add=false` sekaligus tombstone: slug ini tidak boleh hidup lagi dari
+/// salinan server selama penghapusannya belum terkirim.
+class _BookmarkPending {
+  const _BookmarkPending({
+    required this.slug,
+    required this.add,
+    required this.ts,
+    this.anime,
+  });
+  final String slug;
+  final bool add;
+  final int ts;
+  final Anime? anime;
+}
+
 class AppState extends ChangeNotifier {
   AppState(
     this.preferences, {
@@ -61,6 +120,13 @@ class AppState extends ChangeNotifier {
   String? authError, syncError;
   List<Anime> bookmarks = [];
   List<WatchEntry> history = [];
+
+  /// Sinkron koleksi (bookmark+riwayat) sedang berjalan — layar Koleksi
+  /// memakai ini untuk keadaan memuat/galat tanpa menutupi data lokal.
+  bool koleksiSyncing = false;
+
+  /// Jumlah perubahan bookmark yang masih antre terkirim ke server.
+  int get bookmarkPendingCount => _bookmarkPending.length;
   bool get termsAccepted => preferences.getBool('terms-v1') ?? false;
   bool get autoplay => preferences.getBool('autoplay') ?? true;
   String get quality => preferences.getString('quality') ?? '720p';
@@ -141,6 +207,19 @@ class AppState extends ChangeNotifier {
   List<WatchEntry> get historyMode => history
       .where((h) => CatalogApi.modeSlug(h.animeSlug) == contentMode)
       .toList();
+
+  /// Riwayat untuk ditampilkan: satu grup per anime (bukan per episode),
+  /// grup paling baru aktif di depan. Cermin `historyByAnime` Kotlin,
+  /// ditambah daftar episode di dalam grup.
+  List<HistoryGroup> get historyByAnime {
+    final grup = <String, List<WatchEntry>>{};
+    for (final e in historyMode) {
+      grup.putIfAbsent(e.animeSlug, () => []).add(e);
+    }
+    return grup.entries.map((e) => HistoryGroup(e.key, e.value)).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
   List<String> get savedGifs =>
       preferences.getStringList('chat_gif_saved') ?? const [];
   String get appModeLabel => switch (contentMode) {
@@ -618,108 +697,429 @@ class AppState extends ChangeNotifier {
     bookmarks = read('bookmarks').map(Anime.fromJson).toList();
     history = read('history').map(WatchEntry.fromJson).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    _historyDeleted
+    _historyTombstone
+      ..clear()
+      ..addAll(_readTombstone('history-tombstone', 'history-deleted'));
+    _historyEpisodeTombstone
+      ..clear()
+      ..addAll(_readTombstone('history-tombstone-ep', 'history-deleted-ep'));
+    history = history.where((e) => !_sudahDihapus(e)).toList();
+    _bookmarkPending
       ..clear()
       ..addAll(
-        (preferences.getStringList(_key('history-deleted')) ?? const []).where(
-          (slug) => slug.isNotEmpty,
-        ),
+        read('bookmark-pending')
+            .map(
+              (j) => _BookmarkPending(
+                slug: textOf(j['slug']),
+                add: j['add'] == true,
+                ts: intOf(j['ts']),
+                anime: j['anime'] is Map
+                    ? Anime.fromJson(objectOf(j['anime']))
+                    : null,
+              ),
+            )
+            .where((op) => op.slug.isNotEmpty),
       );
-    _historyDeletedEpisodes
-      ..clear()
-      ..addAll(
-        (preferences.getStringList(_key('history-deleted-ep')) ?? const [])
-            .where((slug) => slug.isNotEmpty),
-      );
-    history = history
+    // Antrean adalah kebenaran terakhir bila aplikasi mati di tengah
+    // penulisan: hapus yang antre menyingkirkan salinan lokal, tambah
+    // yang antre memastikan judulnya ada.
+    final antreHapus = {
+      for (final op in _bookmarkPending)
+        if (!op.add) op.slug,
+    };
+    final terlihat = <String>{};
+    bookmarks = bookmarks
         .where(
-          (e) =>
-              !_historyDeleted.contains(e.animeSlug) &&
-              !_historyDeletedEpisodes.contains(e.episodeSlug),
+          (a) =>
+              a.slug.isNotEmpty &&
+              !antreHapus.contains(a.slug) &&
+              terlihat.add(a.slug),
         )
         .toList();
+    for (final op in _bookmarkPending) {
+      final anime = op.anime;
+      if (op.add && anime != null && terlihat.add(op.slug)) {
+        bookmarks.add(anime);
+      }
+    }
   }
 
-  final Set<String> _historyDeleted = {};
-  final Set<String> _historyDeletedEpisodes = {};
+  final List<_BookmarkPending> _bookmarkPending = [];
+
+  /// Bentuk simpanan lokal bookmark: info kartu yang tidak punya kolom
+  /// di database cloud ikut disimpan (sinopsis/genre/studio/tanggal),
+  /// persis `toJsonLokal` Kotlin. `aired` dipakai karena `Anime.fromJson`
+  /// membaca tanggal dari kunci itu.
+  Json _bookmarkJson(Anime a) => {
+    ...a.toJson(),
+    if (a.synopsis.isNotEmpty) 'synopsis': a.synopsis,
+    if (a.studio.isNotEmpty) 'studio': a.studio,
+    if (a.genres.isNotEmpty) 'genres': a.genres,
+    if (a.tanggal.isNotEmpty) 'aired': a.tanggal,
+    if (a.totalEpisodes.isNotEmpty) 'total_episodes': a.totalEpisodes,
+  };
+
+  Future<void> _persistBookmarkPending(String userId) async {
+    await preferences.setString(
+      _key('bookmark-pending', userId),
+      jsonEncode([
+        for (final op in _bookmarkPending)
+          {
+            'slug': op.slug,
+            'add': op.add,
+            'ts': op.ts,
+            if (op.anime != null) 'anime': _bookmarkJson(op.anime!),
+          },
+      ]),
+    );
+  }
+
+  /// Masukkan perubahan ke antrean; perubahan terakhir per slug menang
+  /// (tambah→hapus→tambah saat offline cukup satu operasi terkirim).
+  void _enqueueBookmark(Anime anime, bool add) {
+    _bookmarkPending.removeWhere((op) => op.slug == anime.slug);
+    _bookmarkPending.add(
+      _BookmarkPending(
+        slug: anime.slug,
+        add: add,
+        ts: DateTime.now().millisecondsSinceEpoch,
+        anime: add ? anime : null,
+      ),
+    );
+  }
+
+  Future<Object?>? _bookmarkFlushFuture;
+  bool _bookmarkFlushAgain = false;
+
+  /// Kirim antrean bookmark ke server. Yang gagal tetap antre (offline
+  /// tidak menghilangkan perubahan); mengembalikan galat terakhir.
+  Future<Object?> _flushBookmarkPending(String userId, int generation) async {
+    final berjalan = _bookmarkFlushFuture;
+    if (berjalan != null) {
+      _bookmarkFlushAgain = true;
+      return berjalan;
+    }
+    final work = _flushBookmarkPendingInner(userId, generation);
+    _bookmarkFlushFuture = work;
+    try {
+      return await work;
+    } finally {
+      _bookmarkFlushFuture = null;
+      if (_bookmarkFlushAgain) {
+        _bookmarkFlushAgain = false;
+        final current = user;
+        if (current != null && _bookmarkPending.isNotEmpty) {
+          unawaited(_flushBookmarkPending(current.id, _generation));
+        }
+      }
+    }
+  }
+
+  Future<Object?> _flushBookmarkPendingInner(
+    String userId,
+    int generation,
+  ) async {
+    Object? galat;
+    final dicoba = <String>{};
+    while (true) {
+      final ops = _bookmarkPending
+          .where((op) => !dicoba.contains('${op.slug}:${op.ts}:${op.add}'))
+          .toList();
+      if (ops.isEmpty) break;
+      for (final op in ops) {
+        dicoba.add('${op.slug}:${op.ts}:${op.add}');
+        if (generation != _generation) return galat;
+        try {
+          await cloud.bookmark(
+            userId,
+            op.anime ?? Anime(slug: op.slug, title: ''),
+            op.add,
+          );
+          if (generation != _generation) return galat;
+          _bookmarkPending.removeWhere(
+            (o) => o.slug == op.slug && o.ts == op.ts && o.add == op.add,
+          );
+        } catch (e) {
+          galat = e;
+        }
+      }
+      await _persistBookmarkPending(userId);
+    }
+    return galat;
+  }
+
+  /// Penanda hapus riwayat (tombstone): slug anime (atau `*` = semua) →
+  /// waktu dihapus (ms). Sinkron dua arah tanpa penanda ini membuat entri
+  /// yang baru dihapus "hidup lagi" dari server/perangkat lain. Entri
+  /// dengan `updatedAt` SETELAH waktu hapus (ditonton lagi) tetap sah —
+  /// persis `tombstoneRiwayat`/`sudahDihapus` Kotlin.
+  final Map<String, int> _historyTombstone = {};
+  final Map<String, int> _historyEpisodeTombstone = {};
+
+  bool _sudahDihapus(WatchEntry e) {
+    var waktu = _historyTombstone[e.animeSlug] ?? 0;
+    final semua = _historyTombstone['*'] ?? 0;
+    if (semua > waktu) waktu = semua;
+    final episode = _historyEpisodeTombstone[e.episodeSlug] ?? 0;
+    if (episode > waktu) waktu = episode;
+    return waktu > 0 && e.updatedAt <= waktu;
+  }
+
+  Map<String, int> _readTombstone(String name, String legacyName) {
+    final hasil = <String, int>{};
+    try {
+      final raw = objectOf(
+        jsonDecode(preferences.getString(_key(name)) ?? '{}'),
+      );
+      raw.forEach((slug, waktu) {
+        final ts = intOf(waktu);
+        if (slug.isNotEmpty && ts > 0) hasil[slug] = ts;
+      });
+    } catch (_) {}
+    // Format lama: daftar slug tanpa waktu. Anggap dihapus sekarang —
+    // entri lama tetap tersaring, tontonan baru sesudah ini tetap sah.
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    for (final slug
+        in preferences.getStringList(_key(legacyName)) ?? const <String>[]) {
+      if (slug.isNotEmpty) hasil.putIfAbsent(slug, () => sekarang);
+    }
+    return hasil;
+  }
 
   Future<void> _persistHistoryDeleted() async {
     final id = user?.id;
     if (id == null) return;
-    await preferences.setStringList(
-      _key('history-deleted', id),
-      _historyDeleted.toList(),
+    await preferences.setString(
+      _key('history-tombstone', id),
+      jsonEncode(_historyTombstone),
     );
-    await preferences.setStringList(
-      _key('history-deleted-ep', id),
-      _historyDeletedEpisodes.toList(),
+    await preferences.setString(
+      _key('history-tombstone-ep', id),
+      jsonEncode(_historyEpisodeTombstone),
     );
+    await preferences.remove(_key('history-deleted', id));
+    await preferences.remove(_key('history-deleted-ep', id));
+  }
+
+  /// Kirim penanda hapus yang belum sampai ke server; yang berhasil
+  /// dibuang dari antrean. Mengembalikan galat terakhir (null = bersih).
+  Future<Object?> _kirimHapusRiwayat(String userId, int generation) async {
+    Object? galat;
+    // Hapus-semua dulu: bila berhasil, penanda per-anime yang lebih lama
+    // ikut gugur.
+    final kunci = _historyTombstone.keys.toList()
+      ..sort((a, b) => a == '*' ? -1 : (b == '*' ? 1 : 0));
+    for (final slug in kunci) {
+      final ts = _historyTombstone[slug];
+      if (ts == null) continue;
+      try {
+        if (slug == '*') {
+          await cloud.clearHistory(userId);
+        } else {
+          await cloud.deleteHistoryAnime(userId, slug);
+        }
+        if (generation != _generation) return galat;
+        if (_historyTombstone[slug] == ts) _historyTombstone.remove(slug);
+        if (slug == '*') {
+          _historyTombstone.removeWhere((_, waktu) => waktu <= ts);
+          _historyEpisodeTombstone.removeWhere((_, waktu) => waktu <= ts);
+        }
+      } catch (e) {
+        galat = e;
+      }
+    }
+    for (final slug in _historyEpisodeTombstone.keys.toList()) {
+      final ts = _historyEpisodeTombstone[slug];
+      if (ts == null) continue;
+      try {
+        await cloud.deleteHistoryEpisode(userId, slug);
+        if (generation != _generation) return galat;
+        if (_historyEpisodeTombstone[slug] == ts) {
+          _historyEpisodeTombstone.remove(slug);
+        }
+      } catch (e) {
+        galat = e;
+      }
+    }
+    await _persistHistoryDeleted();
+    return galat;
   }
 
   Future<void> _persistCollections() async {
     final id = user?.id;
     if (id == null) return;
-    final savedBookmarks = jsonEncode(
-      bookmarks.map((a) => a.toJson()).toList(),
-    );
+    final savedBookmarks = jsonEncode(bookmarks.map(_bookmarkJson).toList());
     final savedHistory = jsonEncode(history.map((a) => a.toJson()).toList());
     await preferences.setString(_key('bookmarks', id), savedBookmarks);
     await preferences.setString(_key('history', id), savedHistory);
   }
 
-  Future<void> sync() async {
+  Future<void>? _syncFuture;
+
+  /// Sinkronkan bookmark & riwayat dengan server — dua arah, lokal-dulu.
+  /// Panggilan yang tumpang tindih digabung jadi satu jalan.
+  /// [lengkapiBookmark] melengkapi data kartu bookmark lama dari detail
+  /// (dipakai layar Koleksi, persis `lengkapiBookmark` Kotlin).
+  Future<void> sync({bool lengkapiBookmark = false}) async {
+    final berjalan = _syncFuture;
+    if (berjalan != null) {
+      await berjalan;
+      if (!lengkapiBookmark) return;
+      return sync(lengkapiBookmark: true);
+    }
     final current = user;
-    final generation = _generation;
     if (current == null) return;
+    final generation = _generation;
+    koleksiSyncing = true;
+    notifyListeners();
+    final work = _syncKoleksi(
+      current,
+      generation,
+      lengkapiBookmark: lengkapiBookmark,
+    );
+    _syncFuture = work;
     try {
-      // Kirim dulu penghapusan riwayat yang tertunda supaya server tidak
-      // mengembalikan entri yang sudah dihapus pengguna.
-      for (final slug in _historyDeleted.toList()) {
-        try {
-          await cloud.deleteHistoryAnime(current.id, slug);
-          if (generation != _generation) return;
-          _historyDeleted.remove(slug);
-        } catch (_) {
-          // Tetap disaring lokal; dicoba lagi pada sinkronisasi berikutnya.
-        }
-      }
-      for (final slug in _historyDeletedEpisodes.toList()) {
-        try {
-          await cloud.deleteHistoryEpisode(current.id, slug);
-          if (generation != _generation) return;
-          _historyDeletedEpisodes.remove(slug);
-        } catch (_) {
-          // Tetap disaring lokal; dicoba lagi pada sinkronisasi berikutnya.
-        }
-      }
-      await _persistHistoryDeleted();
-      final remoteBookmarks = await cloud.bookmarks(current.id);
-      final remoteHistory = await cloud.history(current.id);
+      await work;
+    } finally {
+      if (identical(_syncFuture, work)) _syncFuture = null;
+      koleksiSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _syncKoleksi(
+    UserProfile current,
+    int generation, {
+    required bool lengkapiBookmark,
+  }) async {
+    Object? galat;
+    // Antrean perubahan dikirim dulu supaya server tidak mengembalikan
+    // yang sudah dihapus. Yang gagal tetap antre/tersaring lokal oleh
+    // tombstone dan dicoba lagi sinkron berikutnya.
+    galat = await _flushBookmarkPending(current.id, generation);
+    if (generation != _generation) return;
+    galat ??= await _kirimHapusRiwayat(current.id, generation);
+    if (generation != _generation) return;
+
+    // ── bookmark: gabung union lokal ∪ server, bukan menimpa ──────────
+    try {
+      final remote = await cloud.bookmarks(current.id);
       if (generation != _generation) return;
-      bookmarks = remoteBookmarks;
-      final merged = {
-        for (final h in remoteHistory)
-          if (!_historyDeleted.contains(h.animeSlug) &&
-              !_historyDeletedEpisodes.contains(h.episodeSlug))
-            h.episodeSlug: h,
+      final antreHapus = {
+        for (final op in _bookmarkPending)
+          if (!op.add) op.slug,
       };
-      for (final local in history) {
-        if (_historyDeleted.contains(local.animeSlug) ||
-            _historyDeletedEpisodes.contains(local.episodeSlug)) {
+      final lokal = <String, Anime>{};
+      for (final a in bookmarks) {
+        lokal.putIfAbsent(a.slug, () => a);
+      }
+      final terlihat = <String>{};
+      final gabung = <Anime>[];
+      for (final r in remote) {
+        if (r.slug.isEmpty ||
+            antreHapus.contains(r.slug) ||
+            !terlihat.add(r.slug)) {
           continue;
         }
-        if (local.updatedAt > (merged[local.episodeSlug]?.updatedAt ?? 0)) {
-          merged[local.episodeSlug] = local;
-          await cloud.progress(current.id, local);
+        // Salinan lokal yang sudah lengkap menang atas data cloud yang
+        // tipis, supaya info kartu tidak hilang tiap sinkron.
+        final l = lokal[r.slug];
+        gabung.add(l != null && l.synopsis.trim().isNotEmpty ? l : r);
+      }
+      final lokalSaja = <Anime>[];
+      for (final a in bookmarks) {
+        if (a.slug.isEmpty ||
+            antreHapus.contains(a.slug) ||
+            !terlihat.add(a.slug)) {
+          continue;
+        }
+        gabung.add(a);
+        lokalSaja.add(a);
+      }
+      bookmarks = gabung;
+      // Operasi antre yang tujuannya sudah tercapai di server gugur:
+      // tambah yang sudah ada, hapus yang sudah tidak ada.
+      final remoteSlugs = remote.map((a) => a.slug).toSet();
+      _bookmarkPending.removeWhere(
+        (op) => op.add == remoteSlugs.contains(op.slug),
+      );
+      await _persistBookmarkPending(current.id);
+      await _persistCollections();
+      notifyListeners();
+      // Yang hanya ada lokal dikirim naik; gagal → tetap antre.
+      for (final a in lokalSaja) {
+        if (generation != _generation) return;
+        if (!isBookmarked(a.slug)) continue;
+        try {
+          await cloud.bookmark(current.id, a, true);
+          _bookmarkPending.removeWhere((op) => op.slug == a.slug && op.add);
+        } catch (e) {
+          galat ??= e;
+          if (!_bookmarkPending.any((op) => op.slug == a.slug)) {
+            _enqueueBookmark(a, true);
+          }
+        }
+      }
+      await _persistBookmarkPending(current.id);
+      if (lengkapiBookmark) await _lengkapiBookmark(generation);
+    } catch (e) {
+      galat ??= e;
+    }
+    if (generation != _generation) return;
+
+    // ── riwayat ───────────────────────────────────────────────────────
+    try {
+      final remoteHistory = await cloud.history(current.id);
+      if (generation != _generation) return;
+      // Gabung dua arah per episode: updatedAt terbaru menang (seri →
+      // lokal, persis Kotlin), tombstone menyaring kedua sisi, entri
+      // lokal yang belum ada/lebih baru di server dikirim naik.
+      final merged = <String, WatchEntry>{
+        for (final h in history)
+          if (!_sudahDihapus(h)) h.episodeSlug: h,
+      };
+      final remoteSlugs = <String>{};
+      for (final remote in remoteHistory) {
+        if (_sudahDihapus(remote)) continue;
+        remoteSlugs.add(remote.episodeSlug);
+        final local = merged[remote.episodeSlug];
+        if (local == null || remote.updatedAt > local.updatedAt) {
+          merged[remote.episodeSlug] = remote;
+        }
+      }
+      for (final local in history) {
+        if (_sudahDihapus(local)) continue;
+        final remote = remoteHistory
+            .where((h) => h.episodeSlug == local.episodeSlug)
+            .firstOrNull;
+        if (!remoteSlugs.contains(local.episodeSlug) ||
+            local.updatedAt > (remote?.updatedAt ?? 0)) {
+          try {
+            await cloud.progress(current.id, local);
+          } catch (_) {
+            // Tetap ada lokal; sinkron berikutnya mengirim lagi.
+          }
         }
       }
       if (generation != _generation) return;
-      history = merged.values.toList()
+      // Simpan/hapus yang masuk selagi sinkron berjalan tidak boleh
+      // tertimpa hasil gabungan: entri lokal terkini ikut digabung lagi,
+      // tombstone terkini menyaring ulang.
+      for (final local in history) {
+        final ada = merged[local.episodeSlug];
+        if (ada == null || local.updatedAt > ada.updatedAt) {
+          merged[local.episodeSlug] = local;
+        }
+      }
+      history = merged.values.where((e) => !_sudahDihapus(e)).toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      history = history.take(200).toList();
       await _persistCollections();
-      syncError = null;
     } catch (e) {
-      if (generation == _generation) syncError = friendlyError(e);
+      galat ??= e;
+    }
+    if (generation == _generation) {
+      syncError = galat == null ? null : friendlyError(galat);
     }
     try {
       final xp = await cloud.fetchXp(current.id);
@@ -728,35 +1128,79 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isBookmarked(String slug) => bookmarks.any((a) => a.slug == slug);
-  final Set<String> _bookmarkBusy = {};
-  Future<void> toggleBookmark(Anime anime) async {
-    final current = user;
-    if (current == null || _bookmarkBusy.contains(anime.slug)) return;
-    final generation = _generation;
-    _bookmarkBusy.add(anime.slug);
-    final add = !isBookmarked(anime.slug);
-    try {
-      // Commit server first; a failed mutation must not look synchronized.
-      await cloud.bookmark(current.id, anime, add);
+  /// Lengkapi bookmark yang datanya masih tipis (belum ada sinopsis)
+  /// dari detail anime, maks 12 sekali jalan — cermin Kotlin.
+  Future<void> _lengkapiBookmark(int generation) async {
+    final kurang = bookmarks
+        .where((a) => a.synopsis.trim().isEmpty)
+        .take(12)
+        .toList();
+    var berubah = false;
+    for (final a in kurang) {
       if (generation != _generation) return;
-      bookmarks = [
-        if (add) anime,
-        ...bookmarks.where((a) => a.slug != anime.slug),
-      ];
+      AnimeDetail detail;
+      try {
+        detail = await catalog.detail(a.slug);
+      } catch (_) {
+        continue;
+      }
+      if (generation != _generation) return;
+      final i = bookmarks.indexWhere((b) => b.slug == a.slug);
+      if (i < 0 || bookmarks[i].synopsis.trim().isNotEmpty) continue;
+      final d = detail.anime;
+      String isi(String lama, String baru) => lama.isNotEmpty ? lama : baru;
+      bookmarks = [...bookmarks];
+      bookmarks[i] = Anime(
+        slug: a.slug,
+        title: a.title,
+        titleEnglish: isi(a.titleEnglish, d.titleEnglish),
+        poster: isi(a.poster, d.poster),
+        type: isi(a.type, d.type),
+        score: isi(a.score, d.score),
+        episode: isi(a.episode, d.episode),
+        status: isi(a.status, d.status),
+        episodeSlug: isi(a.episodeSlug, d.episodeSlug),
+        source: isi(a.source, d.source),
+        synopsis: detail.synopsis,
+        studio: isi(a.studio, d.studio),
+        genres: a.genres.isNotEmpty
+            ? a.genres
+            : detail.genres.map((g) => g.name).toList(),
+        tanggal: isi(a.tanggal, d.tanggal),
+        totalEpisodes: isi(a.totalEpisodes, d.totalEpisodes),
+      );
+      berubah = true;
+    }
+    if (berubah) {
       await _persistCollections();
       notifyListeners();
-    } finally {
-      _bookmarkBusy.remove(anime.slug);
     }
   }
 
-  WatchEntry? resumeFor(String animeSlug) {
-    for (final entry in history) {
-      if (entry.animeSlug == animeSlug) return entry;
-    }
-    return null;
+  bool isBookmarked(String slug) => bookmarks.any((a) => a.slug == slug);
+
+  /// Tandai/lepas bookmark: lokal berubah **langsung** (UI responsif,
+  /// offline tetap jalan), perubahan masuk antrean dan disalin ke
+  /// server di belakang. Tidak pernah melempar karena jaringan.
+  Future<void> toggleBookmark(Anime anime) async {
+    final current = user;
+    if (current == null || anime.slug.isEmpty) return;
+    final add = !isBookmarked(anime.slug);
+    bookmarks = [
+      if (add) anime,
+      ...bookmarks.where((a) => a.slug != anime.slug),
+    ];
+    _enqueueBookmark(anime, add);
+    await _persistBookmarkPending(current.id);
+    await _persistCollections();
+    notifyListeners();
+    unawaited(_flushBookmarkPending(current.id, _generation));
   }
+
+  /// Entri lanjut-tonton satu anime: episode tertinggi belum selesai
+  /// (bukan paling baru dibuka). Cermin `historyFor` Kotlin.
+  WatchEntry? resumeFor(String animeSlug) =>
+      _lanjutDari(history.where((e) => e.animeSlug == animeSlug).toList());
 
   WatchEntry? entryFor(String episodeSlug) {
     for (final entry in history) {
@@ -766,14 +1210,33 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _progressQueue = Future<void>.value();
-  Future<void> saveProgress(WatchEntry entry) async {
+  Future<void> saveProgress(WatchEntry entryBaru) async {
     final current = user;
     final generation = _generation;
-    if (current == null) return;
-    if (_historyDeleted.remove(entry.animeSlug) ||
-        _historyDeletedEpisodes.remove(entry.episodeSlug)) {
-      await _persistHistoryDeleted();
-    }
+    if (current == null || entryBaru.episodeSlug.isEmpty) return;
+    // Poster/judul kosong tidak boleh menimpa data yang sudah benar
+    // (cermin `saveProgress` Kotlin). Tombstone tidak dicabut: entri
+    // baru yang updatedAt-nya melewati waktu hapus tetap sah, entri
+    // lama sesama anime tetap tersaring.
+    final lama = entryFor(entryBaru.episodeSlug);
+    final entry = WatchEntry(
+      animeSlug: entryBaru.animeSlug.isEmpty
+          ? (lama?.animeSlug ?? '')
+          : entryBaru.animeSlug,
+      animeTitle: entryBaru.animeTitle.isEmpty
+          ? (lama?.animeTitle ?? '')
+          : entryBaru.animeTitle,
+      episodeSlug: entryBaru.episodeSlug,
+      episodeTitle: entryBaru.episodeTitle.isEmpty
+          ? (lama?.episodeTitle ?? '')
+          : entryBaru.episodeTitle,
+      poster: entryBaru.poster.isEmpty
+          ? (lama?.poster ?? '')
+          : entryBaru.poster,
+      positionMs: entryBaru.positionMs,
+      durationMs: entryBaru.durationMs,
+      updatedAt: entryBaru.updatedAt,
+    );
     history = [
       entry,
       ...history.where((h) => h.episodeSlug != entry.episodeSlug),
@@ -839,79 +1302,70 @@ class AppState extends ChangeNotifier {
     await toggleBookmark(anime);
   }
 
-  /// Hapus semua riwayat tontonan satu judul (lokal + server).
-  /// Bila server sedang offline, penghapusan tetap disaring lokal dan dikirim ulang saat sync.
-  Future<void> deleteHistoryAnime(String animeSlug) async {
+  /// Hapus riwayat satu judul — semua episodenya (lokal langsung +
+  /// tombstone; server menyusul, offline tetap tersaring dan dikirim
+  /// ulang saat sinkron). Level/XP tidak berubah: tabel terpisah.
+  Future<void> deleteHistoryAnime(String animeSlug) =>
+      deleteHistoryAnimes({animeSlug});
+
+  /// Hapus riwayat beberapa judul sekaligus (mode pilih Koleksi):
+  /// satu penulisan lokal + satu pengiriman antrean.
+  Future<void> deleteHistoryAnimes(Set<String> animeSlugs) async {
     final current = user;
     final generation = _generation;
-    if (current == null || animeSlug.isEmpty) return;
-    history = history.where((h) => h.animeSlug != animeSlug).toList();
-    _historyDeleted.add(animeSlug);
-    await _persistCollections();
+    final slugs = animeSlugs.where((s) => s.isNotEmpty).toSet();
+    if (current == null || slugs.isEmpty) return;
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    history = history.where((h) => !slugs.contains(h.animeSlug)).toList();
+    for (final slug in slugs) {
+      _historyTombstone[slug] = sekarang;
+    }
     await _persistHistoryDeleted();
+    await _persistCollections();
     notifyListeners();
-    try {
-      await cloud.deleteHistoryAnime(current.id, animeSlug);
-      if (generation != _generation) return;
-      _historyDeleted.remove(animeSlug);
-      await _persistHistoryDeleted();
-    } catch (e) {
-      if (generation == _generation) {
-        syncError = friendlyError(e);
-        notifyListeners();
-      }
+    final galat = await _kirimHapusRiwayat(current.id, generation);
+    if (galat != null && generation == _generation) {
+      syncError = friendlyError(galat);
+      notifyListeners();
     }
   }
 
-  /// Hapus satu episode dari riwayat (lokal + server).
+  /// Hapus satu episode dari riwayat (lokal langsung + tombstone;
+  /// server menyusul). Episode lain sesama anime tetap ada.
   Future<void> deleteHistoryEpisode(WatchEntry entry) async {
     final current = user;
     final generation = _generation;
     if (current == null || entry.episodeSlug.isEmpty) return;
     history = history.where((h) => h.episodeSlug != entry.episodeSlug).toList();
-    _historyDeletedEpisodes.add(entry.episodeSlug);
-    await _persistCollections();
+    _historyEpisodeTombstone[entry.episodeSlug] =
+        DateTime.now().millisecondsSinceEpoch;
     await _persistHistoryDeleted();
+    await _persistCollections();
     notifyListeners();
-    try {
-      await cloud.deleteHistoryEpisode(current.id, entry.episodeSlug);
-      if (generation != _generation) return;
-      _historyDeletedEpisodes.remove(entry.episodeSlug);
-      await _persistHistoryDeleted();
-    } catch (e) {
-      if (generation == _generation) {
-        syncError = friendlyError(e);
-        notifyListeners();
-      }
+    final galat = await _kirimHapusRiwayat(current.id, generation);
+    if (galat != null && generation == _generation) {
+      syncError = friendlyError(galat);
+      notifyListeners();
     }
   }
 
-  /// Hapus seluruh riwayat tontonan akun.
+  /// Hapus seluruh riwayat tontonan akun (tombstone `*`, persis Kotlin).
   Future<void> clearHistory() async {
     final current = user;
     final generation = _generation;
     if (current == null) return;
-    final slugs = history.map((h) => h.animeSlug).where((s) => s.isNotEmpty);
-    final episodes = history
-        .map((h) => h.episodeSlug)
-        .where((s) => s.isNotEmpty);
     history = [];
-    _historyDeleted.addAll(slugs);
-    _historyDeletedEpisodes.addAll(episodes);
-    await _persistCollections();
+    _historyTombstone
+      ..clear()
+      ..['*'] = DateTime.now().millisecondsSinceEpoch;
+    _historyEpisodeTombstone.clear();
     await _persistHistoryDeleted();
+    await _persistCollections();
     notifyListeners();
-    try {
-      await cloud.clearHistory(current.id);
-      if (generation != _generation) return;
-      _historyDeleted.clear();
-      _historyDeletedEpisodes.clear();
-      await _persistHistoryDeleted();
-    } catch (e) {
-      if (generation == _generation) {
-        syncError = friendlyError(e);
-        notifyListeners();
-      }
+    final galat = await _kirimHapusRiwayat(current.id, generation);
+    if (galat != null && generation == _generation) {
+      syncError = friendlyError(galat);
+      notifyListeners();
     }
   }
 
@@ -1356,8 +1810,9 @@ class AppState extends ChangeNotifier {
       /* Provider can be unavailable offline. */
     }
     await _clearSession();
-    _historyDeleted.clear();
-    _historyDeletedEpisodes.clear();
+    _historyTombstone.clear();
+    _historyEpisodeTombstone.clear();
+    _bookmarkPending.clear();
     await catalog.clearCache();
     final unduhan = preferences.getString('downloads:v1');
     await preferences.clear();

@@ -17,6 +17,110 @@ String textOf(dynamic value, [String fallback = '']) {
 int intOf(dynamic value, [int fallback = 0]) =>
     num.tryParse('$value')?.toInt() ?? fallback;
 
+/// Kunci riwayat pencarian per mode konten — port SearchScreen Kotlin
+/// (`recent` untuk anime, `recent_<mode>` untuk mode lain). Kunci anime
+/// mempertahankan kunci lama Flutter supaya riwayat yang ada tidak hilang;
+/// mode lain (donghua/komik) terpisah.
+String kunciRiwayatCari(String mode) =>
+    mode == 'anime' ? 'kyora_search_recent' : 'kyora_search_recent_$mode';
+
+/// Tambah kata ke riwayat: terbaru dulu, tanpa duplikat (abaikan kapital),
+/// maksimal 8, minimal 2 huruf — persis `simpanTerakhir` Kotlin.
+List<String> tambahRiwayatCari(List<String> lama, String kata) {
+  final bersih = kata.trim();
+  if (bersih.length < 2) return lama;
+  return [
+    bersih,
+    ...lama.where((s) => s.toLowerCase() != bersih.toLowerCase()),
+  ].take(8).toList();
+}
+
+/// Header gambar persis `HeaderGambarInterceptor` Kotlin: UA browser seluler
+/// + `Accept` tanpa AVIF (CDN yang mengirim AVIF membuat poster kosong di
+/// Android lama). Tanpa `Referer`, sama seperti Kotlin.
+const Map<String, String> headerGambarKyora = {
+  'User-Agent':
+      'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
+  'Accept': 'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8,*/*;q=0.5',
+};
+
+/// Port `normalisasiPoster` Kotlin: rapikan URL poster katalog yang tanpa
+/// skema, terbungkus kutip, atau berisi spasi/karakter terlarang. URL yang
+/// sudah benar dan path relatif murni dikembalikan apa adanya.
+String normalisasiPoster(String? mentah) {
+  var url = mentah?.trim() ?? '';
+  while (url.length >= 2 &&
+      ((url.startsWith('"') && url.endsWith('"')) ||
+          (url.startsWith("'") && url.endsWith("'")))) {
+    url = url.substring(1, url.length - 1).trim();
+  }
+  // Kotlin trim('"', '\'') membuang kutip di kedua ujung walau tak berpasangan.
+  url = url.replaceAll(
+    RegExp(
+      r'^["'
+      "'"
+      r']+|["'
+      "'"
+      r']+$',
+    ),
+    '',
+  );
+  if (url.isEmpty) return '';
+  if (url.startsWith('//')) {
+    url = 'https:$url';
+  } else if (!url.toLowerCase().startsWith('http://') &&
+      !url.toLowerCase().startsWith('https://')) {
+    final awal = url.split('/').first;
+    final mirip =
+        awal.contains('.') &&
+        !awal.contains(' ') &&
+        !url.startsWith('/') &&
+        !url.contains('://');
+    if (mirip) url = 'https://$url';
+  }
+  const ganti = {
+    ' ': '%20',
+    '|': '%7C',
+    '[': '%5B',
+    ']': '%5D',
+    '{': '%7B',
+    '}': '%7D',
+  };
+  if (ganti.keys.any(url.contains)) {
+    url = url.split('').map((c) => ganti[c] ?? c).join();
+  }
+  return url;
+}
+
+/// Slug genre dari nama — port `slugGenre` Kotlin.
+String slugGenre(String nama) => nama
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '');
+
+/// Genre dari payload dalam bentuk apa pun (port `parseGenresFleksibel`
+/// Kotlin): array objek `{name, slug}`, array string polos, atau satu string
+/// dipisah koma/titik koma/garis miring.
+List<Genre> parseGenreFleksibel(dynamic value) {
+  Genre? dariNama(String mentah) {
+    final nama = mentah.trim().replaceAll(RegExp(r',+$'), '');
+    return nama.isEmpty ? null : Genre(nama, slugGenre(nama));
+  }
+
+  if (value is List) {
+    return [
+      for (final e in value)
+        if (e is Map) Genre.fromJson(objectOf(e)) else ?dariNama('$e'),
+    ].where((g) => g.slug.isNotEmpty).toList();
+  }
+  if (value is String) {
+    return [for (final n in value.split(RegExp(r'[,;/]'))) ?dariNama(n)];
+  }
+  return const [];
+}
+
 class Anime {
   const Anime({
     required this.slug,
@@ -24,23 +128,30 @@ class Anime {
     this.titleEnglish = '',
     this.poster = '',
     this.type = '',
+    this.quality = '',
     this.score = '',
     this.episode = '',
     this.status = '',
     this.episodeSlug = '',
     this.source = '',
+    this.relation = '',
     this.synopsis = '',
     this.studio = '',
     this.genres = const [],
     this.tanggal = '',
+    this.tanggalTamat = '',
     this.totalEpisodes = '',
+    this.ageRating = '',
+    this.explicit = '',
   });
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
     title: textOf(json['title'], 'Tanpa judul'),
     titleEnglish: textOf(json['title_english']),
-    poster: textOf(json['poster']),
+    poster: normalisasiPoster(textOf(json['poster'])),
     type: textOf(json['type']),
+    // API baru memakai `format` (TV/Movie/ONA…) sebagai pengganti `quality`.
+    quality: textOf(json['quality'], textOf(json['format'])),
     score: textOf(json['score']),
     episode: textOf(
       json['episode'],
@@ -52,13 +163,22 @@ class Anime {
       textOf(json['latest_chapter_slug']),
     ),
     source: textOf(json['source']),
+    relation: textOf(json['relation']),
     synopsis: textOf(json['synopsis']),
-    studio: textOf(json['studio']),
-    genres: _namaGenre(json['genres']),
+    studio: textOf(json['studio'], textOf(json['studios'])),
+    genres: parseGenreFleksibel(
+      json['genres'] ?? json['genre'],
+    ).map((g) => g.name).toList(),
     // Kotlin `tanggal`: aired/released/.../updated, hanya tanggal mulai.
     // Untuk komik ini teks relatif ("3 jam lalu") sumber jadwal rilis.
     tanggal: _tanggal(json),
-    totalEpisodes: textOf(json['total_episodes']),
+    tanggalTamat: _tanggalTamat(json),
+    totalEpisodes: textOf(
+      json['total_episodes'],
+      textOf(json['total_chapters']),
+    ),
+    ageRating: textOf(json['age_rating']),
+    explicit: textOf(json['explicit']),
   );
   static String _tanggal(Json json) {
     for (final k in const [
@@ -75,18 +195,27 @@ class Anime {
     return '';
   }
 
-  static List<String> _namaGenre(dynamic value) => value is List
-      ? value
-            .map((g) => textOf(g is Map ? g['name'] : g))
-            .where((g) => g.isNotEmpty)
-            .toList()
-      : const [];
-  final String slug, title, titleEnglish, poster, type, score, episode, status;
-  final String episodeSlug;
+  /// Tanggal tamat: bagian sesudah " s/d" pada `aired`
+  /// ("20 Jun 2026 s/d 5 Sep 2026"), atau `end_date` bila dikirim terpisah.
+  /// "?" (belum tamat) dibuang `textOf`.
+  static String _tanggalTamat(Json json) {
+    final aired = textOf(json['aired']);
+    if (aired.contains(' s/d')) {
+      final akhir = textOf(aired.split(' s/d').last);
+      if (akhir.isNotEmpty) return akhir;
+    }
+    return textOf(json['end_date'], textOf(json['finished_date']));
+  }
+
+  final String slug, title, titleEnglish, poster, type, quality, score;
+  final String episode, status, episodeSlug;
 
   /// Nama sumber dari API (Kotlin: `anime.source ?: ""`). Klien tidak lagi
   /// mengarang nama sumber; urusan server.
   final String source;
+
+  /// Relasi ke judul lain (`relation`, mis. "Sequel") bila dikirim daftar.
+  final String relation;
 
   /// Hanya untuk tampilan kartu daftar, tidak ikut disimpan di [toJson].
   final String synopsis, studio;
@@ -94,27 +223,99 @@ class Anime {
 
   /// Tanggal tayang / teks update relatif; hanya tampilan + jadwal komik.
   final String tanggal;
+
+  /// Tanggal tamat tayang bila sudah selesai; kosong bila belum/diketahui.
+  final String tanggalTamat;
   final String totalEpisodes;
+
+  /// `age_rating` bila ikut dikirim di daftar ("Rx: Hentai" = dewasa).
+  final String ageRating;
+
+  /// `explicit` apa adanya dari payload daftar/detail ("" bila tidak dikirim).
+  final String explicit;
+
+  /// Judul dewasa menurut field yang **sudah ada di payload ini** saja:
+  /// awalan `[18+]`, genre hentai, `age_rating` Rx/hentai, atau `explicit`
+  /// bernilai benar. Nilai tak dikenal ("?"/"false") tidak memblokir.
+  /// Sengaja tanpa fetch detail per judul (biaya lama Flutter-only; Kotlin
+  /// tidak menyaring daftar sama sekali).
+  bool get isExplicit =>
+      title.trimLeft().startsWith('[18+]') ||
+      genres.any((g) => g.toLowerCase().contains('hentai')) ||
+      ageRating.toLowerCase().startsWith('rx') ||
+      ageRating.toLowerCase().contains('hentai') ||
+      const {
+        'true',
+        '1',
+        'yes',
+        'ya',
+        'eksplisit',
+        'explicit',
+      }.contains(explicit.toLowerCase());
+
+  Anime copyWith({String? slug, String? episodeSlug, String? poster}) => Anime(
+    slug: slug ?? this.slug,
+    title: title,
+    titleEnglish: titleEnglish,
+    poster: poster ?? this.poster,
+    type: type,
+    quality: quality,
+    score: score,
+    episode: episode,
+    status: status,
+    episodeSlug: episodeSlug ?? this.episodeSlug,
+    source: source,
+    relation: relation,
+    synopsis: synopsis,
+    studio: studio,
+    genres: genres,
+    tanggal: tanggal,
+    tanggalTamat: tanggalTamat,
+    totalEpisodes: totalEpisodes,
+    ageRating: ageRating,
+    explicit: explicit,
+  );
+
   Json toJson() => {
     'slug': slug,
     'title': title,
     'title_english': titleEnglish,
     'poster': poster,
     'type': type,
+    'quality': quality,
     'score': score,
     'episode': episode,
     'status': status,
     'episode_slug': episodeSlug,
     'source': source,
+    'relation': relation,
+    'total_episodes': totalEpisodes,
   };
+}
+
+/// Gabungkan halaman katalog tanpa duplikat slug; kemunculan pertama menang,
+/// urutan sumber dipertahankan.
+List<Anime> gabungUnikAnime(List<Anime> lama, List<Anime> baru) {
+  final terlihat = <String>{};
+  return [
+    for (final a in [...lama, ...baru])
+      if (a.slug.isEmpty || terlihat.add(a.slug)) a,
+  ];
 }
 
 class Genre {
   const Genre(this.name, this.slug);
-  factory Genre.fromJson(Json j) => Genre(
-    textOf(j['name'], textOf(j['slug'])).replaceAll(RegExp(r',+$'), ''),
-    textOf(j['slug']),
-  );
+  factory Genre.fromJson(Json j) {
+    final nama = textOf(
+      j['name'],
+      textOf(j['slug']),
+    ).trim().replaceAll(RegExp(r',+$'), '');
+    final slug = textOf(j['slug']);
+    return Genre(
+      nama.isEmpty ? slug : nama,
+      slug.isEmpty ? slugGenre(nama) : slug,
+    );
+  }
   final String name, slug;
 }
 
@@ -145,11 +346,34 @@ class Episode {
             : '—');
 }
 
+/// Detail judul — field lengkap port `AnimeDetail`/`parseDetail` Kotlin.
+/// Field kosong = "" dan disembunyikan UI (persis Kotlin).
 class AnimeDetail {
   AnimeDetail.fromJson(Json j)
     : anime = Anime.fromJson(j),
       synopsis = textOf(j['synopsis']),
-      genres = objectsOf(j['genres']).map(Genre.fromJson).toList(),
+      japaneseTitle = textOf(j['japanese_title'], textOf(j['title_alt'])),
+      episodesTotal = textOf(
+        j['episodes_total'],
+        textOf(j['total_episodes'], textOf(j['total_chapters'])),
+      ),
+      duration = textOf(j['duration']),
+      season = textOf(j['season']),
+      studio = textOf(j['studio'], textOf(j['author'])),
+      aired = textOf(j['aired'], textOf(j['released'])),
+      country = textOf(j['country']),
+      adaptation = textOf(j['adaptation']),
+      demographic = textOf(j['demographic']),
+      theme = textOf(j['theme']),
+      quality = textOf(j['quality']),
+      fansCount = textOf(j['fans_count']),
+      ageRating = textOf(j['age_rating']),
+      credit = textOf(j['credit']),
+      source = textOf(j['source']),
+      animeId = textOf(j['anime_id']),
+      batch = textOf(j['batch']),
+      explicit = textOf(j['explicit']),
+      genres = parseGenreFleksibel(j['genres'] ?? j['genre']),
       episodes = _episodes(j['episodes'] ?? j['chapters']),
       related = objectsOf(j['related_anime']).map(Anime.fromJson).toList(),
       recommendations = objectsOf(
@@ -157,26 +381,20 @@ class AnimeDetail {
       ).map(Anime.fromJson).toList(),
       metadata = j;
   final Anime anime;
-  final String synopsis;
+  final String synopsis, japaneseTitle, episodesTotal, duration, season;
+  final String studio, aired, country, adaptation, demographic, theme;
+  final String quality, fansCount, ageRating, credit, source, animeId;
+  final String batch, explicit;
   final List<Genre> genres;
   final List<Episode> episodes;
   final List<Anime> related, recommendations;
   final Json metadata;
+
+  /// Gerbang detail: field eksplisit pada payload detail itu sendiri
+  /// (tanpa request tambahan). Daftar hanya menyaring dari payload daftar.
   bool get isExplicit =>
-      anime.title.trimLeft().startsWith('[18+]') ||
-      genres.any(
-        (g) => '${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
-      ) ||
-      textOf(metadata['age_rating']).toLowerCase().startsWith('rx') ||
-      textOf(metadata['age_rating']).toLowerCase().contains('hentai') ||
-      {
-        'true',
-        '1',
-        'yes',
-        'ya',
-        'eksplisit',
-        'explicit',
-      }.contains(textOf(metadata['explicit']).toLowerCase());
+      anime.isExplicit ||
+      genres.any((g) => '${g.slug} ${g.name}'.toLowerCase().contains('hentai'));
   static List<Episode> _episodes(dynamic data) {
     final unique = <String, Episode>{};
     for (final j in objectsOf(data)) {
@@ -187,15 +405,49 @@ class AnimeDetail {
   }
 }
 
+/// 16 field lembar info persis `AnimeInfoSheet` Kotlin, urutan baris Kotlin;
+/// field kosong disembunyikan.
+List<(String, String)> barisInfoDetail(AnimeDetail d) {
+  String rapikan(String v) => v.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return [
+    if (d.studio.isNotEmpty) ('Studio', d.studio),
+    if (d.season.isNotEmpty) ('Season', d.season),
+    if (d.duration.isNotEmpty) ('Durasi', d.duration),
+    if (d.country.isNotEmpty) ('Negara', d.country),
+    if (d.episodesTotal.isNotEmpty) ('Total Episode', d.episodesTotal),
+    if (rapikan(d.aired).isNotEmpty) ('Rilis', rapikan(d.aired)),
+    if (d.adaptation.isNotEmpty) ('Adaptasi', d.adaptation),
+    if (d.demographic.isNotEmpty) ('Demographic', d.demographic),
+    if (d.theme.isNotEmpty) ('Theme', d.theme),
+    if (d.fansCount.isNotEmpty) ('Fans', d.fansCount),
+    if (d.ageRating.isNotEmpty) ('Rating Usia', d.ageRating),
+    if (d.anime.type.isNotEmpty) ('Tipe', d.anime.type),
+    if (d.anime.status.isNotEmpty) ('Status', d.anime.status),
+    if (d.anime.score.isNotEmpty) ('Skor', d.anime.score),
+    if (d.quality.isNotEmpty) ('Kualitas', d.quality),
+    if (d.credit.isNotEmpty) ('Credit', d.credit),
+  ];
+}
+
 class CatalogPage {
+  const CatalogPage({
+    required this.items,
+    required this.page,
+    required this.nextPage,
+    this.totalPages = 0,
+  });
   CatalogPage.fromJson(Json j, {int requestedPage = 1})
     : items = objectsOf(
         j['data'],
       ).map(Anime.fromJson).where((a) => a.slug.isNotEmpty).toList(),
       page = intOf(j['page']) == 0 ? requestedPage : intOf(j['page']),
-      nextPage = intOf(objectOf(j['pagination'])['next_page']);
+      nextPage = intOf(objectOf(j['pagination'])['next_page']),
+      totalPages = intOf(objectOf(j['pagination'])['total_pages']);
   final List<Anime> items;
-  final int page, nextPage;
+  final int page, nextPage, totalPages;
+
+  /// Masih ada halaman berikutnya. Tetap benar walau halaman ini kosong
+  /// setelah saringan payload, supaya paging tidak berhenti prematur.
   bool get hasNext => nextPage > page;
 }
 
@@ -883,6 +1135,96 @@ class EpisodeVideo {
     }
     return props;
   }
+}
+
+/// Peringkat angka kualitas — port `KyoraDownloads.peringkat` Kotlin.
+int peringkatKualitas(String? kualitas) {
+  final s = kualitas?.trim().toUpperCase() ?? '';
+  final angka = RegExp(r'(\d{3,4})').firstMatch(s)?.group(1);
+  if (angka != null) return int.parse(angka);
+  if (s.contains('4K') || s.contains('2160')) return 2160;
+  if (s.contains('FHD')) return 1080;
+  if (s.contains('HD') && !s.contains('SD')) return 720;
+  if (s.contains('SD')) return 480;
+  return 0;
+}
+
+/// Semua stream episode untuk unduhan — port `KyoraDownloads.semuaStream`
+/// Kotlin: server tersedia diurutkan kedekatan ke server utama, header
+/// server dipakai bila stream tidak membawa header sendiri, non-HLS dulu.
+List<VideoStream> semuaStreamUnduh(EpisodeVideo ep, int serverUtama) {
+  final server = [...ep.servers.where((sv) => sv.available)]
+    ..sort((a, b) {
+      final da = (a.nomor - serverUtama).abs();
+      final db = (b.nomor - serverUtama).abs();
+      return da != db ? da.compareTo(db) : a.nomor.compareTo(b.nomor);
+    });
+  final dariServer = [
+    for (final sv in server)
+      for (final st in sv.streams)
+        st.headers.isNotEmpty
+            ? st
+            : VideoStream.fromJson({
+                'url': st.url,
+                'quality': st.quality,
+                'type': st.type,
+                'resolution': st.resolution,
+                'provider': st.provider,
+                'headers': sv.headers,
+              }),
+  ];
+  final hasil = (dariServer.isNotEmpty ? dariServer : ep.streams)
+      .where((st) => st.url.isNotEmpty)
+      .toList();
+  // Stabil: non-HLS sebelum HLS, urutan server dipertahankan di dalamnya.
+  return [...hasil.where((st) => !st.isHls), ...hasil.where((st) => st.isHls)];
+}
+
+/// Pilihan kualitas pemilih unduhan — persis `DownloadPickerSheet` Kotlin:
+/// angka kualitas stream unik menurun; hanya playlist HLS -> 1080/720/480;
+/// stream tanpa angka -> Auto; tidak ada stream -> kosong (terkunci).
+List<String> pilihanKualitasUnduh(List<VideoStream> streams) {
+  final angka =
+      streams
+          .map((st) => peringkatKualitas(st.quality))
+          .where((n) => n > 0)
+          .toSet()
+          .toList()
+        ..sort((a, b) => b.compareTo(a));
+  if (angka.isNotEmpty) return [for (final n in angka) '${n}p'];
+  if (streams.any((st) => st.isHls)) return const ['1080p', '720p', '480p'];
+  if (streams.isNotEmpty) return const ['Auto'];
+  return const [];
+}
+
+/// Urutkan stream sebagai sumber unduhan untuk preferensi kualitas — aturan
+/// `pilihKualitas` Kotlin: persis, lalu terdekat di bawah, lalu terdekat di
+/// atas, label tak dikenal terakhir. Urutan asal dipertahankan bila seri.
+List<VideoStream> urutStreamUnduh(
+  List<VideoStream> streams,
+  String preferensi,
+) {
+  final target = peringkatKualitas(preferensi);
+  int kelompok(VideoStream st) {
+    final n = peringkatKualitas(st.quality);
+    if (n == target && target > 0) return 0;
+    if (n > 0 && n < target) return 1;
+    if (n > target) return 2;
+    return 3;
+  }
+
+  final berindeks = streams.indexed.toList()
+    ..sort((a, b) {
+      final ka = kelompok(a.$2);
+      final kb = kelompok(b.$2);
+      if (ka != kb) return ka.compareTo(kb);
+      final na = peringkatKualitas(a.$2.quality);
+      final nb = peringkatKualitas(b.$2.quality);
+      // Di bawah target: yang terbesar dulu. Di atas: yang terkecil dulu.
+      final banding = ka == 1 ? nb.compareTo(na) : na.compareTo(nb);
+      return banding != 0 ? banding : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in berindeks) e.$2];
 }
 
 /// Angka kualitas dari label ("720p" → 720) atau resolusi ("1280x720" → 720).

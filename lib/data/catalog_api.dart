@@ -22,9 +22,6 @@ class CatalogApi {
   final Map<String, Json> _memory = {};
   final Map<String, Future<Json>> _pending = {};
   final Map<String, Future<AnimeDetail>> _details = {};
-  final Set<String> _blocked = {};
-  final Set<String> _safe = {};
-  Future<void>? _filterReady;
   String _mode = 'anime';
 
   String get mode => _mode;
@@ -32,9 +29,6 @@ class CatalogApi {
     if (_mode == value) return;
     _mode = value;
     _memory.clear();
-    _blocked.clear();
-    _safe.clear();
-    _filterReady = null;
     _details.clear();
   }
 
@@ -55,22 +49,9 @@ class CatalogApi {
 
   Anime _tandaiAnime(Anime a, String m) => m == 'anime'
       ? a
-      : Anime(
+      : a.copyWith(
           slug: _tandaiUntuk(a.slug, m),
-          title: a.title,
-          titleEnglish: a.titleEnglish,
-          poster: a.poster,
-          type: a.type,
-          score: a.score,
-          episode: a.episode,
-          status: a.status,
           episodeSlug: _tandaiUntuk(a.episodeSlug, m),
-          source: a.source,
-          synopsis: a.synopsis,
-          studio: a.studio,
-          genres: a.genres,
-          tanggal: a.tanggal,
-          totalEpisodes: a.totalEpisodes,
         );
 
   String get _base {
@@ -217,56 +198,15 @@ class CatalogApi {
     }
   }
 
-  Future<List<Anime>> filter(List<Anime> items) async {
-    _filterReady ??= _loadBlocked();
-    await _filterReady;
-    // Six concurrent detail reads, as in the Kotlin filter. Failures never mark a
-    // title safe; the detail gate always repeats the authoritative check.
-    final candidates = items
-        .where(
-          (a) =>
-              !_blocked.contains(a.slug) &&
-              !_blocked.contains(_polos(a.slug)) &&
-              !a.title.startsWith('[18+]'),
-        )
-        .toList();
-    for (var i = 0; i < candidates.length; i += 6) {
-      await Future.wait(
-        candidates.skip(i).take(6).map((anime) async {
-          if (_safe.contains(anime.slug)) return;
-          if (modeSlug(anime.slug) != 'anime') return;
-          try {
-            final detail = await _detail(anime.slug);
-            if (detail.isExplicit) {
-              _blocked.add(anime.slug);
-            } else {
-              _safe.add(anime.slug);
-            }
-          } catch (_) {
-            /* Retry when opening detail, not a safety approval. */
-          }
-        }),
-      );
-    }
-    return candidates.where((a) => !_blocked.contains(a.slug)).toList();
-  }
-
-  Future<void> _loadBlocked() async {
-    _blocked.addAll(preferences.getStringList('blocked-slugs') ?? []);
-    try {
-      for (var page = 1; page <= 12; page++) {
-        final data = CatalogPage.fromJson(
-          await request('genre/hentai', query: {'page': '$page'}),
-          requestedPage: page,
-        );
-        _blocked.addAll(data.items.map((a) => a.slug));
-        if (!data.hasNext) break;
-      }
-      await preferences.setStringList('blocked-slugs', _blocked.toList());
-    } catch (_) {
-      /* Cached block list remains in effect when offline. */
-    }
-  }
+  /// Saringan judul dewasa dari field yang **sudah ada di payload daftar**
+  /// saja (`explicit`/`age_rating`/genre/awalan `[18+]`, lihat
+  /// [Anime.isExplicit]). Keputusan paritas: Kotlin tidak menyaring daftar
+  /// dan tidak pernah fetch detail per judul; biaya lama Flutter (detail
+  /// tiap judul + 12 halaman genre hentai untuk blocklist) dihapus. Judul
+  /// tanpa penanda di payload daftar lolos di daftar, gerbang detail tetap
+  /// memeriksa payload detailnya sendiri.
+  List<Anime> filter(List<Anime> items) =>
+      items.where((a) => !a.isExplicit).toList();
 
   Future<CatalogPage> list(
     String actionIn, {
@@ -296,9 +236,7 @@ class CatalogApi {
         requestedPage: page,
       );
     }
-    final safe = await filter([
-      for (final a in result.items) _tandaiAnime(a, m),
-    ]);
+    final safe = filter([for (final a in result.items) _tandaiAnime(a, m)]);
     result.items
       ..clear()
       ..addAll(safe);
@@ -308,17 +246,26 @@ class CatalogApi {
   Future<CatalogPage> byType(String slug, {int page = 1}) =>
       list('type/${Uri.encodeComponent(slug)}', page: page);
 
-  /// A–Z: endpoint `az` sudah tidak ada, jadi beberapa halaman pencarian dibaca
-  /// lalu disaring berdasarkan huruf awal judul.
+  /// Jelajah tipe persis Kotlin: katalog komik tidak punya endpoint tipe,
+  /// pilihannya daftar yang tersedia (`ongoing`/`completed`/`popular`).
+  Future<CatalogPage> jelajahTipe(String slug, {int page = 1}) =>
+      komik ? list(slug, page: page) : byType(slug, page: page);
+
+  /// A–Z: endpoint `az` sudah tidak ada, jadi beberapa halaman pencarian
+  /// dibaca lalu disaring berdasarkan huruf awal judul (port `byLetter`
+  /// Kotlin persis): huruf pertama label yang dipakai ("0-9" -> '0',
+  /// "#" -> kueri '0' + judul diawali non-huruf), baca sampai terkumpul
+  /// 12 judul / 4 halaman pencarian / halaman terakhir.
   Future<CatalogPage> byLetter(String letter, {int page = 1}) async {
-    final huruf = letter.trim().isEmpty ? '#' : letter.trim().substring(0, 1);
-    final kueri = huruf == '#' ? '0' : huruf;
+    final huruf = letter.trim().isEmpty ? '' : letter.trim().substring(0, 1);
+    final kueri = (huruf == '#' || huruf.isEmpty) ? '0' : huruf;
     bool cocok(Anime a) {
       final t = a.title.trim();
       if (t.isEmpty) return false;
-      final first = t[0];
-      if (huruf == '#') return !RegExp(r'[A-Za-z]').hasMatch(first);
-      return first.toLowerCase() == huruf.toLowerCase();
+      if (huruf == '#' || huruf.isEmpty) {
+        return !RegExp(r'[A-Za-z]').hasMatch(t[0]);
+      }
+      return t.toLowerCase().startsWith(huruf.toLowerCase());
     }
 
     final hasil = <Anime>[];
@@ -334,12 +281,11 @@ class CatalogApi {
       p++;
       dibaca++;
     }
-    final unik = {for (final a in hasil) a.slug: a}.values.toList();
-    return CatalogPage.fromJson({
-      'data': unik.map((a) => a.toJson()).toList(),
-      'page': page,
-      'pagination': {'next_page': lanjut ? next : 0},
-    }, requestedPage: page);
+    return CatalogPage(
+      items: gabungUnikAnime(const [], hasil),
+      page: page,
+      nextPage: lanjut ? next : 0,
+    );
   }
 
   Future<List<Genre>> genres() async =>
@@ -351,7 +297,7 @@ class CatalogApi {
                 !'${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
           )
           .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   Future<AnimeDetail> _detail(String slug, {bool fresh = false}) {
     if (_details.containsKey(slug)) return _details[slug]!;
@@ -404,8 +350,7 @@ class CatalogApi {
 
   Future<AnimeDetail> detail(String slug) async {
     final value = await _detail(slug, fresh: true);
-    if (value.isExplicit || _blocked.contains(slug)) {
-      _blocked.add(slug);
+    if (value.isExplicit) {
       throw const AppFailure('Judul ini tidak tersedia di Kyora.');
     }
     return value;
@@ -478,10 +423,21 @@ class CatalogApi {
           },
       ];
     }
-    return raw
-        .map(ScheduleDay.fromJson)
-        .where((d) => d.day.isNotEmpty)
-        .toList();
+    // Jadwal ikut aturan saringan yang sama dengan daftar katalog:
+    // hanya field eksplisit di payload, tanpa fetch detail per judul.
+    return [
+      for (final d
+          in raw.map(ScheduleDay.fromJson).where((d) => d.day.isNotEmpty))
+        () {
+          final items = filter(d.items);
+          return ScheduleDay(
+            day: d.day,
+            slug: d.slug,
+            count: items.length,
+            items: items,
+          );
+        }(),
+    ];
   }
 
   /// Rilis chapter 7 hari terakhir dari `ongoing` halaman 1–4.
@@ -503,7 +459,7 @@ class CatalogApi {
       semua.addAll(hasil.items.map((a) => _tandaiAnime(a, m)));
       if (!hasil.hasNext) break;
     }
-    return sintesisJadwalKomik(semua);
+    return sintesisJadwalKomik(filter(semua));
   }
 
   Future<void> clearCache() async {
@@ -516,6 +472,133 @@ class CatalogApi {
   }
 
   void dispose() => _client.close();
+}
+
+/// Pilihan jelajah tipe per mode konten — port `opsiTipe()` Kotlin.
+List<(String, String)> opsiTipeKatalog(String mode) => switch (mode) {
+  'manga' || 'manhwa' || 'manhua' => const [
+    ('ongoing', 'Ongoing'),
+    ('completed', 'Completed'),
+    ('popular', 'Popular'),
+  ],
+  'donghua' => const [
+    ('donghua', 'Donghua'),
+    ('movie', 'Movie'),
+    ('ova', 'OVA'),
+    ('ona', 'ONA'),
+    ('special', 'Special'),
+  ],
+  _ => const [
+    ('tv', 'TV Series'),
+    ('movie', 'Movie'),
+    ('ova', 'OVA'),
+    ('ona', 'ONA'),
+    ('special', 'Special'),
+  ],
+};
+
+/// State paging tak hingga daftar katalog — port `Pager` Kotlin, ditambah
+/// dedup slug dan error halaman berikut yang bisa dicoba lagi (Kotlin
+/// berhenti diam-diam; tugas paritas meminta retry).
+///
+/// Satu pager per kata kunci/pilihan: pemuatan lama yang telat selesai
+/// dibuang lewat nomor generasi, tidak menimpa hasil terbaru. Halaman yang
+/// kosong/duplikat semua (mis. tersaring filter payload) otomatis lanjut ke
+/// halaman berikut, dibatasi [maksHalamanSekaliJalan] supaya server yang
+/// selalu membalas sama tidak berputar selamanya.
+class PagerKatalog {
+  PagerKatalog(this._muat, {this.onChanged});
+
+  final Future<CatalogPage> Function(int page) _muat;
+  final void Function()? onChanged;
+
+  static const int maksHalamanSekaliJalan = 8;
+
+  List<Anime> items = [];
+  bool loading = false;
+  bool loadingMore = false;
+  bool hasMore = true;
+  Object? error;
+  Object? errorMore;
+  int _nextPage = 1;
+  int _generation = 0;
+
+  void _beriTahu() => onChanged?.call();
+
+  /// Muat ulang dari halaman pertama. Kegagalan saat daftar sudah terisi
+  /// diabaikan diam-diam (isi lama tetap tampil, persis Kotlin).
+  Future<void> refresh() async {
+    final gen = ++_generation;
+    loading = true;
+    error = null;
+    errorMore = null;
+    _beriTahu();
+    try {
+      var page = 1;
+      var hasil = await _muat(page);
+      if (gen != _generation) return;
+      var terkumpul = gabungUnikAnime(const [], hasil.items);
+      var dibaca = 1;
+      while (terkumpul.isEmpty &&
+          hasil.hasNext &&
+          dibaca < maksHalamanSekaliJalan) {
+        page = hasil.nextPage;
+        hasil = await _muat(page);
+        if (gen != _generation) return;
+        terkumpul = gabungUnikAnime(terkumpul, hasil.items);
+        dibaca++;
+      }
+      items = terkumpul;
+      hasMore = hasil.hasNext;
+      _nextPage = hasil.nextPage;
+    } catch (e) {
+      if (gen != _generation) return;
+      if (items.isEmpty) {
+        error = e;
+        hasMore = false;
+      }
+    } finally {
+      if (gen == _generation) {
+        loading = false;
+        _beriTahu();
+      }
+    }
+  }
+
+  /// Muat halaman berikut; dipanggil pemicu gulir dekat ujung daftar.
+  /// Berhenti di halaman terakhir (`hasNext` false) dan tidak jalan ganda.
+  Future<void> loadMore() async {
+    if (loading || loadingMore || !hasMore) return;
+    final gen = _generation;
+    loadingMore = true;
+    errorMore = null;
+    _beriTahu();
+    try {
+      var dibaca = 0;
+      var bertambah = 0;
+      while (bertambah == 0 && hasMore && dibaca < maksHalamanSekaliJalan) {
+        final hasil = await _muat(_nextPage);
+        if (gen != _generation) return;
+        final sebelum = items.length;
+        items = gabungUnikAnime(items, hasil.items);
+        bertambah = items.length - sebelum;
+        hasMore = hasil.hasNext;
+        _nextPage = hasil.nextPage;
+        dibaca++;
+        _beriTahu();
+      }
+    } catch (e) {
+      if (gen != _generation) return;
+      // Daftar yang sudah tampil tidak dihapus; hasMore tetap benar supaya
+      // tombol coba lagi di footer mengulang halaman yang sama.
+      errorMore = e;
+    } finally {
+      if (gen == _generation) {
+        loadingMore = false;
+        _beriTahu();
+      }
+    }
+  }
 }
 
 /// Umur rilis dalam hari (0–6) dari teks relatif `updated`

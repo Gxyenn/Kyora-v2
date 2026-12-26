@@ -22,6 +22,155 @@ import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
 
+/// Pesan HLS terenkripsi, gaya Kotlin (`HlsUnduh.kt`: "Video ini
+/// terenkripsi, tidak bisa diunduh") disesuaikan untuk pemutaran.
+const String pesanHlsTerenkripsi =
+    'Video ini terenkripsi dan tidak bisa diputar.';
+
+/// Clamp posisi lanjut persis Kotlin: `coerceIn(0, duration - 1000)`, dan
+/// seek hanya bila hasil > 1 detik (di bawah itu mulai dari awal).
+Duration clampResumePlayer(Duration posisi, Duration durasi) {
+  if (durasi <= Duration.zero) return posisi;
+  final maks = durasi - const Duration(seconds: 1);
+  var target = posisi;
+  if (target > maks) target = maks;
+  if (target <= const Duration(seconds: 1)) return Duration.zero;
+  return target;
+}
+
+enum KelasErrorPlayer {
+  jaringan,
+  http,
+  dekoder,
+  parsing,
+  posisiLuarRentang,
+  lain,
+}
+
+class HasilKlasifikasiError {
+  const HasilKlasifikasiError(this.kelas, this.pesan, {this.kodeHttp});
+  final KelasErrorPlayer kelas;
+  final String pesan;
+  final int? kodeHttp;
+}
+
+/// Klasifikasi error tengah putar meniru `describePlayerError` Kotlin.
+/// `video_player` hanya memberi `errorDescription` teks (bukan errorCode
+/// ExoPlayer), jadi kelas ditebak dari kata kunci/nama kode di teks itu;
+/// pesan yang ditampilkan persis teks Kotlin.
+HasilKlasifikasiError klasifikasiErrorPlayer(String? deskripsi) {
+  final d = (deskripsi ?? '').toLowerCase();
+  bool ada(List<String> kunci) => kunci.any(d.contains);
+  if (ada([
+    'read position out of range',
+    'positionoutofrange',
+    'error_code_io_read_position_out_of_range',
+  ])) {
+    return const HasilKlasifikasiError(
+      KelasErrorPlayer.posisiLuarRentang,
+      'Koneksi ke server video terputus atau terlalu lambat.',
+    );
+  }
+  final kode = RegExp(
+    r'(?:response code|http)[: ]+(\d{3})',
+  ).firstMatch(d)?.group(1);
+  if (kode != null ||
+      ada([
+        'invalidresponsecode',
+        'bad http status',
+        'error_code_io_bad_http_status',
+        'file not found',
+        'filenotfound',
+        'invalid http content type',
+        'error_code_io_invalid_http_content_type',
+        'error_code_io_file_not_found',
+      ])) {
+    return HasilKlasifikasiError(
+      KelasErrorPlayer.http,
+      'Server video menolak permintaan berkas ini'
+      '${kode == null ? '.' : ' (HTTP $kode).'}',
+      kodeHttp: kode == null ? null : int.tryParse(kode),
+    );
+  }
+  if (ada([
+    'decoder',
+    'decoding',
+    'mediacodec',
+    'error_code_decoder',
+    'error_code_decoding',
+  ])) {
+    return const HasilKlasifikasiError(
+      KelasErrorPlayer.dekoder,
+      'Format video ini tidak didukung oleh perangkat.',
+    );
+  }
+  if (ada([
+    'parser',
+    'parsing',
+    'malformed',
+    'unrecognizedinputformat',
+    'error_code_parsing',
+  ])) {
+    return const HasilKlasifikasiError(
+      KelasErrorPlayer.parsing,
+      'Berkas video rusak atau formatnya tidak dikenal.',
+    );
+  }
+  if (ada([
+    'network',
+    'connection',
+    'timeout',
+    'timed out',
+    'unknownhost',
+    'unable to connect',
+    'socket',
+    'source error',
+    'error_code_io',
+  ])) {
+    return const HasilKlasifikasiError(
+      KelasErrorPlayer.jaringan,
+      'Koneksi ke server video terputus atau terlalu lambat.',
+    );
+  }
+  final ringkas = (deskripsi ?? '').trim().split('\n').first.trim();
+  return HasilKlasifikasiError(
+    KelasErrorPlayer.lain,
+    ringkas.isEmpty
+        ? 'Terjadi kesalahan saat memuat video.'
+        : 'Terjadi kesalahan saat memuat video '
+              '(${ringkas.length > 80 ? '${ringkas.substring(0, 80)}…' : ringkas}).',
+  );
+}
+
+/// True bila playlist HLS menyatakan enkripsi: `#EXT-X-KEY` (atau
+/// `#EXT-X-SESSION-KEY`) dengan METHOD selain NONE. Sama seperti penolakan
+/// unduhan Kotlin; tidak ada dekripsi di sini.
+bool playlistHlsTerenkripsi(String isi) {
+  for (final baris in isi.split('\n')) {
+    final b = baris.trim();
+    if (!b.startsWith('#EXT-X-KEY') && !b.startsWith('#EXT-X-SESSION-KEY')) {
+      continue;
+    }
+    final m = RegExp(
+      r'METHOD="?([^",]+)"?',
+      caseSensitive: false,
+    ).firstMatch(b);
+    if (m != null && m.group(1)!.trim().toUpperCase() != 'NONE') return true;
+  }
+  return false;
+}
+
+/// Fraksi ter-buffer (ujung rentang terjauh / durasi), untuk bilah buffered
+/// seekbar seperti `bufferedFraction` Kotlin.
+double fraksiBuffered(Iterable<DurationRange> buffered, Duration durasi) {
+  if (durasi.inMilliseconds <= 0) return 0;
+  var ujung = 0;
+  for (final r in buffered) {
+    if (r.end.inMilliseconds > ujung) ujung = r.end.inMilliseconds;
+  }
+  return (ujung / durasi.inMilliseconds).clamp(0.0, 1.0);
+}
+
 class WatchScreen extends StatefulWidget {
   const WatchScreen({
     super.key,
@@ -50,7 +199,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _fill = false,
       _locked = false;
   bool _switching = false, _autoTriggered = false, _disposed = false;
-  bool _recovering = false, _recoverTried = false;
+  bool _recovering = false;
+  // Pemulihan error per episode, cermin flag Kotlin (remember(mediaId)):
+  // muat ulang segar sekali saat HTTP ditolak, lalu coba resolusi lain.
+  bool _sudahMuatUlangSegar = false, _pemulihanLanjutan = false;
+  final Set<String> _urlDicoba = {};
+  String? _catatanPemulihan;
+  Timer? _catatanTimer;
+  // Tahan lama: true = sisi kanan (maju 2x), false = kiri (mundur 2x).
+  bool? _tahanMaju;
+  Timer? _tahanTimer;
+  bool _tahanDuluMain = false;
   double _speed = 1;
   int _generation = 0;
   DateTime _lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
@@ -65,9 +224,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   int _subtitleGen = 0;
   final Map<String, List<SubtitleCue>> _subCache = {};
 
-  // Lewati intro/outro (data dari backend, kosong = tidak ada tombol).
-  SkipTimes _skip = const SkipTimes();
-  double _skipDoneUntil = -1;
+  // Lewati intro/outro dihapus dari UI, sama seperti Kotlin
+  // (`skipTimes = SkipTimes()`, `skipAktif = false`): datanya kerap tidak
+  // akurat. Sampel seek untuk belajar jendela intro tetap dikirim.
 
   // Gestur kecerahan / volume.
   double _brightness = 0.5, _volume = 1;
@@ -100,12 +259,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _selectSubtitleForCurrent();
       _player!.addListener(_tick);
       _scheduleHide();
-      unawaited(_loadSkip());
     } else {
       if (session.controller != null) unawaited(session.clear());
       _loadEpisode();
     }
-    _saveTimer = Timer.periodic(const Duration(seconds: 15), (_) => _persist());
+    // Simpan progres tiap 5 detik saat bermain, sama seperti ticker Kotlin.
+    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_player?.value.isPlaying == true) unawaited(_persist());
+    });
     SystemControls.getBrightness().then((value) {
       if (mounted) _brightness = value;
     });
@@ -143,58 +304,94 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     await _app.saveProgress(entry);
   }
 
+  /// Pasang controller yang SUDAH siap sebagai pemutar aktif, baru buang
+  /// yang lama. Inti swap aman: kegagalan menyiapkan controller baru tidak
+  /// pernah menyentuh playback yang sedang jalan.
+  void _pasangController({
+    required Episode ep,
+    required VideoPlayerController controller,
+    required EpisodeVideo? video,
+    required VideoStream? stream,
+    required bool play,
+  }) {
+    _hentikanTahan();
+    final lama = _player;
+    final gantiEpisode = ep.slug != _episode.slug;
+    _episode = ep;
+    _player = controller;
+    _video = video;
+    _stream = stream;
+    _autoTriggered = false;
+    if (gantiEpisode) {
+      // Flag pemulihan + pilihan subtitle per episode (remember(mediaId)).
+      _sudahMuatUlangSegar = false;
+      _pemulihanLanjutan = false;
+      _urlDicoba.clear();
+      _subtitleOff = false;
+      _subtitle = null;
+    }
+    controller.addListener(_tick);
+    _tracks = video?.subtitlesFor(stream) ?? const [];
+    _selectSubtitleForCurrent();
+    if (lama != null && !identical(lama, controller)) {
+      lama.removeListener(_tick);
+      unawaited(lama.pause());
+      unawaited(lama.dispose());
+    }
+    if (play) unawaited(controller.play());
+    if (mounted) {
+      setState(() {
+        _loading = false;
+        _error = null;
+        _controls = true;
+      });
+    }
+    _scheduleHide();
+  }
+
   Future<void> _loadEpisode({
+    Episode? target,
     Duration? resumeOverride,
     bool silent = false,
   }) async {
     final generation = ++_generation;
-    final old = _player;
-    if (old != null) {
-      unawaited(_persist());
-      old.removeListener(_tick);
-      _player = null;
-      await old.dispose();
-    }
-    if (!mounted) return;
-    setState(() {
-      if (!silent) {
+    final ep = target ?? _episode;
+    final lama = _player;
+    final lamaHidup =
+        lama != null && lama.value.isInitialized && !lama.value.hasError;
+    if (mounted) {
+      setState(() {
         _loading = true;
-        _error = null;
-        _video = null;
-        _stream = null;
-      }
-      _controls = true;
-      _autoTriggered = false;
-      _recovering = false;
-      _recoverTried = false;
-      _tracks = const [];
-      _subtitle = null;
-      _subtitleOff = false;
-      _cues = const [];
-      _cueText = '';
-      _skip = const SkipTimes();
-      _skipDoneUntil = -1;
-    });
+        if (!silent) _error = null;
+        _controls = true;
+      });
+    }
     try {
-      final offline = DownloadManager.instance.byEpisode(_episode.slug);
+      final offline = DownloadManager.instance.byEpisode(ep.slug);
       if (offline != null &&
           offline.done &&
           offline.filePath.isNotEmpty &&
           await File(offline.filePath).exists()) {
-        final previous = _app.entryFor(_episode.slug);
-        final resume =
-            resumeOverride ??
-            (previous != null && !previous.completed
-                ? Duration(milliseconds: previous.positionMs)
-                : Duration.zero);
-        final ok = await _initializeLocalFile(
+        final resume = resumeOverride ?? _resumeUntuk(ep);
+        final hasil = await _siapkanBerkasLokal(
           offline.filePath,
           resume,
           generation,
         );
-        if (ok) return;
+        if (hasil.controller != null) {
+          _pasangController(
+            ep: ep,
+            controller: hasil.controller!,
+            video: null,
+            stream: null,
+            play: true,
+          );
+          return;
+        }
+        if (!mounted || generation != _generation) return;
+        // Berkas lokal gagal: lanjut coba stream jaringan seperti sebelumnya.
       }
-      final data = await _app.catalog.episode(_episode.slug);
+      final data = await _app.catalog.episode(ep.slug);
       if (!mounted || generation != _generation) return;
       if (data.streams.isEmpty) {
         throw const AppFailure(
@@ -202,156 +399,168 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         );
       }
       final picked = pilihEpisodeServer(data, _app.quality, _app.serverUtama);
-      _video = picked.$1;
-      final selected = picked.$2 ?? _video!.streams.first;
-      _tracks = _video!.subtitlesFor(selected);
-      _prepareSubtitleSelection();
-      final previous = _app.entryFor(_episode.slug);
-      final resume =
-          resumeOverride ??
-          (previous != null && !previous.completed
-              ? Duration(milliseconds: previous.positionMs)
-              : Duration.zero);
+      final videoBaru = picked.$1;
+      final selected = picked.$2 ?? videoBaru.streams.first;
+      final resume = resumeOverride ?? _resumeUntuk(ep);
       final ordered = <VideoStream>[
         selected,
-        ..._video!.streams.where((s) => !identical(s, selected)),
+        ...videoBaru.streams.where((s) => !identical(s, selected)),
       ];
-      var started = false;
+      var semuaTerenkripsi = true;
+      String? deskripsiTerakhir;
       for (final stream in ordered) {
-        if (await _initializeStream(stream, resume, generation, play: true)) {
-          _tracks = _video!.subtitlesFor(stream);
-          _selectSubtitleForCurrent();
-          started = true;
-          break;
+        final hasil = await _siapkanStream(
+          videoBaru,
+          stream,
+          resume,
+          generation,
+        );
+        if (hasil.controller != null) {
+          _pasangController(
+            ep: ep,
+            controller: hasil.controller!,
+            video: videoBaru,
+            stream: stream,
+            play: true,
+          );
+          return;
         }
         if (!mounted || generation != _generation) return;
+        if (!hasil.terenkripsi) semuaTerenkripsi = false;
+        deskripsiTerakhir = hasil.deskripsiError ?? deskripsiTerakhir;
       }
-      if (!started) {
-        throw const AppFailure(
-          'Video belum bisa diputar. Ambil ulang tautan video dan coba lagi.',
-        );
-      }
-      unawaited(_loadSkip());
+      throw AppFailure(
+        semuaTerenkripsi
+            ? pesanHlsTerenkripsi
+            : deskripsiTerakhir != null
+            ? klasifikasiErrorPlayer(deskripsiTerakhir).pesan
+            : 'Video belum bisa diputar. Ambil ulang tautan video dan coba lagi.',
+      );
     } catch (e) {
-      if (mounted && generation == _generation) {
+      if (!mounted || generation != _generation) return;
+      if (lamaHidup && ep.slug != _episode.slug) {
+        // Gagal pindah episode: playback lama tidak disentuh sama sekali.
+        setState(() => _loading = false);
+        message(
+          context,
+          AppFailure('${friendlyError(e)} Tetap di episode ini.'),
+        );
+      } else {
         setState(() {
           _error = friendlyError(e);
           _loading = false;
-          _recovering = false;
         });
       }
     }
   }
 
-  Future<bool> _initializeStream(
+  Duration _resumeUntuk(Episode ep) {
+    final previous = _app.entryFor(ep.slug);
+    return previous != null && !previous.completed
+        ? Duration(milliseconds: previous.positionMs)
+        : Duration.zero;
+  }
+
+  /// Siapkan controller stream baru TANPA memasangnya. Pemanggil yang
+  /// memutuskan swap setelah sukses; gagal = controller baru dibuang,
+  /// yang lama tetap jalan.
+  Future<_HasilSiap> _siapkanStream(
+    EpisodeVideo video,
     VideoStream stream,
     Duration position,
-    int generation, {
-    required bool play,
-  }) async {
-    final video = _video;
-    if (video == null) return false;
+    int generation,
+  ) async {
+    if (stream.isHls &&
+        await _hlsTerenkripsi(stream.url, video.headersFor(stream))) {
+      return const _HasilSiap.terenkripsi();
+    }
+    if (!mounted || generation != _generation) return const _HasilSiap.gagal();
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(stream.url),
-      formatHint: stream.needsHlsHint ? VideoFormat.hls : null,
+      formatHint: stream.isHls ? VideoFormat.hls : null,
       httpHeaders: video.headersFor(stream),
       videoPlayerOptions: VideoPlayerOptions(
         mixWithOthers: false,
         allowBackgroundPlayback: false,
       ),
     );
+    return _siapkanController(controller, position, generation);
+  }
+
+  Future<_HasilSiap> _siapkanBerkasLokal(
+    String path,
+    Duration position,
+    int generation,
+  ) => _siapkanController(
+    VideoPlayerController.file(File(path)),
+    position,
+    generation,
+  );
+
+  Future<_HasilSiap> _siapkanController(
+    VideoPlayerController controller,
+    Duration position,
+    int generation,
+  ) async {
     try {
       await controller.initialize().timeout(const Duration(seconds: 35));
       if (!mounted || generation != _generation) {
         await controller.dispose();
-        return false;
+        return const _HasilSiap.gagal();
       }
-      final duration = controller.value.duration;
-      var target = position;
-      if (duration > Duration.zero && target >= duration) {
-        target = Duration.zero;
-      }
-      if (target > Duration.zero) {
-        await controller.seekTo(target);
-      }
-      await controller.setPlaybackSpeed(_speed);
-      if (!mounted || generation != _generation) {
-        await controller.dispose();
-        return false;
-      }
-      _player = controller;
-      _stream = stream;
-      controller.addListener(_tick);
-      if (play) await controller.play();
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = null;
-          _recovering = false;
-          _recoverTried = false;
-        });
-      }
-      _scheduleHide();
-      return true;
-    } catch (_) {
-      controller.removeListener(_tick);
-      if (identical(_player, controller)) _player = null;
-      await controller.dispose();
-      return false;
-    }
-  }
-
-  Future<bool> _initializeLocalFile(
-    String path,
-    Duration position,
-    int generation,
-  ) async {
-    final controller = VideoPlayerController.file(File(path));
-    try {
-      await controller.initialize().timeout(const Duration(seconds: 20));
-      if (!mounted || generation != _generation) {
-        await controller.dispose();
-        return false;
-      }
-      final duration = controller.value.duration;
-      var target = position;
-      if (duration > Duration.zero && target >= duration) {
-        target = Duration.zero;
-      }
+      final target = clampResumePlayer(position, controller.value.duration);
       if (target > Duration.zero) await controller.seekTo(target);
       await controller.setPlaybackSpeed(_speed);
-      _player = controller;
-      _stream = null;
-      controller.addListener(_tick);
-      await controller.play();
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = null;
-          _recovering = false;
-          _recoverTried = false;
-        });
+      if (!mounted || generation != _generation) {
+        await controller.dispose();
+        return const _HasilSiap.gagal();
       }
-      _scheduleHide();
-      return true;
+      return _HasilSiap.siap(controller);
     } catch (_) {
+      final deskripsi = controller.value.errorDescription;
       await controller.dispose();
-      return false;
+      return _HasilSiap.gagal(deskripsi);
     }
   }
 
-  Future<void> _recoverPlayback() async {
-    if (_recovering) return;
-    _recovering = true;
-    final pos = _player?.value.position ?? Duration.zero;
-    if (mounted) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
+  /// Periksa playlist HLS sebelum diputar: EXT-X-KEY non-NONE ditolak
+  /// dengan pesan jelas, bukan dibiarkan gagal sebagai error dekoder.
+  /// Playlist master diikuti satu tingkat ke varian pertamanya. Kegagalan
+  /// mengambil playlist tidak memblokir pemutaran (biar ExoPlayer yang
+  /// memutuskan), hanya enkripsi yang terbukti yang ditolak.
+  Future<bool> _hlsTerenkripsi(String url, Map<String, String> headers) async {
+    Future<String?> ambil(String u) async {
+      try {
+        final res = await http
+            .get(Uri.parse(u), headers: headers)
+            .timeout(const Duration(seconds: 12));
+        if (res.statusCode < 200 || res.statusCode >= 300) return null;
+        return res.body;
+      } catch (_) {
+        return null;
+      }
     }
-    await _loadEpisode(resumeOverride: pos, silent: true);
-    if (mounted) setState(() => _recovering = false);
+
+    final isi = await ambil(url);
+    if (isi == null) return false;
+    if (playlistHlsTerenkripsi(isi)) return true;
+    if (!isi.contains('#EXT-X-STREAM-INF')) return false;
+    for (final baris in isi.split('\n')) {
+      final b = baris.trim();
+      if (b.isEmpty || b.startsWith('#')) continue;
+      final varian = await ambil(Uri.parse(url).resolve(b).toString());
+      return varian != null && playlistHlsTerenkripsi(varian);
+    }
+    return false;
+  }
+
+  /// Tombol "Coba Lagi" overlay error: ambil data episode segar (token URL
+  /// bisa kedaluwarsa), lanjut dari posisi terakhir, persis Kotlin.
+  void _cobaLagi() {
+    _urlDicoba.clear();
+    _pemulihanLanjutan = false;
+    final pos = _player?.value.position ?? Duration.zero;
+    unawaited(_loadEpisode(resumeOverride: pos > Duration.zero ? pos : null));
   }
 
   void _prepareSubtitleSelection() {
@@ -417,69 +626,60 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadSkip() async {
-    final video = _video;
-    if (video == null) return;
-    final anime = video.animeSlug.isNotEmpty
-        ? video.animeSlug
-        : widget.detail.anime.slug;
-    if (anime.isEmpty) return;
-    try {
-      final dur = _player?.value.duration.inSeconds ?? 0;
-      final result = await _app.cloud.skipTimes(
-        anime: anime,
-        episode: _episode.label,
-        title: judul(widget.detail.anime),
-        durationSeconds: dur,
-      );
-      if (mounted && result.ada && _episode.slug.isNotEmpty) {
-        setState(() => _skip = result);
-      }
-    } catch (_) {
-      // Data skip opsional; tidak menghalangi pemutaran.
-    }
-  }
-
   Future<void> _switchToStream(
     VideoStream stream, {
     EpisodeVideo? video,
     bool saveQuality = false,
     int? saveServer,
   }) async {
-    if (_loading || stream.url == _stream?.url) return;
-    final old = _player;
-    final position = old?.value.position ?? Duration.zero;
-    final playing = old?.value.isPlaying ?? true;
+    if (_loading || _switching || stream.url == _stream?.url) return;
+    final videoBaru = video ?? _video;
+    if (videoBaru == null) return;
+    final lama = _player;
+    final position = lama?.value.position ?? Duration.zero;
+    final playing = lama?.value.isPlaying ?? true;
     unawaited(_persist());
     final generation = ++_generation;
-    old?.removeListener(_tick);
-    _player = null;
-    await old?.dispose();
-    if (!mounted) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      if (video != null) _video = video;
-    });
-    if (saveQuality) unawaited(_app.setQuality(stream.quality));
-    if (saveServer != null) unawaited(_app.setServerUtama(saveServer));
-    final ok = await _initializeStream(
-      stream,
-      position,
-      generation,
-      play: playing,
-    );
-    if (!mounted) return;
-    if (!ok) {
+    if (mounted) {
       setState(() {
-        _loading = false;
-        _error = 'Kualitas ini belum bisa diputar. Coba muat ulang video.';
+        _loading = true;
+        _error = null;
+        _controls = true;
       });
+    }
+    // Controller baru disiapkan di samping yang lama; yang lama tetap
+    // memutar sampai yang baru terbukti siap.
+    final hasil = await _siapkanStream(videoBaru, stream, position, generation);
+    if (!mounted || generation != _generation) {
+      await hasil.controller?.dispose();
       return;
     }
-    _tracks = _video!.subtitlesFor(stream);
-    _selectSubtitleForCurrent();
-    setState(() {});
+    if (hasil.controller == null) {
+      // Gagal: playback + posisi lama utuh. Overlay error hanya bila yang
+      // lama memang sudah error (tidak ada yang bisa dipertahankan).
+      final pesan = hasil.terenkripsi
+          ? pesanHlsTerenkripsi
+          : 'Kualitas ini belum bisa diputar.';
+      if (lama?.value.hasError == true) {
+        setState(() {
+          _loading = false;
+          _error = pesan;
+        });
+      } else {
+        setState(() => _loading = false);
+        message(context, AppFailure('$pesan Tetap di kualitas sebelumnya.'));
+      }
+      return;
+    }
+    if (saveQuality) unawaited(_app.setQuality(stream.quality));
+    if (saveServer != null) unawaited(_app.setServerUtama(saveServer));
+    _pasangController(
+      ep: _episode,
+      controller: hasil.controller!,
+      video: videoBaru,
+      stream: stream,
+      play: playing,
+    );
   }
 
   Future<void> _quality(VideoStream stream) async {
@@ -504,21 +704,70 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Error tengah putar, urutan pemulihan persis Kotlin: posisi lanjutan
+  /// di luar rentang → mulai dari awal sekali; HTTP ditolak → ambil episode
+  /// segar sekali → coba resolusi lain yang belum dicoba → overlay error
+  /// dengan "Coba Lagi" + "Ganti Resolusi".
+  void _tanganiErrorPlayer(VideoPlayerValue value) {
+    final hasil = klasifikasiErrorPlayer(value.errorDescription);
+    final pos = value.position;
+    if (hasil.kelas == KelasErrorPlayer.posisiLuarRentang &&
+        pos > Duration.zero &&
+        !_pemulihanLanjutan) {
+      _pemulihanLanjutan = true;
+      _catatanPemulihan =
+          'Lanjutan tadi tidak cocok dengan berkas ini — mulai dari awal';
+      _catatanTimer?.cancel();
+      _tahanTimer?.cancel();
+      _catatanTimer = Timer(const Duration(milliseconds: 4500), () {
+        if (mounted) setState(() => _catatanPemulihan = null);
+      });
+      _recovering = true;
+      unawaited(
+        _loadEpisode(
+          resumeOverride: Duration.zero,
+          silent: true,
+        ).whenComplete(() => _recovering = false),
+      );
+      return;
+    }
+    if (hasil.kelas == KelasErrorPlayer.http && !_sudahMuatUlangSegar) {
+      _sudahMuatUlangSegar = true;
+      _recovering = true;
+      unawaited(
+        _loadEpisode(
+          resumeOverride: pos,
+          silent: true,
+        ).whenComplete(() => _recovering = false),
+      );
+      return;
+    }
+    if (hasil.kelas == KelasErrorPlayer.http) {
+      final url = _stream?.url;
+      if (url != null) _urlDicoba.add(url);
+      final lain = _video?.streams
+          .where((s) => !_urlDicoba.contains(s.url))
+          .firstOrNull;
+      if (lain != null) {
+        _recovering = true;
+        unawaited(
+          _switchToStream(lain).whenComplete(() => _recovering = false),
+        );
+        return;
+      }
+    }
+    setState(() {
+      _error = hasil.pesan;
+      _loading = false;
+    });
+  }
+
   void _tick() {
     if (!mounted || _disposed) return;
     final value = _player?.value;
     if (value == null) return;
     if (value.hasError) {
-      if (!_recovering && !_recoverTried) {
-        _recoverTried = true;
-        unawaited(_recoverPlayback());
-      } else if (!_recovering && _error == null) {
-        setState(() {
-          _error =
-              'Koneksi video terputus. Muat ulang untuk mendapatkan tautan baru.';
-          _loading = false;
-        });
-      }
+      if (!_recovering && _error == null) _tanganiErrorPlayer(value);
       return;
     }
     if (value.isPlaying) {
@@ -559,13 +808,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     if (_switching || _loading || episode.slug == _episode.slug) return;
     _switching = true;
     unawaited(_persist());
-    _player?.removeListener(_tick);
-    final old = _player;
-    _player = null;
-    await old?.dispose();
-    if (!mounted) return;
-    setState(() => _episode = episode);
-    await _loadEpisode();
+    // Episode lama tetap memutar sampai episode baru siap; gagal = tetap
+    // di episode ini (lihat _loadEpisode).
+    await _loadEpisode(target: episode);
     _switching = false;
   }
 
@@ -669,7 +914,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   void _updateDrag(DragUpdateDetails details, double height) {
-    if (height <= 0) return;
+    if (height <= 0 || _tahanMaju != null) return;
     final dx = details.delta.dx.abs();
     final dy = details.delta.dy.abs();
     if (dy < dx) return;
@@ -691,6 +936,44 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         value <= 0.01 ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
       );
     }
+  }
+
+  /// Tahan lama persis Kotlin: kanan = kecepatan 2x selama ditahan,
+  /// kiri = mundur 2x lewat lompatan -500ms tiap 250ms (ExoPlayer tidak
+  /// bisa memutar terbalik). Lepas = kembali ke kecepatan pilihan.
+  void _mulaiTahan(bool maju) {
+    final player = _player;
+    if (player == null || !player.value.isInitialized) return;
+    _hideTimer?.cancel();
+    setState(() {
+      _tahanMaju = maju;
+      _controls = false;
+    });
+    if (maju) {
+      unawaited(player.setPlaybackSpeed(2));
+    } else {
+      _tahanDuluMain = player.value.isPlaying;
+      unawaited(player.pause());
+      _tahanTimer?.cancel();
+      _tahanTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        final p = _player;
+        if (p == null) return;
+        final tujuan = p.value.position - const Duration(milliseconds: 500);
+        unawaited(p.seekTo(tujuan < Duration.zero ? Duration.zero : tujuan));
+      });
+    }
+  }
+
+  void _hentikanTahan() {
+    final maju = _tahanMaju;
+    if (maju == null) return;
+    _tahanTimer?.cancel();
+    _tahanTimer = null;
+    if (mounted) setState(() => _tahanMaju = null);
+    final player = _player;
+    if (player == null) return;
+    unawaited(player.setPlaybackSpeed(_speed));
+    if (!maju && _tahanDuluMain) unawaited(player.play());
   }
 
   Future<void> _setFullscreen(bool value) async {
@@ -719,18 +1002,22 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     unawaited(_app.finishWatchSession());
     _saveTimer?.cancel();
     _hideTimer?.cancel();
+    _catatanTimer?.cancel();
     _hudTimer?.cancel();
     _seekHudTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     final player = _player;
     _player = null;
+    if (player != null && _tahanMaju != null) {
+      unawaited(player.setPlaybackSpeed(_speed));
+    }
     if (player != null) {
       player.removeListener(_tick);
+      // Mini player juga untuk tamu (Kotlin tidak mensyaratkan login).
       final keepMini =
           player.value.isInitialized &&
           !player.value.hasError &&
-          _error == null &&
-          _app.user != null;
+          _error == null;
       if (keepMini) {
         MiniPlayerSession.instance.adopt(
           controller: player,
@@ -948,82 +1235,111 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _skipButton(Duration position) {
-    final seconds = position.inMilliseconds / 1000;
-    final inOp =
-        _skip.op != null &&
-        seconds >= _skip.op!.mulai &&
-        seconds < _skip.op!.selesai;
-    final inEd =
-        !inOp &&
-        _skip.ed != null &&
-        seconds >= _skip.ed!.mulai &&
-        seconds < _skip.ed!.selesai;
-    final range = inOp ? _skip.op : (inEd ? _skip.ed : null);
-    if (range == null || seconds <= _skipDoneUntil) {
-      return const SizedBox.shrink();
-    }
-    final label = inOp ? 'Lewati Intro' : 'Lewati Outro';
-    final progress = ((seconds - range.mulai) / (range.selesai - range.mulai))
-        .clamp(0.0, 1.0);
-    return Positioned(
-      right: 14,
-      bottom: _controls ? 58 : 18,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          _skipDoneUntil = range.selesai;
-          unawaited(
-            _seekTo(
-              Duration(milliseconds: (range.selesai * 1000).round()),
-              sample: false,
-            ),
-          );
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: .68),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(KyoraIcons.skipNext, color: Colors.white, size: 17),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
+  /// Overlay error persis Kotlin: hitam 0.82, ikon CloudOff 30 putih 0.7,
+  /// judul 13 bold, pesan 11 putih 0.65, saran ganti resolusi, lalu pil
+  /// gradien "Coba Lagi" + "Ganti Resolusi" (bila ada pilihan lain).
+  Widget _overlayError() {
+    final banyakResolusi = (_video?.streams.length ?? 0) > 1;
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: .82),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 30),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  KyoraIcons.cloudOff,
+                  color: Colors.white.withValues(alpha: .7),
+                  size: 30,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Video tidak bisa diputar',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    width: 76,
-                    height: 2,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(50),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 2,
-                        backgroundColor: Colors.white24,
-                        color: Colors.white,
-                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .65),
+                    fontSize: 11,
+                    height: 16 / 11,
+                  ),
+                ),
+                if (banyakResolusi) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Kalau tetap gagal, coba ganti resolusi — biasanya '
+                    'sumber pada resolusi lain masih sehat.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .55),
+                      fontSize: 10.5,
+                      height: 15 / 10.5,
                     ),
                   ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PilError(label: 'Coba Lagi', onTap: _cobaLagi),
+                    if (banyakResolusi) ...[
+                      const SizedBox(width: 10),
+                      _PilError(label: 'Ganti Resolusi', onTap: _settings),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// Kapsul catatan pemulihan Kotlin: bawah pemutar, hilang 4,5 detik.
+  Widget _kapsulCatatan() => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 96,
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .62),
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              KyoraIcons.info,
+              color: Colors.white.withValues(alpha: .85),
+              size: 13,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                _catatanPemulihan!,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .9),
+                  fontSize: 10.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _playerArea() {
     final player = _player;
@@ -1070,6 +1386,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   _seekBy(left ? -10 : 10, forward: !left);
                 },
                 onDoubleTap: () {},
+                onLongPressStart: (details) {
+                  if (_locked || _loading || _error != null) return;
+                  _mulaiTahan(details.localPosition.dx >= width / 2);
+                },
+                onLongPressEnd: (_) => _hentikanTahan(),
+                onLongPressCancel: _hentikanTahan,
                 onPanStart: (details) {
                   if (_locked || _loading || _error != null) return;
                   _startDrag(details, width, height);
@@ -1089,16 +1411,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               ),
               if (_loading)
                 Center(child: CircularProgressIndicator(color: K.accent)),
-              if (_error != null)
-                Center(
-                  child: SingleChildScrollView(
-                    child: StatusPanel(
-                      title: _error!,
-                      onRetry: _loadEpisode,
-                      action: 'Muat ulang video',
-                    ),
-                  ),
-                ),
+              if (_error != null) _overlayError(),
               if (_locked && _controls)
                 Positioned(
                   left: 16,
@@ -1263,57 +1576,15 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                                 Expanded(
-                                  child: SliderTheme(
-                                    data: SliderTheme.of(context).copyWith(
-                                      trackHeight: 4,
-                                      activeTrackColor: K.accent,
-                                      inactiveTrackColor: Colors.white24,
-                                      thumbColor: Colors.white,
-                                      thumbShape: const RoundSliderThumbShape(
-                                        enabledThumbRadius: 5,
-                                      ),
+                                  child: _SeekBarPlayer(
+                                    position: position,
+                                    duration: duration,
+                                    bufferedFraction: fraksiBuffered(
+                                      value?.buffered ?? const [],
+                                      duration,
                                     ),
-                                    child: Slider(
-                                      value: duration.inMilliseconds > 0
-                                          ? (position.inMilliseconds /
-                                                    duration.inMilliseconds)
-                                                .clamp(0, 1)
-                                          : 0,
-                                      semanticFormatterCallback: (v) => _time(
-                                        Duration(
-                                          milliseconds:
-                                              (v * duration.inMilliseconds)
-                                                  .round(),
-                                        ),
-                                      ),
-                                      onChanged: duration.inMilliseconds > 0
-                                          ? (v) {
-                                              player?.seekTo(
-                                                Duration(
-                                                  milliseconds:
-                                                      (duration.inMilliseconds *
-                                                              v)
-                                                          .round(),
-                                                ),
-                                              );
-                                              _scheduleHide();
-                                            }
-                                          : null,
-                                      onChangeEnd: duration.inMilliseconds > 0
-                                          ? (v) {
-                                              final target = Duration(
-                                                milliseconds:
-                                                    (duration.inMilliseconds *
-                                                            v)
-                                                        .round(),
-                                              );
-                                              _maybeSampleSeek(
-                                                position.inSeconds.toDouble(),
-                                                target.inSeconds.toDouble(),
-                                              );
-                                            }
-                                          : null,
-                                    ),
+                                    onSeek: (target) =>
+                                        unawaited(_seekTo(target)),
                                   ),
                                 ),
                                 Text(
@@ -1389,7 +1660,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (_error == null && !_loading) _skipButton(position),
+              if (_tahanMaju != null)
+                Positioned(
+                  top: 14,
+                  left: 0,
+                  right: 0,
+                  child: Center(child: _PenandaTahan(maju: _tahanMaju!)),
+                ),
+              if (_catatanPemulihan != null) _kapsulCatatan(),
               if (_hudLabel != null)
                 Center(
                   child: Container(
@@ -1669,21 +1947,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ],
-              if (AppConfig.isOwner(_app.user?.email ?? '') ||
-                  (_app.user?.isDeveloper ?? false)) ...[
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                      _aturSkipManual();
-                    },
-                    icon: const Icon(KyoraIcons.edit, size: 16),
-                    label: const Text('Atur skip manual'),
-                  ),
-                ),
-              ],
               const Text(
                 'Geser kiri/kanan layar ke atas-bawah untuk kecerahan/volume. Subtitle Indonesia biasanya menyatu di video.',
                 style: TextStyle(color: K.muted, fontSize: 11),
@@ -1788,111 +2051,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             : '$gagal episode gagal dimasukkan ke antrean.',
       ),
     );
-  }
-
-  Future<void> _aturSkipManual() async {
-    final video = _video;
-    if (video == null) return;
-    final anime = video.animeSlug.isNotEmpty
-        ? video.animeSlug
-        : widget.detail.anime.slug;
-    String angka(RentangSkip? r, {required bool akhir}) =>
-        r == null ? '' : (akhir ? r.selesai : r.mulai).toStringAsFixed(1);
-    final opS = TextEditingController(text: angka(_skip.op, akhir: false));
-    final opE = TextEditingController(text: angka(_skip.op, akhir: true));
-    final edS = TextEditingController(text: angka(_skip.ed, akhir: false));
-    final edE = TextEditingController(text: angka(_skip.ed, akhir: true));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Atur skip manual'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: opS,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Intro mulai (detik)',
-                ),
-              ),
-              TextField(
-                controller: opE,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Intro selesai (detik)',
-                ),
-              ),
-              TextField(
-                controller: edS,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Outro mulai (detik)',
-                ),
-              ),
-              TextField(
-                controller: edE,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Outro selesai (detik)',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              try {
-                await _app.cloud.deleteSkipManual(anime, _episode.label);
-                if (d.mounted) Navigator.pop(d, false);
-                if (mounted) await _loadSkip();
-              } catch (e) {
-                if (mounted) message(context, e);
-              }
-            },
-            child: const Text('Hapus tanda'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) {
-      try {
-        await _app.cloud.skipManual(
-          anime: anime,
-          episode: _episode.label,
-          opStart: double.tryParse(opS.text.trim()),
-          opEnd: double.tryParse(opE.text.trim()),
-          edStart: double.tryParse(edS.text.trim()),
-          edEnd: double.tryParse(edE.text.trim()),
-        );
-        await _loadSkip();
-      } catch (e) {
-        if (mounted) message(context, e);
-      }
-    }
-    opS.dispose();
-    opE.dispose();
-    edS.dispose();
-    edE.dispose();
   }
 }
 
@@ -2123,4 +2281,282 @@ class _Pil extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Hasil menyiapkan controller baru: siap dipasang, gagal biasa, atau
+/// ditolak karena HLS terenkripsi.
+class _HasilSiap {
+  const _HasilSiap.siap(this.controller)
+    : terenkripsi = false,
+      deskripsiError = null;
+  const _HasilSiap.gagal([this.deskripsiError])
+    : controller = null,
+      terenkripsi = false;
+  const _HasilSiap.terenkripsi()
+    : controller = null,
+      terenkripsi = true,
+      deskripsiError = null;
+  final VideoPlayerController? controller;
+  final bool terenkripsi;
+  final String? deskripsiError;
+}
+
+/// Pil gradien overlay error — port `PillButton` Kotlin (radius 12,
+/// padding 20x10, teks 11.5 bold).
+class _PilError extends StatelessWidget {
+  const _PilError({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          gradient: K.primaryBrush,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11.5,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Seekbar port `SeekBar` Kotlin: tinggi 26, rel putih 0.20, buffered
+/// putih 0.30, progres aksen, tebal 4 (6 saat digeser), radius 3, thumb
+/// putih 13 (18 saat digeser) dengan pendar aksen 0.22.
+class _SeekBarPlayer extends StatefulWidget {
+  const _SeekBarPlayer({
+    required this.position,
+    required this.duration,
+    required this.bufferedFraction,
+    required this.onSeek,
+  });
+  final Duration position, duration;
+  final double bufferedFraction;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  State<_SeekBarPlayer> createState() => _SeekBarPlayerState();
+}
+
+class _SeekBarPlayerState extends State<_SeekBarPlayer> {
+  double _dragFraction = -1;
+
+  double get _progress => widget.duration.inMilliseconds > 0
+      ? (widget.position.inMilliseconds / widget.duration.inMilliseconds).clamp(
+          0.0,
+          1.0,
+        )
+      : 0;
+
+  void _seekFraction(double fraction) {
+    if (widget.duration <= Duration.zero) return;
+    widget.onSeek(
+      Duration(
+        milliseconds: (widget.duration.inMilliseconds * fraction.clamp(0, 1))
+            .round(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _dragFraction >= 0 ? _dragFraction : _progress;
+    final dragging = _dragFraction >= 0;
+    final tebal = dragging ? 6.0 : 4.0;
+    final thumb = dragging ? 18.0 : 13.0;
+    return Semantics(
+      slider: true,
+      value: '${(shown * 100).round()}%',
+      onIncrease: () => _seekFraction(shown + 0.05),
+      onDecrease: () => _seekFraction(shown - 0.05),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          double fractionAt(double dx) =>
+              width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => _seekFraction(fractionAt(d.localPosition.dx)),
+            onHorizontalDragStart: (d) =>
+                setState(() => _dragFraction = fractionAt(d.localPosition.dx)),
+            onHorizontalDragUpdate: (d) => setState(
+              () => _dragFraction = (_dragFraction + d.delta.dx / width).clamp(
+                0.0,
+                1.0,
+              ),
+            ),
+            onHorizontalDragEnd: (_) {
+              if (_dragFraction >= 0) _seekFraction(_dragFraction);
+              setState(() => _dragFraction = -1);
+            },
+            onHorizontalDragCancel: () => setState(() => _dragFraction = -1),
+            child: SizedBox(
+              height: 26,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Container(
+                    height: tebal,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .20),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: widget.bufferedFraction,
+                    child: Container(
+                      height: tebal,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .30),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: shown,
+                    child: Container(
+                      height: tebal,
+                      decoration: BoxDecoration(
+                        color: K.accent,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: (shown * width - (thumb + 10) / 2).clamp(
+                      0.0,
+                      width - thumb - 10 < 0 ? 0.0 : width - thumb - 10,
+                    ),
+                    child: Container(
+                      width: thumb + 10,
+                      height: thumb + 10,
+                      decoration: BoxDecoration(
+                        color: K.accent.withValues(alpha: .22),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: thumb,
+                        height: thumb,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Kapsul penanda tahan 2x — port `PenandaTahan` Kotlin: hitam 0.66,
+/// radius 50, padding 16x9, tiga panah 33x12 berkedip 700ms, teks 12 bold.
+class _PenandaTahan extends StatefulWidget {
+  const _PenandaTahan({required this.maju});
+  final bool maju;
+
+  @override
+  State<_PenandaTahan> createState() => _PenandaTahanState();
+}
+
+class _PenandaTahanState extends State<_PenandaTahan>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fase = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _fase.stop();
+    } else if (!_fase.isAnimating) {
+      _fase.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: .66),
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(widget.maju ? 1 : -1, 1, 1),
+          child: AnimatedBuilder(
+            animation: _fase,
+            builder: (_, _) => CustomPaint(
+              size: const Size(33, 12),
+              painter: _PanahPainter(_fase.value * 3),
+            ),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Text(
+          widget.maju ? 'Maju 2×' : 'Mundur 2×',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _PanahPainter extends CustomPainter {
+  const _PanahPainter(this.fase);
+  final double fase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lebar = size.width / 3;
+    for (var i = 0; i < 3; i++) {
+      final panah = Path()
+        ..moveTo(i * lebar, 0)
+        ..lineTo((i + 1) * lebar, size.height / 2)
+        ..lineTo(i * lebar, size.height)
+        ..close();
+      canvas.drawPath(
+        panah,
+        Paint()
+          ..color = Colors.white.withValues(alpha: fase.toInt() == i ? 1 : .35),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PanahPainter old) => old.fase != fase;
 }

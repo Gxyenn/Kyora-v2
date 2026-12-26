@@ -1,10 +1,23 @@
 import 'dart:async';
+import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/models.dart';
 import 'app_state.dart';
+
+/// Batas geseran mini player supaya tidak keluar layar: mendatar bebas
+/// sampai tepi, ke atas hampir setinggi layar, ke bawah sedikit saja
+/// (posisi dasarnya di atas navbar). Cermin clamp `PosisiMini` Kotlin.
+Offset clampGeserMini(Offset geser, Size layar) {
+  final maksX = layar.width / 2 - 90;
+  final minY = -(layar.height - 280);
+  return Offset(
+    geser.dx.clamp(maksX < 0 ? 0.0 : -maksX, maksX < 0 ? 0.0 : maksX),
+    geser.dy.clamp(minY > 0 ? 0.0 : minY, 40.0),
+  );
+}
 
 /// Sesi pemutar yang bertahan saat pengguna meninggalkan layar Tonton.
 /// Port ringan `PlayerHub.nowPlaying` Kotlin: video tetap berjalan di mini player
@@ -21,6 +34,16 @@ class MiniPlayerSession extends ChangeNotifier {
   double speed = 1;
   bool visible = false;
   AppState? app;
+
+  /// Geseran mini player dari posisi dasar; diingat selama aplikasi
+  /// terbuka (cermin `PosisiMini` Kotlin), reset saat app dibuka ulang.
+  Offset geser = Offset.zero;
+
+  void setGeser(Offset nilai, Size layar) {
+    geser = clampGeserMini(nilai, layar);
+    notifyListeners();
+  }
+
   Timer? _saveTimer;
 
   bool matches(String slug) =>
@@ -80,8 +103,9 @@ class MiniPlayerSession extends ChangeNotifier {
 
   void _startSaveTimer() {
     _saveTimer?.cancel();
-    _saveTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      unawaited(saveProgress());
+    // Simpan progres tiap 5 detik saat bermain, sama seperti Kotlin.
+    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (controller?.value.isPlaying == true) unawaited(saveProgress());
     });
   }
 

@@ -143,15 +143,20 @@ void main() {
     expect(app.perluMasukUlang, false);
   });
   test(
-    'failed bookmark mutation is not shown as a successful bookmark',
+    'bookmark lokal-dulu: gagal server tetap tampil dan antre sinkron',
     () async {
       app.user = UserProfile.fromJson({'id': 'user-a'});
       cloud.failBookmarks = true;
-      await expectLater(
-        app.toggleBookmark(const Anime(slug: 'a', title: 'Anime')),
-        throwsA(isA<AppFailure>()),
-      );
-      expect(app.bookmarks, isEmpty);
+      await app.toggleBookmark(const Anime(slug: 'a', title: 'Anime'));
+      expect(app.isBookmarked('a'), true);
+      expect(app.bookmarkPendingCount, 1);
+      await app.sync();
+      expect(app.isBookmarked('a'), true);
+      expect(app.bookmarkPendingCount, 1);
+      cloud.failBookmarks = false;
+      await app.sync();
+      expect(app.isBookmarked('a'), true);
+      expect(app.bookmarkPendingCount, 0);
     },
   );
   test(

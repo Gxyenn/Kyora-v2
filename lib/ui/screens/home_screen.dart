@@ -27,8 +27,9 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 ///
 /// Header akun (avatar + nama + angka riwayat/bookmark), kolom pencarian pil
 /// dengan tombol "Cari", hero populer bergiliran (`FeaturedBrowseCard`),
-/// lanjutkan tontonan, pil genre + lembar semua genre, seksi Update Terbaru
-/// (`ongoing`), dan daftar Selesai Tayang (`completed`).
+/// pil genre membungkus + lembar semua genre, seksi Update Terbaru
+/// (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
+/// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -47,7 +48,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Genre> _genres = [];
   int _unread = 0;
   Timer? _timerPolling;
+  Timer? _timerKatalog;
   int _putaranPolling = 0;
+  bool _sedangMuatKatalog = false;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
   String? _errorOngoing;
@@ -61,13 +64,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.read<AppState>();
     unawaited(app.sinkronBalasanKomentar());
     unawaited(app.periksaPermintaanMasuk());
-    // Cadangan push (cermin Home Kotlin): badge tiap 10 dtk, permintaan
-    // masuk + balasan komentar tiap 30 dtk, hanya saat Home tampil.
+    // Polling persis Home Kotlin, hanya saat beranda di depan (RESUMED):
+    // - 10 dtk: refreshInbox/badge + ticker chat global (di ChatTicker);
+    //   tiap putaran ke-3 (30 dtk) permintaan afinitas/teman masuk +
+    //   sinkron balasan komentar.
+    // - 90 dtk: seksi katalog ongoing + completed disegarkan di tempat
+    //   (genre tidak ikut, isi lama tidak dikosongkan).
     _timerPolling = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (!mounted || !TickerMode.of(context)) return;
-      final state = WidgetsBinding.instance.lifecycleState;
-      if (state != null && state != AppLifecycleState.resumed) return;
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      if (!_diDepan) return;
       _putaranPolling++;
       unawaited(_loadUnread());
       if (_putaranPolling % 3 == 0) {
@@ -76,11 +80,23 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(app.sinkronBalasanKomentar());
       }
     });
+    _timerKatalog = Timer.periodic(const Duration(seconds: 90), (_) {
+      if (!_diDepan || _sedangMuatKatalog) return;
+      unawaited(_load(refresh: true, termasukGenre: false));
+    });
+  }
+
+  bool get _diDepan {
+    if (!mounted || !TickerMode.of(context)) return false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return false;
+    return ModalRoute.of(context)?.isCurrent ?? true;
   }
 
   @override
   void dispose() {
     _timerPolling?.cancel();
+    _timerKatalog?.cancel();
     super.dispose();
   }
 
@@ -103,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadUnread();
   }
 
-  Future<void> _load({bool refresh = false}) async {
+  Future<void> _load({bool refresh = false, bool termasukGenre = true}) async {
     final api = context.read<AppState>().catalog;
     if (!refresh) {
       setState(() {
@@ -113,49 +129,55 @@ class _HomeScreenState extends State<HomeScreen> {
         _errorCompleted = null;
       });
     }
-    await Future.wait([
-      () async {
-        try {
-          final res = await api.list('ongoing', refresh: refresh);
-          if (!mounted) return;
-          setState(() {
-            _ongoing = res.items;
-            _errorOngoing = null;
-            _loadingOngoing = false;
-          });
-        } catch (e) {
-          if (!mounted) return;
-          setState(() {
-            if (_ongoing.isEmpty) _errorOngoing = friendlyError(e);
-            _loadingOngoing = false;
-          });
-        }
-      }(),
-      () async {
-        try {
-          final res = await api.list('completed', refresh: refresh);
-          if (!mounted) return;
-          setState(() {
-            _completed = res.items;
-            _errorCompleted = null;
-            _loadingCompleted = false;
-          });
-        } catch (e) {
-          if (!mounted) return;
-          setState(() {
-            if (_completed.isEmpty) _errorCompleted = friendlyError(e);
-            _loadingCompleted = false;
-          });
-        }
-      }(),
-      () async {
-        try {
-          final g = await api.genres();
-          if (!mounted) return;
-          setState(() => _genres = g);
-        } catch (_) {}
-      }(),
-    ]);
+    _sedangMuatKatalog = true;
+    try {
+      await Future.wait([
+        () async {
+          try {
+            final res = await api.list('ongoing', refresh: refresh);
+            if (!mounted) return;
+            setState(() {
+              _ongoing = res.items;
+              _errorOngoing = null;
+              _loadingOngoing = false;
+            });
+          } catch (e) {
+            if (!mounted) return;
+            setState(() {
+              if (_ongoing.isEmpty) _errorOngoing = friendlyError(e);
+              _loadingOngoing = false;
+            });
+          }
+        }(),
+        () async {
+          try {
+            final res = await api.list('completed', refresh: refresh);
+            if (!mounted) return;
+            setState(() {
+              _completed = res.items;
+              _errorCompleted = null;
+              _loadingCompleted = false;
+            });
+          } catch (e) {
+            if (!mounted) return;
+            setState(() {
+              if (_completed.isEmpty) _errorCompleted = friendlyError(e);
+              _loadingCompleted = false;
+            });
+          }
+        }(),
+        if (termasukGenre)
+          () async {
+            try {
+              final g = await api.genres();
+              if (!mounted) return;
+              setState(() => _genres = g);
+            } catch (_) {}
+          }(),
+      ]);
+    } finally {
+      _sedangMuatKatalog = false;
+    }
   }
 
   void _open(Anime anime) => openPage(context, DetailScreen(slug: anime.slug));
@@ -173,6 +195,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openGenre(Genre g) =>
       openPage(context, GenreBrowseScreen(initialSlug: g.slug));
 
+  /// Lembar Semua Genre — port `GenreBottomSheet` Kotlin: tinggi ±70%
+  /// layar, kepala lencana Apps + "All Genres" + jumlah, chip membungkus
+  /// jarak 7 padding 12/8 font 12 SemiBold.
   void _showAllGenres() {
     if (_genres.isEmpty) return;
     showModalBottomSheet<void>(
@@ -180,41 +205,92 @@ class _HomeScreenState extends State<HomeScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
       builder: (sheetCtx) => SafeArea(
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.65,
-          maxChildSize: 0.9,
-          minChildSize: 0.4,
-          builder: (_, scrollCtrl) => ListView(
-            controller: scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-            children: [
-              Text(
-                'Semua Genre',
-                style: Theme.of(sheetCtx).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${_genres.length} genre tersedia',
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: [
-                  for (final g in _genres)
-                    _GenrePill(
-                      label: g.name,
-                      onTap: () {
-                        Navigator.pop(sheetCtx);
-                        _openGenre(g);
-                      },
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetCtx).height * .7,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: K.accent.withValues(alpha: .16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
                     ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'All Genres',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${_genres.length} genres',
+                      style: const TextStyle(
+                        color: K.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        for (final g in _genres)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              Navigator.pop(sheetCtx);
+                              _openGenre(g);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: K.surface,
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                              child: Text(
+                                g.name,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: double.infinity, height: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -283,44 +359,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpen: () => openPage(context, const PremiumScreen()),
               ),
             ),
-          if (_genres.isNotEmpty) ...[
-            SectionTitle('Genre', action: 'Semua', onTap: _showAllGenres),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: LayoutBuilder(
-                builder: (_, c) => Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final g in _genres.take(8))
-                      SizedBox(
-                        width: (c.maxWidth - 10) / 2,
-                        child: _GenreTile(
-                          label: g.name,
-                          onTap: () => _openGenre(g),
-                        ),
-                      ),
-                  ],
+          // Genre persis Kotlin: judul + pil membungkus jarak 9, pil
+          // "All Genres" unggulan dulu lalu 8 genre pertama.
+          SectionTitle('Genre', onTap: _genres.isEmpty ? null : _showAllGenres),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Wrap(
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                _GenrePill(
+                  label: 'All Genres',
+                  unggulan: true,
+                  onTap: _showAllGenres,
                 ),
-              ),
+                for (final g in _genres.take(8))
+                  _GenrePill(label: g.name, onTap: () => _openGenre(g)),
+              ],
             ),
-          ],
-          if (app.historyMode.isNotEmpty) ...[
-            const SectionTitle('Lanjutkan Menonton'),
-            SizedBox(
-              height: 148,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                itemCount: app.historyMode.take(10).length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (_, i) {
-                  final h = app.historyMode[i];
-                  return _KartuLanjut(entry: h, onTap: () => _open(h.anime));
-                },
-              ),
-            ),
-          ],
+          ),
+          const SizedBox(height: 26),
           SectionTitle(
             'Update Terbaru',
             onTap: () => openPage(
@@ -416,8 +474,8 @@ class _PremiumBanner extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onOpen,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
+        margin: EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.all(14),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [K.accent.withValues(alpha: .24), K.surface],
@@ -470,9 +528,9 @@ class _PremiumBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Container(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 9, 8),
+                  padding: EdgeInsets.fromLTRB(14, 8, 9, 8),
                   decoration: BoxDecoration(
                     color: K.accent,
                     borderRadius: BorderRadius.circular(50),
@@ -702,8 +760,8 @@ class _KyoraSearchBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
+          constraints: BoxConstraints(minHeight: 52),
+          padding: EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
           child: Row(
             children: [
               Icon(KyoraIcons.search, color: K.accent, size: 20),
@@ -742,12 +800,19 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre — port `GenrePill` di `HomeScreen.kt`.
+/// Satu pil genre — port `GenrePill` di `HomeScreen.kt`: padding 14/11/9,
+/// teks 12.5 SemiBold 95%, panah 13 redup 85%. Pil unggulan "All Genres"
+/// memakai ikon petak 13 + teks aksen Bold.
 class _GenrePill extends StatelessWidget {
-  const _GenrePill({required this.label, required this.onTap});
+  const _GenrePill({
+    required this.label,
+    required this.onTap,
+    this.unggulan = false,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final bool unggulan;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -761,20 +826,24 @@ class _GenrePill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (unggulan) ...[
+              Icon(KyoraIcons.apps, size: 13, color: K.accent),
+              const SizedBox(width: 7),
+            ],
             Text(
               label,
               maxLines: 1,
               style: TextStyle(
-                color: K.text.withValues(alpha: 0.95),
+                color: unggulan ? K.accent : K.text.withValues(alpha: 0.95),
                 fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
               ),
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: 7),
             Icon(
               KyoraIcons.chevronRight,
-              size: 14,
-              color: K.muted.withValues(alpha: 0.85),
+              size: 13,
+              color: (unggulan ? K.accent : K.muted).withValues(alpha: 0.85),
             ),
           ],
         ),
@@ -862,7 +931,7 @@ class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
                     ? Duration.zero
                     : const Duration(milliseconds: 360),
                 curve: Curves.easeOutCubic,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
+                margin: EdgeInsets.symmetric(horizontal: 3),
                 width: active ? 20 : 7,
                 height: 7,
                 decoration: BoxDecoration(
@@ -976,137 +1045,4 @@ class _FeaturedBrowseCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GenreTile extends StatelessWidget {
-  const _GenreTile({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: K.surface,
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(
-                color: K.accent,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const Icon(KyoraIcons.chevronRight, size: 15, color: K.muted),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _KartuLanjut extends StatelessWidget {
-  const _KartuLanjut({required this.entry, required this.onTap});
-  final WatchEntry entry;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: SizedBox(
-      width: 236,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Poster(entry.poster),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [.3, 1],
-                  colors: [Colors.transparent, Color(0xF2111017)],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: const BoxDecoration(
-                  color: Color(0x99000000),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  KyoraIcons.playArrow,
-                  size: 18,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 10,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.animeTitle.isEmpty ? 'Tanpa judul' : entry.animeTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (entry.episodeTitle.isNotEmpty)
-                    Text(
-                      entry.episodeTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.secondaryText,
-                        fontSize: 11,
-                      ),
-                    ),
-                  const SizedBox(height: 7),
-                  LinearProgressIndicator(
-                    value: entry.progress,
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(4),
-                    color: K.accent,
-                    backgroundColor: const Color(0x40FFFFFF),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

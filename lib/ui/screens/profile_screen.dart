@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -955,6 +956,11 @@ class _BarisMenu extends StatelessWidget {
   }
 }
 
+/// Tab **Koleksi** — Bookmark dan Riwayat disatukan, port `LibraryScreen`
+/// Kotlin: judul "Library", tab segmented Bookmark/History, riwayat satu
+/// kartu per anime (wakilnya episode lanjut), tahan-lama membuka popup
+/// Pilih/Hapus, mode pilih dengan bar bawah. Saat tampil, koleksi
+/// ditarik dari server dulu (lokal tetap tampil selama menunggu).
 class CollectionScreen extends StatefulWidget {
   const CollectionScreen({
     super.key,
@@ -971,9 +977,19 @@ class CollectionScreen extends StatefulWidget {
 class _CollectionScreenState extends State<CollectionScreen> {
   late bool _history = widget.history;
   String? _opening;
-  String? _busySlug;
+  bool _memuatAwal = true;
   bool _selecting = false;
   final Set<String> _selected = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await context.read<AppState>().sync(lengkapiBookmark: true);
+      if (mounted) setState(() => _memuatAwal = false);
+    });
+  }
 
   void _exitSelection() {
     if (!_selecting && _selected.isEmpty) return;
@@ -983,11 +999,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
     });
   }
 
-  void _toggleSelected(WatchEntry entry) {
+  void _toggleSelected(String animeSlug) {
     setState(() {
-      if (!_selected.add(entry.episodeSlug)) {
-        _selected.remove(entry.episodeSlug);
-      }
+      if (!_selected.add(animeSlug)) _selected.remove(animeSlug);
       if (_selected.isEmpty) _selecting = false;
     });
   }
@@ -1018,259 +1032,249 @@ class _CollectionScreenState extends State<CollectionScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String body, String action) async {
-    final yes = await showDialog<bool>(
+  /// Konfirmasi hapus riwayat (satu anime atau terpilih). Level/XP tidak
+  /// ikut terhapus.
+  Future<bool> _confirmHapus(String judul, String isi) async {
+    final hasil = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      builder: (_) => _DialogKoleksi(
+        judul: judul,
+        isi: isi,
+        tombol: [
+          (
+            label: 'Cancel',
+            latar: K.secondary,
+            teks: K.muted,
+            bold: false,
+            hasil: false,
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(action, style: const TextStyle(color: K.rose)),
+          (
+            label: 'Delete',
+            latar: K.destructiveDeep,
+            teks: Colors.white,
+            bold: true,
+            hasil: true,
           ),
         ],
       ),
     );
-    return yes == true;
+    return hasil == true;
   }
 
-  Future<void> _removeBookmark(Anime anime) async {
-    if (_busySlug != null) return;
-    final yes = await _confirm(
-      'Hapus bookmark?',
-      '“${anime.title}” akan dihapus dari koleksimu.',
-      'Hapus',
-    );
-    if (!yes || !mounted) return;
-    setState(() => _busySlug = anime.slug);
-    try {
-      await context.read<AppState>().removeBookmark(anime);
-    } catch (e) {
-      if (mounted) message(context, e);
-    } finally {
-      if (mounted) setState(() => _busySlug = null);
-    }
-  }
-
-  Future<void> _deleteHistory(WatchEntry entry) async {
-    final yes = await _confirm(
-      'Hapus riwayat episode ini?',
-      'Riwayat “${entry.animeTitle}” — ${entry.episodeTitle.isEmpty ? 'Episode' : entry.episodeTitle} '
-          'akan dihapus dari Library dan Aktivitas. Level dan XP tidak berubah.',
-      'Hapus',
-    );
-    if (!yes || !mounted) return;
-    try {
-      await context.read<AppState>().deleteHistoryEpisode(entry);
-      if (mounted && _selected.remove(entry.episodeSlug)) {
-        setState(() {});
-      }
-    } catch (e) {
-      if (mounted) message(context, e);
-    }
-  }
-
-  Future<void> _deleteSelected(List<WatchEntry> history) async {
-    final targets = history
-        .where((e) => _selected.contains(e.episodeSlug))
-        .toList();
-    if (targets.isEmpty) return;
-    final yes = await _confirm(
-      'Hapus ${targets.length} riwayat episode?',
-      'Riwayat episode yang dipilih akan dihapus dari Library dan Aktivitas. '
-          'Level dan XP tidak berubah.',
-      'Hapus',
-    );
-    if (!yes || !mounted) return;
+  Future<void> _deleteGroup(HistoryGroup grup) async {
     final app = context.read<AppState>();
-    try {
-      for (final entry in targets) {
-        await app.deleteHistoryEpisode(entry);
-      }
-      if (mounted) _exitSelection();
-    } catch (e) {
-      if (mounted) message(context, e);
+    final kata = app.appModeLabel.toLowerCase();
+    final yes = await _confirmHapus(
+      'Delete this $kata from history?',
+      'History of “${grup.lanjut.animeTitle}” will be removed from Library '
+          'and from the History tab in your profile Activity. '
+          'Your level and XP stay the same.',
+    );
+    if (!yes || !mounted) return;
+    await app.deleteHistoryAnime(grup.animeSlug);
+  }
+
+  Future<void> _deleteSelected() async {
+    final app = context.read<AppState>();
+    final yes = await _confirmHapus(
+      'Delete ${_selected.length} history items?',
+      'The selected history will be removed from Library and your '
+          'profile Activity. Your level and XP stay the same.',
+    );
+    if (!yes || !mounted) return;
+    await app.deleteHistoryAnimes({..._selected});
+    if (mounted) _exitSelection();
+  }
+
+  /// Popup tahan-lama pada kartu riwayat: pilih beberapa, atau hapus
+  /// yang ini.
+  Future<void> _popupAksi(HistoryGroup grup) async {
+    final hasil = await showDialog<String>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      builder: (dialog) => _DialogKoleksi(
+        judul: grup.lanjut.animeTitle,
+        anak: Column(
+          spacing: 8,
+          children: [
+            _BarisAksiRiwayat(
+              icon: KyoraIcons.checkCircle,
+              label: 'Select',
+              warna: K.text,
+              onTap: () => Navigator.pop(dialog, 'pilih'),
+            ),
+            _BarisAksiRiwayat(
+              icon: KyoraIcons.deleteSweep,
+              label: 'Delete this history',
+              warna: K.rose,
+              onTap: () => Navigator.pop(dialog, 'hapus'),
+            ),
+          ],
+        ),
+        tombol: [
+          (
+            label: 'Close',
+            latar: K.biruPopup,
+            teks: K.muted,
+            bold: false,
+            hasil: 'tutup',
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (hasil == 'pilih') {
+      setState(() {
+        _selecting = true;
+        _selected
+          ..clear()
+          ..add(grup.animeSlug);
+      });
+    } else if (hasil == 'hapus') {
+      await _deleteGroup(grup);
     }
   }
 
-  Future<void> _clearHistory() async {
-    final yes = await _confirm(
-      'Hapus semua riwayat?',
-      'Seluruh riwayat tontonan akan dihapus dari akun ini. '
-          'Level dan XP tidak berubah.',
-      'Hapus semua',
-    );
-    if (!yes || !mounted) return;
-    await context.read<AppState>().clearHistory();
+  Widget _keadaanKosong(AppState app, {required bool bookmark}) {
+    if (_memuatAwal || app.koleksiSyncing) {
+      // Memuat: kerangka kartu daftar, bukan pesan kosong.
+      return bookmark
+          ? ListView(children: const [AnimeListSkeleton(tepi: 13)])
+          : ListView.separated(
+              padding: EdgeInsets.symmetric(
+                horizontal: KyoraDimensScope.of(context).paddingLayar,
+              ),
+              itemCount: 5,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, _) => const Skeleton(height: 168, radius: 22),
+            );
+    }
+    if (app.syncError != null) {
+      return _StateMessageKoleksi(
+        title: 'Belum bisa memuat',
+        subtitle: 'Periksa internetmu, lalu coba lagi.',
+        icon: KyoraIcons.cloudOff,
+        actionLabel: 'Coba Lagi',
+        onAction: () => context.read<AppState>().sync(lengkapiBookmark: true),
+      );
+    }
+    return bookmark
+        ? _StateMessageKoleksi(
+            title: 'No bookmarks yet',
+            subtitle:
+                'Mark ${app.appModeLabel.toLowerCase()} with the Save '
+                'button on the detail page.',
+            icon: KyoraIcons.bookmarkBorder,
+          )
+        : _StateMessageKoleksi(
+            title: 'No history yet',
+            subtitle: '${app.appModeLabel} you watch will show up here.',
+            icon: KyoraIcons.history,
+          );
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final pad = KyoraDimensScope.of(context).paddingLayar;
-    final history = app.historyMode;
+    final dimens = KyoraDimensScope.of(context);
+    final pad = dimens.paddingLayar;
+    final ruangBawah = MediaQuery.paddingOf(context).bottom;
+    final groups = app.historyByAnime;
     final items = app.bookmarksMode;
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.embedded)
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 16, pad, 8),
-            child: Text(
-              'Koleksi',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
-          child: Row(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Column(
             children: [
-              _TabPil(
-                label: 'Bookmark (${app.bookmarksMode.length})',
-                aktif: !_history,
-                onTap: () {
-                  _exitSelection();
-                  setState(() => _history = false);
-                },
-              ),
-              const SizedBox(width: 8),
-              _TabPil(
-                label: 'Riwayat (${history.length})',
-                aktif: _history,
-                onTap: () => setState(() => _history = true),
-              ),
-              const Spacer(),
-              if (_history && history.isNotEmpty) ...[
-                if (_selecting)
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        if (_selected.length == history.length) {
-                          _selected.clear();
-                          _selecting = false;
-                        } else {
-                          _selected
-                            ..clear()
-                            ..addAll(history.map((e) => e.episodeSlug));
-                        }
-                      });
-                    },
-                    child: Text(
-                      _selected.length == history.length
-                          ? 'Batal semua'
-                          : 'Pilih semua',
-                      style: const TextStyle(fontSize: 12),
+              // Judul ringkas: "Library" saja, tanpa keterangan jumlah.
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 10),
+                child: Row(
+                  children: [
+                    if (!widget.embedded) ...[
+                      GestureDetector(
+                        onTap: () => Navigator.maybePop(context),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: K.kartuTipis,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            KyoraIcons.arrowBack,
+                            size: 18,
+                            color: K.text,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Text(
+                        'Library',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.text,
+                          fontSize: widget.embedded ? 26 : 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
                     ),
-                  )
-                else
-                  IconButton(
-                    tooltip: 'Mode pilih',
-                    onPressed: () => setState(() => _selecting = true),
-                    icon: Icon(
-                      KyoraIcons.checkCircle,
-                      color: K.muted,
-                      size: 20,
-                    ),
-                  ),
-                IconButton(
-                  tooltip: 'Hapus semua riwayat',
-                  onPressed: _clearHistory,
-                  icon: Icon(KyoraIcons.deleteSweep, color: K.rose, size: 20),
+                  ],
                 ),
-              ],
+              ),
+              // Tab bersih tanpa garis: hanya latar lembut yang terpilih.
+              Container(
+                decoration: BoxDecoration(
+                  color: K.kartuTipis,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding: const EdgeInsets.all(4),
+                child: Row(
+                  spacing: 4,
+                  children: [
+                    _TabKoleksi(
+                      label: 'Bookmark',
+                      icon: KyoraIcons.bookmark,
+                      selected: !_history,
+                      onTap: () {
+                        _exitSelection();
+                        setState(() => _history = false);
+                      },
+                    ),
+                    _TabKoleksi(
+                      label: 'History',
+                      icon: KyoraIcons.history,
+                      selected: _history,
+                      onTap: () => setState(() => _history = true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
-        if (_history && history.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad + 4, 0, pad + 4, 8),
-            child: Text(
-              _selecting
-                  ? 'Ketuk episode untuk memilih.'
-                  : 'Ketuk untuk lanjut menonton, tahan untuk memilih.',
-              style: const TextStyle(color: K.muted, fontSize: 11.5),
-            ),
-          )
-        else if (!_history && items.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad + 4, 0, pad + 4, 8),
-            child: const Text(
-              'Tahan kartu untuk menghapus bookmark.',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
-            ),
-          ),
         Expanded(
-          child: _history
-              ? (history.isEmpty
-                    ? const StatusPanel(
-                        title: 'Belum ada riwayat tontonan',
-                        subtitle:
-                            'Riwayat akan muncul setelah kamu mulai menonton.',
-                        icon: KyoraIcons.history,
-                      )
+          child: !_history
+              ? (items.isEmpty
+                    ? _keadaanKosong(app, bookmark: true)
                     : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(
-                          pad,
-                          2,
-                          pad,
-                          28 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        itemCount: history.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) {
-                          final entry = history[i];
-                          final selected = _selected.contains(
-                            entry.episodeSlug,
-                          );
-                          return _KartuRiwayat(
-                            entry: entry,
-                            membuka: _opening == entry.episodeSlug,
-                            selecting: _selecting,
-                            selected: selected,
-                            onTap: () => _selecting
-                                ? _toggleSelected(entry)
-                                : _openHistory(entry),
-                            onLongPress: () {
-                              if (_selecting) {
-                                _toggleSelected(entry);
-                              } else {
-                                setState(() {
-                                  _selecting = true;
-                                  _selected.add(entry.episodeSlug);
-                                });
-                              }
-                            },
-                            onDelete: () => _deleteHistory(entry),
-                          );
-                        },
-                      ))
-              : (items.isEmpty
-                    ? const StatusPanel(
-                        title: 'Belum ada anime tersimpan',
-                        subtitle:
-                            'Ketuk ikon bookmark di halaman anime favoritmu.',
-                        icon: KyoraIcons.bookmarkBorder,
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(
-                          pad,
-                          2,
-                          pad,
-                          28 + MediaQuery.paddingOf(context).bottom,
-                        ),
+                        padding: EdgeInsets.only(bottom: ruangBawah),
                         itemCount: items.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) {
                           final anime = items[i];
-                          return GestureDetector(
-                            onLongPress: () => _removeBookmark(anime),
+                          // Daftar melebar penuh; kartu berjarak tepi 13.
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
                             child: AnimeListRow(
                               anime: anime,
                               onTap: () => openPage(
@@ -1280,209 +1284,443 @@ class _CollectionScreenState extends State<CollectionScreen> {
                             ),
                           );
                         },
+                      ))
+              : (groups.isEmpty
+                    ? _keadaanKosong(app, bookmark: false)
+                    : Column(
+                        children: [
+                          Expanded(
+                            child: ListView.separated(
+                              padding: EdgeInsets.fromLTRB(
+                                pad,
+                                0,
+                                pad,
+                                _selecting ? 12 : ruangBawah,
+                              ),
+                              itemCount: groups.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, i) {
+                                final grup = groups[i];
+                                return _KartuRiwayat(
+                                  grup: grup,
+                                  membuka: _opening == grup.lanjut.episodeSlug,
+                                  selecting: _selecting,
+                                  selected: _selected.contains(grup.animeSlug),
+                                  onTap: () => _selecting
+                                      ? _toggleSelected(grup.animeSlug)
+                                      : _openHistory(grup.lanjut),
+                                  onLongPress: () {
+                                    HapticFeedback.heavyImpact();
+                                    if (_selecting) {
+                                      setState(
+                                        () => _selected.add(grup.animeSlug),
+                                      );
+                                    } else {
+                                      _popupAksi(grup);
+                                    }
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                          if (_selecting)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                pad,
+                                0,
+                                pad,
+                                ruangBawah,
+                              ),
+                              child: _BarPilihRiwayat(
+                                jumlah: _selected.length,
+                                semuaTerpilih:
+                                    _selected.length == groups.length,
+                                onSemua: () {
+                                  setState(() {
+                                    if (_selected.length == groups.length) {
+                                      _selected.clear();
+                                      _selecting = false;
+                                    } else {
+                                      _selected
+                                        ..clear()
+                                        ..addAll(
+                                          groups.map((g) => g.animeSlug),
+                                        );
+                                    }
+                                  });
+                                },
+                                onBatal: _exitSelection,
+                                onHapus: () {
+                                  if (_selected.isNotEmpty) _deleteSelected();
+                                },
+                              ),
+                            ),
+                        ],
                       )),
         ),
-        if (_history && _selecting)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, 4, pad, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_selected.length} dipilih',
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _exitSelection,
-                    child: const Text('Batal'),
-                  ),
-                  const SizedBox(width: 4),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: K.rose,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: _selected.isEmpty
-                        ? null
-                        : () => _deleteSelected(history),
-                    icon: const Icon(KyoraIcons.deleteSweep, size: 17),
-                    label: Text('Hapus (${_selected.length})'),
-                  ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
 
-    if (widget.embedded) return body;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_history ? 'Riwayat tontonan' : 'Bookmark kamu'),
+    final isi = PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exitSelection();
+      },
+      child: body,
+    );
+    if (widget.embedded) return isi;
+    return Scaffold(body: SafeArea(bottom: false, child: isi));
+  }
+}
+
+/// Tab Koleksi tanpa garis: latar gradien lembut saat terpilih,
+/// transparan saat tidak.
+class _TabKoleksi extends StatelessWidget {
+  const _TabKoleksi({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dimens = KyoraDimensScope.of(context);
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          constraints: BoxConstraints(minHeight: dimens.tabTinggiMin),
+          decoration: BoxDecoration(
+            gradient: selected ? K.primaryBrush : null,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: selected ? Colors.white : K.muted),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? Colors.white : K.muted,
+                    fontSize: dimens.tabFontSp,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      body: body,
     );
   }
 }
 
+/// Kartu riwayat satu anime — port `HistoryRow` Kotlin: poster penuh
+/// sampai tepi kiri (lebar 138, tinggi min 168), lencana persen, judul,
+/// episode lanjut, bilah progres, tombol putar/penanda pilih.
 class _KartuRiwayat extends StatelessWidget {
   const _KartuRiwayat({
-    required this.entry,
+    required this.grup,
     required this.membuka,
     required this.selecting,
     required this.selected,
     required this.onTap,
     required this.onLongPress,
-    required this.onDelete,
   });
-  final WatchEntry entry;
+  final HistoryGroup grup;
   final bool membuka;
   final bool selecting;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  final VoidCallback onDelete;
-
-  String _posisi() {
-    final total = entry.durationMs;
-    if (total <= 0) return '';
-    final sisa = (total - entry.positionMs).clamp(0, total) ~/ 1000;
-    final menit = sisa ~/ 60;
-    final detik = (sisa % 60).toString().padLeft(2, '0');
-    return 'Sisa $menit:$detik';
-  }
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? K.accent.withValues(alpha: 0.14) : K.surface,
-    borderRadius: BorderRadius.circular(18),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: membuka && !selecting ? null : onTap,
-      onLongPress: onLongPress,
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            if (selecting)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Opacity(
-                  opacity: selected ? 1 : 0.35,
-                  child: Icon(
-                    KyoraIcons.checkCircle,
-                    color: selected ? K.accent : K.muted,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Poster(
-                    entry.poster,
-                    width: 64,
-                    height: 88,
-                    label: entry.animeTitle,
-                  ),
-                  if (membuka)
-                    const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  else
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .52),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        KyoraIcons.playArrow,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.animeTitle.isEmpty ? 'Tanpa judul' : entry.animeTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    entry.episodeTitle.isEmpty ? 'Episode' : entry.episodeTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 12),
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(50),
-                    child: LinearProgressIndicator(
-                      value: entry.progress,
-                      minHeight: 4,
-                      backgroundColor: K.elevated,
-                      color: K.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
+  Widget build(BuildContext context) {
+    final entry = grup.lanjut;
+    final persen = (entry.progress * 100).toInt();
+    return Material(
+      color: selected ? K.accent.withValues(alpha: 0.20) : K.kartuTipis,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: membuka && !selecting ? null : onTap,
+        onLongPress: onLongPress,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 138,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 168),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Text(
-                        entry.completed
-                            ? 'Selesai'
-                            : (_posisi().isEmpty
-                                  ? '${(entry.progress * 100).round()}%'
-                                  : _posisi()),
-                        style: const TextStyle(
-                          color: K.muted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                      if (entry.poster.isEmpty)
+                        Container(
+                          color: K.borderFill.withValues(alpha: 0.25),
+                          child: const Center(
+                            child: Icon(
+                              KyoraIcons.brokenImage,
+                              size: 18,
+                              color: K.muted,
+                            ),
+                          ),
+                        )
+                      else
+                        Poster(
+                          entry.poster,
+                          width: 138,
+                          label: entry.animeTitle,
+                        ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 34,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.72),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onDelete,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            KyoraIcons.deleteSweep,
-                            size: 17,
-                            color: K.rose,
+                      Positioned(
+                        left: 5,
+                        bottom: 5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '$persen%',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.animeTitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          height: 22 / 17,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        entry.episodeTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: K.muted, fontSize: 14),
+                      ),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(50),
+                        child: SizedBox(
+                          height: 5,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              const ColoredBox(color: K.borderFill),
+                              FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: entry.progress.clamp(0, 1),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: K.primaryBrush,
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        '$persen% ditonton',
+                        style: const TextStyle(color: K.muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: Center(
+                  child: selecting
+                      ? SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Center(
+                            child: selected
+                                ? const _CentangGradien(ukuran: 28)
+                                : Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                          ),
+                        )
+                      : Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: K.accent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: membuka
+                              ? const Center(
+                                  child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  KyoraIcons.playArrow,
+                                  size: 24,
+                                  color: K.accent,
+                                  semanticLabel: 'Lanjutkan',
+                                ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Centang lingkaran gradien penanda terpilih (`CentangGradien` Kotlin).
+class _CentangGradien extends StatelessWidget {
+  const _CentangGradien({required this.ukuran});
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: ukuran,
+    height: ukuran,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(colors: [K.violetSoft, K.violet, K.violetDeep]),
+      boxShadow: [
+        BoxShadow(color: K.accent.withValues(alpha: 0.5), blurRadius: 8),
+      ],
+    ),
+    child: CustomPaint(painter: _CentangPainter()),
+  );
+}
+
+class _CentangPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cat = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(size.width * 0.28, size.height * 0.54)
+      ..lineTo(size.width * 0.44, size.height * 0.70)
+      ..lineTo(size.width * 0.74, size.height * 0.34);
+    canvas.drawPath(path, cat);
+  }
+
+  @override
+  bool shouldRepaint(_CentangPainter oldDelegate) => false;
+}
+
+/// Baris aksi pada popup tahan-lama riwayat.
+class _BarisAksiRiwayat extends StatelessWidget {
+  const _BarisAksiRiwayat({
+    required this.icon,
+    required this.label,
+    required this.warna,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final Color warna;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: K.panelIsi,
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: warna),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: warna,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -1492,32 +1730,270 @@ class _KartuRiwayat extends StatelessWidget {
   );
 }
 
-class _TabPil extends StatelessWidget {
-  const _TabPil({
-    required this.label,
-    required this.aktif,
-    required this.onTap,
+/// Bar mode pilih: jumlah terpilih, Semua, Batal, dan Hapus. Hanya
+/// tampil saat memilih.
+class _BarPilihRiwayat extends StatelessWidget {
+  const _BarPilihRiwayat({
+    required this.jumlah,
+    required this.semuaTerpilih,
+    required this.onSemua,
+    required this.onBatal,
+    required this.onHapus,
   });
-  final String label;
-  final bool aktif;
-  final VoidCallback onTap;
+  final int jumlah;
+  final bool semuaTerpilih;
+  final VoidCallback onSemua;
+  final VoidCallback onBatal;
+  final VoidCallback onHapus;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : const Color(0x12FFFFFF),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: aktif ? Colors.white : K.muted,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    child: Row(
+      spacing: 6,
+      children: [
+        Expanded(
+          child: Text(
+            '$jumlah selected',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Flexible(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: onSemua,
+            child: Text(
+              semuaTerpilih ? 'Unselect all' : 'Select all',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: K.accent,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: onBatal,
+            child: const Text(
+              'Cancel',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: K.muted, fontSize: 12.5),
+            ),
+          ),
+        ),
+        GestureDetector(
+          onTap: onHapus,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            decoration: BoxDecoration(
+              color: K.rose,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Placeholder daftar kosong/galat — port `StateMessage` Kotlin.
+class _StateMessageKoleksi extends StatelessWidget {
+  const _StateMessageKoleksi({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.actionLabel,
+    this.onAction,
+  });
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+    child: Column(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(icon, size: 24, color: K.muted),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: K.muted, fontSize: 11.5),
+        ),
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: onAction,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              decoration: BoxDecoration(
+                gradient: K.primaryBrush,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                actionLabel!,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Dialog Koleksi — permukaan `KyoraAlertDialog` Kotlin: radius 28,
+/// drag handle, judul 15 bold, isi 12/17 redup, tombol pil min 48.
+class _DialogKoleksi extends StatelessWidget {
+  const _DialogKoleksi({
+    required this.judul,
+    this.isi,
+    this.anak,
+    required this.tombol,
+  });
+  final String judul;
+  final String? isi;
+  final Widget? anak;
+  final List<
+    ({String label, Color latar, Color teks, bool bold, Object? hasil})
+  >
+  tombol;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: K.sheetSurface,
+    surfaceTintColor: Colors.transparent,
+    insetPadding: const EdgeInsets.all(24),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 10),
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              judul,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (isi != null)
+              Text(
+                isi!,
+                style: const TextStyle(
+                  color: K.muted,
+                  fontSize: 12,
+                  height: 17 / 12,
+                ),
+              ),
+            ?anak,
+            const SizedBox(height: 20),
+            Row(
+              spacing: 10,
+              children: [
+                for (final t in tombol)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(context, t.hasil),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.latar,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          t.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: t.teks,
+                            fontSize: 13,
+                            fontWeight: t.bold
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     ),

@@ -67,6 +67,16 @@ class MainActivity : FlutterActivity() {
                             am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                             result.success(target.toDouble() / max)
                         }
+                        "setKeepScreenOn" -> {
+                            // Reader komik: layar tetap menyala selama membaca
+                            // (setara keepScreenOn di ReaderScreen.kt).
+                            if (call.argument<Boolean>("value") == true) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            }
+                            result.success(null)
+                        }
                         "openUrl" -> {
                             val url = call.argument<String>("url") ?: ""
                             if (url.startsWith("http://") || url.startsWith("https://")) {

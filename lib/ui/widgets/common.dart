@@ -86,6 +86,8 @@ class Poster extends StatelessWidget {
           ? placeholder
           : CachedNetworkImage(
               imageUrl: url,
+              // Header gambar persis Kotlin (UA browser + Accept tanpa AVIF).
+              httpHeaders: headerGambarKyora,
               width: width,
               height: height,
               fit: fit,
