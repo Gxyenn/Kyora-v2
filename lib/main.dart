@@ -5,9 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/config.dart';
 import 'data/download_service.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
+import 'state/mini_player.dart';
+import 'ui/chat_theme.dart';
+import 'ui/gate_logic.dart';
 import 'ui/screens/downloads_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/maintenance_screen.dart';
@@ -123,22 +127,51 @@ class _Gate extends StatefulWidget {
 
 class _GateState extends State<_Gate> with WidgetsBindingObserver {
   _EntryGate _gate = _EntryGate.splash;
+  _EntryGate _efektifTerakhir = _EntryGate.splash;
   bool _tiraiSplash = false;
   int _putaranSplash = 0;
   bool _routingPush = false;
   bool _izinDiminta = false;
+  bool _evaluasiTerjadwal = false;
+  int _revisiModeTerakhir = 0;
+  bool _masukLagiDitangani = false;
+  GerbangAplikasi? _gerbangTerakhir;
+
+  // Keadaan offline global (semua gate): cek 2 detik, konfirmasi 2x.
+  Timer? _timerOffline;
+  bool _offline = false;
+  bool _pernahOnline = false;
+  bool _popupOfflineDitutup = false;
+  bool _bannerOfflineDitutup = false;
+  int _gagalBeruntun = 0;
+  bool _cekOfflineBerjalan = false;
+  Route<void>? _rutePopupOffline;
+  bool _popupOfflineSedangDitutup = false;
+
+  Timer? _timerBroadcast;
+  String? _broadcastTerjadwal;
+  bool _dialogUsernameTerbuka = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     PushService.instance.targetTertunda.addListener(_cobaRoutingPush);
+    halamanLuringAktif.addListener(_jadwalEvaluasi);
+    unawaited(_cekOffline());
+    _timerOffline = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_cekOffline()),
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     PushService.instance.targetTertunda.removeListener(_cobaRoutingPush);
+    halamanLuringAktif.removeListener(_jadwalEvaluasi);
+    _timerOffline?.cancel();
+    _timerBroadcast?.cancel();
     super.dispose();
   }
 
@@ -149,22 +182,38 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     if (app.appDiDepan) {
       unawaited(PushService.instance.izinAktif());
       unawaited(app.segarkanBadgeNotifikasi());
+      unawaited(_cekOffline());
+      if (app.user != null) {
+        // Kembali ke depan: segarkan gerbang tanpa menunggu timer 60 detik.
+        unawaited(app.loadRemoteConfig());
+        unawaited(app.refreshBanStatus());
+        unawaited(app.loadMuteStatus());
+        unawaited(app.pastikanSesi());
+        unawaited(app.refreshUpdateCepat());
+      }
       _cobaRoutingPush();
+      _jadwalEvaluasi();
     }
   }
 
-  /// Target tap ditahan sampai gate app siap (login/maintenance/ban lewat).
+  GerbangAplikasi _keputusan(AppState app) => pilihGerbangAplikasi(
+    banned: app.user != null && app.banInfo?.banned == true,
+    perluMasukUlang: app.perluMasukUlang,
+    maintenance: app.maintenance,
+    adaUpdate: app.user != null && app.availableUpdate != null,
+  );
+
+  /// Target tap ditahan sampai shell benar-benar tampil.
   void _cobaRoutingPush() {
     if (!mounted || _routingPush) return;
     final target = PushService.instance.targetTertunda.value;
     if (target == null) return;
     final app = context.read<AppState>();
     if (_tiraiSplash ||
-        _gate != _EntryGate.app ||
+        _efektifTerakhir != _EntryGate.app ||
+        _keputusan(app) != GerbangAplikasi.shell ||
         app.user == null ||
-        app.maintenance ||
-        app.banInfo?.banned == true ||
-        app.availableUpdate?.mandatory == true) {
+        _rutePopupOffline != null) {
       return;
     }
     _routingPush = true;
@@ -191,6 +240,8 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
       _tiraiSplash = true;
       if (app.masukLagi || !app.termsAccepted) {
         _gate = _EntryGate.onboarding;
+      } else if (app.perluMasukUlang) {
+        _gate = _EntryGate.app;
       } else if (app.user == null) {
         _gate = _EntryGate.login;
       } else {
@@ -200,50 +251,288 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _cekOffline() async {
+    if (_cekOfflineBerjalan) return;
+    _cekOfflineBerjalan = true;
+    try {
+      final ok = await cekKoneksiInternet();
+      if (!mounted) return;
+      if (ok) {
+        _gagalBeruntun = 0;
+        _pernahOnline = true;
+        if (_offline) {
+          setState(() {
+            _offline = false;
+            _popupOfflineDitutup = false;
+            _bannerOfflineDitutup = false;
+          });
+          koneksiOffline.value = false;
+          _tutupPopupOffline();
+          _jadwalEvaluasi();
+        }
+      } else {
+        _gagalBeruntun++;
+        if (_gagalBeruntun >= 2 && !_offline) {
+          setState(() {
+            _offline = true;
+            _popupOfflineDitutup = false;
+            _bannerOfflineDitutup = false;
+          });
+          koneksiOffline.value = true;
+          _jadwalEvaluasi();
+        }
+      }
+    } finally {
+      _cekOfflineBerjalan = false;
+    }
+  }
+
+  void _tandaiOnline() {
+    _gagalBeruntun = 0;
+    _pernahOnline = true;
+    if (!_offline) return;
+    setState(() {
+      _offline = false;
+      _popupOfflineDitutup = false;
+      _bannerOfflineDitutup = false;
+    });
+    koneksiOffline.value = false;
+    _jadwalEvaluasi();
+  }
+
+  void _tutupPopupOffline() {
+    final rute = _rutePopupOffline;
+    if (rute == null || _popupOfflineSedangDitutup) return;
+    _popupOfflineSedangDitutup = true;
+    kunciNavigatorKyora.currentState?.removeRoute(rute);
+  }
+
+  void _tampilkanPopupOffline() {
+    final navigator = kunciNavigatorKyora.currentState;
+    if (navigator == null) return;
+    final bisaUnduhan =
+        _efektifTerakhir == _EntryGate.splash ||
+        _efektifTerakhir == _EntryGate.app;
+    late final Route<void> rute;
+    rute = rutePopupOffline(
+      context: context,
+      saatBuka: !_pernahOnline,
+      jumlahSiap: DownloadManager.instance.tasks.where((d) => d.done).length,
+      bisaUnduhan: bisaUnduhan,
+      onOpenDownloads: () {
+        _popupOfflineSedangDitutup = true;
+        if (!mounted) return;
+        setState(() {
+          // Popup ditinggalkan ke Unduhan: banner in-layout mengambil
+          // alih di shell, popup tidak muncul lagi episode offline ini.
+          _popupOfflineDitutup = true;
+          _bannerOfflineDitutup = false;
+        });
+        final ctx = kunciNavigatorKyora.currentContext;
+        if (ctx != null && ctx.mounted) {
+          unawaited(openPage(ctx, const DownloadsScreen()));
+        }
+      },
+      onOnline: () {
+        _popupOfflineSedangDitutup = true;
+        _tandaiOnline();
+      },
+    );
+    _rutePopupOffline = rute;
+    _popupOfflineSedangDitutup = false;
+    unawaited(
+      navigator.push<void>(rute).whenComplete(() {
+        if (identical(_rutePopupOffline, rute)) {
+          _rutePopupOffline = null;
+          _popupOfflineSedangDitutup = false;
+        }
+        _jadwalEvaluasi();
+      }),
+    );
+  }
+
+  void _ulangSplash({bool bersihkanTema = false}) {
+    final app = context.read<AppState>();
+    unawaited(MiniPlayerSession.instance.clear());
+    _tutupPopupOffline();
+    kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
+    if (bersihkanTema) {
+      unawaited(ThemeController.instance.load(app.preferences));
+      unawaited(ChatThemeStore.instance.load(app.preferences));
+    }
+    _timerBroadcast?.cancel();
+    _broadcastTerjadwal = null;
+    setState(() {
+      _putaranSplash++;
+      _gate = _EntryGate.splash;
+      _tiraiSplash = false;
+      _gerbangTerakhir = null;
+    });
+    _jadwalEvaluasi();
+  }
+
+  void _jadwalEvaluasi() {
+    if (_evaluasiTerjadwal || !mounted) return;
+    _evaluasiTerjadwal = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _evaluasiTerjadwal = false;
+      if (mounted) _evaluasi();
+    });
+  }
+
+  void _evaluasi() {
+    final app = context.read<AppState>();
+
+    // Ganti mode konten: tutup player + ulang splash (cermin Kotlin).
+    if (app.revisiMode != _revisiModeTerakhir) {
+      _revisiModeTerakhir = app.revisiMode;
+      if (_gate != _EntryGate.splash && !_tiraiSplash) {
+        _ulangSplash();
+        return;
+      }
+    }
+
+    // Keluar akun: splash -> onboarding -> login, tema ikut ter-reset.
+    if (app.masukLagi && !_masukLagiDitangani) {
+      _masukLagiDitangani = true;
+      if (_gate != _EntryGate.splash || _tiraiSplash) {
+        _ulangSplash(bersihkanTema: true);
+        return;
+      }
+    }
+    if (!app.masukLagi) _masukLagiDitangani = false;
+
+    final keputusan = _keputusan(app);
+    final diApp = _efektifTerakhir == _EntryGate.app;
+
+    // Gerbang keras yang baru aktif menutup rute di atas shell supaya
+    // ban/maintenance/update benar-benar menutupi aplikasi.
+    if (diApp &&
+        keputusan != GerbangAplikasi.shell &&
+        _gerbangTerakhir != keputusan) {
+      _tutupPopupOffline();
+      kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
+    }
+    _gerbangTerakhir = diApp ? keputusan : null;
+
+    // Popup offline di semua gate kecuali halaman luring.
+    if (halamanLuringAktif.value > 0) {
+      _tutupPopupOffline();
+    } else if (_offline && !_popupOfflineDitutup && _rutePopupOffline == null) {
+      _tampilkanPopupOffline();
+    }
+
+    final shellAktif =
+        diApp && keputusan == GerbangAplikasi.shell && !_tiraiSplash;
+    if (shellAktif && app.user != null) {
+      _mintaIzinSekali(app);
+      _cobaRoutingPush();
+    }
+
+    // Username wajib mendahului broadcast.
+    final perluUsername =
+        shellAktif &&
+        !_offline &&
+        app.user != null &&
+        app.user!.handle.trim().isEmpty;
+    if (perluUsername) {
+      _timerBroadcast?.cancel();
+      _broadcastTerjadwal = null;
+      if (!_dialogUsernameTerbuka) {
+        _dialogUsernameTerbuka = true;
+        unawaited(
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => _DialogUsernameWajib(app: app),
+          ).whenComplete(() {
+            _dialogUsernameTerbuka = false;
+            _jadwalEvaluasi();
+          }),
+        );
+      }
+      return;
+    }
+
+    // Broadcast: hanya shell, hormati delay/show_once/link (dialog).
+    final broadcast = shellAktif && !_offline ? app.broadcastToShow : null;
+    if (broadcast == null) {
+      _timerBroadcast?.cancel();
+      _broadcastTerjadwal = null;
+      return;
+    }
+    if (_broadcastTerjadwal == broadcast.fingerprint) return;
+    _timerBroadcast?.cancel();
+    _broadcastTerjadwal = broadcast.fingerprint;
+    _timerBroadcast = Timer(Duration(seconds: broadcast.delaySeconds), () {
+      if (!mounted) return;
+      final sekarang = context.read<AppState>();
+      if (_efektifTerakhir != _EntryGate.app ||
+          _keputusan(sekarang) != GerbangAplikasi.shell ||
+          _tiraiSplash ||
+          _offline ||
+          sekarang.broadcastToShow?.fingerprint != broadcast.fingerprint) {
+        _broadcastTerjadwal = null;
+        _jadwalEvaluasi();
+        return;
+      }
+      unawaited(
+        showBroadcastDialog(
+          context,
+          broadcast,
+          onDismiss: () => unawaited(sekarang.dismissBroadcast()),
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    // Keluar dari akun memutar ulang seluruh alur pembuka: splash → kebijakan → login.
-    if (app.masukLagi && _gate != _EntryGate.splash && !_tiraiSplash) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _putaranSplash++;
-          _gate = _EntryGate.splash;
-        });
-      });
-    }
 
-    // Bila sesi kedaluwarsa saat sudah berada di aplikasi, arahkan ke login.
-    final efektif = (_gate == _EntryGate.app && app.user == null)
+    // Sesi yang belum pulih tetap di cabang app (layar masuk-ulang);
+    // tanpa itu, user kosong berarti login/onboarding.
+    final efektif =
+        (_gate == _EntryGate.app && app.user == null && !app.perluMasukUlang)
         ? (app.termsAccepted ? _EntryGate.login : _EntryGate.onboarding)
         : (_gate == _EntryGate.login && app.user != null)
         ? _EntryGate.app
         : _gate;
+    _efektifTerakhir = efektif;
+    _jadwalEvaluasi();
 
-    if (efektif == _EntryGate.app && app.user != null) {
-      _mintaIzinSekali(app);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _cobaRoutingPush());
-    }
+    final keputusan = _keputusan(app);
     final dasar = switch (efektif) {
       _EntryGate.splash => const SizedBox.expand(),
       _EntryGate.onboarding => OnboardingScreen(
         onAccepted: () => setState(() {
-          _gate = app.user == null ? _EntryGate.login : _EntryGate.app;
+          _gate = (app.user == null && !app.perluMasukUlang)
+              ? _EntryGate.login
+              : _EntryGate.app;
         }),
       ),
       _EntryGate.login => LoginScreen(
         onSignedIn: () => setState(() => _gate = _EntryGate.app),
       ),
-      _EntryGate.app => _Shell(key: ValueKey(app.user!.id)),
+      // Urutan gerbang keras hanya di dalam cabang app:
+      // Ban > masuk-ulang > Maintenance > Update > Shell.
+      _EntryGate.app => switch (keputusan) {
+        GerbangAplikasi.ban => const BanScreen(),
+        GerbangAplikasi.masukUlang => const PerluMasukUlangScreen(),
+        GerbangAplikasi.maintenance => const MaintenanceScreen(),
+        GerbangAplikasi.update => UpdateScreen(
+          mandatory: true,
+          update: app.availableUpdate,
+        ),
+        GerbangAplikasi.shell => _Shell(
+          key: ValueKey(app.user!.id),
+          tampilBannerOffline:
+              _offline && _popupOfflineDitutup && !_bannerOfflineDitutup,
+          onTutupBannerOffline: () =>
+              setState(() => _bannerOfflineDitutup = true),
+        ),
+      },
     };
-    final tujuan = app.maintenance
-        ? const MaintenanceScreen()
-        : (app.user != null && app.banInfo?.banned == true)
-        ? const BanScreen()
-        : (app.user != null && app.availableUpdate?.mandatory == true)
-        ? UpdateScreen(mandatory: true, update: app.availableUpdate)
-        : dasar;
 
     return Stack(
       fit: StackFit.expand,
@@ -251,7 +540,10 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 380),
           switchInCurve: Curves.easeOutCubic,
-          child: KeyedSubtree(key: ValueKey(efektif), child: tujuan),
+          child: KeyedSubtree(
+            key: ValueKey('${efektif.name}-${keputusan.name}'),
+            child: dasar,
+          ),
         ),
         if (_gate == _EntryGate.splash || _tiraiSplash)
           SplashScreen(
@@ -265,8 +557,95 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
   }
 }
 
+/// Dialog username wajib: tidak bisa ditutup sebelum tersimpan.
+class _DialogUsernameWajib extends StatefulWidget {
+  const _DialogUsernameWajib({required this.app});
+  final AppState app;
+  @override
+  State<_DialogUsernameWajib> createState() => _DialogUsernameWajibState();
+}
+
+class _DialogUsernameWajibState extends State<_DialogUsernameWajib> {
+  final _teks = TextEditingController();
+  String? _error;
+  bool _menyimpan = false;
+
+  @override
+  void dispose() {
+    _teks.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    if (_menyimpan) return;
+    setState(() {
+      _menyimpan = true;
+      _error = null;
+    });
+    try {
+      await widget.app.setHandle(_teks.text);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _menyimpan = false;
+          _error = friendlyError(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: AlertDialog(
+      backgroundColor: K.sheetSurface,
+      title: const Text('Atur @username'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Username dipakai untuk mention dan profil publik. Isi dulu untuk melanjutkan.',
+            style: TextStyle(color: K.muted, fontSize: 12.5, height: 1.45),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _teks,
+            autofocus: true,
+            maxLength: 20,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+            ],
+            decoration: InputDecoration(
+              prefixText: '@',
+              labelText: 'Username',
+              helperText: '3–20 karakter huruf (a–z) dan angka.',
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
+            onSubmitted: (_) => _simpan(),
+          ),
+        ],
+      ),
+      actions: [
+        FilledButton(
+          onPressed: _menyimpan ? null : _simpan,
+          child: Text(_menyimpan ? 'Menyimpan…' : 'Simpan'),
+        ),
+      ],
+    ),
+  );
+}
+
 class _Shell extends StatefulWidget {
-  const _Shell({super.key});
+  const _Shell({
+    super.key,
+    required this.tampilBannerOffline,
+    required this.onTutupBannerOffline,
+  });
+  final bool tampilBannerOffline;
+  final VoidCallback onTutupBannerOffline;
   @override
   State<_Shell> createState() => _ShellState();
 }
@@ -274,51 +653,6 @@ class _Shell extends StatefulWidget {
 class _ShellState extends State<_Shell> {
   int tab = 0;
   final Set<int> visited = {0};
-  String _broadcastShown = '';
-  bool _offline = false, _offlineDismissed = false;
-  Timer? _netTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _cekNet();
-    _netTimer = Timer.periodic(const Duration(seconds: 20), (_) => _cekNet());
-  }
-
-  @override
-  void dispose() {
-    _netTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _cekNet() async {
-    final ok = await cekKoneksiInternet();
-    if (!mounted) return;
-    if (ok && _offline) {
-      setState(() {
-        _offline = false;
-        _offlineDismissed = false;
-      });
-    } else if (!ok && !_offline) {
-      setState(() => _offline = true);
-    }
-  }
-
-  void _maybeBroadcast(AppState app) {
-    final b = app.broadcastToShow;
-    if (b == null) return;
-    final key = b.id.isNotEmpty ? b.id : b.message.hashCode.toString();
-    if (_broadcastShown == key) return;
-    _broadcastShown = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await showBroadcastDialog(
-        context,
-        b,
-        onDismiss: () => app.dismissBroadcast(),
-      );
-    });
-  }
 
   void select(int value) => setState(() {
     tab = value;
@@ -328,7 +662,6 @@ class _ShellState extends State<_Shell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    _maybeBroadcast(app);
     final dimens = KyoraDimensScope.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final reserved =
@@ -336,101 +669,107 @@ class _ShellState extends State<_Shell> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Stack(
+        child: Column(
           children: [
-            // Konten lewat di bawah navbar (melayang, seperti Kotlin). Ruang gulir
-            // bawah diteruskan lewat MediaQuery ke tiap tab.
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                padding: MediaQuery.paddingOf(
-                  context,
-                ).copyWith(bottom: reserved),
+            // Banner offline in-layout: mendorong konten turun, tampil
+            // setelah popup offline ditinggalkan ke Unduhan.
+            if (widget.tampilBannerOffline)
+              OfflineBanner(
+                jumlahSiap: DownloadManager.instance.tasks
+                    .where((d) => d.status == 'done')
+                    .length,
+                onOpenDownloads: () =>
+                    openPage(context, const DownloadsScreen()),
+                onDismiss: widget.onTutupBannerOffline,
               ),
-              child: IndexedStack(
-                key: ValueKey(app.contentMode),
-                index: tab,
+            Expanded(
+              child: Stack(
                 children: [
-                  TickerMode(
-                    enabled: tab == 0,
-                    child: HomeScreen(
-                      onSearch: () => openPage(
+                  // Konten lewat di bawah navbar (melayang, seperti Kotlin). Ruang gulir
+                  // bawah diteruskan lewat MediaQuery ke tiap tab.
+                  MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      padding: MediaQuery.paddingOf(
                         context,
-                        const KyoraBackdrop(
-                          child: Scaffold(
-                            body: SafeArea(child: SearchScreen()),
+                      ).copyWith(bottom: reserved),
+                    ),
+                    child: IndexedStack(
+                      key: ValueKey(app.contentMode),
+                      index: tab,
+                      children: [
+                        TickerMode(
+                          enabled: tab == 0,
+                          child: HomeScreen(
+                            onSearch: () => openPage(
+                              context,
+                              const KyoraBackdrop(
+                                child: Scaffold(
+                                  body: SafeArea(child: SearchScreen()),
+                                ),
+                              ),
+                            ),
+                            onProfile: () => select(4),
                           ),
                         ),
-                      ),
-                      onProfile: () => select(4),
+                        visited.contains(1)
+                            ? TickerMode(
+                                enabled: tab == 1,
+                                child: const ExploreScreen(),
+                              )
+                            : const SizedBox.shrink(),
+                        visited.contains(2)
+                            ? TickerMode(
+                                enabled: tab == 2,
+                                child: const ScheduleScreen(),
+                              )
+                            : const SizedBox.shrink(),
+                        visited.contains(3)
+                            ? TickerMode(
+                                enabled: tab == 3,
+                                child: const CollectionScreen(embedded: true),
+                              )
+                            : const SizedBox.shrink(),
+                        visited.contains(4)
+                            ? TickerMode(
+                                enabled: tab == 4,
+                                child: const ProfileScreen(),
+                              )
+                            : const SizedBox.shrink(),
+                      ],
                     ),
                   ),
-                  visited.contains(1)
-                      ? TickerMode(
-                          enabled: tab == 1,
-                          child: const ExploreScreen(),
-                        )
-                      : const SizedBox.shrink(),
-                  visited.contains(2)
-                      ? TickerMode(
-                          enabled: tab == 2,
-                          child: const ScheduleScreen(),
-                        )
-                      : const SizedBox.shrink(),
-                  visited.contains(3)
-                      ? TickerMode(
-                          enabled: tab == 3,
-                          child: const CollectionScreen(embedded: true),
-                        )
-                      : const SizedBox.shrink(),
-                  visited.contains(4)
-                      ? TickerMode(
-                          enabled: tab == 4,
-                          child: const ProfileScreen(),
-                        )
-                      : const SizedBox.shrink(),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom:
+                        dimens.navBarTinggi +
+                        dimens.navBarPaddingV * 2 +
+                        bottomInset +
+                        14,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: const MiniPlayerBar(),
+                      ),
+                    ),
+                  ),
+                  FloatingChatButton(bottom: reserved + 80),
+                  if (app.xpPopup != null)
+                    XpPopupOverlay(
+                      gain: app.xpPopup!,
+                      onClose: app.clearXpPopup,
+                    ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: KyoraNavBar(
+                      selectedIndex: tab,
+                      onSelect: select,
+                      dimens: dimens,
+                    ),
+                  ),
                 ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom:
-                  dimens.navBarTinggi +
-                  dimens.navBarPaddingV * 2 +
-                  bottomInset +
-                  14,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: const MiniPlayerBar(),
-                ),
-              ),
-            ),
-            if (_offline && !_offlineDismissed)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: OfflineBanner(
-                  jumlahSiap: DownloadManager.instance.tasks
-                      .where((d) => d.status == 'done')
-                      .length,
-                  onOpenDownloads: () =>
-                      openPage(context, const DownloadsScreen()),
-                  onDismiss: () => setState(() => _offlineDismissed = true),
-                ),
-              ),
-            FloatingChatButton(bottom: reserved + 80),
-            if (app.xpPopup != null)
-              XpPopupOverlay(gain: app.xpPopup!, onClose: app.clearXpPopup),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: KyoraNavBar(
-                selectedIndex: tab,
-                onSelect: select,
-                dimens: dimens,
               ),
             ),
           ],

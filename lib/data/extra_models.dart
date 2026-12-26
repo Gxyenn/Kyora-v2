@@ -429,12 +429,34 @@ class PremiumInfo {
 
 class MaintenanceInfo {
   MaintenanceInfo.fromJson(Json? j)
-    : active = j?['active'] == true,
-      message = textOf(j?['message'], 'Kyora sedang dalam perawatan.'),
+    : enabled = j?['enabled'] == true,
+      title = textOf(j?['title']).trim().isEmpty
+          ? 'Kyora sedang dirawat'
+          : textOf(j?['title']).trim(),
+      message = textOf(j?['message']).trim().isEmpty
+          ? 'Kami sedang membenahi beberapa bagian supaya lebih nyaman '
+                'dipakai. Coba lagi sebentar lagi ya.'
+          : textOf(j?['message']).trim(),
       untilMs = intOf(j?['until_ms']);
-  final bool active;
+  final bool enabled;
+  final String title;
   final String message;
+
+  /// Epoch ms kapan perawatan berakhir. `0` = sampai dimatikan pemilik.
   final int untilMs;
+
+  /// Cermin `MaintenanceState.blocksNow` Kotlin.
+  bool blocksNow([int? nowMs]) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    return enabled && (untilMs <= 0 || now < untilMs);
+  }
+
+  bool get active => blocksNow();
+
+  int? remainingMs([int? nowMs]) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    return untilMs > now ? untilMs - now : null;
+  }
 }
 
 class BroadcastInfo {
@@ -446,9 +468,17 @@ class BroadcastInfo {
       icon = textOf(j?['icon'], 'kyora'),
       link = textOf(j?['link']),
       linkLabel = textOf(j?['link_label'], textOf(j?['linkLabel'])),
+      delaySeconds = intOf(j?['delay_seconds'], 2).clamp(0, 60),
+      showOnce = j?['show_once'] != false,
       active = j?['active'] == true || j?['enabled'] == true;
   final String id, title, message, imageUrl, icon, link, linkLabel;
+  final int delaySeconds;
+  final bool showOnce;
   final bool active;
+
+  /// Penanda popup yang sudah ditutup (cermin `fingerprint` Kotlin).
+  String get fingerprint => id.isNotEmpty ? id : '$title|$message|$link';
+  bool get hasContent => active && (title.isNotEmpty || message.isNotEmpty);
 }
 
 class AppUpdate {
@@ -457,7 +487,7 @@ class AppUpdate {
       versionCode = intOf(j?['version_code'], intOf(j?['versionCode'])),
       url = textOf(j?['url']),
       notes = textOf(j?['notes']),
-      mandatory = j?['mandatory'] != false,
+      mandatory = j?['mandatory'] == true,
       publishedAt = intOf(j?['published_at'], intOf(j?['publishedAt']));
   final String version, url, notes;
   final int versionCode, publishedAt;
@@ -478,13 +508,16 @@ class RemoteConfig {
           .where((e) => e.isNotEmpty)
           .toList(),
       chatFilterEnabled = objectOf(j['chat_filter'])['enabled'] != false,
-      chatFilterExtra =
-          (objectOf(j['chat_filter'])['extra_words'] is List
-                  ? objectOf(j['chat_filter'])['extra_words'] as List
-                  : const [])
-              .map((e) => textOf(e))
-              .where((e) => e.isNotEmpty)
-              .toList(),
+      chatFilterExtra = _daftarKata(
+        objectOf(j['chat_filter'])['extra_words'],
+      ).ifEmptyDaftar(_daftarKata(objectOf(j['chat_filter'])['words'])),
+      chatFilterDisabledBase = _daftarKata(
+        objectOf(j['chat_filter'])['disabled_base'],
+      ),
+      chatFilterBase = _daftarKata(objectOf(j['chat_filter'])['base_words']),
+      chatFilterBaseShort = _daftarKata(
+        objectOf(j['chat_filter'])['base_words_short'],
+      ),
       update = AppUpdate.fromJson(
         j['update'] is Map ? objectOf(j['update']) : null,
       );
@@ -493,7 +526,52 @@ class RemoteConfig {
   final List<String> avatarIcons;
   final bool chatFilterEnabled;
   final List<String> chatFilterExtra;
+
+  /// Kata bawaan yang dimatikan admin/Developer (`disabled_base`).
+  final List<String> chatFilterDisabledBase;
+
+  /// Daftar bawaan dari server (`base_words` + `base_words_short`).
+  final List<String> chatFilterBase;
+  final List<String> chatFilterBaseShort;
   final AppUpdate update;
+
+  /// Kata yang benar-benar disaring di klien: tambahan selalu aktif,
+  /// bawaan yang tidak dimatikan lewat `disabled_base` (semantik server:
+  /// `disabled_base` tidak bisa mematikan `extra_words`).
+  List<String> get chatFilterWords {
+    final mati = chatFilterDisabledBase
+        .map((w) => w.trim().toLowerCase())
+        .toSet();
+    final hasil = <String>[];
+    final terlihat = <String>{};
+    void tambah(String kata, {required bool bisaDimatikan}) {
+      final kunci = kata.trim().toLowerCase();
+      if (kunci.isEmpty ||
+          (bisaDimatikan && mati.contains(kunci)) ||
+          !terlihat.add(kunci)) {
+        return;
+      }
+      hasil.add(kata);
+    }
+
+    for (final kata in chatFilterExtra) {
+      tambah(kata, bisaDimatikan: false);
+    }
+    for (final kata in [...chatFilterBase, ...chatFilterBaseShort]) {
+      tambah(kata, bisaDimatikan: true);
+    }
+    return hasil;
+  }
+}
+
+List<String> _daftarKata(Object? v) => (v is List ? v : const [])
+    .map((e) => textOf(e).trim())
+    .where((e) => e.isNotEmpty)
+    .toSet()
+    .toList();
+
+extension on List<String> {
+  List<String> ifEmptyDaftar(List<String> lain) => isEmpty ? lain : this;
 }
 
 /* --------------------------------------------------------- Ban, mute & admin ---- */

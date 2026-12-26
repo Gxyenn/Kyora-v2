@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config.dart';
 import '../theme.dart';
+import '../widgets/broadcast_offline.dart' show cekKoneksiInternet;
 import '../widgets/kyora_logo.dart';
 
 /// Splash — port `SplashScreen` di `AuthScreens.kt`.
@@ -22,6 +23,7 @@ class SplashScreen extends StatefulWidget {
     required this.onSelesai,
     this.prepare,
     this.healthCheck,
+    this.onlineCheck,
   });
 
   /// Dipanggil saat data siap: layar tujuan mulai disusun di bawah splash.
@@ -35,6 +37,10 @@ class SplashScreen extends StatefulWidget {
 
   /// Bisa diganti di pengujian.
   final Future<bool> Function()? healthCheck;
+
+  /// Bisa diganti di pengujian. Bila [healthCheck] diisi tanpa ini,
+  /// penantian online dilewati (seam pengujian lama).
+  final Future<bool> Function()? onlineCheck;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -107,17 +113,29 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _jalan() async {
+    // Tanpa internet splash tetap menunggu (tanpa batas), cermin Kotlin:
+    // popup offline di gerbang yang memberi jalan pintas ke Unduhan.
+    final cekOnline =
+        widget.onlineCheck ??
+        (widget.healthCheck == null ? cekKoneksiInternet : null);
+    if (cekOnline != null) {
+      var gagal = 0;
+      while (_hidup && !await cekOnline()) {
+        gagal++;
+        if (gagal >= 2 && mounted) {
+          setState(() => _status = 'Menunggu koneksi');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+      }
+      if (!_hidup) return;
+      if (mounted) setState(() => _status = 'Menghubungkan server');
+    }
     final mulai = DateTime.now();
     final cek = widget.healthCheck ?? serverSiap;
     // Tunggu server menjawab; setelah 20 detik tetap lanjut agar tidak macet.
-    var gagal = 0;
     while (_hidup &&
         !await cek() &&
         DateTime.now().difference(mulai) < const Duration(seconds: 20)) {
-      gagal++;
-      if (gagal >= 2 && mounted) {
-        setState(() => _status = 'Menunggu koneksi');
-      }
       await Future<void>.delayed(const Duration(milliseconds: 1500));
     }
     if (!_hidup) return;
@@ -315,7 +333,10 @@ class _Aura extends CustomPainter {
           ],
         ).createShader(Rect.fromCircle(center: c, radius: r)),
     );
-    for (final (jari, arah, fase) in const [(0.68, 1.0, 0.0), (0.82, -1.0, 0.5)]) {
+    for (final (jari, arah, fase) in const [
+      (0.68, 1.0, 0.0),
+      (0.82, -1.0, 0.5),
+    ]) {
       final kotak = Rect.fromCircle(center: c, radius: size.longestSide * jari);
       canvas.save();
       canvas.translate(c.dx, c.dy);

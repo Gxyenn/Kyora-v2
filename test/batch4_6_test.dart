@@ -178,10 +178,15 @@ void main() {
     expect(sub.remainingDays, 12);
 
     final rc = RemoteConfig.fromJson({
-      'maintenance': {'active': true, 'message': 'Istirahat'},
+      'maintenance': {
+        'enabled': true,
+        'title': 'Istirahat',
+        'message': 'Sabar',
+        'until_ms': 9999999999999,
+      },
       'broadcast': {
         'id': 'b1',
-        'active': true,
+        'enabled': true,
         'title': 'Info',
         'message': 'Halo',
       },
@@ -197,8 +202,11 @@ void main() {
       },
       'avatar_icons': ['a', 'b'],
     });
+    expect(rc.maintenance.enabled, true);
     expect(rc.maintenance.active, true);
-    expect(rc.maintenance.message, 'Istirahat');
+    expect(rc.maintenance.title, 'Istirahat');
+    expect(rc.maintenance.message, 'Sabar');
+    expect(rc.maintenance.untilMs, 9999999999999);
     expect(rc.broadcast.title, 'Info');
     expect(rc.chatFilterExtra, ['bad']);
     expect(rc.update.versionCode, 30004);

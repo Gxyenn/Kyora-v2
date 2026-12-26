@@ -20,9 +20,9 @@ class LoginScreen extends StatelessWidget {
 
   Future<void> _masuk(BuildContext context, {bool forcePicker = false}) async {
     final app = context.read<AppState>();
-    if (!app.termsAccepted) {
-      await app.acceptTerms(true);
-    }
+    // Gerbang syarat tidak boleh dilewati diam-diam: tanpa persetujuan
+    // eksplisit di onboarding, login tidak dijalankan.
+    if (!app.termsAccepted) return;
     await app.signIn(forcePicker: forcePicker);
     if (app.user != null) onSignedIn?.call();
   }

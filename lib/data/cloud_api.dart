@@ -183,6 +183,14 @@ class CloudApi {
     objectOf((await call('PUT', '/profile', body: payload))['data']),
   );
 
+  /// Bio hanya disimpan lewat endpoint ini; field `bio` di `PUT /profile`
+  /// diabaikan backend. Mengembalikan bio hasil rapian server.
+  Future<String> saveBio(String bio) async => textOf(
+    objectOf(
+      (await call('PUT', '/profile/bio', body: {'bio': bio}))['data'],
+    )['bio'],
+  );
+
   /// Unggah media mentah ke `POST /media` (header `X-Jenis` + Content-Type).
   Future<String> uploadMedia(
     Uint8List bytes,

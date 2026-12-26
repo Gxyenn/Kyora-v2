@@ -164,8 +164,8 @@ class ThemeController extends ValueNotifier<Aksen> {
   static const _key = 'kyora_aksen';
 
   Future<void> load(SharedPreferences preferences) async {
-    final id = preferences.getString(_key);
-    if (id != null) value = aksenById(id);
+    // Tanpa nilai tersimpan (mis. setelah logout wipe) kembali ke bawaan.
+    value = aksenById(preferences.getString(_key));
   }
 
   Future<void> select(Aksen aksen, {SharedPreferences? preferences}) async {
