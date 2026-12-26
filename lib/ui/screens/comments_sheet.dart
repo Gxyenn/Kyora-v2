@@ -24,11 +24,15 @@ class CommentsSheet extends StatefulWidget {
     required this.episodeSlug,
     required this.animeSlug,
     this.inline = false,
+    this.sorotAwal,
   });
   final String episodeSlug, animeSlug;
 
   /// true = menyatu di halaman Tonton, false = lembar bawah.
   final bool inline;
+
+  /// Komentar tujuan lompatan dari notifikasi balasan.
+  final String? sorotAwal;
 
   @override
   State<CommentsSheet> createState() => _CommentsSheetState();
@@ -53,6 +57,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   DateTime? _lastCommentAt;
   int _cooldown = 0;
   String? _highlightId;
+  bool _sudahSorot = false;
   Timer? _refreshTimer, _cooldownTimer, _highlightTimer;
 
   @override
@@ -97,6 +102,13 @@ class _CommentsSheetState extends State<CommentsSheet> {
         _loading = false;
         _error = null;
       });
+      final sorot = widget.sorotAwal;
+      if (!_sudahSorot && sorot != null && sorot.isNotEmpty) {
+        _sudahSorot = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _highlight(sorot);
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       if (silent && _comments.isNotEmpty) return;

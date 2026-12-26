@@ -16,6 +16,7 @@ Future<void> openEpisodeSlug(
   String episodeSlug, {
   String? animeSlug,
   String? animeTitle,
+  String? komentarId,
 }) async {
   final clean = episodeSlug.trim();
   if (clean.isEmpty) {
@@ -72,7 +73,11 @@ Future<void> openEpisodeSlug(
       await openPage(
         context,
         CatalogApi.modeSlug(episode.slug) == 'anime'
-            ? WatchScreen(detail: detail, initialEpisode: episode)
+            ? WatchScreen(
+                detail: detail,
+                initialEpisode: episode,
+                komentarAwal: komentarId,
+              )
             : ReaderScreen(
                 slug: episode.slug,
                 title: judul(detail.anime),

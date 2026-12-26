@@ -46,7 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _completed = [];
   List<Genre> _genres = [];
   int _unread = 0;
-  int _notifUnread = 0;
+  Timer? _timerPolling;
+  int _putaranPolling = 0;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
   String? _errorOngoing;
@@ -57,22 +58,44 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     unawaited(_load());
     unawaited(_loadUnread());
+    final app = context.read<AppState>();
+    unawaited(app.sinkronBalasanKomentar());
+    unawaited(app.periksaPermintaanMasuk());
+    // Cadangan push (cermin Home Kotlin): badge tiap 10 dtk, permintaan
+    // masuk + balasan komentar tiap 30 dtk, hanya saat Home tampil.
+    _timerPolling = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!mounted || !TickerMode.of(context)) return;
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state != null && state != AppLifecycleState.resumed) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _putaranPolling++;
+      unawaited(_loadUnread());
+      if (_putaranPolling % 3 == 0) {
+        final app = context.read<AppState>();
+        unawaited(app.periksaPermintaanMasuk());
+        unawaited(app.sinkronBalasanKomentar());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timerPolling?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadUnread() async {
-    final cloud = context.read<AppState>().cloud;
+    final app = context.read<AppState>();
+    final cloud = app.cloud;
     try {
       final count = await cloud.chatUnread();
       if (mounted) setState(() => _unread = count);
     } catch (_) {
       // Lencana hanya pelengkap.
     }
-    try {
-      final state = await cloud.inbox(limit: 1);
-      if (mounted) setState(() => _notifUnread = state.unread);
-    } catch (_) {
-      // Lencana hanya pelengkap.
-    }
+    // Badge notifikasi dari kotak lokal (GET /inbox tidak boleh dipanggil
+    // untuk badge: server menghapus baris legacy setelah dibaca).
+    await app.segarkanBadgeNotifikasi();
   }
 
   Future<void> _openNotifications() async {
@@ -230,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onProfile: widget.onProfile,
               unread: _unread,
               onChat: _openChatManager,
-              notifUnread: _notifUnread,
+              notifUnread: app.notifUnread + app.clanNotifUnread,
               onNotifications: _openNotifications,
             ),
           ),
@@ -436,7 +459,9 @@ class _PremiumBanner extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         aktif
-                            ? (sisa.isEmpty ? 'Semua fitur terbuka' : 'Sisa $sisa')
+                            ? (sisa.isEmpty
+                                  ? 'Semua fitur terbuka'
+                                  : 'Sisa $sisa')
                             : 'Mulai Rp5.000 · semua fitur terbuka',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -938,7 +963,10 @@ class _FeaturedBrowseCard extends StatelessWidget {
                       color: K.accent,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(KyoraIcons.playArrow, color: Colors.white),
+                    child: const Icon(
+                      KyoraIcons.playArrow,
+                      color: Colors.white,
+                    ),
                   ),
                 ],
               ),

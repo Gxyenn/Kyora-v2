@@ -259,6 +259,14 @@ List<Color> _frameColors(AvatarFrameStyle style, String raw) {
   return style.colors;
 }
 
+/// Warna cincin bingkai untuk foto notifikasi (cermin `FotoNotif` Kotlin).
+/// `null` bila kode bingkai tidak dikenal/kosong.
+List<Color>? warnaBingkaiNotif(String raw) {
+  final style = frameById(raw);
+  if (style == null) return null;
+  return _frameColors(style, raw);
+}
+
 /// Avatar bulat dengan bingkai beranimasi (port ringkas `BingkaiAvatar`).
 /// Ornamen sengaja keluar dari kotak, jadi jangan dibungkus widget pemotong.
 class FramedAvatar extends StatefulWidget {
@@ -383,7 +391,13 @@ class _FullPainter extends CustomPainter {
       _paintLegendaris(canvas, c, r, t, int.parse(style.id.substring(2)) - 1);
     } else if (RegExp(r'^mh0(0[1-9]|1[0-9]|20)$').hasMatch(style.id)) {
       final idx = int.parse(style.id.substring(2));
-      _paintMythic(canvas, c, r, t, (idx >= 11 ? idx - 11 : idx - 1).clamp(0, 9));
+      _paintMythic(
+        canvas,
+        c,
+        r,
+        t,
+        (idx >= 11 ? idx - 11 : idx - 1).clamp(0, 9),
+      );
     } else {
       _Pelukis(canvas, style, colors, c, r, t, wings).gambar();
     }

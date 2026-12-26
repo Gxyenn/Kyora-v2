@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -22,6 +23,16 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "getAndroidId" -> {
+                            // Id fisik perangkat untuk registrasi token push
+                            // (server mengganti token lama perangkat yang sama).
+                            result.success(
+                                Settings.Secure.getString(
+                                    contentResolver,
+                                    Settings.Secure.ANDROID_ID,
+                                ) ?: "",
+                            )
+                        }
                         "getBrightness" -> {
                             val value = window.attributes.screenBrightness
                             result.success(if (value < 0f) 0.5 else value.toDouble())

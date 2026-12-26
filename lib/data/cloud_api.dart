@@ -524,6 +524,16 @@ class CloudApi {
     );
   }
 
+  /// Balasan baru untuk komentar sendiri sejak [sejakMs] — cadangan bila
+  /// push tidak sampai (cermin `balasanKomentar` Kotlin).
+  Future<List<BalasanKomentar>> balasanKomentar(int sejakMs) async => objectsOf(
+    (await call(
+      'GET',
+      '/comments/replies',
+      query: {'since': '$sejakMs'},
+    ))['data'],
+  ).map(BalasanKomentar.fromJson).where((b) => b.id.isNotEmpty).toList();
+
   Future<List<GlobalRoom>> globalRooms() async => objectsOf(
     (await call('GET', '/global/rooms'))['data'],
   ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
