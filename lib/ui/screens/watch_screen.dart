@@ -17,6 +17,7 @@ import '../../state/app_state.dart';
 import '../../state/mini_player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
 
@@ -1651,18 +1652,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _unduhEpisode() async {
-    final video = _video;
-    if (video == null) return;
-    final sources = <({String label, List<DownloadSource> options})>[];
+  /// Sumber unduhan per resolusi untuk satu episode.
+  Map<String, List<DownloadSource>> _sumberUnduh(EpisodeVideo video) {
+    final hasil = <String, List<DownloadSource>>{};
     for (final dq in video.downloads) {
-      final opts = <DownloadSource>[];
       for (final link in dq.links) {
         final stream = VideoStream.fromJson({
           'url': link.url,
           'quality': dq.quality,
         });
-        opts.add(
+        (hasil[dq.quality] ??= []).add(
           DownloadSource(
             quality: dq.quality,
             host: link.host,
@@ -1671,103 +1670,79 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           ),
         );
       }
-      if (opts.isNotEmpty) {
-        sources.add((label: dq.quality, options: opts));
-      }
     }
-    if (sources.isEmpty) {
-      final sorted = [...video.streams]
-        ..sort(
-          (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
-            angkaKualitasStream(a) ?? 0,
-          ),
-        );
-      for (final stream in sorted) {
-        sources.add((
-          label: stream.quality,
-          options: [
-            DownloadSource(
-              quality: stream.quality,
-              host: stream.provider.isEmpty ? 'Stream utama' : stream.provider,
-              url: stream.url,
-              headers: video.headersFor(stream),
-            ),
-          ],
-        ));
-      }
-    }
-    if (sources.isEmpty) {
-      message(context, const AppFailure('Sumber unduhan belum tersedia.'));
-      return;
-    }
-    final pilihan =
-        await showModalBottomSheet<
-          ({String label, List<DownloadSource> options})
-        >(
-          context: context,
-          backgroundColor: K.sheetSurface,
-          showDragHandle: true,
-          builder: (sheet) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(18, 4, 18, 8),
-                  child: Text(
-                    'Pilih kualitas unduhan',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                for (final s in sources)
-                  ListTile(
-                    leading: Icon(KyoraIcons.download, color: K.accent),
-                    title: Text(s.label),
-                    subtitle: Text(
-                      '${s.options.length} host · ${s.options.first.host}',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    onTap: () => Navigator.pop(sheet, s),
-                  ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(18, 4, 18, 14),
-                  child: Text(
-                    'Unduhan berjalan di latar aplikasi. MP4 mendukung lanjut dari posisi terakhir; HLS mengunduh semua segmen.',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 10.5,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-    if (pilihan == null || !mounted) return;
-    final task = await DownloadManager.instance.enqueue(
-      episodeSlug: _episode.slug,
-      animeSlug: widget.detail.anime.slug,
-      animeTitle: judul(widget.detail.anime),
-      episodeTitle: 'Episode ${_episode.label}',
-      poster: widget.detail.anime.poster,
-      sources: pilihan.options,
-    );
-    if (!mounted) return;
-    if (task == null) {
-      message(context, const AppFailure('Unduhan belum bisa dimulai.'));
-    } else {
-      message(
-        context,
-        AppFailure(
-          'Unduhan ${pilihan.label} dimulai. Lihat progres di menu Unduhan offline.',
+    if (hasil.isNotEmpty) return hasil;
+    final sorted = [...video.streams]
+      ..sort(
+        (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+          angkaKualitasStream(a) ?? 0,
+        ),
+      );
+    for (final stream in sorted) {
+      (hasil[stream.quality] ??= []).add(
+        DownloadSource(
+          quality: stream.quality,
+          host: stream.provider.isEmpty ? 'Stream utama' : stream.provider,
+          url: stream.url,
+          headers: video.headersFor(stream),
         ),
       );
     }
+    return hasil;
+  }
+
+  Future<void> _unduhEpisode() async {
+    final video = _video;
+    if (video == null) return;
+    final aktif = _episode;
+    final sumber = _sumberUnduh(video);
+    if (sumber.isEmpty) {
+      message(context, const AppFailure('Sumber unduhan belum tersedia.'));
+      return;
+    }
+    final pilihan = await pilihUnduhan(
+      context,
+      judul: judul(widget.detail.anime),
+      episodes: [
+        for (final e in widget.detail.episodes)
+          if (!(DownloadManager.instance.byEpisode(e.slug)?.done ?? false)) e,
+      ],
+      awal: aktif,
+      kualitas: sumber.keys.toList(),
+    );
+    if (pilihan == null || !mounted) return;
+    final api = context.read<AppState>().catalog;
+    final anime = widget.detail.anime;
+    final namaAnime = judul(anime);
+    var gagal = 0;
+    for (final e in pilihan.episodes) {
+      try {
+        final map = e.slug == aktif.slug
+            ? sumber
+            : _sumberUnduh(await api.episode(e.slug));
+        final opsi = map[pilihan.kualitas] ?? map.values.firstOrNull ?? [];
+        final task = await DownloadManager.instance.enqueue(
+          episodeSlug: e.slug,
+          animeSlug: anime.slug,
+          animeTitle: namaAnime,
+          episodeTitle: 'Episode ${e.label}',
+          poster: anime.poster,
+          sources: opsi,
+        );
+        if (task == null) gagal++;
+      } catch (_) {
+        gagal++;
+      }
+    }
+    if (!mounted) return;
+    message(
+      context,
+      AppFailure(
+        gagal == 0
+            ? '${pilihan.episodes.length} episode masuk antrean unduhan.'
+            : '$gagal episode gagal dimasukkan ke antrean.',
+      ),
+    );
   }
 
   Future<void> _aturSkipManual() async {

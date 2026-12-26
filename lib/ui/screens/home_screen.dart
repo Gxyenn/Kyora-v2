@@ -8,6 +8,7 @@ import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/mode_sheet.dart';
 import '../widgets/common.dart';
 import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
@@ -224,8 +225,8 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.fromLTRB(pad, 12, pad, 16),
             child: _HomeHeader(
               user: app.user,
-              historyCount: app.history.map((e) => e.animeSlug).toSet().length,
-              bookmarkCount: app.bookmarks.length,
+              historyCount: app.historyMode.map((e) => e.animeSlug).toSet().length,
+              bookmarkCount: app.bookmarksMode.length,
               onProfile: widget.onProfile,
               unread: _unread,
               onChat: _openChatManager,
@@ -421,6 +422,15 @@ class _HomeHeader extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        IconButton(
+          tooltip: 'Ganti mode',
+          onPressed: () async {
+            final app = context.read<AppState>();
+            final pilih = await pilihMode(context, app.contentMode);
+            if (pilih != null) await app.setContentMode(pilih);
+          },
+          icon: const Icon(Icons.swap_horiz_rounded, size: 22, color: K.text),
         ),
         IconButton(
           tooltip: 'Notifikasi',

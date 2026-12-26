@@ -43,7 +43,6 @@ class CatalogApi {
   };
 
   bool get komik => const ['manga', 'manhwa', 'manhua'].contains(_mode);
-  String get _prefix => _prefixMode[_mode] ?? '';
   String _polos(String slug) {
     for (final p in _prefixMode.values) {
       if (slug.startsWith(p)) return slug.substring(p.length);
@@ -51,15 +50,10 @@ class CatalogApi {
     return slug;
   }
 
-  String _tandai(String slug) {
-    if (slug.isEmpty || _prefix.isEmpty) return slug;
-    return slug.startsWith(_prefix) ? slug : '$_prefix$slug';
-  }
-
-  Anime _tandaiAnime(Anime a) => _prefix.isEmpty
+  Anime _tandaiAnime(Anime a, String m) => m == 'anime'
       ? a
       : Anime(
-          slug: _tandai(a.slug),
+          slug: _tandaiUntuk(a.slug, m),
           title: a.title,
           titleEnglish: a.titleEnglish,
           poster: a.poster,
@@ -67,7 +61,7 @@ class CatalogApi {
           score: a.score,
           episode: a.episode,
           status: a.status,
-          episodeSlug: _tandai(a.episodeSlug),
+          episodeSlug: _tandaiUntuk(a.episodeSlug, m),
           source: a.source,
           synopsis: a.synopsis,
           studio: a.studio,
@@ -84,14 +78,28 @@ class CatalogApi {
     return v;
   }
 
-  String get _baseMode {
-    if (_mode == 'anime') return _base;
-    final root = _base.replaceFirst(RegExp(r'/anime$'), '');
-    return '$root/$_mode';
+  /// Mode pemilik slug: awalan menentukan katalog, tanpa awalan = anime.
+  static String modeSlug(String slug) {
+    for (final e in _prefixMode.entries) {
+      if (slug.startsWith(e.value)) return e.key;
+    }
+    return 'anime';
   }
 
-  Uri uri(String path, [Map<String, String> query = const {}]) =>
-      Uri.parse('$_baseMode/$path').replace(
+  String _tandaiUntuk(String slug, String mode) {
+    final p = _prefixMode[mode] ?? '';
+    if (slug.isEmpty || p.isEmpty || modeSlug(slug) != 'anime') return slug;
+    return '$p$slug';
+  }
+
+  String _baseUntuk(String mode) {
+    if (mode == 'anime') return _base;
+    final root = _base.replaceFirst(RegExp(r'/anime$'), '');
+    return '$root/$mode';
+  }
+
+  Uri uri(String path, [Map<String, String> query = const {}, String? mode]) =>
+      Uri.parse('${_baseUntuk(mode ?? _mode)}/$path').replace(
         // Tanpa `source` dan tanpa kunci katalog: keduanya urusan server.
         queryParameters: query.isEmpty ? null : query,
       );
@@ -102,9 +110,11 @@ class CatalogApi {
     bool fresh = false,
     bool cache = true,
     Duration ttl = const Duration(minutes: 10),
+    String? mode,
   }) async {
+    final m = mode ?? _mode;
     // Cache identifiers intentionally do not contain API credentials.
-    final key = 'catalog:$_mode:$path:${Uri(queryParameters: query).query}';
+    final key = 'catalog:$m:$path:${Uri(queryParameters: query).query}';
     if (!fresh && cache) {
       final local = _memory[key] ?? _read(key);
       if (local != null &&
@@ -114,7 +124,7 @@ class CatalogApi {
       }
     }
     if (_pending.containsKey(key)) return _pending[key]!;
-    final work = _fetch(path, query, key, cache, fresh);
+    final work = _fetch(path, query, key, cache, fresh, m);
     _pending[key] = work;
     try {
       return await work;
@@ -138,6 +148,7 @@ class CatalogApi {
     String key,
     bool cache,
     bool fresh,
+    String mode,
   ) async {
     try {
       if (_base.isEmpty) {
@@ -147,7 +158,7 @@ class CatalogApi {
       }
       final response = await _client
           .get(
-            uri(path, query),
+            uri(path, query, mode),
             headers: {
               'Accept': 'application/json',
               'User-Agent': AppConfig.apiUserAgent,
@@ -208,7 +219,10 @@ class CatalogApi {
     // title safe; the detail gate always repeats the authoritative check.
     final candidates = items
         .where(
-          (a) => !_blocked.contains(a.slug) && !a.title.startsWith('[18+]'),
+          (a) =>
+              !_blocked.contains(a.slug) &&
+              !_blocked.contains(_polos(a.slug)) &&
+              !a.title.startsWith('[18+]'),
         )
         .toList();
     for (var i = 0; i < candidates.length; i += 6) {
@@ -260,6 +274,7 @@ class CatalogApi {
       'anime-list' => 'completed',
       _ => actionIn,
     };
+    final m = _mode;
     final params = <String, String>{
       'page': '$page',
       if (query != null && query.isNotEmpty) 'q': query,
@@ -275,10 +290,12 @@ class CatalogApi {
         requestedPage: page,
       );
     }
-    final safe = await filter(result.items);
+    final safe = await filter([
+      for (final a in result.items) _tandaiAnime(a, m),
+    ]);
     result.items
       ..clear()
-      ..addAll(safe.map(_tandaiAnime));
+      ..addAll(safe);
     return result;
   }
 
@@ -332,6 +349,7 @@ class CatalogApi {
 
   Future<AnimeDetail> _detail(String slug, {bool fresh = false}) {
     if (_details.containsKey(slug)) return _details[slug]!;
+    final m = modeSlug(slug);
     final work = () async {
       try {
         final raw = AnimeDetail.fromJson(
@@ -341,27 +359,28 @@ class CatalogApi {
               fresh: fresh,
               query: fresh ? {'refresh': 'true'} : {},
               ttl: const Duration(minutes: 3),
+              mode: m,
             ))['data'],
           ),
         );
-        if (_prefix.isEmpty) return raw;
+        if (m == 'anime') return raw;
         Map<String, dynamic> markAnime(Anime a) {
           final json = a.toJson();
-          json['slug'] = _tandai(a.slug);
+          json['slug'] = _tandaiUntuk(a.slug, m);
           if (a.episodeSlug.isNotEmpty) {
-            json['episode_slug'] = _tandai(a.episodeSlug);
+            json['episode_slug'] = _tandaiUntuk(a.episodeSlug, m);
           }
           return json;
         }
 
         return AnimeDetail.fromJson({
           ...raw.metadata,
-          'slug': _tandai(raw.anime.slug),
-          'episode_slug': _tandai(raw.anime.episodeSlug),
+          'slug': _tandaiUntuk(raw.anime.slug, m),
+          'episode_slug': _tandaiUntuk(raw.anime.episodeSlug, m),
           'episodes': [
             for (final e in raw.episodes)
               {
-                'slug': _tandai(e.slug),
+                'slug': _tandaiUntuk(e.slug, m),
                 'title': e.title,
                 'episode_number': e.number,
               },
@@ -387,10 +406,13 @@ class CatalogApi {
   }
 
   Future<EpisodeVideo> episode(String slug) async {
+    final m = modeSlug(slug);
+    final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
     Json response;
     try {
       response = await request(
-        'episode/${Uri.encodeComponent(slug)}',
+        path,
+        mode: m,
         cache: false,
         query: {
           'refresh': 'true',
@@ -399,7 +421,8 @@ class CatalogApi {
       );
     } catch (_) {
       response = await request(
-        'episode/${Uri.encodeComponent(slug)}',
+        path,
+        mode: m,
         cache: false,
         query: {'_t': '${DateTime.now().millisecondsSinceEpoch}'},
       );
@@ -412,13 +435,22 @@ class CatalogApi {
       'chapter/${Uri.encodeComponent(_polos(slug))}',
       cache: true,
       ttl: const Duration(minutes: 30),
+      mode: modeSlug(slug),
     );
     return ChapterPage.fromJson(objectOf(raw['data']));
   }
 
-  Future<List<ScheduleDay>> schedule() async => objectsOf(
-    (await request('schedule'))['data'],
-  ).map(ScheduleDay.fromJson).where((d) => d.day.isNotEmpty).toList();
+  Future<List<ScheduleDay>> schedule() async {
+    final m = _mode;
+    final raw = objectsOf((await request('schedule', mode: m))['data']);
+    for (final day in raw) {
+      day['items'] = [
+        for (final item in objectsOf(day['items']))
+          {...item, 'slug': _tandaiUntuk(textOf(item['slug']), m)},
+      ];
+    }
+    return raw.map(ScheduleDay.fromJson).where((d) => d.day.isNotEmpty).toList();
+  }
 
   Future<void> clearCache() async {
     _memory.clear();

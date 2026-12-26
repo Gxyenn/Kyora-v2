@@ -244,6 +244,7 @@ class _ShellState extends State<_Shell> {
                 ).copyWith(bottom: reserved),
               ),
               child: IndexedStack(
+                key: ValueKey(app.contentMode),
                 index: tab,
                 children: [
                   TickerMode(

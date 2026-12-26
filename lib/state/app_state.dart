@@ -71,6 +71,12 @@ class AppState extends ChangeNotifier {
 
   bool get maintenance => remoteConfig?.maintenance.active ?? false;
   String get contentMode => preferences.getString('content_mode') ?? 'anime';
+  List<Anime> get bookmarksMode => bookmarks
+      .where((a) => CatalogApi.modeSlug(a.slug) == contentMode)
+      .toList();
+  List<WatchEntry> get historyMode => history
+      .where((h) => CatalogApi.modeSlug(h.animeSlug) == contentMode)
+      .toList();
   String get chatTheme => preferences.getString('chat_theme') ?? 'kyora';
   List<String> get savedGifs =>
       preferences.getStringList('chat_gif_saved') ?? const [];

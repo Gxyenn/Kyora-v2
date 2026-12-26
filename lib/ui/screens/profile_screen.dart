@@ -6,6 +6,7 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/clan_badge.dart';
@@ -51,60 +52,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _pilihModeKonten() async {
     final app = context.read<AppState>();
-    const modes = [
-      ('anime', 'Anime', 'Katalog anime'),
-      ('donghua', 'Donghua', 'Katalog donghua'),
-      ('manga', 'Manga', 'Baca komik Jepang'),
-      ('manhwa', 'Manhwa', 'Baca komik Korea'),
-      ('manhua', 'Manhua', 'Baca komik China'),
-    ];
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Mode konten',
-                style: Theme.of(sheetCtx).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Katalog dan menu utama mengikuti mode yang dipilih.',
-                style: TextStyle(color: K.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              for (final m in modes)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(m.$2),
-                  subtitle: Text(
-                    m.$3,
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
-                  ),
-                  trailing: app.contentMode == m.$1
-                      ? Icon(Icons.check_rounded, color: K.accent)
-                      : null,
-                  onTap: () async {
-                    await app.setContentMode(m.$1);
-                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Mode ${m.$2} aktif.')),
-                      );
-                    }
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final pilih = await pilihMode(context, app.contentMode);
+    if (pilih != null) await app.setContentMode(pilih);
   }
 
   void _openSettings() => openPage(context, const SettingsScreen());
@@ -440,12 +389,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _IdentityCard(
                     user: user,
                     xp: xp,
-                    bookmarkCount: app.bookmarks.length,
-                    watchedCount: app.history
+                    bookmarkCount: app.bookmarksMode.length,
+                    watchedCount: app.historyMode
                         .map((e) => e.animeSlug)
                         .toSet()
                         .length,
-                    completedCount: app.history
+                    completedCount: app.historyMode
                         .where((e) => e.completed)
                         .length,
                     onAturHandle: _editHandle,
@@ -477,7 +426,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       icon: KyoraIcons.bookmark,
                       title: 'Bookmark & riwayat',
                       subtitle:
-                          '${app.bookmarks.length} disimpan · ${app.history.length} episode',
+                          '${app.bookmarksMode.length} disimpan · ${app.historyMode.length} episode',
                       onTap: () => openPage(context, const CollectionScreen()),
                     ),
                     if (user != null)
@@ -1205,8 +1154,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final history = app.history;
-    final items = app.bookmarks;
+    final history = app.historyMode;
+    final items = app.bookmarksMode;
 
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1173,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           child: Row(
             children: [
               _TabPil(
-                label: 'Bookmark (${app.bookmarks.length})',
+                label: 'Bookmark (${app.bookmarksMode.length})',
                 aktif: !_history,
                 onTap: () {
                   _exitSelection();

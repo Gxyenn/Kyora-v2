@@ -2,25 +2,51 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../data/catalog_api.dart';
 import '../../data/download_service.dart';
+import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mode_sheet.dart';
 
 /// Daftar unduhan offline: progres, jeda/lanjut, hapus, dan putar lokal.
-class DownloadsScreen extends StatelessWidget {
+class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key});
+  @override
+  State<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends State<DownloadsScreen> {
+  /// Hanya mengganti isi halaman ini, jadi tetap bisa dipakai saat offline.
+  String? _mode;
+  String get mode => _mode ?? context.read<AppState>().contentMode;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.transparent,
-    appBar: AppBar(title: const Text('Unduhan offline')),
+    appBar: AppBar(
+      title: const Text('Unduhan'),
+      actions: [
+        IconButton(
+          tooltip: 'Ganti mode',
+          icon: const Icon(Icons.swap_horiz_rounded),
+          onPressed: () async {
+            final pilih = await pilihMode(context, mode);
+            if (pilih != null && mounted) setState(() => _mode = pilih);
+          },
+        ),
+      ],
+    ),
     body: ListenableBuilder(
       listenable: DownloadManager.instance,
       builder: (context, _) {
-        final tasks = DownloadManager.instance.tasks;
+        final tasks = DownloadManager.instance.tasks
+            .where((t) => CatalogApi.modeSlug(t.animeSlug) == mode)
+            .toList();
         if (tasks.isEmpty) {
           return const StatusPanel(
             title: 'Belum ada unduhan',
@@ -29,12 +55,11 @@ class DownloadsScreen extends StatelessWidget {
             icon: KyoraIcons.download,
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          itemCount: tasks.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, i) {
-            final t = tasks[i];
+        final grup = <String, List<DownloadTask>>{};
+        for (final t in tasks) {
+          (grup[t.animeSlug] ??= []).add(t);
+        }
+        Widget kartu(DownloadTask t) {
             final aktif = t.status == 'downloading';
             return Container(
               padding: const EdgeInsets.all(12),
@@ -175,7 +200,42 @@ class DownloadsScreen extends StatelessWidget {
                 ],
               ),
             );
-          },
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            Text(
+              '${tasks.where((t) => t.done).length}/${tasks.length} episode siap diputar offline',
+              style: const TextStyle(color: K.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            for (final g in grup.values)
+              ExpansionTile(
+                key: PageStorageKey(g.first.animeSlug),
+                tilePadding: EdgeInsets.zero,
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Poster(
+                    g.first.poster,
+                    width: 40,
+                    height: 56,
+                    label: g.first.animeTitle,
+                  ),
+                ),
+                title: Text(g.first.animeTitle),
+                subtitle: Text(
+                  '${g.where((t) => t.done).length}/${g.length} episode terunduh',
+                ),
+                children: [
+                  for (final t in g)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: kartu(t),
+                    ),
+                ],
+              ),
+          ],
         );
       },
     ),
