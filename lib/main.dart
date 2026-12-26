@@ -14,6 +14,7 @@ import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/common.dart';
+import 'ui/widgets/xp_popup.dart';
 import 'ui/kyora_icons.dart';
 
 Future<void> main() async {
@@ -173,6 +174,7 @@ class _ShellState extends State<_Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
     final dimens = KyoraDimensScope.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final reserved =
@@ -186,9 +188,9 @@ class _ShellState extends State<_Shell> {
             // bawah diteruskan lewat MediaQuery ke tiap tab.
             MediaQuery(
               data: MediaQuery.of(context).copyWith(
-                padding: MediaQuery.paddingOf(context).copyWith(
-                  bottom: reserved,
-                ),
+                padding: MediaQuery.paddingOf(
+                  context,
+                ).copyWith(bottom: reserved),
               ),
               child: IndexedStack(
                 index: tab,
@@ -234,6 +236,8 @@ class _ShellState extends State<_Shell> {
                 ],
               ),
             ),
+            if (app.xpPopup != null)
+              XpPopupOverlay(gain: app.xpPopup!, onClose: app.clearXpPopup),
             Positioned(
               left: 0,
               right: 0,

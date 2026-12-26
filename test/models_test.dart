@@ -251,4 +251,62 @@ void main() {
     expect(clan.level, 1);
     expect(clan.totalXp, 1200);
   });
+
+  test('english title, public profile, activity, inbox and xp gain parse', () {
+    final anime = Anime.fromJson({
+      'anime_slug': 'a',
+      'title': 'Judul',
+      'title_english': 'English Title',
+    });
+    expect(anime.titleEnglish, 'English Title');
+    expect(anime.toJson()['title_english'], 'English Title');
+
+    final profile = PublicProfile.fromJson({
+      'id': 'u1',
+      'name': 'Nakama',
+      'username': 'nakama',
+      'avatar_url': 'https://img.test/a.png',
+      'role': 'admin',
+      'xp': 2500,
+    });
+    expect(profile.id, 'u1');
+    expect(profile.name, 'Nakama');
+    expect(profile.displayName, 'nakama');
+    expect(profile.isAdmin, true);
+    expect(profile.roleLabel, isNotEmpty);
+
+    final activity = ProfileActivity.fromJson({
+      'visible': false,
+      'comments': [
+        {'id': 'c1', 'episode_slug': 'ep', 'body': 'Halo'},
+      ],
+      'history': [
+        {'anime_slug': 'a', 'episode_slug': 'a-1'},
+      ],
+    });
+    expect(activity.visible, false);
+    expect(activity.comments.single.body, 'Halo');
+    expect(activity.history.single.episodeSlug, 'a-1');
+
+    final inbox = InboxState.fromJson({
+      'unread': 2,
+      'items': [
+        {
+          'id': 'i1',
+          'kind': 'reply',
+          'title': 'Balasan',
+          'from_name': 'Sari',
+          'is_read': false,
+        },
+        {'id': ''},
+      ],
+    });
+    expect(inbox.unread, 2);
+    expect(inbox.items.single.isReply, true);
+
+    final gain = XpGain.fromJson({'gained': 120, 'total': 2100, 'kyrstal': 25});
+    expect(gain.naikLevel, true);
+    expect(gain.level, 3);
+    expect(gain.kyrstal, 25);
+  });
 }

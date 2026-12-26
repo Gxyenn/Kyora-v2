@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
+import '../core/title_pref.dart';
 import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
 import '../data/models.dart';
@@ -38,6 +39,9 @@ class AppState extends ChangeNotifier {
   final GoogleSignIn google;
   UserProfile? user;
   int? userXp;
+  XpGain? xpPopup;
+  int _watchSeconds = 0;
+  int _secondsSinceXpPopup = 0;
   bool booting = true, busy = false, masukLagi = false;
   String statusMuat = '';
   String? authError, syncError;
@@ -48,6 +52,10 @@ class AppState extends ChangeNotifier {
   String get quality => preferences.getString('quality') ?? '720p';
   bool get reducedMotion => preferences.getBool('reduced-motion') ?? false;
   bool get gestures => preferences.getBool('gestures') ?? true;
+  bool get englishTitlesPref => preferences.getBool('judul_english') ?? false;
+  bool get popupXp => preferences.getBool('popup_xp') ?? true;
+  bool get popupLevel => preferences.getBool('popup_level') ?? true;
+  bool get notificationsEnabled => preferences.getBool('notif') ?? true;
   int _generation = 0;
   Future<void>? _bootFuture;
   String _key(String name, [String? id]) =>
@@ -82,6 +90,7 @@ class AppState extends ChangeNotifier {
       await _clearSession();
       authError = 'Sesi lokal belum bisa dipulihkan. Silakan masuk kembali.';
     } finally {
+      englishTitles.value = englishTitlesPref;
       booting = false;
       notifyListeners();
     }
@@ -194,12 +203,23 @@ class AppState extends ChangeNotifier {
           (slug) => slug.isNotEmpty,
         ),
       );
+    _historyDeletedEpisodes
+      ..clear()
+      ..addAll(
+        (preferences.getStringList(_key('history-deleted-ep')) ?? const [])
+            .where((slug) => slug.isNotEmpty),
+      );
     history = history
-        .where((e) => !_historyDeleted.contains(e.animeSlug))
+        .where(
+          (e) =>
+              !_historyDeleted.contains(e.animeSlug) &&
+              !_historyDeletedEpisodes.contains(e.episodeSlug),
+        )
         .toList();
   }
 
   final Set<String> _historyDeleted = {};
+  final Set<String> _historyDeletedEpisodes = {};
 
   Future<void> _persistHistoryDeleted() async {
     final id = user?.id;
@@ -207,6 +227,10 @@ class AppState extends ChangeNotifier {
     await preferences.setStringList(
       _key('history-deleted', id),
       _historyDeleted.toList(),
+    );
+    await preferences.setStringList(
+      _key('history-deleted-ep', id),
+      _historyDeletedEpisodes.toList(),
     );
   }
 
@@ -237,6 +261,15 @@ class AppState extends ChangeNotifier {
           // Tetap disaring lokal; dicoba lagi pada sinkronisasi berikutnya.
         }
       }
+      for (final slug in _historyDeletedEpisodes.toList()) {
+        try {
+          await cloud.deleteHistoryEpisode(current.id, slug);
+          if (generation != _generation) return;
+          _historyDeletedEpisodes.remove(slug);
+        } catch (_) {
+          // Tetap disaring lokal; dicoba lagi pada sinkronisasi berikutnya.
+        }
+      }
       await _persistHistoryDeleted();
       final remoteBookmarks = await cloud.bookmarks(current.id);
       final remoteHistory = await cloud.history(current.id);
@@ -244,10 +277,15 @@ class AppState extends ChangeNotifier {
       bookmarks = remoteBookmarks;
       final merged = {
         for (final h in remoteHistory)
-          if (!_historyDeleted.contains(h.animeSlug)) h.episodeSlug: h,
+          if (!_historyDeleted.contains(h.animeSlug) &&
+              !_historyDeletedEpisodes.contains(h.episodeSlug))
+            h.episodeSlug: h,
       };
       for (final local in history) {
-        if (_historyDeleted.contains(local.animeSlug)) continue;
+        if (_historyDeleted.contains(local.animeSlug) ||
+            _historyDeletedEpisodes.contains(local.episodeSlug)) {
+          continue;
+        }
         if (local.updatedAt > (merged[local.episodeSlug]?.updatedAt ?? 0)) {
           merged[local.episodeSlug] = local;
           await cloud.progress(current.id, local);
@@ -310,7 +348,8 @@ class AppState extends ChangeNotifier {
     final current = user;
     final generation = _generation;
     if (current == null) return;
-    if (_historyDeleted.remove(entry.animeSlug)) {
+    if (_historyDeleted.remove(entry.animeSlug) ||
+        _historyDeletedEpisodes.remove(entry.episodeSlug)) {
       await _persistHistoryDeleted();
     }
     history = [
@@ -332,6 +371,45 @@ class AppState extends ChangeNotifier {
       }
     });
     await _progressQueue;
+  }
+
+  /// Detik tontonan nyata dari pemutar; dikirim ke server saat sesi selesai.
+  void recordWatchSeconds(int seconds) {
+    if (seconds <= 0 || user == null) return;
+    _watchSeconds += seconds;
+    _secondsSinceXpPopup += seconds;
+  }
+
+  /// Kirim detik tontonan yang terkumpul lalu siapkan popup XP bila syaratnya terpenuhi.
+  Future<void> finishWatchSession() async {
+    final current = user;
+    final generation = _generation;
+    if (current == null) return;
+    final seconds = _watchSeconds;
+    if (seconds <= 0) return;
+    _watchSeconds = 0;
+    try {
+      final hasil = await cloud.xpAdd(seconds);
+      if (generation != _generation) return;
+      if (hasil.total > 0) userXp = hasil.total;
+      final bolehPopup = hasil.gained > 0
+          ? (hasil.naikLevel ? popupLevel || popupXp : popupXp)
+          : false;
+      if (bolehPopup && _secondsSinceXpPopup >= 60) {
+        _secondsSinceXpPopup = 0;
+        xpPopup = hasil;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Gagal jaringan: simpan detiknya supaya dicoba lagi pada sesi berikutnya.
+      _watchSeconds += seconds;
+    }
+  }
+
+  void clearXpPopup() {
+    if (xpPopup == null) return;
+    xpPopup = null;
+    notifyListeners();
   }
 
   Future<void> removeBookmark(Anime anime) async {
@@ -363,21 +441,20 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Hapus seluruh riwayat tontonan akun.
-  Future<void> clearHistory() async {
+  /// Hapus satu episode dari riwayat (lokal + server).
+  Future<void> deleteHistoryEpisode(WatchEntry entry) async {
     final current = user;
     final generation = _generation;
-    if (current == null) return;
-    final slugs = history.map((h) => h.animeSlug).where((s) => s.isNotEmpty);
-    history = [];
-    _historyDeleted.addAll(slugs);
+    if (current == null || entry.episodeSlug.isEmpty) return;
+    history = history.where((h) => h.episodeSlug != entry.episodeSlug).toList();
+    _historyDeletedEpisodes.add(entry.episodeSlug);
     await _persistCollections();
     await _persistHistoryDeleted();
     notifyListeners();
     try {
-      await cloud.clearHistory(current.id);
+      await cloud.deleteHistoryEpisode(current.id, entry.episodeSlug);
       if (generation != _generation) return;
-      _historyDeleted.clear();
+      _historyDeletedEpisodes.remove(entry.episodeSlug);
       await _persistHistoryDeleted();
     } catch (e) {
       if (generation == _generation) {
@@ -385,6 +462,95 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Hapus seluruh riwayat tontonan akun.
+  Future<void> clearHistory() async {
+    final current = user;
+    final generation = _generation;
+    if (current == null) return;
+    final slugs = history.map((h) => h.animeSlug).where((s) => s.isNotEmpty);
+    final episodes = history
+        .map((h) => h.episodeSlug)
+        .where((s) => s.isNotEmpty);
+    history = [];
+    _historyDeleted.addAll(slugs);
+    _historyDeletedEpisodes.addAll(episodes);
+    await _persistCollections();
+    await _persistHistoryDeleted();
+    notifyListeners();
+    try {
+      await cloud.clearHistory(current.id);
+      if (generation != _generation) return;
+      _historyDeleted.clear();
+      _historyDeletedEpisodes.clear();
+      await _persistHistoryDeleted();
+    } catch (e) {
+      if (generation == _generation) {
+        syncError = friendlyError(e);
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> updateAvatar(String url) async {
+    final current = user;
+    if (current == null) return;
+    final updated = await cloud.saveProfile({
+      ...current.loginPayload,
+      'avatar_url': url,
+      'avatar_set': true,
+    });
+    user = updated;
+    await _storeProfile();
+    notifyListeners();
+  }
+
+  Future<void> updateBackground({
+    required String url,
+    required bool blur,
+    required String type,
+    required double scale,
+    required double shiftX,
+    required double shiftY,
+  }) async {
+    final current = user;
+    if (current == null) return;
+    final updated = await cloud.saveProfile({
+      ...current.loginPayload,
+      'background_url': url,
+      'background_blur': blur,
+      'background_type': type,
+      'background_scale': scale,
+      'background_shift_x': shiftX,
+      'background_shift_y': shiftY,
+    });
+    user = updated;
+    await _storeProfile();
+    notifyListeners();
+  }
+
+  Future<void> setAvatarFrame(String style) async {
+    final current = user;
+    if (current == null) return;
+    await cloud.setAvatarFrame(style);
+    user = UserProfile.fromJson({...current.data, 'avatar_frame': style});
+    await _storeProfile();
+    notifyListeners();
+  }
+
+  Future<void> setTagStyle(String style, {bool premium = false}) async {
+    final current = user;
+    if (current == null) return;
+    await cloud.setTagStyle(style, premium: premium);
+    final key = premium
+        ? 'premium_tag_style'
+        : current.isDeveloper
+        ? 'dev_tag_style'
+        : 'admin_tag_style';
+    user = UserProfile.fromJson({...current.data, key: style});
+    await _storeProfile();
+    notifyListeners();
   }
 
   Future<void> rename(String name) async {
@@ -446,10 +612,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setEnglishTitles(bool value) async {
+    await preferences.setBool('judul_english', value);
+    englishTitles.value = value;
+    notifyListeners();
+  }
+
+  Future<void> setPopupXp(bool value) async {
+    await preferences.setBool('popup_xp', value);
+    notifyListeners();
+  }
+
+  Future<void> setPopupLevel(bool value) async {
+    await preferences.setBool('popup_level', value);
+    notifyListeners();
+  }
+
+  Future<void> setNotificationsEnabled(bool value) async {
+    await preferences.setBool('notif', value);
+    notifyListeners();
+  }
+
   Future<void> _clearSession() async {
     _generation++;
     user = null;
     userXp = null;
+    xpPopup = null;
+    _watchSeconds = 0;
+    _secondsSinceXpPopup = 0;
     bookmarks = [];
     history = [];
     cloud.session = null;
@@ -477,8 +667,10 @@ class AppState extends ChangeNotifier {
       await preferences.remove(_key('bookmarks', id));
       await preferences.remove(_key('history', id));
       await preferences.remove(_key('history-deleted', id));
+      await preferences.remove(_key('history-deleted-ep', id));
     }
     _historyDeleted.clear();
+    _historyDeletedEpisodes.clear();
     await catalog.clearCache();
     syncError = null;
     masukLagi = true;

@@ -1,0 +1,1214 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/config.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/common.dart';
+import '../widgets/profile_backdrop.dart';
+import 'image_crop_screen.dart';
+
+/// Edit Profil — port `ProfileSettingsScreen.kt`: foto/avatar (potong + ikon),
+/// banner/background (blur, zoom, geser), nama/bio/username, lencana & bingkai,
+/// serta privasi aktivitas publik.
+class ProfileSettingsScreen extends StatefulWidget {
+  const ProfileSettingsScreen({super.key});
+  @override
+  State<ProfileSettingsScreen> createState() => _ProfileSettingsScreenState();
+}
+
+class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
+  final _picker = ImagePicker();
+  final _nama = TextEditingController();
+  final _bio = TextEditingController();
+  final _handle = TextEditingController();
+  late bool _initialized = false;
+
+  String _avatarUrl = '';
+  String _bgUrl = '';
+  String _bgType = 'image';
+  bool _blur = false;
+  double _scale = 1, _shiftX = 0, _shiftY = 0;
+  bool _bgDirty = false;
+  bool _busy = false;
+  String? _pesan;
+  bool _galat = false;
+  List<({String id, String url, String label})> _avatarIcons = [];
+
+  bool? _activityPublic;
+  bool _activityBusy = false;
+  String? _activityError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user != null) {
+      _avatarUrl = user.avatar;
+      _bgUrl = user.background;
+      _bgType = user.backgroundType;
+      _blur = user.backgroundBlur;
+      _scale = user.backgroundScale.clamp(1, 3);
+      _shiftX = user.backgroundShiftX.clamp(-0.5, 0.5);
+      _shiftY = user.backgroundShiftY.clamp(-0.5, 0.5);
+      _nama.text = user.name;
+      _bio.text = user.bio;
+      _handle.text = user.handle;
+    }
+    _loadExtras();
+  }
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    _bio.dispose();
+    _handle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadExtras() async {
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user == null) return;
+    try {
+      final settings = await app.cloud.remoteSettings();
+      final items = objectsOf(objectOf(settings['avatar_icons'])['items']);
+      if (mounted) {
+        setState(() {
+          _avatarIcons = [
+            for (final it in items)
+              if (textOf(it['url'], textOf(it['link'])).isNotEmpty)
+                (
+                  id: textOf(it['id']),
+                  url: textOf(it['url'], textOf(it['link'])),
+                  label: textOf(it['label']),
+                ),
+          ];
+        });
+      }
+    } catch (_) {
+      // Ikon pilihan bersifat pelengkap.
+    }
+    try {
+      final activity = await app.cloud.profileActivity(user.id);
+      if (mounted) setState(() => _activityPublic = activity.isPublic);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _activityError = 'Gagal memuat pengaturan privasi.';
+        });
+      }
+    }
+  }
+
+  void _info(String text, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      _pesan = text;
+      _galat = error;
+    });
+  }
+
+  bool _isGif(XFile file) {
+    final mime = (file.mimeType ?? '').toLowerCase();
+    return mime == 'image/gif' || file.path.toLowerCase().endsWith('.gif');
+  }
+
+  Future<void> _gantiAvatar() async {
+    if (_busy) return;
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      final cropped = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute(
+          builder: (_) => ImageCropScreen(
+            bytes: bytes,
+            title: 'Atur foto profil',
+            aspectRatio: 1,
+          ),
+        ),
+      );
+      if (cropped == null || !mounted) return;
+      setState(() => _busy = true);
+      _info('Mengunggah foto profil…');
+      final app = context.read<AppState>();
+      final url = await app.cloud.uploadMedia(cropped, 'image/png', 'avatar');
+      await app.updateAvatar(url);
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = url;
+        _busy = false;
+      });
+      _info('Foto profil tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _pakaiIkon(String url) async {
+    if (_busy || url == _avatarUrl) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppState>().updateAvatar(url);
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = url;
+        _busy = false;
+      });
+      _info('Foto profil tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _hapusFoto() async {
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user == null || _busy) return;
+    final bawaan = user.googleAvatar.isNotEmpty
+        ? user.googleAvatar
+        : (_avatarIcons.isNotEmpty ? _avatarIcons.first.url : '');
+    if (bawaan.isEmpty) {
+      _info('Tidak ada foto bawaan untuk dikembalikan.', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await app.updateAvatar(bawaan);
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = bawaan;
+        _busy = false;
+      });
+      _info('Foto profil dikembalikan ke bawaan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _pilihBanner() async {
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user == null || _busy) return;
+    if (!(user.isPremium || user.isAdmin || user.isDeveloper)) {
+      _info('Banner profil khusus pengguna Premium.', error: true);
+      return;
+    }
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      Uint8List kirim = bytes;
+      String mime = 'image/png';
+      String tipe = 'image';
+      if (_isGif(file)) {
+        tipe = 'gif';
+        mime = 'image/gif';
+      } else {
+        final cropped = await Navigator.of(context).push<Uint8List>(
+          MaterialPageRoute(
+            builder: (_) => ImageCropScreen(
+              bytes: bytes,
+              title: 'Atur banner profil',
+              aspectRatio: 16 / 9,
+            ),
+          ),
+        );
+        if (cropped == null || !mounted) return;
+        kirim = cropped;
+      }
+      setState(() => _busy = true);
+      _info('Mengunggah banner…');
+      final url = await app.cloud.uploadMedia(kirim, mime, 'background');
+      if (!mounted) return;
+      setState(() {
+        _bgUrl = url;
+        _bgType = tipe;
+        _bgDirty = true;
+        _busy = false;
+      });
+      _info('Banner siap. Atur tampilan lalu tekan Simpan tampilan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _simpanBanner() async {
+    if (_busy || !_bgDirty) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppState>().updateBackground(
+        url: _bgUrl,
+        blur: _blur,
+        type: _bgType,
+        scale: _scale,
+        shiftX: _shiftX,
+        shiftY: _shiftY,
+      );
+      if (!mounted) return;
+      setState(() {
+        _bgDirty = false;
+        _busy = false;
+      });
+      _info('Banner profil tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _hapusBanner() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppState>().updateBackground(
+        url: '',
+        blur: false,
+        type: 'image',
+        scale: 1,
+        shiftX: 0,
+        shiftY: 0,
+      );
+      if (!mounted) return;
+      setState(() {
+        _bgUrl = '';
+        _bgType = 'image';
+        _blur = false;
+        _scale = 1;
+        _shiftX = 0;
+        _shiftY = 0;
+        _bgDirty = false;
+        _busy = false;
+      });
+      _info('Banner profil dihapus.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _simpanNama() async {
+    if (_busy) return;
+    final app = context.read<AppState>();
+    final nama = _nama.text.trim();
+    if (nama == app.user?.name) return;
+    setState(() => _busy = true);
+    try {
+      await app.rename(nama);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info('Nama tampilan tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _simpanBio() async {
+    if (_busy) return;
+    final app = context.read<AppState>();
+    if (_bio.text.trim() == app.user?.bio) return;
+    setState(() => _busy = true);
+    try {
+      await app.updateBio(_bio.text);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info('Bio tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _simpanHandle() async {
+    if (_busy) return;
+    final app = context.read<AppState>();
+    final raw = _handle.text.trim().replaceFirst(RegExp(r'^@+'), '');
+    if (raw == app.user?.handle) return;
+    setState(() => _busy = true);
+    try {
+      await app.setHandle(raw);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info('Username tersimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _pilihFrame(String id) async {
+    if (_busy) return;
+    final app = context.read<AppState>();
+    if ((app.user?.avatarFrame ?? '') == id) return;
+    setState(() => _busy = true);
+    try {
+      await app.setAvatarFrame(id);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info('Bingkai avatar diterapkan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _pilihTag(String code) async {
+    if (_busy) return;
+    final app = context.read<AppState>();
+    final user = app.user;
+    if (user == null) return;
+    final current = user.isDeveloper ? user.devTagStyle : user.adminTagStyle;
+    if (current == code) return;
+    setState(() => _busy = true);
+    try {
+      await app.setTagStyle(code);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info('Gaya badge diterapkan.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _info(friendlyError(e), error: true);
+    }
+  }
+
+  Future<void> _ubahPrivasi(bool value) async {
+    if (_activityBusy) return;
+    setState(() {
+      _activityBusy = true;
+      _activityPublic = value;
+      _activityError = null;
+    });
+    try {
+      await context.read<AppState>().cloud.setActivityPublic(value);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _activityPublic = !value;
+          _activityError = 'Gagal menyimpan. Coba lagi.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _activityBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final user = app.user;
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Edit Profil',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 12),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (_pesan != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 2, pad, 4),
+                child: Text(
+                  _pesan!,
+                  style: TextStyle(
+                    color: _galat ? K.rose : K.muted,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            Expanded(
+              child: user == null
+                  ? const StatusPanel(
+                      title: 'Masuk untuk mengedit profil',
+                      icon: KyoraIcons.person,
+                    )
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(pad, 6, pad, 32),
+                      children: [
+                        _avatarCard(context, user),
+                        const SizedBox(height: 12),
+                        _bannerCard(context, user),
+                        const SizedBox(height: 12),
+                        _kartu(
+                          KyoraIcons.person,
+                          'Nama tampilan',
+                          Column(
+                            children: [
+                              TextField(
+                                controller: _nama,
+                                maxLength: 24,
+                                decoration: const InputDecoration(
+                                  hintText: 'Nama tampilan',
+                                  counterText: '',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              _tombolSimpan(
+                                label: 'Simpan nama',
+                                onTap: _simpanNama,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _kartu(
+                          KyoraIcons.edit,
+                          'Bio',
+                          Column(
+                            children: [
+                              TextField(
+                                controller: _bio,
+                                maxLength: 160,
+                                minLines: 2,
+                                maxLines: 4,
+                                decoration: const InputDecoration(
+                                  hintText: 'Bio singkat',
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              _tombolSimpan(
+                                label: 'Simpan bio',
+                                onTap: _simpanBio,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _kartu(
+                          Icons.alternate_email_rounded,
+                          'Username (@tag)',
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextField(
+                                controller: _handle,
+                                maxLength: 20,
+                                decoration: const InputDecoration(
+                                  prefixText: '@',
+                                  hintText: 'username',
+                                  counterText: '',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              _tombolSimpan(
+                                label: 'Simpan username',
+                                onTap: _simpanHandle,
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Huruf dan angka 3–20 karakter. Ganti username dibatasi 1× per 7 hari oleh server.',
+                                style: TextStyle(color: K.muted, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _kartu(
+                          KyoraIcons.verified,
+                          'Lencana & bingkai',
+                          _lencanaCard(context, user),
+                        ),
+                        const SizedBox(height: 12),
+                        _kartu(
+                          KyoraIcons.lock,
+                          'Privasi aktivitas',
+                          _privasiCard(context),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tombolSimpan({required String label, required VoidCallback onTap}) =>
+      SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: K.primaryBrush,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(50),
+              onTap: _busy ? null : onTap,
+              child: Center(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _kartu(IconData icon, String judul, Widget child) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: K.pilihanBrush,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: K.accent, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                judul,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
+    ),
+  );
+
+  Widget _avatarCard(BuildContext context, UserProfile user) {
+    final busy = _busy;
+    return _kartu(
+      KyoraIcons.image,
+      'Foto profil',
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              FramedAvatar(
+                url: _avatarUrl,
+                size: 86,
+                frameId: user.avatarFrame,
+                badgeColor: user.isDeveloper || user.isAdmin ? K.gold : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _tombolKecil(
+                          'Ganti foto',
+                          KyoraIcons.image,
+                          busy ? null : _gantiAvatar,
+                          utama: true,
+                        ),
+                        _tombolKecil(
+                          'Hapus foto',
+                          KyoraIcons.deleteSweep,
+                          busy ? null : _hapusFoto,
+                          bahaya: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Foto dipotong 1:1 lalu diunggah ke server. '
+                      'Penggantian dibatasi 1× per 24 jam.',
+                      style: TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (_avatarIcons.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Ikon pilihan',
+              style: TextStyle(
+                color: K.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 62,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _avatarIcons.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final ikon = _avatarIcons[i];
+                  final aktif = _avatarUrl == ikon.url;
+                  return GestureDetector(
+                    onTap: busy ? null : () => _pakaiIkon(ikon.url),
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: aktif ? K.pilihanBrush : K.surface,
+                      ),
+                      child: ClipOval(
+                        child: Poster(
+                          ikon.url,
+                          width: 52,
+                          height: 52,
+                          label: ikon.label.isEmpty
+                              ? 'Ikon profil'
+                              : ikon.label,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tombolKecil(
+    String label,
+    IconData icon,
+    VoidCallback? onTap, {
+    bool utama = false,
+    bool bahaya = false,
+  }) => Material(
+    color: utama
+        ? K.accent.withValues(alpha: .22)
+        : bahaya
+        ? K.rose.withValues(alpha: .12)
+        : K.elevated,
+    borderRadius: BorderRadius.circular(50),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(50),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: utama
+                  ? K.accent
+                  : bahaya
+                  ? K.rose
+                  : K.text,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: utama
+                    ? K.accent
+                    : bahaya
+                    ? K.rose
+                    : K.text,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _bannerCard(BuildContext context, UserProfile user) {
+    final boleh = user.isPremium || user.isAdmin || user.isDeveloper;
+    return _kartu(
+      KyoraIcons.image,
+      'Banner profil',
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              height: 150,
+              width: double.infinity,
+              child: ProfileBackdrop(
+                url: _bgUrl,
+                blur: _blur,
+                type: _bgType,
+                scale: _scale,
+                shiftX: _shiftX,
+                shiftY: _shiftY,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (!boleh)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: K.gold.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Row(
+                children: [
+                  Icon(KyoraIcons.lock, color: K.gold, size: 18),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Banner gambar/GIF khusus Premium, admin, dan Developer. '
+                      'Buka Premium untuk memasang banner di profilmu.',
+                      style: TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _tombolKecil(
+                  _bgUrl.isEmpty ? 'Unggah banner' : 'Ganti banner',
+                  KyoraIcons.image,
+                  _busy ? null : _pilihBanner,
+                  utama: true,
+                ),
+                if (_bgUrl.isNotEmpty)
+                  _tombolKecil(
+                    'Hapus banner',
+                    KyoraIcons.deleteSweep,
+                    _busy ? null : _hapusBanner,
+                    bahaya: true,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: K.elevated,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Buramkan banner',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+                value: _blur,
+                onChanged: (v) => setState(() {
+                  _blur = v;
+                  _bgDirty = true;
+                }),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _slider(
+              'Zoom',
+              _scale,
+              1,
+              2.5,
+              (v) => setState(() {
+                _scale = v;
+                _bgDirty = true;
+              }),
+              '${_scale.toStringAsFixed(2)}×',
+            ),
+            _slider(
+              'Geser horizontal',
+              _shiftX,
+              -0.5,
+              0.5,
+              (v) => setState(() {
+                _shiftX = v;
+                _bgDirty = true;
+              }),
+              _shiftX.toStringAsFixed(2),
+            ),
+            _slider(
+              'Geser vertikal',
+              _shiftY,
+              -0.5,
+              0.5,
+              (v) => setState(() {
+                _shiftY = v;
+                _bgDirty = true;
+              }),
+              _shiftY.toStringAsFixed(2),
+            ),
+            const SizedBox(height: 4),
+            _tombolSimpan(
+              label: _bgDirty ? 'Simpan tampilan' : 'Tampilan tersimpan',
+              onTap: _simpanBanner,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Gambar/GIF di bawah 10 MB. Penggantian banner dibatasi 1× per 24 jam. '
+              'Background video MP4 belum tersedia di Flutter.',
+              style: TextStyle(color: K.muted, fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _slider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+    String teks,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
+            ),
+          ),
+          Text(
+            teks,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+      Slider(
+        value: value.clamp(min, max),
+        min: min,
+        max: max,
+        activeColor: K.accent,
+        inactiveColor: K.elevated,
+        onChanged: _busy ? null : onChanged,
+      ),
+    ],
+  );
+
+  Widget _lencanaCard(BuildContext context, UserProfile user) {
+    final admin = user.isDeveloper || user.isAdmin;
+    final currentFrame = frameById(user.avatarFrame)?.id ?? '';
+    final currentTag = user.isDeveloper ? user.devTagStyle : user.adminTagStyle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            FramedAvatar(
+              url: _avatarUrl,
+              size: 58,
+              frameId: user.avatarFrame,
+              badgeColor: user.isDeveloper || user.isAdmin ? K.gold : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (user.isDeveloper || user.isAdmin)
+                    RoleTag(
+                      label: user.isDeveloper ? 'Developer' : 'Admin',
+                      styleCode: currentTag,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Gaya badge',
+          style: TextStyle(
+            color: K.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!admin)
+          const Text(
+            'Gaya badge dan bingkai avatar khusus Developer/admin. '
+            'Pengguna Premium memakai centang biru bawaan.',
+            style: TextStyle(color: K.muted, fontSize: 11.5),
+          )
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in tagStyles)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _busy ? null : () => _pilihTag(s.code),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: currentTag == s.code
+                          ? s.color.withValues(alpha: .24)
+                          : K.elevated,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: s.color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          s.name,
+                          style: TextStyle(
+                            color: currentTag == s.code ? s.color : K.text,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Bingkai avatar',
+            style: TextStyle(
+              color: K.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _frameTile('', 'Tanpa', const [], currentFrame),
+              for (final f in avatarFrames)
+                if (!f.premium || user.isDeveloper)
+                  _frameTile(f.id, f.name, f.colors, currentFrame),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Bingkai langsung diterapkan ke server.',
+            style: TextStyle(color: K.muted, fontSize: 11),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _frameTile(
+    String id,
+    String name,
+    List<Color> colors,
+    String current,
+  ) {
+    final aktif = current == id;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _busy ? null : () => _pilihFrame(id),
+      child: Container(
+        width: 66,
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: aktif ? K.pilihanBrush : K.elevated,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            FramedAvatar(
+              url: _avatarUrl,
+              size: 40,
+              frameId: id,
+              badgeColor: colors.isEmpty ? K.muted : colors.first,
+            ),
+            const SizedBox(height: 5),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: aktif ? K.text : K.muted,
+                fontSize: 10,
+                fontWeight: aktif ? FontWeight.w800 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _privasiCard(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (_activityPublic == null && _activityError == null)
+        const Text(
+          'Memuat pengaturan privasi…',
+          style: TextStyle(color: K.muted, fontSize: 12),
+        )
+      else if (_activityError != null && _activityPublic == null)
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _activityError!,
+                style: const TextStyle(color: K.rose, fontSize: 12),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _activityError = null;
+                  _activityPublic = null;
+                });
+                _loadExtras();
+              },
+              child: const Text('Coba lagi'),
+            ),
+          ],
+        )
+      else
+        Container(
+          decoration: BoxDecoration(
+            color: K.elevated,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            secondary: Icon(
+              (_activityPublic ?? true) ? KyoraIcons.lockOpen : KyoraIcons.lock,
+              color: K.accent,
+              size: 20,
+            ),
+            title: const Text(
+              'Aktivitas publik',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              (_activityPublic ?? true)
+                  ? 'Orang lain bisa melihat komentar dan riwayat tontonmu.'
+                  : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu.',
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
+            ),
+            value: _activityPublic ?? true,
+            onChanged: _activityBusy ? null : _ubahPrivasi,
+          ),
+        ),
+      if (_activityError != null && _activityPublic != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            _activityError!,
+            style: const TextStyle(color: K.rose, fontSize: 11),
+          ),
+        ),
+    ],
+  );
+}

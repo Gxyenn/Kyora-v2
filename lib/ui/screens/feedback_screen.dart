@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -9,7 +11,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// Kirim masukan ke Developer — port `FeedbackScreen.kt` (tanpa lampiran gambar).
+/// Kirim masukan ke Developer — port `FeedbackScreen.kt` dengan lampiran gambar.
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
   @override
@@ -19,7 +21,10 @@ class FeedbackScreen extends StatefulWidget {
 class _FeedbackScreenState extends State<FeedbackScreen> {
   static const _kategori = ['Masalah', 'Saran', 'Lainnya'];
   final TextEditingController _input = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
   String _kategoriAktif = _kategori.first;
+  Uint8List? _foto;
+  String _fotoMime = 'image/jpeg';
   bool _sending = false;
   bool _terkirim = false;
   String? _error;
@@ -44,6 +49,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       _error = null;
     });
     try {
+      final images = <String>[];
+      if (_foto != null) {
+        final url = await app.cloud.uploadMedia(_foto!, _fotoMime, 'feedback');
+        images.add(url);
+      }
       await app.cloud.sendFeedback(
         sub: user.id,
         email: user.email,
@@ -54,12 +64,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         device:
             '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
         appVersion: AppConfig.appVersion,
+        images: images,
       );
       if (!mounted) return;
       setState(() {
         _sending = false;
         _terkirim = true;
         _input.clear();
+        _foto = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -67,6 +79,40 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _sending = false;
         _error = friendlyError(e);
       });
+    }
+  }
+
+  Future<void> _pilihFoto() async {
+    if (_sending) return;
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() => _error = 'Ukuran foto maksimal 5 MB.');
+        return;
+      }
+      final mime = (file.mimeType ?? '').toLowerCase();
+      final ext = file.path.toLowerCase();
+      final jenis = mime.isNotEmpty
+          ? mime
+          : ext.endsWith('.png')
+          ? 'image/png'
+          : ext.endsWith('.gif')
+          ? 'image/gif'
+          : ext.endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+      if (!mounted) return;
+      setState(() {
+        _foto = bytes;
+        _fotoMime = jenis;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Foto belum bisa dipilih. Coba lagi.');
+      }
     }
   }
 
@@ -167,6 +213,63 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
+                        const Text(
+                          'Lampiran (opsional)',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (_foto != null)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.memory(
+                                  _foto!,
+                                  width: double.infinity,
+                                  height: 160,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 8,
+                                top: 8,
+                                child: GestureDetector(
+                                  onTap: _sending
+                                      ? null
+                                      : () => setState(() => _foto = null),
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: .55,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      KyoraIcons.close,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: _sending ? null : _pilihFoto,
+                              icon: const Icon(KyoraIcons.image, size: 17),
+                              label: const Text('Lampirkan foto'),
+                            ),
+                          ),
+                        const SizedBox(height: 16),
                         TextField(
                           controller: _input,
                           enabled: !_sending,

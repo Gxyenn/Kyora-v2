@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -12,6 +13,7 @@ import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
 import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
+import 'notifications_screen.dart';
 import 'search_screen.dart';
 import '../kyora_icons.dart';
 
@@ -41,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _completed = [];
   List<Genre> _genres = [];
   int _unread = 0;
+  int _notifUnread = 0;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
   String? _errorOngoing;
@@ -54,12 +57,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadUnread() async {
+    final cloud = context.read<AppState>().cloud;
     try {
-      final count = await context.read<AppState>().cloud.chatUnread();
+      final count = await cloud.chatUnread();
       if (mounted) setState(() => _unread = count);
     } catch (_) {
       // Lencana hanya pelengkap.
     }
+    try {
+      final state = await cloud.inbox(limit: 1);
+      if (mounted) setState(() => _notifUnread = state.unread);
+    } catch (_) {
+      // Lencana hanya pelengkap.
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await openPage(context, const NotificationsScreen());
+    if (mounted) await _loadUnread();
   }
 
   Future<void> _load({bool refresh = false}) async {
@@ -201,7 +216,9 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       child: ListView(
         key: const PageStorageKey('home'),
-        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(pad, 12, pad, 16),
@@ -212,6 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onProfile: widget.onProfile,
               unread: _unread,
               onChat: _openChatManager,
+              notifUnread: _notifUnread,
+              onNotifications: _openNotifications,
             ),
           ),
           Padding(
@@ -331,6 +350,8 @@ class _HomeHeader extends StatelessWidget {
     required this.onProfile,
     required this.unread,
     required this.onChat,
+    required this.notifUnread,
+    required this.onNotifications,
   });
 
   final UserProfile? user;
@@ -339,6 +360,8 @@ class _HomeHeader extends StatelessWidget {
   final VoidCallback onProfile;
   final int unread;
   final VoidCallback onChat;
+  final int notifUnread;
+  final VoidCallback onNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +420,16 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Notifikasi',
+          onPressed: onNotifications,
+          icon: Badge(
+            isLabelVisible: notifUnread > 0,
+            backgroundColor: K.rose,
+            label: Text(notifUnread > 99 ? '99+' : '$notifUnread'),
+            child: const Icon(KyoraIcons.notif, size: 21, color: K.text),
           ),
         ),
         IconButton(
@@ -671,7 +704,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                 opacity: 0.45,
                 child: Transform.scale(
                   scale: 1.15,
-                  child: Poster(anime.poster, label: anime.title),
+                  child: Poster(anime.poster, label: judul(anime)),
                 ),
               ),
             DecoratedBox(
@@ -698,7 +731,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                         anime.poster,
                         width: 120,
                         height: 184,
-                        label: anime.title,
+                        label: judul(anime),
                       ),
                     ),
                   ),
@@ -728,7 +761,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          anime.title,
+                          judul(anime),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

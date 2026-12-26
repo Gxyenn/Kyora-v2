@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'public_profile_screen.dart';
 
 /// Leaderboard komunitas — port `LeaderboardScreen.kt`.
 /// Tiga papan: Giveaway (hari Premium dibagikan), Level (XP tontonan), Clan (XP clan).
@@ -202,6 +203,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         rank: e.rank,
         name: e.username,
         avatar: e.avatarUrl,
+        userId: e.userId,
         nilai: '${e.totalDays} hari',
         sub: '${e.recipients} penerima',
       );
@@ -220,6 +222,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 rank: e.rank,
                 name: e.username,
                 avatar: e.avatarUrl,
+                userId: e.userId,
                 badge: e.tag,
                 nilai: '${e.totalDays} hari',
                 sub: '${e.recipients} penerima · ${e.giveawayCount} giveaway',
@@ -244,6 +247,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         rank: e.rank,
         name: e.username,
         avatar: e.avatarUrl,
+        userId: e.userId,
         nilai: 'Lv.${e.level}',
         sub: e.tier,
       );
@@ -262,6 +266,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 rank: e.rank,
                 name: e.username,
                 avatar: e.avatarUrl,
+                userId: e.userId,
                 badge: e.tag,
                 nilai: 'Lv.${e.level} · ${e.tier}',
                 sub: '${_angka(e.xp)} XP',
@@ -365,9 +370,10 @@ class _BarisPapan {
     required this.avatar,
     required this.nilai,
     required this.sub,
+    this.userId = '',
   });
   final int rank;
-  final String name, avatar, nilai, sub;
+  final String name, avatar, nilai, sub, userId;
 }
 
 class _Podium extends StatelessWidget {
@@ -465,75 +471,83 @@ class _KolomPodium extends StatelessWidget {
       2 => 46.0,
       _ => 46.0,
     };
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ClipOval(
-          child: Poster(
-            b?.avatar ?? '',
-            width: avatar,
-            height: avatar,
-            label: b?.name ?? 'Peringkat $rank',
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: (b?.userId.isEmpty ?? true)
+          ? null
+          : () => openPage(context, PublicProfileScreen(userId: b!.userId)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipOval(
+            child: Poster(
+              b?.avatar ?? '',
+              width: avatar,
+              height: avatar,
+              label: b?.name ?? 'Peringkat $rank',
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          b?.name ?? '—',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (b != null && b.sub.isNotEmpty)
+          const SizedBox(height: 6),
           Text(
-            b.sub,
+            b?.name ?? '—',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: K.muted, fontSize: 10),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        const SizedBox(height: 6),
-        Container(
-          height: tinggi,
-          width: double.infinity,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: warna.withValues(alpha: .22),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$rank',
-                style: TextStyle(
-                  color: warna,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  height: 1.05,
-                ),
+          if (b != null && b.sub.isNotEmpty)
+            Text(
+              b.sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: K.muted, fontSize: 10),
+            ),
+          const SizedBox(height: 6),
+          Container(
+            height: tinggi,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: warna.withValues(alpha: .22),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
               ),
-              if (b != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Text(
-                    b.nilai,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: warna,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$rank',
+                  style: TextStyle(
+                    color: warna,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
                   ),
                 ),
-            ],
+                if (b != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Text(
+                      b.nilai,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: warna,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -547,13 +561,22 @@ class _KartuPeringkat extends StatelessWidget {
     required this.nilai,
     required this.sub,
     required this.aksen,
+    this.userId = '',
   });
   final int rank;
-  final String name, avatar, badge, nilai, sub;
+  final String name, avatar, badge, nilai, sub, userId;
   final Color aksen;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: userId.isEmpty
+        ? null
+        : () => openPage(context, PublicProfileScreen(userId: userId)),
+    child: _isi(context),
+  );
+
+  Widget _isi(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
       color: K.surface,

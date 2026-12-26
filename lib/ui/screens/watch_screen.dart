@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -38,6 +39,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   double _speed = 1;
   int _generation = 0;
   DateTime _lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
+  int? _lastSecond;
   @override
   void initState() {
     super.initState();
@@ -219,6 +221,18 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       });
       return;
     }
+    if (value.isPlaying) {
+      final sec = value.position.inSeconds;
+      final last = _lastSecond;
+      if (last == null || sec < last || sec - last > 3) {
+        _lastSecond = sec;
+      } else if (sec > last) {
+        _app.recordWatchSeconds(sec - last);
+        _lastSecond = sec;
+      }
+    } else {
+      _lastSecond = null;
+    }
     if (value.isCompleted && !_autoTriggered) {
       _autoTriggered = true;
       unawaited(_persist());
@@ -302,6 +316,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _disposed = true;
     _generation++;
     unawaited(_persist());
+    unawaited(_app.finishWatchSession());
     _saveTimer?.cancel();
     _hideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -376,7 +391,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 10),
         Text(
-          anime.title,
+          judul(anime),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -403,7 +418,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     anime.poster,
                     width: 116,
                     height: 176,
-                    label: anime.title,
+                    label: judul(anime),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -591,7 +606,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                             label: 'Kembali',
                             icon: KyoraIcons.arrowBack,
                             teks:
-                                'Ep ${_episode.label} · ${widget.detail.anime.title}',
+                                'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
                             maksLebar: 136,
                             onTap: () {
                               if (_fullscreen) {

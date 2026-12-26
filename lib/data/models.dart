@@ -20,6 +20,7 @@ class Anime {
   const Anime({
     required this.slug,
     required this.title,
+    this.titleEnglish = '',
     this.poster = '',
     this.type = '',
     this.score = '',
@@ -34,6 +35,7 @@ class Anime {
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
     title: textOf(json['title'], 'Tanpa judul'),
+    titleEnglish: textOf(json['title_english']),
     poster: textOf(json['poster']),
     type: textOf(json['type']),
     score: textOf(json['score']),
@@ -51,7 +53,8 @@ class Anime {
             .where((g) => g.isNotEmpty)
             .toList()
       : const [];
-  final String slug, title, poster, type, score, episode, status, episodeSlug;
+  final String slug, title, titleEnglish, poster, type, score, episode, status;
+  final String episodeSlug;
 
   /// Nama sumber dari API (Kotlin: `anime.source ?: ""`). Klien tidak lagi
   /// mengarang nama sumber; urusan server.
@@ -63,6 +66,7 @@ class Anime {
   Json toJson() => {
     'slug': slug,
     'title': title,
+    'title_english': titleEnglish,
     'poster': poster,
     'type': type,
     'score': score,
@@ -410,7 +414,21 @@ class UserProfile {
   String get email => textOf(data['email']);
   String get name => textOf(data['username'], textOf(data['name'], 'Nakama'));
   String get avatar => textOf(data['avatar_url']);
+  String get googleAvatar => textOf(data['google_avatar']);
   String get background => textOf(data['background_url']);
+  String get backgroundType => textOf(data['background_type'], 'image');
+  bool get backgroundBlur => data['background_blur'] == true;
+  double get backgroundScale =>
+      double.tryParse('${data['background_scale']}') ?? 1;
+  double get backgroundShiftX =>
+      double.tryParse('${data['background_shift_x']}') ?? 0;
+  double get backgroundShiftY =>
+      double.tryParse('${data['background_shift_y']}') ?? 0;
+  String get avatarFrame => textOf(data['avatar_frame']);
+  String get devTagStyle => textOf(data['dev_tag_style']);
+  String get adminTagStyle => textOf(data['admin_tag_style']);
+  String get premiumTagStyle => textOf(data['premium_tag_style']);
+  String get role => textOf(data['role'], 'member');
   String get publicId => textOf(data['public_id']);
   String get handle => textOf(data['handle']);
   String get bio => textOf(data['bio']);
@@ -527,4 +545,126 @@ class ClanLeaderEntry {
   final int rank, level, totalXp, memberCount, score;
   final String clanId, name, tag, logoUrl, bannerUrl;
   final String equippedColorHex, equippedEmblemIcon;
+}
+
+/// Profil publik satu pengguna — GET /people?id=.
+class PublicProfile {
+  PublicProfile.fromJson(Json j)
+    : data = Map.of(j),
+      id = textOf(j['id']),
+      name = textOf(j['name'], 'Pengguna'),
+      username = textOf(j['username']),
+      handle = textOf(j['handle']),
+      avatarUrl = textOf(j['avatar_url']),
+      email = textOf(j['email']),
+      role = textOf(j['role'], 'member'),
+      tag = textOf(j['tag']),
+      isDeveloper = j['is_developer'] == true,
+      isOwner = j['is_owner'] == true,
+      avatarFrame = textOf(j['avatar_frame']),
+      backgroundUrl = textOf(j['background_url']),
+      backgroundType = textOf(j['background_type'], 'image'),
+      backgroundBlur = j['background_blur'] == true,
+      backgroundScale = double.tryParse('${j['background_scale']}') ?? 1,
+      backgroundShiftX = double.tryParse('${j['background_shift_x']}') ?? 0,
+      backgroundShiftY = double.tryParse('${j['background_shift_y']}') ?? 0,
+      bio = textOf(j['bio']),
+      publicId = textOf(j['public_id']),
+      createdAt = intOf(j['created_at']),
+      lastSeenAt = intOf(j['last_seen_at']),
+      online = j['online'] == true,
+      comments = intOf(j['comments']),
+      friends = j.containsKey('friends') ? intOf(j['friends']) : -1,
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']);
+  final Json data;
+  final String id, name, username, handle, avatarUrl, email, role, tag;
+  final String avatarFrame, backgroundUrl, backgroundType, bio, publicId;
+  final String devTagStyle, adminTagStyle;
+  final bool isDeveloper, isOwner, backgroundBlur, online;
+  final double backgroundScale, backgroundShiftX, backgroundShiftY;
+  final int createdAt, lastSeenAt, comments, friends;
+
+  String get displayName => username.isNotEmpty ? username : name;
+  bool get isAdmin => role == 'admin';
+  String get roleLabel => isOwner
+      ? 'DEVELOPER'
+      : isDeveloper
+      ? 'DEVELOPER'
+      : role == 'admin'
+      ? 'ADMIN'
+      : 'MEMBER';
+  bool get isPremium => data['premium_aktif'] == true;
+}
+
+class ProfileComment {
+  ProfileComment.fromJson(Json j)
+    : id = textOf(j['id']),
+      episodeSlug = textOf(j['episode_slug']),
+      animeSlug = textOf(j['anime_slug']),
+      animeTitle = textOf(j['anime_title']),
+      poster = textOf(j['poster']),
+      body = textOf(j['body']),
+      isReply = j['is_reply'] == true,
+      createdAt = intOf(j['created_at']);
+  final String id, episodeSlug, animeSlug, animeTitle, poster, body;
+  final bool isReply;
+  final int createdAt;
+}
+
+class ProfileActivity {
+  ProfileActivity.fromJson(Json j)
+    : visible = j['visible'] != false,
+      isPublic = j['is_public'] != false,
+      comments = objectsOf(j['comments']).map(ProfileComment.fromJson).toList(),
+      history = objectsOf(j['history']).map(WatchEntry.fromJson).toList();
+  final bool visible, isPublic;
+  final List<ProfileComment> comments;
+  final List<WatchEntry> history;
+}
+
+class InboxItem {
+  InboxItem.fromJson(Json j)
+    : id = textOf(j['id']),
+      kind = textOf(j['kind'], 'system'),
+      title = textOf(j['title']),
+      body = textOf(j['body']),
+      refId = textOf(j['ref_id']),
+      refSlug = textOf(j['ref_slug']),
+      fromId = textOf(j['from_id']),
+      fromName = textOf(j['from_name'], 'Pengguna'),
+      fromAvatar = textOf(j['from_avatar']),
+      isRead = j['is_read'] == true,
+      createdAt = intOf(j['created_at']),
+      replyPreview = textOf(j['reply_preview']),
+      fromRole = textOf(j['from_role']),
+      fromTag = textOf(j['from_tag']);
+  final String id, kind, title, body, refId, refSlug, fromId, fromName;
+  final String fromAvatar, replyPreview, fromRole, fromTag;
+  final bool isRead;
+  final int createdAt;
+  bool get isReply => kind == 'reply';
+}
+
+class InboxState {
+  InboxState.fromJson(Json j)
+    : items = objectsOf(
+        j['items'],
+      ).map(InboxItem.fromJson).where((i) => i.id.isNotEmpty).toList(),
+      unread = intOf(j['unread']);
+  final List<InboxItem> items;
+  final int unread;
+}
+
+/// Hasil satu sesi tontonan — POST /xp/add.
+class XpGain {
+  XpGain.fromJson(Json j)
+    : gained = intOf(j['gained']),
+      total = intOf(j['total']),
+      kyrstal = intOf(j['kyrstal']);
+  final int gained, total, kyrstal;
+  int get level => (total ~/ 1000) + 1;
+  int get levelSebelum => ((total - gained).clamp(0, 1 << 62) ~/ 1000) + 1;
+  bool get naikLevel => level > levelSebelum;
+  int get levelNaik => level - levelSebelum;
 }

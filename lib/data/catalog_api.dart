@@ -227,6 +227,43 @@ class CatalogApi {
     return result;
   }
 
+  Future<CatalogPage> byType(String slug, {int page = 1}) =>
+      list('type/${Uri.encodeComponent(slug)}', page: page);
+
+  /// A–Z: endpoint `az` sudah tidak ada, jadi beberapa halaman pencarian dibaca
+  /// lalu disaring berdasarkan huruf awal judul.
+  Future<CatalogPage> byLetter(String letter, {int page = 1}) async {
+    final huruf = letter.trim().isEmpty ? '#' : letter.trim().substring(0, 1);
+    final kueri = huruf == '#' ? '0' : huruf;
+    bool cocok(Anime a) {
+      final t = a.title.trim();
+      if (t.isEmpty) return false;
+      final first = t[0];
+      if (huruf == '#') return !RegExp(r'[A-Za-z]').hasMatch(first);
+      return first.toLowerCase() == huruf.toLowerCase();
+    }
+
+    final hasil = <Anime>[];
+    var p = page;
+    var lanjut = true;
+    var dibaca = 0;
+    var next = 0;
+    while (hasil.length < 12 && lanjut && dibaca < 4) {
+      final hal = await list('search', page: p, query: kueri);
+      hasil.addAll(hal.items.where(cocok));
+      lanjut = hal.hasNext;
+      next = hal.nextPage;
+      p++;
+      dibaca++;
+    }
+    final unik = {for (final a in hasil) a.slug: a}.values.toList();
+    return CatalogPage.fromJson({
+      'data': unik.map((a) => a.toJson()).toList(),
+      'page': page,
+      'pagination': {'next_page': lanjut ? next : 0},
+    }, requestedPage: page);
+  }
+
   Future<List<Genre>> genres() async =>
       objectsOf((await request('genres'))['data'])
           .map(Genre.fromJson)

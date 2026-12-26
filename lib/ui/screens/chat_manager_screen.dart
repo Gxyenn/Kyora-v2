@@ -122,10 +122,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: K.destructive),
-            ),
+            child: const Text('Hapus', style: TextStyle(color: K.destructive)),
           ),
         ],
       ),
@@ -242,9 +239,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             ? Icons.campaign_rounded
             : Icons.chat_bubble_rounded,
         title: room.name,
-        subtitle: room.isAnnouncement
-            ? 'Kabar resmi'
-            : 'Ngobrol bareng semua',
+        subtitle: room.isAnnouncement ? 'Kabar resmi' : 'Ngobrol bareng semua',
         unread: room.unread,
         onTap: () => _open(roomId: room.id),
       ),
@@ -287,10 +282,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           title: p.name,
           subtitle: 'Menunggu',
           actions: [
-            _button(
-              'Batal',
-              () => _act(() => cloud.cancelFriend(p.requestId)),
-            ),
+            _button('Batal', () => _act(() => cloud.cancelFriend(p.requestId))),
           ],
         ),
       _label('Teman · ${_friends.friends.length}'),

@@ -1,0 +1,663 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/config.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/common.dart';
+import '../widgets/profile_backdrop.dart';
+import 'episode_open.dart';
+import 'global_chat_screen.dart';
+
+/// Profil publik pengguna lain — port `UserProfileScreen.kt` + aktivitas publik.
+class PublicProfileScreen extends StatefulWidget {
+  const PublicProfileScreen({super.key, required this.userId});
+  final String userId;
+  @override
+  State<PublicProfileScreen> createState() => _PublicProfileScreenState();
+}
+
+class _PublicProfileScreenState extends State<PublicProfileScreen> {
+  PublicProfile? _profile;
+  ProfileActivity? _activity;
+  FriendState _friends = const FriendState();
+  bool _loading = true, _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final cloud = context.read<AppState>().cloud;
+    try {
+      final profile = await cloud.publicProfile(widget.userId);
+      ProfileActivity? activity;
+      try {
+        activity = await cloud.profileActivity(profile.id);
+      } catch (_) {
+        activity = null;
+      }
+      FriendState friends = const FriendState();
+      try {
+        friends = await cloud.friends();
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _activity = activity;
+        _friends = friends;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyError(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _act(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openChat(PublicProfile p) async {
+    await openPage(
+      context,
+      GlobalChatScreen(
+        peer: ChatPerson(
+          id: p.id,
+          name: p.displayName,
+          avatar: p.avatarUrl,
+          publicId: p.publicId,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'Profil Pengguna',
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (_busy)
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(child: _body(pad)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(double pad) {
+    if (_loading) return const LoadingPage();
+    if (_error != null) return StatusPanel(title: _error!, onRetry: _load);
+    final p = _profile;
+    if (p == null) {
+      return const StatusPanel(title: 'Profil tidak ditemukan');
+    }
+    final app = context.read<AppState>();
+    final self = app.user?.id == p.id;
+    final friend = _friends.friends.any((f) => f.id == p.id);
+    final incoming = _friends.incoming.where((f) => f.id == p.id).firstOrNull;
+    final outgoing = _friends.outgoing.where((f) => f.id == p.id).firstOrNull;
+    final activity = _activity;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
+        children: [
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 170,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ProfileBackdrop(
+                        url: p.backgroundUrl,
+                        blur: p.backgroundBlur,
+                        type: p.backgroundType,
+                        scale: p.backgroundScale,
+                        shiftX: p.backgroundShiftX,
+                        shiftY: p.backgroundShiftY,
+                      ),
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: FramedAvatar(
+                            url: p.avatarUrl,
+                            size: 92,
+                            frameId: p.avatarFrame,
+                            badgeColor: p.isAdmin || p.isDeveloper
+                                ? K.gold
+                                : null,
+                          ),
+                        ),
+                      ),
+                      if (p.online)
+                        Positioned(
+                          right: 12,
+                          top: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .45),
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.circle, color: K.success, size: 8),
+                                SizedBox(width: 5),
+                                Text(
+                                  'Online',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Text(
+                        p.displayName,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (p.isDeveloper || p.isAdmin || p.isPremium)
+                        Icon(
+                          KyoraIcons.verified,
+                          size: 18,
+                          color: p.isDeveloper || p.isAdmin ? K.gold : K.admin,
+                        ),
+                      RoleTag(
+                        label: p.roleLabel,
+                        styleCode: p.isDeveloper
+                            ? p.devTagStyle
+                            : p.adminTagStyle,
+                      ),
+                    ],
+                  ),
+                ),
+                if (p.handle.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '@${p.handle}',
+                      style: const TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ),
+                if (p.publicId.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '#${p.publicId}',
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                  ),
+                if (p.bio.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: Text(
+                      p.bio,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: K.elevated,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
+                        Expanded(
+                          child: _stat(
+                            p.friends < 0 ? '-' : '${p.friends}',
+                            'TEMAN',
+                          ),
+                        ),
+                        Expanded(
+                          child: _stat(
+                            p.createdAt > 0
+                                ? '${DateTime.fromMillisecondsSinceEpoch(p.createdAt).year}'
+                                : '-',
+                            'BERGABUNG',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!self)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: _aksi(
+                      p,
+                      friend: friend,
+                      incoming: incoming,
+                      outgoing: outgoing,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (activity == null)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Aktivitas belum bisa dimuat.',
+                style: TextStyle(color: K.muted, fontSize: 12),
+              ),
+            )
+          else if (!activity.visible || (!activity.isPublic && !self))
+            const StatusPanel(
+              title: 'Aktivitas disembunyikan',
+              subtitle:
+                  'Pengguna ini memilih menyembunyikan komentar dan riwayat tontonnya.',
+              icon: KyoraIcons.lock,
+            )
+          else ...[
+            const _Judul('Komentar terbaru'),
+            if (activity.comments.isEmpty)
+              const _Kosong('Belum ada komentar publik.')
+            else
+              for (final c in activity.comments.take(10)) _kartuKomentar(c),
+            const SizedBox(height: 10),
+            const _Judul('Riwayat tonton'),
+            if (activity.history.isEmpty)
+              const _Kosong('Belum ada riwayat tonton publik.')
+            else
+              for (final h in activity.history.take(10)) _kartuRiwayat(h),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String nilai, String label) => Column(
+    children: [
+      Text(
+        nilai,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        style: const TextStyle(
+          color: K.muted,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: .5,
+        ),
+      ),
+    ],
+  );
+
+  Widget _aksi(
+    PublicProfile p, {
+    required bool friend,
+    required ChatPerson? incoming,
+    required ChatPerson? outgoing,
+  }) {
+    if (friend) {
+      return _tombolPenuh(
+        'Chat',
+        KyoraIcons.chatBubble,
+        _busy ? null : () => _openChat(p),
+      );
+    }
+    if (incoming != null) {
+      return Row(
+        children: [
+          Expanded(
+            child: _tombolPenuh(
+              'Terima',
+              KyoraIcons.checkCircle,
+              _busy
+                  ? null
+                  : () => _act(
+                      () => context.read<AppState>().cloud.decideFriend(
+                        incoming.requestId,
+                        true,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _tombolPenuh(
+              'Tolak',
+              KyoraIcons.close,
+              _busy
+                  ? null
+                  : () => _act(
+                      () => context.read<AppState>().cloud.decideFriend(
+                        incoming.requestId,
+                        false,
+                      ),
+                    ),
+              sekunder: true,
+            ),
+          ),
+        ],
+      );
+    }
+    if (outgoing != null) {
+      return _tombolPenuh(
+        'Batalkan permintaan',
+        KyoraIcons.close,
+        _busy
+            ? null
+            : () => _act(
+                () => context.read<AppState>().cloud.cancelFriend(
+                  outgoing.requestId,
+                ),
+              ),
+        sekunder: true,
+      );
+    }
+    return _tombolPenuh(
+      'Tambah teman',
+      KyoraIcons.person,
+      _busy
+          ? null
+          : () =>
+                _act(() => context.read<AppState>().cloud.requestFriend(p.id)),
+    );
+  }
+
+  Widget _tombolPenuh(
+    String label,
+    IconData icon,
+    VoidCallback? onTap, {
+    bool sekunder = false,
+  }) => SizedBox(
+    width: double.infinity,
+    height: 46,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: sekunder ? null : K.primaryBrush,
+        color: sekunder ? K.elevated : null,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(50),
+          onTap: onTap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: sekunder ? K.text : Colors.white),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: sekunder ? K.text : Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _kartuKomentar(ProfileComment c) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => openEpisodeSlug(
+          context,
+          c.episodeSlug,
+          animeSlug: c.animeSlug,
+          animeTitle: c.animeTitle,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (c.poster.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Poster(
+                    c.poster,
+                    width: 46,
+                    height: 64,
+                    label: c.animeTitle,
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.animeTitle.isEmpty ? 'Komentar' : c.animeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (c.isReply)
+                      const Text(
+                        'Balasan',
+                        style: TextStyle(color: K.muted, fontSize: 10),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      c.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.secondaryText,
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _kartuRiwayat(WatchEntry h) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => openEpisodeSlug(
+          context,
+          h.episodeSlug,
+          animeSlug: h.animeSlug,
+          animeTitle: h.animeTitle,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Poster(
+                  h.poster,
+                  width: 46,
+                  height: 64,
+                  label: h.animeTitle,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      h.animeTitle.isEmpty ? 'Tanpa judul' : h.animeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      h.episodeTitle.isEmpty ? 'Episode' : h.episodeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(50),
+                      child: LinearProgressIndicator(
+                        value: h.progress,
+                        minHeight: 4,
+                        backgroundColor: K.elevated,
+                        color: K.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Judul extends StatelessWidget {
+  const _Judul(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: K.text,
+        fontSize: 16,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
+class _Kosong extends StatelessWidget {
+  const _Kosong(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+    child: Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
+  );
+}

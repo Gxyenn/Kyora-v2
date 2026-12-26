@@ -9,7 +9,9 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../kyora_icons.dart';
+import 'browse_screen.dart';
 import 'detail_screen.dart';
+import 'public_profile_screen.dart';
 
 const String _kunciRiwayatCari = 'kyora_search_recent';
 
@@ -30,6 +32,11 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _error;
   bool _loading = false;
   int _next = 0, _request = 0;
+  int _mode = 0; // 0 = anime, 1 = pengguna
+  List<ChatPerson> _users = [];
+  String? _userError;
+  bool _userLoading = false;
+  int _userRequest = 0;
 
   @override
   void initState() {
@@ -72,16 +79,149 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
     // Batalkan segera agar respons lama yang telat selesai tidak menimpa layar.
     _request++;
+    _userRequest++;
     final bersih = value.trim();
     setState(() {
       _query = bersih;
       _items = [];
+      _users = [];
       _error = null;
+      _userError = null;
       _next = 0;
-      _loading = bersih.length >= 2;
+      _loading = bersih.length >= 2 && _mode == 0;
+      _userLoading = bersih.length >= 2 && _mode == 1;
     });
     if (bersih.length < 2) return;
-    _debounce = Timer(const Duration(milliseconds: 450), () => _fetch());
+    _debounce = Timer(
+      const Duration(milliseconds: 450),
+      () => _mode == 0 ? _fetch() : _fetchUsers(),
+    );
+  }
+
+  Future<void> _fetchUsers() async {
+    final kata = _query;
+    if (kata.length < 2) {
+      if (mounted) setState(() => _userLoading = false);
+      return;
+    }
+    final id = ++_userRequest;
+    setState(() {
+      _userLoading = true;
+      _userError = null;
+    });
+    try {
+      final found = await context.read<AppState>().cloud.searchPeople(kata);
+      if (!mounted || id != _userRequest) return;
+      setState(() {
+        _users = found;
+        _userLoading = false;
+      });
+    } catch (e) {
+      if (!mounted || id != _userRequest) return;
+      setState(() {
+        _userError = friendlyError(e);
+        _userLoading = false;
+      });
+    }
+  }
+
+  void _setMode(int mode) {
+    if (_mode == mode) return;
+    _debounce?.cancel();
+    _request++;
+    _userRequest++;
+    setState(() {
+      _mode = mode;
+      _items = [];
+      _users = [];
+      _error = null;
+      _userError = null;
+      _next = 0;
+      _loading = false;
+      _userLoading = false;
+    });
+    if (_query.length >= 2) {
+      if (mode == 0) {
+        _fetch();
+      } else {
+        _fetchUsers();
+      }
+    }
+  }
+
+  Future<void> _pilihGenre() async {
+    final app = context.read<AppState>();
+    List<Genre> genres;
+    try {
+      genres = await app.catalog.genres();
+    } catch (e) {
+      if (mounted) message(context, e);
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: K.sheetSurface,
+      builder: (sheetCtx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .65,
+          maxChildSize: .9,
+          minChildSize: .4,
+          builder: (_, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            children: [
+              Text(
+                'Jelajah genre',
+                style: Theme.of(sheetCtx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final g in genres)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        openPage(
+                          context,
+                          CatalogScreen(
+                            action: 'genre/${Uri.encodeComponent(g.slug)}',
+                            title: g.name,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: K.surface,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          g.name,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _pilihTerakhir(String kata) {
@@ -91,7 +231,11 @@ class _SearchScreenState extends State<SearchScreen> {
       selection: TextSelection.collapsed(offset: kata.length),
     );
     setState(() => _query = kata);
-    _fetch();
+    if (_mode == 0) {
+      _fetch();
+    } else {
+      _fetchUsers();
+    }
   }
 
   Future<void> _fetch({bool more = false}) async {
@@ -135,6 +279,78 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  Widget _buildUsers() {
+    if (_query.isEmpty) {
+      return const StatusPanel(
+        title: 'Cari pengguna Kyora',
+        subtitle: 'Ketik nama, username, atau ID publik minimal 2 huruf.',
+        icon: KyoraIcons.person,
+      );
+    }
+    if (_query.length < 2) {
+      return const StatusPanel(
+        title: 'Mencari…',
+        subtitle: 'Ketik minimal 2 huruf.',
+        icon: KyoraIcons.search,
+      );
+    }
+    if (_userLoading && _users.isEmpty) {
+      return ListView(children: const [AnimeListSkeleton(count: 5)]);
+    }
+    if (_userError != null && _users.isEmpty) {
+      return StatusPanel(title: _userError!, onRetry: _fetchUsers);
+    }
+    if (_users.isEmpty) {
+      return StatusPanel(
+        title: 'Pengguna tidak ditemukan',
+        icon: KyoraIcons.searchOff,
+        subtitle: 'Coba nama, username, atau ID publik lain.',
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: _users.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final p = _users[i];
+        return Material(
+          color: K.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            leading: ClipOval(
+              child: Poster(p.avatar, width: 42, height: 42, label: p.name),
+            ),
+            title: Text(
+              p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: p.publicId.isEmpty
+                ? null
+                : Text(
+                    'ID ${p.publicId}',
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+            trailing: const Icon(
+              KyoraIcons.chevronRight,
+              color: K.muted,
+              size: 20,
+            ),
+            onTap: () => openPage(context, PublicProfileScreen(userId: p.id)),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -158,8 +374,9 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(height: 12),
           _SearchField(
             controller: _text,
-            loading: _loading,
+            loading: _mode == 0 ? _loading : _userLoading,
             hasText: _text.text.isNotEmpty,
+            hint: _mode == 0 ? 'Cari judul anime…' : 'Cari pengguna…',
             onChanged: _changed,
             onClear: () {
               _text.clear();
@@ -168,14 +385,60 @@ class _SearchScreenState extends State<SearchScreen> {
             onSubmitted: () {
               _debounce?.cancel();
               if (_query.length >= 2) {
-                _simpanTerakhir(_query);
-                _fetch();
+                if (_mode == 0) {
+                  _simpanTerakhir(_query);
+                  _fetch();
+                } else {
+                  _fetchUsers();
+                }
               }
             },
           ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _ShortcutChip(
+                  label: 'Anime',
+                  icon: KyoraIcons.movieCreation,
+                  aktif: _mode == 0,
+                  onTap: () => _setMode(0),
+                ),
+                const SizedBox(width: 8),
+                _ShortcutChip(
+                  label: 'Pengguna',
+                  icon: KyoraIcons.person,
+                  aktif: _mode == 1,
+                  onTap: () => _setMode(1),
+                ),
+                const SizedBox(width: 8),
+                _ShortcutChip(
+                  label: 'Genre',
+                  icon: KyoraIcons.apps,
+                  onTap: _pilihGenre,
+                ),
+                const SizedBox(width: 8),
+                _ShortcutChip(
+                  label: 'Tipe',
+                  icon: KyoraIcons.liveTv,
+                  onTap: () => openPage(context, const TypeBrowseScreen()),
+                ),
+                const SizedBox(width: 8),
+                _ShortcutChip(
+                  label: 'A–Z',
+                  icon: KyoraIcons.sort,
+                  onTap: () => openPage(context, const AzBrowseScreen()),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Expanded(
-            child: browsing
+            child: _mode == 1
+                ? _buildUsers()
+                : browsing
                 ? _recent.isEmpty
                       ? const StatusPanel(
                           title: 'Cari anime favoritmu',
@@ -311,6 +574,7 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.loading,
     required this.hasText,
+    required this.hint,
     required this.onChanged,
     required this.onClear,
     required this.onSubmitted,
@@ -319,6 +583,7 @@ class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final bool loading;
   final bool hasText;
+  final String hint;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
   final VoidCallback onSubmitted;
@@ -357,9 +622,9 @@ class _SearchField extends StatelessWidget {
             onSubmitted: (_) => onSubmitted(),
             textInputAction: TextInputAction.search,
             style: const TextStyle(color: K.text, fontSize: 15.5),
-            decoration: const InputDecoration(
-              hintText: 'Cari judul anime…',
-              hintStyle: TextStyle(color: K.muted, fontSize: 15),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: K.muted, fontSize: 15),
               filled: false,
               isCollapsed: true,
               contentPadding: EdgeInsets.symmetric(vertical: 14),
@@ -461,6 +726,47 @@ class _RecentSearches extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+class _ShortcutChip extends StatelessWidget {
+  const _ShortcutChip({
+    required this.label,
+    required this.icon,
+    this.aktif = false,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: aktif ? K.pilihanBrush : K.surface,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: aktif ? K.accent : K.muted),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: aktif ? K.accent : K.text,
+              fontSize: 12,
+              fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

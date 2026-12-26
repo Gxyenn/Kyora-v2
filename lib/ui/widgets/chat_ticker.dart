@@ -58,9 +58,9 @@ class _ChatTickerState extends State<ChatTicker> {
       }
       final id = _roomId;
       if (id == null) return;
-      final list = (await cloud.globalMessages(id))
-          .where((m) => !m.deleted)
-          .toList();
+      final list = (await cloud.globalMessages(
+        id,
+      )).where((m) => !m.deleted).toList();
       if (!mounted || list.isEmpty) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
@@ -74,7 +74,7 @@ class _ChatTickerState extends State<ChatTicker> {
         if (!mounted) return;
         setState(() {
           _latest = latest;
-                    _xp = latest.authorDeveloper ? xpEternal : xp;
+          _xp = latest.authorDeveloper ? xpEternal : xp;
         });
       }
     } catch (_) {
@@ -185,9 +185,7 @@ class _ChatTickerState extends State<ChatTicker> {
                                   child: Row(
                                     children: [
                                       if (_xp != null) ...[
-                                        LencanaLevel(
-                                          xp: _xp!,
-                                        ),
+                                        LencanaLevel(xp: _xp!),
                                         const SizedBox(width: 5),
                                       ],
                                       if (chat.authorTag.isNotEmpty)

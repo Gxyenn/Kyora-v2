@@ -78,10 +78,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Jadwal',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+              Text('Jadwal', style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 4),
               const Text(
                 'Jadwal rilis mingguan dari katalog Kyora.',
@@ -99,7 +96,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildBody(double pad) {
     if (_loading) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          pad,
+          0,
+          pad,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: const [
           Skeleton(height: 76),
           SizedBox(height: 14),
@@ -124,7 +126,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          pad,
+          0,
+          pad,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           SizedBox(
             height: 76,

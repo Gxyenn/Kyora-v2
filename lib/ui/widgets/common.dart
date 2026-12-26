@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'kyora_logo.dart';
@@ -250,7 +251,7 @@ class AnimeTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label:
-        '${anime.title}${anime.episode.isEmpty ? '' : ', episode ${anime.episode}'}',
+        '${judul(anime)}${anime.episode.isEmpty ? '' : ', episode ${anime.episode}'}',
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -263,7 +264,7 @@ class AnimeTile extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Poster(anime.poster, label: anime.title),
+                  Poster(anime.poster, label: judul(anime)),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -315,7 +316,7 @@ class AnimeTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 10, right: 3),
             child: Text(
-              anime.title,
+              judul(anime),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -501,7 +502,7 @@ class AnimeListRow extends StatelessWidget {
               ],
             ),
           Text(
-            anime.title,
+            judul(anime),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -584,7 +585,7 @@ class AnimeListRow extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Poster(anime.poster, width: 116, label: anime.title),
+                  Poster(anime.poster, width: 116, label: judul(anime)),
                   if (index != null)
                     Positioned(
                       left: 0,
@@ -627,10 +628,7 @@ class _InfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: netral ? 8 : 6.5,
-      vertical: 2.5,
-    ),
+    padding: EdgeInsets.symmetric(horizontal: netral ? 8 : 6.5, vertical: 2.5),
     decoration: BoxDecoration(
       color: K.tagIsi,
       borderRadius: BorderRadius.circular(50),

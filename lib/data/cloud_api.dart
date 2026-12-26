@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../core/config.dart';
 import 'models.dart';
@@ -99,6 +100,7 @@ class CloudApi {
                 path.startsWith('/inbox/') ||
                 path.startsWith('/friends') ||
                 path.startsWith('/comments') ||
+                path.startsWith('/profile') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&
@@ -159,6 +161,142 @@ class CloudApi {
   Future<UserProfile> saveProfile(Json payload) async => UserProfile.fromJson(
     objectOf((await call('PUT', '/profile', body: payload))['data']),
   );
+
+  /// Unggah media mentah ke `POST /media` (header `X-Jenis` + Content-Type).
+  Future<String> uploadMedia(
+    Uint8List bytes,
+    String mime,
+    String jenis, {
+    bool retry = true,
+  }) async {
+    if (_base.isEmpty) {
+      throw const AppFailure(
+        'Alamat server Kyora belum disertakan saat build aplikasi.',
+      );
+    }
+    if (_appToken.isEmpty) {
+      throw const AppFailure(
+        'Konfigurasi backend belum disertakan saat build aplikasi.',
+      );
+    }
+    try {
+      final request = http.Request('POST', Uri.parse('$_base/media'))
+        ..headers.addAll({
+          'Accept': 'application/json',
+          'Content-Type': mime,
+          'x-jenis': jenis,
+          'x-kyora-token': _appToken,
+          if (session?.isNotEmpty ?? false) 'x-kyora-session': session!,
+          if (idToken?.isNotEmpty ?? false) 'x-google-id-token': idToken!,
+        })
+        ..bodyBytes = bytes;
+      final response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 120)),
+      ).timeout(const Duration(seconds: 120));
+      Json result;
+      try {
+        result = objectOf(jsonDecode(response.body));
+      } catch (_) {
+        throw const AppFailure('Balasan server belum bisa dibaca. Coba lagi.');
+      }
+      if (response.statusCode == 401 &&
+          retry &&
+          textOf(result['error']) != 'Token tidak valid' &&
+          refreshSession != null) {
+        _refreshing ??= refreshSession!();
+        bool restored;
+        try {
+          restored = await _refreshing!;
+        } finally {
+          _refreshing = null;
+        }
+        if (restored) {
+          return await uploadMedia(bytes, mime, jenis, retry: false);
+        }
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final reason = textOf(result['error']);
+        if (const [400, 403, 413, 429].contains(response.statusCode) &&
+            reason.isNotEmpty &&
+            reason.length <= 160 &&
+            !reason.contains('://')) {
+          throw AppFailure(reason, status: response.statusCode);
+        }
+        throw AppFailure(switch (response.statusCode) {
+          413 => 'Ukuran berkas melebihi batas unggahan.',
+          429 => 'Batas unggah hari ini sudah habis. Coba lagi besok.',
+          _ => 'Berkas belum bisa diunggah. Coba lagi.',
+        }, status: response.statusCode);
+      }
+      final data = objectOf(result['data']);
+      var url = textOf(data['url']);
+      if (url.startsWith('/')) {
+        final origin = Uri.parse(_base);
+        url = '${origin.scheme}://${origin.authority}$url';
+      }
+      if (url.isEmpty) {
+        throw const AppFailure('Server tidak mengembalikan tautan media.');
+      }
+      return url;
+    } on AppFailure {
+      rethrow;
+    } catch (_) {
+      throw const AppFailure(
+        'Belum bisa mengunggah berkas. Periksa internet lalu coba lagi.',
+      );
+    }
+  }
+
+  Future<void> setAvatarFrame(String style) async {
+    await call('POST', '/profile/avatar-frame', body: {'style': style});
+  }
+
+  Future<void> setTagStyle(String style, {bool premium = false}) async {
+    await call(
+      'POST',
+      '/profile/dev-tag-style',
+      body: {'style': style, if (premium) 'target': 'premium'},
+    );
+  }
+
+  Future<PublicProfile> publicProfile(String id) async =>
+      PublicProfile.fromJson(
+        objectOf((await call('GET', '/people', query: {'id': id}))['data']),
+      );
+
+  Future<ProfileActivity> profileActivity(String id) async =>
+      ProfileActivity.fromJson(
+        objectOf(
+          (await call('GET', '/people/activity', query: {'id': id}))['data'],
+        ),
+      );
+
+  Future<void> setActivityPublic(bool value) async {
+    await call('POST', '/profile/activity-visibility', body: {'public': value});
+  }
+
+  Future<Json> remoteSettings() async =>
+      objectOf((await call('GET', '/settings'))['data']);
+
+  Future<InboxState> inbox({int limit = 100}) async => InboxState.fromJson(
+    objectOf((await call('GET', '/inbox', query: {'limit': '$limit'}))['data']),
+  );
+
+  Future<void> markInboxRead({
+    List<String> ids = const [],
+    bool all = false,
+  }) async {
+    await call(
+      'POST',
+      '/inbox/read',
+      body: {'all': all, if (ids.isNotEmpty) 'ids': ids},
+    );
+  }
+
+  Future<void> deleteInbox(String id) async {
+    await call('DELETE', '/inbox', body: {'id': id});
+  }
+
   Future<List<Anime>> bookmarks(String sub) async => objectsOf(
     (await call('GET', '/bookmarks', query: {'sub': sub}))['data'],
   ).map(Anime.fromJson).toList();
@@ -192,6 +330,14 @@ class CloudApi {
     );
   }
 
+  Future<void> deleteHistoryEpisode(String sub, String episodeSlug) async {
+    await call(
+      'DELETE',
+      '/history',
+      body: {'sub': sub, 'episode_slug': episodeSlug},
+    );
+  }
+
   Future<void> clearHistory(String sub) async {
     await call('DELETE', '/history', body: {'sub': sub});
   }
@@ -214,6 +360,13 @@ class CloudApi {
     );
     if (!data.containsKey(userId)) return null;
     return intOf(data[userId]);
+  }
+
+  Future<XpGain> xpAdd(int seconds) async {
+    final data = objectOf(
+      (await call('POST', '/xp/add', body: {'seconds': seconds}))['data'],
+    );
+    return XpGain.fromJson(data);
   }
 
   Future<Map<String, int>> fetchXpBanyak(List<String> userIds) async {
@@ -435,6 +588,7 @@ class CloudApi {
     String avatar = '',
     String device = '',
     String appVersion = '',
+    List<String> images = const [],
   }) async {
     await call(
       'POST',
@@ -448,6 +602,7 @@ class CloudApi {
         'kategori': category,
         'device': device,
         'app_version': appVersion,
+        if (images.isNotEmpty) 'images': images,
       },
     );
   }

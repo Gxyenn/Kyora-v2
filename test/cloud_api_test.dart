@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -160,6 +161,113 @@ void main() {
         true,
       );
       expect(seen.any((s) => s.contains('GET /clan/leaderboard?')), true);
+      api.dispose();
+    },
+  );
+
+  test(
+    'profile media, activity, inbox, feedback attachment and xp routes',
+    () async {
+      final seen = <String>[];
+      final api = CloudApi(
+        baseUrl: _testCloud,
+        appToken: 'test',
+        client: MockClient((r) async {
+          final path = r.url.path.replaceFirst('/functions/v1/kyora', '');
+          seen.add('${r.method} $path?${r.url.query}');
+          if (path == '/media') {
+            expect(r.headers['content-type'], 'image/png');
+            expect(r.headers['x-jenis'], 'feedback');
+            expect(r.bodyBytes, [1, 2, 3]);
+            return http.Response('{"data":{"url":"/media/a.png"}}', 200);
+          }
+          if (path == '/profile') {
+            final body = jsonDecode(r.body) as Map;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'id': 'u1',
+                  'name': 'Nakama',
+                  'avatar_url': body['avatar_url'],
+                  'background_url': body['background_url'],
+                },
+              }),
+              200,
+            );
+          }
+          if (path == '/people') {
+            return http.Response(
+              '{"data":{"id":"u2","name":"Teman","xp":100}}',
+              200,
+            );
+          }
+          if (path == '/people/activity') {
+            return http.Response(
+              '{"data":{"visible":true,"comments":[],"history":[]}}',
+              200,
+            );
+          }
+          if (path == '/inbox') {
+            if (r.method == 'DELETE') return http.Response('{"data":{}}', 200);
+            return http.Response(
+              '{"data":{"unread":1,"items":[{"id":"i1","kind":"reply","title":"Hai"}]}}',
+              200,
+            );
+          }
+          if (path == '/xp/add') {
+            return http.Response(
+              '{"data":{"gained":120,"total":2100,"kyrstal":25}}',
+              200,
+            );
+          }
+          return http.Response('{"data":{"ok":true}}', 200);
+        }),
+      );
+      final url = await api.uploadMedia(
+        Uint8List.fromList([1, 2, 3]),
+        'image/png',
+        'feedback',
+      );
+      expect(url, 'https://kyora-backend.test/media/a.png');
+      final saved = await api.saveProfile({
+        'sub': 'u1',
+        'avatar_url': 'https://a',
+      });
+      expect(saved.avatar, 'https://a');
+      expect((await api.publicProfile('u2')).name, 'Teman');
+      expect((await api.profileActivity('u2')).visible, true);
+      await api.setActivityPublic(false);
+      await api.setAvatarFrame('dev_gold');
+      await api.setTagStyle('neon', premium: true);
+      expect((await api.inbox()).unread, 1);
+      await api.markInboxRead(all: true);
+      await api.deleteInbox('i1');
+      await api.deleteHistoryEpisode('u1', 'ep-1');
+      await api.sendFeedback(
+        sub: 'u1',
+        body: 'Saran',
+        category: 'Saran',
+        images: ['https://kyora-backend.test/media/a.png'],
+      );
+      final gain = await api.xpAdd(60);
+      expect(gain.gained, 120);
+      expect(gain.kyrstal, 25);
+      expect(seen.any((s) => s.startsWith('POST /media?')), true);
+      expect(seen.any((s) => s.contains('GET /people?')), true);
+      expect(
+        seen.any((s) => s.startsWith('POST /profile/activity-visibility?')),
+        true,
+      );
+      expect(
+        seen.any((s) => s.startsWith('POST /profile/avatar-frame?')),
+        true,
+      );
+      expect(
+        seen.any((s) => s.startsWith('POST /profile/dev-tag-style?')),
+        true,
+      );
+      expect(seen.any((s) => s.startsWith('DELETE /history?')), true);
+      expect(seen.any((s) => s.startsWith('POST /xp/add?')), true);
       api.dispose();
     },
   );

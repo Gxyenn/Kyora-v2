@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
 import '../kyora_icons.dart';
+import 'public_profile_screen.dart';
 
 /// Chat Global — port `GlobalChatScreen.kt`.
 ///
@@ -119,10 +120,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     if (roomId == null) return;
     final cloud = context.read<AppState>().cloud;
     try {
-      final list = (widget.peer == null
-              ? await cloud.globalMessages(roomId)
-              : await cloud.directMessages(roomId))
-          .where((m) => !m.deleted).toList();
+      final list =
+          (widget.peer == null
+                  ? await cloud.globalMessages(roomId)
+                  : await cloud.directMessages(roomId))
+              .where((m) => !m.deleted)
+              .toList();
       if (!mounted || _roomId != roomId) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       final changed = list.lastOrNull?.id != _messages.lastOrNull?.id;
@@ -224,7 +227,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   Future<void> _jumpTo(String id) async {
     final target = _keys[id]?.currentContext;
     if (target == null) {
-      message(context, const AppFailure('Pesan yang dibalas tidak ada di sini.'));
+      message(
+        context,
+        const AppFailure('Pesan yang dibalas tidak ada di sini.'),
+      );
       return;
     }
     setState(() => _highlight = id);
@@ -246,10 +252,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(
-                action,
-                style: const TextStyle(color: K.destructive),
-              ),
+              child: Text(action, style: const TextStyle(color: K.destructive)),
             ),
           ],
         ),
@@ -351,8 +354,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final user = context.watch<AppState>().user;
     // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
-    final owner =
-        widget.peer == null && AppConfig.isOwner(user?.email ?? '');
+    final owner = widget.peer == null && AppConfig.isOwner(user?.email ?? '');
     final readOnly = (_room?.isAnnouncement ?? false) && !owner;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -393,15 +395,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           )
         else
           Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(50),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Row(children: [for (final room in _rooms) _tab(room)]),
             ),
-            child: Row(children: [for (final room in _rooms) _tab(room)]),
           ),
-        ),
         if (owner && _messages.isNotEmpty)
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
@@ -530,24 +532,28 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(
-                      msg.authorName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: msg.authorAdmin ? K.admin : K.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                    child: GestureDetector(
+                      onTap: msg.userId.isEmpty
+                          ? null
+                          : () => openPage(
+                              context,
+                              PublicProfileScreen(userId: msg.userId),
+                            ),
+                      child: Text(
+                        msg.authorName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: msg.authorAdmin ? K.admin : K.accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
                   if (msg.authorAdmin) ...[
                     const SizedBox(width: 4),
-                    const Icon(
-                      KyoraIcons.verified,
-                      size: 13,
-                      color: K.admin,
-                    ),
+                    const Icon(KyoraIcons.verified, size: 13, color: K.admin),
                   ],
                   const SizedBox(width: 6),
                   LencanaLevelUser(
@@ -610,12 +616,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             SizedBox(
               width: 32,
               child: showAuthor
-                  ? ClipOval(
-                      child: Poster(
-                        msg.authorAvatar,
-                        width: 32,
-                        height: 32,
-                        label: 'Avatar',
+                  ? GestureDetector(
+                      onTap: msg.userId.isEmpty
+                          ? null
+                          : () => openPage(
+                              context,
+                              PublicProfileScreen(userId: msg.userId),
+                            ),
+                      child: ClipOval(
+                        child: Poster(
+                          msg.authorAvatar,
+                          width: 32,
+                          height: 32,
+                          label: 'Avatar',
+                        ),
                       ),
                     )
                   : null,

@@ -6,11 +6,14 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
+import '../widgets/profile_backdrop.dart';
 import 'detail_screen.dart';
 import 'feedback_screen.dart';
 import 'onboarding_screen.dart';
+import 'profile_settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
 
@@ -74,6 +77,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 14),
                   if (user != null) ...[
+                    _BarisMenu(
+                      icon: KyoraIcons.edit,
+                      title: 'Edit profil lengkap',
+                      subtitle: 'Foto, banner, nama, bio, badge & bingkai',
+                      onTap: () {
+                        Navigator.pop(sheetCtx);
+                        openPage(context, const ProfileSettingsScreen());
+                      },
+                    ),
+                    const SizedBox(height: 8),
                     _BarisMenu(
                       icon: KyoraIcons.accountCircle,
                       title: 'Nama profil',
@@ -170,6 +183,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       value: app.gestures,
                       onChanged: app.setGestures,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Judul English',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Tampilkan judul anime dalam bahasa Inggris bila tersedia',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.englishTitlesPref,
+                      onChanged: app.setEnglishTitles,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Popup XP',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Tampilkan XP yang didapat setelah menonton',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.popupXp,
+                      onChanged: app.setPopupXp,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Animasi naik level',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Perayaan saat levelmu naik',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.popupLevel,
+                      onChanged: app.setPopupLevel,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _isianProfil,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: SwitchListTile.adaptive(
+                      title: const Text(
+                        'Notifikasi',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Kabar episode baru, balasan komentar, dan pesan pribadi',
+                        style: TextStyle(fontSize: 12, color: K.muted),
+                      ),
+                      value: app.notificationsEnabled,
+                      onChanged: app.setNotificationsEnabled,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -614,6 +715,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 _BarisMenu(
+                  icon: KyoraIcons.edit,
+                  title: 'Edit profil',
+                  subtitle: 'Foto, banner, nama, bio, badge & bingkai',
+                  onTap: () => openPage(context, const ProfileSettingsScreen()),
+                ),
+                const SizedBox(height: 8),
+                _BarisMenu(
                   icon: KyoraIcons.bookmark,
                   title: 'Bookmark & riwayat',
                   subtitle:
@@ -769,23 +877,14 @@ class _IdentityCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        K.bannerFrom.withValues(alpha: 0.85),
-                        K.bannerTo.withValues(alpha: 0.25),
-                        K.latarAtas,
-                      ],
-                      stops: const [0.0, 0.58, 1.0],
-                    ),
-                  ),
+                ProfileBackdrop(
+                  url: user.background,
+                  blur: user.backgroundBlur,
+                  type: user.backgroundType,
+                  scale: user.backgroundScale,
+                  shiftX: user.backgroundShiftX,
+                  shiftY: user.backgroundShiftY,
                 ),
-                if (user.background.isNotEmpty &&
-                    user.data['background_type'] != 'video')
-                  Poster(user.background, label: 'Latar profil'),
                 // Pudar bawah 110 dp agar avatar menyatu lembut dengan sampul.
                 Align(
                   alignment: Alignment.bottomCenter,
@@ -853,35 +952,11 @@ class _IdentityCard extends StatelessWidget {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: punyaLencana
-                            ? LinearGradient(colors: [warnaLencana, K.accent])
-                            : LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.22),
-                                  Colors.white.withValues(alpha: 0.08),
-                                ],
-                              ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 47,
-                        backgroundColor: K.latarAtas,
-                        backgroundImage: user.avatar.isNotEmpty
-                            ? NetworkImage(user.avatar)
-                            : null,
-                        child: user.avatar.isNotEmpty
-                            ? null
-                            : Icon(
-                                KyoraIcons.person,
-                                size: 40,
-                                color: K.accent,
-                              ),
-                      ),
+                    child: FramedAvatar(
+                      url: user.avatar,
+                      size: 104,
+                      frameId: user.avatarFrame,
+                      badgeColor: punyaLencana ? warnaLencana : null,
                     ),
                   ),
                 ),
@@ -942,25 +1017,11 @@ class _IdentityCard extends StatelessWidget {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: (punyaLencana ? warnaLencana : K.muted).withValues(
-                    alpha: 0.16,
-                  ),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  user.pangkat.toUpperCase(),
-                  style: TextStyle(
-                    color: punyaLencana ? warnaLencana : K.muted,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+              RoleTag(
+                label: user.pangkat,
+                styleCode: user.isDeveloper
+                    ? user.devTagStyle
+                    : user.adminTagStyle,
               ),
               if (xp != null)
                 LencanaLevel(
@@ -1220,16 +1281,24 @@ class _CollectionScreenState extends State<CollectionScreen> {
   late bool _history = widget.history;
   String? _opening;
   String? _busySlug;
+  bool _selecting = false;
+  final Set<String> _selected = <String>{};
 
-  /// Riwayat dikelompokkan per anime: ambil episode terbaru tiap judul.
-  List<WatchEntry> _historyPerAnime(List<WatchEntry> history) {
-    final seen = <String>{};
-    final out = <WatchEntry>[];
-    for (final entry in history) {
-      if (entry.animeSlug.isEmpty || !seen.add(entry.animeSlug)) continue;
-      out.add(entry);
-    }
-    return out;
+  void _exitSelection() {
+    if (!_selecting && _selected.isEmpty) return;
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelected(WatchEntry entry) {
+    setState(() {
+      if (!_selected.add(entry.episodeSlug)) {
+        _selected.remove(entry.episodeSlug);
+      }
+      if (_selected.isEmpty) _selecting = false;
+    });
   }
 
   Future<void> _openHistory(WatchEntry entry) async {
@@ -1300,13 +1369,43 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   Future<void> _deleteHistory(WatchEntry entry) async {
     final yes = await _confirm(
-      'Hapus riwayat ini?',
-      'Riwayat “${entry.animeTitle}” akan dihapus dari Library dan Aktivitas. '
+      'Hapus riwayat episode ini?',
+      'Riwayat “${entry.animeTitle}” — ${entry.episodeTitle.isEmpty ? 'Episode' : entry.episodeTitle} '
+          'akan dihapus dari Library dan Aktivitas. Level dan XP tidak berubah.',
+      'Hapus',
+    );
+    if (!yes || !mounted) return;
+    try {
+      await context.read<AppState>().deleteHistoryEpisode(entry);
+      if (mounted && _selected.remove(entry.episodeSlug)) {
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
+
+  Future<void> _deleteSelected(List<WatchEntry> history) async {
+    final targets = history
+        .where((e) => _selected.contains(e.episodeSlug))
+        .toList();
+    if (targets.isEmpty) return;
+    final yes = await _confirm(
+      'Hapus ${targets.length} riwayat episode?',
+      'Riwayat episode yang dipilih akan dihapus dari Library dan Aktivitas. '
           'Level dan XP tidak berubah.',
       'Hapus',
     );
     if (!yes || !mounted) return;
-    await context.read<AppState>().deleteHistoryAnime(entry.animeSlug);
+    final app = context.read<AppState>();
+    try {
+      for (final entry in targets) {
+        await app.deleteHistoryEpisode(entry);
+      }
+      if (mounted) _exitSelection();
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
   }
 
   Future<void> _clearHistory() async {
@@ -1324,7 +1423,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final history = _historyPerAnime(app.history);
+    final history = app.history;
     final items = app.bookmarks;
 
     final body = Column(
@@ -1345,7 +1444,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
               _TabPil(
                 label: 'Bookmark (${app.bookmarks.length})',
                 aktif: !_history,
-                onTap: () => setState(() => _history = false),
+                onTap: () {
+                  _exitSelection();
+                  setState(() => _history = false);
+                },
               ),
               const SizedBox(width: 8),
               _TabPil(
@@ -1354,21 +1456,55 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 onTap: () => setState(() => _history = true),
               ),
               const Spacer(),
-              if (_history && history.isNotEmpty)
+              if (_history && history.isNotEmpty) ...[
+                if (_selecting)
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        if (_selected.length == history.length) {
+                          _selected.clear();
+                          _selecting = false;
+                        } else {
+                          _selected
+                            ..clear()
+                            ..addAll(history.map((e) => e.episodeSlug));
+                        }
+                      });
+                    },
+                    child: Text(
+                      _selected.length == history.length
+                          ? 'Batal semua'
+                          : 'Pilih semua',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Mode pilih',
+                    onPressed: () => setState(() => _selecting = true),
+                    icon: Icon(
+                      KyoraIcons.checkCircle,
+                      color: K.muted,
+                      size: 20,
+                    ),
+                  ),
                 IconButton(
                   tooltip: 'Hapus semua riwayat',
                   onPressed: _clearHistory,
                   icon: Icon(KyoraIcons.deleteSweep, color: K.rose, size: 20),
                 ),
+              ],
             ],
           ),
         ),
         if (_history && history.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(pad + 4, 0, pad + 4, 8),
-            child: const Text(
-              'Ketuk untuk lanjut menonton.',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
+            child: Text(
+              _selecting
+                  ? 'Ketuk episode untuk memilih.'
+                  : 'Ketuk untuk lanjut menonton, tahan untuk memilih.',
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
             ),
           )
         else if (!_history && items.isNotEmpty)
@@ -1399,10 +1535,27 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, i) {
                           final entry = history[i];
+                          final selected = _selected.contains(
+                            entry.episodeSlug,
+                          );
                           return _KartuRiwayat(
                             entry: entry,
                             membuka: _opening == entry.episodeSlug,
-                            onTap: () => _openHistory(entry),
+                            selecting: _selecting,
+                            selected: selected,
+                            onTap: () => _selecting
+                                ? _toggleSelected(entry)
+                                : _openHistory(entry),
+                            onLongPress: () {
+                              if (_selecting) {
+                                _toggleSelected(entry);
+                              } else {
+                                setState(() {
+                                  _selecting = true;
+                                  _selected.add(entry.episodeSlug);
+                                });
+                              }
+                            },
                             onDelete: () => _deleteHistory(entry),
                           );
                         },
@@ -1438,6 +1591,43 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         },
                       )),
         ),
+        if (_history && _selecting)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, 4, pad, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_selected.length} dipilih',
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _exitSelection,
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 4),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: K.rose,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _selected.isEmpty
+                        ? null
+                        : () => _deleteSelected(history),
+                    icon: const Icon(KyoraIcons.deleteSweep, size: 17),
+                    label: Text('Hapus (${_selected.length})'),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
 
@@ -1455,12 +1645,18 @@ class _KartuRiwayat extends StatelessWidget {
   const _KartuRiwayat({
     required this.entry,
     required this.membuka,
+    required this.selecting,
+    required this.selected,
     required this.onTap,
+    required this.onLongPress,
     required this.onDelete,
   });
   final WatchEntry entry;
   final bool membuka;
+  final bool selecting;
+  final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final VoidCallback onDelete;
 
   String _posisi() {
@@ -1474,15 +1670,28 @@ class _KartuRiwayat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: K.surface,
+    color: selected ? K.accent.withValues(alpha: 0.14) : K.surface,
     borderRadius: BorderRadius.circular(18),
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: membuka ? null : onTap,
+      onTap: membuka && !selecting ? null : onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
+            if (selecting)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Opacity(
+                  opacity: selected ? 1 : 0.35,
+                  child: Icon(
+                    KyoraIcons.checkCircle,
+                    color: selected ? K.accent : K.muted,
+                    size: 22,
+                  ),
+                ),
+              ),
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Stack(

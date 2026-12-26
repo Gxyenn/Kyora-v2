@@ -13,7 +13,17 @@ class MemoryCloud extends CloudApi {
   List<Anime> saved = [];
   List<WatchEntry> entries = [];
   final List<String> deletedAnime = [];
+  final List<String> deletedEpisodes = [];
+  final List<Json> profileSaves = [];
+  final List<String> frameCalls = [];
+  final List<String> tagCalls = [];
   int clearHistoryCalls = 0;
+  bool failXp = false;
+  XpGain xpGain = XpGain.fromJson({
+    'gained': 120,
+    'total': 2100,
+    'kyrstal': 25,
+  });
   @override
   Future<UserProfile> me() async {
     if (failMe) throw const AppFailure('Sesi habis', status: 401);
@@ -43,6 +53,35 @@ class MemoryCloud extends CloudApi {
     if (failDeleteHistory) throw const AppFailure('Offline');
     deletedAnime.add(animeSlug);
     entries = entries.where((e) => e.animeSlug != animeSlug).toList();
+  }
+
+  @override
+  Future<void> deleteHistoryEpisode(String sub, String episodeSlug) async {
+    if (failDeleteHistory) throw const AppFailure('Offline');
+    deletedEpisodes.add(episodeSlug);
+    entries = entries.where((e) => e.episodeSlug != episodeSlug).toList();
+  }
+
+  @override
+  Future<UserProfile> saveProfile(Json payload) async {
+    profileSaves.add(payload);
+    return UserProfile.fromJson({...payload, 'id': 'user-a'});
+  }
+
+  @override
+  Future<void> setAvatarFrame(String style) async {
+    frameCalls.add(style);
+  }
+
+  @override
+  Future<void> setTagStyle(String style, {bool premium = false}) async {
+    tagCalls.add('$style:${premium ? 'premium' : 'regular'}');
+  }
+
+  @override
+  Future<XpGain> xpAdd(int seconds) async {
+    if (failXp) throw const AppFailure('Offline');
+    return xpGain;
   }
 
   @override
@@ -253,4 +292,97 @@ void main() {
     await expectLater(app.setHandle('ab'), throwsA(isA<AppFailure>()));
     await expectLater(app.setHandle('bad_handle!'), throwsA(isA<AppFailure>()));
   });
+
+  test(
+    'deleting one history episode hides it locally and retries cloud deletion',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      cloud.entries = [
+        WatchEntry.fromJson({
+          'anime_slug': 'a',
+          'episode_slug': 'a-1',
+          'updated_at': 200,
+        }),
+        WatchEntry.fromJson({
+          'anime_slug': 'a',
+          'episode_slug': 'a-2',
+          'updated_at': 100,
+        }),
+      ];
+      await app.sync();
+      cloud.failDeleteHistory = true;
+      final target = app.history.firstWhere((e) => e.episodeSlug == 'a-1');
+      await app.deleteHistoryEpisode(target);
+      expect(app.history.map((e) => e.episodeSlug), ['a-2']);
+      await app.sync();
+      expect(app.history.map((e) => e.episodeSlug), ['a-2']);
+      cloud.failDeleteHistory = false;
+      await app.sync();
+      expect(cloud.deletedEpisodes, ['a-1']);
+      expect(cloud.entries.map((e) => e.episodeSlug), ['a-2']);
+    },
+  );
+  test(
+    'profile avatar, background, frame and badge update account state',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a', 'name': 'Nakama'});
+      await app.updateAvatar('https://img.test/a.png');
+      expect(app.user?.avatar, 'https://img.test/a.png');
+      expect(cloud.profileSaves.last['avatar_set'], true);
+      await app.updateBackground(
+        url: 'https://img.test/bg.gif',
+        blur: true,
+        type: 'gif',
+        scale: 1.3,
+        shiftX: 0.2,
+        shiftY: -0.1,
+      );
+      expect(app.user?.background, 'https://img.test/bg.gif');
+      expect(app.user?.backgroundBlur, true);
+      expect(app.user?.backgroundType, 'gif');
+      expect(app.user?.backgroundScale, 1.3);
+      await app.setAvatarFrame('dev_gold');
+      expect(app.user?.avatarFrame, 'dev_gold');
+      expect(cloud.frameCalls, ['dev_gold']);
+      await app.setTagStyle('neon', premium: true);
+      expect(cloud.tagCalls, ['neon:premium']);
+    },
+  );
+  test('english title, popup and notification preferences persist', () async {
+    expect(app.englishTitlesPref, false);
+    await app.setEnglishTitles(true);
+    await app.setPopupXp(false);
+    await app.setPopupLevel(false);
+    await app.setNotificationsEnabled(false);
+    expect(app.englishTitlesPref, true);
+    expect(app.popupXp, false);
+    expect(app.popupLevel, false);
+    expect(app.notificationsEnabled, false);
+    expect(prefs.getBool('judul_english'), true);
+    expect(prefs.getBool('popup_xp'), false);
+    expect(prefs.getBool('popup_level'), false);
+    expect(prefs.getBool('notif'), false);
+  });
+  test(
+    'watch session sends seconds and raises XP popup only when allowed',
+    () async {
+      app.user = UserProfile.fromJson({'id': 'user-a'});
+      app.recordWatchSeconds(60);
+      await app.finishWatchSession();
+      expect(app.userXp, 2100);
+      expect(app.xpPopup?.gained, 120);
+      app.clearXpPopup();
+      expect(app.xpPopup, null);
+      // Kurang dari 60 detik tidak memunculkan popup.
+      app.recordWatchSeconds(20);
+      await app.finishWatchSession();
+      expect(app.xpPopup, null);
+      // Popup XP dimatikan dan bukan naik level: tetap tidak muncul.
+      await app.setPopupXp(false);
+      cloud.xpGain = XpGain.fromJson({'gained': 100, 'total': 1200});
+      app.recordWatchSeconds(60);
+      await app.finishWatchSession();
+      expect(app.xpPopup, null);
+    },
+  );
 }

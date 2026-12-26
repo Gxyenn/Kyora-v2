@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -157,9 +158,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     'Rekomendasi',
                     _recommendations,
                     _rekomendasiBuka,
-                    () => setState(
-                      () => _rekomendasiBuka = !_rekomendasiBuka,
-                    ),
+                    () => setState(() => _rekomendasiBuka = !_rekomendasiBuka),
                   ),
                 ),
               isian(_kepalaEpisode(detail, semua.length, kata.isNotEmpty)),
@@ -273,7 +272,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    anime.title,
+                    judul(anime),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -328,9 +327,7 @@ class _DetailScreenState extends State<DetailScreen> {
       anime.status,
       textOf(detail.metadata['aired']),
     ].where((s) => s.isNotEmpty && s.length <= 28).join('  |  ');
-    final genre = _semuaGenre
-        ? detail.genres
-        : detail.genres.take(3).toList();
+    final genre = _semuaGenre ? detail.genres : detail.genres.take(3).toList();
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -346,7 +343,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(26),
-                      child: Poster(anime.poster, label: anime.title),
+                      child: Poster(anime.poster, label: judul(anime)),
                     ),
                     if (anime.score.isNotEmpty)
                       Positioned(
@@ -364,7 +361,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              anime.title,
+              judul(anime),
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,

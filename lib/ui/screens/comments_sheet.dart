@@ -8,6 +8,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
+import 'public_profile_screen.dart';
 
 /// Lembar komentar episode — port `CommentsSection.kt`: balasan bertingkat,
 /// suka optimis, hapus (pemilik/admin), sematan Developer, dan urutan Populer/Terbaru.
@@ -524,11 +525,19 @@ class _CommentTile extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Poster(
-          comment.authorAvatar,
-          width: depth == 0 ? 34 : 30,
-          height: depth == 0 ? 34 : 30,
-          label: comment.authorName,
+        GestureDetector(
+          onTap: comment.userId.isEmpty
+              ? null
+              : () => openPage(
+                  context,
+                  PublicProfileScreen(userId: comment.userId),
+                ),
+          child: Poster(
+            comment.authorAvatar,
+            width: depth == 0 ? 34 : 30,
+            height: depth == 0 ? 34 : 30,
+            label: comment.authorName,
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -544,14 +553,22 @@ class _CommentTile extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(
-                        comment.authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: comment.authorAdmin ? K.admin : K.text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                      child: GestureDetector(
+                        onTap: comment.userId.isEmpty
+                            ? null
+                            : () => openPage(
+                                context,
+                                PublicProfileScreen(userId: comment.userId),
+                              ),
+                        child: Text(
+                          comment.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: comment.authorAdmin ? K.admin : K.text,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
