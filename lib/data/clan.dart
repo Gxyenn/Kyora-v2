@@ -15,7 +15,26 @@ class Clan {
       memberCount = intOf(j['member_count']),
       maxMembers = intOf(j['max_members']),
       emblem = textOf(j['equipped_emblem_icon']),
-      warnaHex = textOf(j['equipped_color_hex']);
+      warnaHex = textOf(j['equipped_color_hex']),
+      nameReviewStatus = textOf(j['name_review_status'], 'none'),
+      tagReviewStatus = textOf(j['tag_review_status'], 'none'),
+      nameChangedAt = textOf(j['name_changed_at']),
+      tagChangedAt = textOf(j['tag_changed_at']),
+      nameCooldownUntil = textOf(j['name_cooldown_until']),
+      tagCooldownUntil = textOf(j['tag_cooldown_until']),
+      bannerUrl = textOf(j['banner_url']),
+      bulletinText = textOf(j['bulletin_text']),
+      joinPolicy = textOf(j['join_policy'], switch (textOf(
+        j['membership_type'],
+        'public',
+      )) {
+        'approval' => 'approval',
+        'invite_only' => 'invite',
+        _ => 'open',
+      }),
+      totalXp = intOf(j['total_xp']),
+      unlockAll = j['unlock_all'] == true,
+      badgeLevel = intOf(j['badge_level']);
   final String id,
       name,
       tag,
@@ -24,14 +43,102 @@ class Clan {
       membershipType,
       emblem,
       warnaHex;
+
+  /// Status review + cooldown ganti nama/tag (cerminan `ClanSummary` Kotlin;
+  /// kosong bila server mengirim null).
+  final String nameReviewStatus, tagReviewStatus;
+  final String nameChangedAt, tagChangedAt;
+  final String nameCooldownUntil, tagCooldownUntil;
   final int level, minLevel, memberCount, maxMembers;
+
+  /// Cover hero, pengumuman, kebijakan gabung & XP total (`ClanSummary` Kotlin).
+  final String bannerUrl, bulletinText, joinPolicy;
+  final int totalXp, badgeLevel;
+  final bool unlockAll;
+
+  /// Level untuk tampilan badge (pilihan clan terbuka-semua, atau level asli).
+  int get levelBadge => badgeLevel > 0 ? badgeLevel : level;
 }
+
+/// Biaya ganti nama/tag clan dari kas clan (Kyrstal), sama dengan Kotlin.
+const biayaGantiIdentitasClan = 10000;
+
+/// Hasil cek ketersediaan nama/tag (`ClanIdentityCheck` Kotlin).
+class ClanIdentityCheck {
+  ClanIdentityCheck.fromJson(Json j)
+    : nameAvailable = j['name_available'] != false,
+      tagAvailable = j['tag_available'] != false,
+      nameReason = textOf(j['name_reason']),
+      tagReason = textOf(j['tag_reason']);
+  final bool nameAvailable, tagAvailable;
+
+  /// Alasan tidak tersedia dari server; kosong bila tersedia/tidak dikirim.
+  final String nameReason, tagReason;
+}
+
+/// Satu riwayat ganti nama/tag (`ClanIdentityReview` Kotlin).
+class ClanIdentityReview {
+  ClanIdentityReview.fromJson(Json j)
+    : id = textOf(j['id']),
+      kind = textOf(j['kind']),
+      oldValue = textOf(j['old_value']),
+      newValue = textOf(j['new_value']),
+      status = textOf(j['status']),
+      costKyrstal = intOf(j['cost_kyrstal']),
+      createdAt = textOf(j['created_at']);
+  final String id, kind, oldValue, newValue, status, createdAt;
+  final int costKyrstal;
+}
+
+/// Sisa hari cooldown dari timestamp ISO (cerminan `sisaHari` Kotlin:
+/// dibulatkan ke atas, 0 bila kosong/tidak valid/sudah lewat).
+int sisaHariCooldown(String? iso, {DateTime? sekarang}) {
+  if (iso == null || iso.trim().isEmpty) return 0;
+  final sampai = DateTime.tryParse(iso);
+  if (sampai == null) return 0;
+  final diff = sampai.difference(sekarang ?? DateTime.now());
+  if (diff <= Duration.zero) return 0;
+  return (diff.inMilliseconds / Duration.millisecondsPerDay).ceil();
+}
+
+/// Masalah yang memblokir simpan identitas, urutan prioritas persis Kotlin:
+/// cooldown nama, cooldown tag, nama tidak tersedia, tag tidak tersedia.
+String? masalahIdentitasClan({
+  required bool ubahNama,
+  required bool ubahTag,
+  required int cooldownNama,
+  required int cooldownTag,
+  ClanIdentityCheck? cek,
+}) {
+  if (ubahNama && cooldownNama > 0) {
+    return 'Nama bisa diganti lagi $cooldownNama hari lagi.';
+  }
+  if (ubahTag && cooldownTag > 0) {
+    return 'Tag bisa diganti lagi $cooldownTag hari lagi.';
+  }
+  if (ubahNama && cek != null && !cek.nameAvailable) {
+    return cek.nameReason.isEmpty ? 'Nama tidak tersedia.' : cek.nameReason;
+  }
+  if (ubahTag && cek != null && !cek.tagAvailable) {
+    return cek.tagReason.isEmpty ? 'Tag tidak tersedia.' : cek.tagReason;
+  }
+  return null;
+}
+
+/// Izin belanja kas clan: hanya pemegang `manage_wallet` (Leader).
+bool bolehBelanjaKasClan(Set<String> permissions) =>
+    permissions.contains('manage_wallet');
 
 class ClanMember {
   ClanMember.fromJson(Json j)
     : userId = textOf(j['user_id']),
       role = textOf(j['role'], 'member'),
-      name = textOf(j['username'], textOf(j['name'], 'Pengguna')),
+      name = textOf(j['name'], textOf(j['username'], 'Pengguna')),
+      username = textOf(j['username']),
+      joinedAt = textOf(j['joined_at']),
+      online = j['online'] == true,
+      publicId = textOf(j['public_id']) == 'null' ? '' : textOf(j['public_id']),
+      bio = textOf(j['bio']),
       avatarUrl = textOf(j['avatar_url']),
       avatarFrame = textOf(j['avatar_frame']),
       level = intOf(j['level']) < 1 ? 1 : intOf(j['level']),
@@ -40,8 +147,17 @@ class ClanMember {
       isDeveloper = j['is_developer'] == true,
       devTagStyle = textOf(j['dev_tag_style']),
       adminTagStyle = textOf(j['admin_tag_style']),
-      premium = j['premium_aktif'] == true;
+      premium = j['premium_aktif'] == true,
+      premiumStyle = textOf(j['premium_tag_style']),
+      levelRank = intOf(j['leader_level_rank']),
+      donorRank = intOf(j['leader_donor_rank']),
+      giveawayRank = intOf(j['leader_giveaway_rank']);
   final String userId, role, name, avatarUrl, avatarFrame;
+
+  /// Username, tanggal gabung, status online, ID publik & bio (`ClanMemberItem`).
+  final String username, joinedAt, publicId, bio, premiumStyle;
+  final bool online;
+  final int levelRank, donorRank, giveawayRank;
   final int level;
 
   /// Peran global + gaya tag (payload sama dengan `ClanMemberItem` Kotlin).
@@ -130,7 +246,10 @@ extension ClanApi on CloudApi {
     final data = await _clan(
       'GET',
       '/clan/$id/members',
-      query: {'limit': '25', if (cursor.isNotEmpty) 'cursor': cursor},
+      query: {
+        'limit': cursor.isEmpty ? '50' : '30',
+        if (cursor.isNotEmpty) 'cursor': cursor,
+      },
     );
     return ClanPage(
       objectsOf(data['items']).map(ClanMember.fromJson).toList(),
@@ -152,11 +271,13 @@ extension ClanApi on CloudApi {
     required String tag,
     required String description,
     required String membershipType,
+    int minLevel = 1,
   }) async {
     final data = await _clan(
       'POST',
       '/clan',
       body: {
+        'min_level': minLevel.clamp(1, 99999),
         'name': name,
         'tag': tag,
         'description': description,
@@ -267,6 +388,63 @@ extension ClanManageApi on CloudApi {
     '/clan/$id/members/${Uri.encodeComponent(userId)}/role',
     body: {'role': role},
   );
+
+  /// Cek ketersediaan nama/tag secara live (`checkIdentity` Kotlin).
+  /// Nilai kosong berarti sisi itu tidak diubah.
+  Future<ClanIdentityCheck> checkClanIdentity({
+    String? clanId,
+    required String name,
+    required String tag,
+  }) async => ClanIdentityCheck.fromJson(
+    await _clan(
+      'GET',
+      '/clan/identity/check',
+      query: {
+        'name': name,
+        'tag': tag,
+        if (clanId != null && clanId.isNotEmpty) 'clan_id': clanId,
+      },
+    ),
+  );
+
+  /// Ganti nama/tag berbayar dari kas clan (`changeIdentity` Kotlin):
+  /// POST identity, lalu muat ulang clan. Hanya field yang diubah dikirim.
+  Future<Clan> changeClanIdentity(
+    String id, {
+    String? name,
+    String? tag,
+  }) async {
+    await _clan(
+      'POST',
+      '/clan/$id/identity',
+      body: {'name': ?name, 'tag': ?tag},
+    );
+    final data = await _clan('GET', '/clan/$id');
+    return Clan.fromJson(objectOf(data['clan']));
+  }
+
+  /// Riwayat ganti nama/tag (`getIdentityReviews` Kotlin).
+  Future<List<ClanIdentityReview>> clanIdentityReviews(String id) async => [
+    for (final j in await _items('/clan/$id/identity/reviews'))
+      ClanIdentityReview.fromJson(j),
+  ];
+
+  /// PATCH profil clan TANPA nama/tag: deskripsi, cara bergabung, level
+  /// minimal. Nama/tag wajib lewat [changeClanIdentity] yang berbayar.
+  Future<void> updateClanProfile(
+    String id, {
+    String? description,
+    String? membershipType,
+    int? minLevel,
+  }) => _clan(
+    'PATCH',
+    '/clan/$id',
+    body: {
+      'description': ?description,
+      'membership_type': ?membershipType,
+      'min_level': ?minLevel,
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -300,6 +478,51 @@ class ClanChatMessage {
   final String devTagStyle, adminTagStyle;
   final bool isDeveloper, online, replyIsPhoto, edited;
   final String createdAt;
+
+  bool get isSticker => body.trim().startsWith('#stk ');
+  bool get isPhoto => body.trim().startsWith('#imgs ');
+
+  /// Teks tampil: keterangan foto, atau isi pesan biasa (stiker kosong).
+  /// Sama dengan `caption` ClanChatMsg Kotlin.
+  String get caption {
+    final t = body.trim();
+    if (isPhoto) return t.split('\n').skip(1).join('\n').trim();
+    if (isSticker) return '';
+    return t;
+  }
+
+  /// Hanya pengirim yang bisa mengedit, dan stiker tidak bisa (server menolak).
+  bool canEditBy(String? meId) =>
+      meId != null && meId.isNotEmpty && userId == meId && !isSticker;
+
+  /// Badan pesan sesudah edit: header foto dipertahankan, hanya keterangan
+  /// yang berubah — persis perilaku PATCH server/Kotlin.
+  String editedBody(String text) =>
+      isPhoto ? '${body.trim().split('\n').first}\n$text' : text;
+
+  ClanChatMessage copyWith({String? body, bool? edited}) =>
+      ClanChatMessage.fromJson({
+        'id': id,
+        'user_id': userId,
+        'name': name,
+        'avatar_url': avatarUrl,
+        'avatar_frame': avatarFrame,
+        'role': role,
+        'body': body ?? this.body,
+        'public_id': publicId,
+        'user_role': userRole,
+        'user_tag': userTag,
+        'is_developer': isDeveloper,
+        'dev_tag_style': devTagStyle,
+        'admin_tag_style': adminTagStyle,
+        'online': online,
+        'reply_id': replyId,
+        'reply_name': replyName,
+        'reply_preview': replyPreview,
+        'reply_is_foto': replyIsPhoto,
+        'edited': edited ?? this.edited,
+        'created_at': createdAt,
+      });
 }
 
 class ClanChatPage {
@@ -497,8 +720,9 @@ class ClanActivity {
       actionType = textOf(j['action_type']),
       actorName = textOf(j['actor_name']),
       summary = textOf(j['summary']),
-      createdAt = textOf(j['created_at']);
-  final String id, actionType, actorName, summary, createdAt;
+      createdAt = textOf(j['created_at']),
+      category = textOf(j['category'], 'umum');
+  final String id, actionType, actorName, summary, createdAt, category;
 }
 
 class ClanNotification {
@@ -715,8 +939,20 @@ extension ClanChatApi on CloudApi {
   Future<void> buyClanSlots(String id, int amount) =>
       _clan('POST', '/clan/$id/member-slots', body: {'amount': amount});
 
-  Future<List<ClanActivity>> clanActivity(String id) async {
-    final d = await _clan('GET', '/clan/$id/activity', query: {'limit': '30'});
+  Future<List<ClanActivity>> clanActivity(
+    String id, {
+    String category = '',
+    String query = '',
+  }) async {
+    final d = await _clan(
+      'GET',
+      '/clan/$id/activity',
+      query: {
+        'limit': '30',
+        if (category.isNotEmpty) 'category': category,
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
     return objectsOf(d['items']).map(ClanActivity.fromJson).toList();
   }
 
@@ -730,4 +966,335 @@ extension ClanChatApi on CloudApi {
 
   Future<void> markClanNotificationsRead() =>
       _clan('POST', '/clan/notifications/read');
+}
+
+// ---------------------------------------------------------------------------
+// Beranda clan: profil/kontributor/mingguan, kontribusi, laporan donasi,
+// aktivitas berfilter, dan aturan murni (validasi buat clan & donasi).
+// Cerminan ClanProfileData/ClanContributor/ClanContributionInfo/
+// ClanDonationReport + labelAktivitas/peringkatJabatan Kyora Kotlin.
+// ---------------------------------------------------------------------------
+
+class ClanContributor {
+  ClanContributor.fromJson(Json j)
+    : userId = textOf(j['user_id']),
+      name = textOf(j['name'], 'Pengguna'),
+      avatarUrl = textOf(j['avatar_url']),
+      avatarFrame = textOf(j['avatar_frame']),
+      totalXp = intOf(j['total_xp']),
+      dailyXp = intOf(j['daily_xp']),
+      weeklyXp = intOf(j['weekly_xp']),
+      totalDonated = intOf(j['total_donated']),
+      dailyDonated = intOf(j['daily_donated']),
+      userRole = textOf(j['role_global'], 'member'),
+      tag = textOf(j['tag']),
+      isDeveloper = j['is_developer'] == true,
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']),
+      premium = j['premium_aktif'] == true,
+      premiumStyle = textOf(j['premium_tag_style']),
+      levelRank = intOf(j['leader_level_rank']),
+      donorRank = intOf(j['leader_donor_rank']),
+      giveawayRank = intOf(j['leader_giveaway_rank']);
+  final String userId, name, avatarUrl, avatarFrame;
+  final int totalXp, dailyXp, weeklyXp, totalDonated, dailyDonated;
+  final String userRole, tag, devTagStyle, adminTagStyle, premiumStyle;
+  final bool isDeveloper, premium;
+  final int levelRank, donorRank, giveawayRank;
+}
+
+/// Profil beranda clan dari `GET /clan/:id/profile`.
+class ClanProfile {
+  ClanProfile.fromJson(Json j)
+    : clan = Clan.fromJson(objectOf(j['clan'])),
+      memberCount = intOf(
+        j['member_count'],
+        intOf(objectOf(j['clan'])['member_count']),
+      ),
+      level = intOf(objectOf(j['progression'])['level'], 1) < 1
+          ? 1
+          : intOf(objectOf(j['progression'])['level'], 1),
+      xp = intOf(objectOf(j['progression'])['xp']),
+      nextLevelXp = intOf(objectOf(j['progression'])['next_level_xp']),
+      progress =
+          (double.tryParse('${objectOf(j['progression'])['progress']}') ?? 0)
+              .clamp(0.0, 1.0),
+      walletBalance = intOf(objectOf(j['wallet'])['balance']),
+      topContributors = objectsOf(
+        j['top_contributors'],
+      ).map(ClanContributor.fromJson).toList(),
+      badgeTier = textOf(j['badge_tier'], 'bulat'),
+      nextBadgeLevel = j['next_badge_level'] == null
+          ? null
+          : intOf(j['next_badge_level']),
+      weeklyXp = intOf(j['weekly_xp']),
+      weeklyRank = j['weekly_rank'] == null ? null : intOf(j['weekly_rank']);
+  final Clan clan;
+  final int memberCount, level, xp, nextLevelXp, walletBalance;
+  final double progress;
+  final List<ClanContributor> topContributors;
+  final String badgeTier;
+  final int? nextBadgeLevel, weeklyRank;
+  final int weeklyXp;
+}
+
+/// XP kontribusi satu anggota (`ClanContributionInfo` Kotlin).
+class ClanContribution {
+  ClanContribution.fromJson(Json j)
+    : totalXp = intOf(j['total_xp']),
+      weeklyXp = intOf(j['weekly_xp']),
+      dailyXp = intOf(j['daily_xp']),
+      totalDonated = intOf(j['total_donated']);
+  const ClanContribution({
+    this.totalXp = 0,
+    this.weeklyXp = 0,
+    this.dailyXp = 0,
+    this.totalDonated = 0,
+  });
+  final int totalXp, weeklyXp, dailyXp, totalDonated;
+}
+
+/// Satu baris laporan donasi anggota (`ClanDonationRow` Kotlin).
+class ClanDonationRow {
+  ClanDonationRow.fromJson(Json j)
+    : userId = textOf(j['user_id']),
+      name = textOf(j['name'], 'Pengguna'),
+      username = textOf(j['username']),
+      avatarUrl = textOf(j['avatar_url']),
+      role = textOf(j['role'], 'member'),
+      grade = intOf(j['grade']),
+      todayDonated = intOf(j['today_donated']),
+      weekDonated = intOf(j['week_donated']),
+      totalDonated = intOf(j['total_donated']),
+      targetKyrstal = intOf(j['target_kyrstal']),
+      targetMet = j['target_met'] != false;
+  final String userId, name, username, avatarUrl, role;
+  final int grade, todayDonated, weekDonated, totalDonated, targetKyrstal;
+  final bool targetMet;
+}
+
+class ClanDonationReport {
+  const ClanDonationReport(this.dailyTargetPct, this.items);
+  final int dailyTargetPct;
+  final List<ClanDonationRow> items;
+  ClanDonationRow? untuk(String userId) {
+    for (final r in items) {
+      if (r.userId == userId) return r;
+    }
+    return null;
+  }
+}
+
+extension ClanBerandaApi on CloudApi {
+  Future<ClanProfile> clanProfile(String id) async =>
+      ClanProfile.fromJson(await _clan('GET', '/clan/$id/profile'));
+
+  /// Kontribusi XP per anggota: userId → info (`getContributionsInfo`).
+  Future<Map<String, ClanContribution>> clanKontribusiAnggota(String id) async {
+    final d = await _clan(
+      'GET',
+      '/clan/$id/contributions',
+      query: {'limit': '50'},
+    );
+    return {
+      for (final j in objectsOf(d['items']))
+        textOf(j['user_id']): ClanContribution.fromJson(j),
+    };
+  }
+
+  /// Laporan donasi anggota (`getDonations` Kotlin, `GET /clan/:id/donations`).
+  Future<ClanDonationReport> clanDonations(
+    String id, {
+    String filter = '',
+  }) async {
+    final d = await _clan(
+      'GET',
+      '/clan/$id/donations',
+      query: {if (filter.isNotEmpty) 'filter': filter},
+    );
+    return ClanDonationReport(
+      intOf(d['daily_target_pct']),
+      objectsOf(d['items']).map(ClanDonationRow.fromJson).toList(),
+    );
+  }
+}
+
+/// Peringkat jabatan clan (`peringkatJabatan` Kotlin).
+int peringkatJabatanClan(String? role) => switch (role?.toLowerCase()) {
+  'leader' => 50,
+  'vice' => 40,
+  'admiral' => 30,
+  'officer' => 20,
+  'member' => 10,
+  _ => 0,
+};
+
+/// Label peran clan (`labelRoleClan` Kotlin).
+String labelRoleClan(String? role) => switch (role?.toLowerCase()) {
+  'leader' => 'Leader',
+  'vice' => 'Vice Leader',
+  'admiral' => 'Admiral',
+  'officer' => 'Officer',
+  _ => 'Member',
+};
+
+/// Urutan anggota beranda: jabatan → XP minggu → total XP → tanggal gabung.
+/// Status online hanya penanda titik hijau, bukan kunci urutan (Kotlin).
+List<ClanMember> urutAnggotaClan(
+  List<ClanMember> anggota,
+  Map<String, ClanContribution> kontribusi,
+) {
+  final urut = [...anggota];
+  urut.sort((a, b) {
+    var c = peringkatJabatanClan(
+      b.role,
+    ).compareTo(peringkatJabatanClan(a.role));
+    if (c != 0) return c;
+    c = (kontribusi[b.userId]?.weeklyXp ?? 0).compareTo(
+      kontribusi[a.userId]?.weeklyXp ?? 0,
+    );
+    if (c != 0) return c;
+    c = (kontribusi[b.userId]?.totalXp ?? 0).compareTo(
+      kontribusi[a.userId]?.totalXp ?? 0,
+    );
+    if (c != 0) return c;
+    return a.joinedAt.compareTo(b.joinedAt);
+  });
+  return urut;
+}
+
+/// Kategori filter aktivitas (`ActivityLogPanel` Kotlin): kode → label.
+const kategoriAktivitasClan = <(String, String)>[
+  ('', 'Semua'),
+  ('ekonomi', 'Ekonomi'),
+  ('member', 'Member'),
+  ('pengaturan', 'Pengaturan'),
+];
+
+/// Label Indonesia tipe aktivitas (`labelAktivitas` Kotlin).
+String labelAktivitasClan(String actionType) => switch (actionType) {
+  'clan_created' => 'DIBUAT',
+  'member_joined' => 'GABUNG',
+  'member_left' => 'KELUAR',
+  'member_kicked' => 'DIKELUARKAN',
+  'role_changed' => 'ROLE',
+  'leader_transferred' => 'PINDAH LEADER',
+  'identity_changed' => 'IDENTITAS',
+  'tag_changed' => 'TAG',
+  'announcement_posted' ||
+  'announcement_pinned' ||
+  'announcement_unpinned' ||
+  'bulletin_updated' => 'PENGUMUMAN',
+  'request_created' => 'MINTA JOIN',
+  'request_approved' => 'DITERIMA',
+  'request_rejected' => 'DITOLAK',
+  'recruitment_changed' => 'REKRUTMEN',
+  'wallet_donation' => 'DONASI',
+  'wallet_spend' => 'PENGELUARAN',
+  'level_up' => 'NAIK LEVEL',
+  'cosmetic_bought' => 'KOSMETIK',
+  'season_reward' => 'HADIAH SEASON',
+  'chat_muted' => 'MODERASI',
+  _ => actionType.toUpperCase().replaceAll('_', ' '),
+};
+
+/// Saring aktivitas di klien (kategori + kata kunci pelaku/ringkasan/label).
+List<ClanActivity> saringAktivitasClan(
+  List<ClanActivity> items, {
+  String kategori = '',
+  String query = '',
+}) {
+  final q = query.trim().toLowerCase();
+  return [
+    for (final a in items)
+      if ((kategori.isEmpty || a.category == kategori) &&
+          (q.isEmpty ||
+              a.actorName.toLowerCase().contains(q) ||
+              a.summary.toLowerCase().contains(q) ||
+              labelAktivitasClan(a.actionType).toLowerCase().contains(q)))
+        a,
+  ];
+}
+
+/// Nama tingkat badge dari level (`namaTingkatLevelClan` Kotlin, style/50 lv).
+String namaTingkatClanDariLevel(int level) {
+  const nama = [
+    'Dasar',
+    'Perisai',
+    'Bintang',
+    'Kristal',
+    'Imperial',
+    'Safir',
+    'Zamrud',
+    'Rubi',
+    'Topaz',
+    'Opal',
+    'Kobalt',
+    'Giok',
+    'Amber',
+    'Obsidian',
+    'Aurora',
+    'Nova',
+    'Galaksi',
+    'Petir',
+    'Fajar',
+    'Abadi',
+  ];
+  final i = ((level < 1 ? 1 : level) ~/ 50).clamp(0, nama.length - 1);
+  return nama[i];
+}
+
+/// 411442 → "411,4K", 6581170 → "6,6M" (`ringkasAngka` Kotlin).
+String ringkasAngkaClan(int n) {
+  String satu(double v, String akhir) =>
+      '${v.toStringAsFixed(1).replaceAll('.', ',')}$akhir';
+  if (n >= 1000000) return satu(n / 1000000, 'M');
+  if (n >= 10000) return satu(n / 1000, 'K');
+  return '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+}
+
+/// Saringan kolom tag buat clan: huruf/angka saja, huruf besar, maks 5.
+String saringTagClan(String input) => input
+    .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+    .toUpperCase()
+    .substring(
+      0,
+      input.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').length.clamp(0, 5),
+    );
+
+/// Validasi buat clan persis `CreateClanDialog` Kotlin; `null` = sah.
+/// Nama 3–24, tag 2–5, deskripsi maks 300, min_level 1–99999.
+String? validasiBuatClan({
+  required String name,
+  required String tag,
+  required String description,
+  required int minLevel,
+}) {
+  if (name.trim().length < 3 || name.trim().length > 24) {
+    return 'Nama clan harus 3–24 karakter.';
+  }
+  if (tag.trim().length < 2 || tag.trim().length > 5) {
+    return 'Tag harus 2–5 huruf/angka.';
+  }
+  if (description.length > 300) return 'Deskripsi maksimal 300 karakter.';
+  if (minLevel < 1 || minLevel > 99999) {
+    return 'Syarat level minimal harus 1–99999.';
+  }
+  return null;
+}
+
+/// Aturan donasi persis `DonasiDialog` Kotlin: >0, maks 12 digit, saldo cukup
+/// (kecuali tak terbatas), pratinjau 1 Kyrstal = 10 XP.
+bool donasiClanKurang(int jumlah, int? saldo, {bool takTerbatas = false}) =>
+    saldo != null && !takTerbatas && jumlah > saldo;
+
+bool donasiClanSah(int jumlah, int? saldo, {bool takTerbatas = false}) =>
+    jumlah > 0 && !donasiClanKurang(jumlah, saldo, takTerbatas: takTerbatas);
+
+int xpDonasiClan(int jumlah) => jumlah * 10;
+
+/// Saringan kolom jumlah donasi: digit saja, maks 12.
+String saringJumlahDonasiClan(String input) {
+  final digit = input.replaceAll(RegExp(r'\D'), '');
+  return digit.length <= 12 ? digit : digit.substring(0, 12);
 }

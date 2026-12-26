@@ -8,16 +8,13 @@ import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/clan_ui.dart';
-import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
-import '../widgets/tag_user.dart';
-import '../widgets/verified_badge.dart';
+import 'clan_beranda.dart';
 import 'clan_cari.dart';
 import 'clan_home.dart';
 import 'clan_manage_screen.dart';
 import 'clan_peringkat_screen.dart';
 import 'clan_subscreens.dart';
-import 'public_profile_screen.dart';
 
 String _error(Object e) =>
     e is AppFailure ? e.message : 'Belum bisa memuat clan. Coba lagi.';
@@ -246,7 +243,7 @@ class ClanDetailScreen extends StatefulWidget {
 class _ClanDetailScreenState extends State<ClanDetailScreen> {
   ClanView? _view;
   List<ClanMember> _members = [];
-  String _cursor = '';
+  Map<String, ClanContribution> _kontribusi = const {};
   String? _failure;
   bool _busy = false;
 
@@ -260,12 +257,30 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     final cloud = context.read<AppState>().cloud;
     try {
       final view = await cloud.clanDetail(widget.clanId);
-      final page = await cloud.clanMembers(widget.clanId);
+      // Semua halaman anggota (Kotlin memuat sampai kursor habis), lalu
+      // diurutkan jabatan → kontribusi di tampilan.
+      final semua = <ClanMember>[];
+      var cursor = '';
+      do {
+        final page = await cloud.clanMembers(widget.clanId, cursor: cursor);
+        semua.addAll(page.items);
+        cursor = page.nextCursor;
+      } while (cursor.isNotEmpty);
+      var kontribusi = <String, ClanContribution>{};
+      try {
+        kontribusi = await cloud.clanKontribusiAnggota(widget.clanId);
+      } catch (_) {
+        // Kontribusi gagal dimuat: urutan jatuh ke jabatan + tanggal gabung.
+      }
       if (!mounted) return;
+      final terlihat = <String>{};
       setState(() {
         _view = view;
-        _members = page.items;
-        _cursor = page.nextCursor;
+        _members = [
+          for (final m in semua)
+            if (terlihat.add(m.userId)) m,
+        ];
+        _kontribusi = kontribusi;
         _failure = null;
       });
     } catch (e) {
@@ -286,22 +301,6 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       if (mounted) _say(_error(e));
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _more() async {
-    try {
-      final page = await context.read<AppState>().cloud.clanMembers(
-        widget.clanId,
-        cursor: _cursor,
-      );
-      if (!mounted) return;
-      setState(() {
-        _members = [..._members, ...page.items];
-        _cursor = page.nextCursor;
-      });
-    } catch (e) {
-      if (mounted) _say(_error(e));
     }
   }
 
@@ -387,69 +386,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     });
   }
 
-  Future<void> _aktivitas() async {
-    final cloud = context.read<AppState>().cloud;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      builder: (_) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * .62,
-          child: FutureBuilder<List<ClanActivity>>(
-            future: cloud.clanActivity(widget.clanId),
-            builder: (ctx, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const LoadingPage();
-              }
-              if (snap.hasError) {
-                return StatusPanel(
-                  title: _error(snap.error!),
-                  onRetry: () => Navigator.pop(ctx),
-                );
-              }
-              final items = snap.data ?? const [];
-              if (items.isEmpty) {
-                return const StatusPanel(
-                  title: 'Belum ada aktivitas',
-                  subtitle: 'Aktivitas clan akan tampil di sini.',
-                );
-              }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                children: [
-                  Text(
-                    'Aktivitas clan',
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  for (final a in items)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        Icons.bolt_rounded,
-                        color: K.accent,
-                        size: 18,
-                      ),
-                      title: Text(
-                        a.summary,
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      subtitle: Text(
-                        '${a.actorName.isEmpty ? 'Sistem' : a.actorName} · ${a.actionType}',
-                        style: const TextStyle(color: K.muted, fontSize: 10.5),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
+  Future<void> _aktivitas() => tampilAktivitasClan(context, widget.clanId);
 
   List<(IconData, String, VoidCallback)> _menu(ClanView v) => [
     (
@@ -499,11 +436,16 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         context,
         ClanWalletScreen(
           clanId: widget.clanId,
-          canSpend: ['leader', 'vice', 'officer'].contains(v.role),
+          canSpend: bolehBelanjaKasClan(v.permissions),
         ),
       ),
     ),
     (Icons.history_rounded, 'Aktivitas', _aktivitas),
+    (
+      Icons.info_rounded,
+      'Info Role',
+      () => tampilInfoRoleClan(context, v.role),
+    ),
     (
       KyoraIcons.star,
       'Peringkat',
@@ -575,6 +517,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     clanId: widget.clanId,
                     member: v.isMember,
                     menu: v.isMember ? _menu(v) : const [],
+                    onChanged: _load,
                   ),
                   if (v.clan.description.isNotEmpty)
                     Padding(
@@ -594,7 +537,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                             ),
                       child: const Text('Tolak undangan'),
                     ),
-                  if (v.isMember && v.permissions.isNotEmpty)
+                  if (v.isMember)
                     FilledButton.icon(
                       style: tombolLembut,
                       icon: const Icon(Icons.manage_accounts_rounded),
@@ -608,74 +551,62 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       },
                     ),
                   const SizedBox(height: 18),
-                  const Text('Anggota', style: TextStyle(color: K.muted)),
-                  for (final m in _members)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: FramedAvatar(
-                        url: m.avatarUrl,
-                        size: 42,
-                        frameId: m.avatarFrame,
-                      ),
-                      title: Row(
-                        children: [
-                          Flexible(
-                            child: NamaBercentangUser(
-                              nama: m.name,
-                              centang: warnaCentang(
-                                developer: m.isDeveloper,
-                                admin: m.userRole == 'admin',
-                                premium: m.premium,
-                                tag: m.tag,
-                                devTagStyle: m.devTagStyle,
-                                adminTagStyle: m.adminTagStyle,
-                              ),
-                              bingkai: bingkaiCentangUntuk(
-                                developer: m.isDeveloper,
-                                admin: m.userRole == 'admin',
-                                tag: m.tag,
-                                devTagStyle: m.devTagStyle,
-                                adminTagStyle: m.adminTagStyle,
-                              ),
-                              avatarFrame: m.avatarFrame,
-                              warna: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Anggota Clan',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(width: 6),
-                          LencanaPeranUser(
-                            developer: m.isDeveloper,
-                            admin: m.userRole == 'admin',
-                            tag: m.tag,
-                            devTagStyle: m.devTagStyle,
-                            adminTagStyle: m.adminTagStyle,
-                            fontSize: 9.5,
-                          ),
-                        ],
+                        ),
                       ),
-                      subtitle: Text(
-                        '${_roles[m.role] ?? m.role}, Lv.${m.level}',
+                      Text(
+                        '${_members.length}/${v.clan.maxMembers}'
+                        '${_members.any((m) => m.online) ? ' · ${_members.where((m) => m.online).length} online' : ''}',
+                        style: const TextStyle(color: K.muted, fontSize: 11),
                       ),
-                      onTap: () => openPage(
-                        context,
-                        PublicProfileScreen(userId: m.userId),
+                      IconButton(
+                        tooltip: 'Info Role',
+                        icon: const Icon(Icons.info_outline_rounded, size: 18),
+                        onPressed: () => tampilInfoRoleClan(context, v.role),
                       ),
-                      trailing:
-                          canManage(v, m.role) &&
-                              m.userId != context.read<AppState>().user?.id
-                          ? IconButton(
-                              tooltip: 'Kelola ${m.name}',
-                              icon: const Icon(Icons.more_vert_rounded),
-                              onPressed: _busy ? null : () => _manage(v, m),
-                            )
-                          : null,
-                    ),
-                  if (_cursor.isNotEmpty)
-                    TextButton(
-                      onPressed: _more,
-                      child: const Text('Muat lagi'),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_members.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Belum ada anggota.',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      ),
+                    )
+                  else
+                    for (final m in urutAnggotaClan(_members, _kontribusi))
+                      BarisAnggotaClan(
+                        member: m,
+                        weeklyXp: _kontribusi[m.userId]?.weeklyXp ?? 0,
+                        totalXp: _kontribusi[m.userId]?.totalXp ?? 0,
+                        onTap: () => tampilSheetAnggotaClan(
+                          context,
+                          clanId: widget.clanId,
+                          member: m,
+                          kontribusi: _kontribusi[m.userId],
+                          roleSaya: v.role,
+                        ),
+                        trailing:
+                            canManage(v, m.role) &&
+                                m.userId != context.read<AppState>().user?.id
+                            ? IconButton(
+                                tooltip: 'Kelola ${m.name}',
+                                icon: const Icon(Icons.more_vert_rounded),
+                                onPressed: _busy ? null : () => _manage(v, m),
+                              )
+                            : null,
+                      ),
                 ],
               ),
             ),
@@ -693,15 +624,31 @@ class _CreateSheetState extends State<_CreateSheet> {
   final _name = TextEditingController();
   final _tag = TextEditingController();
   final _description = TextEditingController();
+  final _minLevel = TextEditingController(text: '1');
   String _type = 'public';
   String? _failure;
   (int, int)? _rule;
   bool _busy = false;
 
+  int get _minLevelNilai => int.tryParse(_minLevel.text) ?? 1;
+  String? get _validasi => validasiBuatClan(
+    name: _name.text,
+    tag: _tag.text,
+    description: _description.text,
+    minLevel: _minLevelNilai,
+  );
+
   @override
   void initState() {
     super.initState();
     _loadRule();
+    for (final c in [_name, _tag, _description, _minLevel]) {
+      c.addListener(_segar);
+    }
+  }
+
+  void _segar() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadRule() async {
@@ -715,13 +662,19 @@ class _CreateSheetState extends State<_CreateSheet> {
 
   @override
   void dispose() {
-    _name.dispose();
-    _tag.dispose();
-    _description.dispose();
+    for (final c in [_name, _tag, _description, _minLevel]) {
+      c.removeListener(_segar);
+      c.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _submit() async {
+    final galat = _validasi;
+    if (galat != null) {
+      setState(() => _failure = galat);
+      return;
+    }
     setState(() {
       _busy = true;
       _failure = null;
@@ -732,6 +685,7 @@ class _CreateSheetState extends State<_CreateSheet> {
         tag: _tag.text.trim(),
         description: _description.text.trim(),
         membershipType: _type,
+        minLevel: _minLevelNilai.clamp(1, 99999),
       );
       if (mounted) Navigator.pop(context, clan);
     } catch (e) {
@@ -743,6 +697,12 @@ class _CreateSheetState extends State<_CreateSheet> {
       }
     }
   }
+
+  InputDecoration _kolom(String label) => InputDecoration(
+    labelText: label,
+    counterText: '',
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -756,37 +716,89 @@ class _CreateSheetState extends State<_CreateSheet> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
+        spacing: 8,
         children: [
+          const Text(
+            'Buat Clan Baru',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'Nama clan'),
+            maxLength: 24,
+            decoration: _kolom('Nama Clan (3–24)'),
           ),
           TextField(
             controller: _tag,
-            decoration: const InputDecoration(labelText: 'Tag'),
+            onChanged: (v) {
+              final bersih = saringTagClan(v);
+              if (bersih != v) {
+                _tag.value = TextEditingValue(
+                  text: bersih,
+                  selection: TextSelection.collapsed(offset: bersih.length),
+                );
+              }
+            },
+            decoration: _kolom('Tag (2–5 huruf/angka)'),
           ),
           TextField(
             controller: _description,
+            maxLength: 300,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Deskripsi'),
-          ),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'public', label: Text('Terbuka')),
-              ButtonSegment(value: 'approval', label: Text('Persetujuan')),
-              ButtonSegment(value: 'invite_only', label: Text('Undangan')),
-            ],
-            selected: {_type},
-            onSelectionChanged: (s) => setState(() => _type = s.first),
+            decoration: _kolom('Deskripsi'),
           ),
           if (rule != null)
-            Text('Biaya ${rule.$1} Kyrstal, minimal level ${rule.$2}.'),
+            Text(
+              'Syarat membuat clan: Level ${rule.$2} dan ${ribuan(rule.$1)} Kyrstal (dipotong saat clan dibuat). Setelah keluar atau di-kick, ada jeda 24 jam sebelum bisa bergabung lagi.',
+              style: const TextStyle(color: K.muted, fontSize: 11),
+            ),
+          TextField(
+            controller: _minLevel,
+            keyboardType: TextInputType.number,
+            onChanged: (v) {
+              final bersih = v.replaceAll(RegExp(r'\D'), '');
+              final potong = bersih.length > 5
+                  ? bersih.substring(0, 5)
+                  : bersih;
+              if (potong != v) {
+                _minLevel.value = TextEditingValue(
+                  text: potong,
+                  selection: TextSelection.collapsed(offset: potong.length),
+                );
+              }
+            },
+            decoration: _kolom('Syarat Level minimal (wajib, 1 = bebas)'),
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final (kode, label) in const [
+                ('public', 'Terbuka'),
+                ('approval', 'Persetujuan'),
+                ('invite_only', 'Undangan'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _type == kode,
+                  onSelected: (_) => setState(() => _type = kode),
+                ),
+            ],
+          ),
           if (_failure != null)
-            Text(_failure!, style: const TextStyle(color: Colors.redAccent)),
-          FilledButton(
-            onPressed: _busy || rule == null ? null : _submit,
-            child: Text(_busy ? 'Membuat...' : 'Buat clan'),
+            Text(_failure!, style: const TextStyle(color: K.destructive)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _busy ? null : () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: _busy || rule == null || _validasi != null
+                    ? null
+                    : _submit,
+                child: Text(_busy ? 'Membuat...' : 'Buat'),
+              ),
+            ],
           ),
         ],
       ),

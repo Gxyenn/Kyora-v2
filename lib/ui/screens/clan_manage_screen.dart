@@ -75,8 +75,9 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_error(e))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_error(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -130,6 +131,25 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ),
   );
 
+  /// Tab mengikuti izin seperti KelolaClanTab Kotlin: Profil (Badge &
+  /// Aktivitas) dan Lainnya (Info Role/keluar) untuk semua anggota;
+  /// Anggota/Upgrade hanya bila ada izin terkait.
+  List<(int, String)> get _tabs {
+    final p = widget.view.permissions;
+    return [
+      (0, 'Profil'),
+      if (_reviews ||
+          _invites ||
+          _leader ||
+          p.contains('change_role') ||
+          p.contains('kick_member'))
+        (1, 'Anggota'),
+      if (p.contains('manage_wallet') || p.contains('edit_settings'))
+        (2, 'Upgrade'),
+      (3, 'Lainnya'),
+    ];
+  }
+
   Widget _tabBar() => Container(
     margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
     padding: const EdgeInsets.all(4),
@@ -139,8 +159,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ),
     child: Row(
       children: [
-        for (final (i, label)
-            in const ['Profil', 'Anggota', 'Upgrade', 'Lainnya'].indexed)
+        for (final (i, label) in _tabs)
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -150,7 +169,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _tab == i ? K.accent : Colors.transparent,
+                  color: _tab == i ? K.action : Colors.transparent,
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Text(
@@ -185,57 +204,74 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                 _tabBar(),
                 Expanded(
                   child: RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  ClanKelola(clanId: id, view: widget.view, tab: _tab),
-                  if (_tab == 1 && _reviews)
-                    _kartu('Permintaan gabung', Icons.person_add_rounded, [
-                    if (_requests.isEmpty) const Text('Belum ada.'),
-                    for (final r in _requests)
-                      _tile(
-                        r,
-                        _decision(
-                          (yes) => _act(
-                            () => cloud.decideClanRequest(id, r.id, yes),
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      children: [
+                        ClanKelola(clanId: id, view: widget.view, tab: _tab),
+                        if (_tab == 1 && _reviews)
+                          _kartu(
+                            'Permintaan gabung',
+                            Icons.person_add_rounded,
+                            [
+                              if (_requests.isEmpty) const Text('Belum ada.'),
+                              for (final r in _requests)
+                                _tile(
+                                  r,
+                                  _decision(
+                                    (yes) => _act(
+                                      () => cloud.decideClanRequest(
+                                        id,
+                                        r.id,
+                                        yes,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                      ),
-                  ]),
-                  if (_tab == 1 && _kicks.isNotEmpty)
-                    _kartu('Permintaan kick', Icons.person_remove_rounded, [
-                    for (final k in _kicks)
-                      _tile(
-                        k,
-                        _decision(
-                          (yes) =>
-                              _act(() => cloud.reviewClanKick(id, k.id, yes)),
-                        ),
-                      ),
-                  ]),
-                  if (_tab == 1 && _invites)
-                    _kartu('Undang teman', Icons.group_add_rounded, [
-                    if (_candidates.isEmpty)
-                      const Text('Tidak ada teman yang bisa diundang.'),
-                    for (final c in _candidates)
-                      _tile(
-                        c,
-                        TextButton(
-                          onPressed: _busy || _invited.contains(c.id)
-                              ? null
-                              : () => _act(() async {
-                                  await cloud.inviteToClan(id, c.id);
-                                  _invited.add(c.id);
-                                }),
-                          child: Text(
-                            _invited.contains(c.id) ? 'Terkirim' : 'Undang',
+                        if (_tab == 1 && _leader)
+                          _kartu(
+                            'Permintaan kick',
+                            Icons.person_remove_rounded,
+                            [
+                              if (_kicks.isEmpty)
+                                const Text('Tidak ada permintaan kick.'),
+                              for (final k in _kicks)
+                                _tile(
+                                  k,
+                                  _decision(
+                                    (yes) => _act(
+                                      () => cloud.reviewClanKick(id, k.id, yes),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                      ),
-                  ]),
-                ],
-              ),
+                        if (_tab == 1 && _invites)
+                          _kartu('Undang teman', Icons.group_add_rounded, [
+                            if (_candidates.isEmpty)
+                              const Text('Tidak ada teman yang bisa diundang.'),
+                            for (final c in _candidates)
+                              _tile(
+                                c,
+                                TextButton(
+                                  onPressed: _busy || _invited.contains(c.id)
+                                      ? null
+                                      : () => _act(() async {
+                                          await cloud.inviteToClan(id, c.id);
+                                          _invited.add(c.id);
+                                        }),
+                                  child: Text(
+                                    _invited.contains(c.id)
+                                        ? 'Terkirim'
+                                        : 'Undang',
+                                  ),
+                                ),
+                              ),
+                          ]),
+                      ],
+                    ),
                   ),
                 ),
               ],

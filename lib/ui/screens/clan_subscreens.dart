@@ -45,6 +45,32 @@ String _relatif(String iso) {
 // Chat Clan
 // ---------------------------------------------------------------------------
 
+/// Chip peran clan ringkas di baris identitas pesan — label/warna/ukuran
+/// persis `RoleBadgeChip(ringkas = true)` Kotlin; member tidak ditampilkan.
+Widget? _clanRoleChip(String role) {
+  final (label, tint) = switch (role.toLowerCase()) {
+    'leader' => ('Leader', const Color(0xFFF5C451)),
+    'vice' => ('Vice Leader', const Color(0xFFA78BFA)),
+    'admiral' => ('Admiral', const Color(0xFFFB923C)),
+    'officer' => ('Officer', const Color(0xFF38BDF8)),
+    _ => (null, null),
+  };
+  if (label == null || tint == null) return null;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: tint.withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      style: TextStyle(color: tint, fontSize: 9.5, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
 class ClanChatScreen extends StatefulWidget {
   const ClanChatScreen({
     super.key,
@@ -62,13 +88,23 @@ class ClanChatScreen extends StatefulWidget {
 class _ClanChatScreenState extends State<ClanChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _focus = FocusNode();
   final List<ClanChatMessage> _messages = [];
+
+  /// Anggota yang dibisukan dari sesi ini (userId → akhir bisu). Server tidak
+  /// menyediakan daftar mute, jadi indikator hanya untuk yang diketahui sesi
+  /// ini; aksi "Buka bisu" tetap selalu ada di menu moderator.
+  final Map<String, DateTime> _mutedUntil = {};
   Timer? _timer;
   bool _loading = true, _sending = false;
   String? _error;
   int _online = 0;
-  ClanChatMessage? _reply;
-  String _lastAt = '';
+  ClanChatMessage? _reply, _edit;
+
+  bool _isMuted(String userId) {
+    final until = _mutedUntil[userId];
+    return until != null && until.isAfter(DateTime.now());
+  }
 
   @override
   void initState() {
@@ -82,6 +118,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     _timer?.cancel();
     _input.dispose();
     _scroll.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -98,7 +135,6 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           ..clear()
           ..addAll(page.items.reversed);
         _online = page.onlineCount;
-        _lastAt = _messages.isEmpty ? '' : _messages.last.createdAt;
         _loading = false;
       });
       _scrollBottom();
@@ -112,26 +148,36 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   }
 
   Future<void> _poll() async {
-    if (!mounted || _lastAt.isEmpty) return;
+    if (!mounted) return;
     try {
-      final page = await context.read<AppState>().cloud.clanChat(
-        widget.clanId,
-        after: _lastAt,
-      );
+      // Muat ulang penuh seperti Kotlin: edit/hapus pesan orang lain ikut
+      // terlihat, bukan hanya pesan baru.
+      final page = await context.read<AppState>().cloud.clanChat(widget.clanId);
       if (!mounted) return;
-      final fresh = page.items.reversed
-          .where((m) => _messages.every((x) => x.id != m.id))
-          .toList();
-      if (fresh.isNotEmpty) {
-        setState(() {
-          _messages.addAll(fresh);
-          _lastAt = fresh.last.createdAt;
-          _online = page.onlineCount;
-        });
-        _scrollBottom();
-      } else if (page.onlineCount != _online) {
-        setState(() => _online = page.onlineCount);
-      }
+      final fresh = page.items.reversed.toList();
+      final same =
+          fresh.length == _messages.length &&
+          List.generate(fresh.length, (i) => i).every(
+            (i) =>
+                fresh[i].id == _messages[i].id &&
+                fresh[i].body == _messages[i].body &&
+                fresh[i].edited == _messages[i].edited,
+          );
+      final lastChanged =
+          fresh.isNotEmpty &&
+          (_messages.isEmpty || fresh.last.id != _messages.last.id);
+      if (same && page.onlineCount == _online) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(fresh);
+        _online = page.onlineCount;
+        if (_edit != null && fresh.every((m) => m.id != _edit!.id)) {
+          _edit = null;
+          _input.clear();
+        }
+      });
+      if (lastChanged) _scrollBottom();
     } catch (_) {
       // Polling gagal sesaat tidak menutup layar.
     }
@@ -152,16 +198,40 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
+    final edit = _edit;
+    if (edit != null && text == edit.caption.trim()) {
+      // Tidak ada yang berubah: cukup tutup mode edit (persis Kotlin).
+      _input.clear();
+      setState(() => _edit = null);
+      return;
+    }
     setState(() => _sending = true);
     try {
-      await context.read<AppState>().cloud.sendClanChat(
-        widget.clanId,
-        text,
-        replyId: _reply?.id ?? '',
-      );
-      if (!mounted) return;
-      _input.clear();
-      setState(() => _reply = null);
+      final cloud = context.read<AppState>().cloud;
+      if (edit != null) {
+        await cloud.editClanChat(widget.clanId, edit.id, text);
+        if (!mounted) return;
+        _input.clear();
+        setState(() {
+          _edit = null;
+          final i = _messages.indexWhere((m) => m.id == edit.id);
+          if (i >= 0) {
+            _messages[i] = _messages[i].copyWith(
+              body: edit.editedBody(text),
+              edited: true,
+            );
+          }
+        });
+      } else {
+        await cloud.sendClanChat(
+          widget.clanId,
+          text,
+          replyId: _reply?.id ?? '',
+        );
+        if (!mounted) return;
+        _input.clear();
+        setState(() => _reply = null);
+      }
       await _poll();
     } catch (e) {
       if (mounted) message(context, e);
@@ -234,6 +304,12 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
               title: Text('Lihat profil ${m.name}'),
               onTap: () => Navigator.pop(sheet, 'profile'),
             ),
+            if (m.canEditBy(me))
+              ListTile(
+                leading: Icon(KyoraIcons.edit, color: K.accent),
+                title: const Text('Edit'),
+                onTap: () => Navigator.pop(sheet, 'edit'),
+              ),
             if (mine)
               ListTile(
                 leading: const Icon(
@@ -257,6 +333,15 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 title: const Text('Bisukan 30 menit'),
                 onTap: () => Navigator.pop(sheet, 'mute'),
               ),
+              ListTile(
+                leading: Icon(KyoraIcons.volumeUp, color: K.accent),
+                title: Text(
+                  _isMuted(m.userId)
+                      ? 'Buka bisu (sedang dibisukan)'
+                      : 'Buka bisu',
+                ),
+                onTap: () => Navigator.pop(sheet, 'unmute'),
+              ),
             ],
           ],
         ),
@@ -266,16 +351,46 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     final cloud = context.read<AppState>().cloud;
     try {
       if (choice == 'reply') {
-        setState(() => _reply = m);
+        setState(() {
+          _reply = m;
+          _edit = null;
+        });
+      } else if (choice == 'edit') {
+        setState(() {
+          _edit = m;
+          _reply = null;
+          _input.text = m.caption;
+          _input.selection = TextSelection.collapsed(
+            offset: _input.text.length,
+          );
+        });
+        _focus.requestFocus();
       } else if (choice == 'profile') {
         await openPage(context, PublicProfileScreen(userId: m.userId));
       } else if (choice == 'delete') {
         await cloud.deleteClanChat(widget.clanId, m.id);
         if (!mounted) return;
-        setState(() => _messages.removeWhere((x) => x.id == m.id));
+        setState(() {
+          _messages.removeWhere((x) => x.id == m.id);
+          if (_edit?.id == m.id) {
+            _edit = null;
+            _input.clear();
+          }
+        });
       } else if (choice == 'mute') {
         await cloud.muteClanMember(widget.clanId, m.userId);
-        if (mounted) message(context, 'Anggota dibisukan 30 menit.');
+        if (!mounted) return;
+        setState(
+          () => _mutedUntil[m.userId] = DateTime.now().add(
+            const Duration(minutes: 30),
+          ),
+        );
+        message(context, 'Anggota dibisukan 30 menit.');
+      } else if (choice == 'unmute') {
+        await cloud.unmuteClanMember(widget.clanId, m.userId);
+        if (!mounted) return;
+        setState(() => _mutedUntil.remove(m.userId));
+        message(context, 'Bisu anggota dibuka.');
       }
     } catch (e) {
       if (mounted) message(context, e);
@@ -284,14 +399,12 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
 
   Widget _bubble(ClanChatMessage m) {
     final mine = m.userId == context.read<AppState>().user?.id;
-    final isSticker = m.body.startsWith('#stk ');
-    final isPhoto = m.body.startsWith('#imgs ');
+    final isSticker = m.isSticker;
+    final isPhoto = m.isPhoto;
     final photoUrl = isPhoto
-        ? m.body.split('\n').first.substring(6).split('|').first.trim()
+        ? m.body.trim().split('\n').first.substring(6).split('|').first.trim()
         : '';
-    final caption = isPhoto
-        ? m.body.split('\n').skip(1).join('\n').trim()
-        : m.body;
+    final caption = m.caption;
     final frameId = m.avatarFrame;
     return GestureDetector(
       onLongPress: () => _menu(m),
@@ -349,10 +462,24 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                         adminTagStyle: m.adminTagStyle,
                         fontSize: 8.5,
                       ),
+                      if (_clanRoleChip(m.role) != null) ...[
+                        const SizedBox(width: 5),
+                        _clanRoleChip(m.role)!,
+                      ],
                       if (m.online)
                         const Padding(
                           padding: EdgeInsets.only(left: 4),
                           child: Icon(Icons.circle, size: 6, color: K.success),
+                        ),
+                      if (_isMuted(m.userId))
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Icon(
+                            Icons.volume_off_rounded,
+                            size: 11,
+                            color: K.rose,
+                            semanticLabel: 'Dibisukan',
+                          ),
                         ),
                       const SizedBox(width: 6),
                       Text(
@@ -525,6 +652,49 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     itemBuilder: (_, i) => _bubble(_messages[i]),
                   ),
           ),
+          if (_edit != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(KyoraIcons.edit, size: 16, color: K.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Mengedit pesan',
+                          style: TextStyle(
+                            color: K.accent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          _edit!.caption.isEmpty ? 'Foto' : _edit!.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: K.muted, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setState(() {
+                      _edit = null;
+                      _input.clear();
+                    }),
+                  ),
+                ],
+              ),
+            ),
           if (_reply != null)
             Container(
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -548,7 +718,11 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                           ),
                         ),
                         Text(
-                          _reply!.body,
+                          _reply!.isSticker
+                              ? 'Stiker'
+                              : _reply!.caption.isEmpty
+                              ? 'Foto'
+                              : _reply!.caption,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: K.muted, fontSize: 11),
@@ -571,31 +745,34 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 children: [
                   IconButton(
                     tooltip: 'Stiker & GIF',
-                    onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: K.sheetSurface,
-                      builder: (_) => StickerGifSheet(
-                        jenisUpload: 'chat_clan',
-                        onSend: _sendSticker,
-                      ),
-                    ),
+                    onPressed: _edit != null
+                        ? null
+                        : () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: K.sheetSurface,
+                            builder: (_) => StickerGifSheet(
+                              jenisUpload: 'chat_clan',
+                              onSend: _sendSticker,
+                            ),
+                          ),
                     icon: Icon(KyoraIcons.sticker, color: K.accent, size: 22),
                   ),
                   IconButton(
                     tooltip: 'Foto',
-                    onPressed: _sending ? null : _photo,
+                    onPressed: _sending || _edit != null ? null : _photo,
                     icon: Icon(KyoraIcons.image, color: K.accent, size: 22),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _input,
+                      focusNode: _focus,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 1000,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
-                      decoration: dekorasiChat('Tulis pesan…'),
+                      decoration: dekorasiChat('Tulis pesan clan…'),
                     ),
                   ),
                   IconButton(

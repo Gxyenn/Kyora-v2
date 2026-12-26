@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/clan.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/clan_ui.dart';
 import 'clan_badge_screen.dart';
+import 'clan_beranda.dart';
+import 'public_profile_screen.dart';
+import '../widgets/common.dart';
 
 /// Kepala halaman clan: plat, level, statistik, donasi, menu, pengumuman.
 class ClanHome extends StatefulWidget {
@@ -15,17 +19,22 @@ class ClanHome extends StatefulWidget {
     required this.clanId,
     required this.member,
     required this.menu,
+    this.onChanged,
   });
   final String clanId;
   final bool member;
   final List<(IconData, String, VoidCallback)> menu;
+
+  /// Dipanggil setelah donasi/klaim agar daftar anggota ikut segar.
+  final VoidCallback? onChanged;
 
   @override
   State<ClanHome> createState() => _ClanHomeState();
 }
 
 class _ClanHomeState extends State<ClanHome> {
-  Json? _data, _harian;
+  ClanProfile? _profil;
+  Json? _harian;
   bool _sibuk = false, _gagal = false;
 
   @override
@@ -45,14 +54,16 @@ class _ClanHomeState extends State<ClanHome> {
 
   Future<void> _muat() async {
     try {
-      final data = await _panggil('GET', '/clan/${widget.clanId}/profile');
+      final data = await context.read<AppState>().cloud.clanProfile(
+        widget.clanId,
+      );
       if (!mounted) return;
       final harian = widget.member
           ? await _panggil('GET', '/clan/${widget.clanId}/daily-reward')
           : null;
       if (!mounted) return;
       setState(() {
-        _data = data;
+        _profil = data;
         _harian = harian;
         _gagal = false;
       });
@@ -79,35 +90,15 @@ class _ClanHomeState extends State<ClanHome> {
   }
 
   Future<void> _donasi() async {
-    var teks = '';
-    final jumlah = await showDialog<int>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Donasi Kyrstal'),
-        content: TextField(
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(hintText: 'Jumlah'),
-          onChanged: (v) => teks = v,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, int.tryParse(teks)),
-            child: const Text('Donasi'),
-          ),
-        ],
-      ),
+    final berhasil = await tampilDialogDonasiClan(
+      context,
+      clanId: widget.clanId,
+      statusHarian: _harian,
     );
-    if (jumlah == null || jumlah <= 0 || !mounted) return;
-    await _kirim('donate', {
-      'amount': jumlah,
-      'note': '',
-      'idempotency_key': 'donate-${DateTime.now().microsecondsSinceEpoch}',
-    });
+    if (berhasil && mounted) {
+      await _muat();
+      widget.onChanged?.call();
+    }
   }
 
   Widget _stat(String nilai, String label) => Expanded(
@@ -185,7 +176,7 @@ class _ClanHomeState extends State<ClanHome> {
                 ),
               ),
               FilledButton(
-style: tombolLembut,
+                style: tombolLembut,
                 onPressed: _sibuk || diklaim || tunggu > 0
                     ? null
                     : () => _kirim('daily-reward/claim', {}),
@@ -206,8 +197,8 @@ style: tombolLembut,
 
   @override
   Widget build(BuildContext context) {
-    final d = _data;
-    if (d == null) {
+    final profil = _profil;
+    if (profil == null) {
       return _gagal
           ? TextButton(
               onPressed: _muat,
@@ -215,66 +206,48 @@ style: tombolLembut,
             )
           : const LinearProgressIndicator();
     }
-    final clan = objectOf(d['clan']);
-    final p = objectOf(d['progression']);
-    final level = intOf(p['level'], 1);
-    final warna = warnaHexClan(textOf(clan['equipped_color_hex']));
-    final rank = intOf(d['weekly_rank']);
-    final berikut = intOf(d['next_badge_level']);
-    final progres = double.tryParse('${p['progress']}') ?? 0;
-    final pengumuman = textOf(clan['bulletin_text']);
+    final clan = profil.clan;
+    final pengumuman = clan.bulletinText;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          textOf(clan['name']),
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+        HeroClan(
+          profil: profil,
+          onTap: () => openPage(context, ClanBadgeScreen(level: profil.level)),
         ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: PlatClan(
-                  tag: textOf(clan['tag']),
-                  emblem: textOf(clan['equipped_emblem_icon']),
-                  warna: warna,
-                  level: level,
-                ),
+        if (profil.topContributors.isNotEmpty) ...[
+          const Text(
+            'Kontributor Teratas',
+            style: TextStyle(
+              color: K.text,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < profil.topContributors.length && i < 3; i++)
+            BarisKontributorClan(
+              peringkat: i + 1,
+              kontributor: profil.topContributors[i],
+              onTap: () => openPage(
+                context,
+                PublicProfileScreen(userId: profil.topContributors[i].userId),
               ),
             ),
-            const SizedBox(width: 12),
-            ActionChip(
-              label: Text('LEVEL $level'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ClanBadgeScreen(level: level),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          '${berikut > 0 ? 'Badge baru di Lv $berikut' : 'Badge tertinggi'} · ${ribuan(intOf(p['current_level_xp']))} XP',
-          style: const TextStyle(color: K.muted, fontSize: 12),
-        ),
-        const SizedBox(height: 6),
-        BarClan(progres > 1 ? progres / 100 : progres, warna: warna),
-        const SizedBox(height: 14),
+          const SizedBox(height: 2),
+        ],
         KartuClan(
           child: Row(
             children: [
               _stat(
-                '${ribuan(intOf(d['member_count'], intOf(clan['member_count'])))}/${ribuan(intOf(clan['max_members']))}',
+                '${ribuan(profil.memberCount)}/${ribuan(clan.maxMembers)}',
                 'Anggota',
               ),
-              _stat(rank > 0 ? '#$rank' : '-', 'Peringkat'),
               _stat(
-                '${ribuan(intOf(objectOf(d['wallet'])['balance']))} Kyr',
-                'Treasury',
+                profil.weeklyRank == null ? '-' : '#${profil.weeklyRank}',
+                'Peringkat mingguan',
               ),
+              _stat('${ribuan(profil.walletBalance)} Kyr', 'Treasury'),
             ],
           ),
         ),

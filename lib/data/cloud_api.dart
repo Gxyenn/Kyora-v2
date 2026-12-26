@@ -1216,20 +1216,6 @@ class CloudApi {
   Future<Json> clanContributions(String clanId) async =>
       objectOf((await call('GET', '/clan/$clanId/contributions'))['data']);
 
-  Future<Json> clanIdentityCheck({
-    required String name,
-    required String tag,
-  }) async => objectOf(
-    (await call(
-      'GET',
-      '/clan/identity/check',
-      query: {'name': name, 'tag': tag},
-    ))['data'],
-  );
-
-  Future<List<Json>> clanIdentityReviews(String clanId) async =>
-      objectsOf((await call('GET', '/clan/$clanId/identity/reviews'))['data']);
-
   Future<void> clanBlacklistRemove(String clanId, String userId) =>
       call('POST', '/clan/$clanId/blacklist/remove', body: {'user_id': userId});
 
