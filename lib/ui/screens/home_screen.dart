@@ -238,20 +238,20 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
             child: _KyoraSearchBar(onTap: widget.onSearch),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
-            child: ChatTicker(onOpen: _openChat),
-          ),
           if (heroItems.isNotEmpty)
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
               child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
             )
           else if (_loadingOngoing)
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
               child: const Skeleton(height: 212),
             ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
+            child: ChatTicker(onOpen: _openChat),
+          ),
           if (_genres.isNotEmpty) ...[
             SectionTitle('Genre', action: 'Semua', onTap: _showAllGenres),
             Padding(
@@ -269,6 +269,78 @@ class _HomeScreenState extends State<HomeScreen> {
                   for (final g in _genres.take(8))
                     _GenrePill(label: g.name, onTap: () => _openGenre(g)),
                 ],
+              ),
+            ),
+          ],
+          if (app.historyMode.isNotEmpty) ...[
+            const SectionTitle('Lanjutkan Menonton'),
+            SizedBox(
+              height: 186,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                itemCount: app.historyMode.take(10).length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) {
+                  final h = app.historyMode[i];
+                  return GestureDetector(
+                    onTap: () => _open(h.anime),
+                    child: SizedBox(
+                      width: 122,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Stack(
+                              children: [
+                                AspectRatio(
+                                  aspectRatio: 16 / 10,
+                                  child: Poster(h.poster),
+                                ),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: LinearProgressIndicator(
+                                    value: h.progress,
+                                    minHeight: 3,
+                                    backgroundColor: Colors.black54,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      K.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            h.animeTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: K.text,
+                              height: 1.25,
+                            ),
+                          ),
+                          if (h.episodeTitle.isNotEmpty)
+                            Text(
+                              h.episodeTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: K.muted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

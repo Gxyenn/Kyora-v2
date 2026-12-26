@@ -52,6 +52,32 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             _Bagian(
+              icon: KyoraIcons.star,
+              judul: 'Gaya aplikasi',
+              keterangan: 'Pilih aksen warna — berlaku di seluruh aplikasi',
+              isi: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final a in katalogAksen)
+                      ChoiceChip(
+                        avatar: CircleAvatar(
+                          radius: 7,
+                          backgroundColor: a.primaryColor,
+                        ),
+                        label: Text(a.nama),
+                        selected: K.aksen.id == a.id,
+                        onSelected: (_) => ThemeController.instance.select(
+                          a,
+                          preferences: app.preferences,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            _Bagian(
               icon: KyoraIcons.highQuality,
               judul: 'Kualitas default',
               keterangan: 'Dipakai saat video mulai diputar',

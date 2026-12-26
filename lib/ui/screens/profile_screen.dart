@@ -14,8 +14,9 @@ import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
 import 'detail_screen.dart';
 import 'feedback_screen.dart';
+import 'downloads_screen.dart';
+import 'panel_trx_screen.dart';
 import 'system_screen.dart';
-import 'update_screen.dart';
 import 'onboarding_screen.dart';
 import 'profile_settings_screen.dart';
 import 'settings_screen.dart';
@@ -58,105 +59,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openSettings() => openPage(context, const SettingsScreen());
 
-  void _theme() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Gaya aplikasi',
-              style: Theme.of(sheetContext).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Pilih aksen. Seluruh tampilan langsung mengikuti.',
-              style: TextStyle(color: K.muted, fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    for (final aksen in katalogAksen)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Builder(
-                          builder: (context) {
-                            final dipilih =
-                                ThemeController.instance.value.id == aksen.id;
-                            return Material(
-                              color: dipilih ? K.pilihanBrush : K.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              child: ListTile(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                leading: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        aksen.primaryColor,
-                                        aksen.actionFromColor,
-                                      ],
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Container(
-                                      width: 12,
-                                      height: 12,
-                                      decoration: BoxDecoration(
-                                        color: aksen.glowBottomColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  aksen.nama,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                trailing: dipilih
-                                    ? Icon(
-                                        KyoraIcons.checkCircle,
-                                        color: K.accent,
-                                        size: 20,
-                                      )
-                                    : null,
-                                onTap: () {
-                                  ThemeController.instance.select(aksen);
-                                  Navigator.pop(sheetContext);
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  /// Port `AppInfoSheet` di `Sheets.kt` — tidak membocorkan nama penyedia/DB.
   void _showAppInfo() => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -411,8 +313,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                   const SizedBox(height: 22),
                 ],
+                // Satu panel menu terpadu — paritas dengan `MenuProfil` di `ProfileScreen.kt` Kotlin.
                 _BagianProfil(
-                  judul: 'Akun & koleksi',
+                  judul: 'Menu',
                   items: [
                     if (user != null)
                       _BarisMenu(
@@ -423,72 +326,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             openPage(context, const ProfileSettingsScreen()),
                       ),
                     _BarisMenu(
-                      icon: KyoraIcons.bookmark,
-                      title: 'Bookmark & riwayat',
-                      subtitle:
-                          '${app.bookmarksMode.length} disimpan · ${app.historyMode.length} episode',
-                      onTap: () => openPage(context, const CollectionScreen()),
-                    ),
-                    if (user != null)
-                      _BarisMenu(
-                        icon: KyoraIcons.refresh,
-                        title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
-                        subtitle: app.syncError ?? 'Perbarui koleksi & riwayat',
-                        onTap: _syncing ? null : _sync,
-                      ),
-                    if (isStaff)
-                      _BarisMenu(
-                        icon: Icons.admin_panel_settings_outlined,
-                        title: 'Panel Admin',
-                        subtitle: 'Kelola pengguna, filter & sistem',
-                        onTap: () => openPage(context, const SystemScreen()),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                _BagianProfil(
-                  judul: 'Preferensi',
-                  items: [
-                    _BarisMenu(
                       icon: KyoraIcons.settings,
                       title: 'Pengaturan',
-                      subtitle: 'Pemutar, notifikasi & privasi akun',
+                      subtitle: 'Gaya aplikasi, pemutar, notifikasi & privasi',
                       onTap: _openSettings,
                     ),
                     _BarisMenu(
-                      icon: Icons.palette_outlined,
-                      title: 'Gaya aplikasi',
-                      subtitle: 'Aksen aktif: ${K.aksen.nama}',
-                      onTap: _theme,
+                      icon: KyoraIcons.download,
+                      title: 'Unduhan',
+                      subtitle: 'Simpan episode untuk ditonton offline',
+                      onTap: () => openPage(context, const DownloadsScreen()),
                     ),
                     _BarisMenu(
-                      icon: Icons.tune_rounded,
+                      icon: KyoraIcons.tukar,
                       title: 'Mode konten',
                       subtitle: 'Aktif: ${app.appModeLabel}',
                       onTap: _pilihModeKonten,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                _BagianProfil(
-                  judul: 'Bantuan & aplikasi',
-                  items: [
-                    _BarisMenu(
-                      icon: KyoraIcons.campaign,
-                      title: 'Kirim masukan',
-                      subtitle: 'Laporkan masalah atau kirim saran',
-                      onTap: () => openPage(context, const FeedbackScreen()),
-                    ),
-                    _BarisMenu(
-                      icon: Icons.system_update_outlined,
-                      title: 'Perbarui aplikasi',
-                      subtitle: 'Periksa rilis terbaru Kyora',
-                      onTap: () => openPage(context, const UpdateScreen()),
-                    ),
+                    if (user != null)
+                      _BarisMenu(
+                        icon: KyoraIcons.history,
+                        title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
+                        subtitle: app.syncError ?? 'Tarik ulang koleksi & riwayat',
+                        onTap: _syncing ? null : _sync,
+                      ),
                     _BarisMenu(
                       icon: KyoraIcons.deleteSweep,
                       title: _cacheCleared ? 'Cache bersih' : 'Bersihkan cache',
-                      subtitle: 'Kosongkan cache katalog',
+                      subtitle: 'Kosongkan cache gambar & data',
                       onTap: () async {
                         await app.catalog.clearCache();
                         if (!context.mounted) return;
@@ -499,6 +364,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         );
                       },
+                    ),
+                    if (user != null && AppConfig.isOwner(user.email))
+                      _BarisMenu(
+                        icon: KyoraIcons.verified,
+                        title: 'Panel Transaksi',
+                        subtitle: 'Verifikasi & monitoring Premium',
+                        onTap: () => openPage(context, const PanelTrxScreen()),
+                      ),
+                    if (isStaff)
+                      _BarisMenu(
+                        icon: KyoraIcons.campaign,
+                        title: 'Masukan pengguna',
+                        subtitle: 'Kotak masuk saran & laporan bug',
+                        onTap: () => openPage(context, const SystemScreen()),
+                      ),
+                    _BarisMenu(
+                      icon: KyoraIcons.send,
+                      title: 'Kirim masukan',
+                      subtitle: 'Lapor bug atau saran fitur',
+                      onTap: () => openPage(context, const FeedbackScreen()),
                     ),
                     _BarisMenu(
                       icon: KyoraIcons.lock,
@@ -512,18 +397,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       subtitle: 'Versi dan info Kyora',
                       onTap: _showAppInfo,
                     ),
+                    if (user != null)
+                      _BarisMenu(
+                        icon: KyoraIcons.logout,
+                        title: 'Keluar',
+                        subtitle: 'Keluar dari akun Google ini',
+                        bahaya: true,
+                        onTap: _confirmSignOut,
+                      ),
                   ],
                 ),
-                if (user != null) ...[
-                  const SizedBox(height: 22),
-                  _BarisMenu(
-                    icon: KyoraIcons.logout,
-                    title: 'Keluar',
-                    subtitle: 'Keluar dari akun Google ini',
-                    bahaya: true,
-                    onTap: _confirmSignOut,
-                  ),
-                ],
               ],
             ),
           ),

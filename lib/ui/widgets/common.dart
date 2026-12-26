@@ -275,7 +275,7 @@ class AnimeTile extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: .65),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             'Ep $ep',
@@ -554,7 +554,7 @@ class AnimeListRow extends StatelessWidget {
 
     return Material(
       color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
