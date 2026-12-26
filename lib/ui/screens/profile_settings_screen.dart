@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_backdrop.dart';
+import 'background_adjust_screen.dart';
 import 'image_crop_screen.dart';
 
 /// Edit Profil — port `ProfileSettingsScreen.kt`: foto/avatar (potong + ikon),
@@ -889,6 +890,35 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   _busy ? null : _pilihBanner,
                   utama: true,
                 ),
+                if (_bgUrl.isNotEmpty)
+                  _tombolKecil(
+                    'Atur posisi',
+                    KyoraIcons.aspectRatio,
+                    _busy
+                        ? null
+                        : () async {
+                            final res = await Navigator.of(context)
+                                .push<BackgroundAdjustResult>(
+                                  MaterialPageRoute(
+                                    builder: (_) => BackgroundAdjustScreen(
+                                      imageUrl: _bgUrl,
+                                      initialScale: _scale,
+                                      initialShiftX: _shiftX,
+                                      initialShiftY: _shiftY,
+                                      initialBlur: _blur,
+                                    ),
+                                  ),
+                                );
+                            if (res != null && mounted) {
+                              setState(() {
+                                _scale = res.scale;
+                                _shiftX = res.shiftX;
+                                _shiftY = res.shiftY;
+                                _blur = res.blur;
+                              });
+                            }
+                          },
+                  ),
                 if (_bgUrl.isNotEmpty)
                   _tombolKecil(
                     'Hapus banner',

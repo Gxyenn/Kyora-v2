@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'clan_cari.dart';
 import 'clan_home.dart';
 import 'clan_manage_screen.dart';
+import 'clan_peringkat_screen.dart';
 import 'clan_subscreens.dart';
 import 'public_profile_screen.dart';
 
@@ -467,7 +468,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         ClanHallScreen(
           clanId: widget.clanId,
           clanName: v.clan.name,
-          canHost: v.role == 'leader' || v.role == 'vice',
+          canHost: const ['leader', 'vice', 'admiral', 'officer'].contains(v.role),
         ),
       ),
     ),
@@ -494,6 +495,27 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       ),
     ),
     (Icons.history_rounded, 'Aktivitas', _aktivitas),
+    (
+      KyoraIcons.star,
+      'Peringkat',
+      () => openPage(context, const ClanPeringkatScreen()),
+    ),
+    (
+      KyoraIcons.gift,
+      'Harian',
+      () => _act(() async {
+        final res = await context
+            .read<AppState>()
+            .cloud
+            .clanClaimDailyReward(widget.clanId);
+        if (!mounted) return;
+        final kyr = intOf(res['reward_kyrstal']);
+        message(
+          context,
+          AppFailure(kyr > 0 ? 'Hadiah harian +$kyr Kyrstal diklaim!' : 'Hadiah harian diklaim.'),
+        );
+      }),
+    ),
   ];
 
   Widget _action(ClanView v) {

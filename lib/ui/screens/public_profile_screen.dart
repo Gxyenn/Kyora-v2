@@ -6,6 +6,7 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
+import 'clan_screen.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
@@ -103,6 +104,157 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
+  bool _bisaModerasi(BuildContext context) {
+    final me = context.watch<AppState>().user;
+    final p = _profile;
+    if (me == null || p == null || me.id == p.id || p.isOwner) return false;
+    return me.isAdmin || me.isDeveloper || AppConfig.isOwner(me.email);
+  }
+
+  Future<void> _bukaModerasi() async {
+    final p = _profile;
+    if (p == null) return;
+    final cloud = context.read<AppState>().cloud;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Moderasi ${p.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: K.text,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(KyoraIcons.close, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              ListTile(
+                leading: const Icon(KyoraIcons.volumeOff, color: K.gold),
+                title: const Text('Bisukan 1 jam'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await cloud.muteUser(
+                    userId: p.id,
+                    duration: 1,
+                    unit: 'hour',
+                    reason: 'Moderasi profil',
+                  );
+                  if (mounted) message(context, const AppFailure('Pengguna dibisukan 1 jam.'));
+                },
+              ),
+              ListTile(
+                leading: const Icon(KyoraIcons.volumeUp, color: K.success),
+                title: const Text('Cabut bisu'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await cloud.unmuteUser(p.id);
+                  if (mounted) message(context, const AppFailure('Bisu dicabut.'));
+                },
+              ),
+              ListTile(
+                leading: const Icon(KyoraIcons.lock, color: K.rose),
+                title: const Text('Blokir akun', style: TextStyle(color: K.rose)),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await cloud.banUser(userId: p.id, reason: 'Pelanggaran aturan komunitas');
+                  if (mounted) message(context, const AppFailure('Akun berhasil diblokir.'));
+                },
+              ),
+              ListTile(
+                leading: const Icon(KyoraIcons.lockOpen, color: K.success),
+                title: const Text('Cabut blokir'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await cloud.unbanUser(p.id);
+                  if (mounted) message(context, const AppFailure('Blokir dicabut.'));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kartuClanPublik(PublicProfile p) {
+    final clanId = textOf(p.data['clan_id']);
+    final clanName = textOf(p.data['clan_name']);
+    final clanTag = textOf(p.data['clan_tag']);
+    if (clanId.isEmpty || (clanName.isEmpty && clanTag.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: K.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openPage(context, ClanDetailScreen(clanId: clanId)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(KyoraIcons.groups, size: 18, color: K.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    clanName.isNotEmpty ? clanName : 'Clan [$clanTag]',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: K.text,
+                    ),
+                  ),
+                ),
+                if (clanTag.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: K.tagIsi,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Text(
+                      clanTag,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: K.tagTeks,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                const Icon(KyoraIcons.chevronRight, size: 16, color: K.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
@@ -135,6 +287,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else if (_bisaModerasi(context))
+                    IconButton(
+                      tooltip: 'Moderasi pengguna',
+                      onPressed: _bukaModerasi,
+                      icon: Icon(KyoraIcons.moreVert, color: K.accent),
                     ),
                 ],
               ),
@@ -284,6 +442,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       style: const TextStyle(color: K.muted, fontSize: 11.5),
                     ),
                   ),
+                _kartuClanPublik(p),
                 if (p.bio.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
