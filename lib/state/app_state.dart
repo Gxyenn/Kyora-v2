@@ -77,7 +77,6 @@ class AppState extends ChangeNotifier {
   List<WatchEntry> get historyMode => history
       .where((h) => CatalogApi.modeSlug(h.animeSlug) == contentMode)
       .toList();
-  String get chatTheme => preferences.getString('chat_theme') ?? 'kyora';
   List<String> get savedGifs =>
       preferences.getStringList('chat_gif_saved') ?? const [];
   String get appModeLabel => switch (contentMode) {
@@ -107,11 +106,6 @@ class AppState extends ChangeNotifier {
   Future<void> setContentMode(String mode) async {
     await preferences.setString('content_mode', mode);
     catalog.mode = mode;
-    notifyListeners();
-  }
-
-  Future<void> setChatTheme(String id) async {
-    await preferences.setString('chat_theme', id);
     notifyListeners();
   }
 

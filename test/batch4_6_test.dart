@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora/core/chat_themes.dart';
 import 'package:kyora/data/clan.dart';
 import 'package:kyora/data/extra_models.dart';
 import 'package:kyora/data/models.dart';
@@ -273,7 +272,7 @@ void main() {
   });
 
   test(
-    'content mode, saved gifs, chat theme and draft prefs persist',
+    'content mode, saved gifs and draft prefs persist',
     () async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
@@ -286,11 +285,6 @@ void main() {
       expect(app.contentMode, 'manhwa');
       expect(app.appModeLabel, 'Manhwa');
       expect(app.catalog.mode, 'manhwa');
-      expect(app.chatTheme, 'kyora');
-      await app.setChatTheme('sakura');
-      expect(app.chatTheme, 'sakura');
-      expect(chatThemeById('sakura').name, 'Sakura');
-      expect(chatThemeById('tidak-ada').id, 'kyora');
       await app.saveGif('https://x.test/a.gif');
       await app.saveGif('https://x.test/b.gif');
       await app.saveGif('https://x.test/a.gif');

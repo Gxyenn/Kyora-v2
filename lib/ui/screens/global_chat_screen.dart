@@ -5,11 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/chat_themes.dart';
 import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../../data/clan.dart';
 import '../theme.dart';
+import 'clan_subscreens.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/common.dart';
@@ -520,6 +521,29 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         ),
       ),
     );
+    return Stack(
+      children: [
+        daftar,
+        Positioned(
+          right: pad,
+          bottom: 8,
+          child: ListenableBuilder(
+            listenable: _scroll,
+            builder: (_, _) => _scroll.hasClients && _scroll.offset > 240
+                ? TombolChat(
+                    Icons.keyboard_arrow_down_rounded,
+                    'Pesan terbaru',
+                    () => _scroll.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
+    );
   }
 
   /// Tombol kembali dan tab room dalam satu kapsul, seperti di Kotlin.
@@ -553,14 +577,22 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 color: K.surface,
                 borderRadius: BorderRadius.circular(50),
               ),
-              child: Row(children: [for (final room in _rooms) _tab(room)]),
+              child: Row(
+                children: [
+                  for (final room in _rooms) _tab(room),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: _bukaChatClan,
+                      child: const Text(
+                        'Clan',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        IconButton(
-          tooltip: 'Tema gelembung chat',
-          onPressed: _pilihTemaChat,
-          icon: Icon(Icons.palette_rounded, color: K.accent),
-        ),
         if (owner && _messages.isNotEmpty)
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
@@ -570,6 +602,30 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       ],
     ),
   );
+
+  Future<void> _bukaChatClan() async {
+    final cloud = context.read<AppState>().cloud;
+    try {
+      final clan = await cloud.myClan();
+      if (!mounted) return;
+      if (clan == null || clan.id.isEmpty) {
+        message(context, const AppFailure('Kamu belum punya clan.'));
+        return;
+      }
+      final view = await cloud.clanDetail(clan.id);
+      if (!mounted) return;
+      await openPage(
+        context,
+        ClanChatScreen(
+          clanId: clan.id,
+          clanName: clan.name,
+          canModerate: view.permissions.contains('moderate_chat'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
+  }
 
   Widget _tab(GlobalRoom room) {
     final active = room.id == _roomId;
@@ -634,7 +690,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
     final announcement = _room?.isAnnouncement ?? false;
     // Semua (maks 50) dibangun sekaligus supaya lompat ke kutipan selalu bisa.
-    return Align(
+    final daftar = Align(
       alignment: Alignment.bottomCenter,
       child: SingleChildScrollView(
         controller: _scroll,
@@ -677,16 +733,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             : mine
             ? null
             : K.surface,
-        gradient: mine && _highlight != msg.id
-            ? LinearGradient(
-                colors: [
-                  chatThemeById(context.watch<AppState>().chatTheme).from,
-                  chatThemeById(context.read<AppState>().chatTheme).to,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : null,
+        gradient: mine && _highlight != msg.id ? K.primaryBrush : null,
         borderRadius: sudutGelembung(mine),
       ),
       child: Column(
@@ -930,83 +977,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       child: InteractiveViewer(child: Poster(url, fit: BoxFit.contain)),
     ),
   );
-
-  Future<void> _pilihTemaChat() async {
-    final app = context.read<AppState>();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Tema gelembung chat',
-                style: Theme.of(sheet).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Mengubah warna gelembung pesanmu sendiri.',
-                style: TextStyle(color: K.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final t in chatThemes)
-                    GestureDetector(
-                      onTap: () async {
-                        await app.setChatTheme(t.id);
-                        if (sheet.mounted) Navigator.pop(sheet);
-                      },
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [t.from, t.to],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              border: app.chatTheme == t.id
-                                  ? Border.all(color: Colors.white, width: 2)
-                                  : null,
-                            ),
-                            child: app.chatTheme == t.id
-                                ? const Icon(
-                                    Icons.check_rounded,
-                                    color: Colors.white,
-                                    size: 18,
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            t.name,
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _composer(double pad) {
     final target = _edit ?? _reply;
