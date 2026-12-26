@@ -9,6 +9,8 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../data/clan.dart';
+import '../../data/kata_kasar.dart';
+import '../chat_theme.dart';
 import '../theme.dart';
 import 'clan_subscreens.dart';
 import '../widgets/chat_ui.dart';
@@ -66,6 +68,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   @override
   void initState() {
     super.initState();
+    ChatThemeStore.instance.load();
     _loadRooms();
   }
 
@@ -315,7 +318,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       return;
     }
     if (edit == null && _cooldown > 0) return;
-    final cloud = context.read<AppState>().cloud;
+    final app = context.read<AppState>();
+    final rc = app.remoteConfig;
+    if (text.isNotEmpty && rc != null) {
+      final kena = KataKasar.temukan(
+        text,
+        aktif: rc.chatFilterEnabled,
+        daftarKata: rc.chatFilterExtra,
+      );
+      if (kena != null) {
+        message(context, const AppFailure('Pesan mengandung kata yang dibatasi.'));
+        return;
+      }
+    }
+    final cloud = app.cloud;
     setState(() => _sending = true);
     try {
       var body = text;
@@ -552,14 +568,22 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
     final owner = widget.peer == null && AppConfig.isOwner(user?.email ?? '');
     final readOnly = (_room?.isAnnouncement ?? false) && !owner;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
+    return ValueListenableBuilder<TemaChat>(
+      valueListenable: ChatThemeStore.instance,
+      builder: (context, temaChat, _) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
           children: [
-            _header(pad, owner),
-            Expanded(child: _list(pad, user?.id ?? '', owner)),
-            if (_roomId != null && !readOnly) _composer(pad),
+            Positioned.fill(child: ChatThemeBackdrop(tema: temaChat)),
+            SafeArea(
+              child: Column(
+                children: [
+                  _header(pad, owner),
+                  Expanded(child: _list(pad, user?.id ?? '', owner)),
+                  if (_roomId != null && !readOnly) _composer(pad),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -613,6 +637,17 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ],
               ),
             ),
+          ),
+        IconButton(
+          tooltip: 'Tema obrolan',
+          onPressed: () => showChatThemeSheet(context),
+          icon: Icon(KyoraIcons.star, color: K.accent),
+        ),
+        if (owner)
+          IconButton(
+            tooltip: 'Filter kata chat',
+            onPressed: () => showFilterKataSheet(context, context.read<AppState>()),
+            icon: Icon(KyoraIcons.lock, color: K.accent),
           ),
         if (owner && _messages.isNotEmpty)
           IconButton(
@@ -784,10 +819,30 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .68),
       ),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      // Semua pesan memakai permukaan gelap yang sama, seperti di Kotlin.
+      // Pengumuman pakai kaca putih tipis 5% radius 18dp (`PengumumanItem` Kotlin);
+      // pesan sendiri mengikuti tema chat aktif bila bukan bawaan.
       decoration: BoxDecoration(
-        color: _highlight == msg.id ? K.tagIsi : const Color(0xFF131318),
-        borderRadius: sudutGelembung(mine),
+        color: _highlight == msg.id
+            ? K.tagIsi
+            : announcement
+            ? K.surface
+            : (!mine || ChatThemeStore.instance.value.id == katalogTemaChat.first.id)
+            ? K.surface
+            : null,
+        gradient: _highlight != msg.id &&
+                !announcement &&
+                mine &&
+                ChatThemeStore.instance.value.id != katalogTemaChat.first.id
+            ? LinearGradient(
+                colors: [
+                  ChatThemeStore.instance.value.dari.withValues(alpha: .35),
+                  ChatThemeStore.instance.value.ke.withValues(alpha: .28),
+                ],
+              )
+            : null,
+        borderRadius: announcement
+            ? BorderRadius.circular(18)
+            : sudutGelembung(mine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

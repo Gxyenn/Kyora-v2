@@ -862,7 +862,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       runSpacing: 5,
                       children: [
                         if (anime.status.isNotEmpty) _tag(anime.status),
-                        if (anime.score.isNotEmpty) _tag('★ ${anime.score}'),
+                        if (anime.score.isNotEmpty) _tag('Skor ${anime.score}'),
                         if (rilis.isNotEmpty) _tag(rilis),
                       ],
                     ),

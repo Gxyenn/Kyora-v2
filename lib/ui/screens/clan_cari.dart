@@ -106,7 +106,7 @@ class PodiumClan extends StatelessWidget {
     child: Column(
       children: [
         const Text(
-          '👑 Clan Teratas',
+          'Clan Teratas',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 10),

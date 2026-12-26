@@ -1265,7 +1265,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                           ),
                         ),
                         Text(
-                          '💎 ${ribuan(_saldo)}',
+                          '${ribuan(_saldo)} Kyr',
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w900,

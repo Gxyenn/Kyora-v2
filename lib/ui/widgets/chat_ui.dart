@@ -22,7 +22,7 @@ class ChatDock extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(6),
     decoration: BoxDecoration(
-      color: const Color(0xF71C1B26),
+      color: K.sheetSurface,
       borderRadius: BorderRadius.circular(28),
       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 14)],
     ),

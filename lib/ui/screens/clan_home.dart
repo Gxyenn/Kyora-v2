@@ -146,7 +146,7 @@ class _ClanHomeState extends State<ClanHome> {
                       style: TextStyle(color: K.muted, fontSize: 12),
                     ),
                     Text(
-                      '💎 ${ribuan(hari)} / ${ribuan(batas)}',
+                      '${ribuan(hari)} / ${ribuan(batas)} Kyr',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
@@ -180,7 +180,7 @@ class _ClanHomeState extends State<ClanHome> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Klaim harian 💎 ${ribuan(intOf(h['reward_kyrstal']))}\nGrade ${intOf(h['grade'])}, bonus ${intOf(h['grade_bonus_pct'])}%',
+                  'Klaim harian ${ribuan(intOf(h['reward_kyrstal']))} Kyr\nGrade ${intOf(h['grade'])}, bonus ${intOf(h['grade_bonus_pct'])}%',
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
@@ -272,7 +272,7 @@ style: tombolLembut,
               ),
               _stat(rank > 0 ? '#$rank' : '-', 'Peringkat'),
               _stat(
-                '💎 ${ribuan(intOf(objectOf(d['wallet'])['balance']))}',
+                '${ribuan(intOf(objectOf(d['wallet'])['balance']))} Kyr',
                 'Treasury',
               ),
             ],
@@ -320,7 +320,7 @@ style: tombolLembut,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  '📌 PENGUMUMAN',
+                  'Pengumuman',
                   style: TextStyle(
                     color: emasClan,
                     fontWeight: FontWeight.w800,

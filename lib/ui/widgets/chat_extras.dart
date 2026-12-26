@@ -598,26 +598,33 @@ class PollCard extends StatelessWidget {
   }
 }
 
-/// Baris reaksi pengumuman/chat global (6 reaksi).
+/// Baris reaksi pengumuman/chat global (6 reaksi vektor — tanpa emoji OS, DESIGN.md §6).
 class ReactionBar extends StatelessWidget {
   const ReactionBar({super.key, required this.hasil, required this.onReact});
   final HasilPoll? hasil;
   final ValueChanged<int> onReact;
-  static const _emoji = ['👍', '❤️', '🔥', '😂', '😮', '😢'];
+  static const _icons = <(IconData, Color)>[
+    (Icons.thumb_up_rounded, Color(0xFF60A5FA)),
+    (KyoraIcons.favorite, Color(0xFFF43F5E)),
+    (KyoraIcons.whatshot, Color(0xFFFB923C)),
+    (Icons.sentiment_very_satisfied_rounded, Color(0xFFFACC15)),
+    (Icons.bolt_rounded, Color(0xFFA78BFA)),
+    (Icons.sentiment_dissatisfied_rounded, Color(0xFF94A3B8)),
+  ];
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Row(
       children: [
-        for (var i = 0; i < _emoji.length; i++)
+        for (var i = 0; i < _icons.length; i++)
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onReact(i),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: hasil?.mine == i
                       ? K.accent.withValues(alpha: .24)
@@ -627,7 +634,7 @@ class ReactionBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_emoji[i], style: const TextStyle(fontSize: 13)),
+                    Icon(_icons[i].$1, size: 14, color: _icons[i].$2),
                     if ((hasil?.counts.length ?? 0) > i &&
                         hasil!.counts[i] > 0) ...[
                       const SizedBox(width: 4),
