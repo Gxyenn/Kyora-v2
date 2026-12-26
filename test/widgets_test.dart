@@ -15,6 +15,7 @@ import 'package:kyora/ui/screens/search_screen.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
+import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kyora/ui/kyora_icons.dart';
@@ -55,6 +56,9 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
+    final kyoraIcons = FontLoader('KyoraIcons')
+      ..addFont(rootBundle.load('assets/fonts/kyora_icons.ttf'));
+    await kyoraIcons.load();
   });
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -68,6 +72,7 @@ void main() {
     WidgetTester tester,
     Widget child, {
     Size size = const Size(390, 844),
+    bool disableAnimations = true,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -79,10 +84,12 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
-              child: KyoraBackdrop(child: inner!),
+              child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
             ),
           ),
           home: RepaintBoundary(key: capture, child: child),
@@ -218,11 +225,102 @@ void main() {
       'name': 'Nakama',
       'email': 'test@example.test',
     });
-    await mount(tester, const Scaffold(body: ProfileScreen()));
+    await mount(
+      tester,
+      Scaffold(
+        backgroundColor: K.background,
+        body: const ProfileScreen(),
+        bottomNavigationBar: KyoraNavBar(
+          selectedIndex: 4,
+          onSelect: (_) {},
+          dimens: KyoraDimens.hitung(390),
+        ),
+      ),
+    );
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
     expect(find.text('Atur @username'), findsOneWidget);
+    for (final label in [
+      'Akun & koleksi',
+      'Preferensi',
+      'Bantuan & aplikasi',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    for (final label in [
+      'Afinitas',
+      'Clan',
+      'Kyrstal',
+      'Kyroom',
+      'Premium',
+      'Unduhan',
+      'Unduhan offline',
+      'Leaderboard',
+      'Panel Admin',
+    ]) {
+      expect(find.text(label), findsNothing);
+    }
     expect(tester.takeException(), null);
     await tester.runAsync(() => screenshot('profile-mobile-test-account'));
+  });
+
+  testWidgets('floating navbar has no border and expands only the active tab', (
+    tester,
+  ) async {
+    const size = Size(320, 720);
+    const bottomInset = 24.0;
+    tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+    addTearDown(tester.view.resetPadding);
+    final dimens = KyoraDimens.hitung(size.width);
+    var selected = 0;
+    await mount(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => Scaffold(
+          bottomNavigationBar: KyoraNavBar(
+            selectedIndex: selected,
+            onSelect: (i) => setState(() => selected = i),
+            dimens: dimens,
+          ),
+        ),
+      ),
+      size: size,
+      disableAnimations: false,
+    );
+
+    final dockFinder = find.descendant(
+      of: find.byType(KyoraNavBar),
+      matching: find.byType(Material),
+    );
+    final dock = tester.widget<Material>(dockFinder);
+    final rect = tester.getRect(dockFinder);
+    expect(dock.shape, isNull);
+    expect(dock.color, K.sheetSurface.withValues(alpha: .95));
+    expect(dock.borderRadius, BorderRadius.circular(dimens.navBarTinggi / 2));
+    expect(rect.left, dimens.navBarPaddingH);
+    expect(size.width - rect.right, dimens.navBarPaddingH);
+    expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
+
+    const tabs = [
+      ('Home', Icons.home_rounded, Icons.home_outlined),
+      ('Explore', Icons.explore_rounded, Icons.explore_outlined),
+      ('Schedule', Icons.calendar_month_rounded, Icons.calendar_month_outlined),
+      ('Library', Icons.bookmarks_rounded, Icons.bookmarks_outlined),
+      ('Profile', Icons.person_rounded, Icons.person_outline_rounded),
+    ];
+    for (var i = 0; i < tabs.length; i++) {
+      await tester.tap(find.bySemanticsLabel(tabs[i].$1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.pumpAndSettle();
+      expect(selected, i);
+      for (var j = 0; j < tabs.length; j++) {
+        final (label, active, inactive) = tabs[j];
+        expect(find.text(label), i == j ? findsOneWidget : findsNothing);
+        expect(find.byIcon(i == j ? active : inactive), findsOneWidget);
+        expect(find.byIcon(i == j ? inactive : active), findsNothing);
+      }
+    }
+    expect(tester.takeException(), null);
   });
 }

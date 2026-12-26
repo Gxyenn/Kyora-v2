@@ -603,7 +603,6 @@ class KyoraDimens {
     required this.navBarMaksLebar,
     required this.navBarIkon,
     required this.navBarLabelSp,
-    required this.navBarBobotAktif,
   });
   final KelasLayar kelas;
   final double lebarLayar;
@@ -615,7 +614,6 @@ class KyoraDimens {
   final double navBarMaksLebar;
   final double navBarIkon;
   final double navBarLabelSp;
-  final double navBarBobotAktif;
 
   bool get kompak => kelas == KelasLayar.kompak;
 
@@ -632,7 +630,6 @@ class KyoraDimens {
         navBarMaksLebar: double.infinity,
         navBarIkon: 20,
         navBarLabelSp: 11.5,
-        navBarBobotAktif: 2.15,
       );
     }
     if (lebarDp < 420) {
@@ -647,7 +644,6 @@ class KyoraDimens {
         navBarMaksLebar: double.infinity,
         navBarIkon: 22,
         navBarLabelSp: 12,
-        navBarBobotAktif: 2.3,
       );
     }
     if (lebarDp < 600) {
@@ -662,7 +658,6 @@ class KyoraDimens {
         navBarMaksLebar: 480,
         navBarIkon: 22,
         navBarLabelSp: 12,
-        navBarBobotAktif: 2.3,
       );
     }
     return KyoraDimens(
@@ -676,7 +671,6 @@ class KyoraDimens {
       navBarMaksLebar: 520,
       navBarIkon: 22,
       navBarLabelSp: 12.5,
-      navBarBobotAktif: 2.3,
     );
   }
 }

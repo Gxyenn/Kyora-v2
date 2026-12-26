@@ -20,7 +20,7 @@ import 'ui/widgets/common.dart';
 import 'ui/widgets/floating_chat.dart';
 import 'ui/widgets/mini_player.dart';
 import 'ui/widgets/xp_popup.dart';
-import 'ui/kyora_icons.dart';
+import 'ui/widgets/kyora_nav_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -309,137 +309,13 @@ class _ShellState extends State<_Shell> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _KyoraNavBar(
+              child: KyoraNavBar(
                 selectedIndex: tab,
                 onSelect: select,
                 dimens: dimens,
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _KyoraNavBar extends StatelessWidget {
-  const _KyoraNavBar({
-    required this.selectedIndex,
-    required this.onSelect,
-    required this.dimens,
-  });
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
-  final KyoraDimens dimens;
-
-  static const _tabs = [
-    ('Home', KyoraIcons.home),
-    ('Explore', KyoraIcons.apps),
-    ('Schedule', KyoraIcons.calendarMonth),
-    ('Library', KyoraIcons.bookmark),
-    ('Profile', KyoraIcons.person),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final radius = dimens.navBarTinggi / 2;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: dimens.navBarPaddingH,
-        right: dimens.navBarPaddingH,
-        bottom: dimens.navBarPaddingV + bottomInset,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: dimens.navBarMaksLebar.isFinite
-                ? dimens.navBarMaksLebar
-                : double.infinity,
-          ),
-          child: Container(
-            height: dimens.navBarTinggi,
-            decoration: BoxDecoration(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(radius),
-            ),
-            padding: EdgeInsets.symmetric(
-              horizontal: dimens.kompak ? 6 : 8,
-              vertical: dimens.kompak ? 6 : 8,
-            ),
-            child: Row(
-              children: List.generate(_tabs.length, (i) {
-                final selected = i == selectedIndex;
-                final tab = _tabs[i];
-                return Expanded(
-                  flex: selected
-                      ? (dimens.navBarBobotAktif * 100).round()
-                      : 100,
-                  child: Semantics(
-                    selected: selected,
-                    button: true,
-                    label: tab.$1,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        onSelect(i);
-                      },
-                      child: AnimatedContainer(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : K.motion,
-                        curve: Curves.easeOutCubic,
-                        height: double.infinity,
-                        decoration: BoxDecoration(
-                          gradient: selected ? K.primaryBrush : null,
-                          boxShadow: selected
-                              ? [
-                                  BoxShadow(
-                                    color: K.action.withValues(alpha: .22),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ]
-                              : null,
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: selected ? 8 : 0,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              tab.$2,
-                              size: dimens.navBarIkon,
-                              color: selected ? Colors.white : K.muted,
-                            ),
-                            if (selected) ...[
-                              SizedBox(width: dimens.kompak ? 5 : 7),
-                              Flexible(
-                                child: Text(
-                                  tab.$1,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: dimens.navBarLabelSp,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
         ),
       ),
     );

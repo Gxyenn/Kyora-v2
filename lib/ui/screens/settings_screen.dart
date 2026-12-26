@@ -7,7 +7,6 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
-import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 
 const Color _permukaan = Color(0x0DFFFFFF);
@@ -22,7 +21,6 @@ class SettingsScreen extends StatelessWidget {
     final app = context.watch<AppState>();
     final user = app.user;
     final xp = app.userXp;
-    final premium = user?.isPremium == true;
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: SafeArea(
@@ -118,19 +116,6 @@ class SettingsScreen extends StatelessWidget {
                   'Transisi layar lebih sederhana',
                   app.reducedMotion,
                   app.setReducedMotion,
-                ),
-              ],
-            ),
-            _Bagian(
-              icon: Icons.workspace_premium_rounded,
-              judul: 'Kyora Premium',
-              keterangan: premium
-                  ? 'Aktif: 3× XP dan centang biru'
-                  : 'Mulai Rp5.000 per bulan: 3× XP dan centang biru',
-              isi: [
-                _Aksi(
-                  premium ? 'Lihat atau perpanjang Premium' : 'Beli Premium',
-                  () => openPage(context, const PremiumScreen()),
                 ),
               ],
             ),
