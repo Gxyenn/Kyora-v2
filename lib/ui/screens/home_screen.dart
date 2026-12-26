@@ -719,59 +719,43 @@ class _KyoraSearchBar extends StatelessWidget {
 
 /// Satu pil genre — port `GenrePill` di `HomeScreen.kt`.
 class _GenrePill extends StatelessWidget {
-  const _GenrePill({
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.unggulan = false,
-  });
+  const _GenrePill({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
-  final IconData? icon;
-  final bool unggulan;
 
   @override
-  Widget build(BuildContext context) {
-    final warna = unggulan ? K.accent : K.text.withValues(alpha: 0.95);
-    return Material(
-      color: K.surface,
+  Widget build(BuildContext context) => Material(
+    color: K.surface,
+    borderRadius: BorderRadius.circular(50),
+    child: InkWell(
       borderRadius: BorderRadius.circular(50),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(50),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 9, 11, 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 13, color: K.accent),
-                const SizedBox(width: 7),
-              ],
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: warna,
-                  fontSize: 12.5,
-                  fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
-                ),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 9, 11, 9),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: K.text.withValues(alpha: 0.95),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(width: 6),
-              Icon(
-                KyoraIcons.chevronRight,
-                size: 14,
-                color: unggulan
-                    ? K.accent.withValues(alpha: 0.85)
-                    : K.muted.withValues(alpha: 0.85),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              KyoraIcons.chevronRight,
+              size: 14,
+              color: K.muted.withValues(alpha: 0.85),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.
