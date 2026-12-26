@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import 'clan_manage_screen.dart';
 import 'public_profile_screen.dart';
 
 String _error(Object e) =>
@@ -20,6 +21,27 @@ const _roles = {
   'member': 'Member',
 };
 
+const _ranks = {
+  'leader': 50,
+  'vice': 40,
+  'admiral': 30,
+  'officer': 20,
+  'member': 10,
+};
+
+/// Role yang boleh ditawarkan; server tetap penentu akhirnya.
+List<String> assignableRoles(String mine, String target) => [
+  for (final role in _ranks.keys)
+    if (role != target && (mine == 'leader' || _ranks[role]! < _ranks[mine]!))
+      role,
+];
+
+/// Leader bisa mencoba mengelola siapa pun (server menolak bila bukan Pemilik).
+bool canManage(ClanView v, String target) =>
+    (v.permissions.contains('change_role') ||
+        v.permissions.contains('kick_member')) &&
+    (v.role == 'leader' || (_ranks[v.role] ?? 0) > (_ranks[target] ?? 0));
+
 /// Clan saya (bila ada) dan daftar clan.
 class ClanScreen extends StatefulWidget {
   const ClanScreen({super.key});
@@ -31,6 +53,7 @@ class _ClanScreenState extends State<ClanScreen> {
   final _search = TextEditingController();
   Clan? _mine;
   List<Clan> _clans = [];
+  List<ClanEntry> _invites = [];
   String _cursor = '';
   String? _failure;
   bool _loading = true;
@@ -63,8 +86,13 @@ class _ClanScreenState extends State<ClanScreen> {
         search: _search.text.trim(),
         cursor: more ? _cursor : '',
       );
+      // Undangan gagal dimuat tidak boleh menutup daftar clan.
+      final invites = mine != null
+          ? <ClanEntry>[]
+          : await cloud.myClanInvites().catchError((Object _) => <ClanEntry>[]);
       if (!mounted || request != _request) return;
       setState(() {
+        _invites = invites;
         _mine = mine;
         _clans = [if (more) ..._clans, ...page.items];
         _cursor = page.nextCursor;
@@ -141,6 +169,20 @@ class _ClanScreenState extends State<ClanScreen> {
             else if (_failure != null)
               StatusPanel(title: _failure!, onRetry: _load)
             else ...[
+              for (final invite in _invites)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.mail_rounded),
+                  title: Text('Undangan dari ${invite.name}'),
+                  subtitle: const Text('Ketuk untuk melihat'),
+                  onTap: () async {
+                    await openPage(
+                      context,
+                      ClanDetailScreen(clanId: invite.note),
+                    );
+                    if (mounted) await _load();
+                  },
+                ),
               if (mine != null) ...[
                 const Text('Clan kamu', style: TextStyle(color: K.muted)),
                 _tile(mine),
@@ -261,10 +303,74 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     }
   }
 
+  Future<void> _manage(ClanView v, ClanMember m) async {
+    final cloud = context.read<AppState>().cloud;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: K.background,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(m.name)),
+            if (v.permissions.contains('change_role'))
+              for (final role in assignableRoles(v.role, m.role))
+                ListTile(
+                  leading: const Icon(Icons.badge_rounded),
+                  title: Text('Jadikan ${_roles[role]}'),
+                  onTap: () => Navigator.pop(sheet, role),
+                ),
+            if (v.permissions.contains('kick_member'))
+              ListTile(
+                leading: const Icon(Icons.person_remove_rounded),
+                title: const Text('Keluarkan dari clan'),
+                onTap: () => Navigator.pop(sheet, 'kick'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          choice == 'kick'
+              ? 'Keluarkan ${m.name}?'
+              : 'Jadikan ${m.name} ${_roles[choice]}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Ya'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _act(() async {
+      if (choice != 'kick') {
+        await cloud.setClanRole(widget.clanId, m.userId, choice);
+      } else if (await cloud.kickClanMember(widget.clanId, m.userId) &&
+          mounted) {
+        _say('Menunggu persetujuan Leader.');
+      }
+    });
+  }
+
   Widget _action(ClanView v) {
     final cloud = context.read<AppState>().cloud;
     final (String label, VoidCallback? tap) = v.isMember
         ? ('Keluar dari clan', _leave)
+        : v.pendingInviteId.isNotEmpty
+        ? (
+            'Terima undangan',
+            () => _act(() => cloud.respondClanInvite(v.pendingInviteId, true)),
+          )
         : v.pendingRequestId.isNotEmpty
         ? (
             'Batalkan permintaan',
@@ -327,6 +433,31 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     ),
                   const SizedBox(height: 14),
                   _action(v),
+                  if (!v.isMember && v.pendingInviteId.isNotEmpty)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _act(
+                              () => context
+                                  .read<AppState>()
+                                  .cloud
+                                  .respondClanInvite(v.pendingInviteId, false),
+                            ),
+                      child: const Text('Tolak undangan'),
+                    ),
+                  if (v.permissions.contains('review_requests') ||
+                      v.permissions.contains('invite_member'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.manage_accounts_rounded),
+                      label: const Text('Kelola clan'),
+                      onPressed: () async {
+                        await openPage(
+                          context,
+                          ClanManageScreen(clanId: widget.clanId, view: v),
+                        );
+                        if (mounted) await _load();
+                      },
+                    ),
                   const SizedBox(height: 18),
                   const Text('Anggota', style: TextStyle(color: K.muted)),
                   for (final m in _members)
@@ -349,6 +480,15 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                         context,
                         PublicProfileScreen(userId: m.userId),
                       ),
+                      trailing:
+                          canManage(v, m.role) &&
+                              m.userId != context.read<AppState>().user?.id
+                          ? IconButton(
+                              tooltip: 'Kelola ${m.name}',
+                              icon: const Icon(Icons.more_vert_rounded),
+                              onPressed: _busy ? null : () => _manage(v, m),
+                            )
+                          : null,
                     ),
                   if (_cursor.isNotEmpty)
                     TextButton(

@@ -31,10 +31,18 @@ class ClanMember {
 }
 
 class ClanView {
-  ClanView(this.clan, {this.isMember = false, this.pendingRequestId = ''});
+  ClanView(
+    this.clan, {
+    this.isMember = false,
+    this.pendingRequestId = '',
+    this.pendingInviteId = '',
+    this.role = '',
+    this.permissions = const {},
+  });
   final Clan clan;
   final bool isMember;
-  final String pendingRequestId;
+  final String pendingRequestId, pendingInviteId, role;
+  final Set<String> permissions;
 }
 
 class ClanPage<T> {
@@ -82,6 +90,12 @@ extension ClanApi on CloudApi {
       Clan.fromJson(objectOf(data['clan'])),
       isMember: viewer['is_member'] == true,
       pendingRequestId: textOf(viewer['pending_request_id']),
+      pendingInviteId: textOf(viewer['pending_invite_id']),
+      role: textOf(viewer['role']),
+      permissions: {
+        if (viewer['permissions'] case final List<dynamic> list)
+          for (final p in list) '$p',
+      },
     );
   }
 
@@ -134,4 +148,99 @@ extension ClanApi on CloudApi {
   Future<void> cancelClanRequest(String requestId) =>
       _clan('POST', '/clan/requests/$requestId/cancel');
   Future<void> leaveClan(String id) => _clan('POST', '/clan/$id/leave');
+}
+
+/// Satu entri permintaan gabung, permintaan kick, kandidat, atau undangan.
+class ClanEntry {
+  const ClanEntry(this.id, this.name, this.avatarUrl, [this.note = '']);
+  final String id, name, avatarUrl, note;
+}
+
+extension ClanManageApi on CloudApi {
+  Future<List<Json>> _items(String path, [String cursor = '']) async {
+    final data = await _clan(
+      'GET',
+      path,
+      query: {if (cursor.isNotEmpty) 'cursor': cursor},
+    );
+    return objectsOf(data['items']).toList();
+  }
+
+  Future<List<ClanEntry>> clanJoinRequests(String id) async => [
+    for (final j in await _items('/clan/$id/requests'))
+      ClanEntry(
+        textOf(j['id']),
+        textOf(j['username'], textOf(j['name'], 'Pengguna')),
+        textOf(j['avatar_url']),
+        textOf(j['message']),
+      ),
+  ];
+
+  Future<void> decideClanRequest(String id, String requestId, bool approve) =>
+      _clan(
+        'POST',
+        '/clan/$id/requests/$requestId/decide',
+        body: {'approve': approve},
+      );
+
+  Future<List<ClanEntry>> clanKickRequests(String id) async => [
+    for (final j in await _items('/clan/$id/kick-requests'))
+      ClanEntry(
+        textOf(j['id']),
+        textOf(j['target_name'], 'Pengguna'),
+        textOf(j['target_avatar']),
+        'Diajukan ${textOf(j['requester_name'], 'Officer')}',
+      ),
+  ];
+
+  Future<void> reviewClanKick(String id, String requestId, bool approve) =>
+      _clan(
+        'POST',
+        '/clan/$id/kick-requests/$requestId',
+        body: {'approve': approve},
+      );
+
+  /// Teman yang belum punya clan.
+  Future<List<ClanEntry>> clanCandidates() async => [
+    for (final j in await _items('/clan/invite-candidates'))
+      ClanEntry(
+        textOf(j['user_id']),
+        textOf(j['username'], textOf(j['name'], 'Pengguna')),
+        textOf(j['avatar_url']),
+      ),
+  ];
+
+  Future<void> inviteToClan(String id, String userId) =>
+      _clan('POST', '/clan/$id/invite', body: {'user_id': userId});
+
+  Future<List<ClanEntry>> myClanInvites() async => [
+    for (final j in await _items('/clan/invites/me'))
+      ClanEntry(
+        textOf(j['id']),
+        textOf(objectOf(j['clan'])['name'], 'Clan'),
+        textOf(objectOf(j['clan'])['logo_url']),
+        textOf(j['clan_id']),
+      ),
+  ];
+
+  Future<void> respondClanInvite(String inviteId, bool accept) => _clan(
+    'POST',
+    '/clan/invites/$inviteId/respond',
+    body: {'accept': accept},
+  );
+
+  /// `true` bila kick dari Officer masih menunggu persetujuan Leader.
+  Future<bool> kickClanMember(String id, String userId) async =>
+      (await _clan(
+        'POST',
+        '/clan/$id/kick',
+        body: {'user_id': userId},
+      ))['pending'] ==
+      true;
+
+  Future<void> setClanRole(String id, String userId, String role) => _clan(
+    'POST',
+    '/clan/$id/members/${Uri.encodeComponent(userId)}/role',
+    body: {'role': role},
+  );
 }

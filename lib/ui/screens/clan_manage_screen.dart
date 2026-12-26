@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/clan.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// ACC permintaan gabung, persetujuan kick, dan undang teman.
+class ClanManageScreen extends StatefulWidget {
+  const ClanManageScreen({super.key, required this.clanId, required this.view});
+  final String clanId;
+  final ClanView view;
+  @override
+  State<ClanManageScreen> createState() => _ClanManageScreenState();
+}
+
+class _ClanManageScreenState extends State<ClanManageScreen> {
+  List<ClanEntry> _requests = [], _kicks = [], _candidates = [];
+  final Set<String> _invited = {};
+  String? _failure;
+  bool _loading = true, _busy = false;
+
+  bool get _reviews => widget.view.permissions.contains('review_requests');
+  bool get _invites => widget.view.permissions.contains('invite_member');
+  bool get _leader => widget.view.role == 'leader';
+
+  String _error(Object e) =>
+      e is AppFailure ? e.message : 'Belum bisa memproses. Coba lagi.';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final cloud = context.read<AppState>().cloud;
+    try {
+      final requests = _reviews
+          ? await cloud.clanJoinRequests(widget.clanId)
+          : <ClanEntry>[];
+      final kicks = _leader
+          ? await cloud.clanKickRequests(widget.clanId)
+          : <ClanEntry>[];
+      final candidates = _invites
+          ? await cloud.clanCandidates()
+          : <ClanEntry>[];
+      if (!mounted) return;
+      setState(() {
+        _requests = requests;
+        _kicks = kicks;
+        _candidates = candidates;
+        _failure = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _failure = _error(e);
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _act(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_error(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _tile(ClanEntry e, Widget trailing) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: ClipOval(
+      child: Poster(e.avatarUrl, width: 42, height: 42, label: e.name),
+    ),
+    title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    subtitle: e.note.isEmpty ? null : Text(e.note),
+    trailing: trailing,
+  );
+
+  Widget _decision(void Function(bool) decide) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'Tolak',
+        icon: const Icon(Icons.close_rounded),
+        onPressed: _busy ? null : () => decide(false),
+      ),
+      IconButton(
+        tooltip: 'Terima',
+        icon: const Icon(Icons.check_rounded),
+        onPressed: _busy ? null : () => decide(true),
+      ),
+    ],
+  );
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Text(text, style: const TextStyle(color: K.muted)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final cloud = context.read<AppState>().cloud;
+    final id = widget.clanId;
+    return Scaffold(
+      backgroundColor: K.background,
+      appBar: AppBar(title: const Text('Kelola clan')),
+      body: _loading
+          ? const LoadingPage()
+          : _failure != null
+          ? StatusPanel(title: _failure!, onRetry: _load)
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                children: [
+                  if (_reviews) ...[
+                    _heading('Permintaan gabung'),
+                    if (_requests.isEmpty) const Text('Belum ada.'),
+                    for (final r in _requests)
+                      _tile(
+                        r,
+                        _decision(
+                          (yes) => _act(
+                            () => cloud.decideClanRequest(id, r.id, yes),
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (_kicks.isNotEmpty) ...[
+                    _heading('Permintaan kick'),
+                    for (final k in _kicks)
+                      _tile(
+                        k,
+                        _decision(
+                          (yes) =>
+                              _act(() => cloud.reviewClanKick(id, k.id, yes)),
+                        ),
+                      ),
+                  ],
+                  if (_invites) ...[
+                    _heading('Undang teman'),
+                    if (_candidates.isEmpty)
+                      const Text('Tidak ada teman yang bisa diundang.'),
+                    for (final c in _candidates)
+                      _tile(
+                        c,
+                        TextButton(
+                          onPressed: _busy || _invited.contains(c.id)
+                              ? null
+                              : () => _act(() async {
+                                  await cloud.inviteToClan(id, c.id);
+                                  _invited.add(c.id);
+                                }),
+                          child: Text(
+                            _invited.contains(c.id) ? 'Terkirim' : 'Undang',
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+}
