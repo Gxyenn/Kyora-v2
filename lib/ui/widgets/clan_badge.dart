@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'clan_ui.dart';
+
 /// Gaya badge clan per pengguna, mengikuti `LencanaClanStore` Kotlin.
-final ValueNotifier<Map<String, ({String tag, String warna})>> lencanaClan =
+final ValueNotifier<Map<String, ({String tag, String warna, String emblem})>> lencanaClan =
     ValueNotifier({});
 
 /// Baca `clan_tag` / `clan_color` dari balasan server mana pun.
 void catatLencanaClan(Object? json) {
-  final temuan = <String, ({String tag, String warna})?>{};
+  final temuan = <String, ({String tag, String warna, String emblem})?>{};
   void telusuri(Object? v) {
     if (v is List) {
       v.forEach(telusuri);
@@ -16,7 +18,11 @@ void catatLencanaClan(Object? json) {
         final tag = '${v['clan_tag'] ?? ''}'.trim();
         temuan[id] = tag.isEmpty
             ? null
-            : (tag: tag, warna: '${v['clan_color'] ?? ''}');
+            : (
+                tag: tag,
+                warna: '${v['clan_color'] ?? ''}',
+                emblem: '${v['clan_emblem'] ?? v['clan_tier'] ?? ''}',
+              );
       }
       v.values.forEach(telusuri);
     }
@@ -33,7 +39,7 @@ void catatLencanaClan(Object? json) {
   if (berubah) lencanaClan.value = baru;
 }
 
-/// Tag clan ringkas, dipasang di samping badge level.
+/// Plat clan (emblem + tag), dipasang di samping badge level.
 class LencanaClanUser extends StatelessWidget {
   const LencanaClanUser(this.userId, {super.key});
   final String userId;
@@ -44,31 +50,14 @@ class LencanaClanUser extends StatelessWidget {
     builder: (_, peta, _) {
       final l = peta[userId];
       if (l == null) return const SizedBox.shrink();
-      final hex = int.tryParse(l.warna.replaceFirst('#', ''), radix: 16);
-      final warna = hex == null || l.warna.length != 7
-          ? const Color(0xFF64748B)
-          : Color(0xFF000000 | hex);
-      return Container(
-        margin: const EdgeInsets.only(left: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: warna.withValues(alpha: 0.28),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.shield_rounded, size: 11, color: warna),
-            const SizedBox(width: 3),
-            Text(
-              l.tag.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ],
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: PlatClan(
+          tag: l.tag,
+          emblem: l.emblem,
+          warna: warnaHexClan(l.warna, const Color(0xFF64748B)),
+          level: 1,
+          tinggi: 28,
         ),
       );
     },

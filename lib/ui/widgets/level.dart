@@ -470,7 +470,7 @@ class LencanaLevelUser extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [_level(), LencanaClanUser(userId)],
+      children: [LencanaClanUser(userId), _level()],
     );
   }
 

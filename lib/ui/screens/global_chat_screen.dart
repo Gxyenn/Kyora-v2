@@ -16,6 +16,8 @@ import '../widgets/chat_extras.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/warna_nama.dart';
 import '../kyora_icons.dart';
 import 'public_profile_screen.dart';
 import '../widgets/verified_badge.dart';
@@ -411,6 +413,37 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
   }
 
+  Future<void> _reaksikan(GlobalMessage msg, int r) async {
+                  final before = _reaksi[msg.id];
+                  final mine = before?.mine ?? -1;
+                  final next = mine == r ? -1 : r;
+                  final counts = List<int>.generate(
+                    6,
+                    (i) =>
+                        before?.counts.length != null &&
+                            i < before!.counts.length
+                        ? before.counts[i]
+                        : 0,
+                  );
+                  if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
+                    counts[mine]--;
+                  }
+                  if (next >= 0 && next < counts.length) counts[next]++;
+                  setState(() {
+                    _reaksi[msg.id] = HasilPoll(counts, next);
+                  });
+                  try {
+                    await context.read<AppState>().cloud.reaksiPilih(
+                      msg.id,
+                      next,
+                    );
+                  } catch (e) {
+                    if (mounted && before != null) {
+                      setState(() => _reaksi[msg.id] = before);
+                    }
+                  }
+  }
+
   void _actions(GlobalMessage msg, bool mine, bool owner) {
     showModalBottomSheet<void>(
       context: context,
@@ -430,6 +463,17 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.peer == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ReactionBar(
+                    hasil: _reaksi[msg.id],
+                    onReact: (r) {
+                      Navigator.pop(sheet);
+                      _reaksikan(msg, r);
+                    },
+                  ),
+                ),
               if (!(_room?.isAnnouncement ?? false))
                 item(KyoraIcons.reply, 'Balas', () {
                   setState(() {
@@ -490,16 +534,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     await _run(() => cloud.purgeGlobalRoom(roomId));
   }
 
-  String _time(int millis) {
+  String _lalu(int millis) {
     if (millis <= 0) return '';
-    final d = DateTime.fromMillisecondsSinceEpoch(millis);
-    final time =
-        '${d.hour.toString().padLeft(2, '0')}:'
-        '${d.minute.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
-    final today =
-        d.year == now.year && d.month == now.month && d.day == now.day;
-    return today ? time : '${d.day}/${d.month} $time';
+    final d = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(millis),
+    );
+    if (d.inMinutes < 1) return 'baru saja';
+    if (d.inHours < 1) return '${d.inMinutes} menit lalu';
+    if (d.inDays < 1) return '${d.inHours} jam lalu';
+    return '${d.inDays} hari lalu';
   }
 
   @override
@@ -528,7 +571,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
     child: Row(
       children: [
-        IconButton(
+        if (widget.peer != null)
+          IconButton(
           tooltip: 'Kembali',
           onPressed: () => Navigator.of(context).maybePop(),
           icon: Icon(KyoraIcons.arrowBack, color: K.accent),
@@ -722,70 +766,71 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     required bool announcement,
     required bool showAuthor,
   }) {
+    final centang = warnaCentang(
+      developer: msg.authorDeveloper,
+      admin: msg.authorAdmin,
+      tag: msg.authorTag,
+      devTagStyle: msg.authorDevTagStyle,
+      adminTagStyle: msg.authorAdminTagStyle,
+    );
+    void profil() {
+      if (msg.userId.isEmpty) return;
+      openPage(context, PublicProfileScreen(userId: msg.userId));
+    }
+
     final card = Container(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .76),
+        minWidth: 180,
+        maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .68),
       ),
-      padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      // Semua pesan memakai permukaan gelap yang sama, seperti di Kotlin.
       decoration: BoxDecoration(
-        color: _highlight == msg.id
-            ? K.tagIsi
-            : mine
-            ? null
-            : K.surface,
-        gradient: mine && _highlight != msg.id ? K.primaryBrush : null,
+        color: _highlight == msg.id ? K.tagIsi : const Color(0xFF131318),
         borderRadius: sudutGelembung(mine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!mine && showAuthor)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
+          if (msg.replyId.isNotEmpty) _quote(msg),
+          if (showAuthor) ...[
+            GestureDetector(
+              onTap: profil,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: GestureDetector(
-                      onTap: msg.userId.isEmpty
-                          ? null
-                          : () => openPage(
-                              context,
-                              PublicProfileScreen(userId: msg.userId),
-                            ),
-                      child: Text(
-                        msg.authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: msg.authorAdmin ? K.admin : K.accent,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    child: NamaWarna(
+                      msg.authorName,
+                      id: idWarnaNama(msg.authorAvatarFrame),
+                      cadangan: msg.authorAdmin ? K.admin : K.text,
                     ),
                   ),
-                  if (warnaCentang(
-                        developer: msg.authorDeveloper,
-                        admin: msg.authorAdmin,
-                        tag: msg.authorTag,
-                        devTagStyle: msg.authorDevTagStyle,
-                        adminTagStyle: msg.authorAdminTagStyle,
-                      )
-                      case final centang?) ...[
+                  if (centang != null) ...[
                     const SizedBox(width: 4),
-                    Icon(KyoraIcons.verified, size: 13, color: centang),
+                    Icon(KyoraIcons.verified, size: 15, color: centang),
                   ],
-                  const SizedBox(width: 6),
-                  LencanaLevelUser(
-                    cloud: context.read<AppState>().cloud,
-                    userId: msg.userId,
-                    developer: msg.authorDeveloper,
-                  ),
+                  if (msg.authorPublicId.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '#${msg.authorPublicId}',
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                  ],
                 ],
               ),
             ),
-          if (msg.replyId.isNotEmpty) _quote(msg),
+            const SizedBox(height: 5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: LencanaLevelUser(
+                cloud: context.read<AppState>().cloud,
+                userId: msg.userId,
+                developer: msg.authorDeveloper,
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
           for (final url in msg.images)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -840,52 +885,41 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 height: 1.4,
               ),
             ),
-          if (widget.peer == null)
+          if (widget.peer == null &&
+              (_reaksi[msg.id]?.counts.any((n) => n > 0) ?? false))
             Padding(
               padding: const EdgeInsets.only(top: 5),
               child: ReactionBar(
                 hasil: _reaksi[msg.id],
-                onReact: (r) async {
-                  final before = _reaksi[msg.id];
-                  final mine = before?.mine ?? -1;
-                  final next = mine == r ? -1 : r;
-                  final counts = List<int>.generate(
-                    6,
-                    (i) =>
-                        before?.counts.length != null &&
-                            i < before!.counts.length
-                        ? before.counts[i]
-                        : 0,
-                  );
-                  if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
-                    counts[mine]--;
-                  }
-                  if (next >= 0 && next < counts.length) counts[next]++;
-                  setState(() {
-                    _reaksi[msg.id] = HasilPoll(counts, next);
-                  });
-                  try {
-                    await context.read<AppState>().cloud.reaksiPilih(
-                      msg.id,
-                      next,
-                    );
-                  } catch (e) {
-                    if (mounted && before != null) {
-                      setState(() => _reaksi[msg.id] = before);
-                    }
-                  }
-                },
+                onReact: (r) => _reaksikan(msg, r),
               ),
             ),
-          const SizedBox(height: 2),
-          Text(
-            '${msg.edited ? 'diedit · ' : ''}${_time(msg.createdAt)}',
-            style: const TextStyle(color: K.muted, fontSize: 10),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: Text(
+              '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
+              style: const TextStyle(color: K.muted, fontSize: 10.5),
+            ),
           ),
         ],
       ),
     );
 
+    final avatar = SizedBox(
+      width: 52,
+      child: showAuthor
+          ? GestureDetector(
+              onTap: profil,
+              child: FramedAvatar(
+                url: msg.authorAvatar,
+                size: 52,
+                frameId: msg.authorAvatarFrame,
+              ),
+            )
+          : null,
+    );
     final row = Padding(
       padding: EdgeInsets.only(top: showAuthor ? 10 : 4),
       child: Row(
@@ -896,36 +930,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
         children: [
-          if (!mine && !announcement) ...[
-            SizedBox(
-              width: 32,
-              child: showAuthor
-                  ? GestureDetector(
-                      onTap: msg.userId.isEmpty
-                          ? null
-                          : () => openPage(
-                              context,
-                              PublicProfileScreen(userId: msg.userId),
-                            ),
-                      child: ClipOval(
-                        child: Poster(
-                          msg.authorAvatar,
-                          width: 32,
-                          height: 32,
-                          label: 'Avatar',
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 8),
-          ],
+          if (!mine && !announcement) ...[avatar, const SizedBox(width: 6)],
           Flexible(
             child: GestureDetector(
               onLongPress: () => _actions(msg, own, owner),
               child: card,
             ),
           ),
+          if (mine) ...[const SizedBox(width: 6), avatar],
         ],
       ),
     );
@@ -952,23 +964,56 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
   }
 
-  Widget _quote(GlobalMessage msg) => GestureDetector(
-    onTap: () => _jumpTo(msg.replyId),
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: K.elevated,
-        borderRadius: BorderRadius.circular(10),
+  Widget _quote(GlobalMessage msg) {
+    final asal = _messages.where((m) => m.id == msg.replyId).firstOrNull;
+    return GestureDetector(
+      onTap: () => _jumpTo(msg.replyId),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+        decoration: BoxDecoration(
+          color: const Color(0x14FFFFFF),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 3,
+              height: 32,
+              decoration: BoxDecoration(
+                color: K.accent,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NamaWarna(
+                    asal?.authorName ?? 'Balasan',
+                    id: idWarnaNama(asal?.authorAvatarFrame ?? ''),
+                    cadangan: K.accent,
+                    ukuran: 11.5,
+                  ),
+                  Text(
+                    msg.replyIsPhoto ? 'Foto' : msg.replyPreview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.secondaryText,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Text(
-        msg.replyIsPhoto ? 'Foto' : msg.replyPreview,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: K.secondaryText, fontSize: 11.5),
-      ),
-    ),
-  );
+    );
+  }
 
   void _viewImage(String url) => showDialog<void>(
     context: context,

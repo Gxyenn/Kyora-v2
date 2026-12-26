@@ -6,6 +6,7 @@ import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/common.dart';
 
 Color _rarityColor(String code) => switch (code) {
@@ -488,13 +489,11 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                id,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              NamaWarna(
+                katalogWarnaNama[id]?.$1 ?? id,
+                id: id,
+                cadangan: K.text,
+                ukuran: 12.5,
               ),
               Text(
                 dimiliki
