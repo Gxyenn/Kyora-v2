@@ -272,6 +272,48 @@ void main() {
     },
   );
 
+  test('premium admin routes support monitoring, revoke and kelola', () async {
+    final seen = <String>[];
+    final api = CloudApi(
+      baseUrl: _testCloud,
+      appToken: 'test',
+      client: MockClient((r) async {
+        final path = r.url.path.replaceFirst('/functions/v1/kyora', '');
+        seen.add('${r.method} $path?${r.url.query}');
+        if (path == '/premium/subscribers') {
+          return http.Response(
+            '{"data":[{"user_id":"u1","name":"Nakama","active":true}]}',
+            200,
+          );
+        }
+        if (path == '/premium/midtrans/sync') {
+          return http.Response('{"data":{"status":"settlement"}}', 200);
+        }
+        if (path == '/premium/revoke') {
+          return http.Response('{"data":{"jenis":"sebagian"}}', 200);
+        }
+        if (path == '/premium/mode') {
+          return http.Response('{"data":{"mode":"manual"}}', 200);
+        }
+        if (path == '/premium/qris-setting') {
+          return http.Response('{"data":{"merchant":"DANA"}}', 200);
+        }
+        return http.Response('{"data":{"ok":true}}', 200);
+      }),
+    );
+    final subs = await api.premiumSubscribers(query: 'nak');
+    expect(subs.single.name, 'Nakama');
+    expect(await api.premiumMidtransSync('ord-1'), 'settlement');
+    expect(await api.premiumRevoke('u1', days: 3, reason: 'Uji'), false);
+    await api.premiumHapusRiwayat(['h1']);
+    expect(await api.premiumMode(), true);
+    expect(await api.premiumMode(baru: true), true);
+    expect(await api.premiumSimpanQris('QRIS'), 'DANA');
+    expect(seen.any((s) => s.contains('GET /premium/subscribers?q=nak')), true);
+    expect(seen.any((s) => s.contains('POST /premium/history/delete')), true);
+    api.dispose();
+  });
+
   test('skip learning routes use GET /skip and POST /skip/sample', () async {
     final seen = <String>[];
     final api = CloudApi(

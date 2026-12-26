@@ -12,6 +12,10 @@ Aturan tetap:
 - Tidak ada tombol fitur yang berpura-pura sudah bekerja. Fitur yang belum di-port ditandai jelas.
 - Verifikasi build/test hanya lewat GitHub Actions `.github/workflows/flutter.yml`.
 
+> **Pembaruan audit**: status rinci terbaru ada di [`docs/AUDIT_PARITAS.md`](AUDIT_PARITAS.md).
+> Dokumen ini mempertahankan peta porting awal; beberapa baris di bawah sudah disesuaikan
+> setelah audit dan perbaikan tahap 1–3.
+
 ## 1. Inventaris fitur Kotlin vs Flutter
 
 Keterangan status: **Sudah** = setara/berfungsi di Flutter; **Sebagian** = alur utama ada tetapi
@@ -38,7 +42,7 @@ ada bagian Kotlin yang belum; **Belum** = belum ada di Flutter.
 | Daftar katalog (genre / ongoing / completed / popular) + paging | `ListScreen.kt`, `BrowseScreen.kt` | Sudah | `CatalogScreen` di `search_screen.dart` |
 | Jelajah genre / tipe / A–Z | `BrowseScreens.kt` | Sudah | Batch 2: `browse_screen.dart` (Tipe & A–Z), genre dari Beranda/Cari |
 | Pencarian judul + debounce + riwayat + paging | `SearchScreen.kt` | Sudah | `search_screen.dart` |
-| Jadwal rilis mingguan per hari | `ScheduleScreen.kt` | Sudah | `schedule_screen.dart`, data `/schedule` |
+| Jadwal rilis mingguan per hari | `ScheduleScreen.kt` | Sudah | `schedule_screen.dart`, data `/schedule`; geser kiri/kanan, otomatis hari ini, label Hari ini |
 | Filter konten eksplisit | `KyoraRepo.kt` | Sudah | `AnimeDetail.isExplicit`, `CatalogApi.filter` |
 | Judul English (opsional) | `JudulEnglish.kt` | Sudah | Batch 2: `title_pref.dart` + sakelar di Pengaturan |
 
@@ -63,7 +67,7 @@ ada bagian Kotlin yang belum; **Belum** = belum ada di Flutter.
 | Fitur (Kotlin) | Sumber Kotlin | Status Flutter | Catatan / batch |
 |---|---|---|---|
 | Profil: identitas, level/XP, statistik, tema aksen, kualitas, autoplay, reduced motion, cache, sync, privasi, tentang, keluar | `ProfileScreen.kt` | Sudah | `profile_screen.dart` |
-| Edit profil: nama, username/handle, bio | `ProfileSettingsScreen.kt` | Sudah | dialog di profil |
+| Edit profil: nama, username/handle, bio | `ProfileSettingsScreen.kt` | Sudah | `profile_settings_screen.dart` + dialog cepat di profil |
 | Edit profil: foto/avatar crop, background, banner, dekorasi, badge/frame | `ProfileSettingsScreen.kt`, `AvatarCropScreen.kt`, `BackgroundCropScreen.kt`, `BackgroundAdjustScreen.kt` | Sudah | Batch 2 + 6: `profile_settings_screen.dart`, `image_crop_screen.dart`, `profile_backdrop.dart` (gambar/GIF + video MP4), `avatar_frame.dart` |
 | Privasi aktivitas publik | `SettingsScreen.kt`, `Social.kt` | Sudah | Batch 2: sakelar di Edit Profil (`/profile/activity-visibility`) |
 | Kirim masukan teks ke Developer | `FeedbackScreen.kt` | Sudah | Batch 1: `feedback_screen.dart` |
@@ -73,22 +77,22 @@ ada bagian Kotlin yang belum; **Belum** = belum ada di Flutter.
 | Profil pengguna lain (publik) + aktivitas | `UserProfileScreen.kt`, `AktivitasProfil.kt` | Sudah | Batch 2: `public_profile_screen.dart`; dibuka dari Cari, komentar, chat, leaderboard |
 | Leaderboard Level / Giveaway / Clan | `LeaderboardScreen.kt`, `ExploreScreen.kt` | Sudah | Batch 1: `leaderboard_screen.dart` |
 | Afinitas (peta hubungan) | `AfinitasScreen.kt`, `AfinitasBanner.kt` | Sudah | Batch 4: `afinitas_screen.dart` (preferensi, ajukan/terima/tolak/akhiri) + bagian afinitas di profil publik |
-| Chat Manager: cari orang, teman, permintaan, room global, thread pribadi | `ChatManagerScreen.kt` | Sudah | `chat_manager_screen.dart` |
+| Chat Manager: cari orang, teman, permintaan, room global, thread pribadi | `ChatManagerScreen.kt` | Sudah | `chat_manager_screen.dart`: System, developer tersemat, pencarian ke profil + aksi teman, bingkai, verified, pengaturan popup |
 | Chat pribadi & Chat Global: kirim, balas, edit, hapus, purge, slow mode, belum dibaca | `ChatScreen.kt`, `GlobalChatScreen.kt` | Sudah | `global_chat_screen.dart` |
 | Chat: stiker, foto, polling, reaksi, mention, gift | `GlobalChatScreen.kt`, `Stiker.kt`, `Fotolampiran.kt`, `Gift.kt` | Sudah | Batch 4: stiker koleksi server, daftar/cari GIF (Giphy) + simpan GIF lokal, foto, polling (owner), reaksi, mention, gift/giveaway; GIF butuh `KYORA_GIPHY_KEY` untuk hasil penuh, fallback GIF tersimpan |
-| Popup chat mengambang + badge belum dibaca | `FloatingChatPopup.kt`, `NotificationSheet.kt` | Sudah | Batch 4: `FloatingChatButton` di shell, polling `chatUnread` tiap 25 dtk |
-| Notifikasi / Inbox / permintaan teman push | `Inbox.kt`, `NotificationSheet.kt`, `PushRouter.kt` | Sudah | Batch 2: `notifications_screen.dart` + lencana di Beranda; push FCM Batch 6 |
+| Popup chat mengambang + badge belum dibaca | `FloatingChatPopup.kt`, `NotificationSheet.kt` | Sudah | `floating_chat.dart`: khusus Premium/admin/developer, dapat diseret, badge unread, sembunyi ke tepi, Global/DM di dalam popup |
+| Notifikasi / Inbox / permintaan teman push | `Inbox.kt`, `NotificationSheet.kt`, `PushRouter.kt` | Sudah | `notifications_screen.dart`: tab Semua/Afinitas/Balasan/Sistem, permintaan afinitas masuk, bingkai avatar |
 | Push FCM + balas dari notifikasi | `KyoraMessagingService.kt`, `ChatReplyReceiver.kt`, `PushNotifier.kt` | Sebagian | Batch 6: semua hook backend (`/push/register`, `enabled`, `reply`, `test`, `unregister`) + sakelar preferensi + fallback polling inbox; SDK Firebase/FCM & `google-services.json` tidak dibundel karena proyek Firebase eksternal belum tersedia |
 
 ### 1.5 Komunitas, ekonomi & hiburan
 
 | Fitur (Kotlin) | Sumber Kotlin | Status Flutter | Catatan / batch |
 |---|---|---|---|
-| Clan: beranda, chat, anggota, level, peringkat, donasi, gacha, hall, kelola | `Clan*.kt`, `Clan.kt`, `ClanIcons.kt` | Sebagian | Batch 4: beranda/daftar/detail/kelola (sudah ada dari pengguna) + chat clan, Clan Hall nobar, gacha emblem/warna, kas/donasi/pengeluaran/slot, aktivitas, peringkat clan; toko kosmetik clan & UI notifikasi clan belum |
-| Premium: paket, QRIS, bukti, perpanjangan | `Premium.kt`, `PremiumManual.kt`, `PremiumGift.kt` | Sudah | Batch 5: `premium_screen.dart` (status, paket, bukti manual, Midtrans checkout + polling, riwayat, penolakan) |
+| Clan: beranda, chat, anggota, level, peringkat, donasi, gacha, hall, kelola | `Clan*.kt`, `Clan.kt`, `ClanIcons.kt` | Sebagian | Beranda/daftar/detail/kelola, chat clan, Hall nobar, gacha emblem/warna, kas/donasi/slot, aktivitas, peringkat, blacklist cari/tambah/hapus; sisa: edit identitas + review, toko kosmetik, notifikasi clan, musim |
+| Premium: paket, QRIS, bukti, perpanjangan | `Premium.kt`, `PremiumManual.kt`, `PremiumGift.kt` | Sudah | `premium_screen.dart`: QRIS manual dirender QR (`qr_flutter`), bukti manual, Midtrans QR + polling, riwayat, penolakan |
 | Kyrstal, toko, gacha border/warna nama, equip | `Kyrstal.kt`, `KyrstalScreen.kt`, `GachaUi.kt`, `KoleksiBorder.kt`, `Kyrstal.kt` | Sudah | Batch 5: `kyrstal_screen.dart` (saldo/pity, tarik 1x/10x, border & warna nama, equip, kirim Kyrstal owner) |
 | Gift & giveaway Premium | `Gift.kt`, `PremiumGift.kt`, `Giveaway` | Sudah | Batch 5: `gift_card.dart` + `GiftDialog` di chat/komentar/profil, klaim & hapus |
-| Panel transaksi owner & panel admin/system | `SystemScreen.kt`, `ChatManagerScreen.kt` (System), `OwnerPanel` | Sudah | Batch 6: `system_screen.dart` (transaksi Premium, kelola paket/hadiah, admin, blokir/bisu, persetujuan developer, filter kata, maintenance, pengumuman, cek update, push uji, masukan sistem) |
+| Panel transaksi owner & panel admin/system | `SystemScreen.kt`, `ChatManagerScreen.kt` (System), `OwnerPanel` | Sebagian | `panel_trx_screen.dart`: monitoring pelanggan/transaksi, cari/filter, setujui/tolak, sinkron Midtrans, cabut/kurangi, hapus riwayat, kelola paket/diskon/bonus/tambah/hapus, hadiah level, mode bayar + payload QRIS; sisa: pindai QR dari foto, review manual terpisah. `system_screen.dart` untuk admin/system |
 | Game catur (papan 2D, tema, suara) | `GameScreen.kt`, `PapanCaturScreen.kt`, `PapanCatur2D.kt` | Sengaja tidak di-port | Dikecualikan sesuai permintaan (fitur game) |
 | Kyroom voice room + nobar/watch party | `KyroomScreen.kt`, `KyroomNobar.kt`, `KyroomInteraksi.kt`, `Kyroom*.kt` | Sebagian | Batch 6: `kyroom_screen.dart` (daftar/buat/gabung, anggota, mic state, chat, emote, sinyal nobar); transport suara WebRTC belum ada |
 | Reader komik | `ReaderScreen.kt` | Sudah | Batch 5: `reader_screen.dart` (gambar vertikal, bab sebelumnya/berikutnya, simpan progres) |

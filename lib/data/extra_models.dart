@@ -316,14 +316,55 @@ class PremiumRejected {
 class PremiumHistory {
   PremiumHistory.fromJson(Json j)
     : id = textOf(j['id']),
+      userId = textOf(j['user_id']),
+      name = textOf(j['name'], 'Pengguna'),
+      username = textOf(j['username']),
+      publicId = textOf(j['public_id']),
+      avatarUrl = textOf(j['avatar_url']),
+      proofUrl = textOf(j['proof_url']),
+      note = textOf(j['note']),
+      packageId = textOf(j['package_id'], '1m'),
       packageName = textOf(j['package_name'], '1 Bulan'),
+      durationDays = intOf(j['duration_days'], 30),
       amount = intOf(j['amount'], 12000),
       status = textOf(j['status'], 'pending'),
       rejectionReason = textOf(j['rejection_reason']),
       createdAt = intOf(j['created_at']),
-      decidedAt = intOf(j['decided_at']);
-  final String id, packageName, status, rejectionReason;
-  final int amount, createdAt, decidedAt;
+      decidedAt = intOf(j['decided_at']),
+      premiumUntil = intOf(j['premium_until']),
+      source = textOf(j['source']),
+      orderId = textOf(j['order_id']),
+      paymentType = textOf(j['payment_type']),
+      midtransStatus = textOf(j['midtrans_status']),
+      revokeNote = textOf(j['revoke_note']);
+  final String id, userId, name, username, publicId, avatarUrl;
+  final String proofUrl, note, packageId, packageName, status;
+  final String rejectionReason, source, orderId, paymentType;
+  final String midtransStatus, revokeNote;
+  final int amount, durationDays, createdAt, decidedAt, premiumUntil;
+
+  bool get isMidtrans =>
+      source.toLowerCase() == 'midtrans' ||
+      midtransStatus.isNotEmpty ||
+      orderId.isNotEmpty;
+  bool get isPending => status == 'pending';
+}
+
+class PremiumSubscriber {
+  PremiumSubscriber.fromJson(Json j)
+    : userId = textOf(j['user_id']),
+      name = textOf(j['name'], 'Pengguna'),
+      username = textOf(j['username']),
+      publicId = textOf(j['public_id']),
+      avatarUrl = textOf(j['avatar_url']),
+      packageName = textOf(j['package_name'], '1 Bulan'),
+      startedAt = intOf(j['started_at']),
+      until = intOf(j['until']),
+      remainingDays = intOf(j['remaining_days']),
+      active = j['active'] == true;
+  final String userId, name, username, publicId, avatarUrl, packageName;
+  final int startedAt, until, remainingDays;
+  final bool active;
 }
 
 class MidtransOrder {

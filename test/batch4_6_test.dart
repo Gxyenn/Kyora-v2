@@ -149,6 +149,33 @@ void main() {
     });
     expect(premium.active, true);
     expect(premium.history.single.packageName, 'Bulanan');
+    final trx = PremiumHistory.fromJson({
+      'id': 'h2',
+      'user_id': 'u1',
+      'name': 'Nakama',
+      'username': 'nakama',
+      'package_name': '1 Bulan',
+      'amount': 12000,
+      'status': 'pending',
+      'source': 'midtrans',
+      'order_id': 'ord-1',
+      'midtrans_status': 'settlement',
+      'duration_days': 30,
+    });
+    expect(trx.isMidtrans, true);
+    expect(trx.isPending, true);
+    expect(trx.name, 'Nakama');
+    expect(trx.durationDays, 30);
+    final sub = PremiumSubscriber.fromJson({
+      'user_id': 'u1',
+      'name': 'Nakama',
+      'package_name': '1 Bulan',
+      'until': 9000,
+      'remaining_days': 12,
+      'active': true,
+    });
+    expect(sub.active, true);
+    expect(sub.remainingDays, 12);
 
     final rc = RemoteConfig.fromJson({
       'maintenance': {'active': true, 'message': 'Istirahat'},

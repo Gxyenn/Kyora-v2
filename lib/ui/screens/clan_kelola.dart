@@ -39,7 +39,16 @@ class _ClanKelolaState extends State<ClanKelola> {
   List<ClanMember> _anggota = [];
   List<Json> _blacklist = [];
   List<ClanGachaItem> _koleksi = [];
+  final _cariHitam = TextEditingController();
+  List<Json> _hasilHitam = [];
+  bool _mencariHitam = false;
   bool _pemilik = false, _sibuk = false, _memuat = true;
+
+  @override
+  void dispose() {
+    _cariHitam.dispose();
+    super.dispose();
+  }
 
   bool _boleh(String izin) => widget.view.permissions.contains(izin);
   String get _id => widget.clanId;
@@ -81,9 +90,9 @@ class _ClanKelolaState extends State<ClanKelola> {
           : <Json>[];
       var koleksi = <ClanGachaItem>[];
       try {
-        koleksi = (await cloud.clanGacha(_id)).items
-            .where((i) => i.owned)
-            .toList();
+        koleksi = (await cloud.clanGacha(
+          _id,
+        )).items.where((i) => i.owned).toList();
       } catch (_) {
         // Koleksi opsional; bagian lain tetap tampil.
       }
@@ -123,6 +132,48 @@ class _ClanKelolaState extends State<ClanKelola> {
 
   Future<void> _aksi(String path, [Json? body]) async {
     if (await _kirim('POST', '/clan/$_id/$path', body)) await _muat();
+  }
+
+  Future<void> _cariBlacklist() async {
+    final kata = _cariHitam.text.trim();
+    if (kata.length < 2 || _mencariHitam) {
+      if (kata.length < 2) {
+        setState(() => _hasilHitam = []);
+      }
+      return;
+    }
+    setState(() => _mencariHitam = true);
+    try {
+      final data = objectOf(
+        (await context.read<AppState>().cloud.call(
+          'GET',
+          '/clan/$_id/blacklist/search',
+          query: {'q': kata},
+        ))['data'],
+      );
+      if (mounted) {
+        setState(() => _hasilHitam = objectsOf(data['items']));
+      }
+    } catch (e) {
+      _pesan(e is AppFailure ? e.message : 'Pencarian gagal.');
+    } finally {
+      if (mounted) setState(() => _mencariHitam = false);
+    }
+  }
+
+  Future<void> _blacklistPengguna(Json u) async {
+    final id = textOf(u['user_id']);
+    if (id.isEmpty) return;
+    if (!await _yakin('Blacklist ${textOf(u['name'], 'pengguna ini')}?')) {
+      return;
+    }
+    if (await _kirim('POST', '/clan/$_id/blacklist', {
+      'user_id': id,
+      'reason': '',
+    })) {
+      await _muat();
+      await _cariBlacklist();
+    }
   }
 
   Future<bool> _yakin(String judul) async =>
@@ -274,82 +325,104 @@ class _ClanKelolaState extends State<ClanKelola> {
     return Column(
       children: [
         if (_boleh('edit_clan'))
-          _seksi('Profil clan', 'Nama, tag, deskripsi, level minimal', Icons.shield_rounded, [
-            _ubahTeks('Nama', 'name', 24),
-            _ubahTeks('Tag', 'tag', 6),
-            _ubahTeks('Deskripsi', 'description', 300),
-            _angka(
-              'Level akun minimal',
-              intOf(_clan['min_level']).clamp(1, 99995),
-              5,
-              1,
-              99995,
-              (v) => _simpan({'min_level': v}),
-            ),
-          ]),
+          _seksi(
+            'Profil clan',
+            'Nama, tag, deskripsi, level minimal',
+            Icons.shield_rounded,
+            [
+              _ubahTeks('Nama', 'name', 24),
+              _ubahTeks('Tag', 'tag', 6),
+              _ubahTeks('Deskripsi', 'description', 300),
+              _angka(
+                'Level akun minimal',
+                intOf(_clan['min_level']).clamp(1, 99995),
+                5,
+                1,
+                99995,
+                (v) => _simpan({'min_level': v}),
+              ),
+            ],
+          ),
         if (_boleh('edit_settings'))
-          _seksi('Cara bergabung', 'Terbuka, persetujuan, atau undangan', Icons.login_rounded, [
-            for (final o in const [
-              ('public', 'Terbuka', 'Langsung gabung'),
-              ('approval', 'Persetujuan', 'Pengurus menyetujui'),
-              ('invite_only', 'Undangan', 'Hanya lewat undangan'),
-            ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(o.$2),
-                subtitle: Text(o.$3),
-                trailing: textOf(_clan['membership_type']) == o.$1
-                    ? Icon(Icons.check_rounded, color: K.accent)
-                    : null,
-                onTap: _sibuk ? null : () => _simpan({'membership_type': o.$1}),
-              ),
-          ]),
+          _seksi(
+            'Cara bergabung',
+            'Terbuka, persetujuan, atau undangan',
+            Icons.login_rounded,
+            [
+              for (final o in const [
+                ('public', 'Terbuka', 'Langsung gabung'),
+                ('approval', 'Persetujuan', 'Pengurus menyetujui'),
+                ('invite_only', 'Undangan', 'Hanya lewat undangan'),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(o.$2),
+                  subtitle: Text(o.$3),
+                  trailing: textOf(_clan['membership_type']) == o.$1
+                      ? Icon(Icons.check_rounded, color: K.accent)
+                      : null,
+                  onTap: _sibuk
+                      ? null
+                      : () => _simpan({'membership_type': o.$1}),
+                ),
+            ],
+          ),
         if (const ['leader', 'vice'].contains(role))
-          _seksi('Emblem & warna', 'Hasil gacha, berlaku se-clan', Icons.palette_rounded, [
-            if (_koleksi.isEmpty) const Text('Belum punya item dari gacha.'),
-            for (final i in _koleksi)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: warnaHexClan(i.colorHex),
+          _seksi(
+            'Emblem & warna',
+            'Hasil gacha, berlaku se-clan',
+            Icons.palette_rounded,
+            [
+              if (_koleksi.isEmpty) const Text('Belum punya item dari gacha.'),
+              for (final i in _koleksi)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: warnaHexClan(i.colorHex),
+                  ),
+                  title: Text(i.name),
+                  subtitle: Text(
+                    '${i.kind == 'warna' ? 'Warna' : 'Emblem'} · ${i.rarity}',
+                  ),
+                  trailing: i.equipped
+                      ? Icon(Icons.check_circle_rounded, color: K.accent)
+                      : null,
+                  onTap: _sibuk || i.equipped
+                      ? null
+                      : () => _aksi('gacha/equip', {'item_id': i.id}),
                 ),
-                title: Text(i.name),
-                subtitle: Text(
-                  '${i.kind == 'warna' ? 'Warna' : 'Emblem'} · ${i.rarity}',
-                ),
-                trailing: i.equipped
-                    ? Icon(Icons.check_circle_rounded, color: K.accent)
-                    : null,
-                onTap: _sibuk || i.equipped
-                    ? null
-                    : () => _aksi('gacha/equip', {'item_id': i.id}),
-              ),
-          ]),
+            ],
+          ),
         if (_clan['unlock_all'] == true &&
             const ['leader', 'vice'].contains(role))
-          _seksi('Badge clan', 'Pilih tampilan badge', Icons.military_tech_rounded, [
-            Wrap(
-              spacing: 8,
-              children: [
-                for (var lv = 0; lv < 1000; lv += 50)
+          _seksi(
+            'Badge clan',
+            'Pilih tampilan badge',
+            Icons.military_tech_rounded,
+            [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (var lv = 0; lv < 1000; lv += 50)
+                    ActionChip(
+                      label: Text('Lv.${lv == 0 ? 1 : lv}'),
+                      onPressed: _sibuk
+                          ? null
+                          : () => _aksi('badge-display', {
+                              'level': lv == 0 ? 1 : lv,
+                            }),
+                    ),
                   ActionChip(
-                    label: Text('Lv.${lv == 0 ? 1 : lv}'),
+                    label: const Text('Level asli'),
                     onPressed: _sibuk
                         ? null
-                        : () => _aksi('badge-display', {
-                            'level': lv == 0 ? 1 : lv,
-                          }),
+                        : () => _aksi('badge-display', {'level': null}),
                   ),
-                ActionChip(
-                  label: const Text('Level asli'),
-                  onPressed: _sibuk
-                      ? null
-                      : () => _aksi('badge-display', {'level': null}),
-                ),
-              ],
-            ),
-          ]),
+                ],
+              ),
+            ],
+          ),
         if (_boleh('edit_settings'))
           _seksi('Target donasi', '0% berarti dimatikan', Icons.flag_rounded, [
             _angka(
@@ -362,83 +435,189 @@ class _ClanKelolaState extends State<ClanKelola> {
             ),
           ]),
         if (_boleh('manage_wallet'))
-          _seksi('Slot anggota', 'Tambah kapasitas dari kas clan', Icons.group_add_rounded, [
-            _baris('Beli 1 slot', '5.000 Kyrstal dari kas clan', () async {
-              if (await _yakin('Beli 1 slot seharga 5.000 Kyrstal?')) {
-                await _aksi('member-slots', {'amount': 1});
-              }
-            }),
-          ]),
+          _seksi(
+            'Slot anggota',
+            'Tambah kapasitas dari kas clan',
+            Icons.group_add_rounded,
+            [
+              _baris('Beli 1 slot', '5.000 Kyrstal dari kas clan', () async {
+                if (await _yakin('Beli 1 slot seharga 5.000 Kyrstal?')) {
+                  await _aksi('member-slots', {'amount': 1});
+                }
+              }),
+            ],
+          ),
         if (_boleh('change_role'))
-          _seksi('Role anggota', 'Atur jabatan anggota', Icons.workspace_premium_rounded, [
-            if (diatur.isEmpty)
-              const Text('Belum ada anggota yang bisa diatur.'),
-            for (final m in diatur)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(m.name),
-                subtitle: Text(_labelRole[m.role] ?? 'Member'),
-                trailing: PopupMenuButton<String>(
-                  tooltip: 'Ganti role',
-                  enabled: !_sibuk,
-                  onSelected: (r) => _aksi(
-                    'members/${Uri.encodeComponent(m.userId)}/role',
-                    {'role': r},
+          _seksi(
+            'Role anggota',
+            'Atur jabatan anggota',
+            Icons.workspace_premium_rounded,
+            [
+              if (diatur.isEmpty)
+                const Text('Belum ada anggota yang bisa diatur.'),
+              for (final m in diatur)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.name),
+                  subtitle: Text(_labelRole[m.role] ?? 'Member'),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Ganti role',
+                    enabled: !_sibuk,
+                    onSelected: (r) => _aksi(
+                      'members/${Uri.encodeComponent(m.userId)}/role',
+                      {'role': r},
+                    ),
+                    itemBuilder: (_) => [
+                      for (final r in bisaDiberi)
+                        PopupMenuItem(value: r, child: Text(_labelRole[r]!)),
+                    ],
                   ),
-                  itemBuilder: (_) => [
-                    for (final r in bisaDiberi)
-                      PopupMenuItem(value: r, child: Text(_labelRole[r]!)),
-                  ],
                 ),
-              ),
-          ]),
+            ],
+          ),
         if (_boleh('kick_member'))
-          _seksi('Blacklist', 'Pengguna yang diblokir dari clan', Icons.block_rounded, [
-            if (_blacklist.isEmpty) const Text('Blacklist kosong.'),
-            for (final b in _blacklist)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(textOf(b['name'], 'Pengguna')),
-                subtitle: Text(textOf(b['reason'])),
-                trailing: TextButton(
-                  onPressed: _sibuk
-                      ? null
-                      : () => _aksi('blacklist/remove', {
-                          'user_id': textOf(b['user_id']),
-                        }),
-                  child: const Text('Buka'),
+          _seksi(
+            'Blacklist',
+            'Pengguna yang diblokir dari clan',
+            Icons.block_rounded,
+            [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _cariHitam,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _cariBlacklist(),
+                      decoration: const InputDecoration(
+                        hintText: 'Cari nama atau @username',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _mencariHitam ? null : _cariBlacklist,
+                    child: _mencariHitam
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Cari'),
+                  ),
+                ],
+              ),
+              if (_hasilHitam.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Hasil pencarian',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                for (final u in _hasilHitam)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(textOf(u['name'], 'Pengguna')),
+                    subtitle: Text(
+                      [
+                        if (textOf(u['username']).isNotEmpty)
+                          '@${textOf(u['username'])}',
+                        if (u['blacklisted'] == true) 'Diblacklist',
+                      ].join(' · '),
+                    ),
+                    trailing: u['blacklisted'] == true
+                        ? const Text(
+                            'Diblacklist',
+                            style: TextStyle(
+                              color: K.muted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : u['can_blacklist'] == true
+                        ? TextButton(
+                            onPressed: _sibuk
+                                ? null
+                                : () => _blacklistPengguna(u),
+                            child: const Text(
+                              'Blacklist',
+                              style: TextStyle(color: K.rose),
+                            ),
+                          )
+                        : null,
+                  ),
+              ],
+              if (_blacklist.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Blacklist kosong.'),
+                )
+              else
+                for (final b in _blacklist)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(textOf(b['name'], 'Pengguna')),
+                    subtitle: Text(
+                      textOf(b['reason']).isEmpty
+                          ? textOf(b['username']).isEmpty
+                                ? 'Tanpa alasan'
+                                : '@${textOf(b['username'])}'
+                          : textOf(b['reason']),
+                    ),
+                    trailing: TextButton(
+                      onPressed: _sibuk
+                          ? null
+                          : () => _aksi('blacklist/remove', {
+                              'user_id': textOf(b['user_id']),
+                            }),
+                      child: const Text('Buka'),
+                    ),
+                  ),
+            ],
+          ),
+        if (_pemilik)
+          _seksi(
+            'Pemilik clan',
+            'Pindah pemilik atau hapus clan',
+            Icons.key_rounded,
+            [
+              for (final m in _anggota.where((m) => m.userId != saya))
+                _baris(
+                  'Pindahkan ke ${m.name}',
+                  _labelRole[m.role] ?? '',
+                  () async {
+                    if (await _yakin('Pindahkan kepemilikan ke ${m.name}?') &&
+                        await _kirim('POST', '/clan/$_id/transfer', {
+                          'user_id': m.userId,
+                        }) &&
+                        context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+                ),
+              TextButton(
+                onPressed: _sibuk
+                    ? null
+                    : () async {
+                        if (await _yakin('Hapus clan secara permanen?') &&
+                            await _kirim('POST', '/clan/$_id/disband') &&
+                            context.mounted) {
+                          Navigator.pop(context);
+                        }
+                      },
+                child: const Text(
+                  'Hapus clan',
+                  style: TextStyle(color: K.rose),
                 ),
               ),
-          ]),
-        if (_pemilik)
-          _seksi('Pemilik clan', 'Pindah pemilik atau hapus clan', Icons.key_rounded, [
-            for (final m in _anggota.where((m) => m.userId != saya))
-              _baris(
-                'Pindahkan ke ${m.name}',
-                _labelRole[m.role] ?? '',
-                () async {
-                  if (await _yakin('Pindahkan kepemilikan ke ${m.name}?') &&
-                      await _kirim('POST', '/clan/$_id/transfer', {
-                        'user_id': m.userId,
-                      }) &&
-                      context.mounted) {
-                    Navigator.pop(context);
-                  }
-                },
-              ),
-            TextButton(
-              onPressed: _sibuk
-                  ? null
-                  : () async {
-                      if (await _yakin('Hapus clan secara permanen?') &&
-                          await _kirim('POST', '/clan/$_id/disband') &&
-                          context.mounted) {
-                        Navigator.pop(context);
-                      }
-                    },
-              child: const Text('Hapus clan', style: TextStyle(color: K.rose)),
-            ),
-          ]),
+            ],
+          ),
       ],
     );
   }

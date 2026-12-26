@@ -20,11 +20,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   bool _loading = true;
   String? _error;
   int _selected = 0;
+  int _today = -1;
+  final _page = PageController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -38,9 +46,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       final hariIni = _indeksHariIni(days);
       setState(() {
         _days = days;
+        _today = hariIni;
         _selected = hariIni >= 0 ? hariIni : 0;
         _loading = false;
       });
+      if (hariIni > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _page.hasClients) {
+            _page.jumpToPage(hariIni);
+          }
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -123,17 +139,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ? 0
         : (_selected >= _days.length ? _days.length - 1 : _selected);
     final current = _days[idx];
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          pad,
-          0,
-          pad,
-          24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          SizedBox(
+    final bawah = 24 + MediaQuery.paddingOf(context).bottom;
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: SizedBox(
             height: 76,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -141,13 +152,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
                 final day = _days[i];
-                final selected = i == _selected;
+                final selected = i == idx;
+                final hariIni = i == _today;
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selected = i),
+                  onTap: () {
+                    setState(() => _selected = i);
+                    if (_page.hasClients) {
+                      _page.animateToPage(
+                        i,
+                        duration: K.motion,
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
                   child: Container(
-                    width: 68,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    width: 72,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       gradient: selected ? K.primaryBrush : null,
                       color: selected ? null : K.surface,
@@ -166,15 +187,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
-                          '${day.items.isEmpty ? day.count : day.items.length}'
-                          ' judul',
+                          hariIni
+                              ? 'Hari ini'
+                              : '${day.items.isEmpty ? day.count : day.items.length} judul',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: selected
-                                ? Colors.white.withValues(alpha: 0.85)
-                                : K.muted,
-                            fontSize: 10.5,
+                                ? Colors.white.withValues(alpha: 0.88)
+                                : (hariIni ? K.accent : K.muted),
+                            fontSize: 10,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -185,12 +209,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               },
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: Row(
             children: [
               Expanded(
                 child: Text(
-                  current.day,
+                  idx == _today ? '${current.day} · Hari ini' : current.day,
                   style: const TextStyle(
                     color: K.text,
                     fontSize: 15,
@@ -198,35 +225,67 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ),
                 ),
               ),
-              Text(
-                '${current.items.length} judul',
-                style: TextStyle(
-                  color: K.accent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: K.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  '${current.items.length} judul',
+                  style: TextStyle(
+                    color: K.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (current.items.isEmpty)
-            const StatusPanel(
-              title: 'Tidak ada judul di hari ini',
-              subtitle: 'Pilih hari lain untuk melihat jadwal.',
-              icon: Icons.calendar_month_rounded,
-            )
-          else
-            for (final anime in current.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: AnimeListRow(
-                  anime: anime,
-                  onTap: () =>
-                      openPage(context, DetailScreen(slug: anime.slug)),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: PageView.builder(
+            controller: _page,
+            itemCount: _days.length,
+            onPageChanged: (i) => setState(() => _selected = i),
+            itemBuilder: (context, i) {
+              final day = _days[i];
+              return RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(pad, 4, pad, bawah),
+                  children: [
+                    if (day.items.isEmpty)
+                      StatusPanel(
+                        title: 'Tidak ada judul di hari ini',
+                        subtitle:
+                            'Belum ada rilis untuk ${day.day}. Geser ke hari lain.',
+                        icon: Icons.calendar_month_rounded,
+                      )
+                    else
+                      for (final anime in day.items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: AnimeListRow(
+                            anime: anime,
+                            onTap: () => openPage(
+                              context,
+                              DetailScreen(slug: anime.slug),
+                            ),
+                          ),
+                        ),
+                  ],
                 ),
-              ),
-        ],
-      ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
