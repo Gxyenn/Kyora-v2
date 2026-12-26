@@ -10,6 +10,7 @@ import 'verified_badge.dart';
 
 part 'avatar_frame_gacha.dart';
 part 'avatar_frame_legendaris.dart';
+part 'avatar_frame_mythic.dart';
 part 'avatar_frame_painter.dart';
 
 class AvatarFrameStyle {
@@ -380,6 +381,9 @@ class _FullPainter extends CustomPainter {
     final t = clock.isAnimating ? clock.value : 0.06;
     if (RegExp(r'^kl0(0[1-9]|10)$').hasMatch(style.id)) {
       _paintLegendaris(canvas, c, r, t, int.parse(style.id.substring(2)) - 1);
+    } else if (RegExp(r'^mh0(0[1-9]|1[0-9]|20)$').hasMatch(style.id)) {
+      final idx = int.parse(style.id.substring(2));
+      _paintMythic(canvas, c, r, t, (idx >= 11 ? idx - 11 : idx - 1).clamp(0, 9));
     } else {
       _Pelukis(canvas, style, colors, c, r, t, wings).gambar();
     }

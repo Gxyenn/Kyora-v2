@@ -41,7 +41,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   VideoStream? _stream;
   Timer? _saveTimer, _hideTimer, _hudTimer, _seekHudTimer;
   String? _error;
-  bool _loading = true, _fullscreen = false, _controls = true, _fill = false;
+  bool _loading = true, _fullscreen = false, _controls = true, _fill = false, _locked = false;
   bool _switching = false, _autoTriggered = false, _disposed = false;
   bool _recovering = false, _recoverTried = false;
   double _speed = 1;
@@ -1049,17 +1049,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   if (_controls) _scheduleHide();
                 },
                 onDoubleTapDown: (details) {
-                  if (!_app.gestures) return;
+                  if (_locked || !_app.gestures) return;
                   final left = details.localPosition.dx < width / 2;
                   _seekBy(left ? -10 : 10, forward: !left);
                 },
                 onDoubleTap: () {},
                 onPanStart: (details) {
-                  if (_loading || _error != null) return;
+                  if (_locked || _loading || _error != null) return;
                   _startDrag(details, width, height);
                 },
                 onPanUpdate: (details) {
-                  if (_loading || _error != null) return;
+                  if (_locked || _loading || _error != null) return;
                   _updateDrag(details, height);
                 },
                 onPanEnd: (_) {
@@ -1083,14 +1083,31 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              if (_locked && _controls)
+                Positioned(
+                  left: 16,
+                  bottom: 18,
+                  child: _Pil(
+                    label: 'Buka kunci layar',
+                    icon: KyoraIcons.lockOpen,
+                    teks: 'Buka kunci',
+                    onTap: () {
+                      setState(() {
+                        _locked = false;
+                        _controls = true;
+                      });
+                      _scheduleHide();
+                    },
+                  ),
+                ),
               if (_error == null)
                 AnimatedOpacity(
-                  opacity: _controls ? 1 : 0,
+                  opacity: (_controls && !_locked) ? 1 : 0,
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : K.motion,
                   child: IgnorePointer(
-                    ignoring: !_controls,
+                    ignoring: !_controls || _locked,
                     child: Stack(
                       children: [
                         const Positioned.fill(
@@ -1289,6 +1306,15 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                     fontSize: 10.5,
                                     color: Colors.white,
                                   ),
+                                ),
+                                const SizedBox(width: 6),
+                                _Bulat(
+                                  label: 'Kunci layar',
+                                  icon: KyoraIcons.lock,
+                                  onTap: () => setState(() {
+                                    _locked = true;
+                                    _controls = true;
+                                  }),
                                 ),
                                 const SizedBox(width: 6),
                                 _Bulat(

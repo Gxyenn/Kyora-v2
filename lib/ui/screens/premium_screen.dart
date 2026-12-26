@@ -28,7 +28,72 @@ String _tanggal(int ms) {
   return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
-/// Premium: status, paket, QRIS manual (unggah bukti), Midtrans, dan riwayat.
+class _BenefitItem {
+  const _BenefitItem(this.id, this.icon, this.judul, this.ringkas, this.detail);
+  final String id, judul, ringkas, detail;
+  final IconData icon;
+}
+
+const List<_BenefitItem> _daftarBenefit = [
+  _BenefitItem(
+    'kyrstal',
+    KyoraIcons.gift,
+    'Bonus Kyrstal',
+    'Tiap pembelian paket memberi Kyrstal untuk gacha border.',
+    'Bonus masuk otomatis saat pembayaranmu disetujui: 1 minggu 500, 1 bulan 1.000, 2 bulan 3.500, 4 bulan 6.500, 6 bulan 10.000, 1 tahun 20.000 Kyrstal. Premium dari gift atau giveaway tidak mendapat bonus ini. Kyrstal dipakai di Gacha Border (1x = 100, 10x = 1.000).',
+  ),
+  _BenefitItem(
+    'xp',
+    KyoraIcons.speed,
+    '3x lipat XP per menit',
+    'Naik level jauh lebih cepat setiap menonton anime.',
+    'Normalnya kamu mendapat 100 XP per menit menonton. Dengan Premium, perolehan naik menjadi 300 XP per menit sehingga progres level dan peringkatmu melaju 3x lebih cepat.',
+  ),
+  _BenefitItem(
+    'popup',
+    KyoraIcons.chatBubble,
+    'Popup chat kecil',
+    'Chat melayang di atas aplikasi, lengkap dengan angka pesan baru.',
+    'Khusus Premium. Aktifkan di Chat Manager -> Pengaturan Chat. Popup kecil bisa digeser, dibuka-tutup sendiri, dan tetap menampilkan jumlah pesan baru walau kamu sedang menonton anime.',
+  ),
+  _BenefitItem(
+    'latar',
+    KyoraIcons.image,
+    'Background profil',
+    'Pasang banner gambar, GIF, atau video di profilmu.',
+    'Buka Pengaturan Profil -> ikon banner untuk mengunggah gambar, GIF, atau MP4 (di bawah 10 MB) sebagai background profil. Atur ukuran, posisi, dan efek blur; banner tampil di profilmu untuk semua orang.',
+  ),
+  _BenefitItem(
+    'fotogif',
+    KyoraIcons.image,
+    'Foto profil GIF',
+    'Pasang foto profil GIF beranimasi, termasuk GIF dari Google.',
+    'Pengguna biasa hanya bisa memakai foto profil gambar statis. Dengan Premium kamu bisa memasang GIF sebagai foto profil di Pengaturan Profil (di bawah 10 MB) dan animasinya tampil di chat, komentar, dan profil publik.',
+  ),
+  _BenefitItem(
+    'komentar',
+    KyoraIcons.comment,
+    'Komentar 15 per episode',
+    'Batas komentar per episode naik dari 5 menjadi 15.',
+    'Pengguna biasa dibatasi 5 komentar per episode; khusus Premium batasnya menjadi 15 komentar per episode, termasuk balasan.',
+  ),
+  _BenefitItem(
+    'centang',
+    KyoraIcons.checkCircle,
+    'Centang biru',
+    'Centang biru terverifikasi di samping namamu.',
+    'Ikon centang biru terverifikasi tampil di samping username-mu di chat, komentar, profil, dan Leaderboard selama Premium aktif.',
+  ),
+  _BenefitItem(
+    'tampil',
+    KyoraIcons.star,
+    'Tampil di semua tempat',
+    'Centang ikut tampil di chat, komentar, dan Leaderboard.',
+    'Identitas Premium-mu otomatis sinkron di Global Chat, kolom komentar episode, halaman profil publik, hingga papan peringkat Leaderboard.',
+  ),
+];
+
+/// Premium: status, paket, benefit, QRIS manual (unggah bukti), Midtrans, dan riwayat.
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
   @override
@@ -39,7 +104,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
   PremiumInfo? _info;
   MidtransOrder? _order;
   bool _loading = true, _busy = false;
-  String? _error, _selected;
+  String? _error, _selected, _expandedBenefit;
+  int _tab = 0;
   Timer? _pollOrder;
 
   @override
@@ -252,7 +318,64 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   KyoraIcons.info,
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    for (final (idx, label, icon) in const [
+                      (0, 'Paket', KyoraIcons.star),
+                      (1, 'Benefit', KyoraIcons.verified),
+                      (2, 'Riwayat', KyoraIcons.history),
+                    ])
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _tab = idx),
+                          child: AnimatedContainer(
+                            duration: K.motion,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            decoration: BoxDecoration(
+                              color: _tab == idx
+                                  ? K.accent.withValues(alpha: .26)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  icon,
+                                  size: 14,
+                                  color: _tab == idx ? K.text : K.muted,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: _tab == idx ? K.text : K.muted,
+                                    fontSize: 12,
+                                    fontWeight: _tab == idx
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_tab == 1) ...[
+                for (final b in _daftarBenefit) _benefitCard(b),
+              ] else if (_tab == 0) ...[
               const Text(
                 'Pilih paket',
                 style: TextStyle(
@@ -376,8 +499,18 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              if (info.history.isNotEmpty) ...[
+              ] else ...[
+              if (info.history.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text(
+                      'Belum ada riwayat transaksi.',
+                      style: TextStyle(color: K.muted, fontSize: 12.5),
+                    ),
+                  ),
+                )
+              else ...[
                 const Text(
                   'Riwayat transaksi',
                   style: TextStyle(
@@ -435,6 +568,80 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     ),
                   ),
               ],
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _benefitCard(_BenefitItem b) {
+    final open = _expandedBenefit == b.id;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _expandedBenefit = open ? null : b.id),
+      child: AnimatedContainer(
+        duration: K.motion,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: open ? K.accent.withValues(alpha: .14) : K.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: K.accent.withValues(alpha: .20),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(b.icon, color: K.accent, size: 19),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        b.judul,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        b.ringkas,
+                        style: const TextStyle(color: K.muted, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  open ? KyoraIcons.keyboardArrowDown : KyoraIcons.chevronRight,
+                  color: K.muted,
+                  size: 18,
+                ),
+              ],
+            ),
+            if (open) ...[
+              const SizedBox(height: 10),
+              Text(
+                b.detail,
+                style: const TextStyle(
+                  color: K.secondaryText,
+                  fontSize: 12,
+                  height: 1.45,
+                ),
+              ),
             ],
           ],
         ),
