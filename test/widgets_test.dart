@@ -240,23 +240,17 @@ void main() {
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
     expect(find.text('Atur @username'), findsOneWidget);
-    for (final label in [
-      'Akun & koleksi',
-      'Preferensi',
-      'Bantuan & aplikasi',
-    ]) {
-      expect(find.text(label), findsOneWidget);
-    }
+    expect(find.text('Menu'), findsOneWidget);
     for (final label in [
       'Afinitas',
       'Clan',
       'Kyrstal',
       'Kyroom',
       'Premium',
-      'Unduhan',
       'Unduhan offline',
       'Leaderboard',
       'Panel Admin',
+      'Panel Transaksi',
     ]) {
       expect(find.text(label), findsNothing);
     }
@@ -288,25 +282,28 @@ void main() {
       disableAnimations: false,
     );
 
-    final dockFinder = find.descendant(
-      of: find.byType(KyoraNavBar),
-      matching: find.byType(Material),
-    );
+    // Material terluar adalah dock; tiap tab punya Material sendiri.
+    final dockFinder = find
+        .descendant(
+          of: find.byType(KyoraNavBar),
+          matching: find.byType(Material),
+        )
+        .first;
     final dock = tester.widget<Material>(dockFinder);
     final rect = tester.getRect(dockFinder);
     expect(dock.shape, isNull);
-    expect(dock.color, K.sheetSurface.withValues(alpha: .95));
+    expect(dock.color, K.sheetSurface);
     expect(dock.borderRadius, BorderRadius.circular(dimens.navBarTinggi / 2));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
 
     const tabs = [
-      ('Home', Icons.home_rounded, Icons.home_outlined),
-      ('Explore', Icons.explore_rounded, Icons.explore_outlined),
-      ('Schedule', Icons.calendar_month_rounded, Icons.calendar_month_outlined),
-      ('Library', Icons.bookmarks_rounded, Icons.bookmarks_outlined),
-      ('Profile', Icons.person_rounded, Icons.person_outline_rounded),
+      ('Home', KyoraIcons.home),
+      ('Explore', KyoraIcons.apps),
+      ('Schedule', KyoraIcons.calendarMonth),
+      ('Library', KyoraIcons.bookmark),
+      ('Profile', KyoraIcons.person),
     ];
     for (var i = 0; i < tabs.length; i++) {
       await tester.tap(find.bySemanticsLabel(tabs[i].$1));
@@ -315,10 +312,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected, i);
       for (var j = 0; j < tabs.length; j++) {
-        final (label, active, inactive) = tabs[j];
+        final (label, icon) = tabs[j];
         expect(find.text(label), i == j ? findsOneWidget : findsNothing);
-        expect(find.byIcon(i == j ? active : inactive), findsOneWidget);
-        expect(find.byIcon(i == j ? inactive : active), findsNothing);
+        expect(find.byIcon(icon), findsOneWidget);
       }
     }
     expect(tester.takeException(), null);

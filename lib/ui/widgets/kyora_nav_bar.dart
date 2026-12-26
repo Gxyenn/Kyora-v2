@@ -113,6 +113,8 @@ class _NavItem extends StatelessWidget {
       selected: selected,
       button: true,
       label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         child: Material(
