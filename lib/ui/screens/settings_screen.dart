@@ -200,13 +200,11 @@ class SettingsScreen extends StatelessWidget {
               isi: [
                 _Sakelar(
                   'Notifikasi',
-                  'Episode baru, balasan komentar, dan pesan pribadi. Global Chat tidak termasuk.',
+                  'Episode baru, balasan komentar, pesan pribadi, teman & '
+                      'afinitas. Menyalakan meminta izin notifikasi HP.',
                   app.notificationsEnabled,
-                  // Satu sakelar seperti di Kotlin: keduanya ikut berubah.
-                  (v) async {
-                    await app.setNotificationsEnabled(v);
-                    await app.setReplyPushEnabled(v);
-                  },
+                  // Satu sakelar gabungan seperti Kotlin, terikat izin sistem.
+                  (v) => app.setNotificationsEnabled(v),
                 ),
                 if (user != null && (user.isAdmin || user.isDeveloper))
                   _Aksi('Kirim notifikasi uji', () async {

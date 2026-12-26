@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/config.dart';
+import '../../data/clan.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
+import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -11,11 +14,13 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
+import 'clan_screen.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
 
-/// Notifikasi — port `NotificationScreen` Kotlin: balasan komentar (inbox),
-/// permintaan teman, dan ringkasan chat belum dibaca.
+/// Notifikasi — sumber kotak lokal perangkat (cermin NotificationSheet
+/// Kotlin): balasan komentar, gift, permintaan/peristiwa teman &
+/// afinitas, plus tab Clan dari API server. Tab bisa digeser.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
   @override
@@ -23,61 +28,76 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  static const _label = ['Semua', 'Komentar', 'Teman', 'Afinitas', 'Clan'];
+  final _pager = PageController();
   int _tab = 0;
   List<InboxItem> _items = [];
   FriendState _friends = const FriendState();
   AffinityState _affinity = AffinityState.fromJson(const {});
-  int _unreadInbox = 0;
+  List<ClanNotification> _clan = [];
+  int _clanUnread = 0;
   int _unreadChat = 0;
   bool _loading = true, _busy = false;
-  String? _error;
+
+  int get _unread => _items.where((i) => !i.isRead).length;
 
   @override
   void initState() {
     super.initState();
+    PushService.instance.revisi.addListener(_muatLokal);
     _load();
   }
 
+  @override
+  void dispose() {
+    PushService.instance.revisi.removeListener(_muatLokal);
+    _pager.dispose();
+    super.dispose();
+  }
+
+  Future<void> _muatLokal() async {
+    final app = context.read<AppState>();
+    await app.preferences.reload();
+    final items = app.kotakNotifikasi.muat();
+    if (!mounted) return;
+    setState(() => _items = items);
+    unawaited(app.segarkanBadgeNotifikasi());
+  }
+
   Future<void> _load() async {
-    final cloud = context.read<AppState>().cloud;
-    String? error;
+    final app = context.read<AppState>();
+    final cloud = app.cloud;
+    await app.imporLegacySekali();
     await Future.wait([
-      () async {
-        try {
-          final inbox = await cloud.inbox();
-          _items = inbox.items;
-          _unreadInbox = inbox.unread;
-        } catch (e) {
-          error ??= friendlyError(e);
-        }
-      }(),
+      app.sinkronBalasanKomentar(),
+      app.periksaPermintaanMasuk(),
       () async {
         try {
           _friends = await cloud.friends();
-        } catch (e) {
-          error ??= friendlyError(e);
-        }
-      }(),
-      () async {
-        try {
-          _unreadChat = await cloud.chatUnread();
-        } catch (_) {
-          _unreadChat = 0;
-        }
+        } catch (_) {}
       }(),
       () async {
         try {
           _affinity = await cloud.affinityState();
-        } catch (_) {
-          // Permintaan afinitas opsional; tab lain tetap tampil.
-        }
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          _unreadChat = await cloud.chatUnread();
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final (items, belum) = await cloud.clanNotifications();
+          _clan = items;
+          _clanUnread = belum;
+          app.clanNotifUnread = belum;
+        } catch (_) {}
       }(),
     ]);
+    await _muatLokal();
     if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _error = error;
-    });
+    setState(() => _loading = false);
   }
 
   Future<void> _act(Future<void> Function() action) async {
@@ -93,45 +113,70 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  Future<void> _openReply(InboxItem item) async {
-    final cloud = context.read<AppState>().cloud;
-    if (!item.isRead) {
-      try {
-        await cloud.markInboxRead(ids: [item.id]);
-      } catch (_) {}
-    }
+  Future<void> _buka(InboxItem item) async {
+    final app = context.read<AppState>();
+    await app.kotakNotifikasi.tandaiDibaca(item.id);
+    await _muatLokal();
     if (!mounted) return;
-    await openEpisodeSlug(context, item.refSlug);
-    if (mounted) await _load();
+    if (item.isReply && item.refSlug.isNotEmpty) {
+      await openEpisodeSlug(context, item.refSlug, komentarId: item.refId);
+    } else if (item.isReply && item.fromId.isNotEmpty) {
+      // Gift dicatat sebagai kind reply tanpa slug: buka DM pengirim.
+      await openPage(
+        context,
+        GlobalChatScreen(
+          peer: ChatPerson(
+            id: item.fromId,
+            name: item.fromName,
+            avatar: item.fromAvatar,
+            role: item.fromRole,
+            avatarFrame: item.fromAvatarFrame,
+          ),
+        ),
+      );
+    } else if (item.isFriend) {
+      await openPage(context, const ChatManagerScreen());
+    } else if (item.isAffinity) {
+      await openPage(context, const AfinitasScreen());
+    }
+    if (mounted) await _muatLokal();
   }
 
-  Future<void> _delete(InboxItem item) async {
-    final cloud = context.read<AppState>().cloud;
-    try {
-      await cloud.deleteInbox(item.id);
-      if (!mounted) return;
-      setState(() => _items = _items.where((i) => i.id != item.id).toList());
-    } catch (e) {
-      if (mounted) message(context, e);
-    }
+  Future<void> _hapus(InboxItem item) async {
+    final app = context.read<AppState>();
+    await app.kotakNotifikasi.hapus(item.id);
+    await _muatLokal();
   }
 
   String _waktu(int ms) {
     if (ms <= 0) return '';
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    final diff = DateTime.now().difference(d);
+    final diff = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(ms),
+    );
     if (diff.inMinutes < 1) return 'baru saja';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
-    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
-    if (diff.inDays < 7) return '${diff.inDays} hari lalu';
-    return '${d.day}/${d.month} ${d.hour.toString().padLeft(2, '0')}:'
-        '${d.minute.toString().padLeft(2, '0')}';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} mnt';
+    if (diff.inHours < 24) return '${diff.inHours} jam';
+    return '${diff.inDays} hr';
   }
+
+  bool _titik(int tab) => switch (tab) {
+    0 => _unread > 0 || _clanUnread > 0,
+    1 => _items.any((i) => i.isReply && !i.isRead),
+    2 => _items.any((i) => i.isFriend && !i.isRead),
+    3 => _items.any((i) => i.isAffinity && !i.isRead),
+    _ => _clanUnread > 0,
+  };
+
+  List<InboxItem> _untukTab(int tab) => switch (tab) {
+    1 => _items.where((i) => i.isReply).toList(),
+    2 => _items.where((i) => i.isFriend).toList(),
+    3 => _items.where((i) => i.isAffinity).toList(),
+    _ => _items,
+  };
 
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final jumlahTemanMasuk = _friends.incoming.length;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -153,16 +198,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                   ),
-                  if (_unreadInbox > 0)
+                  if (_unread > 0)
                     TextButton(
                       onPressed: _busy
                           ? null
-                          : () => _act(
-                              () => context
-                                  .read<AppState>()
-                                  .cloud
-                                  .markInboxRead(all: true),
-                            ),
+                          : () => _act(() async {
+                              final app = context.read<AppState>();
+                              await app.kotakNotifikasi.tandaiSemuaDibaca();
+                            }),
                       child: const Text(
                         'Baca semua',
                         style: TextStyle(
@@ -186,52 +229,45 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    _Pil(
-                      label: 'Semua',
-                      aktif: _tab == 0,
-                      titik: _unreadInbox + jumlahTemanMasuk > 0,
-                      onTap: () => setState(() => _tab = 0),
-                    ),
-                    _Pil(
-                      label: 'Komentar',
-                      aktif: _tab == 1,
-                      titik: _unreadInbox > 0,
-                      onTap: () => setState(() => _tab = 1),
-                    ),
-                    _Pil(
-                      label: 'Teman',
-                      aktif: _tab == 2,
-                      titik: jumlahTemanMasuk > 0,
-                      onTap: () => setState(() => _tab = 2),
-                    ),
-                    _Pil(
-                      label: 'Afinitas',
-                      aktif: _tab == 3,
-                      titik: _affinity.incoming.isNotEmpty,
-                      onTap: () => setState(() => _tab = 3),
-                    ),
+                    for (var i = 0; i < _label.length; i++)
+                      _Pil(
+                        label: _label[i],
+                        aktif: _tab == i,
+                        titik: _titik(i),
+                        onTap: () => _pager.animateToPage(
+                          i,
+                          duration: K.motion,
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 8),
-            Expanded(child: _body(pad)),
+            Expanded(
+              child: _loading
+                  ? ListView(
+                      padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+                      children: const [AnimeListSkeleton(count: 5)],
+                    )
+                  : PageView.builder(
+                      controller: _pager,
+                      itemCount: _label.length,
+                      onPageChanged: (i) => setState(() => _tab = i),
+                      itemBuilder: (context, tab) => _halaman(pad, tab),
+                    ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(double pad) {
-    if (_loading) {
-      return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-        children: const [AnimeListSkeleton(count: 5)],
-      );
-    }
-    if (_error != null) return StatusPanel(title: _error!, onRetry: _load);
+  Widget _halaman(double pad, int tab) {
+    if (tab == 4) return _halamanClan(pad);
     final rows = <Widget>[];
-    if (_tab == 0 && _unreadChat > 0) {
+    if (tab == 0 && _unreadChat > 0) {
       rows.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -244,157 +280,174 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       );
     }
-    if (_tab == 0 || _tab == 1) {
-      for (final item in _items) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _NotifTile(
-              item: item,
-              waktu: _waktu(item.createdAt),
-              onTap: () => _openReply(item),
-              onDelete: () => _delete(item),
-            ),
+    for (final item in _untukTab(tab)) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _NotifTile(
+            item: item,
+            waktu: _waktu(item.createdAt),
+            aksi: _aksiPermintaan(item),
+            onTap: () => _buka(item),
+            onDelete: () => _hapus(item),
           ),
-        );
-      }
-    }
-    if (_tab == 0 || _tab == 3) {
-      for (final a in _affinity.incoming) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _kartu(
-              leading: FramedAvatar(
-                url: a.avatarUrl,
-                size: 42,
-                frameId: a.avatarFrame,
-              ),
-              title: '${a.kind.label} dari ${a.name}',
-              subtitle: a.status == 'pending'
-                  ? 'Ingin terhubung sebagai ${a.kind.label.toLowerCase()}'
-                  : a.status,
-              onTap: () => openPage(context, const AfinitasScreen()),
-              actions: a.status == 'pending' && !a.fromMe
-                  ? [
-                      _tombol(
-                        'Terima',
-                        _busy
-                            ? null
-                            : () => _act(
-                                () => context
-                                    .read<AppState>()
-                                    .cloud
-                                    .decideAffinity(a.id, a.kind, true),
-                              ),
-                      ),
-                      _tombol(
-                        'Tolak',
-                        _busy
-                            ? null
-                            : () => _act(
-                                () => context
-                                    .read<AppState>()
-                                    .cloud
-                                    .decideAffinity(a.id, a.kind, false),
-                              ),
-                      ),
-                    ]
-                  : const [],
-            ),
-          ),
-        );
-      }
-    }
-    if (_tab == 0 || _tab == 2) {
-      for (final p in _friends.incoming) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _kartu(
-              leading: ClipOval(
-                child: Poster(p.avatar, width: 42, height: 42, label: p.name),
-              ),
-              title: p.name,
-              subtitle: 'Ingin berteman',
-              actions: [
-                _tombol(
-                  'Terima',
-                  _busy
-                      ? null
-                      : () => _act(
-                          () => context.read<AppState>().cloud.decideFriend(
-                            p.requestId,
-                            true,
-                          ),
-                        ),
-                ),
-                _tombol(
-                  'Tolak',
-                  _busy
-                      ? null
-                      : () => _act(
-                          () => context.read<AppState>().cloud.decideFriend(
-                            p.requestId,
-                            false,
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      for (final p in _friends.outgoing) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _kartu(
-              leading: ClipOval(
-                child: Poster(p.avatar, width: 42, height: 42, label: p.name),
-              ),
-              title: p.name,
-              subtitle: 'Permintaan terkirim',
-              actions: [
-                _tombol(
-                  'Batal',
-                  _busy
-                      ? null
-                      : () => _act(
-                          () => context.read<AppState>().cloud.cancelFriend(
-                            p.requestId,
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      if (_tab == 2) {
-        for (final p in _friends.friends) {
-          rows.add(
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _kartu(
-                leading: ClipOval(
-                  child: Poster(p.avatar, width: 42, height: 42, label: p.name),
-                ),
-                title: p.name,
-                subtitle: 'Teman · ketuk untuk chat',
-                onTap: () => openPage(context, GlobalChatScreen(peer: p)),
-              ),
-            ),
-          );
-        }
-      }
+        ),
+      );
     }
     if (rows.isEmpty) {
-      return const StatusPanel(
-        title: 'Belum ada notifikasi',
-        subtitle:
-            'Kabar balasan komentar, permintaan teman, dan pesan akan tampil di sini.',
-        icon: KyoraIcons.notif,
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 80),
+            StatusPanel(
+              title: 'Belum ada notifikasi',
+              subtitle:
+                  'Kabar balasan komentar, permintaan teman, dan afinitas '
+                  'akan tampil di sini.',
+              icon: KyoraIcons.notif,
+            ),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
+        children: rows,
+      ),
+    );
+  }
+
+  /// Terima/Tolak hanya bila permintaan itu masih masuk di server.
+  List<Widget> _aksiPermintaan(InboxItem item) {
+    if (item.isFriend) {
+      final masih = _friends.incoming.any((f) => f.requestId == item.refId);
+      if (!masih) return const [];
+      return [
+        _tombol(
+          'Terima',
+          _busy
+              ? null
+              : () => _act(
+                  () => context.read<AppState>().cloud.decideFriend(
+                    item.refId,
+                    true,
+                  ),
+                ),
+        ),
+        _tombol(
+          'Tolak',
+          _busy
+              ? null
+              : () => _act(
+                  () => context.read<AppState>().cloud.decideFriend(
+                    item.refId,
+                    false,
+                  ),
+                ),
+        ),
+      ];
+    }
+    if (item.isAffinity) {
+      final masuk = _affinity.incoming
+          .where((a) => a.id == item.refId)
+          .firstOrNull;
+      if (masuk == null) return const [];
+      return [
+        _tombol(
+          'Terima',
+          _busy
+              ? null
+              : () => _act(
+                  () => context.read<AppState>().cloud.decideAffinity(
+                    masuk.id,
+                    masuk.kind,
+                    true,
+                  ),
+                ),
+        ),
+        _tombol(
+          'Tolak',
+          _busy
+              ? null
+              : () => _act(
+                  () => context.read<AppState>().cloud.decideAffinity(
+                    masuk.id,
+                    masuk.kind,
+                    false,
+                  ),
+                ),
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  Widget _halamanClan(double pad) {
+    final rows = <Widget>[
+      if (_clanUnread > 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _act(
+                      () => context
+                          .read<AppState>()
+                          .cloud
+                          .markClanNotificationsRead(),
+                    ),
+              child: const Text(
+                'Tandai semua dibaca',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+      for (final n in _clan)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _kartu(
+            leading: Icon(KyoraIcons.groups, color: K.accent, size: 22),
+            title: n.title.isEmpty ? 'Kabar Clan' : n.title,
+            subtitle: n.body,
+            belumDibaca: !n.isRead,
+            waktu: _waktu(
+              DateTime.tryParse(n.createdAt)?.millisecondsSinceEpoch ?? 0,
+            ),
+            onTap: () async {
+              if (!n.isRead) {
+                await _act(
+                  () => context
+                      .read<AppState>()
+                      .cloud
+                      .markClanNotificationsRead(),
+                );
+              }
+              if (mounted) await openPage(context, const ClanScreen());
+            },
+          ),
+        ),
+    ];
+    if (_clan.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 80),
+            StatusPanel(
+              title: 'Belum ada kabar clan',
+              subtitle: 'Pengumuman dan peristiwa clan tampil di sini.',
+              icon: KyoraIcons.groups,
+            ),
+          ],
+        ),
       );
     }
     return RefreshIndicator(
@@ -412,8 +465,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     required String subtitle,
     VoidCallback? onTap,
     List<Widget> actions = const [],
+    bool belumDibaca = false,
+    String waktu = '',
   }) => Material(
-    color: K.surface,
+    color: belumDibaca ? K.elevated : K.surface,
     borderRadius: BorderRadius.circular(18),
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -428,20 +483,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      if (belumDibaca) ...[
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: K.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (waktu.isNotEmpty)
+                        Text(
+                          waktu,
+                          style: const TextStyle(color: K.muted, fontSize: 10),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: K.muted, fontSize: 11.5),
                   ),
@@ -517,16 +594,26 @@ class _NotifTile extends StatelessWidget {
   const _NotifTile({
     required this.item,
     required this.waktu,
+    required this.aksi,
     required this.onTap,
     required this.onDelete,
   });
   final InboxItem item;
   final String waktu;
+  final List<Widget> aksi;
   final VoidCallback onTap, onDelete;
+
+  String get _judul {
+    if (item.isReply && item.refSlug.isNotEmpty) {
+      return '${item.fromName} membalas komentarmu';
+    }
+    if (item.title.isNotEmpty) return item.title;
+    return item.isAffinity ? 'Kabar Afinitas' : 'Kabar Kyora';
+  }
 
   @override
   Widget build(BuildContext context) => Material(
-    color: K.surface,
+    color: item.isRead ? K.surface : K.elevated,
     borderRadius: BorderRadius.circular(18),
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -561,7 +648,7 @@ class _NotifTile extends StatelessWidget {
                       ],
                       Expanded(
                         child: Text(
-                          '${item.fromName} membalas komentarmu',
+                          _judul,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -618,6 +705,11 @@ class _NotifTile extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (aksi.isNotEmpty)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: aksi,
+                    ),
                 ],
               ),
             ),

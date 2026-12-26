@@ -1183,6 +1183,25 @@ class ProfileActivity {
 }
 
 class InboxItem {
+  const InboxItem({
+    required this.id,
+    this.kind = 'system',
+    this.title = '',
+    this.body = '',
+    this.refId = '',
+    this.refSlug = '',
+    this.fromId = '',
+    this.fromName = 'Pengguna',
+    this.fromAvatar = '',
+    this.isRead = false,
+    this.createdAt = 0,
+    this.replyId = '',
+    this.replyPreview = '',
+    this.fromRole = '',
+    this.fromTag = '',
+    this.fromAvatarFrame = '',
+  });
+
   InboxItem.fromJson(Json j)
     : id = textOf(j['id']),
       kind = textOf(j['kind'], 'system'),
@@ -1199,7 +1218,7 @@ class InboxItem {
       replyPreview = textOf(j['reply_preview']),
       fromRole = textOf(j['from_role']),
       fromTag = textOf(j['from_tag']),
-      fromAvatarFrame = textOf(j['from_avatar_frame']);
+      fromAvatarFrame = textOf(j['from_avatar_frame'], textOf(j['from_frame']));
   final String id, kind, title, body, refId, refSlug, fromId, fromName;
   final String fromAvatar, replyId, replyPreview, fromRole, fromTag;
   final String fromAvatarFrame;
@@ -1209,6 +1228,61 @@ class InboxItem {
   bool get isChat => kind == 'chat';
   bool get isAffinity => kind == 'affinity';
   bool get isFriend => kind == 'friend';
+
+  InboxItem copyWith({bool? isRead}) => InboxItem(
+    id: id,
+    kind: kind,
+    title: title,
+    body: body,
+    refId: refId,
+    refSlug: refSlug,
+    fromId: fromId,
+    fromName: fromName,
+    fromAvatar: fromAvatar,
+    isRead: isRead ?? this.isRead,
+    createdAt: createdAt,
+    replyId: replyId,
+    replyPreview: replyPreview,
+    fromRole: fromRole,
+    fromTag: fromTag,
+    fromAvatarFrame: fromAvatarFrame,
+  );
+
+  /// Bentuk JSON yang sama dengan `NotifikasiLokal.keJson` Kotlin.
+  Json toJson() => {
+    'id': id,
+    'kind': kind,
+    'title': title,
+    'body': body,
+    'ref_id': refId,
+    'ref_slug': refSlug,
+    'from_id': fromId,
+    'from_name': fromName,
+    'from_avatar': fromAvatar,
+    'from_role': fromRole,
+    'from_tag': fromTag,
+    'from_frame': fromAvatarFrame,
+    'reply_id': replyId,
+    'reply_preview': replyPreview,
+    'is_read': isRead,
+    'created_at': createdAt,
+  };
+}
+
+/// Balasan komentar baru dari `GET /comments/replies` (cadangan push).
+class BalasanKomentar {
+  BalasanKomentar.fromJson(Json j)
+    : id = textOf(j['id']),
+      episode = textOf(j['episode']),
+      isi = textOf(j['body']),
+      createdAt = intOf(j['created_at']),
+      dariId = textOf(j['dari']),
+      nama = textOf(j['nama']),
+      avatar = textOf(j['avatar']),
+      peran = textOf(j['peran']),
+      bingkai = textOf(j['bingkai']);
+  final String id, episode, isi, dariId, nama, avatar, peran, bingkai;
+  final int createdAt;
 }
 
 class InboxState {

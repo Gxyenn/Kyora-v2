@@ -361,7 +361,7 @@ void main() {
     expect(prefs.getBool('judul_english'), true);
     expect(prefs.getBool('popup_xp'), false);
     expect(prefs.getBool('popup_level'), false);
-    expect(prefs.getBool('notif'), false);
+    expect(prefs.getBool('notif_gabungan'), false);
   });
   test(
     'popup chat and hidden icon preferences follow premium access',

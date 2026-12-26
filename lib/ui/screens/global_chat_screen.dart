@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../data/clan.dart';
 import '../../data/kata_kasar.dart';
+import '../../data/push_service.dart';
 import '../chat_theme.dart';
 import '../theme.dart';
 import 'clan_subscreens.dart';
@@ -30,13 +31,16 @@ import '../widgets/verified_badge.dart';
 /// kutipan untuk melompat ke pesan asal. Pengumuman hanya ditulis Developer
 /// Utama. Semua izin tetap ditegakkan server.
 class GlobalChatScreen extends StatefulWidget {
-  const GlobalChatScreen({super.key, this.roomId, this.peer});
+  const GlobalChatScreen({super.key, this.roomId, this.peer, this.pesanAwal});
 
   /// Room yang langsung dibuka; `null` = room percakapan pertama.
   final String? roomId;
 
   /// Diisi untuk chat pribadi dengan seorang teman.
   final ChatPerson? peer;
+
+  /// Pesan tujuan lompatan dari notifikasi.
+  final String? pesanAwal;
 
   @override
   State<GlobalChatScreen> createState() => _GlobalChatScreenState();
@@ -57,6 +61,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   String? _roomId, _error, _highlight;
   bool _loading = true;
   bool _sending = false;
+  bool _sudahLompat = false;
   int _cooldown = 0;
   int _quiet = 0;
   XFile? _photo;
@@ -69,11 +74,22 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   void initState() {
     super.initState();
     ChatThemeStore.instance.load();
+    if (widget.peer != null) ChatAktif.peer = widget.peer!.id;
+    ChatAktif.sinyal.addListener(_sinyalPush);
     _loadRooms();
+  }
+
+  void _sinyalPush() {
+    if (mounted) unawaited(_refresh());
   }
 
   @override
   void dispose() {
+    ChatAktif.sinyal.removeListener(_sinyalPush);
+    if (ChatAktif.peer == widget.peer?.id) ChatAktif.peer = null;
+    if (widget.peer == null && ChatAktif.room == _roomId) {
+      ChatAktif.room = null;
+    }
     _poll?.cancel();
     _tick?.cancel();
     _mentionDebounce?.cancel();
@@ -105,6 +121,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       setState(() {
         _rooms = rooms;
         _roomId = first?.id;
+        ChatAktif.room = _roomId;
         _loading = first != null;
       });
       await _refresh();
@@ -154,6 +171,13 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         _error = null;
       });
       unawaited(_refreshExtras(list));
+      final awal = widget.pesanAwal;
+      if (!_sudahLompat && awal != null && awal.isNotEmpty) {
+        _sudahLompat = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_jumpTo(awal, diam: true));
+        });
+      }
       if (changed && widget.peer == null) {
         unawaited(cloud.markGlobalRead(roomId).then((_) {}, onError: (_) {}));
       }
@@ -277,6 +301,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
 
   void _selectRoom(GlobalRoom room) {
     if (room.id == _roomId) return;
+    ChatAktif.room = room.id;
     setState(() {
       _roomId = room.id;
       _messages = [];
@@ -327,7 +352,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         daftarKata: rc.chatFilterExtra,
       );
       if (kena != null) {
-        message(context, const AppFailure('Pesan mengandung kata yang dibatasi.'));
+        message(
+          context,
+          const AppFailure('Pesan mengandung kata yang dibatasi.'),
+        );
         return;
       }
     }
@@ -385,9 +413,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
   }
 
-  Future<void> _jumpTo(String id) async {
+  Future<void> _jumpTo(String id, {bool diam = false}) async {
     final target = _keys[id]?.currentContext;
     if (target == null) {
+      if (diam) return;
       message(
         context,
         const AppFailure('Pesan yang dibalas tidak ada di sini.'),
@@ -430,34 +459,29 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<void> _reaksikan(GlobalMessage msg, int r) async {
-                  final before = _reaksi[msg.id];
-                  final mine = before?.mine ?? -1;
-                  final next = mine == r ? -1 : r;
-                  final counts = List<int>.generate(
-                    6,
-                    (i) =>
-                        before?.counts.length != null &&
-                            i < before!.counts.length
-                        ? before.counts[i]
-                        : 0,
-                  );
-                  if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
-                    counts[mine]--;
-                  }
-                  if (next >= 0 && next < counts.length) counts[next]++;
-                  setState(() {
-                    _reaksi[msg.id] = HasilPoll(counts, next);
-                  });
-                  try {
-                    await context.read<AppState>().cloud.reaksiPilih(
-                      msg.id,
-                      next,
-                    );
-                  } catch (e) {
-                    if (mounted && before != null) {
-                      setState(() => _reaksi[msg.id] = before);
-                    }
-                  }
+    final before = _reaksi[msg.id];
+    final mine = before?.mine ?? -1;
+    final next = mine == r ? -1 : r;
+    final counts = List<int>.generate(
+      6,
+      (i) => before?.counts.length != null && i < before!.counts.length
+          ? before.counts[i]
+          : 0,
+    );
+    if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
+      counts[mine]--;
+    }
+    if (next >= 0 && next < counts.length) counts[next]++;
+    setState(() {
+      _reaksi[msg.id] = HasilPoll(counts, next);
+    });
+    try {
+      await context.read<AppState>().cloud.reaksiPilih(msg.id, next);
+    } catch (e) {
+      if (mounted && before != null) {
+        setState(() => _reaksi[msg.id] = before);
+      }
+    }
   }
 
   void _actions(GlobalMessage msg, bool mine, bool owner) {
@@ -597,10 +621,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       children: [
         if (widget.peer != null)
           IconButton(
-          tooltip: 'Kembali',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: Icon(KyoraIcons.arrowBack, color: K.accent),
-        ),
+            tooltip: 'Kembali',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+          ),
         if (widget.peer case final peer?)
           Expanded(
             child: Text(
@@ -646,7 +670,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         if (owner)
           IconButton(
             tooltip: 'Filter kata chat',
-            onPressed: () => showFilterKataSheet(context, context.read<AppState>()),
+            onPressed: () =>
+                showFilterKataSheet(context, context.read<AppState>()),
             icon: Icon(KyoraIcons.lock, color: K.accent),
           ),
         if (owner && _messages.isNotEmpty)
@@ -826,10 +851,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ? K.tagIsi
             : announcement
             ? K.surface
-            : (!mine || ChatThemeStore.instance.value.id == katalogTemaChat.first.id)
+            : (!mine ||
+                  ChatThemeStore.instance.value.id == katalogTemaChat.first.id)
             ? K.surface
             : null,
-        gradient: _highlight != msg.id &&
+        gradient:
+            _highlight != msg.id &&
                 !announcement &&
                 mine &&
                 ChatThemeStore.instance.value.id != katalogTemaChat.first.id

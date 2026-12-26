@@ -26,9 +26,11 @@ class WatchScreen extends StatefulWidget {
     super.key,
     required this.detail,
     required this.initialEpisode,
+    this.komentarAwal,
   });
   final AnimeDetail detail;
   final Episode initialEpisode;
+  final String? komentarAwal;
   @override
   State<WatchScreen> createState() => _WatchScreenState();
 }
@@ -41,7 +43,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   VideoStream? _stream;
   Timer? _saveTimer, _hideTimer, _hudTimer, _seekHudTimer;
   String? _error;
-  bool _loading = true, _fullscreen = false, _controls = true, _fill = false, _locked = false;
+  bool _loading = true,
+      _fullscreen = false,
+      _controls = true,
+      _fill = false,
+      _locked = false;
   bool _switching = false, _autoTriggered = false, _disposed = false;
   bool _recovering = false, _recoverTried = false;
   double _speed = 1;
@@ -908,6 +914,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           episodeSlug: _episode.slug,
           animeSlug: widget.detail.anime.slug,
           inline: true,
+          sorotAwal: widget.komentarAwal,
         ),
       ],
     );

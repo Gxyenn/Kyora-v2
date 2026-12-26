@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/download_service.dart';
+import 'data/push_service.dart';
 import 'state/app_state.dart';
 import 'ui/screens/downloads_screen.dart';
 import 'ui/screens/home_screen.dart';
@@ -18,6 +19,7 @@ import 'ui/screens/search_screen.dart';
 import 'ui/screens/profile_screen.dart';
 import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
+import 'ui/push_routing.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/broadcast_offline.dart';
 import 'ui/widgets/common.dart';
@@ -41,6 +43,11 @@ Future<void> main() async {
   await DownloadManager.instance.init(preferences);
   await ThemeController.instance.load(preferences);
   final state = AppState(preferences);
+  try {
+    await PushService.instance.init(preferences);
+  } catch (_) {
+    // Tanpa Firebase app tetap jalan; notifikasi lokal/polling menyusul.
+  }
   runApp(ChangeNotifierProvider.value(value: state, child: const KyoraApp()));
 }
 
@@ -55,6 +62,7 @@ class KyoraApp extends StatelessWidget {
         title: 'Kyora',
         debugShowCheckedModeBanner: false,
         theme: K.theme,
+        navigatorKey: kunciNavigatorKyora,
         builder: (context, child) {
           final media = MediaQuery.of(context);
           final width = media.size.width;
@@ -84,6 +92,8 @@ class KyoraApp extends StatelessWidget {
   }
 }
 
+final kunciNavigatorKyora = GlobalKey<NavigatorState>();
+
 enum _EntryGate { splash, onboarding, login, app }
 
 /// Pekerjaan selama splash: sesi dulu, lalu isi Beranda dipanaskan ke cache
@@ -111,10 +121,70 @@ class _Gate extends StatefulWidget {
   State<_Gate> createState() => _GateState();
 }
 
-class _GateState extends State<_Gate> {
+class _GateState extends State<_Gate> with WidgetsBindingObserver {
   _EntryGate _gate = _EntryGate.splash;
   bool _tiraiSplash = false;
   int _putaranSplash = 0;
+  bool _routingPush = false;
+  bool _izinDiminta = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PushService.instance.targetTertunda.addListener(_cobaRoutingPush);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PushService.instance.targetTertunda.removeListener(_cobaRoutingPush);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final app = context.read<AppState>();
+    app.appDiDepan = state == AppLifecycleState.resumed;
+    if (app.appDiDepan) {
+      unawaited(PushService.instance.izinAktif());
+      unawaited(app.segarkanBadgeNotifikasi());
+      _cobaRoutingPush();
+    }
+  }
+
+  /// Target tap ditahan sampai gate app siap (login/maintenance/ban lewat).
+  void _cobaRoutingPush() {
+    if (!mounted || _routingPush) return;
+    final target = PushService.instance.targetTertunda.value;
+    if (target == null) return;
+    final app = context.read<AppState>();
+    if (_tiraiSplash ||
+        _gate != _EntryGate.app ||
+        app.user == null ||
+        app.maintenance ||
+        app.banInfo?.banned == true ||
+        app.availableUpdate?.mandatory == true) {
+      return;
+    }
+    _routingPush = true;
+    PushService.instance.targetTertunda.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final ctx = kunciNavigatorKyora.currentContext;
+      if (ctx != null && ctx.mounted) {
+        await bukaTujuanPush(ctx, target, app);
+      }
+      _routingPush = false;
+    });
+  }
+
+  void _mintaIzinSekali(AppState app) {
+    if (_izinDiminta) return;
+    _izinDiminta = true;
+    Future<void>.delayed(const Duration(milliseconds: 2500), () {
+      if (mounted) unawaited(app.mintaIzinNotifikasiSekali());
+    });
+  }
 
   void _tentukanTujuan(AppState app) {
     setState(() {
@@ -151,6 +221,10 @@ class _GateState extends State<_Gate> {
         ? _EntryGate.app
         : _gate;
 
+    if (efektif == _EntryGate.app && app.user != null) {
+      _mintaIzinSekali(app);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _cobaRoutingPush());
+    }
     final dasar = switch (efektif) {
       _EntryGate.splash => const SizedBox.expand(),
       _EntryGate.onboarding => OnboardingScreen(
@@ -341,7 +415,8 @@ class _ShellState extends State<_Shell> {
                   jumlahSiap: DownloadManager.instance.tasks
                       .where((d) => d.status == 'done')
                       .length,
-                  onOpenDownloads: () => openPage(context, const DownloadsScreen()),
+                  onOpenDownloads: () =>
+                      openPage(context, const DownloadsScreen()),
                   onDismiss: () => setState(() => _offlineDismissed = true),
                 ),
               ),

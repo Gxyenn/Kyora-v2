@@ -9,7 +9,11 @@ import '../core/title_pref.dart';
 import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
 import '../data/models.dart';
+import '../data/clan.dart';
 import '../data/extra_models.dart';
+import '../data/notifikasi_lokal.dart';
+import '../data/push_payload.dart';
+import '../data/push_service.dart';
 
 class AppState extends ChangeNotifier {
   AppState(
@@ -33,6 +37,10 @@ class AppState extends ChangeNotifier {
            ) {
     this.cloud.refreshSession = _refreshSession;
     this.catalog.mode = preferences.getString('content_mode') ?? 'anime';
+    PushService.instance.saatTokenBerubah = (t) =>
+        unawaited(_daftarTokenAman(t));
+    PushService.instance.saatGift = () => unawaited(_segarkanProfil());
+    PushService.instance.revisi.addListener(_revisiNotifikasi);
   }
   final SharedPreferences preferences;
   final CatalogApi catalog;
@@ -64,8 +72,23 @@ class AppState extends ChangeNotifier {
       (preferences.getDouble('playback_speed') ?? 1).clamp(0.5, 2);
   bool get popupXp => preferences.getBool('popup_xp') ?? true;
   bool get popupLevel => preferences.getBool('popup_level') ?? true;
-  bool get notificationsEnabled => preferences.getBool('notif') ?? true;
-  bool get replyPushEnabled => preferences.getBool('notif_reply') ?? true;
+
+  /// Satu sakelar gabungan (kunci `notif_gabungan`, sama dengan Kotlin).
+  /// Nilai lama `notif`/`notif_reply` dipakai sebagai migrasi sekali.
+  bool get notifPref =>
+      preferences.getBool('notif_gabungan') ??
+      ((preferences.getBool('notif') ?? true) &&
+          (preferences.getBool('notif_reply') ?? true));
+
+  /// Sakelar hanya dianggap menyala bila izin sistem juga diberikan.
+  bool get notificationsEnabled =>
+      notifPref && PushService.instance.izinDiberikan;
+  bool get replyPushEnabled => notificationsEnabled;
+  NotifikasiLokal get kotakNotifikasi => NotifikasiLokal(preferences);
+  int notifUnread = 0;
+  int clanNotifUnread = 0;
+  bool appDiDepan = true;
+  Timer? _timerPresence;
   int _generation = 0;
   Future<void>? _bootFuture;
 
@@ -224,6 +247,11 @@ class AppState extends ChangeNotifier {
         await loadMuteStatus();
       }
       booting = false;
+      ChatAktif.userIdSaya = user?.id;
+      _aturPresence();
+      unawaited(sinkronNotifikasi());
+      unawaited(imporLegacySekali());
+      await segarkanBadgeNotifikasi();
       notifyListeners();
     }
   }
@@ -283,6 +311,10 @@ class AppState extends ChangeNotifier {
       await refreshBanStatus();
       await loadMuteStatus();
       masukLagi = false;
+      ChatAktif.userIdSaya = user?.id;
+      _aturPresence();
+      unawaited(sinkronNotifikasi());
+      unawaited(imporLegacySekali());
     } catch (e) {
       authError = friendlyError(e);
       await _clearSession();
@@ -773,33 +805,242 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setNotificationsEnabled(bool value) async {
-    await preferences.setBool('notif', value);
-    try {
-      await cloud.setPushEnabled(value);
-    } catch (_) {
-      // Preferensi lokal tetap tersimpan saat jaringan tidak tersedia.
+  /// Sakelar tunggal Settings. Menyalakan meminta izin sistem; bila
+  /// ditolak sakelar tetap mati. Mengembalikan nilai efektif.
+  Future<bool> setNotificationsEnabled(bool value) async {
+    var efektif = value;
+    if (value && !await PushService.instance.izinAktif()) {
+      efektif = await PushService.instance.mintaIzin();
     }
+    await preferences.setBool('notif_gabungan', efektif);
+    await sinkronNotifikasi();
+    notifyListeners();
+    return efektif && PushService.instance.izinDiberikan;
+  }
+
+  Future<void> setReplyPushEnabled(bool value) =>
+      setNotificationsEnabled(value);
+
+  /// Izin diminta sekali saat pertama masuk app (cermin Kotlin);
+  /// penolakan tidak diminta lagi dari sini — Settings yang meminta.
+  Future<void> mintaIzinNotifikasiSekali() async {
+    if (preferences.getBool('izin_notif_diminta') ?? false) return;
+    if (await PushService.instance.izinAktif()) {
+      await preferences.setBool('izin_notif_diminta', true);
+      await sinkronNotifikasi();
+      return;
+    }
+    final diberi = await PushService.instance.mintaIzin();
+    await preferences.setBool('izin_notif_diminta', true);
+    if (diberi) await preferences.setBool('notif_gabungan', true);
+    await sinkronNotifikasi();
     notifyListeners();
   }
 
-  Future<void> setReplyPushEnabled(bool value) async {
-    await preferences.setBool('notif_reply', value);
-    try {
-      await cloud.setReplyPush(value);
-    } catch (_) {
-      // Preferensi lokal tetap tersimpan saat jaringan tidak tersedia.
+  /// Daftarkan token FCM perangkat ini (device_id = ANDROID_ID, satu
+  /// token aktif per perangkat). Tanpa token: fallback /push/enabled.
+  Future<void> sinkronNotifikasi() async {
+    if (user == null || !PushService.instance.siap) return;
+    final token = await PushService.instance.tokenFcm();
+    if (token == null || token.isEmpty) {
+      try {
+        await cloud.setPushEnabled(notificationsEnabled);
+      } catch (_) {}
+      return;
     }
-    notifyListeners();
+    await _daftarTokenAman(token);
+  }
+
+  Future<void> _daftarTokenAman(String token) async {
+    if (user == null || token.isEmpty) return;
+    try {
+      final lama = preferences.getString('push_token') ?? '';
+      if (lama.isNotEmpty && lama != token) {
+        try {
+          await cloud.unregisterDevice(token: lama);
+        } catch (_) {}
+      }
+      await cloud.registerDevice(
+        token: token,
+        enabled: notificationsEnabled,
+        reply: notificationsEnabled,
+        deviceId: await PushService.instance.androidId(),
+      );
+      await preferences.setString('push_token', token);
+    } catch (_) {
+      // Jaringan gagal: sinkron berikutnya (buka app/login) mencoba lagi.
+    }
   }
 
   /// Dipanggil integrasi FCM saat token perangkat tersedia.
-  Future<void> registerPushToken(String token) async {
-    await cloud.registerDevice(
-      token: token,
-      enabled: notificationsEnabled,
-      reply: replyPushEnabled,
-    );
+  Future<void> registerPushToken(String token) => _daftarTokenAman(token);
+
+  Future<void> _segarkanProfil() async {
+    if (user == null) return;
+    try {
+      user = await cloud.me();
+      await _storeProfile();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _revisiNotifikasi() => unawaited(segarkanBadgeNotifikasi());
+
+  Future<void> segarkanBadgeNotifikasi() async {
+    await preferences.reload();
+    final lokal = kotakNotifikasi.belumDibaca;
+    if (lokal != notifUnread) {
+      notifUnread = lokal;
+      notifyListeners();
+    }
+  }
+
+  /// Impor sekali baris legacy /inbox ke kotak lokal. GET /inbox
+  /// menghapus baris reply lama di server setelah dibaca, jadi ini
+  /// hanya boleh jalan satu kali.
+  Future<void> imporLegacySekali() async {
+    if (user == null || kotakNotifikasi.imporSelesai) return;
+    try {
+      final state = await cloud.inbox(limit: 100);
+      await kotakNotifikasi.imporLama(state.items);
+      await kotakNotifikasi.tandaiImporSelesai();
+      await segarkanBadgeNotifikasi();
+    } catch (_) {
+      // Gagal jaringan: coba lagi buka app berikutnya.
+    }
+  }
+
+  /// Sinkron balasan komentar dengan watermark (cadangan push).
+  Future<void> sinkronBalasanKomentar() async {
+    if (user == null) return;
+    final kotak = kotakNotifikasi;
+    final mulai = DateTime.now().millisecondsSinceEpoch;
+    final sejak =
+        kotak.balasanSejak ?? mulai - const Duration(days: 3).inMilliseconds;
+    try {
+      final balasan = await cloud.balasanKomentar(sejak);
+      balasan.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      for (final b in balasan) {
+        await kotak.tambah(
+          judul: '${b.nama.isEmpty ? 'Seseorang' : b.nama} membalas komentarmu',
+          isi: b.isi,
+          slugEpisode: b.episode,
+          komentarId: b.id,
+          dariId: b.dariId,
+          dariNama: b.nama,
+          dariAvatar: b.avatar,
+          dariPeran: b.peran,
+          dariFrame: b.bingkai,
+          waktu: b.createdAt,
+        );
+      }
+      await kotak.simpanBalasanSejak(mulai - 60000);
+      await segarkanBadgeNotifikasi();
+    } catch (_) {}
+  }
+
+  /// Permintaan teman/afinitas masuk: catat lokal; yang pertama kali
+  /// terlihat juga jadi notifikasi sistem Terima/Tolak (cadangan push).
+  Future<void> periksaPermintaanMasuk() async {
+    if (user == null) return;
+    final kotak = kotakNotifikasi;
+    try {
+      final afinitas = await cloud.affinityState();
+      for (final a in afinitas.incoming) {
+        final judul = 'Ajakan jadi ${a.kind.label}';
+        final isi =
+            '${a.name} mengajakmu menjalin hubungan sebagai '
+            '${a.kind.label.toLowerCase()}.';
+        final baru = await kotak.tambahPermintaan(
+          kind: 'affinity',
+          refId: a.id,
+          eventId: a.id,
+          judul: judul,
+          isi: isi,
+          dariId: a.userId,
+          dariNama: a.name,
+          dariAvatar: a.avatarUrl,
+          dariPeran: a.role,
+          dariFrame: a.avatarFrame,
+        );
+        if (baru != null && PushService.instance.siap) {
+          await PushService.instance.tampilkan(
+            PushPayload({
+              'jenis': 'afinitas',
+              'aksi': 'request',
+              'kind': a.kind.wire,
+              'relasi': a.id,
+              'dari': a.userId,
+              'nama': a.name,
+              'avatar': a.avatarUrl,
+              'peran': a.role,
+              'bingkai': a.avatarFrame,
+              'title': judul,
+              'body': isi,
+            }),
+          );
+        }
+      }
+    } catch (_) {}
+    try {
+      final teman = await cloud.friends();
+      for (final f in teman.incoming) {
+        const judul = 'Permintaan teman baru';
+        final isi = '${f.name} ingin menambahkanmu sebagai teman.';
+        final baru = await kotak.tambahPermintaan(
+          kind: 'friend',
+          refId: f.requestId,
+          eventId: f.requestId,
+          judul: judul,
+          isi: isi,
+          dariId: f.id,
+          dariNama: f.name,
+          dariAvatar: f.avatar,
+          dariPeran: f.role,
+          dariFrame: f.avatarFrame,
+        );
+        if (baru != null && PushService.instance.siap) {
+          await PushService.instance.tampilkan(
+            PushPayload({
+              'jenis': 'friend',
+              'aksi': 'request',
+              'relasi': f.requestId,
+              'dari': f.id,
+              'nama': f.name,
+              'avatar': f.avatar,
+              'peran': f.role,
+              'bingkai': f.avatarFrame,
+              'title': judul,
+              'body': isi,
+            }),
+          );
+        }
+      }
+    } catch (_) {}
+    try {
+      final (_, belum) = await cloud.clanNotifications();
+      if (belum != clanNotifUnread) {
+        clanNotifUnread = belum;
+        notifyListeners();
+      }
+    } catch (_) {}
+    await segarkanBadgeNotifikasi();
+  }
+
+  void _aturPresence() {
+    _timerPresence?.cancel();
+    _timerPresence = null;
+    if (user == null) return;
+    unawaited(_pingPresence());
+    _timerPresence = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (appDiDepan && user != null) unawaited(_pingPresence());
+    });
+  }
+
+  Future<void> _pingPresence() async {
+    try {
+      await cloud.presencePing();
+    } catch (_) {}
   }
 
   Future<void> _clearSession() async {
@@ -816,6 +1057,9 @@ class AppState extends ChangeNotifier {
     history = [];
     cloud.session = null;
     cloud.idToken = null;
+    ChatAktif.userIdSaya = null;
+    _timerPresence?.cancel();
+    _timerPresence = null;
     await preferences.setBool('chat_popup', false);
     await preferences.setBool('chat_ikon_disembunyi', false);
     await preferences.setBool('chat_popup', false);
@@ -828,6 +1072,10 @@ class AppState extends ChangeNotifier {
     busy = true;
     notifyListeners();
     final id = user?.id;
+    try {
+      final token = preferences.getString('push_token') ?? '';
+      await cloud.unregisterDevice(token: token.isEmpty ? null : token);
+    } catch (_) {}
     try {
       await cloud.logout();
     } catch (_) {
