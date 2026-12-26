@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/profile_backdrop.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
+import '../widgets/verified_badge.dart';
 
 /// Profil publik pengguna lain — port `UserProfileScreen.kt` + aktivitas publik.
 class PublicProfileScreen extends StatefulWidget {
@@ -241,12 +242,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      if (p.isDeveloper || p.isAdmin || p.isPremium)
-                        Icon(
-                          KyoraIcons.verified,
-                          size: 18,
-                          color: p.isDeveloper || p.isAdmin ? K.gold : K.admin,
-                        ),
+                      if (warnaCentang(
+                            developer: p.isDeveloper,
+                            admin: p.isAdmin,
+                            premium: p.isPremium,
+                            devTagStyle: p.devTagStyle,
+                            adminTagStyle: p.adminTagStyle,
+                          )
+                          case final centang?)
+                        Icon(KyoraIcons.verified, size: 18, color: centang),
                       RoleTag(
                         label: p.roleLabel,
                         styleCode: p.isDeveloper

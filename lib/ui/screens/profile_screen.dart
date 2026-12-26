@@ -16,6 +16,7 @@ import 'onboarding_screen.dart';
 import 'profile_settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
+import '../widgets/verified_badge.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
 const Color _permukaanProfil = Color(0x0DFFFFFF);
@@ -852,12 +853,14 @@ class _IdentityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final punyaLencana = user.isDeveloper || user.isAdmin || user.isPremium;
-    final warnaLencana = user.isDeveloper
-        ? K.gold
-        : user.isAdmin
-        ? K.admin
-        : K.accent;
+    final warnaLencana = warnaCentang(
+      developer: user.isDeveloper,
+      admin: user.isAdmin,
+      premium: user.isPremium,
+      tag: user.tag,
+      devTagStyle: user.devTagStyle,
+      adminTagStyle: user.adminTagStyle,
+    );
     final level = xp == null
         ? null
         : levelDariXp(user.isDeveloper ? xpEternal : xp!);
@@ -956,7 +959,7 @@ class _IdentityCard extends StatelessWidget {
                       url: user.avatar,
                       size: 104,
                       frameId: user.avatarFrame,
-                      badgeColor: punyaLencana ? warnaLencana : null,
+                      badgeColor: warnaLencana,
                     ),
                   ),
                 ),
@@ -983,7 +986,7 @@ class _IdentityCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (punyaLencana) ...[
+                if (warnaLencana != null) ...[
                   const SizedBox(width: 6),
                   Icon(KyoraIcons.verified, color: warnaLencana, size: 19),
                 ],

@@ -12,6 +12,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/level.dart';
 import 'public_profile_screen.dart';
+import '../widgets/verified_badge.dart';
 
 /// Lembar komentar episode — port `CommentsSection.kt`: komentar terbaru di atas,
 /// balasan bertingkat bergaris penghubung, suka optimis, hapus, sematan Developer,
@@ -1302,12 +1303,16 @@ class _CommentTile extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (comment.authorAdmin)
-                        const Icon(
-                          Icons.verified_rounded,
-                          size: 13,
-                          color: K.admin,
-                        ),
+                      if (warnaCentang(
+                            developer:
+                                comment.authorDeveloper || comment.authorOwner,
+                            admin: comment.authorAdmin,
+                            tag: comment.authorTag,
+                            devTagStyle: comment.authorDevTagStyle,
+                            adminTagStyle: comment.authorAdminTagStyle,
+                          )
+                          case final centang?)
+                        Icon(Icons.verified_rounded, size: 13, color: centang),
                       if (roleLabel.isNotEmpty)
                         RoleTag(label: roleLabel, styleCode: tagStyle),
                       LencanaLevelUser(

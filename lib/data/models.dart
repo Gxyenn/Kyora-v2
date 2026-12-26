@@ -237,10 +237,13 @@ class GlobalMessage {
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
       authorTag = textOf(objectOf(j['author'])['tag']),
+      authorDevTagStyle = textOf(objectOf(j['author'])['dev_tag_style']),
+      authorAdminTagStyle = textOf(objectOf(j['author'])['admin_tag_style']),
       authorDeveloper =
           objectOf(j['author'])['is_developer'] == true ||
           objectOf(j['author'])['is_owner'] == true;
   final String id, userId, body, authorName, authorAvatar, authorTag;
+  final String authorDevTagStyle, authorAdminTagStyle;
   final String replyId, replyPreview;
   final bool deleted, edited, authorAdmin, authorDeveloper, replyIsPhoto;
   final int createdAt;

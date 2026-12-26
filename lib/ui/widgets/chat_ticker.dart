@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'level.dart';
 import '../kyora_icons.dart';
+import 'verified_badge.dart';
 
 /// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
 class ChatTicker extends StatefulWidget {
@@ -168,14 +169,16 @@ class _ChatTickerState extends State<ChatTicker> {
                                       ),
                                     ),
                                   ),
-                                  if (chat.authorAdmin ||
-                                      chat.authorDeveloper) ...[
+                                  if (warnaCentang(
+                                        developer: chat.authorDeveloper,
+                                        admin: chat.authorAdmin,
+                                        tag: chat.authorTag,
+                                        devTagStyle: chat.authorDevTagStyle,
+                                        adminTagStyle: chat.authorAdminTagStyle,
+                                      )
+                                      case final centang?) ...[
                                     const SizedBox(width: 4),
-                                    const Icon(
-                                      KyoraIcons.verified,
-                                      size: 14,
-                                      color: K.admin,
-                                    ),
+                                    Icon(KyoraIcons.verified, size: 14, color: centang),
                                   ],
                                 ],
                               ),
@@ -188,7 +191,8 @@ class _ChatTickerState extends State<ChatTicker> {
                                         LencanaLevel(xp: _xp!),
                                         const SizedBox(width: 5),
                                       ],
-                                      if (chat.authorTag.isNotEmpty)
+                                      if (chat.authorTag.isNotEmpty &&
+                                          !adalahTagPremium(chat.authorTag))
                                         Flexible(child: _chip(chat.authorTag)),
                                     ],
                                   ),

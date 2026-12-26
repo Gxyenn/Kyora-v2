@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/level.dart';
 import '../kyora_icons.dart';
 import 'public_profile_screen.dart';
+import '../widgets/verified_badge.dart';
 
 /// Chat Global — port `GlobalChatScreen.kt`.
 ///
@@ -551,9 +552,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       ),
                     ),
                   ),
-                  if (msg.authorAdmin) ...[
+                  if (warnaCentang(
+                        developer: msg.authorDeveloper,
+                        admin: msg.authorAdmin,
+                        tag: msg.authorTag,
+                        devTagStyle: msg.authorDevTagStyle,
+                        adminTagStyle: msg.authorAdminTagStyle,
+                      )
+                      case final centang?) ...[
                     const SizedBox(width: 4),
-                    const Icon(KyoraIcons.verified, size: 13, color: K.admin),
+                    Icon(KyoraIcons.verified, size: 13, color: centang),
                   ],
                   const SizedBox(width: 6),
                   LencanaLevelUser(

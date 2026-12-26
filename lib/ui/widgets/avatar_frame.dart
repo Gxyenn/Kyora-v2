@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'verified_badge.dart';
 
 class AvatarFrameStyle {
   const AvatarFrameStyle(this.id, this.name, this.colors);
@@ -294,6 +295,8 @@ class RoleTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // PREMIUM cukup ditandai centang biru, tanpa pita.
+    if (adalahTagPremium(label)) return const SizedBox.shrink();
     final color = _tagColor(styleCode);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
