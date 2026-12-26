@@ -178,7 +178,11 @@ class _ChatTickerState extends State<ChatTicker> {
                                       )
                                       case final centang?) ...[
                                     const SizedBox(width: 4),
-                                    Icon(KyoraIcons.verified, size: 14, color: centang),
+                                    Icon(
+                                      KyoraIcons.verified,
+                                      size: 14,
+                                      color: centang,
+                                    ),
                                   ],
                                 ],
                               ),
