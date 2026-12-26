@@ -202,11 +202,28 @@ class SectionTitle extends StatelessWidget {
     ),
     child: Row(
       children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            gradient: K.primaryBrush,
+            borderRadius: BorderRadius.circular(50),
+          ),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.2,
+                ),
+              ),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
                 Text(
@@ -247,19 +264,34 @@ class AnimeTile extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Poster(anime.poster, label: anime.title),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0.62, 1],
+                        colors: [Colors.transparent, Color(0xB3000000)],
+                      ),
+                    ),
+                  ),
                   if (anime.episode.isNotEmpty)
                     Positioned(
                       left: 8,
                       bottom: 8,
-                      child: Tag('Ep ${anime.episode}'),
+                      child: Tag(
+                        anime.episode.toLowerCase().contains('ep')
+                            ? anime.episode
+                            : 'EP ${anime.episode}',
+                      ),
                     ),
                   if (anime.score.isNotEmpty)
                     Positioned(
                       right: 8,
                       top: 8,
                       child: Tag(
-                        'Skor ${anime.score}',
+                        anime.score,
                         icon: Icons.star_rounded,
+                        iconColor: K.gold,
                       ),
                     ),
                   if (rank != null)
@@ -287,9 +319,10 @@ class AnimeTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                height: 1.45,
+                color: K.text,
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+                height: 1.28,
               ),
             ),
           ),
@@ -305,22 +338,29 @@ class AnimeTile extends StatelessWidget {
 }
 
 class Tag extends StatelessWidget {
-  const Tag(this.text, {super.key, this.accent = false, this.icon});
+  const Tag(
+    this.text, {
+    super.key,
+    this.accent = false,
+    this.icon,
+    this.iconColor = Colors.white,
+  });
   final String text;
   final bool accent;
   final IconData? icon;
+  final Color iconColor;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
-      color: accent ? K.action : Colors.black.withValues(alpha: .72),
-      borderRadius: BorderRadius.circular(50),
+      color: accent ? K.action : Colors.black.withValues(alpha: .65),
+      borderRadius: BorderRadius.circular(8),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 11, color: Colors.white),
+          Icon(icon, size: 11, color: iconColor),
           const SizedBox(width: 3),
         ],
         Flexible(
@@ -446,123 +486,140 @@ class AnimeListRow extends StatelessWidget {
     final tipe = anime.type.trim();
     final skor = anime.score.trim();
 
+    final sinopsis = anime.synopsis.trim();
+    final studio = anime.studio.trim();
+    const kecil = TextStyle(color: K.muted, fontSize: 12);
+
+    final isi = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 5,
+        children: [
+          if (eps != null || status.isNotEmpty || tipe.isNotEmpty)
+            Row(
+              spacing: 5,
+              children: [
+                if (eps != null) _InfoChip(eps),
+                if (status.isNotEmpty) Flexible(child: _InfoChip(status)),
+                const Spacer(),
+                if (tipe.isNotEmpty) _InfoChip(tipe),
+              ],
+            ),
+          Text(
+            anime.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              height: 21 / 17,
+            ),
+          ),
+          if (anime.genres.isNotEmpty)
+            Row(
+              spacing: 6,
+              children: [
+                for (final g in anime.genres.take(2))
+                  Flexible(child: _InfoChip(g, netral: true)),
+              ],
+            ),
+          if (studio.isNotEmpty || skor.isNotEmpty)
+            Row(
+              children: [
+                if (studio.isNotEmpty)
+                  Flexible(
+                    child: Text(
+                      studio,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: kecil,
+                    ),
+                  ),
+                if (studio.isNotEmpty && skor.isNotEmpty)
+                  const Text('  •  ', style: kecil),
+                if (skor.isNotEmpty) ...[
+                  const Icon(Icons.star_rounded, size: 13, color: K.gold),
+                  const SizedBox(width: 3),
+                  Text(
+                    skor,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          if (sinopsis.isNotEmpty)
+            Text(
+              sinopsis,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: kecil.copyWith(height: 16 / 12),
+            ),
+        ],
+      ),
+    );
+
     return Material(
       color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: 112,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 80,
-                height: 112,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Poster(
-                      anime.poster,
-                      width: 80,
-                      height: 112,
-                      label: anime.title,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 116),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: 176,
+                  minWidth: double.infinity,
+                ),
+                child: isi,
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 116,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Poster(anime.poster, width: 116, label: anime.title),
+                  if (index != null)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.58),
+                          borderRadius: const BorderRadius.only(
+                            bottomRight: Radius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          '${index! + 1}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
-                    if (index != null)
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.58),
-                            borderRadius: const BorderRadius.only(
-                              bottomRight: Radius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            '${index! + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (eps != null || status.isNotEmpty || tipe.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Wrap(
-                            spacing: 5,
-                            runSpacing: 4,
-                            children: [
-                              if (eps != null) _InfoChip(eps, aksen: true),
-                              if (status.isNotEmpty) _InfoChip(status),
-                              if (tipe.isNotEmpty) _InfoChip(tipe),
-                            ],
-                          ),
-                        ),
-                      Text(
-                        anime.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          height: 19 / 15,
-                        ),
-                      ),
-                      if (skor.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 14,
-                              color: K.gold,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              skor,
-                              style: const TextStyle(
-                                color: K.muted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(right: 10),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  color: K.muted,
-                  size: 20,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -570,25 +627,28 @@ class AnimeListRow extends StatelessWidget {
 }
 
 class _InfoChip extends StatelessWidget {
-  const _InfoChip(this.teks, {this.aksen = false});
+  const _InfoChip(this.teks, {this.netral = false});
   final String teks;
-  final bool aksen;
+  final bool netral;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+    padding: EdgeInsets.symmetric(
+      horizontal: netral ? 8 : 6.5,
+      vertical: 2.5,
+    ),
     decoration: BoxDecoration(
-      color: aksen ? K.tagIsi : const Color(0x14FFFFFF),
-      borderRadius: BorderRadius.circular(8),
+      color: K.tagIsi,
+      borderRadius: BorderRadius.circular(50),
     ),
     child: Text(
       teks,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
-        color: aksen ? K.tagTeks : K.secondaryText,
-        fontSize: 10.5,
-        fontWeight: FontWeight.w700,
+        color: netral ? K.muted : K.tagTeks,
+        fontSize: netral ? 10 : 9.5,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -604,7 +664,7 @@ class AnimeListSkeleton extends StatelessWidget {
       for (var i = 0; i < count; i++)
         const Padding(
           padding: EdgeInsets.only(bottom: 10),
-          child: Skeleton(height: 112),
+          child: Skeleton(height: 176),
         ),
     ],
   );

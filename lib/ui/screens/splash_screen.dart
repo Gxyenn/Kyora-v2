@@ -233,15 +233,23 @@ class _SplashScreenState extends State<SplashScreen>
           ],
         );
         final kotak = p > 0 ? _kotakLogo() : null;
-        return AbsorbPointer(
-          // Selama splash tampil, sentuhan tidak boleh tembus ke bawah.
-          absorbing: true,
-          child: kotak == null
-              ? isi
-              : CustomPaint(
-                  foregroundPainter: _JendelaWarna(p, kotak),
-                  child: ClipPath(clipper: _JendelaLogo(p, kotak), child: isi),
-                ),
+        // Splash berada di atas Navigator: tanpa Material, teks mendapat garis
+        // bawah kuning ganda bawaan Flutter.
+        return Material(
+          type: MaterialType.transparency,
+          child: AbsorbPointer(
+            // Selama splash tampil, sentuhan tidak boleh tembus ke bawah.
+            absorbing: true,
+            child: kotak == null
+                ? isi
+                : CustomPaint(
+                    foregroundPainter: _JendelaWarna(p, kotak),
+                    child: ClipPath(
+                      clipper: _JendelaLogo(p, kotak),
+                      child: isi,
+                    ),
+                  ),
+          ),
         );
       },
     );

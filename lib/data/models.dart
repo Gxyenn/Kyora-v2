@@ -26,6 +26,9 @@ class Anime {
     this.status = '',
     this.episodeSlug = '',
     this.source = '',
+    this.synopsis = '',
+    this.studio = '',
+    this.genres = const [],
   });
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
@@ -37,12 +40,25 @@ class Anime {
     status: textOf(json['status']),
     episodeSlug: textOf(json['episode_slug']),
     source: textOf(json['source']),
+    synopsis: textOf(json['synopsis']),
+    studio: textOf(json['studio']),
+    genres: _namaGenre(json['genres']),
   );
+  static List<String> _namaGenre(dynamic value) => value is List
+      ? value
+            .map((g) => textOf(g is Map ? g['name'] : g))
+            .where((g) => g.isNotEmpty)
+            .toList()
+      : const [];
   final String slug, title, poster, type, score, episode, status, episodeSlug;
 
   /// Nama sumber dari API (Kotlin: `anime.source ?: ""`). Klien tidak lagi
   /// mengarang nama sumber; urusan server.
   final String source;
+
+  /// Hanya untuk tampilan kartu daftar, tidak ikut disimpan di [toJson].
+  final String synopsis, studio;
+  final List<String> genres;
   Json toJson() => {
     'slug': slug,
     'title': title,

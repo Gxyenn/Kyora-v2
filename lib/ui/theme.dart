@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Satu aksen Kyora — port dari `ui/theme/StyleStore.kt` (8 tema, semua gratis).
@@ -177,6 +180,7 @@ class ThemeController extends ValueNotifier<Aksen> {
 abstract final class K {
   // Latar & permukaan
   static const Color latarAtas = Color(0xFF1C1A24);
+  static const Color latarAtasTengah = Color(0xFF1A1822);
   static const Color latarTengah = Color(0xFF16151D);
   static const Color latarBawah = Color(0xFF111017);
   static const Color sheetSurface = Color(0xFF141319);
@@ -230,8 +234,8 @@ abstract final class K {
   static const LinearGradient latarGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.45, 1.0],
-    colors: [latarAtas, latarTengah, latarBawah],
+    stops: [0.0, 0.35, 0.65, 1.0],
+    colors: [latarAtas, latarAtasTengah, latarTengah, latarBawah],
   );
 
   static const double space = 24.0;
@@ -445,54 +449,143 @@ abstract final class K {
   }
 }
 
-/// Latar halaman Kyora: gradien LatarAtas → LatarTengah → LatarBawah plus
-/// semburat tipis dari aksen aktif.
+/// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
+/// ditambah partikel debu bintang (`BubbleFall.kt`). Tanpa semburat aksen.
 class KyoraBackdrop extends StatelessWidget {
   const KyoraBackdrop({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final glowTop = K.glowTop;
-    final glowBottom = K.glowBottom;
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: K.latarGradient),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.95),
-                  radius: 1.05,
-                  colors: [
-                    glowTop.withValues(alpha: 0.22),
-                    glowTop.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.8, 1.0),
-                  radius: 0.85,
-                  colors: [
-                    glowBottom.withValues(alpha: 0.12),
-                    glowBottom.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
-    );
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(gradient: K.latarGradient),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
+        RepaintBoundary(child: child),
+      ],
+    ),
+  );
+}
+
+class _DebuBintang extends StatefulWidget {
+  const _DebuBintang();
+
+  @override
+  State<_DebuBintang> createState() => _DebuBintangState();
+}
+
+class _DebuBintangState extends State<_DebuBintang>
+    with SingleTickerProviderStateMixin {
+  final ValueNotifier<double> _detik = ValueNotifier(0);
+  late final Ticker _ticker = createTicker((lewat) {
+    // Dibatasi 30 fps, sama seperti versi Kotlin.
+    _detik.value = (lewat.inMicroseconds * 30 ~/ 1000000) / 30;
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final diam = MediaQuery.disableAnimationsOf(context);
+    if (diam && _ticker.isActive) _ticker.stop();
+    if (!diam && !_ticker.isActive) _ticker.start();
   }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _detik.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _PelukisDebu(_detik), size: Size.infinite);
+}
+
+class _Debu {
+  _Debu(math.Random r) {
+    x = r.nextDouble();
+    awal = r.nextDouble();
+    final u = r.nextDouble();
+    radius = 0.8 + u * u * u * 3.4;
+    kecepatan = 2.5 + r.nextDouble() * 6;
+    ayun = 3 + r.nextDouble() * 9;
+    frek = 0.15 + r.nextDouble() * 0.3;
+    kedip = 0.35 + r.nextDouble() * 0.9;
+    fase = r.nextDouble() * 2 * math.pi;
+    alpha = 0.16 + r.nextDouble() * 0.26;
+    warna = const [
+      Color(0xFFFFFFFF),
+      Color(0xFFE6E1FF),
+      Color(0xFFC9C2FF),
+      Color(0xFFB4B8FF),
+    ][r.nextInt(4)];
+  }
+
+  late final double x, awal, radius, kecepatan, ayun, frek, kedip, fase, alpha;
+  late final Color warna;
+}
+
+final List<_Debu> _daftarDebu = List.generate(
+  24,
+  (i) => _Debu(math.Random(i * 7919 + 31)),
+);
+
+class _PelukisDebu extends CustomPainter {
+  _PelukisDebu(this.detik) : super(repaint: detik);
+  final ValueNotifier<double> detik;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = detik.value;
+    final h = size.height;
+    if (h <= 0) return;
+    for (final p in _daftarDebu) {
+      final r = p.radius;
+      final siklus = h + 6 * r;
+      final laju = p.kecepatan * (0.8 + p.radius * 0.14);
+      final y = h + 3 * r - ((p.awal * siklus + t * laju) % siklus);
+      final x =
+          p.x * size.width +
+          (math.sin(t * p.frek + p.fase) +
+                  0.35 * math.sin(t * p.frek * 2.3 + p.fase * 1.7)) *
+              p.ayun;
+      final jarak = (math.min(y + 2 * r, h - y + 2 * r) / (h * 0.16)).clamp(
+        0.0,
+        1.0,
+      );
+      final tepi = jarak * jarak * (3 - 2 * jarak);
+      final kelip = 0.72 + 0.28 * math.sin(t * p.kedip * 0.8 + p.fase);
+      final a = p.alpha * tepi * kelip;
+      if (a <= 0.01) continue;
+      final pusat = Offset(x, y);
+      if (p.radius > 3) {
+        final halo = Rect.fromCircle(center: pusat, radius: r * 3.2);
+        canvas.drawCircle(
+          pusat,
+          r * 3.2,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                p.warna.withValues(alpha: a * 0.6),
+                p.warna.withValues(alpha: a * 0.21),
+                p.warna.withValues(alpha: 0),
+              ],
+              stops: const [0, 0.45, 1],
+            ).createShader(halo),
+        );
+      }
+      canvas.drawCircle(
+        pusat,
+        r,
+        Paint()..color = p.warna.withValues(alpha: a),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PelukisDebu oldDelegate) => false;
 }
 
 /// Kelas lebar layar Kyora — port `UkuranUi.kt` (KOMPAK/STANDAR/LEBAR/TABLET).
