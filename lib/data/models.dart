@@ -968,9 +968,13 @@ class LeaderLevelEntry {
       tier = textOf(j['tier'], 'Stone'),
       tierIndex = intOf(j['tier_index']),
       role = textOf(j['role'], 'member'),
-      tag = textOf(j['tag']);
+      tag = textOf(j['tag']),
+      avatarFrame = textOf(j['avatar_frame']),
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']);
   final int rank, xp, level, tierIndex;
   final String userId, username, avatarUrl, publicId, tier, role, tag;
+  final String avatarFrame, devTagStyle, adminTagStyle;
 }
 
 /// Satu baris Leaderboard Giveaway — pemberi hari Premium terbanyak.
@@ -985,9 +989,13 @@ class GiveawayLeaderEntry {
       recipients = intOf(j['recipients']),
       giveawayCount = intOf(j['giveaway_count']),
       role = textOf(j['role'], 'member'),
-      tag = textOf(j['tag']);
+      tag = textOf(j['tag']),
+      avatarFrame = textOf(j['avatar_frame']),
+      devTagStyle = textOf(j['dev_tag_style']),
+      adminTagStyle = textOf(j['admin_tag_style']);
   final int rank, totalDays, recipients, giveawayCount;
   final String userId, username, avatarUrl, publicId, role, tag;
+  final String avatarFrame, devTagStyle, adminTagStyle;
 }
 
 /// Satu baris Leaderboard Clan.
