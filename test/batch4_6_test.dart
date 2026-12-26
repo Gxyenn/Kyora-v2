@@ -215,8 +215,7 @@ void main() {
     final chapter = ChapterPage.fromJson({
       'slug': 'komik-1',
       'title': 'Bab 1',
-      'prev': '',
-      'next': 'komik-2',
+      'navigation': {'prev_chapter': null, 'next_chapter': 'komik-2'},
       'images': ['https://x.test/1.jpg', 'https://x.test/2.jpg'],
     });
     expect(chapter.images.length, 2);
