@@ -1375,6 +1375,10 @@ class CloudApi {
     ),
   );
 
+  /// Kirim satu potongan PCM base64 (160 ms) ke room Kyroom.
+  Future<void> kyroomKirimSuara(String id, String data) =>
+      call('POST', '/kyroom/rooms/$id/suara', body: {'data': data});
+
   Future<void> logout() async {
     await call('DELETE', '/session', retry: false);
   }
@@ -1422,6 +1426,22 @@ class CloudApi {
       ))['data'],
     ),
   );
+
+  /// Kirim satu potongan PCM base64 (400 ms) ke room catur.
+  Future<void> gameKirimSuara(String id, String data) =>
+      call('POST', '/game/rooms/$id/suara', body: {'data': data});
+
+  /// Long-poll potongan suara catur setelah nomor [sejak].
+  Future<HasilSuaraGame> gameDengarSuara(String id, int sejak) async =>
+      HasilSuaraGame.fromJson(
+        objectOf(
+          (await call(
+            'GET',
+            '/game/rooms/$id/suara',
+            query: {'sejak': '$sejak'},
+          ))['data'],
+        ),
+      );
 
   Future<RoomGame> gameChat(
     String id,

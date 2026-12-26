@@ -228,11 +228,23 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   // (`skipTimes = SkipTimes()`, `skipAktif = false`): datanya kerap tidak
   // akurat. Sampel seek untuk belajar jendela intro tetap dikirim.
 
+  // Picture-in-Picture: keadaan popup, coach sekali tampil
+  // (`pip_coach_seen`, kunci yang sama dengan Kotlin), dan niat memutar
+  // pengguna untuk persenjataan auto-enter saat Home ditekan.
+  bool _inPip = false;
+  bool _pipDidukung = false;
+  bool _inginMain = true;
+  bool _janganAutoEnter = false;
+  DateTime? _pipAkanMasukAt;
+  String? _tandaSinkronPlatform;
+
   // Gestur kecerahan / volume.
   double _brightness = 0.5, _volume = 1;
   bool _brightnessChanged = false;
   bool _dragLeft = false;
   double _dragBaseBrightness = 0.5, _dragBaseVolume = 1, _dragAccumY = 0;
+  int _sesiDrag = 0;
+  int _urutanVolume = 0;
   String? _hudLabel;
   double _hudValue = 0;
   IconData? _hudIcon;
@@ -257,6 +269,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _tracks = _video?.subtitlesFor(_stream) ?? const [];
       _prepareSubtitleSelection();
       _selectSubtitleForCurrent();
+      _inginMain = _player!.value.isPlaying;
       _player!.addListener(_tick);
       _scheduleHide();
     } else {
@@ -273,14 +286,269 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     SystemControls.getVolume().then((value) {
       if (mounted) _volume = value;
     });
+    // Event PiP dari native: mode masuk/keluar, aksi panel popup, dan
+    // isyarat akan masuk popup (Home ditekan selagi auto-enter bersenjata).
+    SystemControls.pasangHandlerPip(
+      onModeChanged: _tanganiModePip,
+      onAction: _tanganiAksiPip,
+      onWillEnter: () => _pipAkanMasukAt = DateTime.now(),
+    );
+    unawaited(
+      SystemControls.isPipSupported().then((didukung) {
+        if (mounted) _pipDidukung = didukung;
+      }),
+    );
+    unawaited(
+      SystemControls.isInPip().then((diPip) {
+        if (mounted && diPip && !_inPip) _tanganiModePip(true);
+      }),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sinkronPlatform();
+    });
+  }
+
+  /// Masuk/keluar PiP dari native. Masuk popup TIDAK menjeda video:
+  /// kontrol disembunyikan dan gestur dimatikan (persis Kotlin), keluar
+  /// popup kontrol tampil lagi.
+  void _tanganiModePip(bool diPip) {
+    if (!mounted || _disposed) return;
+    _pipAkanMasukAt = null;
+    setState(() {
+      _inPip = diPip;
+      _controls = !diPip;
+      if (diPip) _hudLabel = null;
+    });
+    if (diPip) {
+      _hideTimer?.cancel();
+    } else {
+      _scheduleHide();
+    }
+    _sinkronPlatform(paksa: true);
+  }
+
+  /// Aksi panel PiP: putar/jeda dan episode sebelumnya/berikutnya.
+  void _tanganiAksiPip(String aksi) {
+    if (!mounted || _disposed) return;
+    switch (aksi) {
+      case 'playPause':
+        _togglePlay(tampilkanKontrol: !_inPip);
+      case 'next':
+        final next = _adjacent(1);
+        if (next != null) unawaited(_switchEpisode(next));
+      case 'prev':
+        final prev = _adjacent(-1);
+        if (prev != null) unawaited(_switchEpisode(prev));
+    }
+    // Ikon putar/jeda di panel harus segera berganti.
+    _sinkronPlatform(paksa: true);
+  }
+
+  bool get _sedangMasukPip {
+    final at = _pipAkanMasukAt;
+    return _inPip ||
+        (at != null &&
+            DateTime.now().difference(at) < const Duration(seconds: 3));
+  }
+
+  /// Sinkronkan wakelock + keadaan PiP (auto-enter, RemoteAction, rasio
+  /// aspek video) ke native. Hanya mengirim saat ada yang berubah.
+  void _sinkronPlatform({bool paksa = false}) {
+    if (_disposed) return;
+    final value = _player?.value;
+    final terinisialisasi = value?.isInitialized ?? false;
+    final adaError = _error != null || (value?.hasError ?? false);
+    final selesai = value?.isCompleted ?? false;
+    final main = value?.isPlaying ?? false;
+    final ukuran = value?.size;
+    final (rasioW, rasioH) = rasioPip(ukuran?.width ?? 16, ukuran?.height ?? 9);
+    final autoEnter =
+        !_janganAutoEnter &&
+        bolehAutoEnterPip(
+          inginMain: _inginMain,
+          terinisialisasi: terinisialisasi,
+          adaError: adaError,
+          selesai: selesai,
+        );
+    final keepOn = perluKeepScreenOn(
+      terinisialisasi: terinisialisasi,
+      adaError: adaError,
+    );
+    final tanda =
+        '$autoEnter|$main|${_adjacent(1) != null}|${_adjacent(-1) != null}'
+        '|$rasioW:$rasioH|$keepOn';
+    if (!paksa && tanda == _tandaSinkronPlatform) return;
+    _tandaSinkronPlatform = tanda;
+    unawaited(SystemControls.setKeepScreenOn(keepOn));
+    unawaited(
+      SystemControls.setPipState(
+        autoEnter: autoEnter,
+        isPlaying: main,
+        hasNext: _adjacent(1) != null,
+        hasPrev: _adjacent(-1) != null,
+        aspectWidth: rasioW,
+        aspectHeight: rasioH,
+      ),
+    );
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _janganAutoEnter = false;
+      _pipAkanMasukAt = null;
+      _sinkronPlatform(paksa: true);
+      return;
+    }
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      _player?.pause();
-      _persist();
+      unawaited(_persist());
+      // Masuk PiP memicu inactive/paused juga, padahal jendela video
+      // masih terlihat: jangan jeda. Urutan callback mode PiP vs
+      // lifecycle tidak dijamin, jadi tanyakan langsung ke native.
+      if (_sedangMasukPip) return;
+      unawaited(
+        SystemControls.isInPip().then((diPip) {
+          if (diPip || _sedangMasukPip || _disposed) return;
+          _inginMain = false;
+          _player?.pause();
+          _sinkronPlatform(paksa: true);
+        }),
+      );
+    }
+  }
+
+  /// Tombol PiP ditekan: coach sekali tampil dulu, fallback bila
+  /// perangkat tak mendukung, selain itu langsung masuk popup
+  /// (meniru `onPipClick` Kotlin).
+  Future<void> _ketukPip() async {
+    // Keadaan dukungan bisa saja belum termuat dari initState.
+    if (!_pipDidukung) {
+      _pipDidukung = await SystemControls.isPipSupported();
+      if (!mounted) return;
+    }
+    final coachSudahTampil =
+        _app.preferences.getBool('pip_coach_seen') ?? false;
+    switch (putuskanKetukPip(
+      didukung: _pipDidukung,
+      coachSudahTampil: coachSudahTampil,
+    )) {
+      case KeputusanPip.fallback:
+        await _tampilFallbackPip();
+      case KeputusanPip.coach:
+        await _tampilCoachPip();
+      case KeputusanPip.masuk:
+        await _masukPip();
+    }
+  }
+
+  Future<void> _masukPip() async {
+    final value = _player?.value;
+    final (rasioW, rasioH) = rasioPip(
+      value?.size.width ?? 16,
+      value?.size.height ?? 9,
+    );
+    // Tandai sebelum meminta: lifecycle inactive yang menyusul tidak
+    // boleh menjeda video yang sedang masuk popup.
+    _pipAkanMasukAt = DateTime.now();
+    final masuk = await SystemControls.enterPip(
+      isPlaying: value?.isPlaying ?? false,
+      hasNext: _adjacent(1) != null,
+      hasPrev: _adjacent(-1) != null,
+      aspectWidth: rasioW,
+      aspectHeight: rasioH,
+    );
+    if (!mounted) return;
+    if (!masuk) {
+      _pipAkanMasukAt = null;
+      // Sistem menolak masuk: tawarkan jalan lain, jangan pesan buntu.
+      await _tampilFallbackPip();
+    }
+  }
+
+  /// Penjelasan sekali tampil sebelum pertama kali masuk mode popup.
+  Future<void> _tampilCoachPip() async {
+    final lanjut = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Mode popup (PiP)'),
+        content: const Text(
+          'Video akan mengecil jadi jendela melayang, jadi kamu tetap '
+          'bisa menonton sambil membuka aplikasi lain. Ketuk jendelanya '
+          'untuk putar/jeda atau pindah episode, dan ketuk lagi untuk '
+          'kembali ke Kyora.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Mulai popup'),
+          ),
+        ],
+      ),
+    );
+    if (lanjut != true || !mounted) return;
+    await _app.preferences.setBool('pip_coach_seen', true);
+    if (!mounted) return;
+    // Tunda sebentar sampai dialog benar-benar tertutup; meminta PiP
+    // dari dalam klik dialog gagal senyap (catatan Kotlin: 220ms).
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (mounted) await _masukPip();
+  }
+
+  /// Perangkat tak mendukung PiP / sistem menolak: tawarkan memutar di
+  /// aplikasi lain, sama seperti fallback Kotlin.
+  Future<void> _tampilFallbackPip() async {
+    final bukaLain = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Popup tidak tersedia'),
+        content: const Text(
+          'Perangkat ini tidak bisa menampilkan video sebagai jendela '
+          'melayang. Kamu bisa memutar episode ini di aplikasi pemutar '
+          'lain sebagai gantinya.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Tutup'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Putar di aplikasi lain'),
+          ),
+        ],
+      ),
+    );
+    if (bukaLain == true && mounted) await _bukaDiAplikasiLain();
+  }
+
+  Future<void> _bukaDiAplikasiLain() async {
+    final url = _stream?.url ?? '';
+    final messenger = ScaffoldMessenger.of(context);
+    if (url.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Alamat video belum siap')),
+      );
+      return;
+    }
+    // Jangan sampai auto-enter menyergap saat pemilih aplikasi terbuka.
+    _janganAutoEnter = true;
+    _sinkronPlatform(paksa: true);
+    final ok = await SystemControls.openVideoExternal(url);
+    if (!ok && mounted) {
+      _janganAutoEnter = false;
+      _sinkronPlatform(paksa: true);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tidak ada aplikasi pemutar lain yang bisa membuka video ini',
+          ),
+        ),
+      );
     }
   }
 
@@ -339,14 +607,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       unawaited(lama.dispose());
     }
     if (play) unawaited(controller.play());
+    _inginMain = play;
     if (mounted) {
       setState(() {
         _loading = false;
         _error = null;
-        _controls = true;
+        // Di dalam PiP kontrol tetap sembunyi saat episode berganti.
+        _controls = !_inPip;
       });
     }
-    _scheduleHide();
+    if (!_inPip) _scheduleHide();
+    _sinkronPlatform(paksa: true);
   }
 
   Future<void> _loadEpisode({
@@ -451,6 +722,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           _loading = false;
         });
       }
+      // Error = lucuti auto-enter PiP + wakelock.
+      _sinkronPlatform(paksa: true);
     }
   }
 
@@ -767,9 +1040,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final value = _player?.value;
     if (value == null) return;
     if (value.hasError) {
+      _sinkronPlatform();
       if (!_recovering && _error == null) _tanganiErrorPlayer(value);
       return;
     }
+    if (value.isPlaying) _inginMain = true;
+    if (value.isCompleted) _inginMain = false;
+    _sinkronPlatform();
     if (value.isPlaying) {
       final sec = value.position.inSeconds;
       final last = _lastSecond;
@@ -824,12 +1101,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     });
   }
 
-  void _togglePlay() {
+  void _togglePlay({bool tampilkanKontrol = true}) {
     final player = _player;
     if (player == null) return;
+    _inginMain = !player.value.isPlaying;
     player.value.isPlaying ? player.pause() : player.play();
-    setState(() => _controls = true);
-    _scheduleHide();
+    if (tampilkanKontrol) {
+      setState(() => _controls = true);
+      _scheduleHide();
+    }
+    _sinkronPlatform(paksa: true);
   }
 
   void _maybeSampleSeek(double from, double to) {
@@ -892,16 +1173,18 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// HUD gestur persis Kotlin (`HudPill`): tampil 800ms sejak perubahan
+  /// terakhir, lalu hilang sendiri.
   void _showGestureHud(String label, double value, IconData icon) {
     if (mounted) {
       setState(() {
         _hudLabel = label;
-        _hudValue = value.clamp(0, 1);
+        _hudValue = fraksiHud(value);
         _hudIcon = icon;
       });
     }
     _hudTimer?.cancel();
-    _hudTimer = Timer(const Duration(milliseconds: 900), () {
+    _hudTimer = Timer(const Duration(milliseconds: 800), () {
       if (mounted) setState(() => _hudLabel = null);
     });
   }
@@ -911,6 +1194,19 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _dragBaseBrightness = _brightness;
     _dragBaseVolume = _volume;
     _dragAccumY = 0;
+    final sesi = ++_sesiDrag;
+    if (!_dragLeft) {
+      // Kotlin membaca volume sistem saat geser dimulai, jadi tombol
+      // volume fisik yang baru ditekan ikut terhitung. Terapkan hanya
+      // bila jari belum bergerak, supaya basis tidak melompat di tengah.
+      unawaited(
+        SystemControls.getVolume().then((value) {
+          if (!mounted || sesi != _sesiDrag || _dragAccumY != 0) return;
+          _volume = value;
+          _dragBaseVolume = value;
+        }),
+      );
+    }
   }
 
   void _updateDrag(DragUpdateDetails details, double height) {
@@ -927,13 +1223,29 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       unawaited(SystemControls.setBrightness(value));
       _showGestureHud('Kecerahan', value, KyoraIcons.brightness6);
     } else {
+      // Volume sistem sungguhan (STREAM_MUSIC + HUD sistem, persis
+      // Kotlin): HUD menampilkan fraksi sebenarnya setelah pembulatan
+      // ke langkah volume perangkat, bukan nilai mentah gestur.
       final value = (_dragBaseVolume + delta).clamp(0.0, 1.0);
       _volume = value;
-      unawaited(SystemControls.setVolume(value));
       _showGestureHud(
         'Volume',
         value,
-        value <= 0.01 ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
+        volumeBisu(value) ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
+      );
+      final urutan = ++_urutanVolume;
+      unawaited(
+        SystemControls.setVolume(value).then((aktual) {
+          if (!mounted || urutan != _urutanVolume) return;
+          _volume = aktual;
+          if (_hudLabel == 'Volume') {
+            _showGestureHud(
+              'Volume',
+              aktual,
+              volumeBisu(aktual) ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
+            );
+          }
+        }),
       );
     }
   }
@@ -985,10 +1297,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     await SystemChrome.setEnabledSystemUIMode(
       value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
     );
+    // Keluar layar penuh kembali ke sensor, BUKAN dipaksa portrait
+    // (Kotlin: SCREEN_ORIENTATION_UNSPECIFIED). Portrait aplikasi
+    // dipulihkan saat meninggalkan Watch (dispose).
     await SystemChrome.setPreferredOrientations(
-      value
-          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
-          : [DeviceOrientation.portraitUp],
+      value ? orientasiLayarPenuh : orientasiKeluarLayarPenuh,
     );
     _scheduleHide();
   }
@@ -1033,6 +1346,20 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       }
     }
     if (_brightnessChanged) unawaited(SystemControls.resetBrightness());
+    // Lepas wakelock + persenjataan auto-enter PiP dan penerima eventnya:
+    // di luar Watch, Home tidak boleh menyergap masuk popup.
+    SystemControls.lepasHandlerPip();
+    unawaited(SystemControls.setKeepScreenOn(false));
+    unawaited(
+      SystemControls.setPipState(
+        autoEnter: false,
+        isPlaying: false,
+        hasNext: false,
+        hasPrev: false,
+        aspectWidth: 16,
+        aspectHeight: 9,
+      ),
+    );
     unawaited(
       SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
     );
@@ -1054,6 +1381,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final unduhan = DownloadManager.instance.byEpisode(_episode.slug);
     final luring =
         unduhan != null && unduhan.done && unduhan.filePath.isNotEmpty;
+    // Di dalam PiP hanya video yang tampil memenuhi jendela popup;
+    // daftar episode/komentar disembunyikan (persis WatchScreen Kotlin).
+    final hanyaVideo = _fullscreen || _inPip;
+    final ukuranLayar = MediaQuery.sizeOf(context);
+    final mendatar = ukuranLayar.width > ukuranLayar.height;
     final isi = PopScope(
       canPop: !_fullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -1061,13 +1393,22 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       },
       child: KyoraBackdrop(
         child: Scaffold(
-          backgroundColor: _fullscreen ? Colors.black : Colors.transparent,
-          body: _fullscreen
+          backgroundColor: hanyaVideo ? Colors.black : Colors.transparent,
+          body: hanyaVideo
               ? SizedBox.expand(child: _playerArea())
               : SafeArea(
                   child: Column(
                     children: [
-                      AspectRatio(aspectRatio: 16 / 9, child: _playerArea()),
+                      // Keluar layar penuh orientasinya sensor: di posisi
+                      // mendatar kotak 16:9 selebar layar akan meluap,
+                      // jadi tingginya dibatasi sebagian layar.
+                      if (mendatar)
+                        SizedBox(
+                          height: ukuranLayar.height * 0.72,
+                          child: _playerArea(),
+                        )
+                      else
+                        AspectRatio(aspectRatio: 16 / 9, child: _playerArea()),
                       Expanded(child: _halaman(context)),
                     ],
                   ),
@@ -1373,46 +1714,43 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           child: VideoPlayer(player),
                         ),
                 ),
+              // Di dalam PiP lapisan gestur mati total (persis Kotlin):
+              // kendali lewat panel popup sistem saja.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
-                  if (_seekHud != null) return;
+                  if (_inPip || _seekHud != null) return;
                   setState(() => _controls = !_controls);
                   if (_controls) _scheduleHide();
                 },
                 onDoubleTapDown: (details) {
-                  if (_locked || !_app.gestures) return;
+                  if (_inPip || _locked || !_app.gestures) return;
                   final left = details.localPosition.dx < width / 2;
                   _seekBy(left ? -10 : 10, forward: !left);
                 },
                 onDoubleTap: () {},
                 onLongPressStart: (details) {
-                  if (_locked || _loading || _error != null) return;
+                  if (_inPip || _locked || _loading || _error != null) return;
                   _mulaiTahan(details.localPosition.dx >= width / 2);
                 },
                 onLongPressEnd: (_) => _hentikanTahan(),
                 onLongPressCancel: _hentikanTahan,
                 onPanStart: (details) {
-                  if (_locked || _loading || _error != null) return;
+                  if (_inPip || _locked || _loading || _error != null) return;
                   _startDrag(details, width, height);
                 },
                 onPanUpdate: (details) {
-                  if (_locked || _loading || _error != null) return;
+                  if (_inPip || _locked || _loading || _error != null) return;
                   _updateDrag(details, height);
                 },
-                onPanEnd: (_) {
-                  if (_hudLabel != null) {
-                    _hudTimer?.cancel();
-                    _hudTimer = Timer(const Duration(milliseconds: 500), () {
-                      if (mounted) setState(() => _hudLabel = null);
-                    });
-                  }
-                },
+                // HUD hilang 800ms sejak perubahan terakhir (timer di
+                // _showGestureHud), bukan dipercepat saat jari lepas.
+                onPanEnd: (_) {},
               ),
               if (_loading)
                 Center(child: CircularProgressIndicator(color: K.accent)),
-              if (_error != null) _overlayError(),
-              if (_locked && _controls)
+              if (_error != null && !_inPip) _overlayError(),
+              if (_locked && _controls && !_inPip)
                 Positioned(
                   left: 16,
                   bottom: 18,
@@ -1431,12 +1769,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
               if (_error == null)
                 AnimatedOpacity(
-                  opacity: (_controls && !_locked) ? 1 : 0,
+                  opacity: (_controls && !_locked && !_inPip) ? 1 : 0,
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : K.motion,
                   child: IgnorePointer(
-                    ignoring: !_controls || _locked,
+                    ignoring: !_controls || _locked || _inPip,
                     child: Stack(
                       children: [
                         const Positioned.fill(
@@ -1492,8 +1830,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   icon: KyoraIcons.pictureInPictureAlt,
                                   ukuran: 32,
                                   ikon: 18,
-                                  onTap: () =>
-                                      unawaited(SystemControls.enterPip()),
+                                  onTap: () => unawaited(_ketukPip()),
                                 ),
                                 const SizedBox(width: 6),
                               ],
@@ -1668,7 +2005,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   child: Center(child: _PenandaTahan(maju: _tahanMaju!)),
                 ),
               if (_catatanPemulihan != null) _kapsulCatatan(),
-              if (_hudLabel != null)
+              // HUD gestur persis `HudPill` Kotlin: kapsul hitam 52%,
+              // radius 16, ikon 18, label 10, bilah 80x4 radius 2.
+              if (_hudLabel != null && !_inPip)
                 Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1676,8 +2015,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .62),
-                      borderRadius: BorderRadius.circular(18),
+                      color: Colors.black.withValues(alpha: .52),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1685,26 +2024,27 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         Icon(
                           _hudIcon ?? KyoraIcons.brightness6,
                           color: Colors.white,
-                          size: 24,
+                          size: 18,
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 7),
                         Text(
                           _hudLabel!,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
                           ),
                         ),
                         const SizedBox(height: 6),
                         SizedBox(
-                          width: 92,
+                          width: 80,
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(50),
+                            borderRadius: BorderRadius.circular(2),
                             child: LinearProgressIndicator(
                               value: _hudValue,
                               minHeight: 4,
-                              backgroundColor: Colors.white24,
+                              backgroundColor: Colors.white.withValues(
+                                alpha: .22,
+                              ),
                               color: Colors.white,
                             ),
                           ),
@@ -1766,7 +2106,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (_error != null)
+              if (_error != null && !_inPip)
                 Positioned(
                   left: 4,
                   top: 2,
@@ -2035,6 +2375,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           animeTitle: namaAnime,
           episodeTitle: 'Episode ${e.label}',
           poster: anime.poster,
+          episodeNumber: e.label == '—' ? '' : e.label,
           sources: opsi,
         );
         if (task == null) gagal++;

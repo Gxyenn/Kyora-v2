@@ -7,10 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config.dart';
 import '../../data/game_models.dart';
+import '../../data/suara_native.dart';
+import '../../data/suara_pcm.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/suara_widgets.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 
@@ -404,11 +407,23 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
   int _temaIdx = 0;
   int _wTuanMs = 600000, _wTamuMs = 600000;
   final _chatCtrl = TextEditingController();
+  late final SesiSuara _suara;
+  bool _senyap = false;
+  bool _aktif = true;
+  int _generasiDengar = 0;
 
   @override
   void initState() {
     super.initState();
     _syncClock(_room);
+    final cloud = context.read<AppState>().cloud;
+    _suara = SesiSuara(
+      kirimSuara: (data) => cloud.gameKirimSuara(_room.id, data),
+      potongMs: SuaraPcm.potongCaturMs,
+      masaBicara: const Duration(milliseconds: 900),
+      pakaiRuteAudio: false,
+    )..addListener(_suaraBerubah);
+    _dengarSuara();
     _loadTema();
     _poll = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -444,10 +459,60 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     }
   }
 
+  void _suaraBerubah() {
+    if (mounted) setState(() {});
+  }
+
+  /// Long-poll suara catur (400 ms/potongan). Tombol suara (senyap)
+  /// menghentikan pendengaran sepenuhnya, persis Kotlin; menyalakannya
+  /// lagi mulai dari posisi terakhir server.
+  Future<void> _dengarSuara() async {
+    final generasi = ++_generasiDengar;
+    final cloud = context.read<AppState>().cloud;
+    var sejak = -1;
+    while (_aktif && generasi == _generasiDengar && !_senyap) {
+      try {
+        final d = await cloud.gameDengarSuara(_room.id, sejak);
+        if (!_aktif || generasi != _generasiDengar) return;
+        sejak = d.n;
+        for (final potongan in d.suara) {
+          _suara.terimaPotongan(potongan);
+        }
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+      }
+    }
+  }
+
+  Future<void> _toggleMic() async {
+    if (_suara.mic) {
+      await _suara.aturMic(false);
+      return;
+    }
+    final hidup = await _suara.aturMic(true);
+    if (!hidup && mounted) {
+      message(context, const AppFailure('Microphone permission denied.'));
+    }
+  }
+
+  void _toggleSenyap() {
+    setState(() => _senyap = !_senyap);
+    if (_senyap) {
+      _generasiDengar++;
+      _suara.aturTuli(true);
+    } else {
+      _suara.aturTuli(false);
+      _dengarSuara();
+    }
+  }
+
   @override
   void dispose() {
+    _aktif = false;
     _poll?.cancel();
     _clock?.cancel();
+    _suara.removeListener(_suaraBerubah);
+    _suara.dispose();
     _chatCtrl.dispose();
     super.dispose();
   }
@@ -692,6 +757,17 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
         ? m.terakhir.substring(2, 4)
         : '';
 
+    final sayaId = _room.peranSaya == 'tuan'
+        ? _room.tuan?.id
+        : _room.peranSaya == 'tamu'
+        ? _room.tamu?.id
+        : null;
+    double levelPemain(PemainGame? p) {
+      if (p == null) return 0;
+      if (p.id == sayaId) return _suara.mic ? _suara.levelSaya : 0;
+      return _suara.levelBicara(p.id);
+    }
+
     final atasPemain = flipped ? _room.tuan : _room.tamu;
     final bawahPemain = flipped ? _room.tamu : _room.tuan;
     final atasWaktu = flipped ? _wTuanMs : _wTamuMs;
@@ -749,6 +825,8 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
             atasWaktu,
             atasAktif,
             flipped ? 'Putih' : 'Hitam',
+            level: levelPemain(atasPemain),
+            micOn: false,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -845,6 +923,8 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
             bawahWaktu,
             bawahAktif,
             flipped ? 'Hitam' : 'Putih',
+            level: levelPemain(bawahPemain),
+            micOn: _suara.mic && _room.peranSaya.isNotEmpty,
           ),
           if (m != null && m.riwayat.isNotEmpty)
             SizedBox(
@@ -891,6 +971,53 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               ],
             ),
           ),
+          // Baris suara persis Kotlin: tombol Mic (khusus pemain) + senyap.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+            child: Row(
+              children: [
+                if (_room.peranSaya.isNotEmpty) ...[
+                  Expanded(child: _tombolMic()),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _toggleSenyap,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _senyap
+                            ? const Color(0xFFF87171).withValues(alpha: .18)
+                            : Colors.white.withValues(alpha: .07),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _senyap
+                                ? KyoraIcons.volumeOff
+                                : KyoraIcons.volumeUp,
+                            size: 16,
+                            color: _senyap ? const Color(0xFFF87171) : K.text,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Suara',
+                            style: TextStyle(
+                              color: _senyap ? const Color(0xFFF87171) : K.text,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(
               14,
@@ -925,16 +1052,72 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     );
   }
 
-  Widget _playerCard(PemainGame? p, int ms, bool active, String sisi) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? K.accent.withValues(alpha: .18) : K.surface,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
+  /// Tombol Mic catur persis Kotlin: berubah jadi gelombang hidup saat
+  /// berbicara, latar hijau saat mic aktif.
+  Widget _tombolMic() {
+    final berbicara = _suara.mic && _suara.levelSaya > 0.05;
+    final latar = berbicara
+        ? const Color(
+            0xFF22C55E,
+          ).withValues(alpha: 0.32 + _suara.levelSaya * 0.14)
+        : _suara.mic
+        ? const Color(0xFF1F9D55).withValues(alpha: 0.25)
+        : Colors.white.withValues(alpha: 0.07);
+    return GestureDetector(
+      onTap: _toggleMic,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        decoration: BoxDecoration(
+          color: latar,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (berbicara)
+              GelombangSuara(level: _suara.levelSaya, warna: Colors.white)
+            else
+              Icon(
+                _suara.mic ? Icons.mic : Icons.mic_off,
+                size: 16,
+                color: _suara.mic ? Colors.white : K.text,
+              ),
+            const SizedBox(height: 2),
+            Text(
+              berbicara ? 'Bicara' : 'Mic',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _suara.mic ? Colors.white : K.text,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _playerCard(
+    PemainGame? p,
+    int ms,
+    bool active,
+    String sisi, {
+    double level = 0,
+    bool micOn = false,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: active ? K.accent.withValues(alpha: .18) : K.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
             children: [
               ClipOval(
                 child: Poster(
@@ -944,82 +1127,117 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                   label: p?.nama ?? '?',
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: NamaBercentangUser(
-                            nama: p?.nama ?? 'Menunggu lawan…',
-                            centang: p == null
-                                ? null
-                                : warnaCentang(
-                                    developer: p.developer,
-                                    admin: p.peran == 'admin',
-                                    tag: p.tag,
-                                    devTagStyle: p.gayaDev,
-                                    adminTagStyle: p.gayaAdmin,
-                                  ),
-                            bingkai: p == null
-                                ? null
-                                : bingkaiCentangUntuk(
-                                    developer: p.developer,
-                                    admin: p.peran == 'admin',
-                                    tag: p.tag,
-                                    devTagStyle: p.gayaDev,
-                                    adminTagStyle: p.gayaAdmin,
-                                  ),
-                            avatarFrame: p?.bingkai ?? '',
-                            warna: K.text,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (p != null) ...[
-                          const SizedBox(width: 5),
-                          LencanaPeranUser(
-                            developer: p.developer,
-                            admin: p.peran == 'admin',
-                            tag: p.tag,
-                            devTagStyle: p.gayaDev,
-                            adminTagStyle: p.gayaAdmin,
-                            fontSize: 8.5,
-                          ),
-                        ],
-                      ],
+              if (level > 0.05)
+                Positioned(
+                  right: -6,
+                  bottom: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 3,
                     ),
-                    Text(
-                      sisi,
-                      style: const TextStyle(color: K.muted, fontSize: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF22C55E),
+                      borderRadius: BorderRadius.circular(99),
                     ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: active ? K.accent : K.sheetSurface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _fmtClock(ms),
-                  style: TextStyle(
-                    color: active ? Colors.white : K.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    child: GelombangSuara(
+                      level: level,
+                      warna: Colors.white,
+                      jumlahBar: 3,
+                      tinggiMax: 10,
+                      lebarBar: 2,
+                    ),
+                  ),
+                )
+              else if (micOn)
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF1F9D55),
+                    ),
+                    child: const Icon(Icons.mic, color: Colors.white, size: 11),
                   ),
                 ),
-              ),
             ],
           ),
-        ),
-      );
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: NamaBercentangUser(
+                        nama: p?.nama ?? 'Menunggu lawan…',
+                        centang: p == null
+                            ? null
+                            : warnaCentang(
+                                developer: p.developer,
+                                admin: p.peran == 'admin',
+                                tag: p.tag,
+                                devTagStyle: p.gayaDev,
+                                adminTagStyle: p.gayaAdmin,
+                              ),
+                        bingkai: p == null
+                            ? null
+                            : bingkaiCentangUntuk(
+                                developer: p.developer,
+                                admin: p.peran == 'admin',
+                                tag: p.tag,
+                                devTagStyle: p.gayaDev,
+                                adminTagStyle: p.gayaAdmin,
+                              ),
+                        avatarFrame: p?.bingkai ?? '',
+                        warna: K.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (p != null) ...[
+                      const SizedBox(width: 5),
+                      LencanaPeranUser(
+                        developer: p.developer,
+                        admin: p.peran == 'admin',
+                        tag: p.tag,
+                        devTagStyle: p.gayaDev,
+                        adminTagStyle: p.gayaAdmin,
+                        fontSize: 8.5,
+                      ),
+                    ],
+                  ],
+                ),
+                Text(
+                  sisi,
+                  style: const TextStyle(color: K.muted, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: active ? K.accent : K.sheetSurface,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              _fmtClock(ms),
+              style: TextStyle(
+                color: active ? Colors.white : K.text,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Gambar vektor bidak catur bersih di Canvas (tanpa emoji OS).

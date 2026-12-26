@@ -6,15 +6,18 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/extra_models.dart';
+import '../../data/suara_native.dart';
+import '../../data/suara_pcm.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kyroom_nobar.dart';
+import '../widgets/suara_widgets.dart';
 import '../widgets/warna_nama.dart';
 
-/// Kyroom — daftar room, buat/gabung, chat, emote, mic state, dan sinyal nobar.
-/// Catatan: transport suara belum tersedia di build Flutter ini.
+/// Kyroom — daftar room, buat/gabung, chat, emote, suara PCM (160 ms,
+/// long-poll gabungan suara/nobar/emote/chat), dan sinyal nobar.
 class KyroomScreen extends StatefulWidget {
   const KyroomScreen({super.key});
   @override
@@ -221,6 +224,8 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
   bool _loading = true, _busy = false, _layarPenuh = false, _aktif = true;
   String? _error;
   SinyalNobar? _nobar;
+  late final SesiSuara _suara;
+  String? _judulLayanan;
   final _panel = GlobalKey();
   final Map<String, (int, String)> _lemparan = {};
 
@@ -229,6 +234,16 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _room = widget.awal;
+    _suara = SesiSuara(
+      kirimSuara: (data) => _cloud.kyroomKirimSuara(widget.roomId, data),
+      potongMs: SuaraPcm.potongKyroomMs,
+      penguat: 1.6,
+      onKeluarLayanan: () {
+        if (mounted) _keluar();
+      },
+    )..addListener(_suaraBerubah);
+    // Layanan latar depan menahan sesi suara saat aplikasi di latar/layar mati.
+    _perbaruiLayanan(_room?.nama ?? 'Kyroom');
     if (_room != null) {
       _loading = false;
       _terimaNobar(_room!.nobar, _room!.nobarRev);
@@ -242,9 +257,22 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
     });
   }
 
+  void _suaraBerubah() {
+    if (mounted) setState(() {});
+  }
+
+  void _perbaruiLayanan(String judul) {
+    if (_judulLayanan == judul) return;
+    _judulLayanan = judul;
+    _suara.mulaiLayanan(judul);
+  }
+
   @override
   void dispose() {
     _aktif = false;
+    _suara.removeListener(_suaraBerubah);
+    _suara.berhentiLayanan();
+    _suara.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _layar(false);
@@ -294,23 +322,24 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
           chatN: _room?.chatN,
         );
         if (!mounted) return;
-        final awal = sejak < 0;
         sejak = d.n;
         emoteN = d.emoteN;
-        final chatBaru = d.chat.isNotEmpty;
+        // Potongan suara langsung diputar; jangan ditahan jeda buatan.
+        for (final potongan in d.suara) {
+          _suara.terimaPotongan(potongan);
+        }
         setState(() {
           if (d.adaNobarRev) _terimaNobar(d.nobar, d.nobarRev);
           for (final e in d.emote) {
             _lemparan[e.ke] = (e.n, e.kode);
           }
         });
-        if (chatBaru) {
-          await _muat(silent: true);
-          await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (d.chat.isNotEmpty) {
+          // Chat baru: segarkan daftar tanpa menahan long-poll suara.
+          _muat(silent: true);
         }
-        if (awal) await Future<void>.delayed(const Duration(seconds: 1));
       } catch (_) {
-        await Future<void>.delayed(const Duration(seconds: 3));
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
       }
     }
   }
@@ -328,6 +357,13 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
         _loading = false;
         _error = null;
       });
+      _perbaruiLayanan(room.nama);
+      // Dibisukan host saat mic hidup: siaran berhenti (persis KyroomSesi).
+      final saya = room.anggota.where((a) => a.saya).firstOrNull;
+      if (saya?.dibisukan == true && _suara.mic) {
+        _suara.aturMic(false);
+        _cloud.kyroomMic(widget.roomId, true).catchError((_) {});
+      }
       if (room.chat.length != sebelumnya && _scroll.hasClients) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scroll.hasClients) {
@@ -436,6 +472,55 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
     'waktu': m.waktu,
   };
 
+  /// Tombol Mic persis Kotlin: dibisukan host = tidak bereaksi; menyalakan
+  /// meminta izin RECORD_AUDIO; status bisu dilaporkan ke server.
+  Future<void> _toggleMic() async {
+    final saya = _room?.anggota.where((a) => a.saya).firstOrNull;
+    if (saya?.dibisukan == true) return;
+    if (_suara.mic) {
+      await _suara.aturMic(false);
+      try {
+        await _cloud.kyroomMic(widget.roomId, true);
+      } catch (_) {}
+      return;
+    }
+    final hidup = await _suara.aturMic(true);
+    if (!hidup || !mounted) return;
+    // Jenis layanan microphone dinyalakan ulang selagi aplikasi terlihat.
+    _judulLayanan = null;
+    _perbaruiLayanan(_room?.nama ?? 'Kyroom');
+    try {
+      await _cloud.kyroomMic(widget.roomId, false);
+    } catch (_) {}
+  }
+
+  Future<void> _tanyaKeluar() async {
+    final room = _room;
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Leave room?'),
+        content: Text(
+          room != null && room.sayaHost && room.anggota.length > 1
+              ? 'Another member will become the host.'
+              : 'You will stop hearing the chat.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Leave', style: TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
+    );
+    if (yakin == true && mounted) await _keluar();
+  }
+
   Future<void> _keluar() async {
     try {
       await context.read<AppState>().cloud.kyroomKeluar(widget.roomId);
@@ -516,6 +601,12 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
   });
 
   Widget _anggota(KyroomRoom room, KyroomMember a) {
+    // Diri sendiri memakai status mic lokal agar indikator langsung menyala.
+    final mati = a.saya ? !_suara.mic : (a.bisu || a.dibisukan);
+    final tuli = a.saya && _suara.tuli;
+    final disenyapkan = _suara.senyap.contains(a.id);
+    final level = a.saya ? _suara.levelSaya : _suara.levelBicara(a.id);
+    final bersuara = level > 0.05 && !mati && !tuli && !disenyapkan;
     final lempar = _lemparan[a.id];
     final emote = lempar == null
         ? null
@@ -531,12 +622,34 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
+                CincinBicara(level: bersuara ? level : 0, ukuran: 76),
                 ClipOval(
                   child: Poster(
                     a.avatarUrl,
                     width: 52,
                     height: 52,
                     label: a.nama,
+                  ),
+                ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (tuli || disenyapkan || mati) ? K.rose : K.accent,
+                    ),
+                    child: Icon(
+                      (tuli || disenyapkan)
+                          ? KyoraIcons.volumeOff
+                          : mati
+                          ? Icons.mic_off
+                          : Icons.mic,
+                      color: Colors.white,
+                      size: 13,
+                    ),
                   ),
                 ),
                 if (emote != null)
@@ -599,6 +712,30 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                 ),
+              ),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      _suara.aturSenyap(
+                        target.id,
+                        !_suara.senyap.contains(target.id),
+                      );
+                      Navigator.pop(s);
+                    },
+                    icon: Icon(
+                      _suara.senyap.contains(target.id)
+                          ? KyoraIcons.volumeUp
+                          : KyoraIcons.volumeOff,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _suara.senyap.contains(target.id)
+                          ? 'Bunyikan'
+                          : 'Senyapkan',
+                    ),
+                  ),
+                ],
               ),
               if (_room?.sayaHost ?? false)
                 Row(
@@ -785,24 +922,6 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
                               ),
                             ),
                           ),
-                          IconButton(
-                            tooltip: saya?.bisu == false ? 'Mic on' : 'Mic off',
-                            onPressed: _busy || saya == null
-                                ? null
-                                : () => _run(
-                                    () => _cloud.kyroomMic(
-                                      widget.roomId,
-                                      !saya.bisu,
-                                    ),
-                                  ),
-                            icon: Icon(
-                              saya?.bisu == false
-                                  ? KyoraIcons.volumeUp
-                                  : KyoraIcons.volumeOff,
-                              color: saya?.bisu == false ? K.success : K.muted,
-                              size: 20,
-                            ),
-                          ),
                         ],
                       ),
                       Wrap(
@@ -879,6 +998,41 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
                               ],
                             ),
                           ),
+                    ],
+                  ),
+                ),
+                // Baris kontrol panggilan persis Kotlin: Mic/Speaker/Deafen/Leave
+                // (chat sudah tampil inline di atasnya).
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      TombolPanggilan(
+                        ikon: _suara.mic ? Icons.mic : Icons.mic_off,
+                        label: _suara.mic ? 'Mic on' : 'Mic off',
+                        aktif: _suara.mic,
+                        onTap: _toggleMic,
+                      ),
+                      TombolPanggilan(
+                        ikon: KyoraIcons.volumeUp,
+                        label: 'Speaker',
+                        aktif: _suara.keras,
+                        onTap: () => _suara.aturPengeras(!_suara.keras),
+                      ),
+                      TombolPanggilan(
+                        ikon: KyoraIcons.volumeOff,
+                        label: 'Deafen',
+                        aktif: _suara.tuli,
+                        onTap: () => _suara.aturTuli(!_suara.tuli),
+                      ),
+                      TombolPanggilan(
+                        ikon: KyoraIcons.logout,
+                        label: 'Leave',
+                        aktif: true,
+                        warna: K.rose,
+                        onTap: _tanyaKeluar,
+                      ),
                     ],
                   ),
                 ),

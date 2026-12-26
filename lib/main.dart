@@ -47,11 +47,30 @@ Future<void> main() async {
   await DownloadManager.instance.init(preferences);
   await ThemeController.instance.load(preferences);
   final state = AppState(preferences);
+  // Unduh komik mengambil isi chapter segar dari katalog saat tugasnya
+  // benar-benar jalan (URL gambar bisa kedaluwarsa).
+  DownloadManager.instance.pengambilChapter = state.catalog.chapter;
   try {
     await PushService.instance.init(preferences);
   } catch (_) {
     // Tanpa Firebase app tetap jalan; notifikasi lokal/polling menyusul.
   }
+  // Ketukan notifikasi unduhan membuka halaman Unduhan.
+  DownloadManager.instance.bukaUnduhan.addListener(() {
+    void buka() {
+      final ctx = kunciNavigatorKyora.currentContext;
+      if (ctx != null && ctx.mounted) {
+        unawaited(openPage(ctx, const DownloadsScreen()));
+      }
+    }
+
+    if (kunciNavigatorKyora.currentContext == null) {
+      // Cold start dari notifikasi: navigator belum siap.
+      Future<void>.delayed(const Duration(milliseconds: 900), buka);
+    } else {
+      buka();
+    }
+  });
   runApp(ChangeNotifierProvider.value(value: state, child: const KyoraApp()));
 }
 

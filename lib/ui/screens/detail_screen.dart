@@ -8,6 +8,7 @@ import '../../core/config.dart';
 import '../../core/title_pref.dart';
 import '../../data/download_service.dart';
 import '../../data/models.dart';
+import '../../data/unduh_komik.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -670,13 +671,10 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               ),
-              // Unduh komik dibangun tahap platform; tombol hanya untuk
-              // tontonan supaya tidak ada tombol mati (DESIGN.md).
-              if (!context.read<AppState>().catalog.komik &&
-                  detail.episodes.isNotEmpty) ...[
+              if (detail.episodes.isNotEmpty) ...[
                 tombol(
                   KyoraIcons.download,
-                  'Download episodes',
+                  'Download ${unit.toLowerCase()}s',
                   () => unawaited(_bukaUnduh(detail, lanjut)),
                   penanda: detail.episodes.any(
                     (e) => _sudahTerunduh.contains(e.slug),
@@ -1260,12 +1258,11 @@ class _KepalaSheet extends StatelessWidget {
   );
 }
 
-/// Pemilih unduhan — port `DownloadPickerSheet` Kotlin (tontonan saja;
-/// unduh komik tahap platform): resolusi dari stream episode acuan,
-/// episode dipilih ketuk atau tahan-geser rentang, yang sudah terunduh
-/// tidak bisa dipilih lagi. Antrean lewat [DownloadManager] yang ada;
-/// sumber diambil per episode saat konfirmasi (service saat ini membekukan
-/// URL di antrean — penyegaran saat jalan urusan tahap platform).
+/// Pemilih unduhan — port `DownloadPickerSheet` Kotlin: resolusi dari
+/// stream episode acuan (komik: Tajam/Sedang/Hemat), episode/chapter
+/// dipilih ketuk atau tahan-geser rentang, yang sudah terunduh tidak
+/// bisa dipilih lagi. Antrean lewat [DownloadManager] yang sama;
+/// isi chapter komik diambil segar saat tugasnya benar-benar jalan.
 class _SheetUnduh extends StatefulWidget {
   const _SheetUnduh({
     required this.detail,
@@ -1288,6 +1285,9 @@ class _SheetUnduhState extends State<_SheetUnduh> {
   bool _mengantre = false;
   EpisodeVideo? _videoAcuan;
   final ScrollController _scroll = ScrollController();
+
+  bool get _komik => slugKomikUnduh(widget.detail.anime.slug);
+  String get _satuan => _komik ? 'chapter' : 'episode';
 
   // Seleksi rentang tahan-geser (ala galeri, seperti Kotlin).
   int _jangkar = -1;
@@ -1316,6 +1316,13 @@ class _SheetUnduhState extends State<_SheetUnduh> {
   }
 
   Future<void> _muatKualitas() async {
+    if (_komik) {
+      // Chapter komik tidak punya stream: kualitasnya Tajam/Sedang/Hemat.
+      _pilihan = pilihanKualitasKomik;
+      _kualitas = _pilihan.first;
+      _memuatKualitas = false;
+      return;
+    }
     final slug = widget.awal?.slug ?? _tersedia.firstOrNull?.slug;
     if (slug == null || slug.isEmpty) {
       if (mounted) setState(() => _memuatKualitas = false);
@@ -1344,6 +1351,28 @@ class _SheetUnduhState extends State<_SheetUnduh> {
     final anime = widget.detail.anime;
     final dipilih = _tersedia.where((e) => _terpilih.contains(e.slug)).toList();
     var masuk = 0;
+    if (_komik) {
+      // Isi chapter diambil segar oleh antrean saat tugas jalan;
+      // di sini cukup catat chapter + kualitas pilihan.
+      for (final e in dipilih) {
+        final task = await DownloadManager.instance.enqueueKomik(
+          episodeSlug: e.slug,
+          animeSlug: anime.slug,
+          animeTitle: judul(anime),
+          episodeTitle: e.title.isEmpty ? 'Chapter ${e.label}' : e.title,
+          episodeNumber: e.label == '—' ? '' : e.label,
+          poster: anime.poster,
+          quality: _kualitas,
+        );
+        if (task != null) masuk++;
+      }
+      if (!mounted) return;
+      Navigator.pop(
+        context,
+        masuk > 0 ? 'Downloading $masuk chapters' : 'Already on this phone',
+      );
+      return;
+    }
     for (final e in dipilih) {
       try {
         final video =
@@ -1361,6 +1390,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
           animeTitle: judul(anime),
           episodeTitle: 'Episode ${e.label}',
           poster: anime.poster,
+          episodeNumber: e.label == '—' ? '' : e.label,
           sources: [
             for (final st in streams)
               DownloadSource(
@@ -1433,8 +1463,8 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               if (_tersedia.isEmpty)
                 Text(
                   detail.episodes.isEmpty
-                      ? 'Belum ada episode.'
-                      : 'Semua episode sudah tersimpan di perangkat.',
+                      ? 'Belum ada $_satuan.'
+                      : 'Semua $_satuan sudah tersimpan di perangkat.',
                   style: TextStyle(color: K.muted, fontSize: 12),
                 )
               else ...[
@@ -1483,12 +1513,19 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                       ],
                     ),
                   ),
+                if (_komik) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    keteranganKualitasKomik(_kualitas),
+                    style: const TextStyle(color: K.muted, fontSize: 11),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Episode',
+                        _komik ? 'Chapter' : 'Episode',
                         style: TextStyle(
                           color: K.text,
                           fontSize: 12,
@@ -1563,6 +1600,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                       itemBuilder: (context, i) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: _BarisPilihUnduh(
+                          komik: _komik,
                           episode: _tersedia[i],
                           poster: detail.anime.poster,
                           aktif: _terpilih.contains(_tersedia[i].slug),
@@ -1598,7 +1636,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                         Expanded(
                           child: Text(
                             _terpilih.isNotEmpty
-                                ? 'Unduh ${_terpilih.length} episode'
+                                ? 'Unduh ${_terpilih.length} $_satuan'
                                 : 'Unduh',
                             maxLines: 1,
                             style: TextStyle(
@@ -1686,11 +1724,13 @@ class _PilKualitas extends StatelessWidget {
 /// padding 6, miniatur 16:10 radius 11 + label EP, lingkaran cek 24.
 class _BarisPilihUnduh extends StatelessWidget {
   const _BarisPilihUnduh({
+    required this.komik,
     required this.episode,
     required this.poster,
     required this.aktif,
     required this.onTap,
   });
+  final bool komik;
   final Episode episode;
   final String poster;
   final bool aktif;
@@ -1730,7 +1770,7 @@ class _BarisPilihUnduh extends StatelessWidget {
                     left: 7,
                     bottom: 5,
                     child: Text(
-                      'EP ${episode.label}',
+                      '${komik ? 'CH' : 'EP'} ${episode.label}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -1746,7 +1786,7 @@ class _BarisPilihUnduh extends StatelessWidget {
           Expanded(
             child: Text(
               episode.title.isEmpty
-                  ? 'Episode ${episode.label}'
+                  ? '${komik ? 'Chapter' : 'Episode'} ${episode.label}'
                   : episode.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

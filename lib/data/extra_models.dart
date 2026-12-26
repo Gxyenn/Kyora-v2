@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'suara_pcm.dart';
 
 /* ------------------------------------------------------------------ Afinitas ---- */
 
@@ -760,33 +761,100 @@ class KyroomSuara {
       emoteN = intOf(j['emote_n']),
       chatN = intOf(j['chat_n']),
       chat = objectsOf(j['chat']).map(KyroomMessage.fromJson).toList(),
-      emote = objectsOf(j['emote']).map(KyroomEmote.fromJson).toList();
+      emote = objectsOf(j['emote']).map(KyroomEmote.fromJson).toList(),
+      suara = objectsOf(j['suara'])
+          .map((x) => PotonganSuaraMasuk(textOf(x['dari']), textOf(x['data'])))
+          .toList();
   final int n, nobarRev, emoteN, chatN;
   final KyroomNobar? nobar;
   final bool adaNobarRev;
   final List<KyroomMessage> chat;
   final List<KyroomEmote> emote;
+
+  /// Potongan PCM base64 dari anggota lain (long-poll gabungan).
+  final List<PotonganSuaraMasuk> suara;
 }
 
 /* ---------------------------------------------------------------- Reader komik ---- */
 
 class ChapterPage {
+  /// Chapter dari unduhan di perangkat: [images] berisi jalur berkas.
+  const ChapterPage.lokal({
+    required this.slug,
+    required this.title,
+    required this.images,
+    required this.prev,
+    required this.next,
+    this.daftar = const [],
+  }) : headers = const {},
+       nomor = '',
+       seriSlug = '',
+       seriJudul = '',
+       poster = '';
+
   ChapterPage.fromJson(Json j)
     : slug = textOf(j['slug']),
       title = textOf(j['title'], 'Chapter'),
-      images = (j['images'] is List ? j['images'] as List : const [])
-          .map((e) => textOf(e is Map ? (e['url'] ?? e['src']) : e))
-          .where((e) => e.startsWith('http'))
-          .toList(),
-      prev = textOf(objectOf(j['navigation'])['prev_chapter']),
-      next = textOf(objectOf(j['navigation'])['next_chapter']),
+      images = _gambarChapter(j['images']),
+      prev = _slugNav(j, 'prev_chapter'),
+      next = _slugNav(j, 'next_chapter'),
       headers = {
         for (final h in objectOf(j['image_headers']).entries)
           h.key: textOf(h.value),
-      };
+      },
+      nomor = textOf(objectOf(j['chapter'])['number']),
+      seriSlug = textOf(objectOf(j['comic'])['slug']),
+      seriJudul = textOf(objectOf(j['comic'])['title']),
+      poster = normalisasiPoster(textOf(objectOf(j['comic'])['poster'])),
+      daftar = objectsOf(
+        j['all_chapters'],
+      ).map(Episode.fromJson).where((e) => e.slug.isNotEmpty).toList();
+
+  /// Halaman berurutan menurut nomor `page` bila API menyertakannya
+  /// (port `parseChapter` Kotlin); tanpa nomor, urutan API dipertahankan.
+  static List<String> _gambarChapter(dynamic value) {
+    final mentah = value is List ? value : const [];
+    final berpasangan =
+        <(int, int, String)>[
+          for (var i = 0; i < mentah.length; i++)
+            (
+              mentah[i] is Map
+                  ? (int.tryParse('${mentah[i]['page']}') ?? i)
+                  : i,
+              i,
+              textOf(
+                mentah[i] is Map
+                    ? (mentah[i]['url'] ?? mentah[i]['src'])
+                    : mentah[i],
+              ),
+            ),
+        ]..sort((a, b) {
+          final c = a.$1.compareTo(b.$1);
+          return c != 0 ? c : a.$2.compareTo(b.$2);
+        });
+    return [
+      for (final e in berpasangan)
+        if (e.$3.startsWith('http')) e.$3,
+    ];
+  }
+
+  /// `prev_chapter`/`next_chapter` bisa slug polos atau objek `{slug}`.
+  static String _slugNav(Json j, String kunci) {
+    final v = objectOf(j['navigation'])[kunci];
+    final s = v is Map ? textOf(v['slug']) : textOf(v);
+    return s == 'null' ? '' : s;
+  }
+
   final String slug, title, prev, next;
   final List<String> images;
 
   /// Wajib dikirim saat memuat gambar, kalau tidak CDN membalas 403.
   final Map<String, String> headers;
+
+  /// Nomor chapter + identitas seri dari payload chapter (port
+  /// `ChapterKomik` Kotlin) — dipakai manifes unduhan offline.
+  final String nomor, seriSlug, seriJudul, poster;
+
+  /// Seluruh chapter seri (`all_chapters`) untuk daftar offline.
+  final List<Episode> daftar;
 }

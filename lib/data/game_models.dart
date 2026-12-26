@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'suara_pcm.dart';
 
 /// Pemain di room duel catur (port 1:1 `Game.kt`).
 class PemainGame {
@@ -28,7 +29,15 @@ class PemainGame {
     gayaAdmin: textOf(j['admin_tag_style']),
   );
 
-  final String id, nama, handle, avatarUrl, bingkai, peran, tag, gayaDev, gayaAdmin;
+  final String id,
+      nama,
+      handle,
+      avatarUrl,
+      bingkai,
+      peran,
+      tag,
+      gayaDev,
+      gayaAdmin;
   final bool developer;
 }
 
@@ -118,7 +127,9 @@ class RoomGame {
     mode: textOf(o['mode'], 'room'),
     tuan: o['tuan'] is Map ? PemainGame.fromJson(objectOf(o['tuan'])) : null,
     tamu: o['tamu'] is Map ? PemainGame.fromJson(objectOf(o['tamu'])) : null,
-    diajak: o['diajak'] is Map ? PemainGame.fromJson(objectOf(o['diajak'])) : null,
+    diajak: o['diajak'] is Map
+        ? PemainGame.fromJson(objectOf(o['diajak']))
+        : null,
     peranSaya: o['peran_saya'] == null ? '' : textOf(o['peran_saya']),
     untukSaya: o['untuk_saya'] == true,
     main: o['main'] is Map ? PapanGame.fromJson(objectOf(o['main'])) : null,
@@ -132,4 +143,15 @@ class RoomGame {
   final PapanGame? main;
   final List<PemainGame> penonton;
   final List<PesanGame> pesan;
+}
+
+/// Hasil long-poll suara catur: nomor terakhir + potongan PCM base64.
+class HasilSuaraGame {
+  HasilSuaraGame.fromJson(Json j)
+    : n = intOf(j['n']),
+      suara = objectsOf(j['suara'])
+          .map((x) => PotonganSuaraMasuk(textOf(x['dari']), textOf(x['data'])))
+          .toList();
+  final int n;
+  final List<PotonganSuaraMasuk> suara;
 }

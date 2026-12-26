@@ -396,12 +396,20 @@ class CatalogApi {
       return s.isEmpty ? null : _tandaiUntuk(s, m);
     }
 
+    final komik = objectOf(data['comic']);
     return ChapterPage.fromJson({
       ...data,
       'navigation': {
         'prev_chapter': tandai('prev_chapter'),
         'next_chapter': tandai('next_chapter'),
       },
+      // Slug seri + daftar chapter ditandai mode yang sama supaya
+      // manifes unduhan/reader offline tidak nyangkut ke katalog anime.
+      'comic': {...komik, 'slug': _tandaiUntuk(textOf(komik['slug']), m)},
+      'all_chapters': [
+        for (final e in objectsOf(data['all_chapters']))
+          {...e, 'slug': _tandaiUntuk(textOf(e['slug']), m)},
+      ],
     });
   }
 

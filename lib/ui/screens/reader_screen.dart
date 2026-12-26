@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/download_service.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../data/reader_progress.dart';
+import '../../data/unduh_komik.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -29,9 +32,14 @@ class ReaderScreen extends StatefulWidget {
     required this.slug,
     required this.title,
     this.detail,
+    this.hanyaUnduhan = false,
   });
   final String slug, title;
   final AnimeDetail? detail;
+
+  /// Dibuka dari Unduhan: daftar dan next/prev hanya berisi chapter
+  /// yang sudah diunduh (cermin `hanyaUnduhan` Kotlin).
+  final bool hanyaUnduhan;
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
@@ -44,6 +52,11 @@ class _ReaderScreenState extends State<ReaderScreen>
   SetelanBaca _setelan = SetelanBaca();
   late String _slug;
   ChapterPage? _chapter;
+
+  /// Chapter yang sedang dibaca berasal dari unduhan di perangkat:
+  /// `images` berisi jalur berkas, bukan URL.
+  bool _lokal = false;
+  ChapterLokal? _chapterLokal;
   bool _loading = true;
   String? _error;
 
@@ -93,11 +106,14 @@ class _ReaderScreenState extends State<ReaderScreen>
     _app = context.read<AppState>();
     _slug = widget.slug;
     WidgetsBinding.instance.addObserver(this);
+    // Ikon unduh di bilah atas mengikuti status antrean chapter ini.
+    DownloadManager.instance.addListener(_segarkanUnduhan);
     _mulai();
   }
 
   @override
   void dispose() {
+    DownloadManager.instance.removeListener(_segarkanUnduhan);
     WidgetsBinding.instance.removeObserver(this);
     _bilahTimer?.cancel();
     _xpTimer?.cancel();
@@ -132,7 +148,33 @@ class _ReaderScreenState extends State<ReaderScreen>
       _error = null;
     });
     try {
-      final chapter = await _app.catalog.chapter(slug);
+      // Chapter yang sudah diunduh dibaca dari perangkat, dengan atau
+      // tanpa internet (persis Kotlin). Dari Unduhan, tidak ada
+      // cadangan jaringan: navigasi dibatasi yang terunduh.
+      final unduhan = DownloadManager.instance.chapterLokal(
+        slug,
+        hanyaUnduhan: widget.hanyaUnduhan,
+      );
+      final ChapterPage chapter;
+      if (unduhan != null) {
+        chapter = ChapterPage.lokal(
+          slug: slug,
+          title: unduhan.judul,
+          images: unduhan.halaman,
+          prev: unduhan.sebelum,
+          next: unduhan.sesudah,
+          daftar: unduhan.daftar,
+        );
+        // Jalur berkas lokal menggantikan URL gambar.
+        _chapterLokal = unduhan;
+        _lokal = true;
+      } else if (widget.hanyaUnduhan) {
+        throw const AppFailure('Chapter ini belum terunduh.');
+      } else {
+        _chapterLokal = null;
+        _lokal = false;
+        chapter = await _app.catalog.chapter(slug);
+      }
       // Resume: store reader dulu, lalu riwayat koleksi (mis. dari perangkat
       // lain yang sudah tersinkron) — aturan 95% sama dengan Kotlin.
       final lokal = await _store.baca(slug);
@@ -242,13 +284,16 @@ class _ReaderScreenState extends State<ReaderScreen>
     final user = _app.user;
     unawaited(_store.simpan(slug, nomor, total));
     // Server: jalur yang sama dengan riwayat tontonan (Kotlin putHistory).
-    // Tanpa detail seri, entri riwayat tidak bisa dibentuk; progres lokal
-    // tetap tersimpan di store reader.
-    if (detail == null || user == null || chapter == null) return;
+    // Tanpa detail seri (dibuka dari Unduhan), identitas seri diambil
+    // dari manifes lokal supaya progres per halaman tetap tercatat;
+    // kiriman server yang gagal offline tidak menghapus progres lokal.
+    final lokal = _chapterLokal;
+    if (user == null || chapter == null) return;
+    if (detail == null && lokal == null) return;
     final entry = WatchEntry(
-      animeSlug: detail.anime.slug,
-      animeTitle: detail.anime.title,
-      poster: detail.anime.poster,
+      animeSlug: detail?.anime.slug ?? lokal!.seriSlug,
+      animeTitle: detail?.anime.title ?? lokal!.seriJudul,
+      poster: detail?.anime.poster ?? lokal!.poster,
       episodeSlug: slug,
       episodeTitle: chapter.title,
       positionMs: nomor * 1000,
@@ -463,6 +508,25 @@ class _ReaderScreenState extends State<ReaderScreen>
     final bolehMuat =
         !_vertikal || (i >= _halamanKini - 3 && i <= _halamanKini + 6);
     if (!bolehMuat) return const SizedBox(height: 420);
+    if (_lokal) {
+      // Halaman dari berkas unduhan di perangkat.
+      return Image.file(
+        File(url),
+        key: ValueKey('lokal:$url#${_setelan.kualitas.name}'),
+        width: double.infinity,
+        fit: BoxFit.fitWidth,
+        cacheWidth: lebarCachePx.round().clamp(1, 1 << 30),
+        errorBuilder: (_, _, _) => const SizedBox(
+          height: 220,
+          child: Center(
+            child: Text(
+              'Halaman unduhan tidak bisa dibaca.',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+        ),
+      );
+    }
     return CachedNetworkImage(
       key: ValueKey('$url#${_ulangHalaman[i] ?? 0}#${_setelan.kualitas.name}'),
       imageUrl: url,
@@ -622,6 +686,126 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   void _simpanSetelan() => unawaited(_setelan.simpan());
 
+  String _tandaUnduhan = '';
+
+  void _segarkanUnduhan() {
+    final t = DownloadManager.instance.byEpisode(_slug);
+    final tanda = t == null ? '' : '${t.status}:${t.received}/${t.total}';
+    if (tanda != _tandaUnduhan && mounted) {
+      setState(() => _tandaUnduhan = tanda);
+    }
+  }
+
+  /// Entri unduhan dari reader: unduh chapter yang sedang dibaca.
+  Widget _tombolUnduh() {
+    final t = DownloadManager.instance.byEpisode(_slug);
+    if (t != null && t.done) {
+      return _TombolBulat(
+        KyoraIcons.checkCircle,
+        'Sudah terunduh',
+        () => message(context, 'Chapter ini sudah terunduh.'),
+      );
+    }
+    final jalan = t != null && t.status == 'downloading';
+    return _TombolBulat(
+      KyoraIcons.download,
+      jalan
+          ? 'Mengunduh halaman ${t.received}/${t.total}'
+          : 'Unduh chapter ini',
+      () => unawaited(_unduhChapterIni()),
+    );
+  }
+
+  Future<void> _unduhChapterIni() async {
+    final chapter = _chapter;
+    if (chapter == null) return;
+    final t = DownloadManager.instance.byEpisode(_slug);
+    if (t != null && !t.done && t.status != 'error') {
+      // Sudah di antrean/dijeda: lanjutkan, jangan antrekan ulang.
+      await DownloadManager.instance.resume(_slug);
+      return;
+    }
+    var kualitas = pilihanKualitasKomik.first;
+    final pilih = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Unduh chapter ini',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  chapter.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: K.muted, fontSize: 12),
+                ),
+                _Pilihan(
+                  'Resolusi',
+                  pilihanKualitasKomik,
+                  pilihanKualitasKomik.indexOf(kualitas),
+                  (i) => setS(() => kualitas = pilihanKualitasKomik[i]),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  keteranganKualitasKomik(kualitas),
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(ctx, kualitas),
+                    child: const Text('Unduh'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (pilih == null || !mounted) return;
+    final detail = widget.detail;
+    final lokal = _chapterLokal;
+    final seriSlug =
+        detail?.anime.slug ??
+        (lokal?.seriSlug.isNotEmpty == true
+            ? lokal!.seriSlug
+            : chapter.seriSlug.isNotEmpty
+            ? chapter.seriSlug
+            : _slug.replaceFirst(RegExp(r'-chapter-.*$'), ''));
+    final nomor = chapter.nomor.isNotEmpty
+        ? chapter.nomor
+        : Episode(_slug, chapter.title, '').label;
+    await DownloadManager.instance.enqueueKomik(
+      episodeSlug: _slug,
+      animeSlug: seriSlug,
+      animeTitle: detail?.anime.title ?? widget.title,
+      episodeTitle: chapter.title,
+      episodeNumber: nomor == '—' ? '' : nomor,
+      poster: detail?.anime.poster ?? chapter.poster,
+      quality: pilih,
+    );
+    if (mounted) message(context, 'Downloading 1 chapter');
+  }
+
   void _bukaPengaturan() {
     unawaited(
       _bukaSheet(
@@ -734,7 +918,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   void _bukaDaftarChapter() {
-    final chapters = widget.detail?.episodes ?? const <Episode>[];
+    final chapters =
+        widget.detail?.episodes ?? _chapter?.daftar ?? const <Episode>[];
     if (chapters.isEmpty) return;
     // Terbaru di atas; dibuka langsung di sekitar chapter yang sedang dibaca.
     final urut = chapters.reversed.toList();
@@ -920,6 +1105,8 @@ class _ReaderScreenState extends State<ReaderScreen>
               ),
             ),
             const SizedBox(width: 10),
+            _tombolUnduh(),
+            const SizedBox(width: 8),
             _TombolBulat(
               KyoraIcons.settings,
               'Pengaturan baca',
@@ -933,7 +1120,9 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   Widget _bilahBawah(MediaQueryData mq) {
     final c = _chapter!;
-    final adaDaftar = widget.detail?.episodes.isNotEmpty ?? false;
+    final adaDaftar =
+        (widget.detail?.episodes.isNotEmpty ?? false) ||
+        (_chapter?.daftar.isNotEmpty ?? false);
     return Positioned(
       left: 12,
       right: 12,

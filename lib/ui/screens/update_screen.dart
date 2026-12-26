@@ -1,73 +1,256 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/apk_updater.dart';
 import '../../core/config.dart';
-import '../../core/system_controls.dart';
 import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// Layar wajib/perbarui aplikasi dari rilis GitHub (via `/update/check`).
+/// Layar pembaruan — port `ui/screens/UpdateScreen.kt`.
+///
+/// Alurnya: unduh otomatis → begitu selesai, langsung minta Android
+/// memasangnya. Dialog "Pasang aplikasi ini?" milik sistem dan tidak bisa
+/// dilewati; kalau izin "sumber tidak dikenal" belum aktif, layar izinnya
+/// dibuka sendiri dan pemasang menyusul begitu pengguna kembali.
+///
+/// Gerbang wajib ([mandatory]) tidak menyediakan tombol tunda. Dibuka manual
+/// (tidak wajib) boleh ditutup lewat "Nanti saja"/tombol kembali, dan bila
+/// belum ada info rilis layar ini memeriksa dulu ke server.
 class UpdateScreen extends StatefulWidget {
-  const UpdateScreen({super.key, this.mandatory = false, this.update});
+  const UpdateScreen({
+    super.key,
+    this.mandatory = false,
+    this.update,
+    this.downloader,
+    this.installer,
+  });
   final bool mandatory;
   final AppUpdate? update;
+
+  /// Suntikan untuk pengujian; bawaan memakai implementasi asli.
+  final ApkDownloader? downloader;
+  final ApkInstaller? installer;
   @override
   State<UpdateScreen> createState() => _UpdateScreenState();
 }
 
-class _UpdateScreenState extends State<UpdateScreen> {
+class _UpdateScreenState extends State<UpdateScreen>
+    with WidgetsBindingObserver {
+  late final ApkDownloader _downloader = widget.downloader ?? ApkDownloader();
+  late final ApkInstaller _installer =
+      widget.installer ?? const MethodChannelApkInstaller();
+
   AppUpdate? _update;
-  bool _loading = true, _busy = false;
+  ApkUpdatePhase _phase = ApkUpdatePhase.menyiapkan;
+  double? _progress;
+  int _receivedBytes = 0;
   String? _error;
+  File? _apk;
+  bool? _canInstall;
+  bool _checking = false;
+
+  /// Nomor percobaan unduhan; hasil percobaan lama diabaikan.
+  int _attempt = 0;
+
+  /// Layar izin pemasangan sudah dibuka otomatis (jangan berulang).
+  bool _izinOtomatis = false;
+
+  /// Penyerahan ke pemasang sedang berjalan (jangan dobel).
+  bool _menyerahkan = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _update = widget.update ?? context.read<AppState>().availableUpdate;
-    if (_update != null) _loading = false;
+    unawaited(_refreshCanInstall());
     // Layar gerbang sudah membawa hasil cek startup/berkala; jangan
     // memanggil /update/check lagi tiap layar ini tampil.
-    if (!widget.mandatory || _update == null) _check();
+    if (_update != null) {
+      // Unduh otomatis: pengguna tidak perlu menekan apa pun untuk mulai.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _mulaiUnduh());
+    } else {
+      unawaited(_check());
+    }
+  }
+
+  @override
+  void dispose() {
+    _attempt++;
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Pengguna mungkin baru memberi izin di Setelan lalu kembali:
+    // periksa ulang, dan pemasang langsung terbuka bila sudah boleh.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshCanInstall(laluPasang: true));
+    }
+  }
+
+  Future<void> _refreshCanInstall({bool laluPasang = false}) async {
+    final boleh = await _installer.canInstall();
+    if (!mounted) return;
+    setState(() => _canInstall = boleh);
+    if (laluPasang &&
+        boleh &&
+        _phase == ApkUpdatePhase.siapDipasang &&
+        _apk != null) {
+      unawaited(_pasangOtomatis(_attempt));
+    }
   }
 
   Future<void> _check() async {
     setState(() {
-      _loading = _update == null;
+      _checking = true;
       _error = null;
     });
     try {
       final u = await context.read<AppState>().cloud.refreshUpdate();
       if (!mounted) return;
-      setState(() {
-        if (u.url.isNotEmpty && u.newerThan(AppConfig.appVersionCode)) {
-          _update = u;
-        }
-        _loading = false;
-      });
+      setState(() => _checking = false);
+      if (u.url.isNotEmpty && u.newerThan(AppConfig.appVersionCode)) {
+        setState(() => _update = u);
+        unawaited(_mulaiUnduh());
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _update == null ? friendlyError(e) : null;
-        _loading = false;
+        _checking = false;
+        if (_update == null) _error = friendlyError(e);
       });
     }
   }
 
-  Future<void> _buka() async {
+  Future<void> _mulaiUnduh() async {
     final u = _update;
-    if (u == null || u.url.isEmpty) return;
-    setState(() => _busy = true);
-    final ok = await SystemControls.openUrl(u.url);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) {
-      message(
-        context,
-        const AppFailure('Tautan unduhan belum bisa dibuka di perangkat ini.'),
+    if (u == null || u.url.isEmpty || !mounted) return;
+    final attempt = ++_attempt;
+    setState(() {
+      _phase = ApkUpdatePhase.mengunduh;
+      _progress = 0;
+      _receivedBytes = 0;
+      _error = null;
+      _apk = null;
+      _izinOtomatis = false;
+      _menyerahkan = false;
+    });
+    try {
+      final file = await _downloader.download(
+        url: u.url,
+        version: u.version,
+        onProgress: (p) {
+          if (!mounted || attempt != _attempt) return;
+          final fraction = p.fraction;
+          // Cukup gambar ulang saat persen berubah (atau MB berubah
+          // bila total tidak diketahui).
+          final berubah = fraction != null
+              ? (fraction * 100).floor() != ((_progress ?? 0) * 100).floor()
+              : p.received ~/ (1024 * 1024) != _receivedBytes ~/ (1024 * 1024);
+          if (!berubah && _phase == ApkUpdatePhase.mengunduh) return;
+          setState(() {
+            _progress = fraction;
+            _receivedBytes = p.received;
+          });
+        },
       );
+      if (!mounted || attempt != _attempt) return;
+      setState(() {
+        _apk = file;
+        _progress = 1;
+        _phase = ApkUpdatePhase.siapDipasang;
+      });
+      await _lanjutSetelahUnduh(attempt);
+    } catch (e) {
+      if (!mounted || attempt != _attempt) return;
+      setState(() {
+        _error = e is ApkUpdateException ? e.message : 'Download failed';
+        _phase = ApkUpdatePhase.gagal;
+      });
+    }
+  }
+
+  /// Unduhan selesai: pasang langsung, atau buka layar izinnya dulu.
+  Future<void> _lanjutSetelahUnduh(int attempt) async {
+    if (_canInstall == null) await _refreshCanInstall();
+    if (!mounted || attempt != _attempt) return;
+    if (_canInstall ?? false) {
+      await _pasangOtomatis(attempt);
+    } else if (!_izinOtomatis) {
+      // Kyora membuka layar izin itu SENDIRI — pengguna tidak perlu
+      // menekan apa pun. Begitu izin diberikan dan aplikasi kembali,
+      // pemasang langsung terbuka lewat didChangeAppLifecycleState.
+      _izinOtomatis = true;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted || attempt != _attempt) return;
+      await _installer.openInstallPermission();
+    }
+  }
+
+  Future<void> _pasangOtomatis(int attempt) async {
+    if (_menyerahkan || _apk == null) return;
+    _menyerahkan = true;
+    setState(() => _phase = ApkUpdatePhase.memasang);
+    // Jeda kecil supaya pesan "unduhan selesai" sempat terbaca sebelum
+    // dialog sistem.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted || attempt != _attempt) return;
+    try {
+      await _installer.install(_apk!);
+    } catch (e) {
+      if (!mounted || attempt != _attempt) return;
+      setState(() {
+        _error = e is ApkUpdateException
+            ? e.message
+            : 'Cannot open the package installer';
+        _phase = ApkUpdatePhase.gagal;
+      });
+    } finally {
+      _menyerahkan = false;
+    }
+  }
+
+  /// Tombol manual "Pasang sekarang" / buka dialog lagi. Kegagalan di sini
+  /// tidak membuang unduhan: tetap di fase siap dengan pesan galat.
+  Future<void> _pasangManual() async {
+    final apk = _apk;
+    if (apk == null || _menyerahkan) return;
+    _menyerahkan = true;
+    setState(() {
+      _phase = ApkUpdatePhase.memasang;
+      _error = null;
+    });
+    try {
+      await _installer.install(apk);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApkUpdateException
+            ? e.message
+            : 'Cannot open the package installer';
+        _phase = ApkUpdatePhase.siapDipasang;
+      });
+    } finally {
+      _menyerahkan = false;
+    }
+  }
+
+  Future<void> _sudahDiizinkan() async {
+    await _refreshCanInstall();
+    if (!mounted) return;
+    if (!(_canInstall ?? false)) {
+      setState(() => _error = 'Install permission is still off');
+    } else if (_phase == ApkUpdatePhase.siapDipasang && _apk != null) {
+      setState(() => _error = null);
+      unawaited(_pasangOtomatis(_attempt));
     }
   }
 
@@ -79,116 +262,275 @@ class _UpdateScreenState extends State<UpdateScreen> {
       canPop: !widget.mandatory,
       child: Scaffold(
         backgroundColor: K.background,
-        appBar: AppBar(
-          automaticallyImplyLeading: !widget.mandatory,
-          title: const Text('Perbarui Kyora'),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(KyoraIcons.download, color: K.accent, size: 28),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    u == null
-                        ? 'Kyora sudah versi terbaru'
-                        : 'Versi ${u.version} tersedia',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Versi terpasang: ${AppConfig.appVersion} (${AppConfig.appVersionCode})',
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
-                  ),
-                  if (_loading) ...[
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const KyoraFaceAvatar(size: 84),
                     const SizedBox(height: 16),
-                    const CircularProgressIndicator(),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
+                    const Text(
+                      'Pembaruan Kyora',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.rose, fontSize: 11.5),
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ],
-                  if (u != null && u.notes.isNotEmpty) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 6),
+                    Text(
+                      u == null
+                          ? 'Kyora sudah versi terbaru · you have '
+                                '${AppConfig.appVersion}'
+                          : 'Version ${u.version} is ready · you have '
+                                '${AppConfig.appVersion}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 18),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: K.elevated,
-                        borderRadius: BorderRadius.circular(14),
+                        color: K.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: K.border),
                       ),
-                      child: Text(
-                        u.notes,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 12,
-                          height: 1.5,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'What’s new',
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            (u == null || u.notes.trim().isEmpty)
+                                ? 'Fixes and improvements.'
+                                : u.notes,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11,
+                              height: 17 / 11,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    if (u == null) _bagianCek() else _bagianFase(),
+                    const SizedBox(height: 14),
+                    if (widget.mandatory)
+                      const Text(
+                        'This update is required. You can use the app again '
+                        'after installing it.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: K.muted, fontSize: 10.5),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: const Text('Nanti saja'),
+                      ),
+                    const SizedBox(height: 24),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (u != null)
-              FilledButton.icon(
-                onPressed: _busy ? null : _buka,
-                icon: const Icon(KyoraIcons.openInNew, size: 18),
-                label: Text(
-                  _busy
-                      ? 'Membuka…'
-                      : widget.mandatory
-                      ? 'Perbarui sekarang'
-                      : 'Unduh pembaruan',
                 ),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: _loading ? null : _check,
-                icon: const Icon(KyoraIcons.refresh, size: 18),
-                label: const Text('Periksa ulang'),
               ),
-            if (!widget.mandatory) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Nanti saja'),
-              ),
-            ],
-            const SizedBox(height: 12),
-            const Text(
-              'Pembaruan diunduh dari rilis resmi GitHub Kyora. Setelah terunduh, buka berkas APK untuk memasangnya.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: K.muted, fontSize: 11, height: 1.4),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  /// Belum ada info rilis yang lebih baru: periksa/periksa ulang.
+  Widget _bagianCek() {
+    return Column(
+      children: [
+        if (_checking) ...[
+          SizedBox(
+            width: 15,
+            height: 15,
+            child: CircularProgressIndicator(color: K.primary, strokeWidth: 2),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Memeriksa…',
+            style: TextStyle(color: K.muted, fontSize: 11.5),
+          ),
+        ] else ...[
+          if (_error != null) ...[
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 11.5),
+            ),
+            const SizedBox(height: 12),
+          ],
+          OutlinedButton.icon(
+            onPressed: _check,
+            icon: const Icon(KyoraIcons.refresh, size: 15),
+            label: const Text('Periksa ulang'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _bagianFase() {
+    switch (_phase) {
+      case ApkUpdatePhase.menyiapkan:
+      case ApkUpdatePhase.mengunduh:
+        final persen = _progress;
+        return Column(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(50),
+              child: LinearProgressIndicator(
+                value: persen,
+                minHeight: 6,
+                color: K.primary,
+                backgroundColor: K.borderFill,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              persen != null
+                  ? 'Mengunduh… ${(persen * 100).floor()}%'
+                  : 'Mengunduh… '
+                        '${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+              style: const TextStyle(color: K.muted, fontSize: 11),
+            ),
+          ],
+        );
+      case ApkUpdatePhase.siapDipasang:
+        if (!(_canInstall ?? false)) {
+          return Column(
+            children: [
+              const Text(
+                'Android needs install permission first. Kyora opened the '
+                'permission screen for you. Turn it on there and the '
+                'installer will open.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: K.muted, fontSize: 11, height: 17 / 11),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => _installer.openInstallPermission(),
+                style: _gayaTombol,
+                icon: const Icon(KyoraIcons.settings, size: 15),
+                label: const Text('Open install permission'),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: _sudahDiizinkan,
+                child: Text(
+                  'I have allowed it',
+                  style: TextStyle(color: K.primary, fontSize: 12),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: K.rose, fontSize: 11.5),
+                ),
+              ],
+            ],
+          );
+        }
+        return Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(KyoraIcons.checkCircle, color: K.success, size: 16),
+                const SizedBox(width: 8),
+                const Text(
+                  'Download done. Opening installer…',
+                  style: TextStyle(color: K.success, fontSize: 11.5),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _pasangManual,
+              style: _gayaTombol,
+              child: const Text('Pasang sekarang'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: K.rose, fontSize: 11.5),
+              ),
+            ],
+          ],
+        );
+      case ApkUpdatePhase.memasang:
+        return Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(
+                    color: K.primary,
+                    strokeWidth: 2,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                const Text(
+                  'Menunggu konfirmasi pemasangan…',
+                  style: TextStyle(color: K.muted, fontSize: 11.5),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: _pasangManual,
+              child: Text(
+                'Open the install dialog again',
+                style: TextStyle(color: K.primary, fontSize: 11.5),
+              ),
+            ),
+          ],
+        );
+      case ApkUpdatePhase.gagal:
+        return Column(
+          children: [
+            Text(
+              _error ?? 'Download failed',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 11.5),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _mulaiUnduh,
+              style: _gayaTombol,
+              icon: const Icon(KyoraIcons.download, size: 15),
+              label: const Text('Try downloading again'),
+            ),
+          ],
+        );
+    }
+  }
+
+  ButtonStyle get _gayaTombol => FilledButton.styleFrom(
+    backgroundColor: K.aksiIsi,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+  );
 }

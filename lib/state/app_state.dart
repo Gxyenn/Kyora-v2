@@ -8,6 +8,7 @@ import '../core/config.dart';
 import '../core/title_pref.dart';
 import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
+import '../data/download_service.dart';
 import '../data/models.dart';
 import '../data/clan.dart';
 import '../data/extra_models.dart';
@@ -100,7 +101,19 @@ class AppState extends ChangeNotifier {
         unawaited(_daftarTokenAman(t));
     PushService.instance.saatGift = () => unawaited(_segarkanProfil());
     PushService.instance.revisi.addListener(_revisiNotifikasi);
+    // Unduhan per-akun: ruang unduhan mengikuti akun yang masuk
+    // (cermin DownloadStore kunci per akun Kotlin).
+    addListener(_sinkronAkunUnduhan);
   }
+
+  String? _akunUnduhanTerakhir;
+  void _sinkronAkunUnduhan() {
+    final id = user?.id;
+    if (id == _akunUnduhanTerakhir) return;
+    _akunUnduhanTerakhir = id;
+    unawaited(DownloadManager.instance.setAccount(id));
+  }
+
   final SharedPreferences preferences;
   final CatalogApi catalog;
   final CloudApi cloud;
@@ -1814,10 +1827,15 @@ class AppState extends ChangeNotifier {
     _historyEpisodeTombstone.clear();
     _bookmarkPending.clear();
     await catalog.clearCache();
-    final unduhan = preferences.getString('downloads:v1');
+    // Catatan unduhan per-akun dipertahankan (berkas milik perangkat,
+    // ruangnya terisolasi per akun).
+    final unduhan = {
+      for (final k in preferences.getKeys())
+        if (k.startsWith('downloads:')) k: preferences.getString(k),
+    };
     await preferences.clear();
-    if (unduhan != null) {
-      await preferences.setString('downloads:v1', unduhan);
+    for (final e in unduhan.entries) {
+      if (e.value != null) await preferences.setString(e.key, e.value!);
     }
     catalog.mode = 'anime';
     englishTitles.value = false;

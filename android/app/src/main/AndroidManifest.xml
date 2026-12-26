@@ -2,8 +2,24 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Unduhan latar: foreground service tipe dataSync (Android 14+). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- flutter_local_notifications: aksi notifikasi dari background. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+      Pembaruan mandiri: Kyora mengunduh APK rilis dari GitHub lalu menyerahkannya ke pemasang
+      paket Android. Dialog izin pemasangan tetap milik sistem (tidak bisa dilewati aplikasi
+      mana pun); izin ini hanya menyatakan bahwa Kyora memang berniat memasang paket.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Suara PCM Kyroom/catur: mikrofon, rute audio, layanan latar depan. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:label="Kyora"
         android:allowBackup="true"
@@ -14,6 +30,7 @@
         <activity
             android:name=".MainActivity"
             android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -44,6 +61,11 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/kyora_primary" />
+        <!-- Obrolan suara Kyroom tetap jalan di latar belakang. -->
+        <service
+            android:name=".suara.SuaraService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback|microphone" />
         <!-- flutter_local_notifications: penerima aksi terjadwal/background. -->
         <receiver
             android:exported="false"
@@ -61,6 +83,22 @@
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
+        <!-- Membagikan APK pembaruan di filesDir/update kepada pemasang paket Android. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/kyora_paths" />
+        </provider>
+        <!-- Unduhan episode di latar belakang: FGS penahan proses +
+             notifikasi progres (port DownloadService Kotlin). -->
+        <service
+            android:name=".DownloadFgsService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

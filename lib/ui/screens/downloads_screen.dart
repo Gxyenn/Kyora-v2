@@ -7,12 +7,14 @@ import 'package:video_player/video_player.dart';
 
 import '../../data/catalog_api.dart';
 import '../../data/download_service.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/broadcast_offline.dart';
 import '../widgets/common.dart';
 import '../widgets/mode_sheet.dart';
+import 'reader_screen.dart';
 
 /// Daftar unduhan offline: progres, jeda/lanjut, hapus, dan putar lokal.
 class DownloadsScreen extends StatefulWidget {
@@ -50,6 +52,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ],
           ),
           actions: [
+            ListenableBuilder(
+              listenable: DownloadManager.instance,
+              builder: (context, _) =>
+                  DownloadManager.instance.tasks.any((t) => t.status == 'error')
+                  ? IconButton(
+                      tooltip: 'Retry all',
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: () => DownloadManager.instance.retryAll(),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             IconButton(
               tooltip: 'Ganti mode',
               icon: const Icon(Icons.swap_horiz_rounded),
@@ -67,17 +80,40 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               final tasks = DownloadManager.instance.tasks
                   .where((t) => CatalogApi.modeSlug(t.animeSlug) == mode)
                   .toList();
+              final komikMode = const [
+                'manga',
+                'manhwa',
+                'manhua',
+              ].contains(mode);
+              final satuan = komikMode ? 'chapter' : 'episode';
               if (tasks.isEmpty) {
-                return const StatusPanel(
+                return StatusPanel(
                   title: 'Belum ada unduhan',
-                  subtitle:
-                      'Buka episode di layar Tonton, tekan pengaturan pemutar, lalu pilih Unduh episode.',
+                  subtitle: komikMode
+                      ? 'Buka judul komik, ketuk tombol unduh di daftar chapter, lalu pilih yang mau disimpan.'
+                      : 'Buka judul anime, ketuk tombol unduh di daftar episode, lalu pilih yang mau disimpan.',
                   icon: KyoraIcons.download,
                 );
               }
               final grup = <String, List<DownloadTask>>{};
               for (final t in tasks) {
                 (grup[t.animeSlug] ??= []).add(t);
+              }
+              for (final g in grup.values) {
+                g.sort(
+                  (a, b) =>
+                      Episode(
+                        a.episodeSlug,
+                        a.episodeTitle,
+                        a.episodeNumber,
+                      ).order.compareTo(
+                        Episode(
+                          b.episodeSlug,
+                          b.episodeTitle,
+                          b.episodeNumber,
+                        ).order,
+                      ),
+                );
               }
               Widget kartu(DownloadTask t) {
                 final aktif = t.status == 'downloading';
@@ -117,7 +153,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${t.episodeTitle}${t.sources.isNotEmpty ? ' · ${t.sources.first.quality} · ${t.sources.first.host}' : ''}',
+                                  '${t.episodeTitle}${t.quality.isNotEmpty ? ' · ${t.quality}' : ''}${!t.komik && t.host.isNotEmpty ? ' · ${t.host}' : ''} · ${formatUkuranUnduhan(t.ukuran)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -140,15 +176,22 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   switch (t.status) {
-                                    'done' => 'Selesai · siap diputar offline',
+                                    'done' =>
+                                      'Selesai · ${formatUkuranUnduhan(t.ukuran)} · siap ${t.komik ? 'dibaca' : 'diputar'} offline',
                                     'downloading' =>
-                                      'Mengunduh ${t.total > 0 ? '${(t.progress * 100).round()}%' : '${t.received ~/ 1024} KB'}',
-                                    'paused' => 'Dijeda',
+                                      t.komik
+                                          ? 'Mengunduh halaman ${t.received}/${t.total} · ${formatUkuranUnduhan(t.ukuran)}'
+                                          : 'Mengunduh ${(t.progress * 100).round()}%${t.total > 0 && t.received > t.total ? '' : ' · ${formatUkuranUnduhan(t.ukuran)}'}',
+                                    'paused' =>
+                                      t.komik && t.total > 0
+                                          ? 'Dijeda · halaman ${t.received}/${t.total} · ${formatUkuranUnduhan(t.ukuran)}'
+                                          : 'Dijeda ${(t.progress * 100).round()}% · ${formatUkuranUnduhan(t.ukuran)}',
                                     'error' =>
                                       t.error.isEmpty
                                           ? 'Gagal mengunduh'
                                           : t.error,
-                                    _ => 'Menunggu antrean',
+                                    _ =>
+                                      'Menunggu antrean${t.quality.isNotEmpty ? ' · ${t.quality}' : ''}',
                                   },
                                   style: TextStyle(
                                     color: t.status == 'error'
@@ -166,14 +209,41 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          if (t.done)
+                          TextButton.icon(
+                            onPressed: () => _detailUnduhan(context, t),
+                            icon: const Icon(
+                              Icons.info_outline_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('Detail'),
+                          ),
+                          if (t.status == 'error')
+                            TextButton.icon(
+                              onPressed: () => DownloadManager.instance.resume(
+                                t.episodeSlug,
+                              ),
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('Coba lagi'),
+                            )
+                          else if (t.done)
                             TextButton.icon(
                               onPressed: () => openPage(
                                 context,
-                                OfflinePlayerScreen(task: t),
+                                t.komik
+                                    ? ReaderScreen(
+                                        slug: t.episodeSlug,
+                                        title: t.animeTitle,
+                                        hanyaUnduhan: true,
+                                      )
+                                    : OfflinePlayerScreen(task: t),
                               ),
-                              icon: const Icon(KyoraIcons.playArrow, size: 17),
-                              label: const Text('Putar'),
+                              icon: Icon(
+                                t.komik
+                                    ? Icons.menu_book_rounded
+                                    : KyoraIcons.playArrow,
+                                size: 17,
+                              ),
+                              label: Text(t.komik ? 'Baca' : 'Putar'),
                             )
                           else if (aktif)
                             TextButton.icon(
@@ -235,7 +305,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Text(
-                    '${tasks.where((t) => t.done).length}/${tasks.length} episode siap diputar offline',
+                    '${tasks.where((t) => t.done).length}/${tasks.length} $satuan siap ${komikMode ? 'dibaca' : 'diputar'} offline · ${formatUkuranUnduhan(tasks.fold(0, (a, t) => a + t.ukuran))}',
                     style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                   const SizedBox(height: 10),
@@ -254,9 +324,48 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       ),
                       title: Text(g.first.animeTitle),
                       subtitle: Text(
-                        '${g.where((t) => t.done).length}/${g.length} episode terunduh',
+                        '${g.where((t) => t.done).length}/${g.length} $satuan terunduh · ${formatUkuranUnduhan(g.fold(0, (a, t) => a + t.ukuran))}',
                       ),
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (d) => AlertDialog(
+                                  backgroundColor: K.sheetSurface,
+                                  title: const Text(
+                                    'Hapus semua unduhan judul ini?',
+                                  ),
+                                  content: Text(
+                                    '${g.length} $satuan ${g.first.animeTitle} akan dihapus dari perangkat.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, true),
+                                      child: const Text(
+                                        'Hapus',
+                                        style: TextStyle(color: K.destructive),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) {
+                                await DownloadManager.instance.hapusJudul(
+                                  g.first.animeSlug,
+                                );
+                              }
+                            },
+                            icon: const Icon(KyoraIcons.deleteSweep, size: 16),
+                            label: const Text('Hapus semua'),
+                          ),
+                        ),
                         for (final t in g)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
@@ -286,11 +395,44 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
   VideoPlayerController? _controller;
   String? _error;
   bool _loading = true;
+  Timer? _simpanTimer;
+  late final AppState _app;
 
   @override
   void initState() {
     super.initState();
+    _app = context.read<AppState>();
     _open();
+    // Progres + XP sama seperti pemutar daring (Kotlin: tonton
+    // unduhan tetap tercatat riwayatnya).
+    _simpanTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      final c = _controller;
+      if (c != null && c.value.isPlaying) {
+        _app.recordWatchSeconds(5);
+        unawaited(_simpanProgres());
+      }
+    });
+  }
+
+  Future<void> _simpanProgres() async {
+    final c = _controller;
+    if (c == null ||
+        !c.value.isInitialized ||
+        c.value.duration.inMilliseconds <= 0) {
+      return;
+    }
+    await _app.saveProgress(
+      WatchEntry(
+        animeSlug: widget.task.animeSlug,
+        animeTitle: widget.task.animeTitle,
+        poster: widget.task.poster,
+        episodeSlug: widget.task.episodeSlug,
+        episodeTitle: widget.task.episodeTitle,
+        positionMs: c.value.position.inMilliseconds,
+        durationMs: c.value.duration.inMilliseconds,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   Future<void> _open() async {
@@ -306,6 +448,11 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
         return;
       }
       c.addListener(_tick);
+      // Lanjutkan dari posisi terakhir, sama seperti pemutar daring.
+      final sebelumnya = _app.entryFor(widget.task.episodeSlug);
+      if (sebelumnya != null && !sebelumnya.completed) {
+        await c.seekTo(Duration(milliseconds: sebelumnya.positionMs));
+      }
       await c.play();
       setState(() {
         _controller = c;
@@ -328,6 +475,9 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
 
   @override
   void dispose() {
+    _simpanTimer?.cancel();
+    unawaited(_simpanProgres());
+    unawaited(_app.finishWatchSession());
     _controller?.removeListener(_tick);
     _controller?.dispose();
     super.dispose();
@@ -416,6 +566,17 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
                   ),
                   child: Row(
                     children: [
+                      IconButton(
+                        tooltip: 'Mundur 10 detik',
+                        icon: const Icon(
+                          KyoraIcons.replay10,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: () => c.seekTo(
+                          c.value.position - const Duration(seconds: 10),
+                        ),
+                      ),
                       Text(
                         _time(c.value.position),
                         style: const TextStyle(
@@ -445,6 +606,17 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
                           fontSize: 11,
                         ),
                       ),
+                      IconButton(
+                        tooltip: 'Maju 10 detik',
+                        icon: const Icon(
+                          KyoraIcons.forward10,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: () => c.seekTo(
+                          c.value.position + const Duration(seconds: 10),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -461,4 +633,64 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       ),
     );
   }
+}
+
+/// Detail satu unduhan: kualitas/host yang dipakai, ukuran, progres,
+/// status, dan galat terakhir.
+void _detailUnduhan(BuildContext context, DownloadTask t) {
+  String baris(String label, String nilai) => '$label: $nilai';
+  final status = switch (t.status) {
+    'done' => 'Selesai',
+    'downloading' =>
+      t.komik
+          ? 'Mengunduh halaman ${t.received}/${t.total}'
+          : 'Mengunduh ${(t.progress * 100).round()}%',
+    'paused' =>
+      t.komik && t.total > 0
+          ? 'Dijeda · halaman ${t.received}/${t.total}'
+          : 'Dijeda ${(t.progress * 100).round()}%',
+    'error' => 'Gagal',
+    _ => 'Menunggu antrean',
+  };
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: K.sheetSurface,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${t.animeTitle} — ${t.episodeTitle}',
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final teks in [
+              baris('Status', status),
+              baris('Kualitas', t.quality.isEmpty ? '—' : t.quality),
+              if (!t.komik && t.host.isNotEmpty) baris('Sumber', t.host),
+              if (t.komik && t.total > 0)
+                baris('Halaman', '${t.received}/${t.total}'),
+              baris('Ukuran', formatUkuranUnduhan(t.ukuran)),
+              if (t.error.isNotEmpty) baris('Galat', t.error),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  teks,
+                  style: const TextStyle(color: K.muted, fontSize: 12.5),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

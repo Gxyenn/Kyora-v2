@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Berkas yang boleh dibagikan Kyora ke aplikasi lain lewat FileProvider.
+
+  Hanya dipakai untuk satu hal: menyerahkan APK pembaruan (di `filesDir/update/`) kepada
+  pemasang paket bawaan Android. Tidak ada berkas lain yang dibuka, jadi permukaan
+  kebocorannya sekecil mungkin.
+-->
+<paths>
+    <files-path name="update" path="update/" />
+</paths>
