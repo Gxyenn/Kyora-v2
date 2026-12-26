@@ -26,7 +26,7 @@ ada bagian Kotlin yang belum; **Belum** = belum ada di Flutter.
 | Login Google (Credential/Google Sign-In) + sesi | `AuthScreens.kt`, `Social.kt` | Sudah | `login_screen.dart`, `app_state.dart` |
 | Pemulihan sesi, refresh 401 sekali, logout | `KyoraCloud.kt`, `KyoraRepo.kt` | Sudah | aman per akun |
 | Ban / maintenance / wajib update | `BanScreen.kt`, `MaintenanceScreen.kt`, `UpdateScreen.kt` | Belum | Batch 6 |
-| Updater APK dari GitHub Release | `ApkUpdater.kt`, `UpdateScreen.kt` | Belum | Batch 3 |
+| Updater APK dari GitHub Release | `ApkUpdater.kt`, `UpdateScreen.kt` | Belum | Batch 3 sisa |
 | Remote config & pengumuman global | `RemoteConfig.kt`, `BroadcastDialog.kt` | Belum | Batch 6 |
 
 ### 1.2 Beranda, katalog & pencarian
@@ -47,15 +47,15 @@ ada bagian Kotlin yang belum; **Belum** = belum ada di Flutter.
 | Fitur (Kotlin) | Sumber Kotlin | Status Flutter | Catatan / batch |
 |---|---|---|---|
 | Detail anime: hero, sinopsis, genre, info, episode, terkait/rekomendasi, bookmark | `DetailScreen.kt` | Sudah | `detail_screen.dart` |
-| Tonton: native player, kualitas, kecepatan, ±10 dtk, seek, fullscreen, Fit/Fill, next/prev, autoplay, resume | `WatchScreen.kt`, `KyoraVideoPlayer.kt` | Sudah | `watch_screen.dart` |
-| Komentar episode: pohon balasan, suka, hapus, sematan, Populer/Terbaru | `CommentsSection.kt` | Sudah | Batch 1: `comments_sheet.dart` + API |
+| Tonton: native player, kualitas, kecepatan, ±10 dtk, seek, fullscreen, Fit/Fill, next/prev, autoplay, resume, pilih server, subtitle, skip intro/outro, gestur kecerahan/volume, mini player | `WatchScreen.kt`, `KyoraVideoPlayer.kt`, `PlayerHub.kt` | Sudah | Batch 3: parser `servers[]`/`streams[]` baru, `MiniPlayerSession` + `MiniPlayerBar`, subtitle VTT/SRT, skip-learning; PiP belum |
+| Komentar episode: pohon balasan, suka, hapus, sematan, Populer/Terbaru, batas/jeda kirim, tab Gift | `CommentsSection.kt` | Sudah | Batch 1 + Batch 3: komposer di atas, garis balasan, sorot, batas 5/15, jeda 12 dtk, refresh berkala |
 | Gestur pemutar: ketuk dua kali ±10 dtk (sakelar) | `SettingsScreen.kt`, `WatchScreen.kt` | Sudah | Batch 1: sakelar di Pengaturan |
-| Geser vertikal kecerahan/volume | `WatchScreen.kt` | Belum | Batch 3 (butuh plugin brightness/volume) |
-| Subtitle track terpisah & skip-learning | `WatchScreen.kt`, `KyoraVideoPlayer.kt` | Belum | Batch 3 |
-| Mini player lintas halaman (`PlayerHub`) | `PlayerHub.kt`, `MiniPlayer.kt` | Belum | Batch 3 |
+| Geser vertikal kecerahan/volume | `WatchScreen.kt` | Sudah | Batch 3: MethodChannel native `kyora/system` (kecerahan + volume sistem) |
+| Subtitle track terpisah & skip-learning | `WatchScreen.kt`, `KyoraVideoPlayer.kt` | Sudah | Batch 3: overlay VTT/SRT + header track, tombol Lewati Intro/Outro, sampel seek `/skip/sample` |
+| Mini player lintas halaman (`PlayerHub`) | `PlayerHub.kt`, `MiniPlayer.kt` | Sudah | Batch 3: mini player melayang di atas navbar; PiP native belum |
 | Koleksi: bookmark + riwayat, lanjut tonton, hapus bookmark/riwayat | `LibraryScreens.kt` | Sudah | Batch 1: hapus per judul/semua + resume |
 | Mode pilih massal & hapus per episode di riwayat | `LibraryScreens.kt` | Sudah | Batch 2: pilih massal, hapus per episode + tombstone |
-| Unduhan offline (multi-host, HLS, resume, layar Unduhan) | `DownloadService.kt`, `KyoraDownloads.kt`, `DownloadsScreen.kt`, `HlsUnduh.kt` | Belum | Batch 3 |
+| Unduhan offline (multi-host, HLS, resume, layar Unduhan) | `DownloadService.kt`, `KyoraDownloads.kt`, `DownloadsScreen.kt`, `HlsUnduh.kt` | Belum | Batch 3 sisa |
 | Riwayat tontonan & progres sinkron cloud | `KyoraRepo.kt`, `WatchHistoryStore.kt` | Sudah | tombstone hapus ikut batch 1 |
 
 ### 1.4 Profil, pengaturan & sosial
@@ -147,12 +147,18 @@ Kriteria selesai: `dart format`, `flutter analyze --fatal-infos`, dan `flutter t
   lokal dan retry cloud.
 - Tes unit model/API/state baru; `dart format`, `flutter analyze --fatal-infos`, `flutter test` lolos.
 
-### Batch 3 — Pemutar lanjutan & offline
+### Batch 3 — Pemutar lanjutan & offline (sebagian selesai)
 
-- Mini player lintas halaman (`PlayerHub` setara), PiP/kembali ke pemutar.
-- Subtitle track terpisah, skip-learning, gestur kecerahan/volume.
-- Unduhan offline multi-host + HLS + resume + layar Unduhan + pemutaran offline.
-- Updater APK dari GitHub Release.
+- Perbaikan pemutar: parser episode format baru (`servers[]`, header per server/stream,
+  `selected_server`), pemilihan server + kualitas angka, hint HLS, pemulihan otomatis sekali
+  saat stream error, Fit/Fill tanpa memotong gambar, pilihan server di pengaturan.
+- Subtitle track eksternal (VTT/SRT) dengan header per track + overlay, gestur vertikal
+  kecerahan (kiri) / volume sistem (kanan), HUD, tombol lewati intro/outro + sampel seek.
+- Mini player lintas halaman yang tetap memutar video dan menyimpan progres.
+- Komentar disamakan dengan Kotlin: komposer di atas, tab Komentar/Gift, garis balasan
+  bertingkat, sorot/jump ke komentar, batas 5/15 komentar per episode, jeda kirim 12 detik,
+  refresh berkala, dialog hapus dengan cuplikan, badge/tag penulis.
+- **Sisa Batch 3:** PiP native, unduhan offline multi-host/HLS + layar Unduhan, updater APK.
 
 ### Batch 4 — Komunitas
 
@@ -181,3 +187,6 @@ Kriteria selesai: `dart format`, `flutter analyze --fatal-infos`, dan `flutter t
   diverifikasi ulang lewat GitHub Actions setelah push ke `main`.
 - Batch 2 sudah diverifikasi lokal dengan Flutter 3.38.5/Dart 3.10.4 (analyze + test) dan
   diverifikasi ulang lewat GitHub Actions setelah push ke `main`.
+- Perbaikan pemutar/komentar + Batch 3 sebagian sudah diverifikasi lokal dengan Flutter
+  3.38.5/Dart 3.10.4 (analyze + test) dan diverifikasi ulang lewat GitHub Actions setelah push
+  ke `main`.

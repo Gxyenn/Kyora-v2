@@ -271,4 +271,34 @@ void main() {
       api.dispose();
     },
   );
+
+  test('skip learning routes use GET /skip and POST /skip/sample', () async {
+    final seen = <String>[];
+    final api = CloudApi(
+      baseUrl: _testCloud,
+      appToken: 'test',
+      client: MockClient((r) async {
+        final path = r.url.path.replaceFirst('/functions/v1/kyora', '');
+        seen.add('${r.method} $path?${r.url.query}');
+        if (path == '/skip') {
+          return http.Response(
+            '{"data":{"op":{"mulai":5,"selesai":90},"sumber":"manual"}}',
+            200,
+          );
+        }
+        return http.Response('{"data":{"dicatat":true}}', 200);
+      }),
+    );
+    final skip = await api.skipTimes(
+      anime: 'a',
+      episode: '1',
+      title: 'Anime',
+      durationSeconds: 1400,
+    );
+    expect(skip.op?.selesai, 90);
+    await api.skipSample(anime: 'a', episode: '1', from: 10, to: 100);
+    expect(seen.first, contains('GET /skip?anime=a&episode=1'));
+    expect(seen.last, contains('POST /skip/sample?'));
+    api.dispose();
+  });
 }

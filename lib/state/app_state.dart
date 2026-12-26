@@ -53,6 +53,9 @@ class AppState extends ChangeNotifier {
   bool get reducedMotion => preferences.getBool('reduced-motion') ?? false;
   bool get gestures => preferences.getBool('gestures') ?? true;
   bool get englishTitlesPref => preferences.getBool('judul_english') ?? false;
+  int get serverUtama => (preferences.getInt('server_utama') ?? 1).clamp(1, 3);
+  double get playbackSpeed =>
+      (preferences.getDouble('playback_speed') ?? 1).clamp(0.5, 2);
   bool get popupXp => preferences.getBool('popup_xp') ?? true;
   bool get popupLevel => preferences.getBool('popup_level') ?? true;
   bool get notificationsEnabled => preferences.getBool('notif') ?? true;
@@ -599,6 +602,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> setQuality(String value) async {
     await preferences.setString('quality', value);
+    notifyListeners();
+  }
+
+  Future<void> setServerUtama(int value) async {
+    await preferences.setInt('server_utama', value.clamp(1, 3));
+    notifyListeners();
+  }
+
+  Future<void> setPlaybackSpeed(double value) async {
+    await preferences.setDouble('playback_speed', value.clamp(0.5, 2));
     notifyListeners();
   }
 

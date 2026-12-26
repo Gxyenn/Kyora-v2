@@ -1,5 +1,61 @@
 package com.kyora.app
 
+import android.content.Context
+import android.media.AudioManager
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.math.roundToInt
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private val channel = "kyora/system"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel)
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "getBrightness" -> {
+                            val value = window.attributes.screenBrightness
+                            result.success(if (value < 0f) 0.5 else value.toDouble())
+                        }
+                        "setBrightness" -> {
+                            val value = (call.argument<Double>("value") ?: 0.5)
+                                .coerceIn(0.02, 1.0).toFloat()
+                            val lp = window.attributes
+                            lp.screenBrightness = value
+                            window.attributes = lp
+                            result.success(null)
+                        }
+                        "resetBrightness" -> {
+                            val lp = window.attributes
+                            if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                                window.attributes = lp
+                            }
+                            result.success(null)
+                        }
+                        "getVolume" -> {
+                            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            result.success(am.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / max)
+                        }
+                        "setVolume" -> {
+                            val value = (call.argument<Double>("value") ?: 1.0)
+                                .coerceIn(0.0, 1.0)
+                            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            val target = (value * max).roundToInt().coerceIn(0, max)
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                            result.success(target.toDouble() / max)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("SYSTEM", e.message, null)
+                }
+            }
+    }
+}

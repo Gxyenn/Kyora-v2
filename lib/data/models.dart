@@ -178,16 +178,30 @@ class CommentItem {
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
       userId = textOf(objectOf(j['author'])['id'], textOf(j['user_id'])),
+      authorRole = textOf(objectOf(j['author'])['role'], 'member'),
+      authorTag = textOf(objectOf(j['author'])['tag']),
+      authorOwner = objectOf(j['author'])['is_owner'] == true,
+      authorPublicId = textOf(objectOf(j['author'])['public_id']),
+      authorAvatarFrame = textOf(objectOf(j['author'])['avatar_frame']),
+      authorDevTagStyle = textOf(objectOf(j['author'])['dev_tag_style']),
+      authorAdminTagStyle = textOf(objectOf(j['author'])['admin_tag_style']),
+      authorLevelRank = intOf(objectOf(j['author'])['leader_level_rank']),
+      authorDonorRank = intOf(objectOf(j['author'])['leader_donor_rank']),
+      authorGiveawayRank = intOf(objectOf(j['author'])['leader_giveaway_rank']),
       authorDeveloper =
           objectOf(j['author'])['is_developer'] == true ||
           objectOf(j['author'])['is_owner'] == true,
       replies = objectsOf(j['replies']).map(CommentItem.fromJson).toList();
   final String id, body, authorName, authorAvatar, parentId;
-  final String userId;
-  final bool liked, pinned, authorAdmin, authorDeveloper;
+  final String userId, authorRole, authorTag, authorPublicId, authorAvatarFrame;
+  final String authorDevTagStyle, authorAdminTagStyle;
+  final bool liked, pinned, authorAdmin, authorDeveloper, authorOwner;
   final int createdAt, updatedAt, likes;
+  final int authorLevelRank, authorDonorRank, authorGiveawayRank;
   final List<CommentItem> replies;
   bool get edited => updatedAt > createdAt && createdAt > 0;
+  bool get isGift => body.trim().startsWith('#gift ');
+  String get giftId => isGift ? body.trim().substring(6).trim() : '';
   int get replyCount => replies.fold(0, (total, r) => total + 1 + r.replyCount);
   int get latestActivity => replies.fold(
     createdAt,
@@ -359,52 +373,498 @@ class ScheduleDay {
   final List<Anime> items;
 }
 
-class VideoStream {
-  VideoStream.fromJson(Json j)
-    : url = textOf(j['url']),
-      quality = textOf(j['quality'], textOf(j['size'], 'Auto')),
-      headers = objectOf(j['headers']).map((k, v) => MapEntry(k, '$v'));
-  final String url, quality;
+class SubtitleTrack {
+  const SubtitleTrack({
+    required this.url,
+    required this.label,
+    this.lang = 'id',
+    this.isDefault = false,
+    this.headers = const {},
+  });
+  final String url, label, lang;
+  final bool isDefault;
   final Map<String, String> headers;
 }
 
-class EpisodeVideo {
-  EpisodeVideo.fromJson(Json j)
-    : title = textOf(j['title']),
-      streams = objectsOf(j['streams'])
-          .map(VideoStream.fromJson)
-          .where(
-            (s) =>
-                Uri.tryParse(s.url)?.scheme == 'https' ||
-                Uri.tryParse(s.url)?.scheme == 'http',
-          )
-          .toList(),
-      headers = objectOf(j['stream_headers']).map((k, v) => MapEntry(k, '$v'));
-  final String title;
+List<SubtitleTrack> parseSubtitles(dynamic value) {
+  final out = <SubtitleTrack>[];
+  final seen = <String>{};
+  for (final s in objectsOf(value)) {
+    final url = textOf(s['url'], textOf(s['file']));
+    if (url.isEmpty || !seen.add(url)) continue;
+    final kind = textOf(s['kind']).toLowerCase();
+    if (kind == 'thumbnails' || kind == 'chapters') continue;
+    final langRaw = textOf(
+      s['lang'],
+      textOf(s['language'], textOf(s['srclang'])),
+    );
+    final labelRaw = textOf(
+      s['label'],
+      textOf(s['title'], langRaw.isEmpty ? 'Subtitle' : langRaw),
+    );
+    final lowerLang = langRaw.toLowerCase();
+    final lowerLabel = labelRaw.toLowerCase();
+    final lang =
+        lowerLang.startsWith('id') ||
+            lowerLang.contains('ind') ||
+            lowerLabel.contains('indo')
+        ? 'id'
+        : lowerLang.startsWith('en') || lowerLabel.contains('eng')
+        ? 'en'
+        : lowerLang.isNotEmpty
+        ? lowerLang
+        : 'und';
+    out.add(
+      SubtitleTrack(
+        url: url,
+        label: labelRaw,
+        lang: lang,
+        isDefault: s['default'] == true || s['is_default'] == true,
+        headers: parseHeaders(s['headers']),
+      ),
+    );
+  }
+  return out;
+}
+
+Map<String, String> parseHeaders(dynamic value) {
+  final out = <String, String>{};
+  if (value is Map) {
+    value.forEach((k, v) {
+      final text = textOf(v);
+      if (k.toString().trim().isNotEmpty && text.isNotEmpty) {
+        out[k.toString()] = text;
+      }
+    });
+  }
+  return out;
+}
+
+class VideoStream {
+  VideoStream.fromJson(Json j)
+    : url = textOf(j['url']),
+      quality = textOf(
+        j['quality'],
+        textOf(
+          j['size'],
+          textOf(j['url']).toLowerCase().contains('.m3u8')
+              ? 'Auto (HLS)'
+              : 'Auto',
+        ),
+      ),
+      type = textOf(
+        j['type'],
+        textOf(j['url']).toLowerCase().contains('.m3u8') ? 'hls' : 'mp4',
+      ),
+      resolution = textOf(j['resolution']),
+      headers = parseHeaders(j['headers']),
+      provider = textOf(j['provider'], textOf(j['server'], textOf(j['host']))),
+      subtitles = parseSubtitles(
+        j['subtitles'] ?? j['tracks'] ?? j['captions'],
+      );
+  final String url, quality, type, resolution, provider;
+  final Map<String, String> headers;
+  final List<SubtitleTrack> subtitles;
+
+  bool get isHls {
+    final lower = url.toLowerCase();
+    final path = lower.split('?').first;
+    final t = type.toLowerCase();
+    return t == 'hls' || t.contains('mpegurl') || path.endsWith('.m3u8');
+  }
+
+  bool get needsHlsHint => url.toLowerCase().split('?').first.endsWith('.m3u8');
+}
+
+class VideoServer {
+  const VideoServer({
+    required this.nomor,
+    required this.name,
+    required this.provider,
+    required this.available,
+    required this.streams,
+    required this.headers,
+    required this.subtitles,
+  });
+  final int nomor;
+  final String name, provider;
+  final bool available;
   final List<VideoStream> streams;
   final Map<String, String> headers;
-  Map<String, String> headersFor(VideoStream stream) {
-    final result = <String, String>{};
-    // Header names are case insensitive; stream-specific values win.
-    for (final map in [
-      // Cadangan netral bila API tidak mengirim header apa pun.
-      const <String, String>{'User-Agent': AppConfig.streamAgent},
-      headers,
-      stream.headers,
-      // Sama dengan Kotlin (PlayerHub): header per host menang bila dikenali.
-      headerStream(stream.url) ?? const <String, String>{},
-    ]) {
-      for (final entry in map.entries) {
-        if (entry.value.trim().isNotEmpty) {
-          result.removeWhere(
-            (key, _) => key.toLowerCase() == entry.key.toLowerCase(),
-          );
-          result[entry.key] = entry.value;
+  final List<SubtitleTrack> subtitles;
+}
+
+class DownloadLink {
+  const DownloadLink(this.url, this.host);
+  final String url, host;
+}
+
+class DownloadQuality {
+  const DownloadQuality(this.quality, this.links);
+  final String quality;
+  final List<DownloadLink> links;
+}
+
+class RentangSkip {
+  const RentangSkip(this.mulai, this.selesai);
+  final double mulai, selesai;
+}
+
+class SkipTimes {
+  const SkipTimes({this.op, this.ed, this.source = ''});
+  factory SkipTimes.fromJson(Json j) {
+    RentangSkip? range(String key) {
+      final r = objectOf(j[key]);
+      final a = double.tryParse('${r['mulai']}') ?? -1;
+      final b = double.tryParse('${r['selesai']}') ?? -1;
+      return a >= 0 && b > a ? RentangSkip(a, b) : null;
+    }
+
+    return SkipTimes(
+      op: range('op'),
+      ed: range('ed'),
+      source: textOf(j['sumber']),
+    );
+  }
+
+  final RentangSkip? op, ed;
+  final String source;
+  bool get ada => op != null || ed != null;
+}
+
+List<VideoStream> parseStreams(dynamic value) {
+  final out = <VideoStream>[];
+  final seen = <String>{};
+  for (final item in objectsOf(value)) {
+    final url = textOf(item['url']);
+    if (url.isEmpty) continue;
+    final type = textOf(item['type']).toLowerCase();
+    if (type.contains('embed') || type.contains('iframe')) continue;
+    final scheme = Uri.tryParse(url)?.scheme;
+    if (scheme != 'http' && scheme != 'https') continue;
+    final stream = VideoStream.fromJson(item);
+    if (seen.add('${stream.quality}|${stream.url}')) out.add(stream);
+  }
+  return out;
+}
+
+List<DownloadQuality> _parseDownloadsDatar(dynamic value) {
+  final groups = <String, List<DownloadLink>>{};
+  for (final row in objectsOf(value)) {
+    final q = textOf(row['quality']);
+    final u = textOf(row['url']);
+    if (q.isEmpty || u.isEmpty) continue;
+    groups
+        .putIfAbsent(q, () => [])
+        .add(DownloadLink(u, textOf(row['host'], 'Host')));
+  }
+  return groups.entries
+      .where((e) => e.value.isNotEmpty)
+      .map((e) => DownloadQuality(e.key, e.value))
+      .toList();
+}
+
+List<DownloadQuality> _parseDownloads(dynamic value) {
+  final out = <DownloadQuality>[];
+  for (final g in objectsOf(value)) {
+    final q = textOf(g['quality']);
+    if (q.isEmpty) continue;
+    final links = <DownloadLink>[];
+    for (final l in objectsOf(g['links'])) {
+      final u = textOf(l['url']);
+      if (u.isNotEmpty) links.add(DownloadLink(u, textOf(l['host'], 'Host')));
+    }
+    if (links.isNotEmpty) out.add(DownloadQuality(q, links));
+  }
+  return out;
+}
+
+class EpisodeVideo {
+  EpisodeVideo._({
+    required this.data,
+    required this.title,
+    required this.episode,
+    required this.animeSlug,
+    required this.animeTitle,
+    required this.streams,
+    required this.downloads,
+    required this.prevEpisode,
+    required this.nextEpisode,
+    required this.headers,
+    required this.servers,
+    required this.selectedServer,
+    required this.subtitles,
+  });
+
+  factory EpisodeVideo.fromJson(Json j, {int? serverChoice}) {
+    final nav = objectOf(j['navigation']);
+    final epObj = objectOf(j['episode']);
+    final animeObj = objectOf(j['anime'] ?? j['donghua']);
+    final title = textOf(j['title']);
+    final animeTitle = textOf(animeObj['title']);
+    final topSubtitles = parseSubtitles(
+      j['subtitles'] ?? j['tracks'] ?? j['captions'],
+    );
+    final servers = <VideoServer>[];
+    final rawServers = objectsOf(j['servers']);
+    for (var i = 0; i < rawServers.length; i++) {
+      final sv = rawServers[i];
+      final serverSubs = parseSubtitles(
+        sv['subtitles'] ?? sv['tracks'] ?? sv['captions'],
+      );
+      servers.add(
+        VideoServer(
+          nomor: intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']),
+          name: textOf(sv['name'], 'Server ${i + 1}'),
+          provider: textOf(sv['provider'], textOf(sv['name'])),
+          available:
+              sv['available'] != false &&
+              textOf(sv['available']).toLowerCase() != 'false',
+          streams: parseStreams(sv['streams']),
+          headers: parseHeaders(sv['headers']),
+          subtitles: serverSubs.isEmpty ? topSubtitles : serverSubs,
+        ),
+      );
+    }
+    VideoServer? chosen;
+    if (serverChoice != null) {
+      for (final sv in servers) {
+        if (sv.nomor == serverChoice && sv.streams.isNotEmpty) {
+          chosen = sv;
+          break;
         }
       }
     }
-    return result;
+    final selected = intOf(j['selected_server']);
+    if (chosen == null && selected != 0) {
+      for (final sv in servers) {
+        if (sv.nomor == selected && sv.streams.isNotEmpty) {
+          chosen = sv;
+          break;
+        }
+      }
+    }
+    chosen ??= servers.where((sv) => sv.streams.isNotEmpty).firstOrNull;
+    final streams = chosen?.streams ?? parseStreams(j['streams']);
+    final topHeaders = parseHeaders(j['stream_headers']);
+    final headers = (chosen != null && chosen.headers.isNotEmpty)
+        ? chosen.headers
+        : topHeaders;
+    final streamSubs = streams
+        .where((s) => s.subtitles.isNotEmpty)
+        .map((s) => s.subtitles)
+        .firstOrNull;
+    final subs = (chosen != null && chosen.subtitles.isNotEmpty)
+        ? chosen.subtitles
+        : (streamSubs != null && streamSubs.isNotEmpty)
+        ? streamSubs
+        : topSubtitles;
+    final flat = _parseDownloadsDatar(j['downloads']);
+    final downloads = flat.isNotEmpty
+        ? flat
+        : _parseDownloads(j['download_qualities']);
+    return EpisodeVideo._(
+      data: Map.of(j),
+      title: title,
+      episode: textOf(epObj['number'], textOf(j['episode'])),
+      animeSlug: textOf(animeObj['slug']),
+      animeTitle: animeTitle.isNotEmpty && animeTitle != title
+          ? animeTitle
+          : '',
+      streams: streams,
+      downloads: downloads,
+      prevEpisode: textOf(nav['prev_episode']),
+      nextEpisode: textOf(nav['next_episode']),
+      headers: headers,
+      servers: servers,
+      selectedServer: chosen?.nomor ?? 1,
+      subtitles: subs,
+    );
   }
+
+  final Json data;
+  final String title, episode, animeSlug, animeTitle, prevEpisode, nextEpisode;
+  final List<VideoStream> streams;
+  final List<DownloadQuality> downloads;
+  final Map<String, String> headers;
+  final List<VideoServer> servers;
+  final int selectedServer;
+  final List<SubtitleTrack> subtitles;
+
+  VideoServer? get activeServer =>
+      servers.where((sv) => sv.nomor == selectedServer).firstOrNull;
+
+  EpisodeVideo withServer(int nomor) =>
+      EpisodeVideo.fromJson(data, serverChoice: nomor);
+
+  List<SubtitleTrack> subtitlesFor(VideoStream? stream) =>
+      (stream != null && stream.subtitles.isNotEmpty)
+      ? stream.subtitles
+      : subtitles;
+
+  Map<String, String> headersFor(VideoStream stream) {
+    final props = <String, String>{'Accept': '*/*'};
+    void put(Map<String, String> map, {required bool overwrite}) {
+      map.forEach((key, value) {
+        if (key.trim().isEmpty || value.trim().isEmpty) return;
+        final existing = props.keys
+            .where((k) => k.toLowerCase() == key.toLowerCase())
+            .firstOrNull;
+        if (existing == null) {
+          props[key] = value;
+        } else if (overwrite) {
+          props.remove(existing);
+          props[key] = value;
+        }
+      });
+    }
+
+    String? get(String name) => props.entries
+        .where((e) => e.key.toLowerCase() == name.toLowerCase())
+        .firstOrNull
+        ?.value;
+    void remove(String name) {
+      props.removeWhere((k, _) => k.toLowerCase() == name.toLowerCase());
+    }
+
+    put(headers, overwrite: true);
+    put(stream.headers, overwrite: true);
+    if (get('User-Agent') == null) {
+      props['User-Agent'] = AppConfig.streamAgent;
+    }
+    final fixed = headerStream(stream.url);
+    if (fixed != null) {
+      remove('Referer');
+      remove('Origin');
+      put(fixed, overwrite: true);
+    } else {
+      final referer = get('Referer');
+      final origin = get('Origin');
+      if (referer != null && origin == null) {
+        final uri = Uri.tryParse(referer);
+        if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+          props['Origin'] = '${uri.scheme}://${uri.host}';
+        }
+      } else if (origin != null && referer == null) {
+        props['Referer'] =
+            '${origin.trimRight().replaceFirst(RegExp(r'/+$'), '')}/';
+      }
+    }
+    return props;
+  }
+
+  Map<String, String> headersForSubtitle(SubtitleTrack track) {
+    final props = <String, String>{'Accept': '*/*'};
+    track.headers.forEach((k, v) {
+      if (k.trim().isNotEmpty && v.trim().isNotEmpty) props[k] = v;
+    });
+    if (!props.keys.any((k) => k.toLowerCase() == 'user-agent')) {
+      props['User-Agent'] = AppConfig.streamAgent;
+    }
+    return props;
+  }
+}
+
+/// Angka kualitas dari label ("720p" → 720) atau resolusi ("1280x720" → 720).
+int? angkaKualitasStream(VideoStream s) {
+  int? parse(String label) {
+    final digits = label.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.isEmpty ? null : int.tryParse(digits);
+  }
+
+  return parse(s.quality) ??
+      parse(
+        s.resolution.contains('x')
+            ? s.resolution.substring(s.resolution.lastIndexOf('x') + 1)
+            : s.resolution,
+      );
+}
+
+int? angkaKualitasLabel(String? label) {
+  if (label == null) return null;
+  final digits = label.replaceAll(RegExp(r'[^0-9]'), '');
+  return digits.isEmpty ? null : int.tryParse(digits);
+}
+
+/// Pilih stream sesuai kualitas pilihan; kualitas dibandingkan sebagai angka.
+VideoStream? pilihStreamUntukKualitas(
+  List<VideoStream> streams,
+  String? preferred,
+) {
+  if (streams.isEmpty) return null;
+  final target = angkaKualitasLabel(preferred) ?? 720;
+  VideoStream? best;
+  (int, int)? bestScore;
+  for (final s in streams) {
+    final n = angkaKualitasStream(s);
+    final score = n == null
+        ? (1 << 30, 0)
+        : ((n - target).abs(), n > target ? 1 : 0);
+    if (bestScore == null ||
+        score.$1 < bestScore.$1 ||
+        (score.$1 == bestScore.$1 && score.$2 < bestScore.$2)) {
+      best = s;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/// Pilih server + stream awal — port `pilihResolusiDanServer` Kotlin.
+(EpisodeVideo, VideoStream?) pilihEpisodeServer(
+  EpisodeVideo ep,
+  String? preferredQuality,
+  int preferredServer,
+) {
+  final urutan =
+      [...ep.servers.where((s) => s.available && s.streams.isNotEmpty)]
+        ..sort((a, b) {
+          final da = (a.nomor - preferredServer).abs();
+          final db = (b.nomor - preferredServer).abs();
+          if (da != db) return da.compareTo(db);
+          return a.nomor.compareTo(b.nomor);
+        });
+  if (urutan.isEmpty) {
+    return (ep, pilihStreamUntukKualitas(ep.streams, preferredQuality));
+  }
+  final target = angkaKualitasLabel(preferredQuality) ?? 720;
+  VideoServer? server;
+  VideoStream? stream;
+  for (final sv in urutan) {
+    for (final s in sv.streams) {
+      if (angkaKualitasStream(s) == target) {
+        server = sv;
+        stream = s;
+        break;
+      }
+    }
+    if (stream != null) break;
+  }
+  if (stream == null) {
+    (int, int)? bestScore;
+    for (final sv in urutan) {
+      for (final s in sv.streams) {
+        final n = angkaKualitasStream(s);
+        final score = n == null
+            ? (1 << 30, 0)
+            : ((n - target).abs(), n > target ? 1 : 0);
+        if (bestScore == null ||
+            score.$1 < bestScore.$1 ||
+            (score.$1 == bestScore.$1 && score.$2 < bestScore.$2)) {
+          bestScore = score;
+          server = sv;
+          stream = s;
+        }
+      }
+    }
+  }
+  if (server == null || stream == null) {
+    return (ep, pilihStreamUntukKualitas(ep.streams, preferredQuality));
+  }
+  final episode = server.nomor == ep.selectedServer
+      ? ep
+      : ep.withServer(server.nomor);
+  return (episode, stream);
 }
 
 class UserProfile {

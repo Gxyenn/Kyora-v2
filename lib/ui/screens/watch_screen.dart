@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/config.dart';
+import '../../core/system_controls.dart';
 import '../../core/title_pref.dart';
 import '../../data/models.dart';
+import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
+import '../../state/mini_player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../kyora_icons.dart';
@@ -32,22 +36,72 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   VideoPlayerController? _player;
   EpisodeVideo? _video;
   VideoStream? _stream;
-  Timer? _saveTimer, _hideTimer;
+  Timer? _saveTimer, _hideTimer, _hudTimer, _seekHudTimer;
   String? _error;
   bool _loading = true, _fullscreen = false, _controls = true, _fill = false;
   bool _switching = false, _autoTriggered = false, _disposed = false;
+  bool _recovering = false, _recoverTried = false;
   double _speed = 1;
   int _generation = 0;
   DateTime _lastPaint = DateTime.fromMillisecondsSinceEpoch(0);
   int? _lastSecond;
+
+  // Subtitle eksternal (VTT/SRT).
+  List<SubtitleTrack> _tracks = const [];
+  SubtitleTrack? _subtitle;
+  bool _subtitleOff = false;
+  List<SubtitleCue> _cues = const [];
+  String _cueText = '';
+  int _subtitleGen = 0;
+  final Map<String, List<SubtitleCue>> _subCache = {};
+
+  // Lewati intro/outro (data dari backend, kosong = tidak ada tombol).
+  SkipTimes _skip = const SkipTimes();
+  double _skipDoneUntil = -1;
+
+  // Gestur kecerahan / volume.
+  double _brightness = 0.5, _volume = 1;
+  bool _brightnessChanged = false;
+  bool _dragLeft = false;
+  double _dragBaseBrightness = 0.5, _dragBaseVolume = 1, _dragAccumY = 0;
+  String? _hudLabel;
+  double _hudValue = 0;
+  IconData? _hudIcon;
+  String? _seekHud;
+  bool _seekHudForward = true;
+
   @override
   void initState() {
     super.initState();
     _app = context.read<AppState>();
     _episode = widget.initialEpisode;
+    _speed = _app.playbackSpeed;
     WidgetsBinding.instance.addObserver(this);
-    _loadEpisode();
+    final session = MiniPlayerSession.instance;
+    final reused = session.takeFor(widget.initialEpisode.slug);
+    if (reused != null) {
+      _player = reused.controller;
+      _video = reused.video;
+      _stream = reused.stream;
+      _speed = reused.speed;
+      _loading = false;
+      _tracks = _video?.subtitlesFor(_stream) ?? const [];
+      _prepareSubtitleSelection();
+      _selectSubtitleForCurrent();
+      _player!.addListener(_tick);
+      _scheduleHide();
+      unawaited(_loadSkip());
+    } else {
+      if (session.controller != null) unawaited(session.clear());
+      _loadEpisode();
+    }
     _saveTimer = Timer.periodic(const Duration(seconds: 15), (_) => _persist());
+    SystemControls.getBrightness().then((value) {
+      if (mounted) _brightness = value;
+    });
+    SystemControls.getVolume().then((value) {
+      if (mounted) _volume = value;
+    });
   }
 
   @override
@@ -79,7 +133,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     await _app.saveProgress(entry);
   }
 
-  Future<void> _loadEpisode() async {
+  Future<void> _loadEpisode({
+    Duration? resumeOverride,
+    bool silent = false,
+  }) async {
     final generation = ++_generation;
     final old = _player;
     if (old != null) {
@@ -90,12 +147,23 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() {
-      _loading = true;
-      _error = null;
-      _video = null;
-      _stream = null;
+      if (!silent) {
+        _loading = true;
+        _error = null;
+        _video = null;
+        _stream = null;
+      }
       _controls = true;
       _autoTriggered = false;
+      _recovering = false;
+      _recoverTried = false;
+      _tracks = const [];
+      _subtitle = null;
+      _subtitleOff = false;
+      _cues = const [];
+      _cueText = '';
+      _skip = const SkipTimes();
+      _skipDoneUntil = -1;
     });
     try {
       final data = await _app.catalog.episode(_episode.slug);
@@ -105,22 +173,26 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           'Stream belum tersedia untuk episode ini. Coba lagi nanti.',
         );
       }
-      _video = data;
-      final streams = [...data.streams];
-      final preferred = streams
-          .where((s) => s.quality.contains(_app.quality.replaceAll('p', '')))
-          .firstOrNull;
-      if (preferred != null) {
-        streams.remove(preferred);
-        streams.insert(0, preferred);
-      }
+      final picked = pilihEpisodeServer(data, _app.quality, _app.serverUtama);
+      _video = picked.$1;
+      final selected = picked.$2 ?? _video!.streams.first;
+      _tracks = _video!.subtitlesFor(selected);
+      _prepareSubtitleSelection();
       final previous = _app.entryFor(_episode.slug);
-      final resume = previous != null && !previous.completed
-          ? Duration(milliseconds: previous.positionMs)
-          : Duration.zero;
+      final resume =
+          resumeOverride ??
+          (previous != null && !previous.completed
+              ? Duration(milliseconds: previous.positionMs)
+              : Duration.zero);
+      final ordered = <VideoStream>[
+        selected,
+        ..._video!.streams.where((s) => !identical(s, selected)),
+      ];
       var started = false;
-      for (final stream in streams) {
+      for (final stream in ordered) {
         if (await _initializeStream(stream, resume, generation, play: true)) {
+          _tracks = _video!.subtitlesFor(stream);
+          _selectSubtitleForCurrent();
           started = true;
           break;
         }
@@ -131,11 +203,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           'Video belum bisa diputar. Ambil ulang tautan video dan coba lagi.',
         );
       }
+      unawaited(_loadSkip());
     } catch (e) {
       if (mounted && generation == _generation) {
         setState(() {
           _error = friendlyError(e);
           _loading = false;
+          _recovering = false;
         });
       }
     }
@@ -147,10 +221,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     int generation, {
     required bool play,
   }) async {
+    final video = _video;
+    if (video == null) return false;
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(stream.url),
-      httpHeaders: _video!.headersFor(stream),
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+      formatHint: stream.needsHlsHint ? VideoFormat.hls : null,
+      httpHeaders: video.headersFor(stream),
+      videoPlayerOptions: VideoPlayerOptions(
+        mixWithOthers: false,
+        allowBackgroundPlayback: false,
+      ),
     );
     try {
       await controller.initialize().timeout(const Duration(seconds: 35));
@@ -158,8 +238,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         await controller.dispose();
         return false;
       }
-      if (position > Duration.zero && position < controller.value.duration) {
-        await controller.seekTo(position);
+      final duration = controller.value.duration;
+      var target = position;
+      if (duration > Duration.zero && target >= duration) {
+        target = Duration.zero;
+      }
+      if (target > Duration.zero) {
+        await controller.seekTo(target);
       }
       await controller.setPlaybackSpeed(_speed);
       if (!mounted || generation != _generation) {
@@ -174,6 +259,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         setState(() {
           _loading = false;
           _error = null;
+          _recovering = false;
+          _recoverTried = false;
         });
       }
       _scheduleHide();
@@ -186,39 +273,185 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _quality(VideoStream stream) async {
-    if (_loading || stream == _stream) return;
+  Future<void> _recoverPlayback() async {
+    if (_recovering) return;
+    _recovering = true;
+    final pos = _player?.value.position ?? Duration.zero;
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    await _loadEpisode(resumeOverride: pos, silent: true);
+    if (mounted) setState(() => _recovering = false);
+  }
+
+  void _prepareSubtitleSelection() {
+    if (_tracks.isEmpty) {
+      _subtitle = null;
+      _cues = const [];
+      _cueText = '';
+      return;
+    }
+    if (_subtitleOff) {
+      _subtitle = null;
+      _cues = const [];
+      _cueText = '';
+      return;
+    }
+    final prev = _subtitle?.url;
+    _subtitle =
+        _tracks.where((t) => t.url == prev).firstOrNull ??
+        _tracks.where((t) => t.lang == 'id').firstOrNull ??
+        _tracks.where((t) => t.isDefault).firstOrNull ??
+        _tracks.first;
+    _cues = const [];
+    _cueText = '';
+  }
+
+  void _selectSubtitleForCurrent() {
+    _prepareSubtitleSelection();
+    _subtitleGen++;
+    final track = _subtitle;
+    if (track == null) {
+      _cues = const [];
+      _cueText = '';
+      return;
+    }
+    final cached = _subCache[track.url];
+    if (cached != null) {
+      _cues = cached;
+      return;
+    }
+    _cues = const [];
+    unawaited(_fetchSubtitle(track, _subtitleGen));
+  }
+
+  Future<void> _fetchSubtitle(SubtitleTrack track, int generation) async {
+    try {
+      final video = _video;
+      final headers =
+          video?.headersForSubtitle(track) ?? const <String, String>{};
+      final res = await http
+          .get(Uri.parse(track.url), headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
+      final cues = parseSubtitle(res.body);
+      _subCache[track.url] = cues;
+      if (mounted && generation == _subtitleGen) {
+        setState(() {
+          _cues = cues;
+          _cueText = cueAt(cues, _player?.value.position ?? Duration.zero);
+        });
+      }
+    } catch (_) {
+      // Subtitle gagal dimuat: video tetap berjalan tanpa overlay.
+    }
+  }
+
+  Future<void> _loadSkip() async {
+    final video = _video;
+    if (video == null) return;
+    final anime = video.animeSlug.isNotEmpty
+        ? video.animeSlug
+        : widget.detail.anime.slug;
+    if (anime.isEmpty) return;
+    try {
+      final dur = _player?.value.duration.inSeconds ?? 0;
+      final result = await _app.cloud.skipTimes(
+        anime: anime,
+        episode: _episode.label,
+        title: judul(widget.detail.anime),
+        durationSeconds: dur,
+      );
+      if (mounted && result.ada && _episode.slug.isNotEmpty) {
+        setState(() => _skip = result);
+      }
+    } catch (_) {
+      // Data skip opsional; tidak menghalangi pemutaran.
+    }
+  }
+
+  Future<void> _switchToStream(
+    VideoStream stream, {
+    EpisodeVideo? video,
+    bool saveQuality = false,
+    int? saveServer,
+  }) async {
+    if (_loading || stream.url == _stream?.url) return;
     final old = _player;
     final position = old?.value.position ?? Duration.zero;
     final playing = old?.value.isPlaying ?? true;
     unawaited(_persist());
     final generation = ++_generation;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     old?.removeListener(_tick);
     _player = null;
     await old?.dispose();
     if (!mounted) return;
-    if (!await _initializeStream(stream, position, generation, play: playing) &&
-        mounted) {
+    setState(() {
+      _loading = true;
+      _error = null;
+      if (video != null) _video = video;
+    });
+    if (saveQuality) unawaited(_app.setQuality(stream.quality));
+    if (saveServer != null) unawaited(_app.setServerUtama(saveServer));
+    final ok = await _initializeStream(
+      stream,
+      position,
+      generation,
+      play: playing,
+    );
+    if (!mounted) return;
+    if (!ok) {
       setState(() {
         _loading = false;
         _error = 'Kualitas ini belum bisa diputar. Coba muat ulang video.';
       });
+      return;
     }
+    _tracks = _video!.subtitlesFor(stream);
+    _selectSubtitleForCurrent();
+    setState(() {});
+  }
+
+  Future<void> _quality(VideoStream stream) async {
+    if (_loading || stream.url == _stream?.url) return;
+    await _switchToStream(stream, saveQuality: true);
+  }
+
+  Future<void> _switchServer(int nomor) async {
+    final video = _video;
+    if (video == null || _loading) return;
+    final server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
+    if (server == null || !server.available || server.streams.isEmpty) return;
+    final next = video.withServer(nomor);
+    final stream =
+        pilihStreamUntukKualitas(next.streams, _app.quality) ??
+        next.streams.first;
+    await _switchToStream(
+      stream,
+      video: next,
+      saveQuality: true,
+      saveServer: nomor,
+    );
   }
 
   void _tick() {
     if (!mounted || _disposed) return;
     final value = _player?.value;
     if (value == null) return;
-    if (value.hasError && _error == null) {
-      setState(() {
-        _error =
-            'Koneksi video terputus. Muat ulang untuk mendapatkan tautan baru.';
-      });
+    if (value.hasError) {
+      if (!_recovering && !_recoverTried) {
+        _recoverTried = true;
+        unawaited(_recoverPlayback());
+      } else if (!_recovering && _error == null) {
+        setState(() {
+          _error =
+              'Koneksi video terputus. Muat ulang untuk mendapatkan tautan baru.';
+          _loading = false;
+        });
+      }
       return;
     }
     if (value.isPlaying) {
@@ -232,6 +465,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       }
     } else {
       _lastSecond = null;
+    }
+    if (_cues.isNotEmpty) {
+      final cue = cueAt(_cues, value.position);
+      if (cue != _cueText) setState(() => _cueText = cue);
     }
     if (value.isCompleted && !_autoTriggered) {
       _autoTriggered = true;
@@ -254,7 +491,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   Future<void> _switchEpisode(Episode episode) async {
     if (_switching || _loading || episode.slug == _episode.slug) return;
     _switching = true;
-    // Capture the old episode before replacing its identity.
     unawaited(_persist());
     _player?.removeListener(_tick);
     final old = _player;
@@ -284,14 +520,110 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _scheduleHide();
   }
 
-  void _seek(int seconds) {
+  void _maybeSampleSeek(double from, double to) {
+    final video = _video;
+    if (video == null) return;
+    if (from <= 240 && to > from + 20 && to <= 300) {
+      final anime = video.animeSlug.isNotEmpty
+          ? video.animeSlug
+          : widget.detail.anime.slug;
+      unawaited(
+        _app.cloud
+            .skipSample(
+              anime: anime,
+              episode: _episode.label,
+              from: from,
+              to: to,
+            )
+            .catchError((_) {}),
+      );
+    }
+  }
+
+  Future<void> _seekTo(Duration target, {bool sample = true}) async {
     final player = _player;
     if (player == null || !player.value.isInitialized) return;
-    final milliseconds = (player.value.position.inMilliseconds + seconds * 1000)
-        .clamp(0, player.value.duration.inMilliseconds);
-    player.seekTo(Duration(milliseconds: milliseconds));
-    setState(() => _controls = true);
-    _scheduleHide();
+    final duration = player.value.duration;
+    final clamped = Duration(
+      milliseconds: target.inMilliseconds.clamp(0, duration.inMilliseconds),
+    );
+    final before = player.value.position;
+    await player.seekTo(clamped);
+    if (sample) {
+      _maybeSampleSeek(
+        before.inSeconds.toDouble(),
+        clamped.inSeconds.toDouble(),
+      );
+    }
+    if (mounted) {
+      setState(() => _controls = true);
+      _scheduleHide();
+    }
+  }
+
+  void _seekBy(int seconds, {bool forward = true}) {
+    final player = _player;
+    if (player == null || !player.value.isInitialized) return;
+    final target = player.value.position + Duration(seconds: seconds);
+    unawaited(_seekTo(target));
+    if (mounted) {
+      setState(() {
+        _seekHudForward = forward;
+        _seekHud = forward
+            ? '+${seconds.abs()} detik'
+            : '−${seconds.abs()} detik';
+      });
+      _seekHudTimer?.cancel();
+      _seekHudTimer = Timer(const Duration(milliseconds: 750), () {
+        if (mounted) setState(() => _seekHud = null);
+      });
+    }
+  }
+
+  void _showGestureHud(String label, double value, IconData icon) {
+    if (mounted) {
+      setState(() {
+        _hudLabel = label;
+        _hudValue = value.clamp(0, 1);
+        _hudIcon = icon;
+      });
+    }
+    _hudTimer?.cancel();
+    _hudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _hudLabel = null);
+    });
+  }
+
+  void _startDrag(DragStartDetails details, double width, double height) {
+    _dragLeft = details.localPosition.dx < width / 2;
+    _dragBaseBrightness = _brightness;
+    _dragBaseVolume = _volume;
+    _dragAccumY = 0;
+  }
+
+  void _updateDrag(DragUpdateDetails details, double height) {
+    if (height <= 0) return;
+    final dx = details.delta.dx.abs();
+    final dy = details.delta.dy.abs();
+    if (dy < dx) return;
+    _dragAccumY += details.delta.dy;
+    final delta = -_dragAccumY / height * 0.55;
+    if (_dragLeft) {
+      final value = (_dragBaseBrightness + delta).clamp(0.02, 1.0);
+      _brightness = value;
+      _brightnessChanged = true;
+      unawaited(SystemControls.setBrightness(value));
+      _showGestureHud('Kecerahan', value, KyoraIcons.brightness6);
+    } else {
+      final value = (_dragBaseVolume + delta).clamp(0.0, 1.0);
+      _volume = value;
+      unawaited(SystemControls.setVolume(value));
+      _showGestureHud(
+        'Volume',
+        value,
+        value <= 0.01 ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
+      );
+    }
   }
 
   Future<void> _setFullscreen(bool value) async {
@@ -315,13 +647,38 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _generation++;
+    _subtitleGen++;
     unawaited(_persist());
     unawaited(_app.finishWatchSession());
     _saveTimer?.cancel();
     _hideTimer?.cancel();
+    _hudTimer?.cancel();
+    _seekHudTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _player?.removeListener(_tick);
-    _player?.dispose();
+    final player = _player;
+    _player = null;
+    if (player != null) {
+      player.removeListener(_tick);
+      final keepMini =
+          player.value.isInitialized &&
+          !player.value.hasError &&
+          _error == null &&
+          _app.user != null;
+      if (keepMini) {
+        MiniPlayerSession.instance.adopt(
+          controller: player,
+          video: _video,
+          stream: _stream,
+          detail: widget.detail,
+          episode: _episode,
+          speed: _speed,
+          app: _app,
+        );
+      } else {
+        unawaited(player.dispose());
+      }
+    }
+    if (_brightnessChanged) unawaited(SystemControls.resetBrightness());
     unawaited(
       SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
     );
@@ -515,6 +872,83 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     ),
   );
 
+  Widget _skipButton(Duration position) {
+    final seconds = position.inMilliseconds / 1000;
+    final inOp =
+        _skip.op != null &&
+        seconds >= _skip.op!.mulai &&
+        seconds < _skip.op!.selesai;
+    final inEd =
+        !inOp &&
+        _skip.ed != null &&
+        seconds >= _skip.ed!.mulai &&
+        seconds < _skip.ed!.selesai;
+    final range = inOp ? _skip.op : (inEd ? _skip.ed : null);
+    if (range == null || seconds <= _skipDoneUntil) {
+      return const SizedBox.shrink();
+    }
+    final label = inOp ? 'Lewati Intro' : 'Lewati Outro';
+    final progress = ((seconds - range.mulai) / (range.selesai - range.mulai))
+        .clamp(0.0, 1.0);
+    return Positioned(
+      right: 14,
+      bottom: _controls ? 58 : 18,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _skipDoneUntil = range.selesai;
+          unawaited(
+            _seekTo(
+              Duration(milliseconds: (range.selesai * 1000).round()),
+              sample: false,
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: .68),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(KyoraIcons.skipNext, color: Colors.white, size: 17),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 76,
+                    height: 2,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(50),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 2,
+                        backgroundColor: Colors.white24,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _playerArea() {
     final player = _player;
     final value = player?.value;
@@ -522,288 +956,454 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final position = value?.position ?? Duration.zero;
     return Material(
       color: Colors.black,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (player != null && value!.isInitialized)
-            Center(
-              child: _fill
-                  ? SizedBox.expand(
-                      child: FittedBox(
-                        fit: BoxFit.cover,
-                        child: SizedBox(
-                          width: value.size.width,
-                          height: value.size.height,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final height = constraints.maxHeight;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (player != null && value!.isInitialized)
+                Center(
+                  child: _fill
+                      ? SizedBox.expand(
+                          child: FittedBox(
+                            fit: BoxFit.fill,
+                            child: SizedBox(
+                              width: value.size.width,
+                              height: value.size.height,
+                              child: VideoPlayer(player),
+                            ),
+                          ),
+                        )
+                      : AspectRatio(
+                          aspectRatio: value.aspectRatio,
                           child: VideoPlayer(player),
                         ),
-                      ),
-                    )
-                  : AspectRatio(
-                      aspectRatio: value.aspectRatio,
-                      child: VideoPlayer(player),
-                    ),
-            ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              setState(() => _controls = !_controls);
-              if (_controls) _scheduleHide();
-            },
-            onDoubleTapDown: (details) {
-              if (!_app.gestures) return;
-              final width =
-                  context.size?.width ?? MediaQuery.sizeOf(context).width;
-              _seek(details.localPosition.dx < width / 2 ? -10 : 10);
-            },
-            onDoubleTap: () {},
-          ),
-          if (_loading)
-            Center(child: CircularProgressIndicator(color: K.accent)),
-          if (_error != null)
-            Center(
-              child: SingleChildScrollView(
-                child: StatusPanel(
-                  title: _error!,
-                  onRetry: _loadEpisode,
-                  action: 'Muat ulang video',
                 ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (_seekHud != null) return;
+                  setState(() => _controls = !_controls);
+                  if (_controls) _scheduleHide();
+                },
+                onDoubleTapDown: (details) {
+                  if (!_app.gestures) return;
+                  final left = details.localPosition.dx < width / 2;
+                  _seekBy(left ? -10 : 10, forward: !left);
+                },
+                onDoubleTap: () {},
+                onPanStart: (details) {
+                  if (_loading || _error != null) return;
+                  _startDrag(details, width, height);
+                },
+                onPanUpdate: (details) {
+                  if (_loading || _error != null) return;
+                  _updateDrag(details, height);
+                },
+                onPanEnd: (_) {
+                  if (_hudLabel != null) {
+                    _hudTimer?.cancel();
+                    _hudTimer = Timer(const Duration(milliseconds: 500), () {
+                      if (mounted) setState(() => _hudLabel = null);
+                    });
+                  }
+                },
               ),
-            ),
-          if (_error == null)
-            AnimatedOpacity(
-              opacity: _controls ? 1 : 0,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : K.motion,
-              child: IgnorePointer(
-                ignoring: !_controls,
-                child: Stack(
-                  children: [
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Color(0xB3000000),
-                                Colors.transparent,
-                                Color(0xC9000000),
-                              ],
+              if (_loading)
+                Center(child: CircularProgressIndicator(color: K.accent)),
+              if (_error != null)
+                Center(
+                  child: SingleChildScrollView(
+                    child: StatusPanel(
+                      title: _error!,
+                      onRetry: _loadEpisode,
+                      action: 'Muat ulang video',
+                    ),
+                  ),
+                ),
+              if (_error == null)
+                AnimatedOpacity(
+                  opacity: _controls ? 1 : 0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : K.motion,
+                  child: IgnorePointer(
+                    ignoring: !_controls,
+                    child: Stack(
+                      children: [
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xB3000000),
+                                    Colors.transparent,
+                                    Color(0xC9000000),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top: _fullscreen ? 12 : 8,
-                      left: 12,
-                      right: 12,
-                      child: Row(
-                        children: [
-                          _Pil(
-                            label: 'Kembali',
-                            icon: KyoraIcons.arrowBack,
-                            teks:
-                                'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
-                            maksLebar: 136,
-                            onTap: () {
-                              if (_fullscreen) {
-                                _setFullscreen(false);
-                              } else {
-                                Navigator.pop(context);
-                              }
-                            },
-                          ),
-                          const Spacer(),
-                          if (_fullscreen) ...[
-                            _Pil(
-                              label: _fill ? 'Tampilkan utuh' : 'Penuhi layar',
-                              icon: KyoraIcons.aspectRatio,
-                              teks: _fill ? 'FILL' : 'FIT',
-                              onTap: () => setState(() => _fill = !_fill),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          _Pil(
-                            label: 'Kecepatan',
-                            icon: KyoraIcons.speed,
-                            teks: '$_speed×',
-                            aktif: _speed != 1,
-                            onTap: _loading ? null : _settings,
-                          ),
-                          const SizedBox(width: 6),
-                          _Bulat(
-                            label: 'Pengaturan pemutar',
-                            icon: KyoraIcons.settings,
-                            ukuran: 32,
-                            onTap: _loading ? null : _settings,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!_loading)
-                      Positioned.fill(
-                        child: Center(
+                        Positioned(
+                          top: _fullscreen ? 12 : 8,
+                          left: 12,
+                          right: 12,
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              _Bulat(
-                                label: 'Episode sebelumnya',
-                                icon: KyoraIcons.skipPrevious,
-                                ukuran: 48,
-                                ikon: 28,
-                                onTap: _adjacent(-1) == null
-                                    ? null
-                                    : () => _switchEpisode(_adjacent(-1)!),
+                              _Pil(
+                                label: 'Kembali',
+                                icon: KyoraIcons.arrowBack,
+                                teks:
+                                    'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
+                                maksLebar: 136,
+                                onTap: () {
+                                  if (_fullscreen) {
+                                    _setFullscreen(false);
+                                  } else {
+                                    Navigator.pop(context);
+                                  }
+                                },
                               ),
-                              const SizedBox(width: 30),
-                              _Bulat(
-                                label: value?.isPlaying == true
-                                    ? 'Jeda'
-                                    : 'Putar',
-                                icon: value?.isPlaying == true
-                                    ? KyoraIcons.pause
-                                    : KyoraIcons.playArrow,
-                                ukuran: 64,
-                                ikon: 27,
-                                onTap: _togglePlay,
+                              const Spacer(),
+                              if (_fullscreen) ...[
+                                _Pil(
+                                  label: _fill
+                                      ? 'Tampilkan utuh'
+                                      : 'Penuhi layar',
+                                  icon: KyoraIcons.aspectRatio,
+                                  teks: _fill ? 'FILL' : 'FIT',
+                                  onTap: () => setState(() => _fill = !_fill),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              _Pil(
+                                label: 'Kecepatan',
+                                icon: KyoraIcons.speed,
+                                teks: '$_speed×',
+                                aktif: _speed != 1,
+                                onTap: _loading ? null : _settings,
                               ),
-                              const SizedBox(width: 30),
+                              const SizedBox(width: 6),
                               _Bulat(
-                                label: 'Episode berikutnya',
-                                icon: KyoraIcons.skipNext,
-                                ukuran: 48,
-                                ikon: 28,
-                                onTap: _adjacent(1) == null
-                                    ? null
-                                    : () => _switchEpisode(_adjacent(1)!),
+                                label: 'Pengaturan pemutar',
+                                icon: KyoraIcons.settings,
+                                ukuran: 32,
+                                onTap: _loading ? null : _settings,
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    Positioned(
-                      bottom: 8,
-                      left: 12,
-                      right: 12,
-                      child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.only(left: 13, right: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .42),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              _time(position),
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: Colors.white,
+                        if (!_loading)
+                          Positioned.fill(
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _Bulat(
+                                    label: 'Episode sebelumnya',
+                                    icon: KyoraIcons.skipPrevious,
+                                    ukuran: 48,
+                                    ikon: 28,
+                                    onTap: _adjacent(-1) == null
+                                        ? null
+                                        : () => _switchEpisode(_adjacent(-1)!),
+                                  ),
+                                  const SizedBox(width: 30),
+                                  _Bulat(
+                                    label: value?.isPlaying == true
+                                        ? 'Jeda'
+                                        : 'Putar',
+                                    icon: value?.isPlaying == true
+                                        ? KyoraIcons.pause
+                                        : KyoraIcons.playArrow,
+                                    ukuran: 64,
+                                    ikon: 27,
+                                    onTap: _togglePlay,
+                                  ),
+                                  const SizedBox(width: 30),
+                                  _Bulat(
+                                    label: 'Episode berikutnya',
+                                    icon: KyoraIcons.skipNext,
+                                    ukuran: 48,
+                                    ikon: 28,
+                                    onTap: _adjacent(1) == null
+                                        ? null
+                                        : () => _switchEpisode(_adjacent(1)!),
+                                  ),
+                                ],
                               ),
                             ),
-                            Expanded(
-                              child: SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 4,
-                                  activeTrackColor: K.accent,
-                                  inactiveTrackColor: Colors.white24,
-                                  thumbColor: Colors.white,
-                                  thumbShape: const RoundSliderThumbShape(
-                                    enabledThumbRadius: 5,
+                          ),
+                        Positioned(
+                          bottom: 8,
+                          left: 12,
+                          right: 12,
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.only(left: 13, right: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .42),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  _time(position),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: Colors.white,
                                   ),
                                 ),
-                                child: Slider(
-                                  value: duration.inMilliseconds > 0
-                                      ? (position.inMilliseconds /
-                                                duration.inMilliseconds)
-                                            .clamp(0, 1)
-                                      : 0,
-                                  semanticFormatterCallback: (v) => _time(
-                                    Duration(
-                                      milliseconds:
-                                          (v * duration.inMilliseconds).round(),
+                                Expanded(
+                                  child: SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      trackHeight: 4,
+                                      activeTrackColor: K.accent,
+                                      inactiveTrackColor: Colors.white24,
+                                      thumbColor: Colors.white,
+                                      thumbShape: const RoundSliderThumbShape(
+                                        enabledThumbRadius: 5,
+                                      ),
+                                    ),
+                                    child: Slider(
+                                      value: duration.inMilliseconds > 0
+                                          ? (position.inMilliseconds /
+                                                    duration.inMilliseconds)
+                                                .clamp(0, 1)
+                                          : 0,
+                                      semanticFormatterCallback: (v) => _time(
+                                        Duration(
+                                          milliseconds:
+                                              (v * duration.inMilliseconds)
+                                                  .round(),
+                                        ),
+                                      ),
+                                      onChanged: duration.inMilliseconds > 0
+                                          ? (v) {
+                                              player?.seekTo(
+                                                Duration(
+                                                  milliseconds:
+                                                      (duration.inMilliseconds *
+                                                              v)
+                                                          .round(),
+                                                ),
+                                              );
+                                              _scheduleHide();
+                                            }
+                                          : null,
+                                      onChangeEnd: duration.inMilliseconds > 0
+                                          ? (v) {
+                                              final target = Duration(
+                                                milliseconds:
+                                                    (duration.inMilliseconds *
+                                                            v)
+                                                        .round(),
+                                              );
+                                              _maybeSampleSeek(
+                                                position.inSeconds.toDouble(),
+                                                target.inSeconds.toDouble(),
+                                              );
+                                            }
+                                          : null,
                                     ),
                                   ),
-                                  onChanged: duration.inMilliseconds > 0
-                                      ? (v) {
-                                          player?.seekTo(
-                                            Duration(
-                                              milliseconds:
-                                                  (duration.inMilliseconds * v)
-                                                      .round(),
-                                            ),
-                                          );
-                                          _scheduleHide();
-                                        }
-                                      : null,
                                 ),
-                              ),
+                                Text(
+                                  _time(duration),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _Bulat(
+                                  label: _fullscreen
+                                      ? 'Keluar layar penuh'
+                                      : 'Layar penuh',
+                                  icon: _fullscreen
+                                      ? KyoraIcons.fullscreenExit
+                                      : KyoraIcons.fullscreen,
+                                  ukuran: 30,
+                                  ikon: 18,
+                                  latar: false,
+                                  onTap: () => _setFullscreen(!_fullscreen),
+                                ),
+                              ],
                             ),
-                            Text(
-                              _time(duration),
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _Bulat(
-                              label: _fullscreen
-                                  ? 'Keluar layar penuh'
-                                  : 'Layar penuh',
-                              icon: _fullscreen
-                                  ? KyoraIcons.fullscreenExit
-                                  : KyoraIcons.fullscreen,
-                              ukuran: 30,
-                              ikon: 18,
-                              latar: false,
-                              onTap: () => _setFullscreen(!_fullscreen),
-                            ),
-                          ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_cueText.isNotEmpty)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: _controls ? 58 : 18,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .62),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _cueText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            shadows: [
+                              Shadow(color: Colors.black, blurRadius: 2),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          if (value?.isBuffering == true && !_loading && _error == null)
-            IgnorePointer(
-              child: Center(
-                child: SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: K.accent,
                   ),
                 ),
-              ),
-            ),
-          if (_error != null)
-            Positioned(
-              left: 4,
-              top: 2,
-              child: BackButton(
-                onPressed: () {
-                  if (_fullscreen) {
-                    _setFullscreen(false);
-                  } else {
-                    Navigator.pop(context);
-                  }
-                },
-              ),
-            ),
-        ],
+              if (_error == null && !_loading) _skipButton(position),
+              if (_hudLabel != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .62),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _hudIcon ?? KyoraIcons.brightness6,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _hudLabel!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: 92,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(50),
+                            child: LinearProgressIndicator(
+                              value: _hudValue,
+                              minHeight: 4,
+                              backgroundColor: Colors.white24,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_seekHud != null)
+                Align(
+                  alignment: _seekHudForward
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 26),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .55),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _seekHudForward
+                                ? KyoraIcons.forward10
+                                : KyoraIcons.replay10,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _seekHud!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (value?.isBuffering == true && !_loading && _error == null)
+                IgnorePointer(
+                  child: Center(
+                    child: SizedBox(
+                      width: 30,
+                      height: 30,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: K.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              if (_error != null)
+                Positioned(
+                  left: 4,
+                  top: 2,
+                  child: BackButton(
+                    onPressed: () {
+                      if (_fullscreen) {
+                        _setFullscreen(false);
+                      } else {
+                        Navigator.pop(context);
+                      }
+                    },
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 
   void _settings() {
     _hideTimer?.cancel();
+    final streams = [...?_video?.streams]
+      ..sort(
+        (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+          angkaKualitasStream(a) ?? 0,
+        ),
+      );
+    final servers = _video?.servers ?? const <VideoServer>[];
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -815,16 +1415,42 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (servers.length > 1) ...[
+                const Text('Server', style: TextStyle(color: K.muted)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: servers
+                      .where((s) => s.available && s.streams.isNotEmpty)
+                      .map(
+                        (server) => ChoiceChip(
+                          label: Text(
+                            server.name.isEmpty
+                                ? 'Server ${server.nomor}'
+                                : '${server.nomor}. ${server.name}',
+                          ),
+                          selected: server.nomor == _video?.selectedServer,
+                          onSelected: (_) {
+                            Navigator.pop(dialogContext);
+                            _switchServer(server.nomor);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 22),
+              ],
               const Text('Kualitas video', style: TextStyle(color: K.muted)),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: (_video?.streams ?? [])
+                children: streams
                     .map(
                       (stream) => ChoiceChip(
                         label: Text(stream.quality),
-                        selected: stream == _stream,
+                        selected: stream.url == _stream?.url,
                         onSelected: (_) {
                           Navigator.pop(dialogContext);
                           _quality(stream);
@@ -833,6 +1459,52 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     )
                     .toList(),
               ),
+              if (_tracks.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const Text('Subtitle', style: TextStyle(color: K.muted)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Matikan'),
+                      selected: _subtitle == null,
+                      onSelected: (_) {
+                        setState(() {
+                          _subtitleOff = true;
+                          _subtitle = null;
+                          _subtitleGen++;
+                          _cues = const [];
+                          _cueText = '';
+                        });
+                        Navigator.pop(dialogContext);
+                      },
+                    ),
+                    for (final track in _tracks)
+                      ChoiceChip(
+                        label: Text(track.label),
+                        selected: _subtitle?.url == track.url,
+                        onSelected: (_) {
+                          setState(() {
+                            _subtitleOff = false;
+                            _subtitle = track;
+                            _subtitleGen++;
+                            final cached = _subCache[track.url];
+                            if (cached != null) {
+                              _cues = cached;
+                            } else {
+                              _cues = const [];
+                              _cueText = '';
+                              unawaited(_fetchSubtitle(track, _subtitleGen));
+                            }
+                          });
+                          Navigator.pop(dialogContext);
+                        },
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 22),
               const Text('Kecepatan', style: TextStyle(color: K.muted)),
               const SizedBox(height: 10),
@@ -846,6 +1518,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         selected: speed == _speed,
                         onSelected: (_) {
                           _player?.setPlaybackSpeed(speed);
+                          unawaited(_app.setPlaybackSpeed(speed));
                           setState(() => _speed = speed);
                           Navigator.pop(dialogContext);
                         },
@@ -869,7 +1542,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
               ),
               const Text(
-                'Subtitle Indonesia biasanya menyatu di video.',
+                'Geser kiri/kanan layar ke atas-bawah untuk kecerahan/volume. Subtitle Indonesia biasanya menyatu di video.',
                 style: TextStyle(color: K.muted, fontSize: 11),
               ),
             ],

@@ -369,6 +369,40 @@ class CloudApi {
     return XpGain.fromJson(data);
   }
 
+  Future<SkipTimes> skipTimes({
+    required String anime,
+    required String episode,
+    String title = '',
+    int durationSeconds = 0,
+  }) async {
+    final data = objectOf(
+      (await call(
+        'GET',
+        '/skip',
+        query: {
+          'anime': anime,
+          'episode': episode,
+          'judul': title,
+          'panjang': '${durationSeconds < 0 ? 0 : durationSeconds}',
+        },
+      ))['data'],
+    );
+    return SkipTimes.fromJson(data);
+  }
+
+  Future<void> skipSample({
+    required String anime,
+    required String episode,
+    required double from,
+    required double to,
+  }) async {
+    await call(
+      'POST',
+      '/skip/sample',
+      body: {'anime': anime, 'episode': episode, 'dari': from, 'ke': to},
+    );
+  }
+
   Future<Map<String, int>> fetchXpBanyak(List<String> userIds) async {
     final data = objectOf(
       (await call('GET', '/xp', query: {'ids': userIds.join(',')}))['data'],

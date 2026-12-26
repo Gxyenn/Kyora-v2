@@ -385,4 +385,15 @@ void main() {
       expect(app.xpPopup, null);
     },
   );
+
+  test('player server and playback speed preferences persist', () async {
+    expect(app.serverUtama, 1);
+    expect(app.playbackSpeed, 1);
+    await app.setServerUtama(2);
+    await app.setPlaybackSpeed(1.5);
+    expect(app.serverUtama, 2);
+    expect(app.playbackSpeed, 1.5);
+    expect(prefs.getInt('server_utama'), 2);
+    expect(prefs.getDouble('playback_speed'), 1.5);
+  });
 }

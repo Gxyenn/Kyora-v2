@@ -14,6 +14,7 @@ import 'ui/screens/schedule_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/common.dart';
+import 'ui/widgets/mini_player.dart';
 import 'ui/widgets/xp_popup.dart';
 import 'ui/kyora_icons.dart';
 
@@ -234,6 +235,21 @@ class _ShellState extends State<_Shell> {
                         )
                       : const SizedBox.shrink(),
                 ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom:
+                  dimens.navBarTinggi +
+                  dimens.navBarPaddingV * 2 +
+                  bottomInset +
+                  14,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: const MiniPlayerBar(),
+                ),
               ),
             ),
             if (app.xpPopup != null)

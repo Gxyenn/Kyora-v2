@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/models.dart';
+import 'package:kyora/data/subtitle_parser.dart';
 
 void main() {
   test('defensive strings do not display null, N/A or unknown markers', () {
@@ -308,5 +309,158 @@ void main() {
     expect(gain.naikLevel, true);
     expect(gain.level, 3);
     expect(gain.kyrstal, 25);
+  });
+
+  test('new episode format parses servers, headers, subtitles and downloads', () {
+    final video = EpisodeVideo.fromJson({
+      'title': 'Episode 1',
+      'episode': {'number': '1'},
+      'selected_server': 2,
+      'anime': {'slug': 'a', 'title': 'Anime'},
+      'servers': [
+        {
+          'server': 1,
+          'name': 'Server Satu',
+          'streams': [
+            {'url': 'https://cdn.test/360.mp4', 'quality': '360p'},
+          ],
+          'headers': {'Referer': 'https://satu.test/'},
+        },
+        {
+          'server': 2,
+          'name': 'Server Dua',
+          'provider': 'CDN',
+          'streams': [
+            {
+              'url': 'https://cdn.test/master.m3u8',
+              'quality': '720p',
+              'type': 'hls',
+              'subtitles': [
+                {
+                  'url': 'https://cdn.test/id.vtt',
+                  'label': 'Indonesia',
+                  'lang': 'id',
+                  'default': true,
+                },
+                {'url': 'https://cdn.test/thumb.vtt', 'kind': 'thumbnails'},
+              ],
+            },
+            {
+              'url': 'https://iframe.test/embed',
+              'type': 'iframe',
+              'quality': '1080p',
+            },
+          ],
+          'headers': {'Referer': 'https://dua.test/'},
+        },
+      ],
+      'downloads': [
+        {'quality': '720p', 'host': 'Host A', 'url': 'https://dl.test/a.mp4'},
+        {'quality': '720p', 'host': 'Host B', 'url': 'https://dl.test/b.mp4'},
+      ],
+      'navigation': {'prev_episode': 'ep-0', 'next_episode': 'ep-2'},
+    });
+    expect(video.episode, '1');
+    expect(video.animeSlug, 'a');
+    expect(video.selectedServer, 2);
+    expect(video.streams.single.quality, '720p');
+    expect(video.streams.single.isHls, true);
+    expect(video.headers['Referer'], 'https://dua.test/');
+    expect(video.subtitles.single.label, 'Indonesia');
+    expect(video.downloads.single.links.length, 2);
+    expect(video.nextEpisode, 'ep-2');
+    expect(video.withServer(1).streams.single.quality, '360p');
+    // Host HLS memakai header tetap (Referer play.xtwap.top), bukan header server.
+    final hlsHeaders = video.headersFor(video.streams.single);
+    expect(hlsHeaders['Referer'], 'https://play.xtwap.top/');
+    expect(hlsHeaders['Origin'], 'https://play.xtwap.top');
+    expect(hlsHeaders['Accept'], '*/*');
+    // Server tak dikenal: header API dipertahankan dan Origin dilengkapi.
+    final mp4 = EpisodeVideo.fromJson({
+      'stream_headers': {'Referer': 'https://source.test/watch'},
+      'streams': [
+        {'url': 'https://video.test/a.mp4', 'quality': '720p'},
+      ],
+    });
+    final h = mp4.headersFor(mp4.streams.single);
+    expect(h['Referer'], 'https://source.test/watch');
+    expect(h['Origin'], 'https://source.test');
+    expect(h['User-Agent'], isNotEmpty);
+  });
+  test('server and quality preference picker matches Kotlin rules', () {
+    final video = EpisodeVideo.fromJson({
+      'servers': [
+        {
+          'server': 1,
+          'streams': [
+            {'url': 'https://cdn.test/1-360.mp4', 'quality': '360p'},
+            {'url': 'https://cdn.test/1-720.mp4', 'quality': '720p'},
+          ],
+        },
+        {
+          'server': 2,
+          'streams': [
+            {'url': 'https://cdn.test/2-1080.mp4', 'quality': '1080p'},
+          ],
+        },
+      ],
+    });
+    final picked = pilihEpisodeServer(video, '720p', 2);
+    expect(picked.$1.selectedServer, 1);
+    expect(picked.$2?.quality, '720p');
+    expect(pilihStreamUntukKualitas(video.streams, '480p')?.quality, '360p');
+  });
+  test('subtitle parser reads VTT and SRT cues', () {
+    final vtt = parseSubtitle(
+      'WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.500\nHalo <b>dunia</b>\n\n'
+      '00:00:04.000 --> 00:00:05.000\nBaris dua\nbaris tiga\n',
+    );
+    expect(vtt.length, 2);
+    expect(vtt.first.text, 'Halo dunia');
+    expect(cueAt(vtt, const Duration(seconds: 2)), 'Halo dunia');
+    expect(
+      cueAt(vtt, const Duration(seconds: 4, milliseconds: 500)),
+      'Baris dua\nbaris tiga',
+    );
+    expect(cueAt(vtt, const Duration(seconds: 6)), '');
+    final srt = parseSubtitle(
+      '1\n00:00:10,000 --> 00:00:12,000\nSubtitle SRT\n',
+    );
+    expect(srt.single.text, 'Subtitle SRT');
+  });
+  test('skip times and richer comment author fields parse', () {
+    final skip = SkipTimes.fromJson({
+      'op': {'mulai': 5, 'selesai': 90},
+      'ed': {'mulai': 1300, 'selesai': 1390},
+      'sumber': 'manual',
+    });
+    expect(skip.ada, true);
+    expect(skip.op?.mulai, 5);
+    expect(skip.ed?.selesai, 1390);
+    final comment = CommentItem.fromJson({
+      'id': 'c1',
+      'body': 'Halo',
+      'created_at': 100,
+      'updated_at': 200,
+      'pinned': true,
+      'author': {
+        'id': 'u1',
+        'name': 'Sari',
+        'role': 'admin',
+        'tag': 'Moderator',
+        'is_owner': true,
+        'avatar_frame': 'ring',
+        'leader_level_rank': 3,
+      },
+    });
+    expect(comment.authorOwner, true);
+    expect(comment.authorTag, 'Moderator');
+    expect(comment.authorAvatarFrame, 'ring');
+    expect(comment.authorLevelRank, 3);
+    expect(comment.edited, true);
+    expect(
+      CommentItem.fromJson({'id': 'g', 'body': '#gift abc'}).giftId,
+      'abc',
+    );
   });
 }
