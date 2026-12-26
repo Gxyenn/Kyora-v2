@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_extras.dart';
+import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'episode_open.dart';
 import 'public_profile_screen.dart';
@@ -1023,6 +1025,9 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   String? _error;
   bool _loading = true, _busy = false;
   List<ClanGachaResult> _hasil = [];
+  String _jenis = 'emblem';
+  int _saldo = 0;
+  Map<String, int> _peluang = {}, _jaminan = {};
 
   @override
   void initState() {
@@ -1040,7 +1045,25 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         widget.clanId,
       );
       if (!mounted) return;
+      final cloud = context.read<AppState>().cloud;
+      final kas = await cloud.clanWallet(widget.clanId);
+      final mentah = objectOf(
+        (await cloud.call('GET', '/clan/${widget.clanId}/gacha'))['data'],
+      );
+      final aturan = objectOf(
+        (await cloud.call('GET', '/clan/config'))['data'],
+      );
+      if (!mounted) return;
       setState(() {
+        _saldo = kas.wallet.balance;
+        _peluang = {
+          for (final e in objectOf(mentah['rates']).entries)
+            e.key: intOf(e.value),
+        };
+        _jaminan = {
+          'L': intOf(aturan['pity_legendary'], 50),
+          'M': intOf(aturan['pity_mythic'], 100),
+        };
         _info = info;
         _loading = false;
       });
@@ -1095,22 +1118,138 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     return Color(clean.length <= 6 ? 0xFF000000 | v : v);
   }
 
+  static const _langka = [
+    ('C', 'Common', Color(0xFFAAB4C8)),
+    ('R', 'Rare', Color(0xFF4FA8FF)),
+    ('E', 'Epic', Color(0xFFB794F6)),
+    ('L', 'Legendary', Color(0xFFF5B301)),
+    ('M', 'Mythic', Color(0xFFFF4D6D)),
+  ];
+
   Widget _pity(String nama, int n, int maks, Color warna) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.only(top: 12),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Jaminan $nama: $n/$maks', style: const TextStyle(fontSize: 12)),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          value: (n / maks).clamp(0.0, 1.0),
-          color: warna,
-          minHeight: 7,
-          borderRadius: BorderRadius.circular(8),
+        Row(
+          children: [
+            Expanded(child: Text(nama)),
+            Text(
+              '${ribuan(n)} / ${ribuan(maks)}',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ],
         ),
+        const SizedBox(height: 6),
+        BarClan(maks > 0 ? n / maks : 0, warna: warna),
       ],
     ),
   );
+
+  Widget _gambar(String kind, String icon, Color warna, double ukuran) =>
+      kind == 'warna'
+      ? CircleAvatar(radius: ukuran / 2, backgroundColor: warna)
+      : MedaliEmblem(emblem: icon, warna: warna, ukuran: ukuran);
+
+  /// Panggung: hasil tarikan terakhir, atau pamer item terlangka.
+  Widget _panggung(ClanGachaInfo info) {
+    final pamer =
+        info.items
+            .where((e) => (e.kind == 'warna') == (_jenis == 'warna'))
+            .toList()
+          ..sort((a, b) => a.weight.compareTo(b.weight));
+    return Container(
+      constraints: const BoxConstraints(minHeight: 220),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const RadialGradient(
+          colors: [Color(0xFF33407A), Color(0xFF131A36)],
+          radius: 1,
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      alignment: Alignment.center,
+      child: _busy
+          ? const CircularProgressIndicator()
+          : TweenAnimationBuilder<double>(
+              key: ObjectKey(_hasil),
+              tween: Tween(begin: .6, end: 1),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutBack,
+              builder: (_, v, child) => Transform.scale(scale: v, child: child),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 14,
+                children: _hasil.isEmpty
+                    ? [
+                        for (final it in pamer.take(8))
+                          _gambar(it.kind, it.icon, _hex(it.colorHex), 54),
+                      ]
+                    : [
+                        for (final h in _hasil)
+                          SizedBox(
+                            width: 62,
+                            child: Column(
+                              children: [
+                                _gambar(h.kind, h.icon, _hex(h.colorHex), 52),
+                                Text(
+                                  h.isDuplicate
+                                      ? '+${h.refundKyrstal}'
+                                      : h.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 10),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+              ),
+            ),
+    );
+  }
+
+  Widget _ubin(ClanGachaItem it) {
+    final warna = _hex(it.colorHex);
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: it.equipped ? warna : warna.withValues(alpha: .25),
+          width: it.equipped ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Opacity(
+            opacity: it.owned ? 1 : .35,
+            child: _gambar(it.kind, it.icon, warna, 48),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            it.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            it.equipped
+                ? 'Terpasang'
+                : it.owned
+                ? 'Pasang'
+                : 'Terkunci',
+            style: TextStyle(
+              fontSize: 10,
+              color: it.equipped ? K.success : K.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1127,199 +1266,117 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [K.accent.withValues(alpha: .35), K.surface],
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  KartuClan(
+                    child: Row(
                       children: [
-                        const Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 44,
-                          color: Color(0xFFF5B301),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Gacha emblem & warna',
-                          style: Theme.of(context).textTheme.titleLarge,
+                        const Expanded(
+                          child: Text(
+                            'Treasury clan\nDipakai untuk pull gacha',
+                          ),
                         ),
                         Text(
-                          'Total ${info!.totalPulls} tarikan',
-                          style: const TextStyle(color: K.muted, fontSize: 12),
-                        ),
-                        const SizedBox(height: 12),
-                        _pity(
-                          'Legendaris',
-                          info.pullsSinceLegendary,
-                          50,
-                          const Color(0xFFF5B301),
-                        ),
-                        _pity(
-                          'Mythic',
-                          info.pullsSinceMythic,
-                          100,
-                          const Color(0xFFF43F5E),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Gacha memakai saldo kas clan. Hanya Leader/Vice yang dapat menarik & memasang item.',
-                          style: TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                        if (widget.canManage) ...[
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton(
-                                  onPressed: _busy ? null : () => _pull(1),
-                                  child: Text('1x · ${info.costSingle}'),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: FilledButton(
-                                  onPressed: _busy ? null : () => _pull(10),
-                                  child: Text('10x · ${info.costTen}'),
-                                ),
-                              ),
-                            ],
+                          '💎 ${ribuan(_saldo)}',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
                           ),
-                        ],
-                        if (_hasil.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final h in _hasil)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _hex(h.colorHex)
-                                        .withValues(alpha: .18),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    '${h.rarity} · ${h.name}${h.isDuplicate ? ' (+${h.refundKyrstal})' : ''}',
-                                    style: TextStyle(
-                                      color: _hex(h.colorHex),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Koleksi item',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'emblem', label: Text('Emblem')),
+                      ButtonSegment(value: 'warna', label: Text('Warna')),
+                    ],
+                    selected: {_jenis},
+                    onSelectionChanged: (v) => setState(() => _jenis = v.first),
                   ),
-                  const SizedBox(height: 8),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: info.items.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 1.5,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
-                    itemBuilder: (_, i) {
-                      final it = info.items[i];
-                      final color = _hex(it.colorHex);
-                      return GestureDetector(
-                        onTap: widget.canManage && it.owned && !it.equipped
-                            ? () => _equip(it)
-                            : null,
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: K.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: it.equipped
-                                ? Border.all(color: color, width: 1.5)
-                                : null,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 26,
-                                    height: 26,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: color.withValues(alpha: .22),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      it.kind == 'warna'
-                                          ? Icons.palette_rounded
-                                          : Icons.shield_rounded,
-                                      size: 15,
-                                      color: color,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    it.rarity,
+                  const SizedBox(height: 12),
+                  _panggung(info!),
+                  const SizedBox(height: 12),
+                  KartuClan(
+                    child: Column(
+                      children: [
+                        for (final r in _langka)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    r.$2,
                                     style: TextStyle(
-                                      color: color,
-                                      fontSize: 10,
+                                      color: r.$3,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const Spacer(),
-                              Text(
-                                it.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
                                 ),
-                              ),
-                              Text(
-                                it.equipped
-                                    ? 'Terpasang'
-                                    : it.owned
-                                    ? 'Dimiliki · ketuk pasang'
-                                    : 'Belum dimiliki',
-                                style: TextStyle(
-                                  color: it.equipped ? K.success : K.muted,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
+                                Text('${_peluang[r.$1] ?? 0}%'),
+                              ],
+                            ),
+                          ),
+                        _pity(
+                          'Jaminan legendary',
+                          info.pullsSinceLegendary,
+                          _jaminan['L'] ?? 50,
+                          emasClan,
+                        ),
+                        _pity(
+                          'Jaminan mythic',
+                          info.pullsSinceMythic,
+                          _jaminan['M'] ?? 100,
+                          const Color(0xFFFF4D6D),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.canManage)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonal(
+                            onPressed: _busy ? null : () => _pull(1),
+                            child: Text('Pull 1× · ${ribuan(info.costSingle)}'),
                           ),
                         ),
-                      );
-                    },
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: biruClan,
+                            ),
+                            onPressed: _busy ? null : () => _pull(10),
+                            child: Text('Pull 10× · ${ribuan(info.costTen)}'),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    const Text(
+                      'Hanya Leader atau Vice yang bisa menarik gacha.',
+                      style: TextStyle(color: K.muted),
+                    ),
+                  const SizedBox(height: 16),
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 3,
+                    childAspectRatio: .72,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    children: [
+                      for (final it in info.items.where(
+                        (e) => (e.kind == 'warna') == (_jenis == 'warna'),
+                      ))
+                        InkWell(
+                          onTap: widget.canManage && it.owned && !it.equipped
+                              ? () => _equip(it)
+                              : null,
+                          child: _ubin(it),
+                        ),
+                    ],
                   ),
                   if (info.history.isNotEmpty) ...[
                     const SizedBox(height: 16),

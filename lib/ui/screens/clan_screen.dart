@@ -7,7 +7,8 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
-import 'clan_badge_screen.dart';
+import 'clan_cari.dart';
+import 'clan_home.dart';
 import 'clan_manage_screen.dart';
 import 'clan_subscreens.dart';
 import 'public_profile_screen.dart';
@@ -60,6 +61,7 @@ class _ClanScreenState extends State<ClanScreen> {
   String? _failure;
   bool _loading = true;
   int _request = 0;
+  String _filter = 'level';
 
   @override
   void initState() {
@@ -87,6 +89,7 @@ class _ClanScreenState extends State<ClanScreen> {
       final page = await cloud.clans(
         search: _search.text.trim(),
         cursor: more ? _cursor : '',
+        filter: _filter,
       );
       // Undangan gagal dimuat tidak boleh menutup daftar clan.
       final invites = mine != null
@@ -124,26 +127,12 @@ class _ClanScreenState extends State<ClanScreen> {
     if (clan != null && mounted) await _open(clan);
   }
 
-  Widget _tile(Clan c) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: ClipOval(
-      child: Poster(c.logoUrl, width: 46, height: 46, label: c.name),
-    ),
-    title: Text(
-      '[${c.tag}] ${c.name}',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    subtitle: Text('Lv.${c.level}, ${c.memberCount}/${c.maxMembers} anggota'),
-    onTap: () => _open(c),
-  );
-
   @override
   Widget build(BuildContext context) {
     final mine = _mine;
     return Scaffold(
       backgroundColor: K.background,
-      appBar: AppBar(title: const Text('Clan')),
+      appBar: AppBar(title: const Text('Cari Clan')),
       floatingActionButton: !_loading && _failure == null && mine == null
           ? FloatingActionButton.extended(
               onPressed: _create,
@@ -161,9 +150,24 @@ class _ClanScreenState extends State<ClanScreen> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _load(),
               decoration: const InputDecoration(
-                hintText: 'Cari nama atau tag clan',
+                hintText: 'Nama clan atau ID',
                 prefixIcon: Icon(Icons.search_rounded),
               ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final f in filterClan)
+                  ChoiceChip(
+                    label: Text(f.$2),
+                    selected: _filter == f.$1,
+                    onSelected: (_) {
+                      _filter = f.$1;
+                      _load();
+                    },
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             if (_loading)
@@ -187,11 +191,24 @@ class _ClanScreenState extends State<ClanScreen> {
                 ),
               if (mine != null) ...[
                 const Text('Clan kamu', style: TextStyle(color: K.muted)),
-                _tile(mine),
-                const Divider(),
+                const SizedBox(height: 6),
+                BarisClan(mine, onTap: () => _open(mine)),
               ],
-              for (final c in _clans)
-                if (c.id != mine?.id) _tile(c),
+              // Podium hanya untuk daftar tanpa pencarian.
+              if (_search.text.trim().isEmpty && _clans.isNotEmpty) ...[
+                PodiumClan(_clans.take(3).toList(), onTap: _open),
+                const SizedBox(height: 16),
+              ],
+              for (
+                var i = _search.text.trim().isEmpty ? 3 : 0;
+                i < _clans.length;
+                i++
+              )
+                BarisClan(
+                  _clans[i],
+                  nomor: i + 1,
+                  onTap: () => _open(_clans[i]),
+                ),
               if (_clans.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(24),
@@ -428,6 +445,56 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     );
   }
 
+  List<(IconData, String, VoidCallback)> _menu(ClanView v) => [
+    (
+      Icons.forum_rounded,
+      'Chat',
+      () => openPage(
+        context,
+        ClanChatScreen(
+          clanId: widget.clanId,
+          clanName: v.clan.name,
+          canModerate: v.permissions.contains('moderate_chat'),
+        ),
+      ),
+    ),
+    (
+      Icons.live_tv_rounded,
+      'Hall',
+      () => openPage(
+        context,
+        ClanHallScreen(
+          clanId: widget.clanId,
+          clanName: v.clan.name,
+          canHost: v.role == 'leader' || v.role == 'vice',
+        ),
+      ),
+    ),
+    (
+      Icons.style_rounded,
+      'Gacha',
+      () => openPage(
+        context,
+        ClanGachaScreen(
+          clanId: widget.clanId,
+          canManage: v.role == 'leader' || v.role == 'vice',
+        ),
+      ),
+    ),
+    (
+      Icons.account_balance_wallet_rounded,
+      'Kas',
+      () => openPage(
+        context,
+        ClanWalletScreen(
+          clanId: widget.clanId,
+          canSpend: ['leader', 'vice', 'officer'].contains(v.role),
+        ),
+      ),
+    ),
+    (Icons.history_rounded, 'Aktivitas', _aktivitas),
+  ];
+
   Widget _action(ClanView v) {
     final cloud = context.read<AppState>().cloud;
     final (String label, VoidCallback? tap) = v.isMember
@@ -468,38 +535,17 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  Center(
-                    child: ClipOval(
-                      child: Poster(
-                        v.clan.logoUrl,
-                        width: 88,
-                        height: 88,
-                        label: v.clan.name,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '[${v.clan.tag}] ${v.clan.name}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    'Lv.${v.clan.level}, ${v.clan.memberCount}/${v.clan.maxMembers} anggota, syarat Lv.${v.clan.minLevel}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted),
+                  ClanHome(
+                    key: ValueKey((v.clan.id, v.clan.level, v.isMember)),
+                    clanId: widget.clanId,
+                    member: v.isMember,
+                    menu: v.isMember ? _menu(v) : const [],
                   ),
                   if (v.clan.description.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        v.clan.description,
-                        textAlign: TextAlign.center,
-                      ),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(v.clan.description),
                     ),
-                  const SizedBox(height: 14),
-                  KartuBadgeClan(level: v.clan.level),
-                  const SizedBox(height: 12),
                   _action(v),
                   if (!v.isMember && v.pendingInviteId.isNotEmpty)
                     TextButton(
@@ -525,74 +571,6 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                         if (mounted) await _load();
                       },
                     ),
-                  if (v.isMember) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.forum_rounded, size: 17),
-                          label: const Text('Chat'),
-                          onPressed: () => openPage(
-                            context,
-                            ClanChatScreen(
-                              clanId: widget.clanId,
-                              clanName: v.clan.name,
-                              canModerate: v.permissions.contains(
-                                'moderate_chat',
-                              ),
-                            ),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.live_tv_rounded, size: 17),
-                          label: const Text('Hall'),
-                          onPressed: () => openPage(
-                            context,
-                            ClanHallScreen(
-                              clanId: widget.clanId,
-                              clanName: v.clan.name,
-                              canHost: v.role == 'leader' || v.role == 'vice',
-                            ),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.diamond_rounded, size: 17),
-                          label: const Text('Gacha'),
-                          onPressed: () => openPage(
-                            context,
-                            ClanGachaScreen(
-                              clanId: widget.clanId,
-                              canManage: v.role == 'leader' || v.role == 'vice',
-                            ),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(
-                            Icons.account_balance_wallet_rounded,
-                            size: 17,
-                          ),
-                          label: const Text('Kas'),
-                          onPressed: () => openPage(
-                            context,
-                            ClanWalletScreen(
-                              clanId: widget.clanId,
-                              canSpend:
-                                  v.role == 'leader' ||
-                                  v.role == 'vice' ||
-                                  v.role == 'officer',
-                            ),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.history_rounded, size: 17),
-                          label: const Text('Aktivitas'),
-                          onPressed: () => _aktivitas(),
-                        ),
-                      ],
-                    ),
-                  ],
                   const SizedBox(height: 18),
                   const Text('Anggota', style: TextStyle(color: K.muted)),
                   for (final m in _members)

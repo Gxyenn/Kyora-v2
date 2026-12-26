@@ -13,8 +13,17 @@ class Clan {
       level = intOf(j['level']) < 1 ? 1 : intOf(j['level']),
       minLevel = intOf(j['min_level']) < 1 ? 1 : intOf(j['min_level']),
       memberCount = intOf(j['member_count']),
-      maxMembers = intOf(j['max_members']);
-  final String id, name, tag, description, logoUrl, membershipType;
+      maxMembers = intOf(j['max_members']),
+      emblem = textOf(j['equipped_emblem_icon']),
+      warnaHex = textOf(j['equipped_color_hex']);
+  final String id,
+      name,
+      tag,
+      description,
+      logoUrl,
+      membershipType,
+      emblem,
+      warnaHex;
   final int level, minLevel, memberCount, maxMembers;
 }
 
@@ -66,13 +75,18 @@ extension ClanApi on CloudApi {
     return clan.isEmpty ? null : Clan.fromJson(clan);
   }
 
-  Future<ClanPage<Clan>> clans({String search = '', String cursor = ''}) async {
+  Future<ClanPage<Clan>> clans({
+    String search = '',
+    String cursor = '',
+    String filter = 'level',
+  }) async {
     final data = await _clan(
       'GET',
       '/clan/list',
       query: {
         'limit': '20',
-        'sort': 'new',
+        'sort': filter == 'open' ? 'level' : filter,
+        if (filter == 'open') 'membership_type': 'open',
         if (search.isNotEmpty) 'q': search,
         if (cursor.isNotEmpty) 'cursor': cursor,
       },
