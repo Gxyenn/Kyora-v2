@@ -1095,6 +1095,23 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     return Color(clean.length <= 6 ? 0xFF000000 | v : v);
   }
 
+  Widget _pity(String nama, int n, int maks, Color warna) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Jaminan $nama: $n/$maks', style: const TextStyle(fontSize: 12)),
+        const SizedBox(height: 4),
+        LinearProgressIndicator(
+          value: (n / maks).clamp(0.0, 1.0),
+          color: warna,
+          minHeight: 7,
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final info = _info;
@@ -1111,21 +1128,44 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: K.surface,
-                      borderRadius: BorderRadius.circular(18),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [K.accent.withValues(alpha: .35), K.surface],
+                      ),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 44,
+                          color: Color(0xFFF5B301),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
-                          'Total ${info!.totalPulls} tarikan · Pity L ${info.pullsSinceLegendary} · M ${info.pullsSinceMythic}',
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          'Gacha emblem & warna',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          'Total ${info!.totalPulls} tarikan',
+                          style: const TextStyle(color: K.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 12),
+                        _pity(
+                          'Legendaris',
+                          info.pullsSinceLegendary,
+                          50,
+                          const Color(0xFFF5B301),
+                        ),
+                        _pity(
+                          'Mythic',
+                          info.pullsSinceMythic,
+                          100,
+                          const Color(0xFFF43F5E),
                         ),
                         const SizedBox(height: 4),
                         const Text(
@@ -1165,9 +1205,8 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                                     vertical: 6,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: _hex(
-                                      h.colorHex,
-                                    ).withValues(alpha: .18),
+                                    color: _hex(h.colorHex)
+                                        .withValues(alpha: .18),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(

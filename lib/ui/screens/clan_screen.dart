@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import 'clan_badge_screen.dart';
 import 'clan_manage_screen.dart';
 import 'clan_subscreens.dart';
 import 'public_profile_screen.dart';
@@ -497,6 +498,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       ),
                     ),
                   const SizedBox(height: 14),
+                  KartuBadgeClan(level: v.clan.level),
+                  const SizedBox(height: 12),
                   _action(v),
                   if (!v.isMember && v.pendingInviteId.isNotEmpty)
                     TextButton(

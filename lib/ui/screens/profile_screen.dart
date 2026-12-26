@@ -15,7 +15,6 @@ import 'afinitas_screen.dart';
 import 'detail_screen.dart';
 import 'downloads_screen.dart';
 import 'feedback_screen.dart';
-import 'kyrstal_screen.dart';
 import 'premium_screen.dart';
 import 'system_screen.dart';
 import 'update_screen.dart';
@@ -502,13 +501,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ? 'Aktif · kelola langganan'
                       : 'Langganan, paket & pembayaran',
                   onTap: () => openPage(context, const PremiumScreen()),
-                ),
-                const SizedBox(height: 8),
-                _BarisMenu(
-                  icon: Icons.diamond_rounded,
-                  title: 'Kyrstal & gacha',
-                  subtitle: 'Border, warna nama & koleksi',
-                  onTap: () => openPage(context, const KyrstalScreen()),
                 ),
                 const SizedBox(height: 8),
                 _BarisMenu(
