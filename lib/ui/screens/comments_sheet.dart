@@ -6,6 +6,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/level.dart';
 
 /// Lembar komentar episode — port ringkas `CommentsSection.kt`.
 class CommentsSheet extends StatefulWidget {
@@ -284,6 +285,12 @@ class _CommentTile extends StatelessWidget {
                         color: K.admin,
                       ),
                     ],
+                    const SizedBox(width: 6),
+                    LencanaLevelUser(
+                      cloud: context.read<AppState>().cloud,
+                      userId: comment.userId,
+                      developer: comment.authorDeveloper,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       waktu,

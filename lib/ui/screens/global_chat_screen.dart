@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/level.dart';
 
 /// Chat Global — port `GlobalChatScreen.kt`.
 ///
@@ -547,6 +548,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       color: K.admin,
                     ),
                   ],
+                  const SizedBox(width: 6),
+                  LencanaLevelUser(
+                    cloud: context.read<AppState>().cloud,
+                    userId: msg.userId,
+                    developer: msg.authorDeveloper,
+                  ),
                 ],
               ),
             ),

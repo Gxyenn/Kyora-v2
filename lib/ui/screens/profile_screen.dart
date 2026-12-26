@@ -7,49 +7,13 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/level.dart';
 import 'detail_screen.dart';
 import 'onboarding_screen.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
 const Color _permukaanProfil = Color(0x0DFFFFFF);
 const Color _isianProfil = Color(0x0AFFFFFF);
-
-/// Tier level — port `XpStore.kt` & `Level.kt` (1.000 XP = 1 level, mulai Lv.1).
-const int _xpPerLevel = 1000;
-const List<int> _batasTier = [
-  1,
-  50,
-  100,
-  400,
-  1500,
-  5500,
-  10000,
-  25000,
-  75000,
-  150000,
-];
-const List<(String, Color, Color)> _daftarTier = [
-  ('Stone', Color(0xFF9AA3B2), Color(0xFFD3D9E3)),
-  ('Bronze', Color(0xFFE08A45), Color(0xFFFFC890)),
-  ('Silver', Color(0xFFCBD5E6), Color(0xFFFFFFFF)),
-  ('Gold', Color(0xFFFFC53D), Color(0xFFFFF0B0)),
-  ('Emerald', Color(0xFF2FD27A), Color(0xFFB8FFD9)),
-  ('Sapphire', Color(0xFF4FB8FF), Color(0xFFC4EAFF)),
-  ('Amethyst', Color(0xFFB076FF), Color(0xFFE6D0FF)),
-  ('Ruby Star', Color(0xFFFF4D6D), Color(0xFFFFB3C1)),
-  ('Celestial', Color(0xFFFF9F43), Color(0xFFFFE0B0)),
-  ('Eternal', Color(0xFFB794FF), Color(0xFFFF9AE0)),
-];
-
-int _levelDariXp(int xp) => (xp ~/ _xpPerLevel) + 1;
-
-int _indeksTier(int level) {
-  var idx = 0;
-  for (var i = 0; i < _batasTier.length; i++) {
-    if (level >= _batasTier[i]) idx = i;
-  }
-  return idx;
-}
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -609,7 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: _KartuLevel(xp: xp),
+              child: KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
             ),
           ],
           const SizedBox(height: 12),
@@ -754,7 +718,9 @@ class _IdentityCard extends StatelessWidget {
         : user.isAdmin
         ? K.admin
         : K.accent;
-    final level = xp == null ? null : _levelDariXp(xp!);
+    final level = xp == null
+        ? null
+        : levelDariXp(user.isDeveloper ? xpEternal : xp!);
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -964,26 +930,10 @@ class _IdentityCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (level != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _daftarTier[_indeksTier(level)].$2.withValues(
-                      alpha: 0.18,
-                    ),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Text(
-                    'Lv.$level',
-                    style: TextStyle(
-                      color: _daftarTier[_indeksTier(level)].$3,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+              if (xp != null)
+                LencanaLevel(
+                  xp: user.isDeveloper ? xpEternal : xp!,
+                  besar: true,
                 ),
             ],
           ),
@@ -1148,84 +1098,6 @@ class _AngkaRingkas extends StatelessWidget {
       ),
     ],
   );
-}
-
-/// Kartu progres XP & tier — port `KartuLevel` di `Level.kt`.
-class _KartuLevel extends StatelessWidget {
-  const _KartuLevel({required this.xp});
-  final int xp;
-
-  @override
-  Widget build(BuildContext context) {
-    final level = _levelDariXp(xp);
-    final idx = _indeksTier(level);
-    final tier = _daftarTier[idx];
-    final sisa = xp % _xpPerLevel;
-    final progres = (sisa / _xpPerLevel).clamp(0.0, 1.0);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: idx >= 3
-            ? LinearGradient(
-                colors: [tier.$2.withValues(alpha: 0.20), _permukaanProfil],
-              )
-            : const LinearGradient(
-                colors: [_permukaanProfil, _permukaanProfil],
-              ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: tier.$2.withValues(alpha: 0.18),
-            ),
-            child: Icon(Icons.auto_awesome_rounded, color: tier.$2, size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Lv.$level · ${tier.$1}',
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '$sisa/$_xpPerLevel XP',
-                      style: const TextStyle(color: K.muted, fontSize: 10.5),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: progres,
-                    minHeight: 5,
-                    color: tier.$2,
-                    backgroundColor: Colors.white.withValues(alpha: 0.10),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Satu baris menu seragam 68 dp — port `BarisMenu` & `KotakIkon` di `ProfileScreen.kt`.

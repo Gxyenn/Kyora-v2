@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'level.dart';
 
 /// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
 class ChatTicker extends StatefulWidget {
@@ -20,7 +21,7 @@ class ChatTicker extends StatefulWidget {
 class _ChatTickerState extends State<ChatTicker> {
   GlobalMessage? _latest;
   String? _roomId;
-  int? _level;
+  int? _xp;
   Timer? _timer;
   bool _busy = false;
 
@@ -72,8 +73,7 @@ class _ChatTickerState extends State<ChatTicker> {
         if (!mounted) return;
         setState(() {
           _latest = latest;
-          // Sama dengan `XpStore.level` Kotlin: 100 XP per level.
-          _level = xp == null ? null : xp ~/ 100 + 1;
+                    _xp = latest.authorDeveloper ? xpEternal : xp;
         });
       }
     } catch (_) {
@@ -178,12 +178,17 @@ class _ChatTickerState extends State<ChatTicker> {
                                   ],
                                 ],
                               ),
-                              if (_level != null || chat.authorTag.isNotEmpty)
+                              if (_xp != null || chat.authorTag.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 3),
                                   child: Row(
                                     children: [
-                                      if (_level != null) _chip('Lv $_level'),
+                                      if (_xp != null) ...[
+                                        LencanaLevel(
+                                          xp: _xp!,
+                                        ),
+                                        const SizedBox(width: 5),
+                                      ],
                                       if (chat.authorTag.isNotEmpty)
                                         Flexible(child: _chip(chat.authorTag)),
                                     ],

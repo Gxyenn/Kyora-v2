@@ -202,6 +202,16 @@ class CloudApi {
     return intOf(data[userId]);
   }
 
+  Future<Map<String, int>> fetchXpBanyak(List<String> userIds) async {
+    final data = objectOf(
+      (await call('GET', '/xp', query: {'ids': userIds.join(',')}))['data'],
+    );
+    return {
+      for (final id in userIds)
+        if (data.containsKey(id)) id: intOf(data[id]),
+    };
+  }
+
   Future<List<CommentItem>> comments(String episodeSlug) async => objectsOf(
     (await call(
       'GET',

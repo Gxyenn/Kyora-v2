@@ -170,9 +170,14 @@ class CommentItem {
       authorName = textOf(objectOf(j['author'])['name'], 'Pengguna'),
       authorAvatar = textOf(objectOf(j['author'])['avatar_url']),
       authorAdmin = textOf(objectOf(j['author'])['role']) == 'admin',
+      userId = textOf(j['user_id']),
+      authorDeveloper =
+          objectOf(j['author'])['is_developer'] == true ||
+          objectOf(j['author'])['is_owner'] == true,
       replies = objectsOf(j['replies']).map(CommentItem.fromJson).toList();
   final String id, body, authorName, authorAvatar;
-  final bool liked, authorAdmin;
+  final String userId;
+  final bool liked, authorAdmin, authorDeveloper;
   final int createdAt, likes;
   final List<CommentItem> replies;
 }
