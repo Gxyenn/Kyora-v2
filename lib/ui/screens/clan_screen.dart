@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/clan.dart';
-import '../../data/models.dart';
+import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
