@@ -38,6 +38,7 @@ class _ClanKelolaState extends State<ClanKelola> {
   Json _clan = {};
   List<ClanMember> _anggota = [];
   List<Json> _blacklist = [];
+  List<ClanGachaItem> _koleksi = [];
   bool _pemilik = false, _sibuk = false, _memuat = true;
 
   bool _boleh(String izin) => widget.view.permissions.contains(izin);
@@ -78,8 +79,17 @@ class _ClanKelolaState extends State<ClanKelola> {
       final blacklist = _boleh('kick_member')
           ? objectsOf((await _panggil('GET', '/clan/$_id/blacklist'))['items'])
           : <Json>[];
+      var koleksi = <ClanGachaItem>[];
+      try {
+        koleksi = (await cloud.clanGacha(_id)).items
+            .where((i) => i.owned)
+            .toList();
+      } catch (_) {
+        // Koleksi opsional; bagian lain tetap tampil.
+      }
       if (!mounted) return;
       setState(() {
+        _koleksi = koleksi;
         _clan = objectOf(me['clan']);
         _pemilik = objectOf(me['membership'])['is_owner'] == true;
         _anggota = anggota;
@@ -293,6 +303,63 @@ class _ClanKelolaState extends State<ClanKelola> {
                     : null,
                 onTap: _sibuk ? null : () => _simpan({'membership_type': o.$1}),
               ),
+          ]),
+        if (const ['leader', 'vice'].contains(role))
+          _seksi('Emblem & warna', 'Hasil gacha, berlaku se-clan', Icons.palette_rounded, [
+            if (_koleksi.isEmpty) const Text('Belum punya item dari gacha.'),
+            for (final i in _koleksi)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: warnaHexClan(i.colorHex),
+                ),
+                title: Text(i.name),
+                subtitle: Text(
+                  '${i.kind == 'warna' ? 'Warna' : 'Emblem'} · ${i.rarity}',
+                ),
+                trailing: i.equipped
+                    ? Icon(Icons.check_circle_rounded, color: K.accent)
+                    : null,
+                onTap: _sibuk || i.equipped
+                    ? null
+                    : () => _aksi('gacha/equip', {'item_id': i.id}),
+              ),
+          ]),
+        if (_clan['unlock_all'] == true &&
+            const ['leader', 'vice'].contains(role))
+          _seksi('Badge clan', 'Pilih tampilan badge', Icons.military_tech_rounded, [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (var lv = 0; lv < 1000; lv += 50)
+                  ActionChip(
+                    label: Text('Lv.${lv == 0 ? 1 : lv}'),
+                    onPressed: _sibuk
+                        ? null
+                        : () => _aksi('badge-display', {
+                            'level': lv == 0 ? 1 : lv,
+                          }),
+                  ),
+                ActionChip(
+                  label: const Text('Level asli'),
+                  onPressed: _sibuk
+                      ? null
+                      : () => _aksi('badge-display', {'level': null}),
+                ),
+              ],
+            ),
+          ]),
+        if (_boleh('edit_settings'))
+          _seksi('Target donasi', '0% berarti dimatikan', Icons.flag_rounded, [
+            _angka(
+              'Persen klaim harian',
+              intOf(_clan['daily_target_pct']).clamp(0, 100),
+              10,
+              0,
+              100,
+              (v) => _aksi('daily-target', {'pct': v}),
+            ),
           ]),
         if (_boleh('manage_wallet'))
           _seksi('Slot anggota', 'Tambah kapasitas dari kas clan', Icons.group_add_rounded, [

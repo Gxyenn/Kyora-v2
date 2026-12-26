@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/clan_ui.dart';
@@ -571,11 +572,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       maxLength: 1000,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(
-                        hintText: 'Tulis pesan…',
-                        counterText: '',
-                        isDense: true,
-                      ),
+                      decoration: dekorasiChat('Tulis pesan…'),
                     ),
                   ),
                   IconButton(

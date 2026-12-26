@@ -10,6 +10,7 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
@@ -686,7 +687,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 end: Alignment.bottomRight,
               )
             : null,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: sudutGelembung(mine),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1015,7 +1016,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final owner = AppConfig.isOwner(context.read<AppState>().user?.email ?? '');
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
-      child: Column(
+      child: ChatDock(
         children: [
           if (_mentions.isNotEmpty)
             SizedBox(
@@ -1060,39 +1061,25 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
             ),
           if (target != null)
-            Row(
-              children: [
-                Icon(
-                  _edit != null ? KyoraIcons.edit : KyoraIcons.reply,
-                  size: 18,
-                  color: K.accent,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _edit != null
-                        ? 'Edit pesan'
-                        : '${target.authorName}: ${target.preview}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 12),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Batal',
-                  onPressed: () => setState(() {
-                    if (_edit != null) _input.clear();
-                    _edit = null;
-                    _reply = null;
-                  }),
-                  icon: const Icon(KyoraIcons.close, size: 18),
-                ),
-              ],
+            ChatBalasBar(
+              ikon: _edit != null ? KyoraIcons.edit : KyoraIcons.reply,
+              judul: _edit != null
+                  ? 'Edit pesan'
+                  : 'Membalas ${target.authorName}',
+              cuplikan: target.preview,
+              onBatal: () => setState(() {
+                if (_edit != null) _input.clear();
+                _edit = null;
+                _reply = null;
+              }),
             ),
           Row(
             children: [
               if (_edit == null && !announcement)
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: K.accent.withValues(alpha: .14),
+                  ),
                   tooltip: 'Stiker & GIF',
                   onPressed: _sending
                       ? null
@@ -1111,12 +1098,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ),
               if (_edit == null)
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: K.accent.withValues(alpha: .14),
+                  ),
                   tooltip: 'Foto',
                   onPressed: _sending ? null : _pilihFoto,
                   icon: Icon(KyoraIcons.image, color: K.accent, size: 22),
                 ),
               if (_edit == null && announcement && owner)
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: K.accent.withValues(alpha: .14),
+                  ),
                   tooltip: 'Buat polling',
                   onPressed: _sending
                       ? null
@@ -1131,6 +1124,9 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ),
               if (_edit == null && !announcement)
                 IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: K.accent.withValues(alpha: .14),
+                  ),
                   tooltip: 'Gift Premium',
                   onPressed: _sending
                       ? null
@@ -1157,12 +1153,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   maxLength: 1000,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: _onInputChanged,
-                  decoration: InputDecoration(
-                    hintText: _photo != null
-                        ? 'Keterangan foto…'
-                        : 'Tulis pesan…',
-                    counterText: '',
-                    isDense: true,
+                  decoration: dekorasiChat(
+                    _photo != null ? 'Keterangan foto…' : 'Tulis pesan…',
                   ),
                 ),
               ),
