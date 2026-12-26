@@ -101,6 +101,7 @@ class CloudApi {
                 path.startsWith('/friends') ||
                 path.startsWith('/comments') ||
                 path.startsWith('/profile') ||
+                path.startsWith('/clan') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&

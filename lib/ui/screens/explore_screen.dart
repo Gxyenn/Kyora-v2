@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'clan_screen.dart';
 import 'leaderboard_screen.dart';
 
 /// Explore — port tampilan `ExploreScreen.kt`: banner Leaderboard dan menu fitur.
@@ -177,7 +178,9 @@ class _KartuMenu extends StatelessWidget {
     button: true,
     label: menu.judul,
     child: GestureDetector(
-      onTap: () => _segera(context, menu.judul),
+      onTap: () => menu.judul == 'Clan'
+          ? openPage(context, const ClanScreen())
+          : _segera(context, menu.judul),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: SizedBox(
