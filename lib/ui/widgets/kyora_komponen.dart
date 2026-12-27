@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'podium_papan.dart';
 
 /// Komponen bersama Kyora — port `KyoraPopup.kt`, `Sheets.kt`,
 /// `ModifierExt.kt`, dan `ListSkeletons.kt`/`KyoraSkeleton` (Common.kt).
@@ -966,103 +967,51 @@ class KyoraRankCardSkeleton extends StatelessWidget {
   );
 }
 
-/// Banner podium kerangka — geometri `BannerTiga` gaya tenang: kartu datar
-/// radius [K.radiusKartu], padding 16/16/16/12, kepala 17, jarak 16, kolom
-/// 2·1·3 flex 92/112/92 jarak 8, avatar 48/60 dalam ring +8, nama/nilai/
-/// keterangan tiga baris, balok 42/56/32 radius atas 12.
+/// Banner podium kerangka — geometri `BannerTiga`: kepala 22, jarak 12,
+/// tiga kartu juara 2 · 1 · 3.
 class KyoraPodiumSkeleton extends StatelessWidget {
   const KyoraPodiumSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => _kerangka(
     Container(
-      padding: const EdgeInsets.fromLTRB(
-        K.space16,
-        K.space16,
-        K.space16,
-        K.space12,
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
       decoration: BoxDecoration(
         color: K.card,
-        borderRadius: BorderRadius.circular(K.radiusKartu),
-        border: Border.all(color: K.hairlineSoft),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 17,
-            child: Row(
-              children: [
-                _barisTeks(kotak: 17, bar: 12, lebar: 44),
-                const SizedBox(width: 8),
-                const KyoraSkeleton(width: 64, height: 17, radius: 50),
-              ],
+          const SizedBox(
+            height: 22,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: KyoraSkeleton(width: 116, height: 17, radius: 50),
             ),
           ),
-          const SizedBox(height: K.space16),
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: K.space8,
-            children: [
-              Expanded(flex: 92, child: _KolomPodiumSkeleton(posisi: 2)),
-              Expanded(flex: 112, child: _KolomPodiumSkeleton(posisi: 1)),
-              Expanded(flex: 92, child: _KolomPodiumSkeleton(posisi: 3)),
-            ],
+          const SizedBox(height: K.space12),
+          SizedBox(
+            height: tinggiPodiumKartu,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: K.space8,
+              children: [
+                for (final posisi in urutanKolomPodium)
+                  Expanded(
+                    flex: flexKolomPodium(posisi),
+                    child: KyoraSkeleton(
+                      height: tinggiKartuPodium(posisi),
+                      radius: 20,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
     ),
   );
-}
-
-class _KolomPodiumSkeleton extends StatelessWidget {
-  const _KolomPodiumSkeleton({required this.posisi});
-  final int posisi;
-
-  @override
-  Widget build(BuildContext context) {
-    final juara = posisi == 1;
-    final avatar = juara ? 60.0 : 48.0;
-    final balok = switch (posisi) {
-      1 => 56.0,
-      2 => 42.0,
-      _ => 32.0,
-    };
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        SizedBox(
-          width: avatar + 8,
-          height: avatar + 8,
-          child: Center(
-            child: KyoraSkeleton(width: avatar, height: avatar, radius: 50),
-          ),
-        ),
-        const SizedBox(height: K.space8),
-        _barisTeks(
-          kotak: juara ? 19 : 18,
-          bar: juara ? 13.5 : 12.5,
-          faktor: 0.7,
-          tengah: true,
-        ),
-        const SizedBox(height: 2),
-        _barisTeks(
-          kotak: juara ? 14.4 : 13.2,
-          bar: juara ? 12.5 : 11.5,
-          faktor: 0.45,
-          tengah: true,
-        ),
-        _barisTeks(kotak: 13.65, bar: 10.5, faktor: 0.55, tengah: true),
-        const SizedBox(height: K.space8),
-        KyoraSkeleton(
-          height: balok,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        ),
-      ],
-    );
-  }
 }
 
 /// Papan peringkat kerangka utuh: banner podium + [count] kartu peringkat

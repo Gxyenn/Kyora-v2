@@ -245,30 +245,111 @@ class LencanaPeringkat extends StatelessWidget {
   }
 }
 
-/// Banner podium tiga teratas: permukaan kartu datar (`K.card` + hairline,
-/// radius [K.radiusKartu]), satu aksen pada chip label, podium 2 · 1 · 3.
-/// Tanpa gradien/glow/kilau berputar — hierarki dari ukuran avatar, bobot
-/// teks, dan tinggi balok. Tinggi mengikuti isi (font besar tidak terpotong).
-class BannerTiga extends StatefulWidget {
-  const BannerTiga({
+/// Tinggi podium kartu; tetap supaya halaman banner Explore dan kerangka
+/// memuat selalu seukuran.
+const double tinggiPodiumKartu = 214;
+
+/// Tinggi tiap kartu per posisi.
+double tinggiKartuPodium(int posisi) => switch (posisi) {
+  1 => tinggiPodiumKartu,
+  2 => 182,
+  _ => 170,
+};
+
+/// Permukaan banner peringkat, sama di Explore dan halaman Leaderboard:
+/// gradasi aksen dengan sorot cahaya dari atas tengah.
+class KartuBannerPapan extends StatelessWidget {
+  const KartuBannerPapan({
     super.key,
-    required this.label,
     required this.aksen,
-    required this.baris,
+    required this.child,
   });
 
-  final String label;
   final Color aksen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: aksen),
+    duration: const Duration(milliseconds: 420),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      child: child,
+    ),
+    builder: (context, warna, isi) {
+      final w = warna ?? aksen;
+      final bentuk = BorderRadius.circular(28);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: bentuk,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.alphaBlend(w.withValues(alpha: .34), K.sheetSurface),
+              Color.alphaBlend(w.withValues(alpha: .08), K.sheetSurface),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: w.withValues(alpha: .18),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: bentuk,
+          child: CustomPaint(painter: _SorotCahaya(w), child: isi),
+        ),
+      );
+    },
+  );
+}
+
+class _SorotCahaya extends CustomPainter {
+  const _SorotCahaya(this.warna);
+  final Color warna;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pusat = Offset(size.width / 2, -12);
+    final jauh = size.height * 1.15;
+    final kuas = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Colors.white.withValues(alpha: .11),
+          Colors.white.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: pusat, radius: jauh));
+    for (var i = -3; i <= 3; i++) {
+      final x = size.width / 2 + i * size.width * .24;
+      canvas.drawPath(
+        Path()
+          ..moveTo(pusat.dx, pusat.dy)
+          ..lineTo(x - size.width * .05, jauh)
+          ..lineTo(x + size.width * .05, jauh)
+          ..close(),
+        kuas,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SorotCahaya old) => old.warna != warna;
+}
+
+/// Tiga kartu juara 2 · 1 · 3 yang naik bergantian saat muncul.
+class PodiumKartu extends StatefulWidget {
+  const PodiumKartu({super.key, required this.baris});
   final List<BarisPapan> baris;
 
   @override
-  State<BannerTiga> createState() => _BannerTigaState();
+  State<PodiumKartu> createState() => _PodiumKartuState();
 }
 
-class _BannerTigaState extends State<BannerTiga>
+class _PodiumKartuState extends State<PodiumKartu>
     with SingleTickerProviderStateMixin {
-  // Balok naik sekali saat pertama muncul (540 ms EaseOutCubic, jeda per
-  // kolom); tidak ada animasi berulang lain di banner.
   late final AnimationController _naik = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 540),
@@ -291,31 +372,217 @@ class _BannerTigaState extends State<BannerTiga>
   }
 
   @override
+  Widget build(BuildContext context) => SizedBox(
+    height: tinggiPodiumKartu,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: K.space8,
+      children: [
+        for (final posisi in urutanKolomPodium)
+          Expanded(
+            flex: flexKolomPodium(posisi),
+            child: _KartuJuara(
+              baris: widget.baris.where((b) => b.rank == posisi).firstOrNull,
+              posisi: posisi,
+              naik: _naik,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _KartuJuara extends StatelessWidget {
+  const _KartuJuara({
+    required this.baris,
+    required this.posisi,
+    required this.naik,
+  });
+
+  final BarisPapan? baris;
+  final int posisi;
+  final Animation<double> naik;
+
+  @override
   Widget build(BuildContext context) {
-    final aksen = widget.aksen;
-    final top = [...widget.baris]..sort((a, b) => a.rank.compareTo(b.rank));
-    final tiga = top.take(3).toList();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        K.space16,
-        K.space16,
-        K.space16,
-        K.space12,
-      ),
-      decoration: BoxDecoration(
-        // Cahaya aksen dari belakang juara.
-        gradient: RadialGradient(
-          center: const Alignment(0, -.35),
-          radius: 1,
-          colors: [Color.alphaBlend(aksen.withValues(alpha: .26), K.card), K.card],
+    final b = baris;
+    final juara = posisi == 1;
+    // Emas, perak, perunggu: langsung terbaca sebagai urutan juara.
+    final medali = switch (posisi) {
+      1 => K.gold,
+      2 => const Color(0xFFC0C7D4),
+      _ => const Color(0xFFE08A45),
+    };
+    final ukuran = juara ? 62.0 : 48.0;
+    final isi = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (juara) ...[
+          const CustomPaint(size: Size(28, 17), painter: MahkotaJuara()),
+          const SizedBox(height: 4),
+        ],
+        SizedBox(
+          height: ukuran + 16,
+          width: double.infinity,
+          child: Stack(
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.none,
+            children: [
+              if (b?.lencanaClan case final lencana?)
+                SizedBox(
+                  height: ukuran + 6,
+                  width: double.infinity,
+                  child: Center(
+                    child: OverflowBox(
+                      maxWidth: double.infinity,
+                      child: lencana,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: ukuran + 6,
+                  height: ukuran + 6,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: medali, width: 2.5),
+                  ),
+                  child: b == null
+                      ? null
+                      : AvatarPapan(
+                          url: b.avatar,
+                          nama: b.nama,
+                          size: ukuran,
+                          bingkai: b.bingkai,
+                          userId: b.userId,
+                        ),
+                ),
+              Positioned(
+                bottom: 0,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: medali,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: K.sheetSurface, width: 2),
+                  ),
+                  child: Text(
+                    '$posisi',
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(
+                      color: Color(0xFF14161C),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: aksen.withValues(alpha: .18)),
+        const SizedBox(height: 6),
+        NamaBercentangPapan(
+          nama: b?.nama ?? '—',
+          centang: b?.centang,
+          bingkaiCentang: b?.bingkaiCentang,
+          frameId: b?.bingkai ?? '',
+          fontSize: juara ? 13.5 : 12,
+          tengah: true,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          b?.nilai ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: medali,
+            fontSize: juara ? 14 : 12,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        if (b != null && b.keterangan.isNotEmpty)
+          Text(
+            b.keterangan,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: K.muted, fontSize: 10),
+          ),
+      ],
+    );
+    final kartu = Container(
+      height: tinggiKartuPodium(posisi),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            medali.withValues(alpha: juara ? .30 : .18),
+            Colors.white.withValues(alpha: .04),
+          ],
+        ),
+        border: Border.all(color: medali.withValues(alpha: juara ? .7 : .35)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      // Font besar mengecilkan isi, bukan meluber keluar kartu.
+      child: LayoutBuilder(
+        builder: (context, c) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(width: c.maxWidth, child: isi),
+        ),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: naik,
+      child: b?.onTap == null
+          ? kartu
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: b!.onTap,
+              child: kartu,
+            ),
+      builder: (context, anak) {
+        final k = kemajuanPodium(
+          Curves.easeOutCubic.transform(naik.value),
+          posisi,
+        );
+        return Opacity(
+          opacity: k,
+          child: Transform.translate(
+            offset: Offset(0, 24 * (1 - k)),
+            child: anak,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Banner tiga teratas di halaman Leaderboard.
+class BannerTiga extends StatelessWidget {
+  const BannerTiga({
+    super.key,
+    required this.label,
+    required this.aksen,
+    required this.baris,
+  });
+
+  final String label;
+  final Color aksen;
+  final List<BarisPapan> baris;
+
+  @override
+  Widget build(BuildContext context) => KartuBannerPapan(
+    aksen: aksen,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 22,
+          child: Row(
             children: [
               const Text(
                 'TOP 3',
@@ -330,11 +597,11 @@ class _BannerTigaState extends State<BannerTiga>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: aksen.withValues(alpha: 0.16),
+                  color: aksen.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
-                  widget.label,
+                  label,
                   maxLines: 1,
                   style: TextStyle(
                     color: aksen,
@@ -346,221 +613,12 @@ class _BannerTigaState extends State<BannerTiga>
               ),
             ],
           ),
-          const SizedBox(height: K.space16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: K.space8,
-            children: [
-              for (final posisi in urutanKolomPodium)
-                Expanded(
-                  flex: flexKolomPodium(posisi),
-                  child: _KolomPodium(
-                    baris: tiga.where((b) => b.rank == posisi).firstOrNull,
-                    posisi: posisi,
-                    naik: _naik,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _KolomPodium extends StatelessWidget {
-  const _KolomPodium({
-    required this.baris,
-    required this.posisi,
-    required this.naik,
-  });
-
-  final BarisPapan? baris;
-  final int posisi;
-  final Animation<double> naik;
-
-  @override
-  Widget build(BuildContext context) {
-    final b = baris;
-    final medali = warnaPeringkat(posisi);
-    final juara = posisi == 1;
-    final ukuranAvatar = juara ? 60.0 : 48.0;
-    return AnimatedBuilder(
-      animation: naik,
-      builder: (context, _) {
-        final eased = Curves.easeOutCubic.transform(naik.value);
-        final kemajuan = kemajuanPodium(eased, posisi);
-        final kolom = Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            if (juara && b != null)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 4),
-                child: CustomPaint(size: Size(26, 16), painter: MahkotaJuara()),
-              ),
-            if (b?.lencanaClan case final lencana?)
-              SizedBox(
-                height: ukuranAvatar + 8,
-                width: double.infinity,
-                child: Center(
-                  child: OverflowBox(maxWidth: double.infinity, child: lencana),
-                ),
-              )
-            else
-              // Ring medali statis: juara penuh 2.5, lainnya 2 pada 55%.
-              Container(
-                width: ukuranAvatar + 8,
-                height: ukuranAvatar + 8,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: juara ? medali : medali.withValues(alpha: 0.55),
-                    width: juara ? 2.5 : 2,
-                  ),
-                  boxShadow: [
-                    if (juara)
-                      BoxShadow(
-                        color: medali.withValues(alpha: .5),
-                        blurRadius: 22,
-                        blurStyle: BlurStyle.outer,
-                      ),
-                  ],
-                ),
-                child: b != null
-                    ? AvatarPapan(
-                        url: b.avatar,
-                        nama: b.nama,
-                        size: ukuranAvatar,
-                        bingkai: b.bingkai,
-                        userId: b.userId,
-                      )
-                    : Container(
-                        width: ukuranAvatar,
-                        height: ukuranAvatar,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: K.muted.withValues(alpha: 0.14),
-                        ),
-                      ),
-              ),
-            const SizedBox(height: K.space8),
-            NamaBercentangPapan(
-              nama: b?.nama ?? '—',
-              centang: b?.centang,
-              bingkaiCentang: b?.bingkaiCentang,
-              frameId: b?.bingkai ?? '',
-              fontSize: juara ? 13.5 : 12.5,
-              tengah: true,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              b?.nilai ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: juara ? K.text : K.secondaryText,
-                fontSize: juara ? 12.5 : 11.5,
-                fontWeight: FontWeight.w800,
-                height: 1.15,
-              ),
-            ),
-            if (b != null && b.keterangan.isNotEmpty)
-              Text(
-                b.keterangan,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: K.muted,
-                  fontSize: 10.5,
-                  height: 1.3,
-                ),
-              ),
-            const SizedBox(height: K.space8),
-            _BalokPodium(
-              posisi: posisi,
-              medali: medali,
-              tinggi: tinggiBalokPodium(posisi) * kemajuan,
-            ),
-          ],
-        );
-        return Opacity(
-          opacity: kemajuan,
-          child: b?.onTap == null
-              ? kolom
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: b!.onTap,
-                  child: kolom,
-                ),
-        );
-      },
-    );
-  }
-}
-
-/// Balok podium datar: isian medali tipis (juara 18%, lainnya 12%/10%),
-/// garis atas 2 warna medali, angka posisi 20 Black warna medali.
-/// Tanpa gradien dan kilau menyapu.
-class _BalokPodium extends StatelessWidget {
-  const _BalokPodium({
-    required this.posisi,
-    required this.medali,
-    required this.tinggi,
-  });
-
-  final int posisi;
-  final Color medali;
-  final double tinggi;
-
-  @override
-  Widget build(BuildContext context) {
-    const bentuk = BorderRadius.vertical(top: Radius.circular(12));
-    final alphaIsi = switch (posisi) {
-      1 => 0.18,
-      2 => 0.12,
-      _ => 0.10,
-    };
-    return ClipRRect(
-      borderRadius: bentuk,
-      child: Container(
-        width: double.infinity,
-        height: tinggi,
-        color: medali.withValues(alpha: alphaIsi),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 2,
-              child: ColoredBox(
-                color: medali.withValues(alpha: posisi == 1 ? 0.9 : 0.55),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Text(
-                  '$posisi',
-                  style: TextStyle(
-                    color: medali,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
-      ),
-    );
-  }
+        const SizedBox(height: K.space12),
+        PodiumKartu(baris: baris),
+      ],
+    ),
+  );
 }
 
 /// Mahkota emas di atas juara 1.
