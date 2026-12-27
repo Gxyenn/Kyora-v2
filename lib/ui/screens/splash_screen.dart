@@ -210,9 +210,12 @@ class _SplashScreenState extends State<SplashScreen>
                           children: [
                             Opacity(
                               opacity: logoPudar,
-                              child: KyoraMark(size: 160, gambar: _masuk.value),
+                              child: KyoraMark(
+                                size: 150,
+                                gambar: _masuk.value,
+                              ),
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 28),
                             Opacity(
                               opacity: nama,
                               // Nama terbuka dari tengah, huruf merapat.
@@ -225,7 +228,7 @@ class _SplashScreenState extends State<SplashScreen>
                                     softWrap: false,
                                     style: TextStyle(
                                       color: K.text,
-                                      fontSize: 40,
+                                      fontSize: 36,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1 + 7 * (1 - nama),
                                     ),
@@ -265,7 +268,7 @@ class _SplashScreenState extends State<SplashScreen>
                                           maxLines: 1,
                                           style: const TextStyle(
                                             color: K.muted,
-                                            fontSize: 13.5,
+                                            fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -274,8 +277,8 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                           ),
                           SizedBox(
-                            width: 112,
-                            height: 4,
+                            width: 96,
+                            height: 3,
                             child: CustomPaint(
                               painter: _IndikatorMuat(
                                 diam ? 0.5 : _indikator.value,
@@ -287,9 +290,9 @@ class _SplashScreenState extends State<SplashScreen>
                             'v${AppConfig.appVersion}',
                             style: TextStyle(
                               color: K.muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 2,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1,
                             ),
                           ),
                         ],
@@ -306,8 +309,8 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-/// Garis muat pill: jalur permukaan solid selebar 112, segmen aksen 44
-/// yang meluncur satu arah kiri→kanan dengan easeInOut, pelan dan lembut.
+/// Garis muat tipis: jalur putih 12% selebar 96, segmen aksen 38 yang
+/// meluncur satu arah kiri→kanan dengan easeInOut, pelan dan redup.
 class _IndikatorMuat extends CustomPainter {
   _IndikatorMuat(this.t);
   final double t;
@@ -319,7 +322,7 @@ class _IndikatorMuat extends CustomPainter {
       Radius.circular(size.height),
     );
     canvas.drawRRect(jalur, Paint()..color = K.secondary);
-    const lebarSegmen = 44.0;
+    const lebarSegmen = 38.0;
     final geser = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
     final segmen = Rect.fromLTWH(
       -lebarSegmen + geser * (size.width + lebarSegmen),
@@ -331,7 +334,7 @@ class _IndikatorMuat extends CustomPainter {
     canvas.clipRRect(jalur);
     canvas.drawRRect(
       RRect.fromRectAndRadius(segmen, Radius.circular(size.height)),
-      Paint()..color = K.accent.withValues(alpha: 0.85),
+      Paint()..color = K.accent.withValues(alpha: 0.5),
     );
     canvas.restore();
   }

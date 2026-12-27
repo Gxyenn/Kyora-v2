@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../screens/public_profile_screen.dart';
 import '../theme.dart';
 import 'clan_badge.dart';
-import 'clan_ui.dart' show Foto, FotoLabel;
 import 'common.dart';
 import 'podium_papan.dart';
 import 'tag_user.dart';
@@ -39,7 +38,7 @@ Future<void> intipPeringkat(
         const SizedBox(height: 14),
         NamaBercentangPapan(
           nama: nama,
-          fontSize: 20,
+          fontSize: 18,
           centang: centang,
           bingkaiCentang: bingkaiCentang,
           frameId: bingkai,
@@ -60,14 +59,9 @@ Future<void> intipPeringkat(
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: userId.isEmpty ? null : () => Navigator.pop(sheet, true),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            onPressed: userId.isEmpty
+                ? null
+                : () => Navigator.pop(sheet, true),
             child: const Text('Lihat profil'),
           ),
         ),
@@ -87,8 +81,11 @@ class _Angka extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      decoration: Foto.dekorKartu(radius: Foto.radiusDalam),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: K.card,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         children: [
           FittedBox(
@@ -98,13 +95,18 @@ class _Angka extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color: warna,
-                fontSize: 20,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
             ),
           ),
           const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, child: FotoLabel(label)),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: K.muted, fontSize: 10.5),
+          ),
         ],
       ),
     ),

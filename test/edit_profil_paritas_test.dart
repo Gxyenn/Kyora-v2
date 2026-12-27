@@ -432,12 +432,12 @@ void main() {
       expect(find.text('Username tersimpan.'), findsOneWidget);
     });
 
-    testWidgets('username pertama: judul Atur Username', (tester) async {
+    testWidgets('username pertama: judul Set Up Username', (tester) async {
       pasangPengguna(penggunaJson(handle: ''));
       await mount(tester, const ProfileSettingsScreen());
       expect(find.text('Belum diatur'), findsOneWidget);
       await ketuk(tester, find.text('Username'));
-      expect(find.text('Atur Username'), findsOneWidget);
+      expect(find.text('Set Up Username'), findsOneWidget);
     });
 
     testWidgets('dialog bio: simpan seketika', (tester) async {
@@ -471,9 +471,6 @@ void main() {
       await mount(tester, const ProfileSettingsScreen());
       expect(find.text('Ikon Profil'), findsOneWidget);
       await ketuk(tester, find.bySemanticsLabel('Ikon profil').first);
-      // Pesan status ada di bawah daftar; gulir ke bawah untuk melihatnya.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
-      await tester.pump();
       expect(
         find.text('Ikon dipilih. Tekan Simpan untuk menerapkannya.'),
         findsOneWidget,
@@ -726,7 +723,7 @@ void main() {
           labelGunakan: 'Gunakan Background',
         ),
       );
-      expect(find.text('UKURAN'), findsOneWidget);
+      expect(find.text('Ukuran'), findsOneWidget);
       expect(find.text('16:9'), findsOneWidget);
       expect(find.text('4:3'), findsOneWidget);
       expect(find.text('1:1'), findsOneWidget);

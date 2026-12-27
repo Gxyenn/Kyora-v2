@@ -412,9 +412,6 @@ class _PanelNobarState extends State<PanelNobar> {
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-      ),
       builder: (s) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -422,14 +419,12 @@ class _PanelNobarState extends State<PanelNobar> {
           ),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            padding: const EdgeInsets.all(16),
             children: [
               const _JudulSheet('Server'),
               for (final sv in video.servers)
                 ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  dense: true,
                   enabled: sv.streams.isNotEmpty,
                   title: Text(sv.name),
                   subtitle: sv.streams.isEmpty
@@ -458,9 +453,7 @@ class _PanelNobarState extends State<PanelNobar> {
               const _JudulSheet('Resolusi'),
               for (final st in video.streams)
                 ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  dense: true,
                   title: Text(st.quality),
                   trailing: st.url == sesi.streamNobar?.url
                       ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
@@ -472,9 +465,7 @@ class _PanelNobarState extends State<PanelNobar> {
                 ),
               const _JudulSheet('Subtitle'),
               ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                dense: true,
                 title: const Text('Mati'),
                 trailing: _subtitle == null
                     ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
@@ -489,9 +480,7 @@ class _PanelNobarState extends State<PanelNobar> {
               ),
               for (final t in _tracks)
                 ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  dense: true,
                   title: Text(t.label),
                   trailing: _subtitle?.url == t.url
                       ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
@@ -536,9 +525,6 @@ class _PanelNobarState extends State<PanelNobar> {
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-      ),
       builder: (s) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -549,12 +535,12 @@ class _PanelNobarState extends State<PanelNobar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: Text(
-                  'Daftar Episode (${daftar.length})',
+                  'Episode List (${daftar.length})',
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 20,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -562,11 +548,11 @@ class _PanelNobarState extends State<PanelNobar> {
               Flexible(
                 child: GridView.builder(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 68,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
+                    maxCrossAxisExtent: 64,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
                   ),
                   itemCount: daftar.length,
                   itemBuilder: (_, i) {
@@ -574,10 +560,9 @@ class _PanelNobarState extends State<PanelNobar> {
                     final aktif = e.slug == sesi.room?.nobar?.eps;
                     return Material(
                       color: aktif ? K.action : K.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      clipBehavior: Clip.antiAlias,
+                      borderRadius: BorderRadius.circular(12),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(12),
                         onTap: pegang && !aktif
                             ? () {
                                 Navigator.pop(s);
@@ -589,8 +574,7 @@ class _PanelNobarState extends State<PanelNobar> {
                             e.label,
                             style: TextStyle(
                               color: aktif ? Colors.white : K.text,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -646,22 +630,17 @@ class _PanelNobarState extends State<PanelNobar> {
                     child: Text(
                       sesi.galatNobar!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  FilledButton(
+                  TextButton(
                     onPressed: sesi.cobaLagiNobar,
-                    child: const Text('Coba lagi'),
+                    child: const Text('Retry'),
                   ),
                   if (sesi.sayaHost)
                     TextButton(
                       onPressed: sesi.hentikanNobar,
-                      child: const Text('Tutup video'),
+                      child: const Text('Close video'),
                     ),
                 ],
               ),
@@ -674,8 +653,8 @@ class _PanelNobarState extends State<PanelNobar> {
                   CircularProgressIndicator(),
                   SizedBox(height: 10),
                   Text(
-                    'Menyiapkan video…',
-                    style: TextStyle(color: Colors.white70, fontSize: 13.5),
+                    'Preparing video…',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
                   ),
                 ],
               ),
@@ -687,7 +666,7 @@ class _PanelNobarState extends State<PanelNobar> {
     );
     if (widget.besar || _diPip) return SizedBox.expand(child: isi);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(16),
       child: AspectRatio(aspectRatio: 16 / 9, child: isi),
     );
   }
@@ -765,12 +744,8 @@ class _PanelNobarState extends State<PanelNobar> {
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
-                  'Mengikuti ${sesi.namaPengendali}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  'Following ${sesi.namaPengendali}',
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
                 ),
               ),
             ),
@@ -778,7 +753,7 @@ class _PanelNobarState extends State<PanelNobar> {
             Positioned(
               left: 16,
               right: 16,
-              bottom: tampilKontrol ? 76 : 18,
+              bottom: tampilKontrol ? 58 : 18,
               child: IgnorePointer(
                 child: Center(
                   child: Text(
@@ -809,8 +784,8 @@ class _PanelNobarState extends State<PanelNobar> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .55),
-                  borderRadius: BorderRadius.circular(24),
+                  color: Colors.black.withValues(alpha: .52),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -819,11 +794,7 @@ class _PanelNobarState extends State<PanelNobar> {
                     const SizedBox(height: 7),
                     Text(
                       _hudLabel!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
                     ),
                     const SizedBox(height: 6),
                     SizedBox(
@@ -870,8 +841,7 @@ class _PanelNobarState extends State<PanelNobar> {
                         _seekHud!,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
@@ -922,18 +892,11 @@ class _PanelNobarState extends State<PanelNobar> {
             ),
           if (tampilKontrol)
             Positioned(
-              left: 6,
-              right: 6,
-              bottom: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .55),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .14),
-                  ),
-                ),
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ColoredBox(
+                color: const Color(0x66000000),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -961,21 +924,21 @@ class _PanelNobarState extends State<PanelNobar> {
                         if (pegang) ...[
                           _tombol(
                             KyoraIcons.skipPrevious,
-                            'Episode sebelumnya',
+                            'Previous episode',
                             sebelum == null
                                 ? null
                                 : () => sesi.pindahEpisode(sebelum),
                           ),
                           _tombol(
                             KyoraIcons.replay10,
-                            'Mundur 10 detik',
+                            'Back 10 seconds',
                             () => _seekBy(-10),
                           ),
                           _tombol(
                             sesi.inginMain
                                 ? KyoraIcons.pause
                                 : KyoraIcons.playArrow,
-                            sesi.inginMain ? 'Jeda' : 'Putar',
+                            sesi.inginMain ? 'Pause' : 'Play',
                             () {
                               sesi.togglePutarNobar();
                               _tampilKontrol();
@@ -984,12 +947,12 @@ class _PanelNobarState extends State<PanelNobar> {
                           ),
                           _tombol(
                             KyoraIcons.forward10,
-                            'Maju 10 detik',
+                            'Forward 10 seconds',
                             () => _seekBy(10),
                           ),
                           _tombol(
                             KyoraIcons.skipNext,
-                            'Episode berikutnya',
+                            'Next episode',
                             berikut == null
                                 ? null
                                 : () => sesi.pindahEpisode(berikut),
@@ -1004,8 +967,7 @@ class _PanelNobarState extends State<PanelNobar> {
                               overflow: TextOverflow.clip,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 10.5,
                               ),
                             ),
                           ),
@@ -1018,15 +980,15 @@ class _PanelNobarState extends State<PanelNobar> {
                           ),
                         _tombol(
                           KyoraIcons.aspectRatio,
-                          _fill ? 'Pas layar' : 'Penuhi layar',
+                          _fill ? 'FIT' : 'FILL',
                           () => setState(() => _fill = !_fill),
                         ),
                         _tombol(
                           KyoraIcons.pictureInPictureAlt,
-                          'Gambar-dalam-gambar',
+                          'Picture-in-Picture',
                           _masukPip,
                         ),
-                        _tombol(Icons.tune_rounded, 'Kualitas', _pengaturan),
+                        _tombol(Icons.tune_rounded, 'Quality', _pengaturan),
                         if (widget.besar)
                           _tombol(KyoraIcons.lock, 'Kunci layar', () {
                             setState(() {
@@ -1038,13 +1000,13 @@ class _PanelNobarState extends State<PanelNobar> {
                           widget.besar
                               ? KyoraIcons.fullscreenExit
                               : KyoraIcons.fullscreen,
-                          'Layar penuh',
+                          'Fullscreen',
                           () => widget.onBesar(!widget.besar),
                         ),
                         if (sesi.sayaHost)
                           _tombol(
                             KyoraIcons.close,
-                            'Tutup video',
+                            'Close video',
                             sesi.hentikanNobar,
                           ),
                       ],
@@ -1064,13 +1026,13 @@ class _JudulSheet extends StatelessWidget {
   final String teks;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    padding: const EdgeInsets.only(top: 10, bottom: 4),
     child: Text(
       teks,
       style: const TextStyle(
-        color: K.text,
-        fontSize: 15,
-        fontWeight: FontWeight.w800,
+        color: K.muted,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
       ),
     ),
   );
@@ -1087,7 +1049,7 @@ class _CariNobarState extends State<CariNobar> {
   Timer? _tunda;
   List<Anime> _hasil = const [];
   AnimeDetail? _detail;
-  String _info = 'Ketik minimal 2 huruf.';
+  String _info = 'Type at least 2 letters.';
   String _kata = '';
   late String _mode;
   int _generasi = 0;
@@ -1117,11 +1079,11 @@ class _CariNobarState extends State<CariNobar> {
     if (_kata.length < 2) {
       setState(() {
         _hasil = const [];
-        _info = 'Ketik minimal 2 huruf.';
+        _info = 'Type at least 2 letters.';
       });
       return;
     }
-    setState(() => _info = 'Mencari…');
+    setState(() => _info = 'Searching...');
     try {
       final raw = await context.read<AppState>().catalog.request(
         'search',
@@ -1132,25 +1094,25 @@ class _CariNobarState extends State<CariNobar> {
       final items = CatalogPage.fromJson(raw).items;
       setState(() {
         _hasil = items;
-        _info = items.isEmpty ? 'Tidak ditemukan.' : '';
+        _info = items.isEmpty ? 'Nothing found.' : '';
       });
     } catch (_) {
       if (mounted && generasi == _generasi) {
-        setState(() => _info = 'Pencarian gagal.');
+        setState(() => _info = 'Search failed.');
       }
     }
   }
 
   Future<void> _pilih(Anime a) async {
     final generasi = ++_generasi;
-    setState(() => _info = 'Memuat episode…');
+    setState(() => _info = 'Loading episodes...');
     try {
       final slug = _mode == 'donghua' ? 'dh--${a.slug}' : a.slug;
       final d = await context.read<AppState>().catalog.detail(slug);
       if (!mounted || generasi != _generasi) return;
       setState(() {
         _detail = d;
-        _info = d.episodes.isEmpty ? 'Belum ada episode.' : '';
+        _info = d.episodes.isEmpty ? 'No episodes yet.' : '';
       });
     } catch (e) {
       if (mounted && generasi == _generasi) {
@@ -1164,10 +1126,10 @@ class _CariNobarState extends State<CariNobar> {
     final d = _detail;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
-        10,
-        20,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        16,
+        14,
+        16,
+        12 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * .65,
@@ -1178,7 +1140,7 @@ class _CariNobarState extends State<CariNobar> {
               children: [
                 if (d != null)
                   IconButton(
-                    tooltip: 'Kembali',
+                    tooltip: 'Back',
                     onPressed: () => setState(() {
                       _detail = null;
                       _info = '';
@@ -1187,18 +1149,18 @@ class _CariNobarState extends State<CariNobar> {
                   ),
                 Expanded(
                   child: Text(
-                    d?.anime.title ?? 'Nonton bareng',
+                    d?.anime.title ?? 'Watch together',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 20,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Tutup',
+                  tooltip: 'Close',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(KyoraIcons.close, size: 20),
                 ),
@@ -1229,30 +1191,10 @@ class _CariNobarState extends State<CariNobar> {
               TextFormField(
                 initialValue: _kata,
                 onChanged: _ketik,
-                style: const TextStyle(color: K.text, fontSize: 15),
-                decoration: InputDecoration(
-                  hintText: 'Cari judul…',
-                  hintStyle: const TextStyle(color: K.muted, fontSize: 15),
-                  prefixIcon: const Icon(KyoraIcons.search, size: 20),
-                  filled: true,
-                  fillColor: K.secondary,
+                decoration: const InputDecoration(
+                  hintText: 'Search series',
+                  prefixIcon: Icon(KyoraIcons.search, size: 18),
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(50),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(50),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(50),
-                    borderSide: BorderSide.none,
-                  ),
                 ),
               ),
             ],
@@ -1261,7 +1203,7 @@ class _CariNobarState extends State<CariNobar> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   _info,
-                  style: const TextStyle(color: K.muted, fontSize: 13),
+                  style: const TextStyle(color: K.muted, fontSize: 12),
                 ),
               ),
             const SizedBox(height: 8),
@@ -1271,38 +1213,19 @@ class _CariNobarState extends State<CariNobar> {
                       itemCount: _hasil.length,
                       itemBuilder: (_, i) {
                         final a = _hasil[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Material(
-                            color: K.kartuTipis,
-                            borderRadius: BorderRadius.circular(24),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: Poster(a.poster, width: 42, height: 58),
-                              ),
-                              title: Text(
-                                a.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              trailing: const Icon(
-                                KyoraIcons.chevronRight,
-                                size: 18,
-                                color: K.muted,
-                              ),
-                              onTap: () => _pilih(a),
-                            ),
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Poster(a.poster, width: 40, height: 56),
                           ),
+                          title: Text(
+                            a.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          onTap: () => _pilih(a),
                         );
                       },
                     )
@@ -1318,10 +1241,9 @@ class _CariNobarState extends State<CariNobar> {
                         final e = d.episodes[i];
                         return Material(
                           color: K.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          clipBehavior: Clip.antiAlias,
+                          borderRadius: BorderRadius.circular(12),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(12),
                             onTap: () => Navigator.pop(context, (
                               eps: e.slug,
                               judul: '${d.anime.title} - Ep ${e.label}',

@@ -156,7 +156,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _JudulHalaman(komik ? 'Rilis Terbaru' : 'Jadwal Rilis'),
+          child: _JudulHalaman(komik ? 'Rilis Terbaru' : 'Release Schedule'),
         ),
         if (siap) ...[
           _stripHari(idx, hariIni),
@@ -167,21 +167,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      idx == hariIni
-                          ? '${current.day} · Hari ini'
-                          : current.day,
+                      idx == hariIni ? '${current.day} · Today' : current.day,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.3,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
+                      horizontal: 10,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: K.accent.withValues(alpha: .14),
@@ -191,8 +188,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       '${current.items.length} judul',
                       style: TextStyle(
                         color: K.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -312,7 +309,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             children: const [
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Skeleton(height: 108, radius: 28),
+                child: Skeleton(height: 96, radius: 24),
               ),
               AnimeListSkeleton(count: 8, tepi: 13),
             ],
@@ -339,10 +336,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       return Align(
         alignment: Alignment.topCenter,
         child: _PanelStatus(
-          title: 'Belum ada jadwal',
+          title: 'No schedule',
           subtitle: komik
               ? 'Belum ada rilis chapter dalam 7 hari terakhir.'
-              : 'Belum ada $kata yang terjadwal.',
+              : 'No $kata scheduled yet.',
           icon: KyoraIcons.calendarMonth,
         ),
       );
@@ -369,7 +366,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             padding: EdgeInsets.fromLTRB(0, 4, 0, bawah),
             children: [
               _PanelStatus(
-                title: 'Tidak ada $kata tayang hari ${day.day}',
+                title: 'No $kata airs on ${day.day}',
                 icon: KyoraIcons.calendarMonth,
               ),
             ],
@@ -382,7 +379,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           // Tepi kartu 13 seperti AnimeListRow Kotlin (tepi = 13.dp).
           padding: EdgeInsets.fromLTRB(13, 4, 13, bawah),
           itemCount: day.items.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, j) {
             final anime = day.items[j];
             return AnimeListRow(
@@ -501,52 +498,17 @@ class _JudulHalaman extends StatelessWidget {
   final String judul;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'JADWAL TAYANG',
-          style: TextStyle(
-            color: K.accent,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.8,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Row(
-          children: [
-            Container(
-              width: 5,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [K.accent, const Color(0xFFF97316)],
-                ),
-                borderRadius: BorderRadius.circular(50),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                judul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.7,
-                  height: 1.05,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+    padding: const EdgeInsets.only(top: 6, bottom: 10),
+    child: Text(
+      judul,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        color: K.text,
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.6,
+      ),
     ),
   );
 }
@@ -571,21 +533,17 @@ class _KapsulHari extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: today ? 'Hari ini' : null,
+    label: today ? 'Today' : null,
     child: KyoraClickable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(26),
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
         width: lebar,
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           gradient: selected ? K.primaryBrush : null,
           color: selected ? null : K.surface,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(22),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -595,14 +553,14 @@ class _KapsulHari extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color: selected ? Colors.white : K.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
             Container(
-              width: 40,
-              height: 40,
+              width: 36,
+              height: 36,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -664,22 +622,21 @@ class _PanelStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 72,
-          height: 72,
+          width: 56,
+          height: 56,
           decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .16),
-            shape: BoxShape.circle,
+            color: K.surface,
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Icon(icon, size: 32, color: K.accent),
+          child: Icon(icon, size: 24, color: K.muted),
         ),
         const SizedBox(height: 14),
         Text(
           title,
           style: const TextStyle(
             color: K.text,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.3,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
           ),
         ),
         if (subtitle != null) ...[
@@ -687,7 +644,7 @@ class _PanelStatus extends StatelessWidget {
           Text(
             subtitle!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: K.muted, fontSize: 13, height: 1.45),
+            style: const TextStyle(color: K.muted, fontSize: 11.5),
           ),
         ],
         if (onRetry != null) ...[
@@ -695,22 +652,22 @@ class _PanelStatus extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               gradient: K.primaryBrush,
-              borderRadius: BorderRadius.circular(50),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(50),
+              borderRadius: BorderRadius.circular(12),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onRetry,
                 child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 13),
+                  padding: EdgeInsets.symmetric(horizontal: 18, vertical: 9),
                   child: Text(
                     'Coba Lagi',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

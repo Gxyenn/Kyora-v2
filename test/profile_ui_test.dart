@@ -101,16 +101,16 @@ void main() {
     expect(find.text('Menu'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // Grup menu di bawah fold: gulir berurutan, tiap judul dicek
-    // saat terlihat (daftar lazy melepas yang sudah lewat).
-    for (final judul in ['AKTIVITAS', 'PENGELOLAAN', 'APLIKASI', 'Keluar']) {
-      var langkah = 0;
-      while (find.text(judul).evaluate().isEmpty && langkah++ < 20) {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -280));
-        await tester.pump();
-      }
-      expect(find.text(judul), findsOneWidget, reason: judul);
-    }
+    await tester.scrollUntilVisible(
+      find.text('Keluar'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('Aktivitas'), findsOneWidget);
+    expect(find.text('Pengelolaan'), findsOneWidget);
+    expect(find.text('Aplikasi'), findsOneWidget);
+    expect(find.text('Keluar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -8,7 +8,6 @@ import '../../data/extra_models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'profile_backdrop.dart';
 
 /// Popup pengumuman resmi dari pemilik aplikasi (port `BroadcastDialog.kt`).
 Future<void> showBroadcastDialog(
@@ -29,11 +28,10 @@ Future<void> showBroadcastDialog(
           constraints: const BoxConstraints(maxWidth: 400),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 22),
-            padding: const EdgeInsets.all(26),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: K.permukaanSheet,
-              borderRadius: BorderRadius.circular(radiusFoto),
-              boxShadow: K.bayanganKartu,
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.circular(26),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -41,7 +39,7 @@ Future<void> showBroadcastDialog(
                 children: [
                   if (popup.imageUrl.isNotEmpty)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(18),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 200),
                         child: Poster(popup.imageUrl, width: double.infinity),
@@ -49,8 +47,8 @@ Future<void> showBroadcastDialog(
                     )
                   else
                     Container(
-                      width: 84,
-                      height: 84,
+                      width: 64,
+                      height: 64,
                       decoration: BoxDecoration(
                         gradient: K.primaryBrush,
                         shape: BoxShape.circle,
@@ -62,7 +60,7 @@ Future<void> showBroadcastDialog(
                             ? KyoraIcons.openInNew
                             : KyoraIcons.campaign,
                         color: Colors.white,
-                        size: 38,
+                        size: 30,
                       ),
                     ),
                   if (popup.title.isNotEmpty) ...[
@@ -72,9 +70,8 @@ Future<void> showBroadcastDialog(
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ],
@@ -83,10 +80,10 @@ Future<void> showBroadcastDialog(
                     Text(
                       popup.message,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: mutedFoto,
-                        fontSize: 14,
-                        height: 1.5,
+                      style: const TextStyle(
+                        color: K.muted,
+                        fontSize: 12.5,
+                        height: 1.55,
                       ),
                     ),
                   ],
@@ -153,26 +150,25 @@ class OfflineBanner extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onOpenDownloads,
     child: Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
       decoration: BoxDecoration(
-        color: kartuFoto,
-        borderRadius: BorderRadius.circular(radiusFotoDalam),
-        boxShadow: K.bayanganKartu,
+        color: K.sheetSurface,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
-              gradient: gradasiFoto,
-              borderRadius: BorderRadius.circular(16),
+              gradient: K.primaryBrush,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
               KyoraIcons.cloudOff,
               color: Colors.white,
-              size: 22,
+              size: 15,
             ),
           ),
           const SizedBox(width: 10),
@@ -185,32 +181,32 @@ class OfflineBanner extends StatelessWidget {
                   'Koneksi terputus',
                   style: TextStyle(
                     color: K.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   jumlahSiap > 0
                       ? '$jumlahSiap episode siap ditonton luring'
                       : 'Buka Unduhan untuk menonton luring',
-                  style: TextStyle(color: mutedFoto, fontSize: 12.5),
+                  style: const TextStyle(color: K.muted, fontSize: 10.5),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              gradient: gradasiFoto,
-              borderRadius: BorderRadius.circular(50),
+              color: K.accent.withValues(alpha: .22),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: const Text(
+            child: Text(
               'Unduhan',
               style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+                color: K.accent,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -368,17 +364,17 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
   @override
   Widget build(BuildContext context) => Dialog(
     backgroundColor: K.sheetSurface,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     child: PopScope(
       canPop: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(26, 30, 26, 26),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 84,
-              height: 84,
+              width: 64,
+              height: 64,
               decoration: BoxDecoration(
                 gradient: K.primaryBrush,
                 shape: BoxShape.circle,
@@ -386,7 +382,7 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
               child: const Icon(
                 KyoraIcons.cloudOff,
                 color: Colors.white,
-                size: 38,
+                size: 30,
               ),
             ),
             const SizedBox(height: 14),
@@ -395,9 +391,8 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
+                fontSize: 17.5,
+                fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 8),
@@ -408,29 +403,37 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
                   ? 'Kamu tetap bisa menonton ${widget.jumlahSiap} episode unduhan secara luring.'
                   : 'Hubungkan ke internet atau buka halaman Unduhan.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: mutedFoto, fontSize: 14, height: 1.5),
+              style: const TextStyle(
+                color: K.muted,
+                fontSize: 12.5,
+                height: 1.45,
+              ),
             ),
             if (_failed) ...[
               const SizedBox(height: 8),
               const Text(
                 'Masih belum terhubung ke internet.',
-                style: TextStyle(color: K.rose, fontSize: 13),
+                style: TextStyle(color: K.rose, fontSize: 11.5),
               ),
             ],
             const SizedBox(height: 18),
             if (widget.bisaUnduhan) ...[
-              TombolPilFoto(
-                label: 'Buka Unduhan',
-                ikon: KyoraIcons.download,
-                onTap: widget.onOpenDownloads,
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: widget.onOpenDownloads,
+                  icon: const Icon(KyoraIcons.download, size: 17),
+                  label: const Text('Buka Unduhan'),
+                ),
               ),
               const SizedBox(height: 8),
             ],
-            TombolPilFoto(
-              label: _checking ? 'Memeriksa…' : 'Coba lagi',
-              gaya: GayaTombolFoto.lembut,
-              memuat: _checking,
-              onTap: _checking ? null : _retry,
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: _checking ? null : _retry,
+                child: Text(_checking ? 'Memeriksa…' : 'Coba lagi'),
+              ),
             ),
           ],
         ),

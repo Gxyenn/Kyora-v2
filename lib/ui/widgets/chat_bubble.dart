@@ -74,7 +74,7 @@ class _TeksMentionState extends State<TeksMention> {
     _recognizers.clear();
     final dasar =
         widget.style ??
-        const TextStyle(color: K.text, fontSize: 15, height: 1.45);
+        const TextStyle(color: K.text, fontSize: 13.5, height: 1.4);
     return Text.rich(
       TextSpan(
         style: dasar,
@@ -127,7 +127,7 @@ List<InlineSpan> spansMention(
     spans.add(
       TextSpan(
         text: teks.substring(awal, selesai),
-        style: TextStyle(color: warna, fontWeight: FontWeight.w800),
+        style: TextStyle(color: warna, fontWeight: FontWeight.bold),
         recognizer: buatRecognizer(nama),
       ),
     );

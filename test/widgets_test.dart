@@ -89,9 +89,8 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
               child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
@@ -218,11 +217,6 @@ void main() {
     );
     expect(find.text('Nakama Uji'), findsOneWidget);
     expect(find.text('Cari anime, genre, atau judul…'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Update Terbaru'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('Update Terbaru'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -238,17 +232,8 @@ void main() {
       ),
       size: const Size(320, 720),
     );
-    await tester.scrollUntilVisible(
-      find.text('Jelajahi Genre'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Jelajahi Genre'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Update Terbaru'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    expect(find.text('Genre'), findsOneWidget);
+    expect(find.text('All Genres'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Selesai Tayang'),
@@ -283,19 +268,21 @@ void main() {
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
     expect(find.text('Atur @username'), findsOneWidget);
+    expect(find.text('Aktivitas'), findsOneWidget);
     expect(find.text('Menu'), findsNothing);
-    // Panel staf tidak tampil untuk member biasa.
-    for (final label in ['Panel Admin', 'Panel Transaksi', 'PENGELOLAAN']) {
-      expect(find.text(label), findsNothing, reason: label);
+    for (final label in [
+      'Afinitas',
+      'Clan',
+      'Kyrstal',
+      'Kyroom',
+      'Premium',
+      'Unduhan offline',
+      'Leaderboard',
+      'Panel Admin',
+      'Panel Transaksi',
+    ]) {
+      expect(find.text(label), findsNothing);
     }
-    await tester.scrollUntilVisible(
-      find.text('AKTIVITAS'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('AKTIVITAS'), findsOneWidget);
-    expect(find.text('Unduhan'), findsOneWidget);
-    expect(find.text('Panel Transaksi'), findsNothing);
     expect(tester.takeException(), null);
     await tester.runAsync(() => screenshot('profile-mobile-test-account'));
   });
@@ -334,18 +321,18 @@ void main() {
     final dock = tester.widget<Material>(dockFinder);
     final rect = tester.getRect(dockFinder);
     expect(dock.shape, isNull);
-    expect(dock.color, K.glassNavSurface);
-    expect(dock.borderRadius, BorderRadius.circular(K.radiusPil));
+    expect(dock.color, K.sheetSurface);
+    expect(dock.borderRadius, BorderRadius.circular(26));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
 
     const tabs = [
-      ('Beranda', KyoraIcons.home),
-      ('Jelajah', KyoraIcons.apps),
-      ('Jadwal', KyoraIcons.calendarMonth),
-      ('Koleksi', KyoraIcons.bookmark),
-      ('Profil', KyoraIcons.person),
+      ('Home', KyoraIcons.home),
+      ('Explore', KyoraIcons.apps),
+      ('Schedule', KyoraIcons.calendarMonth),
+      ('Library', KyoraIcons.bookmark),
+      ('Profile', KyoraIcons.person),
     ];
     for (var i = 0; i < tabs.length; i++) {
       await tester.tap(find.bySemanticsLabel(tabs[i].$1));
@@ -355,8 +342,7 @@ void main() {
       expect(selected, i);
       for (var j = 0; j < tabs.length; j++) {
         final (label, icon) = tabs[j];
-        // Label hanya tampil di pill tab aktif.
-        expect(find.text(label), j == i ? findsOneWidget : findsNothing);
+        expect(find.text(label), findsNothing);
         expect(find.byIcon(icon), findsOneWidget);
       }
     }

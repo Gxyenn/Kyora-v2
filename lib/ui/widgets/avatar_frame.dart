@@ -402,7 +402,7 @@ class _FramedAvatarState extends State<FramedAvatar>
               )
             : url.isEmpty
             ? ColoredBox(
-                color: K.permukaanTinggi,
+                color: K.elevated,
                 child: Icon(
                   KyoraIcons.person,
                   color: widget.badgeColor ?? K.accent,
@@ -412,40 +412,7 @@ class _FramedAvatarState extends State<FramedAvatar>
             : Poster(url, width: size, height: size, label: 'Foto profil'),
       ),
     );
-    if (style == null) {
-      // Tanpa bingkai gacha pun avatar tetap berlapis gaya foto:
-      // cincin gradasi ungu elektrik + pendar lembut (ukuran total sama).
-      final cincin = (size * 0.035).clamp(1.5, 4.5);
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Container(
-          padding: EdgeInsets.all(cincin),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(K.accent, Colors.white, 0.35)!,
-                K.action,
-                K.gold,
-              ],
-            ),
-            boxShadow: size >= 64
-                ? [
-                    BoxShadow(
-                      color: K.accent.withValues(alpha: 0.38),
-                      blurRadius: size * 0.22,
-                      offset: Offset(0, size * 0.06),
-                    ),
-                  ]
-                : null,
-          ),
-          child: ClipOval(child: avatar),
-        ),
-      );
-    }
+    if (style == null) return avatar;
     final colors = _frameColors(style, widget.frameId);
     final noWing = widget.frameId.toLowerCase().split(',').contains('nowing');
     return SizedBox(
@@ -470,14 +437,8 @@ class _FramedAvatarState extends State<FramedAvatar>
 
 /// Semua lapisan digambar di belakang foto, seperti di Kotlin.
 class _FullPainter extends CustomPainter {
-  _FullPainter(
-    this.style,
-    this.colors,
-    this.pad,
-    this.clock,
-    this.wings,
-    this.dpr,
-  ) : super(repaint: clock);
+  _FullPainter(this.style, this.colors, this.pad, this.clock, this.wings, this.dpr)
+    : super(repaint: clock);
   final AvatarFrameStyle style;
   final List<Color> colors;
   final double pad, dpr;
@@ -490,23 +451,6 @@ class _FullPainter extends CustomPainter {
     final r = size.shortestSide / 2 - pad;
     // Avatar diam memakai pose yang sama dengan Kotlin.
     final t = clock.isAnimating ? clock.value : 0.06;
-    // Halo pendar di belakang sayap/ornamen (hanya avatar cukup besar).
-    if (r >= 34) {
-      final halo = Rect.fromCircle(center: c, radius: r * 1.45);
-      canvas.drawCircle(
-        c,
-        r * 1.45,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              colors.first.withValues(alpha: 0.30),
-              colors.last.withValues(alpha: 0.10),
-              Colors.transparent,
-            ],
-            stops: const [0, 0.55, 1],
-          ).createShader(halo),
-      );
-    }
     if (RegExp(r'^kl0(0[1-9]|10)$').hasMatch(style.id)) {
       _paintLegendaris(canvas, c, r, t, int.parse(style.id.substring(2)) - 1);
     } else if (RegExp(r'^mh0(0[1-9]|1[0-9]|20)$').hasMatch(style.id)) {
@@ -526,10 +470,7 @@ class _FullPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FullPainter old) =>
-      old.style != style ||
-      old.pad != pad ||
-      old.wings != wings ||
-      old.dpr != dpr;
+      old.style != style || old.pad != pad || old.wings != wings || old.dpr != dpr;
 }
 
 /// Pita label role (DEVELOPER/ADMIN) mengikuti kode gaya dari server.

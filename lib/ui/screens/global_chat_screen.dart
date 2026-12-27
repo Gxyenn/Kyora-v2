@@ -648,13 +648,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       return;
     }
     setState(() => _highlight = id);
-    await Scrollable.ensureVisible(
-      target,
-      alignment: .35,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
-    );
+    await Scrollable.ensureVisible(target, alignment: .35, duration: K.motion);
     await Future<void>.delayed(const Duration(seconds: 2));
     if (mounted && _highlight == id) setState(() => _highlight = null);
   }
@@ -688,19 +682,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           VoidCallback onTap, {
           Color? warna,
         }) => ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+          leading: Icon(
+            icon,
+            size: K.ikonAksi,
+            color: warna ?? K.secondaryText,
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          leading: CircleAvatar(
-            radius: 21,
-            backgroundColor: (warna ?? K.accent).withValues(alpha: .16),
-            child: Icon(icon, size: 20, color: warna ?? K.accent),
-          ),
-          title: Text(
-            label,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
+          title: Text(label),
           onTap: () {
             Navigator.pop(sheet);
             onTap();
@@ -746,7 +733,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 msg.sticker.isEmpty &&
                 !msg.body.startsWith('#gift ') &&
                 !msg.body.startsWith('#poll '))
-              item(KyoraIcons.edit, 'Ubah pesan', () {
+              item(KyoraIcons.edit, 'Edit', () {
                 setState(() {
                   _panel.tutup();
                   _edit = msg;
@@ -819,34 +806,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             _header(pad, owner),
             if (widget.peer == null && !_modeClan && _onlineGlobal != null)
               Padding(
-                padding: EdgeInsets.fromLTRB(pad, 0, pad, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                padding: EdgeInsets.fromLTRB(pad + 6, 0, pad, 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle, size: 7, color: K.success),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$_onlineGlobal online',
+                      style: const TextStyle(color: K.muted, fontSize: 11),
                     ),
-                    decoration: BoxDecoration(
-                      color: K.secondary,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.circle, size: 8, color: K.success),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$_onlineGlobal daring',
-                          style: const TextStyle(
-                            color: K.secondaryText,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
             if (_modeClan)
@@ -889,112 +858,100 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         ? '#${segar.giveawayRank} Giveaway'
         : '';
     final subjudul = [
-      if (_peerOnline == true) 'Daring',
+      if (_peerOnline == true) 'Online',
       if (peer.role == 'admin') 'Admin Kyora',
       if (peer.premium) 'Premium',
       if (rank.isNotEmpty) rank,
     ].join(' · ');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: K.kartuTipis,
-        borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: K.hairlineSoft),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () =>
-                  openPage(context, PublicProfileScreen(userId: peer.id)),
-              child: Row(
-                children: [
-                  FramedAvatar(
-                    url: peer.avatar,
-                    size: 44,
-                    frameId: peer.avatarFrame,
-                    userId: peer.id,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: NamaBercentangUser(
-                                nama: peer.name,
-                                centang: warnaCentang(
-                                  developer: peer.isDeveloper || peer.isOwner,
-                                  admin: peer.role == 'admin',
-                                  premium: peer.premium,
-                                  tag: peer.tag,
-                                  devTagStyle: peer.devTagStyle,
-                                  adminTagStyle: peer.adminTagStyle,
-                                ),
-                                bingkai: bingkaiCentangUntuk(
-                                  developer: peer.isDeveloper || peer.isOwner,
-                                  admin: peer.role == 'admin',
-                                  tag: peer.tag,
-                                  devTagStyle: peer.devTagStyle,
-                                  adminTagStyle: peer.adminTagStyle,
-                                ),
-                                avatarFrame: peer.avatarFrame,
-                                warna: K.text,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
+    return Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () =>
+                openPage(context, PublicProfileScreen(userId: peer.id)),
+            child: Row(
+              children: [
+                FramedAvatar(
+                  url: peer.avatar,
+                  size: 36,
+                  frameId: peer.avatarFrame,
+                  userId: peer.id,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: peer.name,
+                              centang: warnaCentang(
+                                developer: peer.isDeveloper || peer.isOwner,
+                                admin: peer.role == 'admin',
+                                premium: peer.premium,
+                                tag: peer.tag,
+                                devTagStyle: peer.devTagStyle,
+                                adminTagStyle: peer.adminTagStyle,
                               ),
+                              bingkai: bingkaiCentangUntuk(
+                                developer: peer.isDeveloper || peer.isOwner,
+                                admin: peer.role == 'admin',
+                                tag: peer.tag,
+                                devTagStyle: peer.devTagStyle,
+                                adminTagStyle: peer.adminTagStyle,
+                              ),
+                              avatarFrame: peer.avatarFrame,
+                              warna: K.text,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
                             ),
-                            const SizedBox(width: 6),
-                            LencanaPeranUser(
-                              developer: peer.isDeveloper || peer.isOwner,
-                              admin: peer.role == 'admin',
-                              tag: peer.tag,
-                              devTagStyle: peer.devTagStyle,
-                              adminTagStyle: peer.adminTagStyle,
-                              fontSize: 10.5,
-                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          LencanaPeranUser(
+                            developer: peer.isDeveloper || peer.isOwner,
+                            admin: peer.role == 'admin',
+                            tag: peer.tag,
+                            devTagStyle: peer.devTagStyle,
+                            adminTagStyle: peer.adminTagStyle,
+                            fontSize: 10.5,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          if (_peerOnline == true) ...[
+                            const Icon(Icons.circle, size: 7, color: K.success),
+                            const SizedBox(width: 4),
                           ],
-                        ),
-                        Row(
-                          children: [
-                            if (_peerOnline == true) ...[
-                              const Icon(
-                                Icons.circle,
-                                size: 7,
-                                color: K.success,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Flexible(
-                              child: Text(
-                                subjudul.isEmpty
-                                    ? 'Percakapan pribadi'
-                                    : subjudul,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 12.5,
-                                ),
+                          Flexible(
+                            child: Text(
+                              subjudul.isEmpty
+                                  ? 'Percakapan pribadi'
+                                  : subjudul,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
                               ),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          // Badge clan lawan DM: diketuk masuk clan-nya.
-          LencanaClanUser(peer.id, tinggi: 24),
-        ],
-      ),
+        ),
+        // Badge clan lawan DM: diketuk masuk clan-nya.
+        LencanaClanUser(peer.id, tinggi: 22),
+      ],
     );
   }
 
@@ -1007,24 +964,21 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           IconButton(
             tooltip: 'Kembali',
             onPressed: () => Navigator.of(context).maybePop(),
-            style: IconButton.styleFrom(backgroundColor: K.secondary),
             icon: const Icon(
               KyoraIcons.arrowBack,
               size: K.ikonAksi,
               color: K.text,
             ),
           ),
-        const SizedBox(width: 8),
         if (widget.peer != null)
           Expanded(child: _identitasDm())
         else
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: K.chatAksiIsi,
                 borderRadius: BorderRadius.circular(50),
-                border: Border.all(color: K.hairlineSoft),
               ),
               child: Row(
                 children: [
@@ -1035,20 +989,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                         onPressed: _bukaChatClan,
                         style: TextButton.styleFrom(
                           backgroundColor: _modeClan ? K.action : null,
-                          minimumSize: const Size(0, 42),
+                          minimumSize: const Size(0, 34),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(50),
-                          ),
                         ),
                         child: Text(
                           'Clan',
                           style: TextStyle(
-                            color: _modeClan ? Colors.white : K.secondaryText,
-                            fontSize: 14,
-                            fontWeight: _modeClan
-                                ? FontWeight.w800
-                                : FontWeight.w600,
+                            color: _modeClan ? Colors.white : K.muted,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -1060,11 +1008,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         if (widget.peer != null)
           PopupMenuButton<String>(
             tooltip: 'Menu percakapan',
-            color: K.sheetSurface,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
             icon: const Icon(
               KyoraIcons.moreVert,
               size: K.ikonAksi,
@@ -1078,23 +1021,9 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 value: 'hapus',
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: Color(0x22F43F5E),
-                      child: Icon(
-                        KyoraIcons.deleteSweep,
-                        size: 18,
-                        color: K.rose,
-                      ),
-                    ),
-                    SizedBox(width: 12),
-                    Text(
-                      'Hapus percakapan',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    Icon(KyoraIcons.deleteSweep, size: 18, color: K.rose),
+                    SizedBox(width: 10),
+                    Text('Hapus percakapan'),
                   ],
                 ),
               ),
@@ -1148,12 +1077,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _selectRoom(room),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          height: 42,
+        child: Container(
+          height: 34,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
@@ -1169,17 +1094,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: active ? Colors.white : K.secondaryText,
-                    fontSize: 14,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    color: active ? Colors.white : K.muted,
+                    fontSize: 12,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
               if (!active && room.unread > 0) ...[
                 const SizedBox(width: 5),
                 Badge(
-                  backgroundColor: K.gold,
-                  textColor: const Color(0xFF241A00),
+                  backgroundColor: K.rose,
                   label: Text(room.unread > 9 ? '9+' : '${room.unread}'),
                 ),
               ],
@@ -1283,18 +1207,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
 
     final card = Container(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .78),
+        maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .72),
       ),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       // Tanpa tema obrolan: sendiri dan lawan sama-sama kaca putih tipis;
       // pengumuman kartu rata tengah.
       decoration: announcement
           ? BoxDecoration(
-              color: _highlight == msg.id
-                  ? K.gold.withValues(alpha: .22)
-                  : K.chatBubbleLain,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: K.hairlineSoft),
+              color: _highlight == msg.id ? K.tagIsi : K.chatBubbleLain,
+              borderRadius: BorderRadius.circular(18),
             )
           : dekorasiGelembung(dariAku: mine, sorot: _highlight == msg.id),
       child: Column(
@@ -1312,7 +1233,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       msg.authorName,
                       id: idWarnaNama(msg.authorAvatarFrame),
                       cadangan: K.text,
-                      ukuran: 16.5,
                     ),
                   ),
                   if (centang != null) ...[
@@ -1376,7 +1296,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 child: Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(18),
                       child: Poster(
                         url,
                         width: 220,
@@ -1397,7 +1317,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               child: Stack(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(18),
                     child: Image.network(
                       msg.sticker,
                       width: 128,
@@ -1439,7 +1359,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           if (msg.caption.isNotEmpty && !msg.poll.valid && msg.giftId.isEmpty)
             TeksMention(
               msg.caption,
-              style: const TextStyle(color: K.text, fontSize: 15, height: 1.45),
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 13.5,
+                height: 1.4,
+              ),
               onMention: _bukaMention,
             ),
           const SizedBox(height: 4),
@@ -1448,7 +1372,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             widthFactor: 1,
             child: Text(
               '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
-              style: const TextStyle(color: K.muted, fontSize: 11.5),
+              style: const TextStyle(color: K.muted, fontSize: 10.5),
             ),
           ),
         ],
@@ -1508,20 +1432,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       onTap: () => _jumpTo(msg.replyId),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+        padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
         decoration: BoxDecoration(
           color: K.panelIsi,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 4,
-              height: 36,
+              width: 3,
+              height: 32,
               decoration: BoxDecoration(
-                color: K.gold,
-                borderRadius: BorderRadius.circular(50),
+                color: K.accent,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
             const SizedBox(width: 8),
@@ -1533,7 +1457,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     asal?.authorName ?? 'Balasan',
                     id: idWarnaNama(asal?.authorAvatarFrame ?? ''),
                     cadangan: K.accent,
-                    ukuran: 13,
+                    ukuran: 11.5,
                   ),
                   Text(
                     msg.replyIsPhoto ? 'Foto' : msg.replyPreview,
@@ -1541,7 +1465,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: K.secondaryText,
-                      fontSize: 13,
+                      fontSize: 11.5,
                     ),
                   ),
                 ],
@@ -1592,7 +1516,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       if (!announcement && (context.read<AppState>().user?.isPremium ?? false))
         (
           ikon: KyoraIcons.gift,
-          label: 'Hadiah Premium',
+          label: 'Gift Premium',
           onTap: () {
             _panel.tutup();
             _bukaGift();
@@ -1619,7 +1543,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (widget.peer != null) message(context, 'Hadiah Premium terkirim.');
+    if (widget.peer != null) message(context, 'Gift Premium terkirim.');
     await _refresh();
   }
 
@@ -1627,7 +1551,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final target = _edit ?? _reply;
     final waiting = _edit == null && _cooldown > 0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(pad, 6, pad, 12),
+      padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
       child: BarInputChat(
         controller: _input,
         focusNode: _focus,
@@ -1639,7 +1563,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         atas: [
           if (_mentions.isNotEmpty)
             SizedBox(
-              height: 46,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.only(bottom: 6),
@@ -1648,16 +1572,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 itemBuilder: (_, i) {
                   final saran = _mentions[i];
                   return ActionChip(
-                    backgroundColor: K.secondary,
-                    side: BorderSide.none,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    labelStyle: const TextStyle(
-                      color: K.text,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
                     avatar: saran.avatarUrl.isEmpty
                         ? null
                         : CircleAvatar(
@@ -1675,21 +1589,21 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
           if (_photo != null && _edit == null)
             Container(
-              margin: const EdgeInsets.only(bottom: 7),
-              padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
               decoration: BoxDecoration(
                 color: K.chatAksiIsi,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
                   if (_photoBytes != null)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(10),
                       child: Image.memory(
                         _photoBytes!,
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const Icon(
                           KyoraIcons.image,
@@ -1710,11 +1624,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       _photo!.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: const TextStyle(color: K.text, fontSize: 11.5),
                     ),
                   ),
                   IconButton(
@@ -1739,7 +1649,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ChatBalasBar(
               ikon: _edit != null ? KyoraIcons.edit : KyoraIcons.reply,
               judul: _edit != null
-                  ? 'Ubah pesan'
+                  ? 'Edit pesan'
                   : 'Membalas ${target.authorName}',
               cuplikan: target.preview,
               onBatal: () => setState(() {

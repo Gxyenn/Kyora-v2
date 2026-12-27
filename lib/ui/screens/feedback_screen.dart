@@ -10,7 +10,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/profile_backdrop.dart';
 
 /// Kirim masukan ke Developer — port `FeedbackScreen.kt` dengan lampiran gambar.
 class FeedbackScreen extends StatefulWidget {
@@ -130,10 +129,33 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            HeaderFoto(
-              judul: 'Kirim masukan',
-              subjudul: 'Laporan masalah, saran fitur, atau masukan lain',
-              onKembali: () => Navigator.of(context).maybePop(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kirim masukan',
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Laporan masalah, saran fitur, atau masukan lain',
+                          style: TextStyle(color: K.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: user == null
@@ -147,7 +169,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   : ListView(
                       padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
                       children: [
-                        const LabelKapitalFoto('Kategori'),
+                        const Text(
+                          'Kategori',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -162,26 +191,23 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                           setState(() => _kategoriAktif = item),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
+                                    horizontal: 14,
+                                    vertical: 8,
                                   ),
                                   decoration: BoxDecoration(
                                     color: item == _kategoriAktif
-                                        ? null
-                                        : kartuFoto,
-                                    gradient: item == _kategoriAktif
-                                        ? gradasiFoto
-                                        : null,
+                                        ? K.pilihanBrush
+                                        : K.surface,
                                     borderRadius: BorderRadius.circular(50),
                                   ),
                                   child: Text(
                                     item,
                                     style: TextStyle(
                                       color: item == _kategoriAktif
-                                          ? Colors.white
-                                          : mutedFoto,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
+                                          ? K.accent
+                                          : K.muted,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -189,15 +215,20 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        const LabelKapitalFoto('Lampiran (opsional)'),
+                        const Text(
+                          'Lampiran (opsional)',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         if (_foto != null)
                           Stack(
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  radiusFotoDalam,
-                                ),
+                                borderRadius: BorderRadius.circular(16),
                                 child: Image.memory(
                                   _foto!,
                                   width: double.infinity,
@@ -248,8 +279,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           maxLines: 12,
                           maxLength: 5000,
                           textCapitalization: TextCapitalization.sentences,
-                          decoration: dekorasiInputFoto(
-                            petunjuk: 'Tulis masukanmu di sini…',
+                          decoration: const InputDecoration(
+                            hintText: 'Tulis masukanmu di sini…',
+                            alignLabelWithHint: true,
                           ),
                         ),
                         if (_error != null) ...[
@@ -264,11 +296,41 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                         ],
                         const SizedBox(height: 14),
-                        TombolPilFoto(
-                          label: 'Kirim masukan',
-                          ikon: KyoraIcons.send,
-                          memuat: _sending,
-                          onTap: _sending ? null : _send,
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: K.primaryBrush,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(50),
+                                onTap: _sending ? null : _send,
+                                child: Center(
+                                  child: _sending
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Kirim masukan',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         const Text(
@@ -291,21 +353,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(
-              color: K.success.withValues(alpha: 0.16),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(KyoraIcons.checkCircle, color: K.success, size: 42),
-          ),
+          Icon(KyoraIcons.checkCircle, color: K.success, size: 48),
           const SizedBox(height: 14),
           const Text(
             'Masukan terkirim',
             style: TextStyle(
               color: K.text,
-              fontSize: 24,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
           ),

@@ -703,7 +703,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
                   children: [
                     _barAtas(),
@@ -743,7 +743,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       'Ada perubahan yang belum disimpan.',
                                       style: TextStyle(
                                         color: K.accent,
-                                        fontSize: 12.5,
+                                        fontSize: 10.5,
                                       ),
                                     ),
                                   ),
@@ -754,7 +754,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: _galat ? K.rose : K.muted,
-                                      fontSize: 13,
+                                      fontSize: 11,
                                     ),
                                   ),
                                 ],
@@ -777,13 +777,24 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     padding: const EdgeInsets.fromLTRB(10, 10, 12, 12),
     child: Row(
       children: [
-        TombolIkonBulatFoto(
-          ikon: KyoraIcons.arrowBack,
-          tooltip: 'Kembali',
-          ukuran: 46,
-          onTap: _cobaKeluar,
+        Semantics(
+          button: true,
+          label: 'Kembali',
+          child: KyoraClickable(
+            onTap: _cobaKeluar,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(KyoraIcons.arrowBack, size: 18, color: K.text),
+            ),
+          ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 11),
         const Expanded(
           child: Text(
             'Edit Profil',
@@ -791,9 +802,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: K.text,
-              fontSize: 28,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
+              letterSpacing: -0.3,
             ),
           ),
         ),
@@ -804,9 +815,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             onTap: _bolehSimpan ? () => _simpan() : null,
             borderRadius: BorderRadius.circular(50),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
               decoration: BoxDecoration(
-                gradient: _bolehSimpan ? gradasiFoto : null,
+                gradient: _bolehSimpan ? K.primaryBrush : null,
                 color: _bolehSimpan ? null : K.border.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(50),
               ),
@@ -814,8 +825,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 _sibuk ? 'Menyimpan…' : 'Simpan',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -830,36 +841,63 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     List<String> label,
     String aktif,
     ValueChanged<String> pilih,
-  ) => TabPilFoto(
-    label: label,
-    aktif: label.indexOf(aktif).clamp(0, label.length - 1),
-    onPilih: (i) => setState(() => pilih(label[i])),
+  ) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        for (final nama in label) ...[
+          if (nama != label.first) const SizedBox(width: 4),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => pilih(nama)),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  color: nama == aktif
+                      ? K.accent.withValues(alpha: 0.24)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  nama,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: nama == aktif ? K.text : K.muted,
+                    fontSize: 12.5,
+                    fontWeight: nama == aktif
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
   );
 
   /// Kartu bagian Edit Profil (`KartuEditProfil` Kotlin).
   Widget _kartu(IconData ikon, String judul, Widget isi) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: kartuFoto,
-      borderRadius: BorderRadius.circular(radiusFoto),
-      boxShadow: K.bayanganKartu,
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(24),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(ikon, size: 22, color: K.accent),
-            ),
-            const SizedBox(width: 13),
+            Icon(ikon, size: 20, color: K.accent),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 judul,
@@ -867,8 +905,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -889,9 +927,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: kartuFoto,
-        borderRadius: BorderRadius.circular(radiusFoto),
-        boxShadow: K.bayanganKartu,
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(26),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -937,7 +974,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             : 'Background profil khusus Premium',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: 12.5,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1023,7 +1060,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               bytes: _avatarTertunda?.bytes,
                               // Foto ±86dp di kotak bingkai 124dp
                               // (FramedAvatar: foto = size − 18%).
-                              size: 118,
+                              size: 106,
                               frameId: _bingkaiDipilih,
                               userId: user.id,
                             ),
@@ -1090,9 +1127,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 25,
+                fontSize: 19,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
               ),
             ),
           ),
@@ -1100,7 +1136,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             Text(
               '@${user.handle}',
               maxLines: 1,
-              style: TextStyle(color: mutedFoto, fontSize: 13.5),
+              style: const TextStyle(color: K.muted, fontSize: 12),
             ),
           if (_fotoTerkunci || (_bannerTerkunci && bolehBackground)) ...[
             const SizedBox(height: 8),
@@ -1113,14 +1149,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       'Foto bisa diganti lagi dalam '
                       '${teksSisaProfil(_sisaFoto)}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: mutedFoto, fontSize: 12),
+                      style: const TextStyle(color: K.muted, fontSize: 10),
                     ),
                   if (_bannerTerkunci && bolehBackground)
                     Text(
                       'Banner bisa diganti lagi dalam '
                       '${teksSisaProfil(_sisaBanner)}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: mutedFoto, fontSize: 12),
+                      style: const TextStyle(color: K.muted, fontSize: 10),
                     ),
                 ],
               ),
@@ -1183,11 +1219,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Widget _kartuIdentitas(UserProfile user) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(10),
+    padding: const EdgeInsets.all(8),
     decoration: BoxDecoration(
-      color: kartuFoto,
-      borderRadius: BorderRadius.circular(radiusFoto),
-      boxShadow: K.bayanganKartu,
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(24),
     ),
     child: Column(
       children: [
@@ -1225,21 +1260,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     VoidCallback onTap,
   ) => KyoraClickable(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(radiusFotoDalam),
+    borderRadius: BorderRadius.circular(18),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: K.accent.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Icon(ikon, size: 22, color: K.accent),
-          ),
-          const SizedBox(width: 14),
+          Icon(ikon, size: 20, color: K.accent),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1250,8 +1277,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 1),
@@ -1259,7 +1286,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   nilai,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: mutedFoto, fontSize: 13),
+                  style: const TextStyle(color: K.muted, fontSize: 11.5),
                 ),
               ],
             ),
@@ -1367,8 +1394,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
             decoration: BoxDecoration(
-              color: kartuFotoLembut,
-              borderRadius: BorderRadius.circular(20),
+              color: K.secondary,
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1377,7 +1404,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   child: TagUserBanner(
                     gaya: gaya,
                     teks: teksBadge,
-                    fontSize: 13,
+                    fontSize: 11,
                   ),
                 ),
                 if (warnaCek != null) ...[
@@ -1392,15 +1419,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             'Warna pita',
             style: TextStyle(
               color: K.text,
-              fontSize: 13.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
           for (var i = 0; i < warnaTagUser.length; i += 7)
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 for (final w in warnaTagUser.skip(i).take(7))
                   GestureDetector(
@@ -1434,7 +1460,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             'Bentuk pita',
             style: TextStyle(
               color: K.text,
-              fontSize: 13.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1463,7 +1489,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               b.nama,
                               style: TextStyle(
                                 color: gaya.bentuk == b ? K.text : K.muted,
-                                fontSize: 11,
+                                fontSize: 9.5,
                                 fontWeight: gaya.bentuk == b
                                     ? FontWeight.w700
                                     : FontWeight.w500,
@@ -1487,14 +1513,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             'Centang di samping nama',
             style: TextStyle(
               color: K.text,
-              fontSize: 13.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final (id, _, warna) in [
                 ...warnaCentangTagUser,
@@ -1615,7 +1640,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: kartuFotoLembut,
+                color: K.secondary,
                 borderRadius: BorderRadius.circular(50),
               ),
               child: Text(
@@ -1624,7 +1649,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     : 'Sayap: tampil (ketuk untuk sembunyikan)',
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 13.5,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1678,7 +1703,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
           color: terpilih ? K.accent.withValues(alpha: 0.22) : K.secondary,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
@@ -1704,7 +1729,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: terpilih ? K.text : K.muted,
-                fontSize: 12.5,
+                fontSize: 10.5,
                 fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -1738,28 +1763,28 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     bool bahaya = false,
     required VoidCallback onTap,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 8),
     child: KyoraClickable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(radiusFotoDalam),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: bahaya ? K.rose.withValues(alpha: 0.12) : kartuFotoLembut,
-          borderRadius: BorderRadius.circular(24),
+          color: bahaya ? K.rose.withValues(alpha: 0.09) : K.secondary,
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 color: bahaya
                     ? K.rose.withValues(alpha: 0.16)
                     : K.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(ikon, size: 22, color: bahaya ? K.rose : K.accent),
+              child: Icon(ikon, size: 17, color: bahaya ? K.rose : K.accent),
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -1770,14 +1795,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     judul,
                     style: TextStyle(
                       color: bahaya ? K.rose : K.text,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     ket,
                     maxLines: 2,
-                    style: TextStyle(color: mutedFoto, fontSize: 12),
+                    style: const TextStyle(color: K.muted, fontSize: 10),
                   ),
                 ],
               ),
@@ -1969,7 +1994,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogIsianProfil(
-        judul: pertama ? 'Atur Username' : 'Ganti Username',
+        judul: pertama ? 'Set Up Username' : 'Ganti Username',
         awal: user.handle,
         placeholder: 'username',
         maks: 20,
@@ -2127,10 +2152,34 @@ class _DialogIsianProfilState extends State<_DialogIsianProfil> {
                   ? TextInputType.visiblePassword
                   : TextInputType.text,
               onChanged: _berubah,
-              decoration: dekorasiInputFoto(
-                petunjuk: widget.placeholder,
-                awalanTeks: widget.prefix,
-                tanpaPenghitung: true,
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: widget.placeholder,
+                hintStyle: TextStyle(color: K.muted.withValues(alpha: 0.55)),
+                prefixText: widget.prefix,
+                prefixStyle: const TextStyle(color: K.muted),
+                filled: true,
+                fillColor: K.kolomPopup,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -2138,7 +2187,7 @@ class _DialogIsianProfilState extends State<_DialogIsianProfil> {
               catatan,
               style: TextStyle(
                 color: merah ? K.destructive : K.muted,
-                fontSize: 13.5,
+                fontSize: 11.5,
               ),
             ),
           ],
@@ -2368,7 +2417,7 @@ class _KoleksiBorderProfilState extends State<_KoleksiBorderProfil> {
           color: dipakai
               ? K.accent.withValues(alpha: 0.16)
               : const Color(0x0FFFFFFF),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
@@ -2467,8 +2516,8 @@ class _EditorWarnaImortal extends StatelessWidget {
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: kartuFotoLembut,
-        borderRadius: BorderRadius.circular(24),
+        color: K.secondary,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2553,7 +2602,7 @@ class _EditorWarnaImortal extends StatelessWidget {
                       color: status == '✓ Tersimpan'
                           ? const Color(0xFF16A34A)
                           : K.accent,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2592,7 +2641,7 @@ class _EditorWarnaImortal extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: K.accent.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Text(
                     'Setel ulang',
@@ -2685,7 +2734,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
     if (data == null) {
       return Text(
         _pesan ?? '',
-        style: TextStyle(color: mutedFoto, fontSize: 13.5),
+        style: const TextStyle(color: K.muted, fontSize: 12),
       );
     }
     final aktif = katalogWarnaNama[data.terpasang];
@@ -2722,7 +2771,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
                     ],
                     radius: 1.2,
                   ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Column(
             children: [
@@ -2740,7 +2789,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
                     '${labelRaritasKode(raritasWarnaNama(data.terpasang))}',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.65),
-                      fontSize: 13,
+                      fontSize: 11,
                     ),
                   ),
                 ),
@@ -2761,7 +2810,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
                     'Tanpa warna khusus',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.55),
-                      fontSize: 13,
+                      fontSize: 11,
                     ),
                   ),
                 ),
@@ -2847,7 +2896,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
           softWrap: false,
           style: TextStyle(
             color: pilih ? Colors.white : K.muted,
-            fontSize: 13.5,
+            fontSize: 11.5,
             fontWeight: FontWeight.w800,
           ),
         ),

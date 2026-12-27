@@ -12,7 +12,6 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import '../widgets/clan_ui.dart' show Foto, FotoLabel, FotoTekan;
 import '../widgets/common.dart';
 
 /// Panel Transaksi — paritas `PanelTrxScreen` (`owner/panel-trx`) di Kotlin:
@@ -241,7 +240,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text(
           title,
-          style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: TextField(
           controller: ctrl,
@@ -343,7 +342,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         backgroundColor: K.sheetSurface,
         title: Text(
           'Cabut Premium ${sub.name}?',
-          style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -351,7 +350,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
           children: [
             const Text(
               'Kosongkan hari untuk mencabut penuh. Isi angka untuk mengurangi masa aktif saja.',
-              style: TextStyle(color: K.muted, fontSize: 13),
+              style: TextStyle(color: K.muted, fontSize: 12),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -439,7 +438,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         backgroundColor: K.sheetSurface,
         title: Text(
           'Atur ${textOf(p['name'], 'Paket')}',
-          style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -487,7 +486,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Kosongkan hari & jam untuk mempertahankan batas diskon lama.',
-                  style: TextStyle(color: K.muted, fontSize: 12),
+                  style: TextStyle(color: K.muted, fontSize: 11),
                 ),
               ),
               const SizedBox(height: 8),
@@ -577,7 +576,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         backgroundColor: K.sheetSurface,
         title: const Text(
           'Tambah paket',
-          style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -710,7 +709,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         backgroundColor: K.sheetSurface,
         title: const Text(
           'Hadiah level',
-          style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -843,7 +842,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
           ),
           title: const Text(
             'Tolak pembayaran?',
-            style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
           ),
           content: TextField(
             controller: ctrl,
@@ -927,7 +926,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
 
     if (!owner) {
       return Scaffold(
-        appBar: AppBar(title: Text('Panel Transaksi', style: Foto.judul(26))),
+        appBar: AppBar(title: const Text('Panel Transaksi')),
         body: const StatusPanel(
           title: 'Khusus Developer Utama',
           subtitle:
@@ -941,7 +940,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Panel Transaksi', style: Foto.judul(26)),
+        title: const Text('Panel Transaksi'),
         actions: [
           IconButton(
             icon: const Icon(KyoraIcons.refresh),
@@ -981,11 +980,10 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     required int aktif,
     required ValueChanged<int> onPilih,
   }) => Container(
-    padding: const EdgeInsets.all(5),
+    padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: Foto.kartu,
+      color: K.surface,
       borderRadius: BorderRadius.circular(50),
-      border: Border.all(color: Foto.garis),
     ),
     child: Row(
       children: [
@@ -995,10 +993,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               behavior: HitTestBehavior.opaque,
               onTap: () => onPilih(i),
               child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 240),
-                height: 46,
+                duration: K.motion,
+                height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(50),
@@ -1007,8 +1003,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 child: Text(
                   items[i],
                   style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                     color: aktif == i ? Colors.white : K.muted,
                   ),
                 ),
@@ -1020,9 +1016,12 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   );
 
   Widget _kartu({required Widget child}) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(18),
-    decoration: Foto.dekorKartu(),
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
     child: child,
   );
 
@@ -1085,20 +1084,20 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             child: Text(
               _reviewError!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: K.rose, fontSize: 13),
+              style: const TextStyle(color: K.rose, fontSize: 12),
             ),
           ),
         if (list == null)
           const Text(
             'Memuat…',
             textAlign: TextAlign.center,
-            style: TextStyle(color: K.muted, fontSize: 13),
+            style: TextStyle(color: K.muted, fontSize: 12),
           )
         else if (list.isEmpty)
           const Text(
             'Tidak ada bukti yang menunggu review.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: K.muted, fontSize: 13),
+            style: TextStyle(color: K.muted, fontSize: 12),
           )
         else
           for (final r in list)
@@ -1106,8 +1105,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Foto.kartu,
-                borderRadius: BorderRadius.circular(28),
+                color: K.surface,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 children: [
@@ -1116,7 +1115,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 17,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -1124,14 +1123,14 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                   Text(
                     '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted, fontSize: 13),
+                    style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                   if (r.note.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Text(
                       r.note,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 13),
+                      style: const TextStyle(color: K.muted, fontSize: 12),
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -1177,13 +1176,13 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     required bool pilih,
     bool aktif = true,
     required VoidCallback onTap,
-  }) => FotoTekan(
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
     onTap: aktif ? onTap : null,
-    aktif: aktif,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: pilih ? K.aksiIsi.withValues(alpha: aktif ? 1 : .4) : Foto.kartu,
+        color: pilih ? K.aksiIsi.withValues(alpha: aktif ? 1 : .4) : K.surface,
         borderRadius: BorderRadius.circular(50),
       ),
       alignment: Alignment.center,
@@ -1191,7 +1190,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         teks,
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 13.5,
+          fontSize: 12.5,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -1199,17 +1198,23 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   );
 
   Widget _stat(String label, String nilai, Color warna) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-    decoration: Foto.dekorKartu(radius: Foto.radiusDalam),
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FittedBox(fit: BoxFit.scaleDown, child: FotoLabel(label)),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(nilai, maxLines: 1, style: Foto.angka(24, warna)),
+        Text(label, style: const TextStyle(color: K.muted, fontSize: 10.5)),
+        const SizedBox(height: 2),
+        Text(
+          nilai,
+          style: TextStyle(
+            color: warna,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ],
     ),
@@ -1275,7 +1280,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                                 s.name,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 15.5,
+                                  fontSize: 14,
                                 ),
                               ),
                               if (s.username.isNotEmpty)
@@ -1283,7 +1288,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                                   '@${s.username}',
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 12.5,
+                                    fontSize: 11.5,
                                   ),
                                 ),
                             ],
@@ -1304,7 +1309,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                             s.active ? 'Aktif' : 'Kedaluwarsa',
                             style: TextStyle(
                               color: s.active ? K.success : K.rose,
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1314,11 +1319,11 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                     const SizedBox(height: 6),
                     Text(
                       '${s.packageName} · sisa ${s.remainingDays} hari',
-                      style: const TextStyle(fontSize: 13, color: K.text),
+                      style: const TextStyle(fontSize: 12, color: K.text),
                     ),
                     Text(
                       'Mulai ${_tanggal(s.startedAt)} · sampai ${_tanggal(s.until)}',
-                      style: const TextStyle(fontSize: 12.5, color: K.muted),
+                      style: const TextStyle(fontSize: 11.5, color: K.muted),
                     ),
                     const SizedBox(height: 10),
                     Align(
@@ -1327,7 +1332,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                         onPressed: _busy ? null : () => _cabutPelanggan(s),
                         child: const Text(
                           'Cabut / kurangi',
-                          style: TextStyle(color: K.rose, fontSize: 13),
+                          style: TextStyle(color: K.rose, fontSize: 12),
                         ),
                       ),
                     ),
@@ -1397,7 +1402,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 Expanded(
                   child: Text(
                     '${_terpilih.length} transaksi dipilih',
-                    style: const TextStyle(fontSize: 13, color: K.muted),
+                    style: const TextStyle(fontSize: 12, color: K.muted),
                   ),
                 ),
                 TextButton(
@@ -1446,7 +1451,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                                 r.name,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 15,
+                                  fontSize: 13.5,
                                 ),
                               ),
                               if (r.username.isNotEmpty)
@@ -1454,7 +1459,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                                   '@${r.username}',
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 12,
+                                    fontSize: 11,
                                   ),
                                 ),
                             ],
@@ -1474,7 +1479,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                           child: Text(
                             _labelStatus(r.status),
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: _warnaStatus(r.status),
                             ),
@@ -1485,17 +1490,17 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                     const SizedBox(height: 4),
                     Text(
                       '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
-                      style: const TextStyle(fontSize: 13.5, color: K.text),
+                      style: const TextStyle(fontSize: 12.5, color: K.text),
                     ),
                     Text(
                       '${r.isMidtrans ? 'Midtrans' : 'Manual'} · ${_tanggal(r.createdAt)}'
                       '${r.orderId.isEmpty ? '' : ' · ${r.orderId}'}',
-                      style: const TextStyle(fontSize: 12.5, color: K.muted),
+                      style: const TextStyle(fontSize: 11.5, color: K.muted),
                     ),
                     if (r.midtransStatus.isNotEmpty)
                       Text(
                         'Midtrans: ${_labelStatus(r.midtransStatus)}',
-                        style: const TextStyle(fontSize: 12.5, color: K.muted),
+                        style: const TextStyle(fontSize: 11.5, color: K.muted),
                       ),
                     if (r.note.isNotEmpty)
                       Padding(
@@ -1503,7 +1508,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                         child: Text(
                           'Catatan: ${r.note}',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 11.5,
                             color: K.muted,
                           ),
                         ),
@@ -1513,7 +1518,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           'Alasan: ${r.rejectionReason}',
-                          style: const TextStyle(fontSize: 12.5, color: K.rose),
+                          style: const TextStyle(fontSize: 11.5, color: K.rose),
                         ),
                       ),
                     if (r.revokeNote.isNotEmpty)
@@ -1521,7 +1526,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           'Pencabutan: ${r.revokeNote}',
-                          style: const TextStyle(fontSize: 12.5, color: K.rose),
+                          style: const TextStyle(fontSize: 11.5, color: K.rose),
                         ),
                       ),
                     const SizedBox(height: 8),
@@ -1582,8 +1587,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Foto.kartu,
-              borderRadius: BorderRadius.circular(28),
+              color: K.surface,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1593,7 +1598,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                   style: TextStyle(
                     color: K.text,
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: 13.5,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1629,7 +1634,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                   const SizedBox(height: 10),
                   const Text(
                     'Pembayaran manual: setujui bukti di tab Monitoring, bagian Review.',
-                    style: TextStyle(color: K.muted, fontSize: 12),
+                    style: TextStyle(color: K.muted, fontSize: 11),
                   ),
                 ],
               ],
@@ -1641,12 +1646,12 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               leading: const Icon(KyoraIcons.star, color: K.gold),
               title: const Text(
                 'Hadiah level',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: Text(
                 '$kLevel Kyrstal/level tonton · $levelGift level gift/hari · '
                 '$kGift Kyrstal/level gift',
-                style: const TextStyle(color: K.muted, fontSize: 13),
+                style: const TextStyle(color: K.muted, fontSize: 12),
               ),
               trailing: const Icon(KyoraIcons.edit, size: 18),
               onTap: _busy ? null : _editReward,
@@ -1660,7 +1665,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                   'Paket Premium',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 17,
+                    fontSize: 15,
                     color: K.text,
                   ),
                 ),
@@ -1694,7 +1699,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                                 : _rupiah(intOf(p['price'])),
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                             ),
                           ),
                           Text(
@@ -1703,7 +1708,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                             '${p['custom'] == true ? ' · tambahan' : ''}',
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],

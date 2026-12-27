@@ -109,7 +109,8 @@ class PlatClanKetuk extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Buka clan $tag',
-    child: FotoTekan(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => bukaClanDariBadge(context, clanId: clanId, userId: userId),
       child: ConstrainedBox(
         constraints: BoxConstraints(minWidth: sentuhMin, minHeight: sentuhMin),

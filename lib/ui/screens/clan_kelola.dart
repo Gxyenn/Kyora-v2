@@ -271,9 +271,9 @@ class _ClanKelolaState extends State<ClanKelola> {
 
   InputDecoration _kolom(String label) => InputDecoration(
     labelText: label,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
   );
 
   Widget _avatar(String url, double ukuran, [String userId = '']) =>
@@ -305,7 +305,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
           decoration: BoxDecoration(
             color: K.accent.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             spacing: 6,
@@ -328,19 +328,19 @@ class _ClanKelolaState extends State<ClanKelola> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 16,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               if (semuaTerbuka)
                 Text(
                   bisaPilih
-                      ? 'Clan staf: semua badge terbuka. Ketuk gaya atau peringkat untuk memakainya (Level tetap $levelAsli).'
+                      ? 'Clan staf: semua badge terbuka. Ketuk style atau peringkat untuk memakainya (Level tetap $levelAsli).'
                       : 'Clan staf: semua badge terbuka. Leader atau Vice yang bisa memilih tampilannya.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: K.gold,
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -349,16 +349,16 @@ class _ClanKelolaState extends State<ClanKelola> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: K.gold,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 berikut != null
-                    ? 'Gaya baru ${namaTierClan[indeksAktif + 1]} terbuka di Lv.$berikut (${berikut - level} level lagi)'
-                    : 'Gaya tertinggi sudah terbuka',
+                    ? 'Style baru ${namaTierClan[indeksAktif + 1]} terbuka di Lv.$berikut (${berikut - level} level lagi)'
+                    : 'Style tertinggi sudah terbuka',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: K.muted, fontSize: 13.5),
+                style: const TextStyle(color: K.muted, fontSize: 12.5),
               ),
             ],
           ),
@@ -367,7 +367,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           'STYLE BADGE · BARU TIAP 50 LEVEL',
           style: TextStyle(
             color: K.muted,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w900,
             letterSpacing: .8,
           ),
@@ -385,10 +385,10 @@ class _ClanKelolaState extends State<ClanKelola> {
                     return Material(
                       color: dilihat == i
                           ? K.accent.withValues(alpha: .22)
-                          : Foto.kartu,
-                      borderRadius: BorderRadius.circular(28),
+                          : K.kartuTipis,
+                      borderRadius: BorderRadius.circular(16),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(16),
                         onTap: () {
                           setState(() => _dilihat = i);
                           if (bisaPilih) _pilihBadge(levelAwalStyleClan(i));
@@ -416,7 +416,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 maxLines: 1,
                                 style: const TextStyle(
                                   color: K.text,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -432,7 +432,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                       : terbuka
                                       ? K.accent
                                       : K.muted,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -450,7 +450,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           'PERINGKAT ${namaTierClan[dilihat].toUpperCase()} · LV ${levelAwalStyleClan(dilihat)}–$akhirStyle',
           style: const TextStyle(
             color: K.muted,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w900,
             letterSpacing: .8,
           ),
@@ -465,10 +465,10 @@ class _ClanKelolaState extends State<ClanKelola> {
               final terbuka = semuaTerbuka || levelAsli >= lvMulai;
               final aktif = dilihat == indeksAktif && r == peringkatAktif;
               return Material(
-                color: aktif ? K.accent.withValues(alpha: .18) : Foto.kartu,
-                borderRadius: BorderRadius.circular(28),
+                color: aktif ? K.accent.withValues(alpha: .18) : K.kartuTipis,
+                borderRadius: BorderRadius.circular(16),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: bisaPilih ? () => _pilihBadge(lvMulai) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -495,7 +495,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 '${namaTierClan[dilihat]} ${romawiPeringkatClan(r)}',
                                 style: const TextStyle(
                                   color: K.text,
-                                  fontSize: 15.5,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -503,7 +503,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 'Mulai Clan Lv.$lvMulai',
                                 style: const TextStyle(
                                   color: K.muted,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                 ),
                               ),
                             ],
@@ -521,7 +521,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 : terbuka
                                 ? K.accent
                                 : K.muted,
-                            fontSize: 13.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -594,7 +594,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           'EMBLEM & WARNA',
           style: TextStyle(
             color: K.muted,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w900,
             letterSpacing: .8,
           ),
@@ -607,7 +607,7 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (_memuat)
           const Text(
             'Memuat…',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            style: TextStyle(color: K.muted, fontSize: 12.5),
           )
         else if (_galatKoleksi != null)
           InkWell(
@@ -616,14 +616,14 @@ class _ClanKelolaState extends State<ClanKelola> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 _galatKoleksi!,
-                style: const TextStyle(color: K.muted, fontSize: 13.5),
+                style: const TextStyle(color: K.muted, fontSize: 12.5),
               ),
             ),
           )
         else if (tampil.isEmpty) ...[
           Text(
             'Belum punya ${_jenisEmblem == 'warna' ? 'warna' : 'emblem'} dari gacha.',
-            style: const TextStyle(color: K.muted, fontSize: 13.5),
+            style: const TextStyle(color: K.muted, fontSize: 12.5),
           ),
           TombolKecilClan(
             'Buka Gacha',
@@ -646,7 +646,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           if (!canManage)
             const Text(
               'Hanya Leader atau Vice Leader yang bisa memasang.',
-              style: TextStyle(color: K.muted, fontSize: 13),
+              style: TextStyle(color: K.muted, fontSize: 12),
             ),
         ],
       ],
@@ -661,7 +661,7 @@ class _ClanKelolaState extends State<ClanKelola> {
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(18),
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -672,7 +672,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(18),
           onTap: canManage && !item.equipped && _memasangId == null
               ? () async {
                   setState(() => _memasangId = item.id);
@@ -716,7 +716,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -725,7 +725,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   maxLines: 1,
                   style: TextStyle(
                     color: warnaR,
-                    fontSize: 10.5,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -744,7 +744,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                       'Dipakai',
                       style: TextStyle(
                         color: K.success,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -763,7 +763,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                       memasang ? '...' : 'Pasang',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -773,7 +773,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                     'Dimiliki',
                     style: TextStyle(
                       color: K.muted,
-                      fontSize: 10.5,
+                      fontSize: 9.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -909,7 +909,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               'Profil Clan',
               style: TextStyle(
                 color: K.text,
-                fontSize: 17,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -960,12 +960,12 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (masalah != null)
           Text(
             masalah,
-            style: const TextStyle(color: K.destructive, fontSize: 13.5),
+            style: const TextStyle(color: K.destructive, fontSize: 12.5),
           )
         else if (_berbayar)
           const Text(
             'Ganti nama/tag: 10.000 Kyr dari kas clan.',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            style: TextStyle(color: K.muted, fontSize: 12.5),
           ),
         TombolKecilClan(
           _menyimpan
@@ -973,7 +973,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               : _berbayar
               ? 'Simpan · 10.000 Kyr'
               : 'Simpan',
-          latar: bisaSimpan ? K.action : Foto.kartu,
+          latar: bisaSimpan ? K.action : K.kartuTipis,
           teks: bisaSimpan ? Colors.white : K.muted,
           lebarPenuh: true,
           onTap: () async {
@@ -999,7 +999,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             'Riwayat Ganti Nama/Tag',
             style: TextStyle(
               color: K.text,
-              fontSize: 15.5,
+              fontSize: 14,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1008,8 +1008,8 @@ class _ClanKelolaState extends State<ClanKelola> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Foto.kartu,
-                borderRadius: BorderRadius.circular(20),
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1018,13 +1018,13 @@ class _ClanKelolaState extends State<ClanKelola> {
                     '${r.kind == 'name' ? 'Nama' : 'Tag'}: ${r.oldValue} → ${r.newValue}',
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 14,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     '${r.status} · ${r.costKyrstal} Kyr · ${waktuRelatifClan(r.createdAt)}',
-                    style: const TextStyle(color: K.muted, fontSize: 13),
+                    style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1058,10 +1058,10 @@ class _ClanKelolaState extends State<ClanKelola> {
                 Material(
                   color: pilihan == kode
                       ? K.accent.withValues(alpha: .18)
-                      : Foto.kartu,
-                  borderRadius: BorderRadius.circular(28),
+                      : K.kartuTipis,
+                  borderRadius: BorderRadius.circular(16),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => setState(() => _pilihanKebijakan = kode),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -1083,7 +1083,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 label,
                                 style: const TextStyle(
                                   color: K.text,
-                                  fontSize: 16,
+                                  fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -1091,7 +1091,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 sub,
                                 style: const TextStyle(
                                   color: K.muted,
-                                  fontSize: 13.5,
+                                  fontSize: 12.5,
                                 ),
                               ),
                             ],
@@ -1125,7 +1125,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               const Text(
                 'Syarat level minimal akun untuk bergabung.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: K.muted, fontSize: 15),
+                style: TextStyle(color: K.muted, fontSize: 13.5),
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1142,7 +1142,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                     'Lv. $nilai',
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 24,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -1192,24 +1192,24 @@ class _ClanKelolaState extends State<ClanKelola> {
       children: [
         Text(
           'Kuota Level $level: $slotLeaderClan Leader ($jumlahLeader terisi) · ${kuotaViceClan(level)} Vice Leader · ${kuotaAdmiralClan(level)} Admiral · ${kuotaOfficerClan(level)} Officer.',
-          style: const TextStyle(color: K.muted, fontSize: 14),
+          style: const TextStyle(color: K.muted, fontSize: 13),
         ),
         if (_pemilik)
           Text(
             'Sebagai Pemilik, kamu bisa mengangkat sampai ${slotLeaderClan - 1} Leader tambahan.',
-            style: const TextStyle(color: K.muted, fontSize: 14),
+            style: const TextStyle(color: K.muted, fontSize: 13),
           ),
         if (dapatDiatur.isEmpty)
           const Text(
             'Belum ada anggota dengan jabatan di bawahmu untuk diatur.',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           ),
         for (final m in dapatDiatur)
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Foto.kartu,
-              borderRadius: BorderRadius.circular(28),
+              color: K.kartuTipis,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1224,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                         m.name,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 15.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1281,8 +1281,8 @@ class _ClanKelolaState extends State<ClanKelola> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Foto.kartu,
-        borderRadius: BorderRadius.circular(28),
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1292,7 +1292,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             'Slot Anggota',
             style: TextStyle(
               color: K.text,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1300,26 +1300,26 @@ class _ClanKelolaState extends State<ClanKelola> {
             'Anggota ${c.memberCount}/${c.maxMembers} · slot dibeli ${c.extraMemberSlots}/${_config.memberSlotMaxExtra}',
             style: const TextStyle(
               color: K.text,
-              fontSize: 15.5,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
           ),
           const Text(
             'Kapasitas dasar naik tiap level clan. Slot yang dibeli menambah kapasitas dan tetap dipakai saat clan naik level.',
-            style: TextStyle(color: K.muted, fontSize: 14, height: 18 / 13),
+            style: TextStyle(color: K.muted, fontSize: 13, height: 18 / 13),
           ),
           Text(
             'Harga ${ribuan(_config.memberSlotPrice)} Kyrstal per 1 slot, dipotong dari Kas Clan${saldo != null ? ' (saldo ${ribuan(saldo)})' : ''}.',
             style: const TextStyle(
               color: K.muted,
-              fontSize: 14,
+              fontSize: 13,
               height: 18 / 13,
             ),
           ),
           if (sisaBeli == 0)
             const Text(
               'Batas slot tambahan sudah tercapai.',
-              style: TextStyle(color: K.muted, fontSize: 15),
+              style: TextStyle(color: K.muted, fontSize: 13.5),
             )
           else ...[
             Row(
@@ -1339,7 +1339,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               children: [
                 TombolKecilClan(
                   '−',
-                  latar: Foto.kartu,
+                  latar: K.kartuTipis,
                   teks: K.text,
                   onTap: () => setState(
                     () => _slot = (jumlahAman - 1).clamp(1, sisaBeli),
@@ -1349,13 +1349,13 @@ class _ClanKelolaState extends State<ClanKelola> {
                   '$jumlahAman slot',
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 TombolKecilClan(
                   '+',
-                  latar: Foto.kartu,
+                  latar: K.kartuTipis,
                   teks: K.text,
                   onTap: () => setState(
                     () => _slot = (jumlahAman + 1).clamp(1, sisaBeli),
@@ -1366,7 +1366,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             if (kurang)
               Text(
                 'Kas clan kurang. Butuh ${ribuan(biaya)} Kyrstal.',
-                style: const TextStyle(color: K.destructive, fontSize: 14),
+                style: const TextStyle(color: K.destructive, fontSize: 13),
               ),
             TombolKecilClan(
               _memprosesSlot
@@ -1416,16 +1416,19 @@ class _ClanKelolaState extends State<ClanKelola> {
     required List<Widget> tombol,
   }) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: Foto.dekorKartu(),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 8,
       children: [
         Row(
           children: [
-            _avatar(avatar, 50),
-            const SizedBox(width: 14),
+            _avatar(avatar, 38),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1434,13 +1437,17 @@ class _ClanKelolaState extends State<ClanKelola> {
                     nama,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Foto.nama(17),
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   Text(
                     sub,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 13),
+                    style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1452,7 +1459,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             pesan,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: K.text, fontSize: 14),
+            style: const TextStyle(color: K.text, fontSize: 13),
           ),
         Row(spacing: 8, children: tombol),
       ],
@@ -1463,13 +1470,13 @@ class _ClanKelolaState extends State<ClanKelola> {
     if (_memuat && _requests.isEmpty) {
       return const Text(
         'Memuat...',
-        style: TextStyle(color: K.muted, fontSize: 15),
+        style: TextStyle(color: K.muted, fontSize: 13.5),
       );
     }
     if (_requests.isEmpty) {
       return const Text(
         'Tidak ada permintaan.',
-        style: TextStyle(color: K.muted, fontSize: 15),
+        style: TextStyle(color: K.muted, fontSize: 13.5),
       );
     }
     return Column(
@@ -1525,13 +1532,13 @@ class _ClanKelolaState extends State<ClanKelola> {
     if (_memuat && _kicks.isEmpty) {
       return const Text(
         'Memuat daftar permintaan...',
-        style: TextStyle(color: K.muted, fontSize: 15),
+        style: TextStyle(color: K.muted, fontSize: 13.5),
       );
     }
     if (_kicks.isEmpty) {
       return const Text(
         'Tidak ada permintaan kick.',
-        style: TextStyle(color: K.muted, fontSize: 15),
+        style: TextStyle(color: K.muted, fontSize: 13.5),
       );
     }
     return Column(
@@ -1542,8 +1549,8 @@ class _ClanKelolaState extends State<ClanKelola> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Foto.kartu,
-              borderRadius: BorderRadius.circular(28),
+              color: K.kartuTipis,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1561,7 +1568,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                             r.name,
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 15.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1569,7 +1576,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                             'Diajukan oleh ${r.requesterName} · ${waktuRelatifClan(r.createdAt)}',
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 13,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -1627,25 +1634,25 @@ class _ClanKelolaState extends State<ClanKelola> {
       children: [
         const Text(
           'Hanya teman yang belum punya clan yang bisa diundang.',
-          style: TextStyle(color: K.muted, fontSize: 14),
+          style: TextStyle(color: K.muted, fontSize: 13),
         ),
         if (_memuat && _candidates.isEmpty)
           const Text(
             'Memuat daftar teman...',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else if (_candidates.isEmpty)
           const Text(
             'Belum ada teman yang bisa diundang.',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else
           for (final c in _candidates)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Foto.kartu,
-                borderRadius: BorderRadius.circular(28),
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 children: [
@@ -1659,7 +1666,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                           c.name,
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 17,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -1668,7 +1675,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                             '@${c.username}',
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                             ),
                           ),
                       ],
@@ -1752,20 +1759,20 @@ class _ClanKelolaState extends State<ClanKelola> {
           if (_mencariHitam && _hasilHitam.isEmpty)
             const Text(
               'Mencari...',
-              style: TextStyle(color: K.muted, fontSize: 15),
+              style: TextStyle(color: K.muted, fontSize: 13.5),
             )
           else if (_hasilHitam.isEmpty)
             const Text(
               'Tidak ditemukan.',
-              style: TextStyle(color: K.muted, fontSize: 15),
+              style: TextStyle(color: K.muted, fontSize: 13.5),
             )
           else
             for (final u in _hasilHitam)
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Foto.kartu,
-                  borderRadius: BorderRadius.circular(28),
+                  color: K.kartuTipis,
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
                   children: [
@@ -1781,7 +1788,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 15.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1803,7 +1810,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 13,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -1811,25 +1818,25 @@ class _ClanKelolaState extends State<ClanKelola> {
                     ),
                     if (u['blacklisted'] == true)
                       const Text(
-                        'Diblokir',
+                        'Diblacklist',
                         style: TextStyle(
                           color: K.muted,
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       )
                     else if (u['can_blacklist'] == true)
                       TombolKecilClan(
-                        'Blokir',
+                        'Blacklist',
                         latar: K.destructive,
                         onTap: () async {
                           final nama = textOf(u['name'], 'Pengguna');
                           if (!await _yakin(
-                            'Blokir $nama?',
+                            'Blacklist $nama?',
                             teks: textOf(u['role']).isNotEmpty
                                 ? 'Dikeluarkan dari clan dan tidak bisa bergabung lagi.'
                                 : 'Tidak bisa bergabung ke clan ini.',
-                            labelYa: 'Blokir',
+                            labelYa: 'Blacklist',
                           )) {
                             return;
                           }
@@ -1846,7 +1853,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                                   },
                                 )
                                 .then((_) {}),
-                            sukses: '$nama diblokir',
+                            sukses: '$nama diblacklist',
                           );
                           _jadwalCariHitam();
                         },
@@ -1859,10 +1866,10 @@ class _ClanKelolaState extends State<ClanKelola> {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
-              'DAFTAR BLOKIR',
+              'BLACKLIST',
               style: TextStyle(
                 color: K.muted,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w900,
                 letterSpacing: .8,
               ),
@@ -1871,20 +1878,20 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (_memuat && _blacklist.isEmpty)
           const Text(
             'Memuat...',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else if (_blacklist.isEmpty && kata.length < 2)
           const Text(
-            'Daftar blokir kosong.',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            'Blacklist kosong.',
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else
           for (final b in _blacklist)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Foto.kartu,
-                borderRadius: BorderRadius.circular(28),
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
@@ -1898,13 +1905,13 @@ class _ClanKelolaState extends State<ClanKelola> {
                           textOf(b['name'], 'Pengguna'),
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 15.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         Text(
                           '${textOf(b['reason']).isNotEmpty ? '${textOf(b['reason'])} · ' : ''}${waktuRelatifClan(textOf(b['created_at']))}',
-                          style: const TextStyle(color: K.muted, fontSize: 13),
+                          style: const TextStyle(color: K.muted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -1923,7 +1930,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                             body: {'user_id': textOf(b['user_id'])},
                           )
                           .then((_) {}),
-                      sukses: 'Blokir ${textOf(b['name'], 'Pengguna')} dicabut',
+                      sukses:
+                          'Blacklist ${textOf(b['name'], 'Pengguna')} dicabut',
                     ),
                   ),
                 ],
@@ -1948,19 +1956,19 @@ class _ClanKelolaState extends State<ClanKelola> {
         children: [
           const Text(
             'Cari anggota yang akan menjadi Leader baru.',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           ),
           if (lain.isEmpty)
             const Text(
               'Belum ada anggota lain.',
-              style: TextStyle(color: K.muted, fontSize: 15),
+              style: TextStyle(color: K.muted, fontSize: 13.5),
             ),
           for (final m in lain)
             Material(
-              color: Foto.kartu,
-              borderRadius: BorderRadius.circular(28),
+              color: K.kartuTipis,
+              borderRadius: BorderRadius.circular(16),
               child: InkWell(
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(16),
                 onTap: () => setState(() {
                   _calon = m;
                   _paham = false;
@@ -1980,7 +1988,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                               m.name,
                               style: const TextStyle(
                                 color: K.text,
-                                fontSize: 15.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -2009,7 +2017,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           'Konfirmasi Pindah Leader',
           style: TextStyle(
             color: K.text,
-            fontSize: 15.5,
+            fontSize: 14,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -2024,13 +2032,13 @@ class _ClanKelolaState extends State<ClanKelola> {
                   calon.name,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
                   'Akan menjadi Leader clan ${clan.name}.',
-                  style: const TextStyle(color: K.muted, fontSize: 14),
+                  style: const TextStyle(color: K.muted, fontSize: 13),
                 ),
               ],
             ),
@@ -2047,7 +2055,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               const Expanded(
                 child: Text(
                   'Saya paham kepemimpinan akan berpindah dan saya turun menjadi Officer.',
-                  style: TextStyle(color: K.text, fontSize: 15),
+                  style: TextStyle(color: K.text, fontSize: 13.5),
                 ),
               ),
             ],
@@ -2104,7 +2112,7 @@ class _ClanKelolaState extends State<ClanKelola> {
       spacing: 14,
       children: [
         MenuKelolaClan(
-          label: 'Info Peran',
+          label: 'Info Role',
           ikon: Icons.workspace_premium_rounded,
           sub: 'Tugas & kemampuan tiap role clan',
           onTap: () => tampilInfoRoleClan(context, _role),
@@ -2114,7 +2122,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             'Pindah Pemilik Clan',
             style: TextStyle(
               color: K.text,
-              fontSize: 15.5,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -2124,13 +2132,13 @@ class _ClanKelolaState extends State<ClanKelola> {
             'Hapus Clan',
             style: TextStyle(
               color: K.destructive,
-              fontSize: 15.5,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
           ),
           const Text(
             'Menghapus clan secara permanen beserta seluruh keanggotaannya. Tindakan ini tidak bisa dibatalkan.',
-            style: TextStyle(color: K.muted, fontSize: 14),
+            style: TextStyle(color: K.muted, fontSize: 13),
           ),
           TombolKecilClan(
             'Hapus clan ${c.name}',
@@ -2157,7 +2165,7 @@ class _ClanKelolaState extends State<ClanKelola> {
         ] else ...[
           const Text(
             'Jeda 24 jam khusus untuk kembali ke clan ini setelah keluar.',
-            style: TextStyle(color: K.muted, fontSize: 15),
+            style: TextStyle(color: K.muted, fontSize: 13.5),
           ),
           TombolKecilClan(
             'Keluar dari ${c.name}',

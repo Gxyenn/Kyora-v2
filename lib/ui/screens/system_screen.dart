@@ -9,7 +9,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
-import '../widgets/profile_backdrop.dart';
 
 /// Kotak masuk masukan pengguna — port `SystemScreen.kt` Kotlin.
 /// Khusus Developer/Admin (dijaga pemanggil di Chat Manager + push),
@@ -66,10 +65,36 @@ class _SystemScreenState extends State<SystemScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            HeaderFoto(
-              judul: 'Sistem',
-              subjudul: 'Pusat masukan pengguna',
-              onKembali: () => Navigator.of(context).maybePop(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+                  ),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'System',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Pusat masukan pengguna',
+                          style: TextStyle(color: K.muted, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: _memuat
@@ -157,10 +182,10 @@ class _KartuSystem extends StatelessWidget {
         'ID ${item.fromId.length > 10 ? item.fromId.substring(item.fromId.length - 10) : item.fromId}',
     ].join(' · ');
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: kartuFoto,
-        borderRadius: BorderRadius.circular(radiusFotoDalam),
+        color: K.surface,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,13 +194,13 @@ class _KartuSystem extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: K.accent.withValues(alpha: .16),
                 ),
-                child: Icon(KyoraIcons.campaign, color: K.accent, size: 21),
+                child: Icon(KyoraIcons.campaign, color: K.accent, size: 15),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -185,11 +210,11 @@ class _KartuSystem extends StatelessWidget {
                     Row(
                       children: [
                         const Text(
-                          'Sistem',
+                          'System',
                           style: TextStyle(
                             color: K.text,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -203,10 +228,10 @@ class _KartuSystem extends StatelessWidget {
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
-                            'MASUKAN',
+                            'FEEDBACK',
                             style: TextStyle(
                               color: K.accent,
-                              fontSize: 9.5,
+                              fontSize: 8,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
@@ -217,14 +242,14 @@ class _KartuSystem extends StatelessWidget {
                       item.title.isEmpty ? 'Masukan' : item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: mutedFoto, fontSize: 12.5),
+                      style: const TextStyle(color: K.muted, fontSize: 9.5),
                     ),
                   ],
                 ),
               ),
               Text(
                 _tanggal,
-                style: TextStyle(color: mutedFoto, fontSize: 11.5),
+                style: const TextStyle(color: K.muted, fontSize: 9),
               ),
             ],
           ),
@@ -232,25 +257,25 @@ class _KartuSystem extends StatelessWidget {
           Text(
             item.body,
             style: TextStyle(
-              color: K.text.withValues(alpha: .94),
-              fontSize: 14,
-              height: 1.5,
+              color: K.text.withValues(alpha: .92),
+              fontSize: 11.5,
+              height: 17 / 11.5,
             ),
           ),
           const SizedBox(height: 10),
           // Informasi pengirim — bagian yang membuat Developer tahu ini
           // masukan siapa.
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: kartuFotoLembut,
-              borderRadius: BorderRadius.circular(20),
+              color: K.border.withValues(alpha: .16),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
                 FramedAvatar(
                   url: item.fromAvatar,
-                  size: 40,
+                  size: 26,
                   frameId: item.fromAvatarFrame,
                 ),
                 const SizedBox(width: 8),
@@ -267,7 +292,7 @@ class _KartuSystem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: K.text,
-                                fontSize: 13.5,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -278,7 +303,7 @@ class _KartuSystem extends StatelessWidget {
                             maxLines: 1,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 11,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -289,7 +314,7 @@ class _KartuSystem extends StatelessWidget {
                           info,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: mutedFoto, fontSize: 11.5),
+                          style: const TextStyle(color: K.muted, fontSize: 9),
                         ),
                     ],
                   ),

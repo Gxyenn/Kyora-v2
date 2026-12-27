@@ -92,29 +92,17 @@ class _ChatTickerState extends State<ChatTicker> {
     final chat = _latest;
     return Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onOpen,
-        borderRadius: BorderRadius.circular(28),
         child: SizedBox(
-          height: 90,
+          height: 84,
           child: chat == null
-              ? Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(KyoraIcons.forum, color: K.accent, size: 22),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'Obrolan Global',
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+              ? const Center(
+                  child: Text(
+                    'Obrolan Global',
+                    style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 )
               : AnimatedSwitcher(
@@ -133,12 +121,12 @@ class _ChatTickerState extends State<ChatTicker> {
                   ),
                   child: Padding(
                     key: ValueKey(chat.id),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
                       children: [
                         FramedAvatar(
                           url: chat.authorAvatar,
-                          size: 44,
+                          size: 36,
                           frameId: chat.authorAvatarFrame,
                           userId: chat.userId,
                         ),
@@ -169,7 +157,7 @@ class _ChatTickerState extends State<ChatTicker> {
                                       ),
                                       avatarFrame: chat.authorAvatarFrame,
                                       warna: K.text,
-                                      fontSize: 16,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -195,32 +183,31 @@ class _ChatTickerState extends State<ChatTicker> {
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (_xp != null) ...[
-                                            LencanaLevel(xp: _xp!),
-                                            const SizedBox(width: 5),
-                                          ],
-                                          if (adaClan) ...[
-                                            LencanaClanUser(
-                                              chat.userId,
-                                              tinggi: 22,
-                                              sentuhMin: 22,
-                                            ),
-                                            const SizedBox(width: 5),
-                                          ],
-                                          LencanaPeranUser(
-                                            developer: chat.authorDeveloper,
-                                            admin: chat.authorAdmin,
-                                            tag: chat.authorTag,
-                                            devTagStyle: chat.authorDevTagStyle,
-                                            adminTagStyle:
-                                                chat.authorAdminTagStyle,
-                                            fontSize: 8.5,
-                                            tampilkanSemua: true,
-                                          ),
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_xp != null) ...[
+                                          LencanaLevel(xp: _xp!),
+                                          const SizedBox(width: 5),
                                         ],
-                                      ),
+                                        if (adaClan) ...[
+                                          LencanaClanUser(
+                                            chat.userId,
+                                            tinggi: 22,
+                                            sentuhMin: 22,
+                                          ),
+                                          const SizedBox(width: 5),
+                                        ],
+                                        LencanaPeranUser(
+                                          developer: chat.authorDeveloper,
+                                          admin: chat.authorAdmin,
+                                          tag: chat.authorTag,
+                                          devTagStyle: chat.authorDevTagStyle,
+                                          adminTagStyle: chat.authorAdminTagStyle,
+                                          fontSize: 8.5,
+                                          tampilkanSemua: true,
+                                        ),
+                                      ],
+                                    ),
                                     ),
                                   );
                                 },
@@ -231,25 +218,17 @@ class _ChatTickerState extends State<ChatTicker> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: K.secondaryText,
-                                  fontSize: 13.5,
+                                  color: K.muted,
+                                  fontSize: 11,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: K.action.withValues(alpha: .20),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            KyoraIcons.chevronRight,
-                            size: 18,
-                            color: K.accent,
-                          ),
+                        const Icon(
+                          KyoraIcons.chevronRight,
+                          size: 16,
+                          color: K.muted,
                         ),
                       ],
                     ),

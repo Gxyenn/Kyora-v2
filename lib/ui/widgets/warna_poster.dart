@@ -21,16 +21,12 @@ class WarnaPoster {
     final netral = hsl.saturation < .12;
     return WarnaPoster(
       dasar: hsl
-          .withSaturation(
-            netral ? hsl.saturation : hsl.saturation.clamp(.38, .62),
-          )
-          .withLightness(.13)
+          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.3, .55))
+          .withLightness(.15)
           .toColor(),
       aksen: hsl
-          .withSaturation(
-            netral ? hsl.saturation : hsl.saturation.clamp(.55, .85),
-          )
-          .withLightness(.74)
+          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.5, .8))
+          .withLightness(.72)
           .toColor(),
     );
   }
@@ -165,21 +161,12 @@ class LatarPoster extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              stops: const [0, .5, 1],
+              stops: const [0, .55, 1],
               colors: [
-                warna.dasar.withValues(alpha: .38),
-                warna.dasar.withValues(alpha: .82),
-                Color.lerp(warna.dasar, K.latarBawah, .78)!,
+                warna.dasar.withValues(alpha: .45),
+                warna.dasar.withValues(alpha: .78),
+                Color.lerp(warna.dasar, K.latarBawah, .7)!,
               ],
-            ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -1.1),
-              radius: 1.1,
-              colors: [warna.aksen.withValues(alpha: .20), Colors.transparent],
             ),
           ),
         ),

@@ -658,8 +658,8 @@ void main() {
       await tester.tap(find.text('Room Nobar'));
       await tester.pump();
       expect(sesi.penuh, isTrue);
-      expect(find.text('Obrolan'), findsOneWidget);
-      expect(find.text('Keluar'), findsOneWidget);
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Leave'), findsOneWidget);
       await sesi.keluarDanTunggu();
       await tester.pump(const Duration(milliseconds: 80));
     });
@@ -706,14 +706,16 @@ void main() {
       // Pengecualian owner: dekorasi bubble sendiri != orang lain.
       expect(
         dekorasiGelembung(dariAku: true, kyroom: true).gradient!.colors,
-        isNot(dekorasiGelembung(dariAku: false, kyroom: true).gradient!.colors),
+        isNot(
+          dekorasiGelembung(dariAku: false, kyroom: true).gradient!.colors,
+        ),
       );
-      await tester.tap(find.byTooltip('Tutup'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(sesi.chatTerbuka, isFalse);
       sesi.aturChatTerbuka(true);
       await tester.pump();
-      await tester.drag(find.text('Obrolan room'), const Offset(-30, -90));
+      await tester.drag(find.text('Room chat'), const Offset(-30, -90));
       await tester.pump();
       expect(sesi.geserChat.dy, lessThan(0));
       await sesi.keluarDanTunggu();
@@ -733,10 +735,10 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('teman'));
       await tester.pumpAndSettle();
-      expect(find.text('Lempar emote'), findsOneWidget);
-      expect(find.text('Kontrol host'), findsOneWidget);
-      expect(find.text('Bisukan untuk semua'), findsOneWidget);
-      expect(find.text('Keluarkan dari room'), findsOneWidget);
+      expect(find.text('Throw emote'), findsOneWidget);
+      expect(find.text('Host controls'), findsOneWidget);
+      expect(find.text('Mute for everyone'), findsOneWidget);
+      expect(find.text('Remove from room'), findsOneWidget);
       await tester.tap(find.text('Tomat'));
       await tester.pumpAndSettle();
       expect(gateway.panggilan, contains('emote:teman:tomat'));

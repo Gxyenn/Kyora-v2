@@ -921,7 +921,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
       appBar: AppBar(
         title: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
@@ -939,7 +939,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -1149,7 +1149,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text('Clan Hall · ${widget.clanName}', style: Foto.judul(22)),
+        title: Text('Clan Hall · ${widget.clanName}'),
         actions: [
           if (widget.canHost)
             IconButton(
@@ -1171,8 +1171,11 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
               children: [
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  padding: const EdgeInsets.all(18),
-                  decoration: Foto.dekorKartu(),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: K.surface,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1187,7 +1190,11 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                   : r.animeTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Foto.nama(17),
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                           if (r != null && r.isPlaying)
@@ -1607,9 +1614,12 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         : warnaR;
     final penarik = h.actorName.isEmpty ? '' : '${h.actorName} · ';
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: Foto.dekorKartu(radius: Foto.radiusDalam),
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0x0FFFFFFF),
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Row(
         children: [
           VisualItemGachaClan(
@@ -1617,7 +1627,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
             hex: h.colorHex,
             icon: h.icon,
             warnaItem: warnaVisual,
-            ukuran: 44,
+            ukuran: 34,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1628,7 +1638,11 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                   h.itemName.isEmpty ? h.itemId : h.itemName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Foto.nama(15),
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 Text(
                   '$penarik${_relatif(h.createdAt)}'
@@ -1640,20 +1654,12 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: warnaR.withValues(alpha: .18),
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Text(
-              labelRarityClan(h.rarity).toUpperCase(),
-              style: TextStyle(
-                color: warnaR,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-              ),
+          Text(
+            labelRarityClan(h.rarity),
+            style: TextStyle(
+              color: warnaR,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -1712,7 +1718,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                 children: [
                   Expanded(
                     child: TombolSummonClan(
-                      label: 'Tempa 1×',
+                      label: 'Tempa 1x',
                       emas: false,
                       harga: info.costSingle,
                       aktif:
@@ -1726,7 +1732,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: TombolSummonClan(
-                      label: 'Tempa 10×',
+                      label: 'Tempa 10x',
                       emas: true,
                       harga: info.costTen,
                       aktif:
@@ -1793,22 +1799,18 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     if (widget.tertanam) return isi;
     return Scaffold(
       backgroundColor: K.background,
-      appBar: AppBar(title: Text('Gacha Clan', style: Foto.judul(26))),
+      appBar: AppBar(title: const Text('Gacha Clan')),
       body: isi,
     );
   }
 
   Widget _kartuKas() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [
-          Color.alphaBlend(_warnaAktif.withValues(alpha: .28), Foto.kartu),
-          Foto.kartu,
-        ],
+        colors: [_warnaAktif.withValues(alpha: .16), const Color(0x08FFFFFF)],
       ),
-      borderRadius: BorderRadius.circular(Foto.radiusKartu),
-      border: Border.all(color: _warnaAktif.withValues(alpha: .35)),
+      borderRadius: BorderRadius.circular(22),
     ),
     child: Row(
       children: [
@@ -1816,11 +1818,18 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const FotoLabel('Kas clan'),
+              const Text(
+                'Kas clan',
+                style: TextStyle(
+                  color: K.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 4),
               Row(
                 children: [
-                  const IkonKyrstal(ukuran: 36),
+                  const IkonKyrstal(ukuran: 32),
                   const SizedBox(width: 8),
                   Text(
                     formatAngkaGacha(_saldoKas),
@@ -2374,7 +2383,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
     final d = _data;
     return Scaffold(
       backgroundColor: K.background,
-      appBar: AppBar(title: Text('Kas Clan', style: Foto.judul(26))),
+      appBar: AppBar(title: const Text('Kas Clan')),
       body: _loading
           ? const LoadingPage()
           : _error != null
@@ -2385,30 +2394,26 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color.alphaBlend(
-                            K.action.withValues(alpha: .30),
-                            Foto.kartu,
-                          ),
-                          Foto.kartu,
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(Foto.radiusKartu),
-                      border: Border.all(color: Foto.garis),
+                      color: K.surface,
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const FotoLabel('Saldo kas clan'),
+                        const Text(
+                          'Saldo kas clan',
+                          style: TextStyle(color: K.muted, fontSize: 11.5),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           '${d!.wallet.balance} Kyrstal',
-                          style: Foto.angka(28),
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -2454,7 +2459,14 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Riwayat transaksi', style: Foto.nama(19)),
+                  const Text(
+                    'Riwayat transaksi',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   if (d.items.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(20),
@@ -2464,50 +2476,23 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                       ),
                     ),
                   for (final t in d.items)
-                    Container(
-                      margin: const EdgeInsets.only(top: 10),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        t.amount >= 0
+                            ? Icons.arrow_downward_rounded
+                            : Icons.arrow_upward_rounded,
+                        color: t.amount >= 0 ? K.success : K.rose,
+                        size: 18,
                       ),
-                      decoration: Foto.dekorKartu(radius: Foto.radiusDalam),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: (t.amount >= 0 ? K.success : K.rose)
-                                  .withValues(alpha: .16),
-                            ),
-                            child: Icon(
-                              t.amount >= 0
-                                  ? Icons.arrow_downward_rounded
-                                  : Icons.arrow_upward_rounded,
-                              color: t.amount >= 0 ? K.success : K.rose,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 2,
-                              children: [
-                                Text(
-                                  '${t.txType} · ${t.amount >= 0 ? '+' : ''}${t.amount}',
-                                  style: Foto.nama(15),
-                                ),
-                                Text(
-                                  '${t.actorName.isEmpty ? 'Sistem' : t.actorName}${t.note.isEmpty ? '' : ' · ${t.note}'} · ${_relatif(t.createdAt)}',
-                                  style: Foto.meta(12),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      title: Text(
+                        '${t.txType} · ${t.amount >= 0 ? '+' : ''}${t.amount}',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                      subtitle: Text(
+                        '${t.actorName.isEmpty ? 'Sistem' : t.actorName}${t.note.isEmpty ? '' : ' · ${t.note}'} · ${_relatif(t.createdAt)}',
+                        style: const TextStyle(color: K.muted, fontSize: 10.5),
                       ),
                     ),
                 ],

@@ -46,15 +46,15 @@ const List<Aksen> katalogAksen = [
   Aksen(
     id: 'kyora',
     nama: 'Kyora (bawaan)',
-    primary: 0xFF9D6BFF,
-    glowTop: 0xFF3B1D8F,
-    glowBottom: 0xFF7C3AED,
-    actionFrom: 0xFF7C3AED,
-    actionTo: 0xFF9D6BFF,
-    bannerFrom: 0x667C3AED,
-    bannerTo: 0x269D6BFF,
-    chatFrom: 0x997C3AED,
-    chatTo: 0x409D6BFF,
+    primary: 0xFF7052E8,
+    glowTop: 0xFF432CA8,
+    glowBottom: 0xFF7052E8,
+    actionFrom: 0xFF7052E8,
+    actionTo: 0x40FFFFFF,
+    bannerFrom: 0x667052E8,
+    bannerTo: 0x26FFFFFF,
+    chatFrom: 0x997052E8,
+    chatTo: 0x40FFFFFF,
   ),
   Aksen(
     id: 'hutan',
@@ -180,110 +180,68 @@ class ThemeController extends ValueNotifier<Aksen> {
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Bahasa desain overhaul: latar ungu-navy sangat gelap, kartu besar
-  // permukaan SOLID sedikit lebih terang dari latar, tanpa border keras.
-  // Nama token lama dipertahankan (dipakai semua layar); nilainya saja
-  // yang disetel ulang supaya benar-benar mengikat tampilan.
-  static const Color latarAtas = Color(0xFF20153F);
-  static const Color latarAtasTengah = Color(0xFF1B1236);
-  static const Color latarTengah = Color(0xFF150E2C);
-  static const Color latarBawah = Color(0xFF0E0822);
-
-  /// Permukaan sheet/dialog/navbar: solid, setingkat di atas latar.
-  static const Color sheetSurface = Color(0xFF211847);
+  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog)
+  static const Color latarAtas = Color(0xFF1C1A24);
+  static const Color latarAtasTengah = Color(0xFF1A1822);
+  static const Color latarTengah = Color(0xFF16151D);
+  static const Color latarBawah = Color(0xFF111017);
+  static const Color sheetSurface = Color(0xFF141319);
   static const Color kacaDialog = sheetSurface;
-  static const Color glassSurface = Color(0xFF251C4E);
-  static const Color glassNavSurface = Color(0xFF1E1544);
+  static const Color glassSurface = latarAtas;
+  static const Color glassNavSurface = latarAtas;
 
-  /// Permukaan kartu utama: solid ungu-navy terang (dulu kaca putih 5%).
-  static const Color kartuTipis = Color(0xFF251C4E);
+  /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
+  static const Color kartuTipis = Color(0x0DFFFFFF);
   static const Color card = kartuTipis;
 
-  /// Isian tombol sekunder & chip idle: solid setingkat di atas kartu.
-  static const Color secondary = Color(0xFF32265F);
+  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
+  static const Color secondary = Color(0x1FFFFFFF);
   static const Color mutedSurface = secondary;
 
-  /// Isian track/chip nonaktif & permukaan paling terang (bukan garis).
-  static const Color borderFill = Color(0xFF3D2F73);
+  /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
+  static const Color borderFill = Color(0x24FFFFFF);
   static const Color glassSurfaceSoft = borderFill;
-  static const Color surfaceTint = Color(0xFF2A2054);
-  static const Color input = Color(0xFF2A2054);
-  static const Color kacaIsi = Color(0xFF2A2054);
-  static const Color kolomPopup = Color(0xFF2E2360);
-
-  /// Panel gelap tembus pandang di atas gambar/poster.
-  static const Color panelGelap = Color(0x660E0822);
-  static const Color panelIsi = Color(0xFF2A2054);
-  static const Color panelGaris = Color(0xFF3D2F73);
-
-  /// Garis sangat lembut (divider); bahasa baru nyaris tanpa border.
-  static const Color hairline = Color(0x14B9A8FF);
-  static const Color hairlineSoft = Color(0x0DB9A8FF);
+  static const Color surfaceTint = Color(0x14FFFFFF);
+  static const Color input = Color(0x1AFFFFFF);
+  static const Color kacaIsi = Color(0x1AFFFFFF);
+  static const Color kolomPopup = Color(0x17FFFFFF);
+  static const Color panelGelap = Color(0x1AFFFFFF);
+  static const Color panelIsi = Color(0x14FFFFFF);
+  static const Color panelGaris = Color(0x1FFFFFFF);
+  static const Color hairline = Color(0x1FFFFFFF);
+  static const Color hairlineSoft = Color(0x0FFFFFFF);
   static const Color sheetBorder = hairline;
   static const Color glassBorder = hairline;
   static const Color kacaGaris = hairline;
 
-  /// Garis lembut khusus kontrol form (checkbox/kolom).
-  static const Color garisForm = Color(0x59B9A8FF);
+  /// KyoraGarisForm: garis lembut khusus kontrol form (checkbox/kolom).
+  static const Color garisForm = Color(0x40FFFFFF);
 
-  // Teks: putih keunguan, redup abu-ungu (bukan abu netral).
-  static const Color text = Color(0xFFF7F3FF);
+  // Teks. `muted` = KyoraMutedForeground setelah turunkanWarnaPermukaan()
+  // (nilai awal 0xFFA1ADC4 selalu ditimpa 0xFFAAB4C8 saat tema dimuat).
+  static const Color text = Color(0xFFF5F4F8);
   static const Color cardForeground = text;
-  static const Color secondaryText = Color(0xFFE3DDF5);
-  static const Color muted = Color(0xFFA79BC9);
+  static const Color secondaryText = Color(0xFFD8D4E4);
+  static const Color muted = Color(0xFFAAB4C8);
   static const Color primaryForeground = Color(0xFFFFFFFF);
-  static const Color accentForeground = Color(0xFF1B0F38);
+  static const Color accentForeground = Color(0xFF1A1030);
 
-  // Semantik (tetap, tidak ikut tema aksen)
+  // Semantik (tetap, tidak ikut tema)
   static const Color success = Color(0xFF22C55E);
-
-  /// Emas rank/VIP.
-  static const Color gold = Color(0xFFFFB020);
-  static const Color emasTerang = Color(0xFFFFD166);
-
-  /// Oranye hangat: aksen sekunder & hadiah/gift.
-  static const Color oranye = Color(0xFFFF8A3D);
-  static const Color oranyeTerang = Color(0xFFFFB067);
+  static const Color gold = Color(0xFFF5B301);
   static const Color rose = Color(0xFFF43F5E);
   static const Color destructive = Color(0xFFEF4444);
 
-  /// Merah tombol popup bahaya.
+  /// Merah tombol popup bahaya (`KyoraAlertDialog(bahaya = true)`).
   static const Color destructiveDeep = Color(0xFFDC2626);
   static const Color admin = Color(0xFF1D9BF0);
-  static const Color member = Color(0xFFA79BC9);
+  static const Color member = Color(0xFF9C97AC);
 
   // Alias lama yang dipakai luas di layar.
   static Color get background => latarTengah;
   static Color get surface => kartuTipis;
   static Color get elevated => secondary;
   static Color get border => hairline;
-
-  // --- Token permukaan baru (nama jelas untuk kode overhaul) ---
-  /// Kartu besar solid (= [kartuTipis]).
-  static const Color permukaanKartu = kartuTipis;
-
-  /// Permukaan terangkat di atas kartu (= [secondary]).
-  static const Color permukaanTinggi = secondary;
-
-  /// Permukaan sheet/dialog/navbar (= [sheetSurface]).
-  static const Color permukaanSheet = sheetSurface;
-
-  /// Warna label kapital letter-spaced.
-  static const Color labelRedup = muted;
-
-  /// Bayangan lembut kartu: hitam keunguan, tanpa border keras.
-  static const List<BoxShadow> bayanganKartu = [
-    BoxShadow(color: Color(0x400B0620), blurRadius: 24, offset: Offset(0, 10)),
-  ];
-
-  /// Bayangan berwarna aksen untuk CTA/tab aktif/navbar.
-  static List<BoxShadow> get bayanganAksen => [
-    BoxShadow(
-      color: action.withValues(alpha: 0.42),
-      blurRadius: 20,
-      offset: const Offset(0, 8),
-    ),
-  ];
 
   static Aksen get aksen => ThemeController.instance.value;
 
@@ -311,12 +269,12 @@ abstract final class K {
   static Color get chatTo => aksen.chatToColor;
   static Color get chatAccent => accent;
 
-  /// Gradien CTA ungu elektrik: ujung atas dicampur putih 16%.
+  /// KyoraPrimaryBrush: actionFrom dicampur putih 6% di ujung atas.
   // Brush.linearGradient Kotlin: diagonal kiri-atas → kanan-bawah.
   static LinearGradient get primaryBrush => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color.lerp(action, Colors.white, 0.16)!, action],
+    colors: [Color.lerp(action, Colors.white, 0.06)!, action],
   );
 
   /// KyoraIkonBrush: gradien ikon aksen terang → aksen pekat.
@@ -357,22 +315,22 @@ abstract final class K {
 
   // --- Ikon: satu bahasa di semua permukaan utama ---
   /// Ikon kecil di dalam baris/chip (hapus di kartu, chevron, info).
-  static const double ikonKecil = 19;
+  static const double ikonKecil = 18;
 
   /// Ikon menu/baris daftar (kotak 40dp profil, tombol chat).
-  static const double ikonMenu = 22;
+  static const double ikonMenu = 20;
 
   /// Ikon aksi utama: navbar, header, tombol ikon mandiri.
-  static const double ikonAksi = 24;
+  static const double ikonAksi = 22;
 
   /// Area sentuh minimum tombol ikon (navbar/chat/header).
-  static const double sentuhMin = 48;
+  static const double sentuhMin = 44;
 
   // --- Chat: tenang & selaras latar Home (tanpa tema obrolan) ---
-  /// Gelembung pesan sendiri: aksen aktif cukup pekat di atas latar ungu-navy.
-  static Color get chatBubbleSendiri => action.withValues(alpha: 0.42);
+  /// Gelembung pesan sendiri: aksen aktif transparan, bukan gradien tema.
+  static Color get chatBubbleSendiri => action.withValues(alpha: 0.20);
 
-  /// Gelembung pesan orang lain/pengumuman: permukaan kartu solid.
+  /// Gelembung pesan orang lain/pengumuman: kaca putih tipis kartu.
   static const Color chatBubbleLain = kartuTipis;
 
   /// Bar/dock input chat: permukaan sheet solid yang sama dengan navbar.
@@ -382,11 +340,11 @@ abstract final class K {
   static const Color chatAksiIsi = secondary;
 
   /// Isian panel balas/edit di atas kolom tulis.
-  static Color get chatBalasIsi => action.withValues(alpha: 0.22);
+  static Color get chatBalasIsi => action.withValues(alpha: 0.12);
 
-  static Color get pilihanBrush => action.withValues(alpha: 0.36);
-  static Color get tagIsi => action.withValues(alpha: 0.36);
-  static Color get tagTeks => Color.lerp(text, accent, 0.45)!;
+  static Color get pilihanBrush => action.withValues(alpha: 0.28);
+  static Color get tagIsi => action.withValues(alpha: 0.30);
+  static Color get tagTeks => Color.lerp(text, accent, 0.35)!;
 
   static const LinearGradient latarGradient = LinearGradient(
     begin: Alignment.topCenter,
@@ -395,102 +353,27 @@ abstract final class K {
     colors: [latarAtas, latarAtasTengah, latarTengah, latarBawah],
   );
 
-  // Skala jarak lega: 4, 8, 12, 16, 20, 24, 28, 32.
+  // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
   static const double space4 = 4;
   static const double space8 = 8;
   static const double space12 = 12;
   static const double space16 = 16;
-  static const double space20 = 20;
   static const double space24 = 24;
-  static const double space28 = 28;
-  static const double space32 = 32;
 
-  // Radius besar satu bahasa pill: kartu 28-32, baris 24, kolom 20.
-  static const double radiusInput = 20;
-  static const double radiusBaris = 24;
-  static const double radiusKartu = 28;
-  static const double radiusKartuBesar = 32;
-  static const double radiusListCard = 28;
-  static const double radiusPopup = 32;
-  static const double radiusSheet = 32;
-  static const double radiusPoster = 20;
-
-  /// Radius pill penuh (chip, tombol, navbar, tab aktif).
-  static const double radiusPil = 50;
+  // Radius DESIGN.md §3 + token komponen Kotlin.
+  static const double radiusInput = 14;
+  static const double radiusBaris = 16;
+  static const double radiusKartu = 20;
+  static const double radiusListCard = 22;
+  static const double radiusPopup = 28;
+  static const double radiusSheet = 30;
 
   /// Alias lama; pakai token radius bernama di kode baru.
   static const double space = space24;
-  static const double radius = 24.0;
+  static const double radius = 18.0;
 
-  /// Tinggi standar tombol pill utama & chip.
-  static const double tinggiTombol = 54;
-  static const double tinggiChip = 40;
-
-  /// Transisi implisit halus 200-300 ms; hormati reduced motion di pemakai.
+  /// Transisi DESIGN.md §11: 140–260 ms.
   static const Duration motion = Duration(milliseconds: 240);
-  static const Duration motionCepat = Duration(milliseconds: 200);
-  static const Duration motionLambat = Duration(milliseconds: 300);
-  static const Curve kurva = Curves.easeOutCubic;
-
-  // --- Skala tipe besar & berani (hierarki jelas, bukan kecil-bold-semua) ---
-  /// Judul layar 32 w800.
-  static const TextStyle gayaJudulLayar = TextStyle(
-    fontSize: 32,
-    fontWeight: FontWeight.w800,
-    height: 38 / 32,
-    letterSpacing: -0.6,
-    color: text,
-  );
-
-  /// Nama profil/entitas 30 w800.
-  static const TextStyle gayaNama = TextStyle(
-    fontSize: 30,
-    fontWeight: FontWeight.w800,
-    height: 36 / 30,
-    letterSpacing: -0.5,
-    color: text,
-  );
-
-  /// Judul seksi 21 w800.
-  static const TextStyle gayaJudulSeksi = TextStyle(
-    fontSize: 21,
-    fontWeight: FontWeight.w800,
-    height: 27 / 21,
-    letterSpacing: -0.4,
-    color: text,
-  );
-
-  /// Angka statistik 22 w800.
-  static const TextStyle gayaAngkaStat = TextStyle(
-    fontSize: 22,
-    fontWeight: FontWeight.w800,
-    height: 28 / 22,
-    letterSpacing: -0.3,
-    color: text,
-  );
-
-  /// Label kapital letter-spaced abu-ungu.
-  static const TextStyle gayaLabelKapital = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    height: 15 / 11,
-    letterSpacing: 1.6,
-    color: muted,
-  );
-
-  /// Isi utama 15.
-  static const TextStyle gayaBody = TextStyle(
-    fontSize: 15,
-    height: 22 / 15,
-    color: text,
-  );
-
-  /// Isi redup 14 abu-ungu.
-  static const TextStyle gayaBodyRedup = TextStyle(
-    fontSize: 14,
-    height: 20 / 14,
-    color: muted,
-  );
 
   static ThemeData get theme {
     final aksenAktif = aksen;
@@ -501,6 +384,7 @@ abstract final class K {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: Colors.transparent,
       fontFamily: 'PlusJakartaSans',
+      // Persis darkColorScheme di Theme.kt.
       colorScheme: ColorScheme.dark(
         primary: primary,
         onPrimary: primaryForeground,
@@ -510,13 +394,15 @@ abstract final class K {
         onSecondary: secondaryText,
         tertiary: primary,
         onTertiary: accentForeground,
-        surface: sheetSurface,
+        surface: kacaDialog,
         onSurface: text,
-        surfaceContainerLowest: latarBawah,
-        surfaceContainerLow: sheetSurface,
-        surfaceContainer: kartuTipis,
-        surfaceContainerHigh: secondary,
-        surfaceContainerHighest: borderFill,
+        surfaceContainerLowest: kacaDialog,
+        surfaceContainerLow: kacaDialog,
+        surfaceContainer: kacaDialog,
+        surfaceContainerHigh: kacaDialog,
+        surfaceContainerHighest: latarAtas,
+        // surfaceVariant Kotlin (KyoraMuted) deprecated di Flutter;
+        // onSurfaceVariant tetap muted persis Theme.kt.
         onSurfaceVariant: muted,
         error: destructive,
         onError: primaryForeground,
@@ -524,8 +410,8 @@ abstract final class K {
         outlineVariant: hairlineSoft,
         scrim: background,
       ),
-      // Skala tipe overhaul: judul besar w800, body 14-15, label kapital
-      // letter-spaced; hierarki dari ukuran, bukan bold di semua tempat.
+      // Persis KyoraTypography Theme.kt (display/headlineLarge = bawaan
+      // Material3 yang hanya diganti fontFamily-nya di Kotlin).
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontSize: 57,
@@ -535,74 +421,66 @@ abstract final class K {
         ),
         displayMedium: TextStyle(fontSize: 45, height: 52 / 45, color: text),
         displaySmall: TextStyle(
-          fontSize: 34,
+          fontSize: 27,
           fontWeight: FontWeight.w800,
-          height: 40 / 34,
-          letterSpacing: -0.6,
-          color: text,
-        ),
-        headlineLarge: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-          height: 38 / 32,
-          letterSpacing: -0.6,
-          color: text,
-        ),
-        headlineMedium: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          height: 34 / 28,
+          height: 33 / 27,
           letterSpacing: -0.5,
           color: text,
         ),
-        headlineSmall: TextStyle(
-          fontSize: 24,
+        headlineLarge: TextStyle(fontSize: 32, height: 40 / 32, color: text),
+        headlineMedium: TextStyle(
+          fontSize: 23,
           fontWeight: FontWeight.w800,
-          height: 30 / 24,
+          height: 29 / 23,
           letterSpacing: -0.4,
           color: text,
         ),
-        titleLarge: TextStyle(
+        headlineSmall: TextStyle(
           fontSize: 20,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           height: 26 / 20,
           letterSpacing: -0.3,
           color: text,
         ),
-        titleMedium: TextStyle(
-          fontSize: 17,
+        titleLarge: TextStyle(
+          fontSize: 18.5,
           fontWeight: FontWeight.w700,
-          height: 23 / 17,
+          height: 25 / 18.5,
           letterSpacing: -0.2,
           color: text,
         ),
+        titleMedium: TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
+          height: 21 / 15.5,
+          letterSpacing: -0.1,
+          color: text,
+        ),
         titleSmall: TextStyle(
-          fontSize: 15,
+          fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          height: 21 / 15,
+          height: 19 / 13.5,
           color: text,
         ),
         bodyLarge: TextStyle(fontSize: 15, height: 22 / 15, color: text),
-        bodyMedium: TextStyle(fontSize: 14.5, height: 21 / 14.5, color: text),
-        bodySmall: TextStyle(fontSize: 13, height: 19 / 13, color: text),
+        bodyMedium: TextStyle(fontSize: 14, height: 20 / 14, color: text),
+        bodySmall: TextStyle(fontSize: 12.5, height: 18 / 12.5, color: text),
         labelLarge: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          height: 19 / 14,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          height: 18 / 13,
           color: text,
         ),
         labelMedium: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          height: 16 / 12,
-          letterSpacing: 0.4,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          height: 16 / 11.5,
           color: text,
         ),
         labelSmall: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          height: 15 / 11,
-          letterSpacing: 0.8,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          height: 14 / 10.5,
           color: text,
         ),
       ),
@@ -620,33 +498,31 @@ abstract final class K {
           foregroundColor: Colors.white,
           disabledBackgroundColor: secondary,
           disabledForegroundColor: muted,
-          minimumSize: const Size(56, tinggiTombol),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusPil),
+            borderRadius: BorderRadius.circular(50),
           ),
           textStyle: const TextStyle(
             fontFamily: 'PlusJakartaSans',
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            height: 20 / 15,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            height: 18 / 13,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(56, tinggiTombol),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          minimumSize: const Size(48, 48),
           foregroundColor: text,
           backgroundColor: secondary,
           side: BorderSide.none,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusPil),
+            borderRadius: BorderRadius.circular(50),
           ),
           textStyle: const TextStyle(
             fontFamily: 'PlusJakartaSans',
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -655,8 +531,8 @@ abstract final class K {
           foregroundColor: primary,
           textStyle: const TextStyle(
             fontFamily: 'PlusJakartaSans',
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -676,8 +552,8 @@ abstract final class K {
         hintStyle: const TextStyle(color: muted),
         labelStyle: const TextStyle(color: muted),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 18,
+          horizontal: 16,
+          vertical: 16,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
@@ -703,19 +579,19 @@ abstract final class K {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: secondary,
-        selectedColor: actionColor.withValues(alpha: 0.42),
+        selectedColor: actionColor.withValues(alpha: 0.28),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
         labelStyle: const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
           color: secondaryText,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.all(8),
       ),
       checkboxTheme: CheckboxThemeData(
         side: const BorderSide(color: garisForm, width: 1.5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
@@ -726,48 +602,10 @@ abstract final class K {
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      snackBarTheme: SnackBarThemeData(
+      snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: secondary,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusBaris),
-        ),
-        contentTextStyle: const TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: text,
-        ),
-      ),
-      // Kartu Material bawaan ikut bahasa kartu besar solid tanpa border.
-      cardTheme: CardThemeData(
-        color: kartuTipis,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusKartu),
-        ),
-      ),
-      listTileTheme: ListTileThemeData(
-        iconColor: secondaryText,
-        textColor: text,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusBaris),
-        ),
-        titleTextStyle: const TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          fontSize: 15.5,
-          fontWeight: FontWeight.w700,
-          color: text,
-        ),
-        subtitleTextStyle: const TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          fontSize: 13,
-          height: 18 / 13,
-          color: muted,
-        ),
+        backgroundColor: sheetSurface,
+        contentTextStyle: TextStyle(color: text),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: sheetSurface,
@@ -777,25 +615,26 @@ abstract final class K {
         ),
         titleTextStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.3,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
           color: text,
         ),
         contentTextStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
-          fontSize: 14.5,
-          height: 21 / 14.5,
-          color: secondaryText,
+          fontSize: 12,
+          height: 18 / 12,
+          color: muted,
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: sheetSurface,
         modalBackgroundColor: sheetSurface,
-        modalBarrierColor: Color(0xA60B0620),
+        // Scrim KyoraSheet Kotlin: hitam 60%.
+        modalBarrierColor: Color(0x99000000),
         showDragHandle: true,
-        dragHandleColor: Color(0x47FFFFFF),
-        dragHandleSize: Size(48, 5),
+        // KyoraDragHandle: 44x4, putih 22%.
+        dragHandleColor: Color(0x38FFFFFF),
+        dragHandleSize: Size(44, 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(radiusSheet),
@@ -810,17 +649,11 @@ abstract final class K {
   }
 }
 
-/// Latar halaman Kyora (overhaul): gradasi ungu-navy sangat gelap,
-/// semburat aksen lembut di dua sudut, dan bintang/partikel halus global.
-/// Bintang diam di tempatnya dan hanya berkelip sangat pelan; hemat karena
-/// satu [CustomPaint] di [RepaintBoundary] yang dicat ulang maks. 12 fps.
-/// Reduced motion = bintang statis tetap terlihat, tanpa ticker.
+/// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
+/// ditambah partikel debu bintang (`BubbleFall.kt`). Tanpa semburat aksen.
 class KyoraBackdrop extends StatelessWidget {
-  const KyoraBackdrop({super.key, required this.child, this.bintang = true});
+  const KyoraBackdrop({super.key, required this.child});
   final Widget child;
-
-  /// Matikan hanya untuk permukaan yang sudah ramai gambar (mis. pemutar).
-  final bool bintang;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -828,8 +661,7 @@ class KyoraBackdrop extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        if (bintang)
-          const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
+        const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
         RepaintBoundary(child: child),
       ],
     ),
@@ -847,8 +679,8 @@ class _DebuBintangState extends State<_DebuBintang>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _detik = ValueNotifier(0);
   late final Ticker _ticker = createTicker((lewat) {
-    // Dibatasi 12 fps: kelip bintang tidak butuh lebih, baterai hemat.
-    _detik.value = (lewat.inMicroseconds * 12 ~/ 1000000) / 12;
+    // Dibatasi 30 fps, sama seperti versi Kotlin.
+    _detik.value = (lewat.inMicroseconds * 30 ~/ 1000000) / 30;
   });
 
   @override
@@ -867,135 +699,99 @@ class _DebuBintangState extends State<_DebuBintang>
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _PelukisDebu(_detik, K.accent, K.action),
-    size: Size.infinite,
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _PelukisDebu(_detik), size: Size.infinite);
 }
 
-/// Satu bintang tetap: posisi relatif, jari-jari kecil, fase kelip sendiri.
-class _Bintang {
-  _Bintang(math.Random r, this.kilau) {
+class _Debu {
+  _Debu(math.Random r) {
     x = r.nextDouble();
-    y = r.nextDouble();
+    awal = r.nextDouble();
     final u = r.nextDouble();
-    radius = kilau ? 1.5 + u * 0.9 : 0.6 + u * u * 1.5;
+    radius = 0.8 + u * u * u * 3.4;
+    kecepatan = 2.5 + r.nextDouble() * 6;
+    ayun = 3 + r.nextDouble() * 9;
+    frek = 0.15 + r.nextDouble() * 0.3;
+    kedip = 0.35 + r.nextDouble() * 0.9;
     fase = r.nextDouble() * 2 * math.pi;
-    laju = 0.25 + r.nextDouble() * 0.45;
-    alpha = kilau ? 0.5 + r.nextDouble() * 0.3 : 0.18 + r.nextDouble() * 0.42;
+    alpha = 0.16 + r.nextDouble() * 0.26;
     warna = const [
       Color(0xFFFFFFFF),
-      Color(0xFFE9E2FF),
-      Color(0xFFCDBBFF),
-      Color(0xFFB9A8FF),
-      Color(0xFFFFD9B0),
-    ][r.nextInt(5)];
+      Color(0xFFE6E1FF),
+      Color(0xFFC9C2FF),
+      Color(0xFFB4B8FF),
+    ][r.nextInt(4)];
   }
 
-  /// Bintang besar berpendar silang empat arah (sedikit saja).
-  final bool kilau;
-  late final double x, y, radius, fase, laju, alpha;
+  late final double x, awal, radius, kecepatan, ayun, frek, kedip, fase, alpha;
   late final Color warna;
 }
 
-final List<_Bintang> _daftarBintang = [
-  for (var i = 0; i < 72; i++) _Bintang(math.Random(i * 7919 + 31), false),
-  for (var i = 0; i < 7; i++) _Bintang(math.Random(i * 104729 + 7), true),
-];
+final List<_Debu> _daftarDebu = List.generate(
+  24,
+  (i) => _Debu(math.Random(i * 7919 + 31)),
+);
 
 class _PelukisDebu extends CustomPainter {
-  _PelukisDebu(this.detik, this.aksen, this.aksi) : super(repaint: detik);
+  _PelukisDebu(this.detik) : super(repaint: detik);
   final ValueNotifier<double> detik;
-  final Color aksen;
-  final Color aksi;
-
-  void _semburat(Canvas canvas, Offset pusat, double radius, Color warna) {
-    final kotak = Rect.fromCircle(center: pusat, radius: radius);
-    canvas.drawCircle(
-      pusat,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [warna, warna.withValues(alpha: 0)],
-        ).createShader(kotak),
-    );
-  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
     final t = detik.value;
-    final lebar = size.width;
-    final tinggi = size.height;
-
-    // Semburat ungu lembut: terang di kiri atas, pekat di kanan bawah,
-    // sentuhan oranye sangat tipis di kanan atas (aksen sekunder).
-    _semburat(
-      canvas,
-      Offset(lebar * 0.08, -tinggi * 0.06),
-      lebar * 0.95,
-      aksen.withValues(alpha: 0.16),
-    );
-    _semburat(
-      canvas,
-      Offset(lebar * 1.02, tinggi * 0.92),
-      lebar * 0.9,
-      aksi.withValues(alpha: 0.13),
-    );
-    _semburat(
-      canvas,
-      Offset(lebar * 0.96, tinggi * 0.10),
-      lebar * 0.55,
-      K.oranye.withValues(alpha: 0.05),
-    );
-
-    for (final b in _daftarBintang) {
-      final kelip = 0.72 + 0.28 * math.sin(t * b.laju + b.fase);
-      final a = (b.alpha * kelip).clamp(0.0, 1.0);
+    final h = size.height;
+    if (h <= 0) return;
+    for (final p in _daftarDebu) {
+      final r = p.radius;
+      final siklus = h + 6 * r;
+      final laju = p.kecepatan * (0.8 + p.radius * 0.14);
+      final y = h + 3 * r - ((p.awal * siklus + t * laju) % siklus);
+      final x =
+          p.x * size.width +
+          (math.sin(t * p.frek + p.fase) +
+                  0.35 * math.sin(t * p.frek * 2.3 + p.fase * 1.7)) *
+              p.ayun;
+      final jarak = (math.min(y + 2 * r, h - y + 2 * r) / (h * 0.16)).clamp(
+        0.0,
+        1.0,
+      );
+      final tepi = jarak * jarak * (3 - 2 * jarak);
+      final kelip = 0.72 + 0.28 * math.sin(t * p.kedip * 0.8 + p.fase);
+      final a = p.alpha * tepi * kelip;
       if (a <= 0.01) continue;
-      final pusat = Offset(b.x * lebar, b.y * tinggi);
-      if (b.kilau) {
-        // Pendar silang empat arah yang sangat tipis.
-        final jangkau = b.radius * 5.2;
-        final cat = Paint()
-          ..color = b.warna.withValues(alpha: a * 0.35)
-          ..strokeWidth = 1
-          ..strokeCap = StrokeCap.round;
-        canvas.drawLine(
-          pusat + Offset(-jangkau, 0),
-          pusat + Offset(jangkau, 0),
-          cat,
-        );
-        canvas.drawLine(
-          pusat + Offset(0, -jangkau),
-          pusat + Offset(0, jangkau),
-          cat,
-        );
-        _semburat(
-          canvas,
+      final pusat = Offset(x, y);
+      if (p.radius > 3) {
+        final halo = Rect.fromCircle(center: pusat, radius: r * 3.2);
+        canvas.drawCircle(
           pusat,
-          b.radius * 3.4,
-          b.warna.withValues(alpha: a * 0.35),
+          r * 3.2,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                p.warna.withValues(alpha: a * 0.6),
+                p.warna.withValues(alpha: a * 0.21),
+                p.warna.withValues(alpha: 0),
+              ],
+              stops: const [0, 0.45, 1],
+            ).createShader(halo),
         );
       }
       canvas.drawCircle(
         pusat,
-        b.radius,
-        Paint()..color = b.warna.withValues(alpha: a),
+        r,
+        Paint()..color = p.warna.withValues(alpha: a),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_PelukisDebu old) =>
-      old.aksen != aksen || old.aksi != aksi;
+  bool shouldRepaint(_PelukisDebu oldDelegate) => false;
 }
 
 /// Kelas lebar layar Kyora — port `UkuranUi.kt` (KOMPAK/STANDAR/LEBAR/TABLET).
 enum KelasLayar { kompak, standar, lebar, tablet }
 
-/// Token ukuran adaptif per kelas lebar; overhaul: padding & navbar lebih
-/// lega, tab lebih tinggi. Aman 360dp (kelas standar) dan teks besar.
+/// Token ukuran adaptif — port penuh `UkuranUi.kt` (nilai per kelas persis).
 class KyoraDimens {
   const KyoraDimens({
     required this.kelas,
@@ -1090,19 +886,19 @@ class KyoraDimens {
       return KyoraDimens(
         kelas: KelasLayar.kompak,
         lebarLayar: lebarDp,
-        paddingLayar: 14,
+        paddingLayar: 12,
         lebarMaksKonten: double.infinity,
         lebarMaksChat: double.infinity,
         kolomGridAnime: 3,
-        navBarTinggi: 64,
-        navBarPaddingH: 12,
-        navBarPaddingV: 10,
+        navBarTinggi: 60,
+        navBarPaddingH: 10,
+        navBarPaddingV: 8,
         navBarMaksLebar: double.infinity,
-        navBarIkon: 23,
-        navBarLabelSp: 12.5,
+        navBarIkon: 20,
+        navBarLabelSp: 11.5,
         navBarBobotAktif: 2.15,
-        tabTinggiMin: 42,
-        tabFontSp: 12.5,
+        tabTinggiMin: 38,
+        tabFontSp: 11.5,
         chatPaddingH: 12,
         chatAvatar: 40,
         chatAvatarSlot: 58,
@@ -1135,19 +931,19 @@ class KyoraDimens {
       return KyoraDimens(
         kelas: KelasLayar.standar,
         lebarLayar: lebarDp,
-        paddingLayar: 18,
+        paddingLayar: 16,
         lebarMaksKonten: double.infinity,
         lebarMaksChat: double.infinity,
         kolomGridAnime: 3,
-        navBarTinggi: 68,
-        navBarPaddingH: 16,
+        navBarTinggi: 64,
+        navBarPaddingH: 14,
         navBarPaddingV: 10,
         navBarMaksLebar: double.infinity,
-        navBarIkon: 24,
-        navBarLabelSp: 13,
+        navBarIkon: 22,
+        navBarLabelSp: 12,
         navBarBobotAktif: 2.3,
-        tabTinggiMin: 44,
-        tabFontSp: 13,
+        tabTinggiMin: 40,
+        tabFontSp: 12,
         chatPaddingH: 16,
         chatAvatar: 44,
         chatAvatarSlot: 64,
@@ -1155,8 +951,8 @@ class KyoraDimens {
         chatGelembungMaks: double.infinity,
         chatGelembungPadH: 12,
         chatGelembungPadV: 9,
-        chatUsernameSp: 16,
-        chatBodySp: 15,
+        chatUsernameSp: 15.5,
+        chatBodySp: 14.5,
         chatBodyLineHeight: 21,
         chatBadgeSp: 11.5,
         chatIdSp: 11,
@@ -1180,19 +976,19 @@ class KyoraDimens {
       return KyoraDimens(
         kelas: KelasLayar.lebar,
         lebarLayar: lebarDp,
-        paddingLayar: 20,
+        paddingLayar: 18,
         lebarMaksKonten: double.infinity,
         lebarMaksChat: 560,
         kolomGridAnime: 3,
-        navBarTinggi: 70,
-        navBarPaddingH: 18,
+        navBarTinggi: 64,
+        navBarPaddingH: 16,
         navBarPaddingV: 10,
-        navBarMaksLebar: 500,
-        navBarIkon: 24,
-        navBarLabelSp: 13,
+        navBarMaksLebar: 480,
+        navBarIkon: 22,
+        navBarLabelSp: 12,
         navBarBobotAktif: 2.3,
-        tabTinggiMin: 44,
-        tabFontSp: 13,
+        tabTinggiMin: 40,
+        tabFontSp: 12,
         chatPaddingH: 18,
         chatAvatar: 46,
         chatAvatarSlot: 68,
@@ -1229,15 +1025,15 @@ class KyoraDimens {
         lebarMaksKonten: 760,
         lebarMaksChat: 640,
         kolomGridAnime: lebarDp >= 840 ? 5 : 4,
-        navBarTinggi: 70,
+        navBarTinggi: 64,
         navBarPaddingH: 20,
         navBarPaddingV: 10,
-        navBarMaksLebar: 540,
-        navBarIkon: 24,
-        navBarLabelSp: 13,
+        navBarMaksLebar: 520,
+        navBarIkon: 22,
+        navBarLabelSp: 12.5,
         navBarBobotAktif: 2.3,
-        tabTinggiMin: 46,
-        tabFontSp: 13.5,
+        tabTinggiMin: 42,
+        tabFontSp: 12.5,
         chatPaddingH: 24,
         chatAvatar: 46,
         chatAvatarSlot: 68,

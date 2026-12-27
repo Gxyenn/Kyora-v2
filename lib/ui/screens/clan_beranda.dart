@@ -46,7 +46,7 @@ class ChipRoleClan extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = warnaRoleClan(role);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: warna.withValues(alpha: .16),
         borderRadius: BorderRadius.circular(50),
@@ -54,7 +54,7 @@ class ChipRoleClan extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_ikonRoleClan(role), size: 15, color: warna),
+          Icon(_ikonRoleClan(role), size: 13, color: warna),
           const SizedBox(width: 4),
           Text(
             labelRoleClan(role),
@@ -62,7 +62,7 @@ class ChipRoleClan extends StatelessWidget {
             softWrap: false,
             style: TextStyle(
               color: warna,
-              fontSize: 11.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -164,12 +164,21 @@ class _HeroClanState extends State<HeroClan> {
   Widget _stat(String nilai, String label) => Expanded(
     child: Column(
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(nilai, maxLines: 1, style: Foto.angka(20)),
+        Text(
+          nilai,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+          ),
         ),
-        const SizedBox(height: 2),
-        FittedBox(fit: BoxFit.scaleDown, child: FotoLabel(label)),
+        Text(
+          label,
+          maxLines: 1,
+          style: const TextStyle(color: K.muted, fontSize: 10),
+        ),
       ],
     ),
   );
@@ -193,7 +202,7 @@ class _HeroClanState extends State<HeroClan> {
     final xpLabel = level >= 1000
         ? 'Level maksimum tercapai'
         : '${ribuan(p.xp)} / ${ribuan(p.nextLevelXp)} EXP ke Lv ${level + 1}';
-    final bentuk = BorderRadius.circular(32);
+    final bentuk = BorderRadius.circular(24);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -202,12 +211,11 @@ class _HeroClanState extends State<HeroClan> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.alphaBlend(aksen.withValues(alpha: .30), Foto.kartu),
-            Color.alphaBlend(aksen.withValues(alpha: .12), Foto.kartu),
-            Foto.kartu,
+            aksen.withValues(alpha: .16),
+            aksen.withValues(alpha: .05),
+            K.kartuTipis,
           ],
         ),
-        border: Border.all(color: aksen.withValues(alpha: .35)),
       ),
       child: InkWell(
         onTap: widget.onTap,
@@ -216,7 +224,7 @@ class _HeroClanState extends State<HeroClan> {
           children: [
             if (clan.bannerUrl.isNotEmpty)
               SizedBox(
-                height: 128,
+                height: 92,
                 width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
@@ -239,7 +247,7 @@ class _HeroClanState extends State<HeroClan> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 12,
@@ -253,7 +261,7 @@ class _HeroClanState extends State<HeroClan> {
                         warnaHex: clan.warnaHex,
                         tier: kodeTierClanDariLevel(levelTampil),
                         level: levelTampil,
-                        tinggi: 48,
+                        tinggi: 41,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -265,7 +273,11 @@ class _HeroClanState extends State<HeroClan> {
                               clan.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Foto.judul(26),
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             Row(
                               children: [
@@ -273,7 +285,7 @@ class _HeroClanState extends State<HeroClan> {
                                   'Lv $level',
                                   style: const TextStyle(
                                     color: K.gold,
-                                    fontSize: 12.5,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -284,7 +296,7 @@ class _HeroClanState extends State<HeroClan> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: K.muted,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -304,7 +316,7 @@ class _HeroClanState extends State<HeroClan> {
                             text: clan.description,
                             style: TextStyle(
                               color: K.text.withValues(alpha: .78),
-                              fontSize: 13,
+                              fontSize: 12,
                               height: 17 / 12,
                             ),
                           ),
@@ -325,7 +337,7 @@ class _HeroClanState extends State<HeroClan> {
                               : TextOverflow.ellipsis,
                           style: TextStyle(
                             color: K.text.withValues(alpha: .78),
-                            fontSize: 13,
+                            fontSize: 12,
                             height: 17 / 12,
                           ),
                         );
@@ -341,7 +353,7 @@ class _HeroClanState extends State<HeroClan> {
                             _penuh ? 'Sembunyikan' : 'Lihat semua',
                             style: TextStyle(
                               color: K.accent,
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -378,7 +390,7 @@ class _HeroClanState extends State<HeroClan> {
                             'Kontributor clan',
                             style: TextStyle(
                               color: K.muted,
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -389,7 +401,7 @@ class _HeroClanState extends State<HeroClan> {
                     borderRadius: BorderRadius.circular(50),
                     child: LinearProgressIndicator(
                       value: p.progress,
-                      minHeight: 8,
+                      minHeight: 5,
                       color: K.accent,
                       backgroundColor: Colors.white.withValues(alpha: .10),
                     ),
@@ -399,15 +411,15 @@ class _HeroClanState extends State<HeroClan> {
                       Expanded(
                         child: Text(
                           xpLabel,
-                          style: const TextStyle(color: K.muted, fontSize: 12),
+                          style: const TextStyle(color: K.muted, fontSize: 11),
                         ),
                       ),
                       Text(
                         '+${ribuan(p.weeklyXp)} minggu ini',
                         style: TextStyle(
-                          color: K.accent,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          color: aksen,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
@@ -465,26 +477,33 @@ class BarisKontributorClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = kontributor;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: FotoTekan(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
-        child: Container(
-          decoration: Foto.dekorKartu(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               SizedBox(
-                width: 38,
+                width: 30,
                 child: Text(
                   '#$peringkat',
-                  maxLines: 1,
-                  style: Foto.angka(18, peringkat <= 3 ? K.gold : K.muted),
+                  style: TextStyle(
+                    color: peringkat <= 3 ? K.gold : K.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               FramedAvatar(
                 url: k.avatarUrl,
-                size: 52,
+                size: 44,
                 frameId: k.avatarFrame,
                 userId: k.userId,
               ),
@@ -503,7 +522,7 @@ class BarisKontributorClan extends StatelessWidget {
                       adminTagStyle: k.adminTagStyle,
                       avatarFrame: k.avatarFrame,
                       premium: k.premium,
-                      fontSize: 17,
+                      fontSize: 13.5,
                     ),
                     Wrap(
                       spacing: 6,
@@ -516,7 +535,7 @@ class BarisKontributorClan extends StatelessWidget {
                           tag: k.tag,
                           devTagStyle: k.devTagStyle,
                           adminTagStyle: k.adminTagStyle,
-                          fontSize: 10.5,
+                          fontSize: 9.5,
                         ),
                         _badgeBarisClan(k.userId, clan, levelClan),
                       ],
@@ -525,16 +544,13 @@ class BarisKontributorClan extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    ribuan(k.totalDonated),
-                    maxLines: 1,
-                    style: Foto.angka(17, K.accent),
-                  ),
-                  const FotoLabel('Kyrstal'),
-                ],
+              Text(
+                '${ribuan(k.totalDonated)} Kyrstal',
+                style: const TextStyle(
+                  color: K.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -569,18 +585,22 @@ class BarisAnggotaClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = member;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: FotoTekan(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
-        child: Container(
-          decoration: Foto.dekorKartu(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               FramedAvatar(
                 url: m.avatarUrl,
-                size: 54,
+                size: 46,
                 frameId: m.avatarFrame,
                 userId: m.userId,
               ),
@@ -603,7 +623,7 @@ class BarisAnggotaClan extends StatelessWidget {
                             adminTagStyle: m.adminTagStyle,
                             avatarFrame: m.avatarFrame,
                             premium: m.premium,
-                            fontSize: 17,
+                            fontSize: 14,
                           ),
                         ),
                         if (m.online)
@@ -621,7 +641,7 @@ class BarisAnggotaClan extends StatelessWidget {
                           softWrap: false,
                           style: const TextStyle(
                             color: K.muted,
-                            fontSize: 11.5,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -639,7 +659,7 @@ class BarisAnggotaClan extends StatelessWidget {
                           tag: m.tag,
                           devTagStyle: m.devTagStyle,
                           adminTagStyle: m.adminTagStyle,
-                          fontSize: 11.5,
+                          fontSize: 10.5,
                         ),
                       ],
                     ),
@@ -648,7 +668,7 @@ class BarisAnggotaClan extends StatelessWidget {
                         m.bio.replaceAll('\n', ' '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 12),
+                        style: const TextStyle(color: K.muted, fontSize: 11),
                       ),
                   ],
                 ),
@@ -664,9 +684,18 @@ class BarisAnggotaClan extends StatelessWidget {
                         : ringkasAngkaClan(totalXp),
                     maxLines: 1,
                     softWrap: false,
-                    style: Foto.angka(17, weeklyXp > 0 ? K.accent : K.text),
+                    style: TextStyle(
+                      color: weeklyXp > 0 ? K.accent : K.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  FotoLabel(weeklyXp > 0 ? 'EXP minggu' : 'EXP total'),
+                  Text(
+                    weeklyXp > 0 ? 'XP minggu' : 'Total XP',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(color: K.muted, fontSize: 9.5),
+                  ),
                 ],
               ),
               ?trailing,
@@ -726,30 +755,30 @@ const _infoRoleClan = <(String, String, String, Color)>[
   (
     'leader',
     'Pemimpin clan. Ada 2 slot Leader: 1 Pemilik dan 1 Leader tambahan yang diangkat Pemilik.',
-    'Kontrol penuh: kelola identitas & pengaturan clan, atur semua peran di bawahnya, tinjau permintaan gabung, undang, pengumuman, moderasi chat, kelola kas (gacha & beli slot anggota), jalankan nobar, dan keluarkan anggota. Khusus Pemilik: angkat/turunkan Leader tambahan, pindah Pemilik, dan hapus clan.',
+    'Kontrol penuh: kelola identitas & pengaturan clan, atur semua role di bawahnya, review request join, undang, pengumuman, moderasi chat, kelola kas (gacha & beli slot anggota), jalankan nobar, dan kick anggota. Khusus Pemilik: angkat/turunkan Leader tambahan, pindah Pemilik, dan hapus clan.',
     Color(0xFFF5C451),
   ),
   (
     'vice',
     'Tangan kanan Leader. Menjaga clan tetap jalan meskipun Leader lagi sibuk.',
-    'Ubah identitas clan, atur Admiral/Officer/Member, tinjau permintaan gabung, undang, pengumuman (boleh disematkan), moderasi chat, keluarkan peran di bawahnya, tarik gacha & pasang emblem, dan bantu buka nobar.',
+    'Ubah identitas clan, atur Admiral/Officer/Member, review request join, undang, pengumuman (boleh disematkan), moderasi chat, kick role di bawahnya, tarik gacha & pasang emblem, dan bantu buka nobar.',
     Color(0xFF7C6CF0),
   ),
   (
     'admiral',
     'Pengurus senior yang ikut mengawasi ritme member dan aktivitas clan.',
-    'Atur Officer dan Member, tinjau permintaan gabung, undang, pengumuman (boleh disematkan), moderasi chat, keluarkan peran di bawahnya, plus kontrol penuh saat nobar berjalan.',
+    'Atur Officer dan Member, review request join, undang, pengumuman (boleh disematkan), moderasi chat, kick role di bawahnya, plus kontrol penuh saat nobar berjalan.',
     Color(0xFFFB923C),
   ),
   (
     'officer',
     'Pengurus harian. Menyambut member baru dan menjaga suasana chat & event tetap hidup.',
-    'Tinjau permintaan gabung, undang, pasang pengumuman, moderasi chat, keluarkan Member, dan mulai / kontrol nobar. Belum bisa mengatur peran.',
+    'Review request join, undang, pasang pengumuman, moderasi chat, kick Member, dan mulai / kontrol nobar. Belum bisa mengatur role.',
     Color(0xFF38BDF8),
   ),
   (
     'member',
-    'Anggota utama clan. Fokus ikut aktivitas, donasi, dan naik EXP bareng.',
+    'Anggota utama clan. Fokus ikut aktivitas, donate, dan naik XP bareng.',
     'Donate ke treasury, klaim daily clan, gabung Nobar & Clan Chat, ikut nobar, dan bantu kontribusi clan naik level.',
     Color(0xFF94A3B8),
   ),
@@ -768,7 +797,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
     teks,
     style: const TextStyle(
       color: K.muted,
-      fontSize: 12.5,
+      fontSize: 11.5,
       fontWeight: FontWeight.w900,
       letterSpacing: 1,
     ),
@@ -777,7 +806,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(22),
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -798,7 +827,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                 labelRoleClan(info.$1),
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -817,7 +846,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                   '2 slot Leader',
                   style: TextStyle(
                     color: Color(0xFF241A00),
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -828,14 +857,14 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
           info.$2,
           style: const TextStyle(
             color: K.text,
-            fontSize: 15.5,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             height: 20 / 14,
           ),
         ),
         Text(
           info.$3,
-          style: const TextStyle(color: K.muted, fontSize: 14, height: 19 / 13),
+          style: const TextStyle(color: K.muted, fontSize: 13, height: 19 / 13),
         ),
       ],
     ),
@@ -863,15 +892,15 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Peran Clan',
+                        'Role Clan',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
                         'Pembagian peran untuk bantu mengelola clan.',
-                        style: TextStyle(color: K.muted, fontSize: 13.5),
+                        style: TextStyle(color: K.muted, fontSize: 12.5),
                       ),
                     ],
                   ),
@@ -946,11 +975,11 @@ Future<void> tampilSheetAnggotaClan(
         children: [
           Text(
             member.name,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           Text(
             'Kontribusi ${kontribusi?.totalDonated ?? 0} Kyrstal',
-            style: const TextStyle(color: K.muted, fontSize: 13.5),
+            style: const TextStyle(color: K.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
           Row(
@@ -971,13 +1000,13 @@ Future<void> tampilSheetAnggotaClan(
                         '@${member.username}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 14),
+                        style: const TextStyle(color: K.muted, fontSize: 13),
                       ),
                     Text(
                       'Bergabung ${waktuRelatifClan(member.joinedAt)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 14),
+                      style: const TextStyle(color: K.muted, fontSize: 13),
                     ),
                   ],
                 ),
@@ -999,10 +1028,10 @@ Future<void> tampilSheetAnggotaClan(
           if (bisaUbahRole) ...[
             const SizedBox(height: 8),
             const Text(
-              'Ganti Peran',
+              'Ganti Role',
               style: TextStyle(
                 color: K.muted,
-                fontSize: 13.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1023,7 +1052,7 @@ Future<void> tampilSheetAnggotaClan(
                       Navigator.pop(sheet);
                       try {
                         await cloud.setClanRole(clanId, member.userId, target);
-                        pesan('Peran diperbarui');
+                        pesan('Role diperbarui');
                         onChanged?.call();
                       } catch (e) {
                         pesan(e is AppFailure ? e.message : 'Gagal');
@@ -1053,13 +1082,13 @@ Future<void> tampilSheetAnggotaClan(
           if (bisaKelola) ...[
             const SizedBox(height: 8),
             MenuKelolaClan(
-              label: 'Blokir dari Clan',
+              label: 'Blacklist dari Clan',
               ikon: KyoraIcons.lock,
               sub: 'Dikeluarkan & tak bisa gabung sampai dicabut',
               bahaya: true,
               onTap: () async {
                 if (!await yakin(
-                  'Blokir ${member.name}? Dia dikeluarkan dan tidak bisa bergabung lagi sampai blokir dicabut.',
+                  'Blacklist ${member.name}? Dia dikeluarkan dan tidak bisa bergabung lagi sampai blacklist dicabut.',
                 )) {
                   return;
                 }
@@ -1069,7 +1098,7 @@ Future<void> tampilSheetAnggotaClan(
                     '/clan/$clanId/blacklist',
                     body: {'user_id': member.userId, 'reason': ''},
                   );
-                  pesan('${member.name} diblokir');
+                  pesan('${member.name} diblacklist');
                   onChanged?.call();
                   if (sheet.mounted) Navigator.pop(sheet);
                 } catch (e) {
@@ -1213,13 +1242,13 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
           },
           decoration: InputDecoration(
             hintText: 'Cari pelaku atau target...',
-            hintStyle: const TextStyle(color: K.muted, fontSize: 15),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
+            hintStyle: const TextStyle(color: K.muted, fontSize: 13.5),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(20),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(20),
             ),
           ),
         ),
@@ -1229,7 +1258,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                   alignment: Alignment.topLeft,
                   child: Text(
                     'Memuat log...',
-                    style: TextStyle(color: K.muted, fontSize: 15),
+                    style: TextStyle(color: K.muted, fontSize: 13.5),
                   ),
                 )
               : _galat != null
@@ -1237,13 +1266,16 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                   alignment: Alignment.topLeft,
                   child: Text(
                     _galat!,
-                    style: const TextStyle(color: K.destructive, fontSize: 15),
+                    style: const TextStyle(
+                      color: K.destructive,
+                      fontSize: 13.5,
+                    ),
                   ),
                 )
               : _items.isEmpty
               ? const Text(
                   'Belum ada aktivitas yang cocok.',
-                  style: TextStyle(color: K.muted, fontSize: 15),
+                  style: TextStyle(color: K.muted, fontSize: 13.5),
                 )
               : ListView.separated(
                   itemCount: _items.length,
@@ -1252,8 +1284,11 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                     final a = _items[i];
                     return Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: Foto.dekorKartu(radius: Foto.radiusDalam),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: K.kartuTipis,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1261,7 +1296,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                             '${labelAktivitasClan(a.actionType)} · ${a.summary}',
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 15,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1269,7 +1304,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                             '${a.actorName.isEmpty ? 'Sistem' : a.actorName} · ${waktuRelatifClan(a.createdAt)}',
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 13,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -1405,7 +1440,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 : ribuan(info.saldo)}',
             style: const TextStyle(
               color: K.gold,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1425,7 +1460,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                     labelText: 'Jumlah Kyrstal',
                     errorText: _kurang ? '' : null,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                   ),
                 ),
@@ -1450,7 +1485,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 : 'Masukkan jumlah Kyrstal yang ingin didonasikan.',
             style: TextStyle(
               color: _kurang ? K.destructive : K.accent,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1464,7 +1499,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                       const Text(
                         'Klaim harian (1x/hari)',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -1474,7 +1509,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                             : tunggu > 0
                             ? 'Baru bergabung · bisa klaim ${tunggu >= 3600 ? '${tunggu ~/ 3600} jam ${((tunggu % 3600) + 59) ~/ 60} menit' : '${((tunggu % 3600) + 59) ~/ 60} menit'} lagi'
                             : '+${ribuan(intOf(st['reward_kyrstal']))} Kyrstal (naik sesuai Lv.${intOf(st['clan_level'], 1)})',
-                        style: const TextStyle(color: K.muted, fontSize: 12),
+                        style: const TextStyle(color: K.muted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1538,7 +1573,7 @@ class SegmentedTabClan extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Foto.kartu,
+        color: K.kartuTipis,
         borderRadius: BorderRadius.circular(50),
       ),
       child: LayoutBuilder(
@@ -1547,13 +1582,11 @@ class SegmentedTabClan extends StatelessWidget {
           return Stack(
             children: [
               AnimatedPositioned(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 260),
+                duration: const Duration(milliseconds: 380),
                 curve: const _SpringCurve(),
                 left: lebar * aktif,
                 width: lebar,
-                height: 46,
+                height: 38,
                 child: Container(
                   decoration: BoxDecoration(
                     color: K.action,
@@ -1566,7 +1599,7 @@ class SegmentedTabClan extends StatelessWidget {
                   for (var i = 0; i < items.length; i++)
                     SizedBox(
                       width: lebar,
-                      height: 46,
+                      height: 38,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(50),
                         onTap: () => onSelect(items[i].$1),
@@ -1574,9 +1607,8 @@ class SegmentedTabClan extends StatelessWidget {
                           child: AnimatedDefaultTextStyle(
                             duration: const Duration(milliseconds: 220),
                             style: TextStyle(
-                              fontFamily: 'PlusJakartaSans',
                               color: i == aktif ? Colors.white : K.muted,
-                              fontSize: 14,
+                              fontSize: 11.5,
                               fontWeight: i == aktif
                                   ? FontWeight.w800
                                   : FontWeight.bold,
@@ -1629,32 +1661,20 @@ class TombolPilLebarClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = aktif ? Colors.white : Colors.white.withValues(alpha: .6);
-    return FotoTekan(
-      onTap: aktif ? onTap : null,
-      aktif: aktif,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: aktif ? K.primaryBrush : null,
-          color: aktif ? null : K.action.withValues(alpha: .32),
-          borderRadius: BorderRadius.circular(50),
-          boxShadow: aktif
-              ? [
-                  BoxShadow(
-                    color: K.action.withValues(alpha: .40),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
-        ),
+    return Material(
+      color: K.action.withValues(alpha: aktif ? 1 : .32),
+      borderRadius: BorderRadius.circular(50),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(50),
+        onTap: aktif ? onTap : null,
         child: SizedBox(
-          height: 56,
+          height: 50,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(ikon, size: 20, color: warna),
+                Icon(ikon, size: 18, color: warna),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1663,8 +1683,8 @@ class TombolPilLebarClan extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: warna,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
@@ -1701,9 +1721,9 @@ class TombolKecilClan extends StatelessWidget {
       borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 46),
+        constraints: const BoxConstraints(minHeight: 40),
         width: lebarPenuh ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         alignment: Alignment.center,
         child: Text(
           label,
@@ -1712,8 +1732,8 @@ class TombolKecilClan extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: teks,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
@@ -1736,35 +1756,24 @@ class ChipPilihClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedContainer(
     duration: const Duration(milliseconds: 220),
-    constraints: const BoxConstraints(minHeight: 42),
+    constraints: const BoxConstraints(minHeight: 32),
     decoration: BoxDecoration(
-      color: aktif ? K.action : Foto.kartu,
+      color: aktif ? K.action : K.kartuTipis,
       borderRadius: BorderRadius.circular(50),
-      border: Border.all(color: aktif ? Colors.transparent : Foto.garis),
-      boxShadow: aktif
-          ? [
-              BoxShadow(
-                color: K.action.withValues(alpha: .35),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ]
-          : null,
     ),
     child: InkWell(
       borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Center(
           widthFactor: 1,
           child: AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 220),
             style: TextStyle(
-              fontFamily: 'PlusJakartaSans',
-              color: aktif ? Colors.white : K.secondaryText,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              color: aktif ? Colors.white : K.muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
             ),
             child: Text(label, maxLines: 1, softWrap: false),
           ),
@@ -1790,17 +1799,6 @@ class _ClanSkeletonListState extends State<ClanSkeletonList>
   )..repeat(reverse: true);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
-      _c.value = .5;
-    } else if (!_c.isAnimating) {
-      _c.repeat(reverse: true);
-    }
-  }
-
-  @override
   void dispose() {
     _c.dispose();
     super.dispose();
@@ -1808,16 +1806,16 @@ class _ClanSkeletonListState extends State<ClanSkeletonList>
 
   @override
   Widget build(BuildContext context) => Column(
-    spacing: 12,
+    spacing: 10,
     children: [
       for (var i = 0; i < widget.rows; i++)
         AnimatedBuilder(
           animation: _c,
           builder: (_, _) => Container(
-            height: 104,
+            height: 74,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .04 + .05 * _c.value),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(20),
             ),
           ),
         ),
@@ -1846,34 +1844,35 @@ class ClanStateCard extends StatelessWidget {
     margin: const EdgeInsets.symmetric(vertical: 12),
     padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
-      color: Foto.kartu,
-      borderRadius: BorderRadius.circular(32),
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(24),
     ),
     child: Column(
       children: [
         Container(
-          width: 68,
-          height: 68,
+          width: 52,
+          height: 52,
           decoration: BoxDecoration(
+            color: K.accent.withValues(alpha: .16),
             shape: BoxShape.circle,
-            gradient: K.ikonBrush,
-            boxShadow: [
-              BoxShadow(
-                color: K.action.withValues(alpha: .45),
-                blurRadius: 22,
-                spreadRadius: 1,
-              ),
-            ],
           ),
-          child: Icon(ikon, size: 32, color: Colors.white),
+          child: Icon(ikon, size: 26, color: K.accent),
         ),
         const SizedBox(height: 12),
-        Text(judul, textAlign: TextAlign.center, style: Foto.nama(19)),
+        Text(
+          judul,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           subjudul,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 13.5),
+          style: const TextStyle(color: K.muted, fontSize: 12.5),
         ),
         if (aksiLabel != null && onAksi != null) ...[
           const SizedBox(height: 14),
@@ -1892,7 +1891,7 @@ class ClanStateCard extends StatelessWidget {
                   aksiLabel!,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 13.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1914,8 +1913,8 @@ class BannerInfoClan extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      color: Foto.kartu,
-      borderRadius: BorderRadius.circular(28),
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(18),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1927,7 +1926,7 @@ class BannerInfoClan extends StatelessWidget {
             teks,
             style: TextStyle(
               color: K.text.withValues(alpha: .86),
-              fontSize: 13,
+              fontSize: 12,
               height: 17 / 12,
             ),
           ),
@@ -1955,52 +1954,36 @@ class MenuKelolaClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = bahaya ? K.destructive : K.accent;
-    return FotoTekan(
-      onTap: onTap,
-      child: Container(
-        decoration: Foto.dekorKartu(
-          warna: bahaya
-              ? Color.alphaBlend(
-                  K.destructive.withValues(alpha: .12),
-                  Foto.kartu,
-                )
-              : null,
-        ),
+    return Material(
+      color: bahaya ? K.destructive.withValues(alpha: .08) : K.kartuTipis,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color.lerp(warna, Colors.white, .25)!, warna],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: warna.withValues(alpha: .40),
-                      blurRadius: 16,
-                    ),
-                  ],
+                  color: warna.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(ikon, size: 22, color: Colors.white),
+                child: Icon(ikon, size: 18, color: warna),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
                   children: [
                     Text(
                       label,
                       style: TextStyle(
                         color: bahaya ? K.destructive : K.text,
-                        fontSize: 16,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -2008,7 +1991,7 @@ class MenuKelolaClan extends StatelessWidget {
                       sub,
                       style: const TextStyle(
                         color: K.muted,
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         height: 16 / 12.5,
                       ),
                     ),
@@ -2047,29 +2030,37 @@ class BannerClanProfil extends StatelessWidget {
     Widget stat(String nilai, String label) => Expanded(
       child: Column(
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(nilai, maxLines: 1, style: Foto.angka(20)),
+          Text(
+            nilai,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-          const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, child: FotoLabel(label)),
+          Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(color: K.muted, fontSize: 10),
+          ),
         ],
       ),
     );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.alphaBlend(aksen.withValues(alpha: .30), Foto.kartu),
-            Color.alphaBlend(aksen.withValues(alpha: .12), Foto.kartu),
-            Foto.kartu,
+            aksen.withValues(alpha: .16),
+            aksen.withValues(alpha: .05),
+            K.kartuTipis,
           ],
         ),
-        border: Border.all(color: aksen.withValues(alpha: .35)),
       ),
       child: InkWell(
         onTap: onTap,
@@ -2077,7 +2068,7 @@ class BannerClanProfil extends StatelessWidget {
           children: [
             if (clan.bannerUrl.isNotEmpty)
               SizedBox(
-                height: 112,
+                height: 80,
                 width: double.infinity,
                 child: Stack(
                   fit: StackFit.expand,
@@ -2113,7 +2104,7 @@ class BannerClanProfil extends StatelessWidget {
                         warnaHex: clan.warnaHex,
                         tier: kodeTierClanDariLevel(level),
                         level: level,
-                        tinggi: 48,
+                        tinggi: 41,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -2125,7 +2116,11 @@ class BannerClanProfil extends StatelessWidget {
                               clan.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Foto.judul(24),
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                             Row(
                               children: [
@@ -2133,7 +2128,7 @@ class BannerClanProfil extends StatelessWidget {
                                   'Lv $level',
                                   style: const TextStyle(
                                     color: K.gold,
-                                    fontSize: 12.5,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -2144,7 +2139,7 @@ class BannerClanProfil extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: K.muted,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -2300,40 +2295,28 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
   }
 
   Widget _shortcut(String label, IconData ikon, VoidCallback onTap) => Expanded(
-    child: FotoTekan(
-      onTap: onTap,
-      child: Container(
-        decoration: Foto.dekorKartu(),
+    child: Material(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
         child: SizedBox(
-          height: 84,
+          height: 68,
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: K.ikonBrush,
-                    boxShadow: [
-                      BoxShadow(
-                        color: K.action.withValues(alpha: .40),
-                        blurRadius: 14,
-                      ),
-                    ],
-                  ),
-                  child: Icon(ikon, size: 20, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
+                Icon(ikon, size: 20, color: K.accent),
+                const SizedBox(height: 5),
                 Text(
                   label,
                   maxLines: 1,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
@@ -2349,14 +2332,10 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
     final tunggu = intOf(st['claim_wait_seconds']);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          Foto.oranyeGift.withValues(alpha: .10),
-          Foto.kartu,
-        ),
-        borderRadius: BorderRadius.circular(Foto.radiusKartu),
-        border: Border.all(color: Foto.oranyeGift.withValues(alpha: .35)),
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2365,33 +2344,18 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
           Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: diklaim
-                        ? [K.success, Color.lerp(K.success, Colors.black, .3)!]
-                        : [
-                            Color.lerp(Foto.oranyeGift, Colors.white, .25)!,
-                            Foto.oranyeGift,
-                          ],
+                  color: (diklaim ? K.success : K.gold).withValues(
+                    alpha: diklaim ? .14 : .16,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (diklaim ? K.success : Foto.oranyeGift).withValues(
-                        alpha: .45,
-                      ),
-                      blurRadius: 18,
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   KyoraIcons.gift,
-                  size: 26,
-                  color: Colors.white,
+                  size: 20,
+                  color: diklaim ? K.success : K.gold,
                 ),
               ),
               const SizedBox(width: 10),
@@ -2401,7 +2365,11 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
                   children: [
                     Text(
                       'Hadiah Harian Clan (Lv.$level)',
-                      style: Foto.nama(17),
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       diklaim
@@ -2409,7 +2377,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
                           : tunggu > 0
                           ? 'Baru bergabung · bisa klaim ${teksSisaWaktuKlaimClan(tunggu)} lagi'
                           : '+${ribuan(intOf(st['reward_kyrstal']))} Kyrstal · +${ribuan(intOf(st['reward_xp']))} XP',
-                      style: const TextStyle(color: K.muted, fontSize: 12),
+                      style: const TextStyle(color: K.muted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -2428,7 +2396,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
                     'Terklaim',
                     style: TextStyle(
                       color: K.success,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -2447,7 +2415,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
                     'Terkunci',
                     style: TextStyle(
                       color: K.muted,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -2455,7 +2423,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
               else
                 TombolKecilClan(
                   _mengklaim ? '…' : 'Klaim',
-                  latar: Foto.oranyeGift,
+                  latar: K.gold,
                   teks: const Color(0xFF1A1426),
                   onTap: () => _klaim(st),
                 ),
@@ -2466,7 +2434,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
               onTap: _muat,
               child: Text(
                 '$_galat · Ketuk untuk muat ulang',
-                style: const TextStyle(color: K.gold, fontSize: 12),
+                style: const TextStyle(color: K.gold, fontSize: 11),
               ),
             ),
         ],
@@ -2543,11 +2511,20 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: Text('Anggota Clan', style: Foto.nama(19))),
+            const Expanded(
+              child: Text(
+                'Anggota Clan',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
             Text(
               '${_anggota.length}/${clan.maxMembers}'
               '${online > 0 ? ' · $online online' : ''}',
-              style: const TextStyle(color: K.muted, fontSize: 12),
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
           ],
         ),
@@ -2559,7 +2536,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
               'Belum ada anggota.',
-              style: TextStyle(color: K.muted, fontSize: 13),
+              style: TextStyle(color: K.muted, fontSize: 12),
             ),
           )
         else

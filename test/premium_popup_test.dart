@@ -467,8 +467,6 @@ void main() {
       expect(find.text('Paket 1 Bulan'), findsOneWidget);
       expect(find.text('+1.000 Kyrstal bonus'), findsOneWidget);
       expect(find.text('3× XP per menit'), findsOneWidget);
-      await tester.ensureVisible(find.text('Mulai Nikmati'));
-      await tester.pump();
       await tester.tap(find.text('Mulai Nikmati'));
       await tester.pumpAndSettle();
       expect(find.text('Premium Aktif!'), findsNothing);
@@ -490,8 +488,6 @@ void main() {
       );
       expect(find.text('Gift dari Budi'), findsOneWidget);
       expect(find.textContaining('Kyrstal bonus'), findsNothing);
-      await tester.ensureVisible(find.text('Mulai Nikmati'));
-      await tester.pump();
       await tester.tap(find.text('Mulai Nikmati'));
       await tester.pumpAndSettle();
       expect(find.text('Premium Aktif!'), findsNothing);

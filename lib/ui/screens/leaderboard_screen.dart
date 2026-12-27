@@ -11,7 +11,6 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
-import '../widgets/clan_ui.dart' show Foto, FotoTekan;
 import '../widgets/common.dart';
 import '../widgets/kyora_komponen.dart';
 import '../widgets/papan_clan.dart';
@@ -143,9 +142,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
     if (!_halaman.hasClients) return;
     _halaman.animateToPage(
       value,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
   }
@@ -182,12 +179,17 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(KyoraIcons.arrowBack, color: K.text),
                     ),
-                  Expanded(
+                  const Expanded(
                     child: Text(
                       'Leaderboard',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Foto.judul(30),
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                   ),
                 ],
@@ -223,7 +225,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       return const _PesanKeadaan(
         title: 'Belum ada giveaway',
         subtitle:
-            'Bagikan hari Premium lewat bagi-bagi atau hadiah untuk masuk peringkat.',
+            'Bagikan hari Premium lewat giveaway atau gift untuk masuk peringkat.',
         icon: KyoraIcons.favorite,
       );
     }
@@ -426,19 +428,16 @@ class _TabPapan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 54,
-    padding: const EdgeInsets.all(5),
+    height: 44,
+    padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: Foto.kartu,
+      color: K.card,
       borderRadius: BorderRadius.circular(50),
-      border: Border.all(color: Foto.garis),
     ),
     child: Stack(
       children: [
         AnimatedAlign(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 240),
+          duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
           alignment: Alignment(aktif - 1.0, 0),
           child: FractionallySizedBox(
@@ -446,15 +445,8 @@ class _TabPapan extends StatelessWidget {
             heightFactor: 1,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: K.primaryBrush,
+                color: K.accent.withValues(alpha: .24),
                 borderRadius: BorderRadius.circular(50),
-                boxShadow: [
-                  BoxShadow(
-                    color: K.action.withValues(alpha: .40),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
             ),
           ),
@@ -470,8 +462,8 @@ class _TabPapan extends StatelessWidget {
                     child: Text(
                       _label[i],
                       style: TextStyle(
-                        color: i == aktif ? Colors.white : K.muted,
-                        fontSize: 14.5,
+                        color: i == aktif ? K.text : K.muted,
+                        fontSize: 13,
                         fontWeight: i == aktif
                             ? FontWeight.w800
                             : FontWeight.w600,
@@ -542,17 +534,14 @@ class _PesanKeadaan extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 68,
-          height: 68,
+          width: 56,
+          height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: K.ikonBrush,
-            boxShadow: [
-              BoxShadow(color: K.action.withValues(alpha: .45), blurRadius: 22),
-            ],
+            color: const Color(0x0DFFFFFF),
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Icon(icon, color: Colors.white, size: 30),
+          child: Icon(icon, color: K.muted, size: 24),
         ),
         const SizedBox(height: 14),
         Text(
@@ -560,7 +549,7 @@ class _PesanKeadaan extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: K.text,
-            fontSize: 15,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -568,17 +557,17 @@ class _PesanKeadaan extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 12.5),
+          style: const TextStyle(color: K.muted, fontSize: 11.5),
         ),
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 16),
           Material(
-            borderRadius: BorderRadius.circular(50),
+            borderRadius: BorderRadius.circular(12),
             clipBehavior: Clip.antiAlias,
             child: Ink(
               decoration: BoxDecoration(
                 gradient: K.primaryBrush,
-                borderRadius: BorderRadius.circular(50),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: InkWell(
                 onTap: onAction,
@@ -591,7 +580,7 @@ class _PesanKeadaan extends StatelessWidget {
                     actionLabel!,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -621,15 +610,15 @@ class _KartuPeringkat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gayaTag = data.admin ? data.adminTagStyle : data.devTagStyle;
-    final bentuk = BorderRadius.circular(Foto.radiusKartu);
+    final bentuk = BorderRadius.circular(K.radiusBaris);
     final isi = Row(
       children: [
-        LencanaPeringkat(data.rank, ukuran: 38),
+        LencanaPeringkat(data.rank, ukuran: 30),
         const SizedBox(width: K.space8),
         AvatarPapan(
           url: data.avatar,
           nama: data.nama,
-          size: 52,
+          size: 42,
           bingkai: data.bingkai,
           userId: data.userId,
         ),
@@ -644,7 +633,7 @@ class _KartuPeringkat extends StatelessWidget {
                 centang: data.centang,
                 bingkaiCentang: data.bingkaiCentang,
                 frameId: data.bingkai,
-                fontSize: 17,
+                fontSize: 14.5,
               ),
               // BarisBadge Kotlin: #id dan tag sebaris, jarak 5, atas 1.
               Padding(
@@ -660,7 +649,7 @@ class _KartuPeringkat extends StatelessWidget {
                         maxLines: 1,
                         style: const TextStyle(
                           color: K.muted,
-                          fontSize: 11.5,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -677,7 +666,7 @@ class _KartuPeringkat extends StatelessWidget {
                   teks,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  style: const TextStyle(color: K.muted, fontSize: 10.5),
                 ),
             ],
           ),
@@ -689,32 +678,35 @@ class _KartuPeringkat extends StatelessWidget {
             Text(
               data.nilai,
               textAlign: TextAlign.end,
-              maxLines: 1,
-              style: Foto.angka(18, data.rank <= 3 ? K.gold : K.accent),
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             Text(
               data.satuan,
               textAlign: TextAlign.end,
-              style: const TextStyle(color: K.muted, fontSize: 12.5),
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
             ),
           ],
         ),
       ],
     );
-    return FotoTekan(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: aktif
-              ? Color.alphaBlend(K.accent.withValues(alpha: .18), Foto.kartu)
-              : Foto.kartu,
-          borderRadius: bentuk,
-          border: Border.all(
-            color: aktif ? K.accent.withValues(alpha: .65) : Foto.garis,
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: isi,
+    return Material(
+      color: aktif
+          ? Color.alphaBlend(K.accent.withValues(alpha: .16), K.card)
+          : K.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: bentuk,
+        side: aktif
+            ? BorderSide(color: K.accent.withValues(alpha: .6))
+            : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: const EdgeInsets.all(12), child: isi),
       ),
     );
   }

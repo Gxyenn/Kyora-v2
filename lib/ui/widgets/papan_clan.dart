@@ -324,7 +324,7 @@ class _PapanClanState extends State<PapanClan> {
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Material(
-                borderRadius: BorderRadius.circular(30),
+                borderRadius: BorderRadius.circular(22),
                 clipBehavior: Clip.antiAlias,
                 child: Ink(
                   decoration: BoxDecoration(
@@ -334,14 +334,14 @@ class _PapanClanState extends State<PapanClan> {
                         const Color(0xFF1E1A36),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(30),
+                    borderRadius: BorderRadius.circular(22),
                   ),
                   child: InkWell(
                     onTap: () => _open(myClan.id),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
+                        horizontal: 14,
+                        vertical: 11,
                       ),
                       child: Row(
                         children: [
@@ -351,7 +351,7 @@ class _PapanClanState extends State<PapanClan> {
                               myRank != null ? '#$myRank' : '★',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 15.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -375,7 +375,7 @@ class _PapanClanState extends State<PapanClan> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.text,
-                                    fontSize: 14,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -385,7 +385,7 @@ class _PapanClanState extends State<PapanClan> {
                                       'Lv ${myClan.level}',
                                       style: const TextStyle(
                                         color: K.gold,
-                                        fontSize: 12.5,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -396,7 +396,7 @@ class _PapanClanState extends State<PapanClan> {
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: K.muted,
-                                          fontSize: 12.5,
+                                          fontSize: 11.5,
                                         ),
                                       ),
                                     ),
@@ -441,7 +441,7 @@ class _BarisClanPeringkat extends StatelessWidget {
     return ClipPath(
       clipper: const _BentukPlatClan(),
       child: Material(
-        color: Foto.kartu,
+        color: const Color(0x0DFFFFFF),
         child: InkWell(
           onTap: onTap,
           child: Stack(
@@ -497,78 +497,79 @@ class _BarisClanPeringkat extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 30, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 10,
+                padding: const EdgeInsets.fromLTRB(14, 12, 26, 12),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 38,
-                          child: Text(
-                            '${c.rank}',
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            style: Foto.angka(20, K.muted),
-                          ),
+                    SizedBox(
+                      width: 26,
+                      child: Text(
+                        '${c.rank}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: K.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 3,
-                            children: [
-                              Text(
-                                c.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Foto.nama(18),
-                              ),
-                              Row(
-                                children: [
-                                  Text(
-                                    'Lv ${c.level}',
-                                    style: const TextStyle(
-                                      color: K.gold,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      ' · ${namaTingkatLevelClan(c.level)}'
-                                      ' · ${c.memberCount} anggota',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Foto.meta(12.5),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              formatRupiah(c.totalXp),
-                              maxLines: 1,
-                              style: Foto.angka(17, K.accent),
-                            ),
-                            const FotoLabel('EXP total'),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
+                    const SizedBox(width: 6),
                     _badgeClan(
                       tag: c.tag,
                       level: c.level,
                       warnaHex: c.equippedColorHex,
                       emblem: c.equippedEmblemIcon,
-                      tinggi: 30,
+                      tinggi: 35,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                'Lv ${c.level}',
+                                style: const TextStyle(
+                                  color: K.gold,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  ' · ${namaTingkatLevelClan(c.level)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '${c.memberCount} anggota · ${formatRupiah(c.totalXp)} EXP',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -589,7 +590,7 @@ class _BentukPlatClan extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final w = size.width, h = size.height;
-    final r = 28.0.clamp(0.0, h / 2);
+    final r = 18.0.clamp(0.0, h / 2);
     const potong = 16.0;
     return Path()
       ..moveTo(r, 0)
@@ -658,7 +659,7 @@ class _SkeletonClanState extends State<_SkeletonClan>
                 color: const Color(0x1AFFFFFF).withValues(
                   alpha: (0x1A / 255) * _denyut.value.clamp(0.6, 1.0),
                 ),
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(20),
               ),
             ),
         ],
@@ -689,7 +690,7 @@ class _KartuKeadaanClan extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: const Color(0x0DFFFFFF),
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         children: [
@@ -712,7 +713,7 @@ class _KartuKeadaanClan extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: K.text,
-              fontSize: 17,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -720,7 +721,7 @@ class _KartuKeadaanClan extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: K.muted, fontSize: 13.5),
+            style: const TextStyle(color: K.muted, fontSize: 12.5),
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 14),
@@ -739,7 +740,7 @@ class _KartuKeadaanClan extends StatelessWidget {
                     actionLabel!,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 13.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

@@ -114,13 +114,12 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
         height: tinggiPopupChatKyroom,
         decoration: BoxDecoration(
           color: K.sheetSurface,
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: K.hairline),
+          borderRadius: BorderRadius.circular(26),
           boxShadow: const [
             BoxShadow(
               color: Colors.black54,
-              blurRadius: 22,
-              offset: Offset(0, 8),
+              blurRadius: 18,
+              offset: Offset(0, 6),
             ),
           ],
         ),
@@ -149,16 +148,16 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                   Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          gradient: K.primaryBrush,
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
+                          color: K.secondary,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           KyoraIcons.forum,
-                          color: Colors.white,
-                          size: 18,
+                          color: K.accent,
+                          size: 16,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -166,23 +165,23 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                         child: Row(
                           children: [
                             const Text(
-                              'Obrolan room',
+                              'Room chat',
                               style: TextStyle(
                                 color: K.text,
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                '· ${room.anggota.length} orang',
+                                '· ${room.anggota.length} people',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.muted,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
@@ -191,7 +190,7 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                       ),
                       _TombolBulatPopup(
                         ikon: KyoraIcons.close,
-                        label: 'Tutup',
+                        label: 'Close',
                         warnaIkon: K.accent,
                         onTap: () => sesi.aturChatTerbuka(false),
                       ),
@@ -208,14 +207,12 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                       children: [
                         Icon(KyoraIcons.forum, color: K.accent, size: 20),
                         const SizedBox(width: 8),
-                        const Flexible(
-                          child: Text(
-                            'Belum ada pesan. Sapa dulu yuk.',
-                            style: TextStyle(
-                              color: K.muted,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        const Text(
+                          'No messages yet. Say hi.',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -258,34 +255,18 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                       setState(() {});
                     },
                     decoration: InputDecoration(
-                      hintText: 'Tulis pesan…',
-                      hintStyle: const TextStyle(
-                        color: K.muted,
-                        fontSize: 14.5,
-                      ),
+                      hintText: 'Write a message',
                       counterText: '',
                       filled: true,
-                      fillColor: K.secondary,
+                      fillColor: K.kolomPopup,
                       isDense: true,
-                      constraints: const BoxConstraints(minHeight: 50),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
+                      constraints: const BoxConstraints(minHeight: 46),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(50),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(50),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(50),
+                        borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide.none,
                       ),
                     ),
-                    style: const TextStyle(color: K.text, fontSize: 14.5),
+                    style: const TextStyle(color: K.text, fontSize: 12.5),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -295,8 +276,8 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                     return GestureDetector(
                       onTap: boleh ? _kirim : null,
                       child: Container(
-                        width: 50,
-                        height: 50,
+                        width: 46,
+                        height: 46,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: boleh ? K.primaryBrush : null,
@@ -304,7 +285,7 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                         ),
                         child: Icon(
                           KyoraIcons.send,
-                          size: 20,
+                          size: 19,
                           color: boleh
                               ? Colors.white
                               : K.accent.withValues(alpha: .55),
@@ -340,8 +321,8 @@ class _BarisPesanKyroom extends StatelessWidget {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 264),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          constraints: const BoxConstraints(maxWidth: 260),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: dekorasiGelembung(dariAku: true, kyroom: true),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -351,8 +332,7 @@ class _BarisPesanKyroom extends StatelessWidget {
                 p.teks,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 14.5,
-                  height: 1.4,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -361,7 +341,7 @@ class _BarisPesanKyroom extends StatelessWidget {
                   _jam,
                   style: TextStyle(
                     color: K.text.withValues(alpha: .7),
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -374,11 +354,11 @@ class _BarisPesanKyroom extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 42,
+          width: 40,
           child: Center(
             child: FramedAvatar(
               url: p.avatarUrl,
-              size: 32,
+              size: 28,
               frameId: p.bingkai,
               userId: p.dari,
             ),
@@ -397,7 +377,7 @@ class _BarisPesanKyroom extends StatelessWidget {
                       p.nama,
                       id: idWarnaNama(p.bingkai),
                       cadangan: K.accent,
-                      ukuran: 13.5,
+                      ukuran: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -416,18 +396,17 @@ class _BarisPesanKyroom extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Container(
-                constraints: const BoxConstraints(maxWidth: 254),
+                constraints: const BoxConstraints(maxWidth: 250),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+                  horizontal: 12,
+                  vertical: 8,
                 ),
                 decoration: dekorasiGelembung(dariAku: false, kyroom: true),
                 child: Text(
                   p.teks,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 14.5,
-                    height: 1.4,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -460,15 +439,15 @@ class _TombolBulatPopup extends StatelessWidget {
     child: GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 40,
-        height: 40,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: aktif ? K.rose.withValues(alpha: .2) : K.secondary,
         ),
         child: Icon(
           ikon,
-          size: 19,
+          size: 18,
           color: warnaIkon ?? (aktif ? K.rose : K.text),
         ),
       ),
@@ -500,12 +479,12 @@ Future<void> tampilPopupAnggotaKyroom(
           surfaceTintColor: Colors.transparent,
           insetPadding: const EdgeInsets.all(24),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(K.radiusPopup),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -514,11 +493,11 @@ Future<void> tampilPopupAnggotaKyroom(
                   Row(
                     children: [
                       SizedBox(
-                        width: 52,
+                        width: 44,
                         child: Center(
                           child: FramedAvatar(
                             url: kini.avatarUrl,
-                            size: 40,
+                            size: 32,
                             frameId: kini.bingkai,
                             userId: kini.id,
                           ),
@@ -533,25 +512,25 @@ Future<void> tampilPopupAnggotaKyroom(
                               kini.nama,
                               id: idWarnaNama(kini.bingkai),
                               cadangan: K.text,
-                              ukuran: 17,
+                              ukuran: 15,
                               fontWeight: FontWeight.w700,
                             ),
                             Text(
                               kini.dibisukan
-                                  ? 'Dibisukan host'
+                                  ? 'Muted by host'
                                   : disenyapkan
-                                  ? 'Disenyapkan untukmu'
+                                  ? 'Muted for you'
                                   : kini.bisu
-                                  ? 'Mik mati'
-                                  : 'Di dalam room',
+                                  ? 'Mic off'
+                                  : 'In room',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: kini.dibisukan || disenyapkan
                                     ? K.rose
                                     : K.muted,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
@@ -561,27 +540,25 @@ Future<void> tampilPopupAnggotaKyroom(
                         ikon: disenyapkan
                             ? KyoraIcons.volumeOff
                             : KyoraIcons.volumeUp,
-                        label: disenyapkan
-                            ? 'Bunyikan untukku'
-                            : 'Senyapkan untukku',
+                        label: disenyapkan ? 'Unmute for me' : 'Mute for me',
                         aktif: disenyapkan,
                         onTap: () => sesi.aturSenyap(kini.id, !disenyapkan),
                       ),
                       const SizedBox(width: 8),
                       _TombolBulatPopup(
                         ikon: KyoraIcons.close,
-                        label: 'Tutup',
+                        label: 'Close',
                         onTap: () => Navigator.pop(dialogContext),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Lempar emote',
+                    'Throw emote',
                     style: TextStyle(
-                      color: K.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      color: K.muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -596,10 +573,9 @@ Future<void> tampilPopupAnggotaKyroom(
                       for (final e in daftarEmoteKyroom)
                         Material(
                           color: K.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          clipBehavior: Clip.antiAlias,
+                          borderRadius: BorderRadius.circular(14),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () async {
                               Navigator.pop(dialogContext);
                               try {
@@ -615,7 +591,7 @@ Future<void> tampilPopupAnggotaKyroom(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                GambarEmoteKyroom(e.kode, ukuran: 28),
+                                GambarEmoteKyroom(e.kode, ukuran: 24),
                                 const SizedBox(height: 4),
                                 Text(
                                   e.label,
@@ -623,8 +599,8 @@ Future<void> tampilPopupAnggotaKyroom(
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
@@ -636,19 +612,19 @@ Future<void> tampilPopupAnggotaKyroom(
                   if (room.sayaHost) ...[
                     const SizedBox(height: 12),
                     const Text(
-                      'Kontrol host',
+                      'Host controls',
                       style: TextStyle(
-                        color: K.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        color: K.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
                     _BarisAksiIkon(
                       ikon: kini.dibisukan ? Icons.mic : Icons.mic_off,
                       teks: kini.dibisukan
-                          ? 'Izinkan bicara'
-                          : 'Bisukan untuk semua',
+                          ? 'Allow to speak'
+                          : 'Mute for everyone',
                       warna: kini.dibisukan ? K.text : K.rose,
                       onTap: () async {
                         Navigator.pop(dialogContext);
@@ -663,7 +639,7 @@ Future<void> tampilPopupAnggotaKyroom(
                     const SizedBox(height: 8),
                     _BarisAksiIkon(
                       ikon: KyoraIcons.logout,
-                      teks: 'Keluarkan dari room',
+                      teks: 'Remove from room',
                       warna: K.rose,
                       onTap: () async {
                         Navigator.pop(dialogContext);
@@ -698,22 +674,17 @@ class _BarisAksiIkon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: K.surface,
-    borderRadius: BorderRadius.circular(50),
-    clipBehavior: Clip.antiAlias,
+    borderRadius: BorderRadius.circular(16),
     child: InkWell(
-      borderRadius: BorderRadius.circular(50),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 54),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: warna.withValues(alpha: .16),
-              child: Icon(ikon, size: 19, color: warna),
-            ),
-            const SizedBox(width: 12),
+            Icon(ikon, size: 19, color: warna),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 teks,
@@ -721,7 +692,7 @@ class _BarisAksiIkon extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: warna,
-                  fontSize: 14.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),

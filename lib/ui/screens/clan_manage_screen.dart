@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/clan.dart';
 import '../theme.dart';
-import '../widgets/clan_ui.dart' show Foto, FotoTekan;
 import 'clan_kelola.dart';
 
 /// Kelola Clan (`KelolaClanTab` Kotlin): baris chip tab yang bisa digeser
@@ -45,39 +44,27 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
             spacing: 8,
             children: [
               for (final (kode, label) in tabs)
-                FotoTekan(
-                  onTap: () => setState(() => _tab = kode),
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _tab == kode ? K.action : Foto.kartu,
-                      borderRadius: BorderRadius.circular(50),
-                      border: Border.all(
-                        color: _tab == kode ? Colors.transparent : Foto.garis,
+                Material(
+                  color: _tab == kode
+                      ? K.action
+                      : Colors.white.withValues(alpha: .07),
+                  borderRadius: BorderRadius.circular(50),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(50),
+                    onTap: () => setState(() => _tab = kode),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
-                      boxShadow: _tab == kode
-                          ? [
-                              BoxShadow(
-                                color: K.action.withValues(alpha: .35),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: _tab == kode ? Colors.white : K.secondaryText,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: _tab == kode ? Colors.white : K.muted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -103,7 +90,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     if (widget.tertanam) return isi;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text('Kelola Clan', style: Foto.judul(26))),
+      appBar: AppBar(title: const Text('Kelola Clan')),
       body: isi,
     );
   }

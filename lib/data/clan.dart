@@ -1594,7 +1594,7 @@ List<String> roleBisaDiberikanClan(String? roleSaya, {bool pemilik = false}) =>
 
 /// Tab Kelola Clan mengikuti izin (`KelolaClanTab` Kotlin), urutan tetap:
 /// Badge, Aktivitas, Profil, Join, Persetujuan, Role, Slot, Tinjauan,
-/// Undang, Daftar Blokir, Lainnya.
+/// Undang, Blacklist, Lainnya.
 List<(String, String)> tabKelolaClan({
   required Set<String> permissions,
   required String role,
@@ -1606,11 +1606,11 @@ List<(String, String)> tabKelolaClan({
       permissions.contains('edit_settings'))
     ('join', 'Join'),
   if (permissions.contains('review_requests')) ('persetujuan', 'Persetujuan'),
-  if (permissions.contains('change_role')) ('role', 'Peran'),
+  if (permissions.contains('change_role')) ('role', 'Role'),
   if (permissions.contains('manage_wallet')) ('slot', 'Slot'),
   if (role == 'leader') ('tinjauan', 'Tinjauan'),
   if (permissions.contains('invite_member')) ('undang', 'Undang'),
-  if (permissions.contains('kick_member')) ('blacklist', 'Daftar Blokir'),
+  if (permissions.contains('kick_member')) ('blacklist', 'Blacklist'),
   ('lainnya', 'Lainnya'),
 ];
 

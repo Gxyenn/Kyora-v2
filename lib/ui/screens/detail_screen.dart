@@ -179,7 +179,7 @@ class _DetailScreenState extends State<DetailScreen> {
               if (start != null)
                 isian(
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: lanjut != null
                         ? _KartuLanjut(
                             poster: anime.poster,
@@ -197,14 +197,14 @@ class _DetailScreenState extends State<DetailScreen> {
               if (sinopsis.isNotEmpty)
                 isian(
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 26),
+                    padding: const EdgeInsets.only(bottom: 22),
                     child: _kartuSinopsis(sinopsis),
                   ),
                 ),
               if (_related.isNotEmpty)
                 isian(
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 26),
+                    padding: const EdgeInsets.only(bottom: 22),
                     child: SeriesTerkait(
                       sekarang: anime,
                       terkait: _related,
@@ -232,9 +232,9 @@ class _DetailScreenState extends State<DetailScreen> {
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 5,
-                              mainAxisExtent: 54,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
+                              mainAxisExtent: 46,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
                             ),
                         itemCount: tampil.length,
                         itemBuilder: (context, i) => _PetakEpisode(
@@ -247,7 +247,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     : SliverList.builder(
                         itemCount: tampil.length,
                         itemBuilder: (context, i) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: 10),
                           child: _BarisEpisode(
                             poster: anime.poster,
                             episode: tampil[i],
@@ -264,15 +264,10 @@ class _DetailScreenState extends State<DetailScreen> {
                     padding: EdgeInsets.only(top: 2),
                     child: TextButton(
                       style: TextButton.styleFrom(
-                        backgroundColor: K.accent.withValues(alpha: .16),
-                        foregroundColor: K.accent,
-                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: K.accent.withValues(alpha: .12),
+                        minimumSize: const Size.fromHeight(44),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       onPressed: () =>
@@ -326,11 +321,6 @@ class _DetailScreenState extends State<DetailScreen> {
                 IconButton(
                   tooltip: 'Kembali',
                   color: Colors.white,
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0x33FFFFFF),
-                    shape: const CircleBorder(),
-                    fixedSize: const Size(44, 44),
-                  ),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(KyoraIcons.arrowBack, size: K.ikonAksi),
                 ),
@@ -342,9 +332,8 @@ class _DetailScreenState extends State<DetailScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: K.text.withValues(alpha: p),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.3,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -354,7 +343,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     backgroundColor: tersimpan
                         ? K.accent.withValues(alpha: .34)
                         : const Color(0x24FFFFFF),
-                    minimumSize: const Size(48, 44),
+                    minimumSize: const Size(48, 40),
                     shape: const StadiumBorder(),
                   ),
                   onPressed: _bookmarkBusy ? null : simpan,
@@ -369,9 +358,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   tooltip: 'Informasi anime',
                   style: IconButton.styleFrom(
                     foregroundColor: Colors.white,
-                    backgroundColor: const Color(0x33FFFFFF),
-                    shape: const CircleBorder(),
-                    fixedSize: const Size(44, 44),
+                    backgroundColor: const Color(0x24FFFFFF),
                   ),
                   onPressed: () => _showInfo(detail),
                   icon: const Icon(KyoraIcons.info, size: K.ikonMenu),
@@ -399,18 +386,18 @@ class _DetailScreenState extends State<DetailScreen> {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 68, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 60, 16, 18),
         child: Column(
           children: [
             FractionallySizedBox(
-              widthFactor: .48,
+              widthFactor: .42,
               child: AspectRatio(
                 aspectRatio: .66,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(30),
+                      borderRadius: BorderRadius.circular(26),
                       child: Poster(anime.poster, label: judul(anime)),
                     ),
                     if (anime.score.isNotEmpty)
@@ -427,7 +414,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               judul(anime),
               textAlign: TextAlign.center,
@@ -435,10 +422,9 @@ class _DetailScreenState extends State<DetailScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.6,
-                height: 1.15,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                height: 28 / 22,
               ),
             ),
             if (jepang.isNotEmpty) ...[
@@ -447,11 +433,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 jepang,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xA6FFFFFF),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(color: Color(0x8CFFFFFF), fontSize: 11),
               ),
             ],
             if (studio.isNotEmpty || lain.isNotEmpty) ...[
@@ -474,14 +456,13 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xCCFFFFFF),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xB8FFFFFF),
+                  fontSize: 13.5,
                 ),
               ),
             ],
             if (detail.genres.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
@@ -537,13 +518,13 @@ class _DetailScreenState extends State<DetailScreen> {
       );
     }
     return Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(30),
+      color: const Color(0x14FFFFFF),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: panjang ? () => setState(() => _expanded = !_expanded) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: SizedBox(
             width: double.infinity,
             child: Column(
@@ -553,9 +534,8 @@ class _DetailScreenState extends State<DetailScreen> {
                   'Sinopsis',
                   style: TextStyle(
                     color: K.text,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -567,7 +547,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     style: TextStyle(
                       color: _warna.aksen,
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -603,8 +583,8 @@ class _DetailScreenState extends State<DetailScreen> {
             backgroundColor: aktif
                 ? K.accent.withValues(alpha: .34)
                 : K.surface,
-            fixedSize: const Size(44, 44),
-            minimumSize: const Size(44, 44),
+            fixedSize: const Size(40, 40),
+            minimumSize: const Size(40, 40),
             padding: EdgeInsets.zero,
           ),
           icon: Transform.scale(
@@ -642,16 +622,15 @@ class _DetailScreenState extends State<DetailScreen> {
                   mencari ? '$unit ($cocok/$total)' : '$unit ($total)',
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               if (detail.episodes.isNotEmpty) ...[
                 tombol(
                   KyoraIcons.download,
-                  'Unduh ${unit.toLowerCase()}',
+                  'Download ${unit.toLowerCase()}s',
                   () => unawaited(_bukaUnduh(detail, lanjut)),
                   penanda: detail.episodes.any(
                     (e) => _sudahTerunduh.contains(e.slug),
@@ -661,14 +640,14 @@ class _DetailScreenState extends State<DetailScreen> {
               ],
               tombol(
                 KyoraIcons.apps,
-                _kisi ? 'Tampilan daftar' : 'Tampilan kisi',
+                _kisi ? 'List view' : 'Tampilan kisi',
                 () => setState(() => _kisi = !_kisi),
                 aktif: _kisi,
               ),
               const SizedBox(width: 8),
               tombol(
                 KyoraIcons.sort,
-                _newest ? 'Urut dari terlama' : 'Urut dari terbaru',
+                _newest ? 'Sort by oldest' : 'Sort by newest',
                 () => setState(() => _newest = !_newest),
                 putar: _newest,
               ),
@@ -679,25 +658,8 @@ class _DetailScreenState extends State<DetailScreen> {
             TextField(
               decoration: InputDecoration(
                 hintText: 'Cari ${unit.toLowerCase()}…',
-                prefixIcon: Icon(KyoraIcons.search, size: 20, color: K.accent),
-                filled: true,
-                fillColor: K.surface,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(50),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(50),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(50),
-                  borderSide: BorderSide.none,
-                ),
+                prefixIcon: const Icon(KyoraIcons.search, size: 18),
+                isDense: true,
               ),
               onChanged: (v) => setState(() => _episodeQuery = v),
             ),
@@ -739,9 +701,8 @@ class _DetailScreenState extends State<DetailScreen> {
             'Informasi',
             style: TextStyle(
               color: K.text,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 14),
@@ -760,22 +721,14 @@ class _DetailScreenState extends State<DetailScreen> {
                     width: 112,
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: K.muted,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: const TextStyle(color: K.muted, fontSize: 13),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       nilai,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: const TextStyle(color: K.text, fontSize: 13),
                     ),
                   ),
                 ],
@@ -797,7 +750,7 @@ class _Pil extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
       decoration: BoxDecoration(
         color: K.surface,
         borderRadius: BorderRadius.circular(50),
@@ -805,9 +758,9 @@ class _Pil extends StatelessWidget {
       child: Text(
         teks,
         style: TextStyle(
-          color: aksen ? K.accent : const Color(0xF2FFFFFF),
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
+          color: aksen ? K.violetSoft : const Color(0xE0FFFFFF),
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
         ),
       ),
     ),
@@ -823,13 +776,13 @@ class _TombolTonton extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
     child: Ink(
-      height: 62,
+      height: 56,
       decoration: BoxDecoration(
         color: warna,
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -840,8 +793,8 @@ class _TombolTonton extends StatelessWidget {
               'Tonton Sekarang',
               style: TextStyle(
                 color: Color(0xE6000000),
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -865,7 +818,7 @@ class _Mini extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(14),
     child: SizedBox(
       width: width,
       height: height,
@@ -876,7 +829,7 @@ class _Mini extends StatelessWidget {
           const ColoredBox(color: Color(0x4D000000)),
           const Center(
             child: CircleAvatar(
-              radius: 17,
+              radius: 14,
               backgroundColor: Color(0x99000000),
               child: Icon(KyoraIcons.playArrow, color: Colors.white, size: 18),
             ),
@@ -913,15 +866,15 @@ class _KartuLanjut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: K.surface,
-    borderRadius: BorderRadius.circular(28),
+    borderRadius: BorderRadius.circular(22),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            _Mini(poster: poster, width: 104, height: 66, progres: progres),
+            _Mini(poster: poster, width: 96, height: 60, progres: progres),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -933,8 +886,8 @@ class _KartuLanjut extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: K.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -950,10 +903,13 @@ class _KartuLanjut extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Container(
-              width: 50,
-              height: 50,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
-              child: const Icon(KyoraIcons.playArrow, color: Color(0xE6000000)),
+              child: const Icon(
+                KyoraIcons.playArrow,
+                color: Color(0xE6000000),
+              ),
             ),
           ],
         ),
@@ -990,18 +946,18 @@ class _BarisEpisode extends StatelessWidget {
       color: e != null || terakhir
           ? K.accent.withValues(alpha: .10)
           : K.surface,
-      borderRadius: BorderRadius.circular(26),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: [
               _Mini(
                 poster: poster,
-                width: 128,
-                height: 78,
+                width: 124,
+                height: 74,
                 progres: e == null ? null : (e.completed ? 1 : e.progress),
               ),
               const SizedBox(width: 12),
@@ -1015,8 +971,8 @@ class _BarisEpisode extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                         height: 20 / 15,
                       ),
                     ),
@@ -1055,7 +1011,7 @@ class _PetakEpisode extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: entry != null ? K.accent.withValues(alpha: .22) : K.surface,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(14),
       side: terakhir
           ? BorderSide(color: K.accent, width: 1.5)
           : BorderSide.none,
@@ -1068,8 +1024,8 @@ class _PetakEpisode extends StatelessWidget {
           episode.label,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -1095,13 +1051,13 @@ class _KepalaSheet extends StatelessWidget {
     child: Row(
       children: [
         Container(
-          width: 46,
-          height: 46,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             gradient: K.primaryBrush,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(ikon, color: Colors.white, size: 21),
+          child: Icon(ikon, color: Colors.white, size: 17),
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -1114,7 +1070,7 @@ class _KepalaSheet extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 19,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -1134,8 +1090,8 @@ class _KepalaSheet extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onTutup,
             child: Container(
-              width: 42,
-              height: 42,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 color: K.elevated,
                 shape: BoxShape.circle,
@@ -1260,7 +1216,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
       if (!mounted) return;
       Navigator.pop(
         context,
-        masuk > 0 ? 'Mengunduh $masuk chapter' : 'Sudah ada di perangkat ini',
+        masuk > 0 ? 'Downloading $masuk chapters' : 'Already on this phone',
       );
       return;
     }
@@ -1300,7 +1256,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
     if (!mounted) return;
     Navigator.pop(
       context,
-      masuk > 0 ? 'Mengunduh $masuk episode' : 'Sudah ada di perangkat ini',
+      masuk > 0 ? 'Downloading $masuk episodes' : 'Already on this phone',
     );
   }
 
@@ -1625,14 +1581,14 @@ class _BarisPilihUnduh extends StatelessWidget {
       padding: EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: aktif ? K.accent.withValues(alpha: .18) : K.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           AspectRatio(
             aspectRatio: 16 / 10,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(11),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1672,16 +1628,16 @@ class _BarisPilihUnduh extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 14,
-                height: 1.3,
-                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+                height: 17 / 12.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
           SizedBox(width: 8),
           Container(
-            width: 28,
-            height: 28,
+            width: 24,
+            height: 24,
             margin: EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
               gradient: aktif ? K.primaryBrush : null,

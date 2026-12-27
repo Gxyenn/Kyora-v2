@@ -765,7 +765,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                 const Text(
                   'Unduh chapter ini',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
@@ -824,7 +824,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       poster: detail?.anime.poster ?? chapter.poster,
       quality: pilih,
     );
-    if (mounted) message(context, 'Mengunduh 1 chapter');
+    if (mounted) message(context, 'Downloading 1 chapter');
   }
 
   void _bukaPengaturan() {
@@ -849,7 +849,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                     const Text(
                       'Pengaturan baca',
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
@@ -906,7 +906,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                       },
                     ),
                     _Pilihan(
-                      'Gulir otomatis lanjut chapter',
+                      'Auto scroll lanjut chapter',
                       const ['Mati', 'Nyala'],
                       _setelan.lanjutOtomatis ? 1 : 0,
                       (i) => ubah(() => _setelan.lanjutOtomatis = i == 1),
@@ -958,7 +958,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                 const Text(
                   'Daftar chapter',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
@@ -1038,9 +1038,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          height: 1.45,
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -1090,12 +1088,8 @@ class _ReaderScreenState extends State<ReaderScreen>
       left: 0,
       right: 0,
       child: Container(
-        margin: EdgeInsets.fromLTRB(12, mq.padding.top + 10, 12, 0),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(50),
-        ),
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        color: Colors.black.withValues(alpha: 0.8),
+        padding: EdgeInsets.fromLTRB(12, mq.padding.top + 8, 12, 8),
         child: Row(
           children: [
             _TombolBulat(
@@ -1114,9 +1108,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.2,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (_chapter != null)
@@ -1125,9 +1118,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: K.accent,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 12,
                       ),
                     ),
                 ],
@@ -1159,9 +1151,9 @@ class _ReaderScreenState extends State<ReaderScreen>
       child: Container(
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.78),
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(26),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1193,11 +1185,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                   padding: const EdgeInsets.only(left: 10, right: 4),
                   child: Text(
                     '${(_tarikSlider?.toInt() ?? _halamanKini) + 1}/$_total',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
                   ),
                 ),
               ],
@@ -1220,7 +1208,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                 if (_vertikal) ...[
                   _TombolIkon(
                     _autoJalan ? KyoraIcons.pause : KyoraIcons.playArrow,
-                    _autoJalan ? 'Hentikan gulir otomatis' : 'Gulir otomatis',
+                    _autoJalan ? 'Hentikan auto scroll' : 'Auto scroll',
                     true,
                     () => _aturAuto(!_autoJalan),
                   ),
@@ -1237,15 +1225,15 @@ class _ReaderScreenState extends State<ReaderScreen>
                         _sentuh();
                       },
                       child: SizedBox(
-                        width: 46,
-                        height: 46,
+                        width: 40,
+                        height: 40,
                         child: Center(
                           child: Text(
                             '${_setelan.kecepatan}x',
                             style: TextStyle(
                               color: K.primary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -1280,15 +1268,10 @@ class _Pilihan extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(
             judul,
-            style: const TextStyle(
-              color: Color(0xB3FFFFFF),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
+            style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 12),
           ),
         ),
         Row(
@@ -1300,9 +1283,9 @@ class _Pilihan extends StatelessWidget {
                   borderRadius: BorderRadius.circular(50),
                   onTap: () => onPilih(i),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
-                      color: i == terpilih ? K.action : K.surface,
+                      color: i == terpilih ? K.primary : K.secondary,
                       borderRadius: BorderRadius.circular(50),
                     ),
                     child: Text(
@@ -1341,11 +1324,11 @@ class _TombolIkon extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: aktif ? onTap : null,
         child: SizedBox(
-          width: 46,
-          height: 46,
+          width: 40,
+          height: 40,
           child: Icon(
             ikon,
-            size: 24,
+            size: 22,
             color: Colors.white.withValues(alpha: aktif ? 1 : 0.3),
           ),
         ),
@@ -1368,13 +1351,13 @@ class _TombolBulat extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Container(
-          width: 44,
-          height: 44,
+          width: 38,
+          height: 38,
           decoration: const BoxDecoration(
-            color: Color(0x33FFFFFF),
+            color: K.secondary,
             shape: BoxShape.circle,
           ),
-          child: Icon(ikon, size: 20, color: Colors.white),
+          child: Icon(ikon, size: 18, color: Colors.white),
         ),
       ),
     );
@@ -1392,17 +1375,17 @@ class _TombolBaca extends StatelessWidget {
       borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          gradient: K.primaryBrush,
+          color: K.secondary,
           borderRadius: BorderRadius.circular(50),
         ),
         child: Text(
           label,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

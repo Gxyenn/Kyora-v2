@@ -226,16 +226,15 @@ void main() {
   });
 
   group('logika papan (giliran/pemenang = user ID)', () {
-    test('format jam + alasan Indonesia', () {
+    test('format jam + alasan English', () {
       expect(formatJamCatur(600000), '10:00');
       expect(formatJamCatur(599999), '10:00');
       expect(formatJamCatur(59000), '00:59');
       expect(formatJamCatur(0), '00:00');
       expect(formatJamCatur(-5), '00:00');
-      expect(alasanCatur('Menyerah'), 'Menyerah');
-      expect(alasanCatur('Skakmat'), 'Skakmat');
-      expect(alasanCatur('Koneksi terputus'), 'Koneksi terputus');
-      expect(alasanCatur('Pat'), 'Pat');
+      expect(alasanEnglishCatur('Menyerah'), 'Resigned');
+      expect(alasanEnglishCatur('Skakmat'), 'Checkmate');
+      expect(alasanEnglishCatur('Koneksi terputus'), 'Connection lost');
     });
 
     test('baca FEN + raja skak dari giliran FEN', () {
@@ -343,19 +342,22 @@ void main() {
     });
 
     test('status + hasil membandingkan user ID', () {
-      expect(statusCatur(_room()), 'Giliranmu');
-      expect(statusCatur(_room(skak: true)), 'Skak! Giliranmu');
-      expect(statusCatur(_room(giliran: 'u2')), 'Giliran lawan');
+      expect(statusCatur(_room()), 'Your turn');
+      expect(statusCatur(_room(skak: true)), 'Check! Your turn');
+      expect(statusCatur(_room(giliran: 'u2')), 'Opponent’s turn');
       expect(
         statusCatur(_room(alasan: 'Skakmat', pemenang: 'u1', giliran: null)),
-        'Kamu menang (Skakmat)',
+        'You win (Checkmate)',
       );
       expect(
         statusCatur(_room(alasan: 'Menyerah', pemenang: 'u2', giliran: null)),
-        'Kamu kalah (Menyerah)',
+        'You lose (Resigned)',
       );
-      expect(statusCatur(_room(alasan: 'Pat', giliran: null)), 'Seri (Pat)');
-      expect(statusCatur(_room(peran: null)), 'Giliran Ani');
+      expect(
+        statusCatur(_room(alasan: 'Pat', giliran: null)),
+        'Draw (Stalemate)',
+      );
+      expect(statusCatur(_room(peran: null)), 'Ani’s turn');
       expect(
         statusCatur(
           _room(
@@ -365,29 +367,29 @@ void main() {
             giliran: null,
           ),
         ),
-        'Budi menang (Waktu habis)',
+        'Budi wins (Time out)',
       );
       // Tamu (hitam) melihat dari sisinya.
-      expect(statusCatur(_room(peran: 'tamu', giliran: 'u2')), 'Giliranmu');
+      expect(statusCatur(_room(peran: 'tamu', giliran: 'u2')), 'Your turn');
 
       expect(
         judulHasilCatur(
           _room(alasan: 'Skakmat', pemenang: 'u1', giliran: null),
         ),
-        ('Kamu menang!', true),
+        ('You win!', true),
       );
       expect(
         judulHasilCatur(
           _room(alasan: 'Menyerah', pemenang: 'u2', giliran: null),
         ),
-        ('Kamu kalah', false),
+        ('You lose', false),
       );
       expect(
         judulHasilCatur(_room(alasan: 'Koneksi terputus', giliran: null)),
-        ('Pertandingan dibatalkan', false),
+        ('Game cancelled', false),
       );
       expect(judulHasilCatur(_room(alasan: 'Seri', giliran: null)), (
-        'Seri',
+        'Draw',
         false,
       ));
     });
@@ -511,8 +513,8 @@ void main() {
         teksKeluarLobiCatur(_room(adaMain: false)).$1,
         'Batalkan room custom?',
       );
-      expect(teksKeluarLobiCatur(null).$1, 'Keluar dari Catur?');
-      expect(judulMenungguCatur(menunggu), 'Mencari lawan...');
+      expect(teksKeluarLobiCatur(null).$1, 'Leave Chess?');
+      expect(judulMenungguCatur(menunggu), 'Matching...');
       expect(
         judulMenungguCatur(_room(mode: 'room', adaMain: false)),
         'Room custom terbuka',
@@ -539,8 +541,8 @@ void main() {
       await _pasangLanskap(tester, app, const GameCaturScreen());
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Undangan duel catur · 10 menit'), findsOneWidget);
-      expect(find.text('Cari Lawan Catur'), findsOneWidget);
+      expect(find.text('Custom Chess Invite · 10 min'), findsOneWidget);
+      expect(find.text('Chess Matching'), findsOneWidget);
       await tester.tap(find.text('Terima'));
       await tester.pump();
       expect(cloud.gabungTercatat, ['undangan']);
@@ -552,7 +554,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('papan-catur')), findsOneWidget);
       expect(find.text('VS'), findsOneWidget);
-      expect(find.text('Giliranmu'), findsOneWidget);
+      expect(find.text('Your turn'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
       expect(find.text('VS'), findsNothing);
       await _tutup(tester);
@@ -566,11 +568,9 @@ void main() {
       addTearDown(app.dispose);
       await _pasangLanskap(tester, app, const GameCaturScreen());
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Mulai Cari Lawan'), findsOneWidget);
+      expect(find.text('Mulai Matching'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Mulai Cari Lawan'));
-      await tester.pump();
-      await tester.tap(find.text('Mulai Cari Lawan'));
+      await tester.tap(find.text('Mulai Matching'));
       await tester.pump();
       expect(cloud.buatTercatat, [('', true)]);
 
@@ -579,7 +579,7 @@ void main() {
       ];
       await tester.pump(const Duration(seconds: 3));
       await tester.pump();
-      expect(find.text('Mencari lawan...'), findsOneWidget);
+      expect(find.text('Matching...'), findsOneWidget);
       await tester.tap(find.text('Batalkan'));
       await tester.pump();
       expect(cloud.keluarTercatat, contains('antre'));
@@ -590,10 +590,10 @@ void main() {
       final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
       await nav.maybePop();
       await tester.pump();
-      expect(find.text('Keluar dari Catur?'), findsOneWidget);
-      await tester.tap(find.text('Batal'));
+      expect(find.text('Leave Chess?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
       await tester.pump();
-      expect(find.text('Keluar dari Catur?'), findsNothing);
+      expect(find.text('Leave Chess?'), findsNothing);
       await _tutup(tester);
     });
   });
@@ -619,14 +619,14 @@ void main() {
           awal: _room(riwayat: const ['d4'], terakhir: 'd2d4'),
         ),
       );
-      expect(find.text('Giliranmu'), findsOneWidget);
+      expect(find.text('Your turn'), findsOneWidget);
       expect(find.text('10:00'), findsNWidgets(2));
 
       await _ketukPetak(tester, 'e2');
       await _ketukPetak(tester, 'e4');
       await tester.pump();
       expect(cloud.jalanTercatat, [('r1', 'e2', 'e4', 'q')]);
-      expect(find.text('Giliran lawan'), findsOneWidget);
+      expect(find.text('Opponent’s turn'), findsOneWidget);
       await _tutup(tester);
     });
 
@@ -684,15 +684,18 @@ void main() {
       final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
       await nav.maybePop();
       await tester.pump();
-      expect(find.text('Keluar permainan?'), findsOneWidget);
-      expect(find.text('Kamu menyerah dan lawanmu menang.'), findsOneWidget);
-      await tester.tap(find.text('Tetap main'));
+      expect(find.text('Leave the game?'), findsOneWidget);
+      expect(
+        find.text('You will resign and your opponent wins.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Keep playing'));
       await tester.pump();
       expect(cloud.keluarTercatat, isEmpty);
 
       await tester.tap(find.byKey(const ValueKey('catur-menyerah')));
       await tester.pump();
-      await tester.tap(find.text('Menyerah'));
+      await tester.tap(find.text('Resign'));
       await tester.pump();
       expect(cloud.keluarTercatat, ['r1']);
       expect(keluar, 1);
@@ -728,12 +731,12 @@ void main() {
 
       await tester.tap(find.text('Emote'));
       await tester.pump();
-      expect(find.text('Lempar Emote'), findsOneWidget);
+      expect(find.text('Throw Emote'), findsOneWidget);
       await tester.tap(find.text('Sandal'));
       await tester.pump();
       expect(cloud.chatTercatat, contains(('r1', 'lempar:sandal', true)));
 
-      await tester.tap(find.text('Obrolan'));
+      await tester.tap(find.text('Chat'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'halo');
       await tester.testTextInput.receiveAction(TextInputAction.send);
@@ -755,13 +758,13 @@ void main() {
       final app = await _app(cloud);
       addTearDown(app.dispose);
       await _pasangLanskap(tester, app, PapanCaturScreen(awal: selesai));
-      expect(find.text('Kamu menang!'), findsOneWidget);
-      expect(find.text('Skakmat'), findsOneWidget);
-      expect(find.text('Kembali ke Lobi'), findsOneWidget);
-      await tester.tap(find.text('Lihat papan'));
+      expect(find.text('You win!'), findsOneWidget);
+      expect(find.text('Checkmate'), findsOneWidget);
+      expect(find.text('Back to Lobby'), findsOneWidget);
+      await tester.tap(find.text('View board'));
       await tester.pump();
-      expect(find.text('Kamu menang!'), findsNothing);
-      expect(find.text('Kamu menang (Skakmat)'), findsOneWidget);
+      expect(find.text('You win!'), findsNothing);
+      expect(find.text('You win (Checkmate)'), findsOneWidget);
       await _tutup(tester);
     });
 
@@ -773,7 +776,7 @@ void main() {
       await _pasangLanskap(tester, app, PapanCaturScreen(awal: awal));
       await tester.tap(find.byKey(const ValueKey('catur-tema')));
       await tester.pump();
-      expect(find.text('Tema papan'), findsOneWidget);
+      expect(find.text('Board theme'), findsOneWidget);
       expect(find.text('Neon'), findsOneWidget);
       expect(find.text('Arena'), findsOneWidget);
       await tester.tap(find.text('Neon'));
@@ -793,14 +796,14 @@ void main() {
       final app = await _app(cloud);
       addTearDown(app.dispose);
       await _pasangLanskap(tester, app, PapanCaturScreen(awal: awal));
-      expect(find.text('Giliran Ani'), findsOneWidget);
+      expect(find.text('Ani’s turn'), findsOneWidget);
       expect(find.text('Mic'), findsNothing);
       expect(find.text('Emote'), findsNothing);
-      expect(find.text('Obrolan'), findsOneWidget);
+      expect(find.text('Chat'), findsOneWidget);
       final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
       await nav.maybePop();
       await tester.pump();
-      expect(find.text('Berhenti menonton?'), findsOneWidget);
+      expect(find.text('Stop watching?'), findsOneWidget);
       await _tutup(tester);
     });
 

@@ -11,7 +11,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/profile_backdrop.dart';
 
 /// Layar pembaruan — port `ui/screens/UpdateScreen.kt`.
 ///
@@ -173,7 +172,7 @@ class _UpdateScreenState extends State<UpdateScreen>
     } catch (e) {
       if (!mounted || attempt != _attempt) return;
       setState(() {
-        _error = e is ApkUpdateException ? e.message : 'Unduhan gagal';
+        _error = e is ApkUpdateException ? e.message : 'Download failed';
         _phase = ApkUpdatePhase.gagal;
       });
     }
@@ -211,7 +210,7 @@ class _UpdateScreenState extends State<UpdateScreen>
       setState(() {
         _error = e is ApkUpdateException
             ? e.message
-            : 'Tidak bisa membuka pemasang paket';
+            : 'Cannot open the package installer';
         _phase = ApkUpdatePhase.gagal;
       });
     } finally {
@@ -236,7 +235,7 @@ class _UpdateScreenState extends State<UpdateScreen>
       setState(() {
         _error = e is ApkUpdateException
             ? e.message
-            : 'Tidak bisa membuka pemasang paket';
+            : 'Cannot open the package installer';
         _phase = ApkUpdatePhase.siapDipasang;
       });
     } finally {
@@ -248,7 +247,7 @@ class _UpdateScreenState extends State<UpdateScreen>
     await _refreshCanInstall();
     if (!mounted) return;
     if (!(_canInstall ?? false)) {
-      setState(() => _error = 'Izin pemasangan masih mati');
+      setState(() => _error = 'Install permission is still off');
     } else if (_phase == ApkUpdatePhase.siapDipasang && _apk != null) {
       setState(() => _error = null);
       unawaited(_pasangOtomatis(_attempt));
@@ -262,7 +261,7 @@ class _UpdateScreenState extends State<UpdateScreen>
       // Gerbang update tidak bisa ditunda dengan tombol kembali.
       canPop: !widget.mandatory,
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: K.background,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -272,49 +271,55 @@ class _UpdateScreenState extends State<UpdateScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const KyoraFaceAvatar(size: 104),
+                    const KyoraFaceAvatar(size: 84),
                     const SizedBox(height: 16),
                     const Text(
                       'Pembaruan Kyora',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: K.text,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       u == null
-                          ? 'Kyora sudah versi terbaru · versimu '
+                          ? 'Kyora sudah versi terbaru · you have '
                                 '${AppConfig.appVersion}'
-                          : 'Versi ${u.version} siap · versimu '
+                          : 'Version ${u.version} is ready · you have '
                                 '${AppConfig.appVersion}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: mutedFoto, fontSize: 13.5),
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
                     ),
                     const SizedBox(height: 18),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: kartuFoto,
-                        borderRadius: BorderRadius.circular(radiusFoto),
-                        boxShadow: K.bayanganKartu,
+                        color: K.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: K.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const LabelKapitalFoto('Yang baru', warna: K.text),
+                          const Text(
+                            'What’s new',
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           Text(
                             (u == null || u.notes.trim().isEmpty)
-                                ? 'Perbaikan dan peningkatan.'
+                                ? 'Fixes and improvements.'
                                 : u.notes,
-                            style: TextStyle(
-                              color: mutedFoto,
-                              fontSize: 14,
-                              height: 1.5,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11,
+                              height: 17 / 11,
                             ),
                           ),
                         ],
@@ -325,8 +330,8 @@ class _UpdateScreenState extends State<UpdateScreen>
                     const SizedBox(height: 14),
                     if (widget.mandatory)
                       const Text(
-                        'Pembaruan ini wajib. Kamu bisa memakai aplikasi lagi '
-                        'setelah memasangnya.',
+                        'This update is required. You can use the app again '
+                        'after installing it.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: K.muted, fontSize: 10.5),
                       )
@@ -391,7 +396,7 @@ class _UpdateScreenState extends State<UpdateScreen>
               borderRadius: BorderRadius.circular(50),
               child: LinearProgressIndicator(
                 value: persen,
-                minHeight: 8,
+                minHeight: 6,
                 color: K.primary,
                 backgroundColor: K.borderFill,
               ),
@@ -411,9 +416,9 @@ class _UpdateScreenState extends State<UpdateScreen>
           return Column(
             children: [
               const Text(
-                'Android butuh izin pemasangan dulu. Kyora sudah membuka '
-                'layar izinnya untukmu. Nyalakan di sana dan pemasang '
-                'akan terbuka.',
+                'Android needs install permission first. Kyora opened the '
+                'permission screen for you. Turn it on there and the '
+                'installer will open.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: K.muted, fontSize: 11, height: 17 / 11),
               ),
@@ -422,13 +427,13 @@ class _UpdateScreenState extends State<UpdateScreen>
                 onPressed: () => _installer.openInstallPermission(),
                 style: _gayaTombol,
                 icon: const Icon(KyoraIcons.settings, size: 15),
-                label: const Text('Buka izin pemasangan'),
+                label: const Text('Open install permission'),
               ),
               const SizedBox(height: 10),
               TextButton(
                 onPressed: _sudahDiizinkan,
                 child: Text(
-                  'Sudah saya izinkan',
+                  'I have allowed it',
                   style: TextStyle(color: K.primary, fontSize: 12),
                 ),
               ),
@@ -451,7 +456,7 @@ class _UpdateScreenState extends State<UpdateScreen>
                 const Icon(KyoraIcons.checkCircle, color: K.success, size: 16),
                 const SizedBox(width: 8),
                 const Text(
-                  'Unduhan selesai. Membuka pemasang…',
+                  'Download done. Opening installer…',
                   style: TextStyle(color: K.success, fontSize: 11.5),
                 ),
               ],
@@ -497,7 +502,7 @@ class _UpdateScreenState extends State<UpdateScreen>
             TextButton(
               onPressed: _pasangManual,
               child: Text(
-                'Buka lagi dialog pemasangan',
+                'Open the install dialog again',
                 style: TextStyle(color: K.primary, fontSize: 11.5),
               ),
             ),
@@ -507,7 +512,7 @@ class _UpdateScreenState extends State<UpdateScreen>
         return Column(
           children: [
             Text(
-              _error ?? 'Unduhan gagal',
+              _error ?? 'Download failed',
               textAlign: TextAlign.center,
               style: const TextStyle(color: K.rose, fontSize: 11.5),
             ),
@@ -516,7 +521,7 @@ class _UpdateScreenState extends State<UpdateScreen>
               onPressed: _mulaiUnduh,
               style: _gayaTombol,
               icon: const Icon(KyoraIcons.download, size: 15),
-              label: const Text('Coba unduh lagi'),
+              label: const Text('Try downloading again'),
             ),
           ],
         );
@@ -525,8 +530,7 @@ class _UpdateScreenState extends State<UpdateScreen>
 
   ButtonStyle get _gayaTombol => FilledButton.styleFrom(
     backgroundColor: K.aksiIsi,
-    minimumSize: const Size(240, 56),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
-    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
   );
 }

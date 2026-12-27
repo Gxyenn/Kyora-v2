@@ -8,7 +8,6 @@ import '../theme.dart';
 import '../widgets/kyora_logo.dart';
 import '../kyora_icons.dart';
 import '../widgets/kyora_komponen.dart';
-import '../widgets/profile_backdrop.dart';
 
 /// Alur pembuka setelah splash — port `OnboardingScreen` di `AuthScreens.kt`.
 ///
@@ -44,7 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 600),
         reverseDuration: const Duration(milliseconds: 300),
         switchInCurve: Curves.easeOutCubic,
         child: _kebijakanSelesai
@@ -76,7 +75,7 @@ void showPrivacySheet(BuildContext context) {
       children: [
         const Text(
           'Kebijakan Privasi',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         for (final baris in _poinKebijakan) _Poin(baris),
@@ -120,8 +119,8 @@ class _Poin extends StatelessWidget {
             teks,
             style: TextStyle(
               color: K.text.withValues(alpha: 0.82),
-              fontSize: 14.5,
-              height: 1.5,
+              fontSize: 13.5,
+              height: 20 / 13.5,
             ),
           ),
         ),
@@ -282,7 +281,7 @@ class _TombolBulatState extends State<TombolBulat> {
         onTapUp: (_) => setState(() => _tekan = false),
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: _tekan && !MediaQuery.disableAnimationsOf(context) ? 0.97 : 1,
+          scale: _tekan ? 0.97 : 1,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: Container(
@@ -355,7 +354,7 @@ class _KebijakanFase extends StatelessWidget {
                         children: [
                           const Mengambang(
                             jarak: 6,
-                            child: KyoraMascotCard(size: 84),
+                            child: KyoraMascotCard(size: 72),
                           ),
                           const SizedBox(height: 20),
                           const Text(
@@ -363,29 +362,27 @@ class _KebijakanFase extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: K.text,
-                              fontSize: 32,
+                              fontSize: 27,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -0.7,
-                              height: 1.12,
+                              letterSpacing: -0.6,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
+                          const Text(
                             'Baca singkat dulu sebelum mulai, ya.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: mutedFoto, fontSize: 14.5),
+                            style: TextStyle(color: K.muted, fontSize: 14),
                           ),
                           const SizedBox(height: 22),
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 22,
-                              vertical: 22,
+                              horizontal: 20,
+                              vertical: 18,
                             ),
                             decoration: BoxDecoration(
-                              color: kartuFoto,
-                              borderRadius: BorderRadius.circular(radiusFoto),
-                              boxShadow: K.bayanganKartu,
+                              color: const Color(0x14FFFFFF),
+                              borderRadius: BorderRadius.circular(26),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,17 +508,11 @@ class _LangkahPenyambutState extends State<_LangkahPenyambut> {
   int get _halaman => _posisi.round();
   bool get _terakhir => _halaman == _introSteps.length - 1;
 
-  void _ke(int n) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pager.jumpToPage(n);
-    } else {
-      _pager.animateToPage(
-        n,
-        duration: const Duration(milliseconds: 550),
-        curve: _lembut,
-      );
-    }
-  }
+  void _ke(int n) => _pager.animateToPage(
+    n,
+    duration: const Duration(milliseconds: 800),
+    curve: _lembut,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -627,7 +618,7 @@ class _LangkahPenyambutState extends State<_LangkahPenyambut> {
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         color: K.text,
-                                        fontSize: 34,
+                                        fontSize: 30,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.7,
                                       ),
@@ -639,7 +630,7 @@ class _LangkahPenyambutState extends State<_LangkahPenyambut> {
                                       style: const TextStyle(
                                         color: K.muted,
                                         fontSize: 15,
-                                        height: 1.5,
+                                        height: 22 / 15,
                                       ),
                                     ),
                                   ],
@@ -695,9 +686,7 @@ class _LangkahPenyambutState extends State<_LangkahPenyambut> {
                     onTap: () =>
                         _terakhir ? widget.onSelesai() : _ke(_halaman + 1),
                     child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
+                      duration: const Duration(milliseconds: 650),
                       curve: _lembut,
                       width: _terakhir ? 150 : 64,
                       height: 64,
@@ -791,7 +780,7 @@ class _HeroPemutar extends StatelessWidget {
             height: 110,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(22),
             ),
           ),
         ),
@@ -802,7 +791,7 @@ class _HeroPemutar extends StatelessWidget {
             height: 120,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(24),
             ),
           ),
         ),
@@ -813,7 +802,7 @@ class _HeroPemutar extends StatelessWidget {
             height: 140,
             decoration: BoxDecoration(
               gradient: _kartuGelap,
-              borderRadius: BorderRadius.circular(32),
+              borderRadius: BorderRadius.circular(26),
             ),
             child: Stack(
               children: [
@@ -991,7 +980,7 @@ class _HeroKoleksi extends StatelessWidget {
                                   Colors.white.withValues(alpha: 0.08),
                                 ],
                               ),
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: Row(
                         children: [

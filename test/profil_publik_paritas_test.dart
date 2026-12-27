@@ -364,7 +364,7 @@ void main() {
       }
       expect(find.text('7'), findsOneWidget);
       expect(find.text('42'), findsOneWidget);
-      expect(find.text('2.500'), findsOneWidget);
+      expect(find.text('2500'), findsOneWidget);
       expect(find.textContaining('Bergabung 2 Jan 2024'), findsOneWidget);
       expect(
         find.textContaining('Terakhir dilihat 3 jam lalu'),
@@ -585,9 +585,7 @@ void main() {
         find.text('Ajak pasangan, sahabat, dan lainnya lewat tab Explore'),
         findsOneWidget,
       );
-      // Email profil sendiri tersamar gaya foto.
-      expect(find.text('ak•••@x.test'), findsOneWidget);
-      expect(find.text('aku@x.test'), findsNothing);
+      expect(find.text('aku@x.test'), findsOneWidget);
       expect(find.textContaining('Minta afinitas'), findsNothing);
     });
 

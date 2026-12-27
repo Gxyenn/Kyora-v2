@@ -14,7 +14,6 @@ import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import '../widgets/clan_ui.dart' show Foto, FotoLabel, FotoTekan;
 import '../widgets/common.dart';
 
 String _angka(int value) {
@@ -77,11 +76,10 @@ bool _qrValid(String payload) {
 }
 
 /// Kartu datar hairline bahasa visual Kyora (KyoraKartuTipis + garis tipis).
-BoxDecoration _kartu({double radius = Foto.radiusKartu, Color? warna}) =>
+BoxDecoration _kartu({double radius = K.radiusKartu, Color? warna}) =>
     BoxDecoration(
-      color: warna ?? Foto.kartu,
+      color: warna ?? K.kartuTipis,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: Foto.garis),
     );
 
 enum _TabPremium {
@@ -372,9 +370,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           m.toLowerCase().contains('qris') ||
           m.toLowerCase().contains('pembayaran');
       setState(
-        () => _midtransError = maintenance
-            ? 'Pembayaran sedang dalam perawatan!'
-            : m,
+        () => _midtransError = maintenance ? 'Payment sedang maintenance!' : m,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -485,14 +481,11 @@ class _PremiumScreenState extends State<PremiumScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text('Kyora Premium', style: Foto.judul(26))),
+        appBar: AppBar(title: const Text('Kyora Premium')),
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // Isi pendek (banner + tab + paket/benefit): bangun sekalian
-            // supaya pindah tab tidak melompat dan font besar tetap utuh.
-            cacheExtent: 1600,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
               if (_loading && info == null)
@@ -508,7 +501,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       SizedBox(height: 10),
                       Text(
                         'Memuat informasi Premium…',
-                        style: TextStyle(color: K.muted, fontSize: 13),
+                        style: TextStyle(color: K.muted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -516,12 +509,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
               else if (_error != null && info == null)
                 StatusPanel(title: _error!, onRetry: _load)
               else if (info != null) ...[
-                // Sudah Premium: kartu aktif di bawah berperan sebagai
-                // banner VIP, hero tidak diduplikat.
-                if (!info.active) ...[
-                  _heroPremium(info),
-                  const SizedBox(height: 14),
-                ],
                 if (info.active) ...[
                   _kartuAktif(info),
                   const SizedBox(height: 14),
@@ -541,101 +528,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
     );
   }
 
-  /// Banner Premium: gradasi ungu elektrik ke emas, mahkota VIP bercahaya.
-  Widget _heroPremium(PremiumInfo info) {
-    // Font sistem sangat besar: banner menyusut supaya tab & paket tetap
-    // terjangkau tanpa gulir jauh (isi banner ikut mengecil via FittedBox).
-    final besar = MediaQuery.textScalerOf(context).scale(1) > 1.4;
-    return Container(
-      padding: EdgeInsets.all(besar ? 6 : 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(K.action.withValues(alpha: .55), Foto.kartu),
-            Color.alphaBlend(K.accent.withValues(alpha: .28), Foto.kartu),
-            Color.alphaBlend(K.gold.withValues(alpha: .22), Foto.kartu),
-          ],
-        ),
-        border: Border.all(color: K.gold.withValues(alpha: .45)),
-        boxShadow: [
-          BoxShadow(
-            color: K.action.withValues(alpha: .35),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      // Tinggi tetap + FittedBox: font sistem besar mengecilkan isi banner,
-      // bukan mendorong tab/paket keluar layar.
-      child: SizedBox(
-        height: besar ? 36 : 104,
-        child: LayoutBuilder(
-          builder: (_, c) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: c.maxWidth,
-              child: Row(
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFDE68A), K.gold],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: K.gold.withValues(alpha: .55),
-                          blurRadius: 22,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.workspace_premium_rounded,
-                      color: Color(0xFF1A1426),
-                      size: 32,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 4,
-                      children: [
-                        const FotoLabel('VIP · Kyora Premium', warna: K.gold),
-                        Text(
-                          'Naik kelas, nonton tanpa batas',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Foto.judul(23),
-                        ),
-                        Text(
-                          '3× EXP · centang biru · bonus Kyrstal',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Foto.meta(12.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _kartuAktif(PremiumInfo info) {
     const hijau = Color(0xFF4ADE80);
     final sisa = _sisaPremium(info.until, _kini);
@@ -643,31 +535,22 @@ class _PremiumScreenState extends State<PremiumScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(K.action.withValues(alpha: .30), Foto.kartu),
-            Color.alphaBlend(K.gold.withValues(alpha: .18), Foto.kartu),
-            Color.alphaBlend(K.success.withValues(alpha: .14), Foto.kartu),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(Foto.radiusKartu),
-        border: Border.all(color: K.gold.withValues(alpha: .50)),
+        color: K.success.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(K.radiusListCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(KyoraIcons.verified, color: hijau, size: 22),
+              const Icon(KyoraIcons.verified, color: hijau, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Premium Aktif · ${sisa ?? 'habis'}',
                   style: const TextStyle(
                     color: hijau,
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -724,12 +607,12 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       : K.motion,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 12,
+                    vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: tab == _tab ? null : Foto.kartu,
+                    color: tab == _tab ? null : K.kartuTipis,
                     gradient: tab == _tab ? K.primaryBrush : null,
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: tab == _tab
                           ? Colors.transparent
@@ -745,7 +628,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                           tab.label,
                           style: TextStyle(
                             color: tab == _tab ? Colors.white : K.text,
-                            fontSize: 17,
+                            fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -757,7 +640,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                           keterangan(tab),
                           style: TextStyle(
                             color: tab == _tab ? Colors.white70 : K.muted,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                         ),
                       ),
@@ -809,7 +692,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       i < posisi ? '✓' : '${i + 1}',
                       style: TextStyle(
                         color: i <= posisi ? Colors.white : K.muted,
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -822,7 +705,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: i == posisi ? K.text : K.muted,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: i == posisi
                           ? FontWeight.w800
                           : FontWeight.w500,
@@ -844,26 +727,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
     bool loading = false,
   }) {
     final aktif = onTap != null && !loading;
-    return FotoTekan(
-      onTap: aktif ? onTap : null,
-      aktif: aktif,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: aktif ? K.primaryBrush : null,
-          color: aktif ? null : Colors.white.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(50),
-          boxShadow: aktif
-              ? [
-                  BoxShadow(
-                    color: K.action.withValues(alpha: .40),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
-        ),
+    return Material(
+      color: aktif ? K.action : Colors.white.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(50),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: aktif ? onTap : null,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 58),
+          constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           alignment: Alignment.center,
           child: Row(
@@ -887,7 +758,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: aktif || loading ? Colors.white : K.muted,
-                    fontSize: 16,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -913,7 +784,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
       child: InkWell(
         onTap: loading ? null : onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 54),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           alignment: Alignment.center,
           child: Row(
@@ -938,7 +809,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: K.accent,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -972,7 +843,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         child: Text(
           'QRIS belum tersedia. Coba lagi nanti.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: K.rose, fontSize: 12.5),
+          style: TextStyle(color: K.rose, fontSize: 11.5),
         ),
       );
     }
@@ -981,7 +852,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Opacity(
           opacity: redup ? .15 : 1,
@@ -997,7 +868,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 child: Text(
                   'QRIS belum tersedia. Coba lagi nanti.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: K.rose, fontSize: 12.5),
+                  style: TextStyle(color: K.rose, fontSize: 11.5),
                 ),
               ),
             ),
@@ -1007,7 +878,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
     );
   }
 
-  Widget _judulBagian(String teks) => Text(teks, style: Foto.nama(19));
+  Widget _judulBagian(String teks) => Text(
+    teks,
+    style: const TextStyle(
+      color: K.text,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w800,
+    ),
+  );
 
   Widget _isiPaket(PremiumInfo info) {
     // Manual hanya bila server memang mode manual / ada bukti menunggu
@@ -1034,40 +912,25 @@ class _PremiumScreenState extends State<PremiumScreen> {
       button: true,
       selected: terpilih,
       label: 'Paket ${p.name} ${_rupiah(p.price)}',
-      child: FotoTekan(
-        onTap: () => setState(() => _selected = p.id),
-        child: Container(
-          decoration: BoxDecoration(
-            color: terpilih
-                ? Color.alphaBlend(K.action.withValues(alpha: .24), Foto.kartu)
-                : Foto.kartu,
-            borderRadius: BorderRadius.circular(Foto.radiusKartu),
-            border: Border.all(
-              color: terpilih
-                  ? (hemat ? K.gold : K.accent).withValues(alpha: .70)
-                  : Foto.garis,
-              width: terpilih ? 1.5 : 1,
-            ),
-            boxShadow: terpilih
-                ? [
-                    BoxShadow(
-                      color: K.action.withValues(alpha: .30),
-                      blurRadius: 22,
-                      offset: const Offset(0, 8),
-                    ),
-                  ]
-                : null,
-          ),
+      child: Material(
+        color: terpilih ? K.action.withValues(alpha: .22) : K.kartuTipis,
+        borderRadius: BorderRadius.circular(K.radiusListCard),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _selected = p.id),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(K.radiusListCard),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 22,
+                      height: 22,
                       decoration: BoxDecoration(
                         color: terpilih
                             ? K.action.withValues(alpha: .35)
@@ -1077,12 +940,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       alignment: Alignment.center,
                       child: AnimatedScale(
                         scale: terpilih ? 1 : 0,
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : K.motion,
+                        duration: K.motion,
                         child: Container(
-                          width: 14,
-                          height: 14,
+                          width: 11,
+                          height: 11,
                           decoration: BoxDecoration(
                             color: K.action,
                             shape: BoxShape.circle,
@@ -1095,42 +956,35 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
                             spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    p.name,
-                                    maxLines: 1,
-                                    style: Foto.nama(18),
-                                  ),
+                              Text(
+                                p.name,
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               if (hemat)
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: K.gold,
-                                        borderRadius: BorderRadius.circular(50),
-                                      ),
-                                      child: const Text(
-                                        'Paling Hemat',
-                                        style: TextStyle(
-                                          color: Color(0xFF1A1426),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: K.gold.withValues(alpha: .20),
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: const Text(
+                                    'Paling Hemat',
+                                    style: TextStyle(
+                                      color: K.gold,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
@@ -1139,11 +993,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${p.durationDays} hari · 3× EXP · +${_angka(bonus)} Kyrstal',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                             ),
                           ),
                         ],
@@ -1178,7 +1030,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                       '-${p.discountPercent}%',
                                       style: const TextStyle(
                                         color: Color(0xFF4ADE80),
-                                        fontSize: 11,
+                                        fontSize: 10,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -1187,7 +1039,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                     _rupiah(p.normalPrice),
                                     style: const TextStyle(
                                       color: K.muted,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                       decoration: TextDecoration.lineThrough,
                                     ),
                                   ),
@@ -1196,14 +1048,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                             ],
                             Text(
                               _rupiah(p.price),
-                              maxLines: 1,
-                              style: Foto.angka(
-                                22,
-                                hemat
-                                    ? K.gold
-                                    : terpilih
-                                    ? K.accent
-                                    : K.text,
+                              style: TextStyle(
+                                color: terpilih ? K.accent : K.text,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -1213,11 +1061,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ],
                 ),
                 AnimatedSize(
-                  // Bukan Duration.zero: AnimatedSize nol memicu assertion
-                  // mutasi layout; 1ms terasa instan untuk reduced motion.
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? const Duration(milliseconds: 1)
-                      : K.motion,
+                  duration: K.motion,
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: !terpilih
@@ -1235,7 +1079,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                               'Yang kamu dapat di paket ${p.name}:',
                               style: const TextStyle(
                                 color: K.text,
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1263,7 +1107,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                       chip,
                                       style: TextStyle(
                                         color: K.accent,
-                                        fontSize: 12,
+                                        fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -1278,7 +1122,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                     'Setara ${_rupiah(p.durationDays > 0 ? (p.price * 30 / p.durationDays).round() : p.price)}/bln · Durasi ditumpuk jika perpanjang',
                                     style: const TextStyle(
                                       color: K.muted,
-                                      fontSize: 12,
+                                      fontSize: 11,
                                     ),
                                   ),
                                 ),
@@ -1303,7 +1147,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color: K.accent,
-                                            fontSize: 12.5,
+                                            fontSize: 11.5,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
@@ -1359,7 +1203,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           if (_midtransError != null) ...[
             Text(
               _midtransError!,
-              style: const TextStyle(color: Color(0xFFF87171), fontSize: 13),
+              style: const TextStyle(color: Color(0xFFF87171), fontSize: 12),
             ),
             const SizedBox(height: 10),
           ],
@@ -1390,7 +1234,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final sampai = order.until > 0 ? order.until : until;
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: _kartu(radius: 32),
+      decoration: _kartu(radius: 24),
       child: Column(
         children: [
           Container(
@@ -1402,7 +1246,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               '✓',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 30,
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1413,7 +1257,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: K.text,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1421,7 +1265,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           Text(
             'Premium ${order.packageName} (${_rupiah(order.amount)}) sudah aktif otomatis.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: K.muted, fontSize: 13),
+            style: const TextStyle(color: K.muted, fontSize: 12),
           ),
           if (sampai > 0) ...[
             const SizedBox(height: 8),
@@ -1430,7 +1274,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: K.accent,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1452,7 +1296,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final warnaWaktu = habis || mendesak ? const Color(0xFFF87171) : K.accent;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: _kartu(radius: 32),
+      decoration: _kartu(radius: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1466,7 +1310,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       'Paket ${order.packageName} (${order.durationDays} hari)',
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1474,7 +1318,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       _rupiah(order.amount),
                       style: TextStyle(
                         color: K.accent,
-                        fontSize: 20,
+                        fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1502,7 +1346,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       maxLines: 1,
                       style: TextStyle(
                         color: warnaWaktu,
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1526,7 +1370,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             _kotakQr(order.qrString, redup: habis)
           else
             ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(18),
               child: Poster(
                 order.qrUrl,
                 height: 230,
@@ -1539,7 +1383,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
             const Text(
               'QRIS ini sudah kedaluwarsa dan tidak bisa dibayar lagi.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFFF87171), fontSize: 13),
+              style: TextStyle(color: Color(0xFFF87171), fontSize: 12),
             ),
             const SizedBox(height: 10),
             _tombolUtama(
@@ -1566,7 +1410,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 Expanded(
                   child: Text(
                     'Menunggu pembayaran… Premium aktif otomatis begitu masuk.',
-                    style: TextStyle(color: K.muted, fontSize: 12.5),
+                    style: TextStyle(color: K.muted, fontSize: 11.5),
                   ),
                 ),
               ],
@@ -1584,22 +1428,22 @@ class _PremiumScreenState extends State<PremiumScreen> {
               'Cara bayar:',
               style: TextStyle(
                 color: K.text,
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
             const Text(
               '1. Buka e-wallet atau mobile banking yang mendukung QRIS.',
-              style: TextStyle(color: K.muted, fontSize: 12),
+              style: TextStyle(color: K.muted, fontSize: 11),
             ),
             Text(
               '2. Scan QR di atas (atau unggah dari galeri setelah Download QRIS). Nominal ${_rupiah(order.amount)} terisi otomatis.',
-              style: const TextStyle(color: K.muted, fontSize: 12),
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
             const Text(
               '3. Selesai bayar, halaman ini berubah sendiri — tidak perlu unggah bukti.',
-              style: TextStyle(color: K.muted, fontSize: 12),
+              style: TextStyle(color: K.muted, fontSize: 11),
             ),
             Align(
               alignment: Alignment.centerRight,
@@ -1641,7 +1485,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: K.text,
-                          fontSize: 17,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -1649,14 +1493,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
                       Text(
                         'Paket ${info.lastRejected!.packageName} · ${_rupiah(info.lastRejected!.amount)}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: K.muted, fontSize: 13),
+                        style: const TextStyle(color: K.muted, fontSize: 12),
                       ),
                       if (info.lastRejected!.rejectionReason.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
                           info.lastRejected!.rejectionReason,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: K.rose, fontSize: 13),
+                          style: const TextStyle(color: K.rose, fontSize: 12),
                         ),
                       ],
                     ],
@@ -1699,7 +1543,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     textAlign: TextAlign.center,
     style: const TextStyle(
       color: K.text,
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: FontWeight.w800,
     ),
   );
@@ -1707,7 +1551,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Widget _ketManual(String teks, {Color warna = K.muted}) => Text(
     teks,
     textAlign: TextAlign.center,
-    style: TextStyle(color: warna, fontSize: 13),
+    style: TextStyle(color: warna, fontSize: 12),
   );
 
   Widget _langkahBayarManual(PremiumInfo info, PremiumPackage p) {
@@ -1745,7 +1589,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           _ketManual('Wajib diisi. Paket ${p.name} · ${_rupiah(p.price)}'),
           if (_buktiBytes != null)
             ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(14),
               child: Image.memory(
                 _buktiBytes!,
                 height: 280,
@@ -1755,7 +1599,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   child: Center(
                     child: Text(
                       'Gambar bukti tidak bisa ditampilkan.',
-                      style: TextStyle(color: K.rose, fontSize: 13),
+                      style: TextStyle(color: K.rose, fontSize: 12),
                     ),
                   ),
                 ),
@@ -1769,10 +1613,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
           TextField(
             controller: _catatan,
             maxLength: 200,
-            style: const TextStyle(color: K.text, fontSize: 13.5),
+            style: const TextStyle(color: K.text, fontSize: 12.5),
             decoration: InputDecoration(
               hintText: 'Catatan (opsional): nama pengirim, jam transfer',
-              hintStyle: const TextStyle(color: K.muted, fontSize: 13),
+              hintStyle: const TextStyle(color: K.muted, fontSize: 12),
               counterText: '',
               filled: true,
               fillColor: K.input,
@@ -1818,7 +1662,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           _ketManual('Premium aktif otomatis setelah bukti disetujui.'),
           if (p != null && p.proofUrl.isNotEmpty)
             ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(14),
               child: Poster(
                 p.proofUrl,
                 height: 220,
@@ -1839,7 +1683,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
       children: [
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: _kartu(radius: 32),
+          decoration: _kartu(radius: K.radiusListCard),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1847,7 +1691,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               const SizedBox(height: 2),
               const Text(
                 'Ketuk setiap item untuk melihat detail keuntungannya.',
-                style: TextStyle(color: K.muted, fontSize: 12.5),
+                style: TextStyle(color: K.muted, fontSize: 11.5),
               ),
               const SizedBox(height: 10),
               for (final b in _daftarBenefit) ...[
@@ -1856,7 +1700,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               ],
               const Text(
                 'Semua paket punya benefit yang sama. Beda hanya di harga, durasi aktif, dan total EXP.',
-                style: TextStyle(color: K.muted, fontSize: 12, height: 1.35),
+                style: TextStyle(color: K.muted, fontSize: 11, height: 1.35),
               ),
             ],
           ),
@@ -1877,46 +1721,49 @@ class _PremiumScreenState extends State<PremiumScreen> {
       expanded: terbuka,
       label: b.judul,
       child: Material(
-        color: Foto.kartu,
-        borderRadius: BorderRadius.circular(28),
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => setState(() => _expandedBenefit = terbuka ? null : b.id),
           child: Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
+                        color: K.accent.withValues(alpha: .22),
                         shape: BoxShape.circle,
-                        gradient: K.ikonBrush,
-                        boxShadow: [
-                          BoxShadow(
-                            color: K.action.withValues(alpha: .40),
-                            blurRadius: 14,
-                          ),
-                        ],
                       ),
-                      child: Icon(b.icon, color: Colors.white, size: 22),
+                      child: Icon(b.icon, color: K.accent, size: 17),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(b.judul, style: Foto.nama(16)),
+                          Text(
+                            b.judul,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           const SizedBox(height: 1),
                           Text(
                             b.ringkas,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                               height: 1.35,
                             ),
                           ),
@@ -1926,9 +1773,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     const SizedBox(width: 8),
                     AnimatedRotation(
                       turns: terbuka ? .25 : 0,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : K.motion,
+                      duration: K.motion,
                       child: Icon(
                         KyoraIcons.chevronRight,
                         color: terbuka ? K.accent : K.muted,
@@ -1938,22 +1783,18 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ],
                 ),
                 AnimatedSize(
-                  // Bukan Duration.zero: AnimatedSize nol memicu assertion
-                  // mutasi layout; 1ms terasa instan untuk reduced motion.
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? const Duration(milliseconds: 1)
-                      : K.motion,
+                  duration: K.motion,
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: !terbuka
                       ? const SizedBox(width: double.infinity)
                       : Padding(
-                          padding: const EdgeInsets.only(top: 10, left: 58),
+                          padding: const EdgeInsets.only(top: 10, left: 46),
                           child: Text(
                             b.detail,
                             style: TextStyle(
                               color: K.text.withValues(alpha: .90),
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                               height: 1.45,
                             ),
                           ),
@@ -1976,7 +1817,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         child: Center(
           child: Text(
             'Belum ada riwayat transaksi.',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            style: TextStyle(color: K.muted, fontSize: 12.5),
           ),
         ),
       );
@@ -2002,43 +1843,39 @@ class _PremiumScreenState extends State<PremiumScreen> {
       _ => ('Diproses', K.accent),
     };
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: _kartu(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 3,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
                   '${h.packageName} · ${_rupiah(h.amount)}',
-                  style: Foto.nama(16),
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: warna.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: warna,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: warna,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -2047,17 +1884,17 @@ class _PremiumScreenState extends State<PremiumScreen> {
           const SizedBox(height: 4),
           Text(
             'Diajukan: ${_tanggal(h.createdAt)}',
-            style: const TextStyle(color: K.muted, fontSize: 12),
+            style: const TextStyle(color: K.muted, fontSize: 11),
           ),
           if (h.decidedAt > 0)
             Text(
               'Diputuskan: ${_tanggal(h.decidedAt)}',
-              style: const TextStyle(color: K.muted, fontSize: 12),
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
           if (h.status == 'rejected' && h.rejectionReason.isNotEmpty)
             Text(
               'Alasan: ${h.rejectionReason}',
-              style: const TextStyle(color: Color(0xFFF87171), fontSize: 12),
+              style: const TextStyle(color: Color(0xFFF87171), fontSize: 11),
             ),
         ],
       ),

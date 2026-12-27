@@ -9,7 +9,6 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import 'clan_ui.dart' show Foto, FotoLabel;
 import 'common.dart';
 
 /// Kartu giveaway/gift Premium — status dari `/premium/gift?ids=`, klaim, dan info.
@@ -127,8 +126,8 @@ class _GiftCardState extends State<GiftCard> {
       return Container(
         height: widget.compact ? 86 : 104,
         decoration: BoxDecoration(
-          color: Foto.kartu,
-          borderRadius: BorderRadius.circular(28),
+          color: K.surface,
+          borderRadius: BorderRadius.circular(18),
         ),
         child: const Center(
           child: SizedBox(
@@ -143,8 +142,8 @@ class _GiftCardState extends State<GiftCard> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Foto.kartu,
-          borderRadius: BorderRadius.circular(28),
+          color: K.surface,
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
           children: [
@@ -153,7 +152,7 @@ class _GiftCardState extends State<GiftCard> {
             Expanded(
               child: Text(
                 _error ?? 'Giveaway belum bisa dimuat.',
-                style: const TextStyle(color: K.muted, fontSize: 12.5),
+                style: const TextStyle(color: K.muted, fontSize: 11.5),
               ),
             ),
             IconButton(
@@ -168,22 +167,18 @@ class _GiftCardState extends State<GiftCard> {
     final habis = s.selesai;
     final bisaKlaim = !s.mine && !habis && !s.claimClosed;
     return Container(
-      padding: EdgeInsets.all(widget.compact ? 14 : 18),
+      padding: EdgeInsets.all(widget.compact ? 10 : 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Foto.radiusKartu),
+        borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.alphaBlend(
-              Foto.oranyeGift.withValues(alpha: .34),
-              Foto.kartu,
-            ),
-            Color.alphaBlend(K.accent.withValues(alpha: .26), Foto.kartu),
-            Foto.kartu,
+            K.accent.withValues(alpha: .34),
+            K.gold.withValues(alpha: .18),
+            K.surface,
           ],
         ),
-        border: Border.all(color: Foto.oranyeGift.withValues(alpha: .45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,42 +186,36 @@ class _GiftCardState extends State<GiftCard> {
           Row(
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
+                  color: K.accent.withValues(alpha: .22),
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(Foto.oranyeGift, Colors.white, .28)!,
-                      Foto.oranyeGift,
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Foto.oranyeGift.withValues(alpha: .50),
-                      blurRadius: 20,
-                      spreadRadius: 1,
-                    ),
-                  ],
                 ),
-                child: const Icon(
-                  KyoraIcons.gift,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                child: const Icon(KyoraIcons.gift, color: K.gold, size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const FotoLabel('Hadiah Premium', warna: Foto.oranyeGift),
+                    const Text(
+                      'GIFT PREMIUM',
+                      style: TextStyle(
+                        color: K.gold,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .8,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       '${s.days} hari Premium · ${s.slots} slot',
-                      style: Foto.nama(17),
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -249,7 +238,7 @@ class _GiftCardState extends State<GiftCard> {
               s.message,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 12.5,
+                fontSize: 11.5,
                 height: 1.35,
               ),
             ),
@@ -262,7 +251,7 @@ class _GiftCardState extends State<GiftCard> {
                   habis
                       ? 'Selesai · ${s.claimed}/${s.slots} diklaim'
                       : 'Diklaim ${s.claimed}/${s.slots}',
-                  style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  style: const TextStyle(color: K.muted, fontSize: 10.5),
                 ),
               ),
               if (s.mine)
@@ -270,27 +259,21 @@ class _GiftCardState extends State<GiftCard> {
                   'Sudah kamu klaim',
                   style: TextStyle(
                     color: K.success,
-                    fontSize: 11.5,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                   ),
                 )
               else if (s.own)
                 const Text(
                   'Kamu pemberi',
-                  style: TextStyle(color: K.muted, fontSize: 11.5),
+                  style: TextStyle(color: K.muted, fontSize: 10.5),
                 )
               else if (bisaKlaim)
                 FilledButton(
                   onPressed: _claiming || _tunggu > 0 ? null : _claim,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Foto.oranyeGift,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    textStyle: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   child: _claiming
                       ? const SizedBox(
@@ -413,10 +396,7 @@ class _GiftDialogState extends State<GiftDialog> {
     final biaya = dibagikan + (dibagikan + 1) ~/ 2;
     return AlertDialog(
       backgroundColor: K.sheetSurface,
-      title: Text(
-        personal ? 'Hadiah Premium pribadi' : 'Bagi-bagi Premium',
-        style: Foto.nama(19),
-      ),
+      title: Text(personal ? 'Gift Premium pribadi' : 'Giveaway Premium'),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -428,7 +408,7 @@ class _GiftDialogState extends State<GiftDialog> {
                 'Premium kamu terpotong $biaya hari (termasuk potongan 50%).',
                 style: const TextStyle(
                   color: K.muted,
-                  fontSize: 12,
+                  fontSize: 11,
                   height: 1.35,
                 ),
               ),
@@ -469,7 +449,7 @@ class _GiftDialogState extends State<GiftDialog> {
               const SizedBox(height: 12),
               const Text(
                 'Durasi Premium',
-                style: TextStyle(color: K.muted, fontSize: 12),
+                style: TextStyle(color: K.muted, fontSize: 11),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -504,7 +484,7 @@ class _GiftDialogState extends State<GiftDialog> {
                     const Expanded(
                       child: Text(
                         'Jumlah klaim',
-                        style: TextStyle(color: K.muted, fontSize: 12),
+                        style: TextStyle(color: K.muted, fontSize: 11),
                       ),
                     ),
                     IconButton(
@@ -512,7 +492,7 @@ class _GiftDialogState extends State<GiftDialog> {
                       onPressed: _slots > 1
                           ? () => setState(() => _slots--)
                           : null,
-                      icon: const Text('−', style: TextStyle(fontSize: 22)),
+                      icon: const Text('−', style: TextStyle(fontSize: 20)),
                     ),
                     Text(
                       '$_slots',
@@ -541,7 +521,7 @@ class _GiftDialogState extends State<GiftDialog> {
                 const SizedBox(height: 8),
                 Text(
                   _error!,
-                  style: const TextStyle(color: K.rose, fontSize: 12.5),
+                  style: const TextStyle(color: K.rose, fontSize: 11.5),
                 ),
               ],
             ],

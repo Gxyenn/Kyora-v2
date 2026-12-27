@@ -305,7 +305,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('7 daring'), findsOneWidget);
+      expect(find.text('7 online'), findsOneWidget);
       expect(server.permintaan, contains('GET /presence/online'));
       await tester.pumpWidget(const SizedBox.shrink());
 
@@ -320,7 +320,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.textContaining('daring'), findsNothing);
+      expect(find.textContaining('online'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
@@ -506,5 +506,6 @@ void main() {
         isNull,
       );
     });
+
   });
 }

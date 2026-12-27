@@ -23,10 +23,10 @@ import '../widgets/verified_badge.dart';
 
 /// Warna tetap layar duel (`PapanCaturScreen.kt`): panel kaca, teks, redup.
 /// Aksen mengikuti tema aplikasi (`EmasCatur` = KyoraPrimary Kotlin).
-const Color _panelCatur = K.panelIsi;
-const Color _teksCatur = K.text;
-const Color _redupCatur = K.muted;
-const Color _latarKartuLobi = Color(0xE61B1830);
+const Color _panelCatur = Color(0x14FFFFFF);
+const Color _teksCatur = Color(0xFFF5F4F8);
+const Color _redupCatur = Color(0xFFA1ADC4);
+const Color _latarKartuLobi = Color(0xE6141319);
 Color get _emasCatur => K.accent;
 
 /// Lobi Duel Catur: Matching, Custom, dan Tonton (port `GameScreen.kt`).
@@ -85,8 +85,7 @@ class _GameCaturScreenState extends State<GameCaturScreen>
     // Pindah aplikasi = matching batal; di tengah partai = menyerah
     // (`ON_STOP` Kotlin).
     if (state == AppLifecycleState.paused && _tinggalkan()) {
-      _galat =
-          'Kamu keluar, jadi pencarian lawan atau pertandinganmu dihentikan.';
+      _galat = 'You left, so your matching or game was stopped.';
       if (mounted) setState(() {});
       _segarkanDaftar();
     }
@@ -167,7 +166,7 @@ class _GameCaturScreenState extends State<GameCaturScreen>
       if (_disposed || generasi != _generasiPoll || !mounted) return;
       setState(() {
         _galatMuat =
-            'Koneksi putus. Pencarian lawan dijeda sampai kamu daring lagi.';
+            'Connection lost. Matching is paused until you are back online.';
         // Ruang tunggu dikosongkan; papan yang sedang dibuka dibiarkan.
         final rooms = _rooms;
         if (rooms != null &&
@@ -306,8 +305,8 @@ class _GameCaturScreenState extends State<GameCaturScreen>
     if (_rooms == null) {
       return const _Tengah(
         child: Text(
-          'Menyambung…',
-          style: TextStyle(color: _redupCatur, fontSize: 14),
+          'Connecting...',
+          style: TextStyle(color: _redupCatur, fontSize: 13),
         ),
       );
     }
@@ -338,7 +337,7 @@ class _GameCaturScreenState extends State<GameCaturScreen>
       ),
       _MenuLobi.tonton => _KisiRoom(
         berlangsung,
-        kosong: 'Belum ada permainan berlangsung.',
+        kosong: 'No games are being played now.',
         kartu: (r) =>
             _KartuRoom(r, onTonton: () => setState(() => _tonton = r.id)),
       ),
@@ -346,12 +345,11 @@ class _GameCaturScreenState extends State<GameCaturScreen>
   }
 
   Widget _sidebar(int jumlahPermintaan, int jumlahBerlangsung) => Container(
-    width: 204,
-    padding: const EdgeInsets.all(14),
+    width: 196,
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: _latarKartuLobi,
-      borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: K.hairlineSoft),
+      borderRadius: BorderRadius.circular(20),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,36 +359,32 @@ class _GameCaturScreenState extends State<GameCaturScreen>
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  borderRadius: BorderRadius.circular(14),
+                  color: _emasCatur.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  KyoraIcons.caturKuda,
-                  color: Colors.white,
-                  size: 23,
-                ),
+                child: Icon(KyoraIcons.caturKuda, color: _emasCatur, size: 20),
               ),
               const SizedBox(width: 8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Catur',
+                    'Chess',
                     style: TextStyle(
                       color: _teksCatur,
-                      fontSize: 21,
+                      fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const Text(
-                    '15 menit',
+                  Text(
+                    '15 min',
                     style: TextStyle(
-                      color: K.gold,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      color: _emasCatur,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -399,10 +393,10 @@ class _GameCaturScreenState extends State<GameCaturScreen>
           ),
         ),
         const SizedBox(height: 10),
-        _itemMenu(_MenuLobi.matching, 'Cari Lawan', KyoraIcons.caturKuda, 0),
+        _itemMenu(_MenuLobi.matching, 'Matching', KyoraIcons.caturKuda, 0),
         _itemMenu(
           _MenuLobi.custom,
-          'Undangan',
+          'Custom',
           KyoraIcons.groups,
           jumlahPermintaan,
         ),
@@ -412,20 +406,20 @@ class _GameCaturScreenState extends State<GameCaturScreen>
           behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _tanyaKeluar = true),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(50),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
               children: [
                 Icon(KyoraIcons.logout, color: Color(0xFFF87171), size: 16),
                 SizedBox(width: 8),
                 Text(
-                  'Keluar',
+                  'Leave',
                   style: TextStyle(
                     color: _teksCatur,
-                    fontSize: 13.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -447,29 +441,27 @@ class _GameCaturScreenState extends State<GameCaturScreen>
           _menu = menu;
           _galat = '';
         }),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
-            gradient: aktif ? K.primaryBrush : null,
-            borderRadius: BorderRadius.circular(50),
+            color: aktif
+                ? _emasCatur.withValues(alpha: 0.22)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
               if (ikon != null)
-                Icon(ikon, color: aktif ? Colors.white : _redupCatur, size: 20)
+                Icon(ikon, color: aktif ? _emasCatur : _redupCatur, size: 18)
               else
-                _IkonPath(_pathMata, aktif ? Colors.white : _redupCatur, 20),
+                _IkonPath(_pathMata, aktif ? _emasCatur : _redupCatur, 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   judul,
                   style: TextStyle(
-                    color: aktif ? Colors.white : _redupCatur,
-                    fontSize: 14.5,
+                    color: aktif ? _teksCatur : _redupCatur,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -481,15 +473,15 @@ class _GameCaturScreenState extends State<GameCaturScreen>
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: K.gold,
+                    color: _emasCatur,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
                     '$jumlah',
                     style: const TextStyle(
-                      color: Color(0xFF241A00),
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -511,19 +503,12 @@ class _GameCaturScreenState extends State<GameCaturScreen>
             judul,
             style: const TextStyle(
               color: _teksCatur,
-              fontSize: 20,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-            isi,
-            style: const TextStyle(
-              color: _redupCatur,
-              fontSize: 14,
-              height: 1.45,
-            ),
-          ),
+          Text(isi, style: const TextStyle(color: _redupCatur, fontSize: 13)),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -536,7 +521,7 @@ class _GameCaturScreenState extends State<GameCaturScreen>
               const SizedBox(width: 10),
               Expanded(
                 child: _TombolBawah(
-                  'Keluar',
+                  'Leave',
                   latar: const Color(0xFFDC4C64),
                   onKlik: () {
                     setState(() => _tanyaKeluar = false);
@@ -574,7 +559,7 @@ class _PilInfo extends StatelessWidget {
   final String teks;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
       color: Colors.white.withValues(alpha: 0.07),
       borderRadius: BorderRadius.circular(99),
@@ -583,8 +568,8 @@ class _PilInfo extends StatelessWidget {
       teks,
       style: const TextStyle(
         color: _teksCatur,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -600,17 +585,17 @@ class _TombolGame extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onKlik,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        gradient: K.primaryBrush,
-        borderRadius: BorderRadius.circular(50),
+        color: _emasCatur,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (ikon != null) ...[
-            Icon(ikon, color: Colors.white, size: 19),
+            Icon(ikon, color: Colors.white, size: 17),
             const SizedBox(width: 8),
           ],
           Flexible(
@@ -620,8 +605,8 @@ class _TombolGame extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -640,12 +625,8 @@ class _TombolHalus extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onKlik,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(50),
-      ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -654,8 +635,8 @@ class _TombolHalus extends StatelessWidget {
           Text(
             teks,
             style: const TextStyle(
-              color: _teksCatur,
-              fontSize: 13,
+              color: _redupCatur,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -674,18 +655,17 @@ class _PanelMatching extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(maxWidth: 420),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
       decoration: BoxDecoration(
         color: _latarKartuLobi,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: K.hairlineSoft),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 72,
-            height: 72,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
@@ -703,10 +683,10 @@ class _PanelMatching extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Cari Lawan Catur',
+            'Chess Matching',
             style: TextStyle(
               color: _teksCatur,
-              fontSize: 24,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -721,16 +701,16 @@ class _PanelMatching extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Lawan dicarikan otomatis. Tiap pemain punya 10 menit. '
-            'Waktu habis, kamu kalah.',
+            'Opponents are matched automatically. Each player has 10 minutes. '
+            'Run out of time and you lose.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _redupCatur, fontSize: 13.5, height: 1.45),
+            style: TextStyle(color: _redupCatur, fontSize: 12),
           ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
             child: _TombolGame(
-              sibuk ? 'Mencari…' : 'Mulai Cari Lawan',
+              sibuk ? 'Mencari...' : 'Mulai Matching',
               ikon: KyoraIcons.playArrow,
               onKlik: onMulai,
             ),
@@ -775,11 +755,10 @@ class _MenungguState extends State<_Menunggu> {
       child: Container(
         constraints: const BoxConstraints(maxWidth: 440),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
         decoration: BoxDecoration(
           color: _latarKartuLobi,
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: K.hairlineSoft),
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -787,7 +766,7 @@ class _MenungguState extends State<_Menunggu> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(width: 116, child: _SisiPemain(r.tuan, 'Kamu')),
+                SizedBox(width: 116, child: _SisiPemain(r.tuan, 'You')),
                 const SizedBox(width: 24),
                 const _Radar(),
                 const SizedBox(width: 24),
@@ -799,7 +778,7 @@ class _MenungguState extends State<_Menunggu> {
               judulMenungguCatur(r),
               style: const TextStyle(
                 color: _teksCatur,
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -814,7 +793,7 @@ class _MenungguState extends State<_Menunggu> {
             ),
             const SizedBox(height: 12),
             _TombolHalus(
-              r.mode == 'room' ? 'Tutup room' : 'Batalkan',
+              r.mode == 'room' ? 'Close room' : 'Batalkan',
               widget.onBatal,
             ),
           ],
@@ -835,17 +814,7 @@ class _RadarState extends State<_Radar> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
+  )..repeat();
 
   @override
   void dispose() {
@@ -865,12 +834,8 @@ class _RadarState extends State<_Radar> with SingleTickerProviderStateMixin {
         ),
       ),
       const Text(
-        'Mencari',
-        style: TextStyle(
-          color: _redupCatur,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
+        'Matching',
+        style: TextStyle(color: _redupCatur, fontSize: 11),
       ),
     ],
   );
@@ -989,11 +954,10 @@ class _PanelCustomState extends State<_PanelCustom> {
     final kata = _kata;
     return SingleChildScrollView(
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: _latarKartuLobi,
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: K.hairlineSoft),
+          borderRadius: BorderRadius.circular(22),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1001,10 +965,10 @@ class _PanelCustomState extends State<_PanelCustom> {
             Row(
               children: const [
                 Text(
-                  'Undangan',
+                  'Custom',
                   style: TextStyle(
                     color: _teksCatur,
-                    fontSize: 22,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1014,19 +978,15 @@ class _PanelCustomState extends State<_PanelCustom> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Undang teman lewat @username untuk duel catur.',
-              style: TextStyle(
-                color: _redupCatur,
-                fontSize: 13.5,
-                height: 1.45,
-              ),
+              'Invite a friend with @username for a custom chess duel.',
+              style: TextStyle(color: _redupCatur, fontSize: 12),
             ),
             const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(50),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
@@ -1058,13 +1018,10 @@ class _PanelCustomState extends State<_PanelCustom> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => widget.onUbah('@${u.handle}'),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.04),
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
@@ -1101,7 +1058,7 @@ class _PanelCustomState extends State<_PanelCustom> {
             ],
             const SizedBox(height: 10),
             _TombolGame(
-              kata.isEmpty ? 'Undang Teman' : 'Undang @$kata',
+              kata.isEmpty ? 'Invite a Friend' : 'Undang @$kata',
               ikon: KyoraIcons.send,
               onKlik: () {
                 if (!widget.sibuk && kata.isNotEmpty) widget.onBuat();
@@ -1126,14 +1083,13 @@ class _KartuAjakan extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = room.tuan;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Color.alphaBlend(
           _emasCatur.withValues(alpha: 0.12),
           _latarKartuLobi,
         ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: K.gold.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
@@ -1155,13 +1111,13 @@ class _KartuAjakan extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: _teksCatur,
-                      fontSize: 15,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const Text(
-                    'Undangan duel catur · 10 menit',
-                    style: TextStyle(color: _redupCatur, fontSize: 12),
+                    'Custom Chess Invite · 10 min',
+                    style: TextStyle(color: _redupCatur, fontSize: 11),
                   ),
                 ],
               ),
@@ -1181,11 +1137,10 @@ class _KartuRoom extends StatelessWidget {
   final VoidCallback? onTonton;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: _latarKartuLobi,
-      borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: K.hairlineSoft),
+      borderRadius: BorderRadius.circular(20),
     ),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -1213,19 +1168,19 @@ class _KartuRoom extends StatelessWidget {
         Row(
           children: [
             Expanded(child: _SisiPemain(room.tuan, 'Pemain')),
-            const Text(
+            Text(
               'VS',
               style: TextStyle(
-                color: K.gold,
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
+                color: _emasCatur,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
               ),
             ),
             Expanded(
               child: _SisiPemain(
                 room.tamu,
                 room.diajak != null
-                    ? 'Menunggu ${room.diajak!.nama}'
+                    ? 'Waiting for ${room.diajak!.nama}'
                     : 'Menunggu lawan',
               ),
             ),
@@ -1255,7 +1210,7 @@ class _SisiPemain extends StatelessWidget {
       children: [
         FramedAvatar(
           url: p?.avatarUrl ?? '',
-          size: 54,
+          size: 48,
           frameId: p?.bingkai ?? '',
           userId: p?.id ?? '',
         ),
@@ -1267,7 +1222,7 @@ class _SisiPemain extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: p == null ? _redupCatur : _teksCatur,
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -2042,8 +1997,8 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
                     label: _tampilChat
                         ? 'Langkah'
                         : belumDibaca > 0
-                        ? 'Obrolan $belumDibaca'
-                        : 'Obrolan',
+                        ? 'Chat $belumDibaca'
+                        : 'Chat',
                     aktif: _tampilChat || belumDibaca > 0,
                     warnaAktif: belumDibaca > 0 && !_tampilChat
                         ? const Color(0xFFDC4C64)
@@ -2135,8 +2090,8 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
             ? const Align(
                 alignment: Alignment.topLeft,
                 child: Text(
-                  'Belum ada pesan',
-                  style: TextStyle(color: _redupCatur, fontSize: 13),
+                  'No messages yet',
+                  style: TextStyle(color: _redupCatur, fontSize: 12),
                 ),
               )
             : ListView.builder(
@@ -2153,16 +2108,15 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
                           p.nama,
                           style: TextStyle(
                             color: _emasCatur,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           p.teks,
                           style: const TextStyle(
                             color: _teksCatur,
-                            fontSize: 13,
-                            height: 1.4,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -2176,27 +2130,24 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
         children: [
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 color: _panelCatur,
-                borderRadius: BorderRadius.circular(50),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: TextField(
                 controller: _chatCtrl,
                 maxLength: 200,
-                style: const TextStyle(color: _teksCatur, fontSize: 13),
+                style: const TextStyle(color: _teksCatur, fontSize: 12),
                 cursorColor: _emasCatur,
                 textInputAction: TextInputAction.send,
                 decoration: const InputDecoration(
-                  hintText: 'Tulis pesan…',
-                  hintStyle: TextStyle(color: _redupCatur, fontSize: 13),
+                  hintText: 'Write a message',
+                  hintStyle: TextStyle(color: _redupCatur, fontSize: 12),
                   border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
                   counterText: '',
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 11),
+                  contentPadding: EdgeInsets.symmetric(vertical: 9),
                 ),
                 onSubmitted: (v) {
                   if (v.trim().isNotEmpty) _obrol(v, false);
@@ -2224,7 +2175,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
     final juara = main.pemenang == _room.tuan?.id ? _room.tuan : _room.tamu;
     return _LayarHasil(
       judul,
-      alasanCatur(main.alasan),
+      alasanEnglishCatur(main.alasan),
       main.pemenang.isEmpty ? null : juara,
       meriah: meriah,
       onLihat: () => setState(() => _tutupHasil = true),
@@ -2238,22 +2189,22 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Koneksi putus',
+          'Connection lost',
           style: TextStyle(
             color: _teksCatur,
-            fontSize: 20,
+            fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 10),
         const Text(
-          'Menyambung lagi… Permainan dibatalkan setelah 60 detik.',
-          style: TextStyle(color: _redupCatur, fontSize: 14, height: 1.45),
+          'Reconnecting... The game is cancelled after 60 seconds.',
+          style: TextStyle(color: _redupCatur, fontSize: 13),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
-          child: _TombolBawah('Keluar', onKlik: _selesaiKeluar),
+          child: _TombolBawah('Leave', onKlik: _selesaiKeluar),
         ),
       ],
     ),
@@ -2265,17 +2216,17 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Lempar Emote',
+          'Throw Emote',
           style: TextStyle(
             color: _teksCatur,
-            fontSize: 19,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         const Text(
-          'Pilih emote lucu untuk dilempar ke lawanmu.',
-          style: TextStyle(color: _redupCatur, fontSize: 13.5, height: 1.45),
+          'Pick a funny emote to throw at your opponent.',
+          style: TextStyle(color: _redupCatur, fontSize: 12),
         ),
         const SizedBox(height: 10),
         for (var baris = 0; baris < 3; baris++) ...[
@@ -2299,7 +2250,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
                           ),
                           decoration: BoxDecoration(
                             color: item.warna.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -2315,7 +2266,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: _teksCatur,
-                                  fontSize: 11,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -2344,11 +2295,11 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Tema papan',
+            'Board theme',
             style: TextStyle(
               color: _teksCatur,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -2364,11 +2315,11 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
           ),
           const SizedBox(height: 10),
           const Text(
-            'Latar',
+            'Background',
             style: TextStyle(
               color: _teksCatur,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -2391,37 +2342,33 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          nonton ? 'Berhenti menonton?' : 'Keluar permainan?',
+          nonton ? 'Stop watching?' : 'Leave the game?',
           style: const TextStyle(
             color: _teksCatur,
-            fontSize: 20,
+            fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 10),
         Text(
           nonton
-              ? 'Kamu akan kembali ke lobi catur.'
-              : 'Kamu menyerah dan lawanmu menang.',
-          style: const TextStyle(
-            color: _redupCatur,
-            fontSize: 14,
-            height: 1.45,
-          ),
+              ? 'You will go back to the chess lobby.'
+              : 'You will resign and your opponent wins.',
+          style: const TextStyle(color: _redupCatur, fontSize: 13),
         ),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: _TombolBawah(
-                nonton ? 'Tetap menonton' : 'Tetap main',
+                nonton ? 'Keep watching' : 'Keep playing',
                 onKlik: () => setState(() => _yakinKeluar = false),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _TombolBawah(
-                nonton ? 'Keluar' : 'Menyerah',
+                nonton ? 'Leave' : 'Resign',
                 latar: const Color(0xFFDC4C64),
                 onKlik: () {
                   setState(() => _yakinKeluar = false);
@@ -2441,18 +2388,18 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Penonton (${_room.penonton.length})',
+          'Viewers (${_room.penonton.length})',
           style: const TextStyle(
             color: _teksCatur,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 10),
         if (_room.penonton.isEmpty)
           const Text(
-            'Belum ada yang menonton',
-            style: TextStyle(color: _redupCatur, fontSize: 13.5),
+            'No one is watching yet',
+            style: TextStyle(color: _redupCatur, fontSize: 13),
           )
         else
           ConstrainedBox(
@@ -2544,10 +2491,10 @@ class _PopupGame extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 380),
               width: double.infinity,
               margin: const EdgeInsets.symmetric(horizontal: 24),
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
               decoration: BoxDecoration(
                 color: K.sheetSurface,
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: K.hairline),
               ),
               child: SingleChildScrollView(
@@ -2555,10 +2502,10 @@ class _PopupGame extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 44,
-                      height: 5,
+                      width: 36,
+                      height: 4,
                       decoration: BoxDecoration(
-                        color: K.gold.withValues(alpha: 0.85),
+                        color: Colors.white.withValues(alpha: 0.24),
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -2589,18 +2536,18 @@ class _TombolBawah extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onKlik,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         color: latar,
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         teks,
         textAlign: TextAlign.center,
         style: const TextStyle(
           color: _teksCatur,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
         ),
       ),
     ),
@@ -2622,13 +2569,13 @@ class _TombolIkon extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onKlik,
     child: Container(
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(ikon, color: warna, size: 18),
+      child: Icon(ikon, color: warna, size: 16),
     ),
   );
 }
@@ -2648,13 +2595,13 @@ class _TombolIkonPath extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onKlik,
     child: Container(
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Center(child: _IkonPath(path, warna, 18)),
+      child: Center(child: _IkonPath(path, warna, 16)),
     ),
   );
 }
@@ -2681,20 +2628,20 @@ class _TombolAksiGame extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onKlik,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           color: aktif
-              ? warnaAktif.withValues(alpha: 0.32)
+              ? warnaAktif.withValues(alpha: 0.28)
               : Colors.white.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(50),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (pathIkon != null)
-              _IkonPath(pathIkon!, tint, 18)
+              _IkonPath(pathIkon!, tint, 16)
             else
-              Icon(ikon, color: tint, size: 18),
+              Icon(ikon, color: tint, size: 16),
             const SizedBox(height: 2),
             Text(
               label,
@@ -2702,7 +2649,7 @@ class _TombolAksiGame extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: tint,
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -2794,7 +2741,7 @@ class _TombolMicGameState extends State<_TombolMicGame>
                   ),
                 const SizedBox(height: 2),
                 Text(
-                  berbicara ? 'Bicara' : 'Mik',
+                  berbicara ? 'Bicara' : 'Mic',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -2872,7 +2819,7 @@ class _KartuPemain extends StatelessWidget {
         ? _teksCatur
         : _redupCatur;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         color: Color.alphaBlend(
           berbicara
@@ -2882,10 +2829,7 @@ class _KartuPemain extends StatelessWidget {
               : Colors.transparent,
           _latarKartuLobi,
         ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: giliran ? K.gold.withValues(alpha: 0.55) : K.hairlineSoft,
-        ),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -3061,8 +3005,8 @@ class _CatatanLangkah extends StatelessWidget {
       return const Align(
         alignment: Alignment.topLeft,
         child: Text(
-          'Putih jalan dulu',
-          style: TextStyle(color: _redupCatur, fontSize: 13),
+          'White moves first',
+          style: TextStyle(color: _redupCatur, fontSize: 12),
         ),
       );
     }
@@ -3370,12 +3314,11 @@ class _LayarHasilState extends State<_LayarHasil>
                     child: anak,
                   ),
                   child: Container(
-                    width: 280,
-                    padding: const EdgeInsets.all(22),
+                    width: 260,
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: const Color(0xF21C1830),
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(color: K.hairline),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -3394,7 +3337,7 @@ class _LayarHasilState extends State<_LayarHasil>
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: _teksCatur,
-                            fontSize: 26,
+                            fontSize: 22,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -3403,7 +3346,7 @@ class _LayarHasilState extends State<_LayarHasil>
                           widget.alasan,
                           style: const TextStyle(
                             color: _redupCatur,
-                            fontSize: 13.5,
+                            fontSize: 12,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -3412,18 +3355,18 @@ class _LayarHasilState extends State<_LayarHasil>
                           onTap: widget.onKeluar,
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              gradient: K.primaryBrush,
-                              borderRadius: BorderRadius.circular(50),
+                              color: _emasCatur,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Text(
-                              'Kembali ke Lobi',
+                              'Back to Lobby',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -3435,11 +3378,10 @@ class _LayarHasilState extends State<_LayarHasil>
                           child: const Padding(
                             padding: EdgeInsets.all(6),
                             child: Text(
-                              'Lihat papan',
+                              'View board',
                               style: TextStyle(
-                                color: _teksCatur,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                                color: _redupCatur,
+                                fontSize: 12,
                               ),
                             ),
                           ),
