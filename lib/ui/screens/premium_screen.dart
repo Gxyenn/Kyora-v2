@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/config.dart';
+import '../../core/qris.dart';
 import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -108,6 +109,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
   String? _error, _selected, _expandedBenefit;
   int _tab = 0;
   Timer? _pollOrder;
+  final Set<String> _qrisTersimpan = {};
+  final Set<String> _qrisMenyimpan = {};
 
   @override
   void initState() {
@@ -206,7 +209,13 @@ class _PremiumScreenState extends State<PremiumScreen> {
         mime,
         'bukti',
       );
-      await cloud.premiumKirimBukti(packageId: p.id, proofUrl: url);
+      try {
+        await cloud.premiumKirimBukti(packageId: p.id, proofUrl: url);
+      } catch (_) {
+        // Bukti terunggah tapi pengiriman gagal: jangan jadi media yatim.
+        cloud.hapusDiLatar(url);
+        rethrow;
+      }
       if (!mounted) return;
       message(
         context,
@@ -218,6 +227,80 @@ class _PremiumScreenState extends State<PremiumScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Download QRIS ke galeri (Pictures/Kyora), paritas TombolKaca Kotlin.
+  Future<void> _simpanQris(
+    String payload,
+    String nama, {
+    bool toastSukses = false,
+  }) async {
+    if (_qrisMenyimpan.contains(payload)) return;
+    setState(() => _qrisMenyimpan.add(payload));
+    final ok = await simpanQrisKeGaleri(payload, nama);
+    if (!mounted) return;
+    setState(() {
+      _qrisMenyimpan.remove(payload);
+      if (ok) _qrisTersimpan.add(payload);
+    });
+    if (!ok) {
+      message(context, const AppFailure('Gagal menyimpan QRIS'));
+    } else if (toastSukses) {
+      message(
+        context,
+        const AppFailure('QRIS tersimpan di galeri (Pictures/Kyora)'),
+      );
+    }
+  }
+
+  /// Tombol sekunder kaca ungu lembut (TombolKaca Kotlin): h48, radius 50,
+  /// latar aksen 14%, ikon+teks aksen terang 13 bold.
+  Widget _tombolDownloadQris(
+    String payload,
+    String nama, {
+    bool toastSukses = false,
+  }) {
+    final tersimpan = _qrisTersimpan.contains(payload);
+    final menyimpan = _qrisMenyimpan.contains(payload);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: menyimpan
+          ? null
+          : () => _simpanQris(payload, nama, toastSukses: toastSukses),
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: K.accent.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(50),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (menyimpan)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  color: K.accent,
+                  strokeWidth: 2,
+                ),
+              )
+            else
+              Icon(KyoraIcons.download, size: 18, color: K.accent),
+            const SizedBox(width: 8),
+            Text(
+              tersimpan ? 'QRIS Tersimpan di Galeri' : 'Download QRIS',
+              style: TextStyle(
+                color: K.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _cekOrder() async {
@@ -536,6 +619,11 @@ class _PremiumScreenState extends State<PremiumScreen> {
                                   height: 1.4,
                                 ),
                               ),
+                              const SizedBox(height: 10),
+                              _tombolDownloadQris(
+                                qr,
+                                'Kyora-QRIS-${p.id}-${p.price}',
+                              ),
                             ],
                             const SizedBox(height: 12),
                             FilledButton.icon(
@@ -815,6 +903,12 @@ class _PremiumScreenState extends State<PremiumScreen> {
           const Text(
             'Pindai QRIS di atas dengan e-wallet atau mobile banking. Premium aktif otomatis setelah pembayaran masuk.',
             style: TextStyle(color: K.muted, fontSize: 10.5, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          _tombolDownloadQris(
+            order.qrString,
+            'Kyora-QRIS-${order.packageId}-${order.amount}',
+            toastSukses: true,
           ),
         ] else if (order.qrUrl.isNotEmpty) ...[
           const SizedBox(height: 8),

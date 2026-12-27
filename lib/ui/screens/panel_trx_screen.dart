@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/qris.dart';
 import '../../core/system_controls.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
@@ -19,9 +23,10 @@ class PanelTrxScreen extends StatefulWidget {
   State<PanelTrxScreen> createState() => _PanelTrxScreenState();
 }
 
-class _PanelTrxScreenState extends State<PanelTrxScreen> {
+class _PanelTrxScreenState extends State<PanelTrxScreen>
+    with WidgetsBindingObserver {
   int _tab = 0; // 0 = Monitoring, 1 = Kelola
-  int _sub = 0; // 0 = Pelanggan, 1 = Transaksi
+  int _sub = 0; // 0 = Pelanggan, 1 = Transaksi, 2 = Review manual
   String _status = 'all';
   final _cariTrx = TextEditingController();
   final _cariSub = TextEditingController();
@@ -32,19 +37,121 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
   List<PremiumSubscriber> _subs = const [];
   Json? _kelola;
   bool _modeManual = false;
+  bool _modeDiketahui = false;
   final Set<String> _terpilih = {};
+  Timer? _autoRefresh;
+  Timer? _reviewRefresh;
+  bool _refreshSenyap = false;
+  List<PremiumHistory>? _review;
+  String? _reviewError;
+  bool _reviewBusy = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    // Monitoring tetap hidup selama panel terbuka (paritas Kotlin: 15 detik).
+    _autoRefresh = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _muatSenyap(),
+    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _autoRefresh?.cancel();
+    _reviewRefresh?.cancel();
     _cariTrx.dispose();
     _cariSub.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Panel kembali dari latar belakang: muat ulang (ON_RESUME Kotlin).
+    if (state == AppLifecycleState.resumed) _muatSenyap();
+  }
+
+  /// Muat ulang transaksi + pelanggan (+ antrean review bila tampil) tanpa
+  /// spinner, untuk auto-refresh 15 detik dan saat resume.
+  Future<void> _muatSenyap() async {
+    if (!mounted || _loading || _busy || _refreshSenyap) return;
+    _refreshSenyap = true;
+    try {
+      final cloud = context.read<AppState>().cloud;
+      final hasil = await Future.wait([
+        cloud.premiumRequests(status: _status, query: _cariTrx.text.trim()),
+        cloud.premiumSubscribers(query: _cariSub.text.trim()),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _requests = hasil[0] as List<PremiumHistory>;
+        _subs = hasil[1] as List<PremiumSubscriber>;
+        _terpilih.removeWhere((id) => !_requests.any((r) => r.id == id));
+      });
+      if (_sub == 2) await _muatReview();
+    } catch (_) {
+      // Auto-refresh senyap: kegagalan tidak mengganggu tampilan.
+    } finally {
+      _refreshSenyap = false;
+    }
+  }
+
+  /// Antrean Review manual: bukti pending non-Midtrans (paritas ReviewManual).
+  Future<void> _muatReview() async {
+    try {
+      final semua = await context.read<AppState>().cloud.premiumRequests(
+        status: 'pending',
+      );
+      if (!mounted) return;
+      setState(() {
+        _review = semua
+            .where((r) => r.source != 'midtrans' && r.proofUrl.isNotEmpty)
+            .toList();
+        _reviewError = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _reviewError = friendlyError(e));
+    }
+  }
+
+  void _aturTimerReview() {
+    _reviewRefresh?.cancel();
+    _reviewRefresh = null;
+    if (_sub != 2) return;
+    // ReviewManual Kotlin memuat ulang antrean tiap 10 detik.
+    _muatReview();
+    _reviewRefresh = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _muatReview(),
+    );
+  }
+
+  void _pilihTab(int tab) {
+    setState(() => _tab = tab);
+    if (tab != 0) return;
+    // Mode pembayaran dicek ulang tiap membuka Monitoring (Kotlin):
+    // berubah ke manual -> langsung subtab Review, ke Midtrans -> Pelanggan.
+    context
+        .read<AppState>()
+        .cloud
+        .premiumMode()
+        .then((manual) {
+          if (!mounted || manual == _modeManual) return;
+          setState(() {
+            _modeManual = manual;
+            _sub = manual ? 2 : 0;
+          });
+          _aturTimerReview();
+        })
+        .catchError((_) {});
+  }
+
+  void _pilihSub(int sub) {
+    setState(() => _sub = sub);
+    _aturTimerReview();
   }
 
   Future<void> _load() async {
@@ -65,10 +172,16 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
         _requests = hasil[0] as List<PremiumHistory>;
         _subs = hasil[1] as List<PremiumSubscriber>;
         _kelola = hasil[2] as Json;
-        _modeManual = hasil[3] as bool;
+        final manual = hasil[3] as bool;
+        if (!_modeDiketahui || manual != _modeManual) {
+          _sub = manual ? 2 : 0;
+        }
+        _modeManual = manual;
+        _modeDiketahui = true;
         _terpilih.removeWhere((id) => !_requests.any((r) => r.id == id));
         _loading = false;
       });
+      _aturTimerReview();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -676,61 +789,97 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
     });
   }
 
-  Future<void> _aturQris() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text(
-          'QRIS DANA Business',
-          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+  /// Upload foto QRIS DANA Business dari galeri: decode QR dari gambar
+  /// terpilih lalu simpan payload-nya (paritas KartuModeBayar Kotlin).
+  Future<void> _uploadFotoQris() async {
+    if (_busy) return;
+    final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (pick == null || !mounted) return;
+    final bytes = await pick.readAsBytes();
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final kode = await bacaQrDiLatar(bytes);
+      if (!mounted) return;
+      if (kode == null) {
+        message(
+          context,
+          const AppFailure(
+            'QR tidak terbaca. Pakai foto yang jelas atau crop ke QR-nya.',
+          ),
+        );
+        return;
+      }
+      final merchant = await context.read<AppState>().cloud.premiumSimpanQris(
+        kode,
+      );
+      if (!mounted) return;
+      message(
+        context,
+        AppFailure(
+          'QRIS $merchant tersimpan, nominal dikonversi otomatis per paket.',
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Tempel payload QRIS DANA Business. Server mengubah nominalnya otomatis per paket.',
-              style: TextStyle(color: K.muted, fontSize: 12),
+      );
+    } catch (e) {
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Putuskan satu bukti di subtab Review, lalu muat ulang antreannya
+  /// (paritas ReviewManual.putuskan Kotlin).
+  Future<void> _putuskanReview(PremiumHistory r, {required bool setuju}) async {
+    var alasan = '';
+    if (!setuju) {
+      final ctrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: K.sheetSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          title: const Text(
+            'Tolak pembayaran?',
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+          ),
+          content: TextField(
+            controller: ctrl,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              hintText: 'Alasan (opsional)',
+              counterText: '',
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ctrl,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Payload QRIS'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Tolak'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    final kode = ctrl.text.trim();
-    ctrl.dispose();
-    if (ok != true || !mounted) return;
-    if (kode.isEmpty) {
-      message(context, 'Payload QRIS wajib diisi.');
-      return;
+      );
+      alasan = ctrl.text.trim();
+      ctrl.dispose();
+      if (ok != true || !mounted) return;
     }
-    final cloud = context.read<AppState>().cloud;
-    await _run(() async {
-      final merchant = await cloud.premiumSimpanQris(kode);
-      if (mounted) {
-        message(
-          context,
-          'QRIS ${merchant.isEmpty ? 'DANA' : merchant} tersimpan.',
-        );
-      }
-    });
+    setState(() => _reviewBusy = true);
+    try {
+      await context.read<AppState>().cloud.premiumPutuskan(
+        r.id,
+        setuju: setuju,
+        alasan: alasan,
+      );
+    } catch (e) {
+      if (mounted) setState(() => _reviewError = friendlyError(e));
+    }
+    await _muatReview();
+    if (mounted) setState(() => _reviewBusy = false);
   }
 
   String _rupiah(int nominal) {
@@ -808,7 +957,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
               child: _pil(
                 items: const ['Monitoring', 'Kelola'],
                 aktif: _tab,
-                onPilih: (i) => setState(() => _tab = i),
+                onPilih: _pilihTab,
               ),
             ),
             Expanded(
@@ -878,41 +1027,175 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
 
   Widget _buildMonitoring(double pad) {
     final aktifCount = _subs.where((s) => s.active).length;
+    // Sub-tab Monitoring Kotlin: mode manual menaruh Review paling depan.
+    final items = _modeManual
+        ? const ['Review', 'Pelanggan', 'Transaksi']
+        : const ['Pelanggan', 'Transaksi'];
+    final aktif = _modeManual ? (_sub + 1) % 3 : _sub;
     return Column(
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
-          child: _pil(
-            items: const ['Pelanggan', 'Transaksi'],
-            aktif: _sub,
-            onPilih: (i) => setState(() => _sub = i),
+          child: Row(
+            children: [
+              Expanded(child: _stat('Total', '${_subs.length}', K.text)),
+              const SizedBox(width: 8),
+              Expanded(child: _stat('Aktif', '$aktifCount', K.success)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _stat(
+                  'Kedaluwarsa',
+                  '${_subs.length - aktifCount}',
+                  K.rose,
+                ),
+              ),
+            ],
           ),
         ),
-        if (_sub == 0)
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
-            child: Row(
-              children: [
-                Expanded(child: _stat('Total', '${_subs.length}', K.text)),
-                const SizedBox(width: 8),
-                Expanded(child: _stat('Aktif', '$aktifCount', K.success)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _stat(
-                    'Kedaluwarsa',
-                    '${_subs.length - aktifCount}',
-                    K.rose,
-                  ),
-                ),
-              ],
-            ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
+          child: _pil(
+            items: items,
+            aktif: aktif,
+            onPilih: (i) => _pilihSub(_modeManual ? (i + 2) % 3 : i),
           ),
+        ),
         Expanded(
-          child: _sub == 0 ? _daftarPelanggan(pad) : _daftarTransaksi(pad),
+          child: switch (_sub) {
+            2 => _daftarReview(pad),
+            1 => _daftarTransaksi(pad),
+            _ => _daftarPelanggan(pad),
+          },
         ),
       ],
     );
   }
+
+  /// Subtab Review manual terpisah (paritas ReviewManual Kotlin): kartu
+  /// datar radius 20, isi rata tengah, bukti h300, Setujui/Tolak pil.
+  Widget _daftarReview(double pad) {
+    final list = _review;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 24),
+      children: [
+        if (_reviewError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              _reviewError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 12),
+            ),
+          ),
+        if (list == null)
+          const Text(
+            'Memuat…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: K.muted, fontSize: 12),
+          )
+        else if (list.isEmpty)
+          const Text(
+            'Tidak ada bukti yang menunggu review.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: K.muted, fontSize: 12),
+          )
+        else
+          for (final r in list)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    r.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                  if (r.note.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      r.note,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Poster(
+                    r.proofUrl,
+                    height: 300,
+                    fit: BoxFit.contain,
+                    label: 'Bukti bayar',
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _tombolManual(
+                          'Setujui',
+                          pilih: true,
+                          aktif: !_reviewBusy,
+                          onTap: () => _putuskanReview(r, setuju: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _tombolManual(
+                          'Tolak',
+                          pilih: false,
+                          aktif: !_reviewBusy,
+                          onTap: () => _putuskanReview(r, setuju: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// Tombol pil TombolManual Kotlin: radius 50, padding 16×12, teks putih
+  /// 12.5 bold; terpilih = isian aksi, tidak = permukaan kartu.
+  Widget _tombolManual(
+    String teks, {
+    required bool pilih,
+    bool aktif = true,
+    required VoidCallback onTap,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: aktif ? onTap : null,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: pilih ? K.aksiIsi.withValues(alpha: aktif ? 1 : .4) : K.surface,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        teks,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
 
   Widget _stat(String label, String nilai, Color warna) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
@@ -1298,52 +1581,59 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
       child: ListView(
         padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
         children: [
-          _kartu(
+          // KartuModeBayar Kotlin: pil Midtrans/DANA Business + upload
+          // foto QRIS dari galeri saat mode manual.
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Mode pembayaran',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  'Mode Pembayaran',
+                  style: TextStyle(
+                    color: K.text,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _busy || !_modeManual
-                            ? null
-                            : () => _gantiMode(false),
-                        child: Text(
-                          _modeManual ? 'Midtrans' : 'Midtrans aktif',
-                        ),
+                      child: _tombolManual(
+                        'Midtrans',
+                        pilih: !_modeManual,
+                        aktif: !_busy,
+                        onTap: () => _gantiMode(false),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _busy || _modeManual
-                            ? null
-                            : () => _gantiMode(true),
-                        child: Text(
-                          _modeManual ? 'DANA aktif' : 'DANA Business',
-                        ),
+                      child: _tombolManual(
+                        'DANA Business',
+                        pilih: _modeManual,
+                        aktif: !_busy,
+                        onTap: () => _gantiMode(true),
                       ),
                     ),
                   ],
                 ),
                 if (_modeManual) ...[
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _busy ? null : _aturQris,
-                      child: const Text('Atur payload QRIS DANA'),
-                    ),
+                  const SizedBox(height: 10),
+                  _tombolManual(
+                    _busy ? 'Memproses…' : 'Upload Foto QRIS DANA Business',
+                    pilih: false,
+                    aktif: !_busy,
+                    onTap: _uploadFotoQris,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
                   const Text(
-                    'Pembayaran manual: setujui bukti di Monitoring, Transaksi.',
+                    'Pembayaran manual: setujui bukti di tab Monitoring, bagian Review.',
                     style: TextStyle(color: K.muted, fontSize: 11),
                   ),
                 ],
@@ -1382,7 +1672,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen> {
               ),
               TextButton.icon(
                 onPressed: _busy ? null : _tambahPaket,
-                icon: const Icon(Icons.add_rounded, size: 18),
+                icon: const Icon(KyoraIcons.plus, size: 18),
                 label: const Text('Tambah'),
               ),
             ],

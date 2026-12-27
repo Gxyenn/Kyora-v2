@@ -58,31 +58,20 @@ class _KyroomScreenState extends State<KyroomScreen> {
 
   Future<void> _buat() async {
     final ctrl = TextEditingController();
-    final nama = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Buat Kyroom'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 40,
-          decoration: const InputDecoration(
-            labelText: 'Nama room',
-            counterText: '',
-          ),
+    final nama = await showKyoraDialog<String>(
+      context,
+      judul: 'Buat Kyroom',
+      anak: TextField(
+        controller: ctrl,
+        autofocus: true,
+        maxLength: 40,
+        decoration: const InputDecoration(
+          labelText: 'Nama room',
+          counterText: '',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
-            child: const Text('Buat'),
-          ),
-        ],
       ),
+      labelKonfirmasi: 'Buat',
+      onKonfirmasi: () => Navigator.pop(context, ctrl.text.trim()),
     );
     ctrl.dispose();
     if (nama == null || nama.isEmpty || !mounted) return;
@@ -496,27 +485,15 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
 
   Future<void> _tanyaKeluar() async {
     final room = _room;
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Leave room?'),
-        content: Text(
-          room != null && room.sayaHost && room.anggota.length > 1
-              ? 'Another member will become the host.'
-              : 'You will stop hearing the chat.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Leave', style: TextStyle(color: K.rose)),
-          ),
-        ],
-      ),
+    final yakin = await showKyoraDialog<bool>(
+      context,
+      judul: 'Leave room?',
+      isi: room != null && room.sayaHost && room.anggota.length > 1
+          ? 'Another member will become the host.'
+          : 'You will stop hearing the chat.',
+      labelBatal: 'Cancel',
+      labelKonfirmasi: 'Leave',
+      bahaya: true,
     );
     if (yakin == true && mounted) await _keluar();
   }

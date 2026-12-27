@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../kyora_icons.dart';
 
 // Urutan, nama, dan warna sama dengan ClanBanner.kt (satu style tiap 50 level).
 const namaTingkatClan = [
@@ -180,7 +181,7 @@ class KartuBadgeClan extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: K.muted),
+              const Icon(KyoraIcons.chevronRight, color: K.muted),
             ],
           ),
         ),
@@ -232,8 +233,8 @@ class ClanBadgeScreen extends StatelessWidget {
                     ),
                     trailing: Icon(
                       level >= i * 50 + r * 10
-                          ? Icons.check_circle_rounded
-                          : Icons.lock_rounded,
+                          ? KyoraIcons.checkCircle
+                          : KyoraIcons.lock,
                       size: 18,
                       color: level >= i * 50 + r * 10 ? K.success : K.muted,
                     ),

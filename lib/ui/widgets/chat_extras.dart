@@ -130,7 +130,12 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
         mime,
         'stiker',
       );
-      await cloud.stikerTambah(url);
+      try {
+        await cloud.stikerTambah(url);
+      } catch (_) {
+        cloud.hapusDiLatar(url);
+        rethrow;
+      }
       await _loadStiker();
     } catch (e) {
       if (mounted) message(context, e);
@@ -140,22 +145,11 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
   }
 
   Future<void> _hapusStiker(String url) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Hapus stiker ini?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Hapus', style: TextStyle(color: K.destructive)),
-          ),
-        ],
-      ),
+    final ok = await showKyoraDialog<bool>(
+      context,
+      judul: 'Hapus stiker ini?',
+      labelKonfirmasi: 'Hapus',
+      bahaya: true,
     );
     if (ok != true || !mounted) return;
     try {
@@ -449,27 +443,16 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
 
   Future<void> _tambahUrlGif(AppState app) async {
     final ctrl = TextEditingController();
-    final url = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Tambah tautan GIF'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'https://…'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
-            child: const Text('Simpan'),
-          ),
-        ],
+    final url = await showKyoraDialog<String>(
+      context,
+      judul: 'Tambah tautan GIF',
+      anak: TextField(
+        controller: ctrl,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'https://…'),
       ),
+      labelKonfirmasi: 'Simpan',
+      onKonfirmasi: () => Navigator.pop(context, ctrl.text.trim()),
     );
     ctrl.dispose();
     if (url == null || !url.startsWith('http') || !mounted) return;
@@ -624,7 +607,10 @@ class ReactionBar extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onReact(i),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: hasil?.mine == i
                       ? K.accent.withValues(alpha: .24)

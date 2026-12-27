@@ -250,39 +250,28 @@ class _CommentsSheetState extends State<CommentsSheet> {
     final snippet = c.body.length > 110
         ? '${c.body.substring(0, 110)}…'
         : c.body;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Hapus komentar ini?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '"$snippet"',
-              style: const TextStyle(color: K.muted, fontSize: 12, height: 1.5),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              total == 0
-                  ? 'Komentar ini akan dihapus permanen.'
-                  : 'Komentar ini beserta $total balasannya akan dihapus permanen.',
-              style: const TextStyle(color: K.rose, fontSize: 11),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
+    final yes = await showKyoraDialog<bool>(
+      context,
+      judul: 'Hapus komentar ini?',
+      anak: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '"$snippet"',
+            style: const TextStyle(color: K.muted, fontSize: 12, height: 1.5),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Hapus', style: TextStyle(color: K.destructive)),
+          const SizedBox(height: 10),
+          Text(
+            total == 0
+                ? 'Komentar ini akan dihapus permanen.'
+                : 'Komentar ini beserta $total balasannya akan dihapus permanen.',
+            style: const TextStyle(color: K.rose, fontSize: 11),
           ),
         ],
       ),
+      labelKonfirmasi: 'Hapus',
+      bahaya: true,
     );
     if (yes != true || !mounted) return;
     try {
@@ -919,12 +908,12 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   Widget _buildThread(CommentItem comment) {
     final viewer = context.read<AppState>().user;
+    // Persis Kotlin: hanya pemilik komentar atau akun ber-role admin
+    // (isAdminViewer) yang bisa menghapus; Developer/pemilik non-admin
+    // tidak ditawari tombol hapus di UI.
     final canDelete =
         comment.userId.isNotEmpty &&
-        (comment.userId == viewer?.id ||
-            (viewer?.isAdmin ?? false) ||
-            (viewer?.isDeveloper ?? false) ||
-            (viewer != null && AppConfig.isOwner(viewer.email)));
+        (comment.userId == viewer?.id || (viewer?.isAdmin ?? false));
     final expanded = !_collapsed.contains(comment.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -988,10 +977,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       final expanded = !_collapsed.contains(reply.id);
       final canDelete =
           reply.userId.isNotEmpty &&
-          (reply.userId == viewer?.id ||
-              (viewer?.isAdmin ?? false) ||
-              (viewer?.isDeveloper ?? false) ||
-              (viewer != null && AppConfig.isOwner(viewer.email)));
+          (reply.userId == viewer?.id || (viewer?.isAdmin ?? false));
       final content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -63,7 +63,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
       context: context,
       barrierColor: Colors.black.withValues(alpha: .45),
       builder: (dialogContext) => Dialog(
-        backgroundColor: K.background,
+        backgroundColor: K.sheetSurface,
         insetPadding: EdgeInsets.fromLTRB(12, 56, 12, widget.bottom + 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         clipBehavior: Clip.antiAlias,

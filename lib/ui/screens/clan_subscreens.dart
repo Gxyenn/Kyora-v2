@@ -264,12 +264,14 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     );
     if (pick == null || !mounted) return;
     final cloud = context.read<AppState>().cloud;
+    String? fotoTerunggah;
     try {
       final url = await uploadChatPhoto(
         context: context,
         file: pick,
         jenis: 'chat_clan',
       );
+      fotoTerunggah = url;
       await cloud.sendClanChat(
         widget.clanId,
         '#imgs $url',
@@ -279,6 +281,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
       setState(() => _reply = null);
       await _poll();
     } catch (e) {
+      cloud.hapusDiLatar(fotoTerunggah);
       if (mounted) message(context, e);
     }
   }
@@ -295,12 +298,12 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.reply_rounded),
+              leading: const Icon(KyoraIcons.reply),
               title: const Text('Balas'),
               onTap: () => Navigator.pop(sheet, 'reply'),
             ),
             ListTile(
-              leading: const Icon(Icons.person_rounded),
+              leading: const Icon(KyoraIcons.person),
               title: Text('Lihat profil ${m.name}'),
               onTap: () => Navigator.pop(sheet, 'profile'),
             ),
@@ -329,7 +332,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 onTap: () => Navigator.pop(sheet, 'delete'),
               ),
               ListTile(
-                leading: const Icon(Icons.volume_off_rounded),
+                leading: const Icon(KyoraIcons.volumeOff),
                 title: const Text('Bisukan 30 menit'),
                 onTap: () => Navigator.pop(sheet, 'mute'),
               ),
@@ -475,7 +478,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                         const Padding(
                           padding: EdgeInsets.only(left: 4),
                           child: Icon(
-                            Icons.volume_off_rounded,
+                            KyoraIcons.volumeOff,
                             size: 11,
                             color: K.rose,
                             semanticLabel: 'Dibisukan',
@@ -540,10 +543,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                           width: 90,
                           height: 60,
                           child: Center(
-                            child: Icon(
-                              Icons.broken_image_rounded,
-                              color: K.muted,
-                            ),
+                            child: Icon(KyoraIcons.brokenImage, color: K.muted),
                           ),
                         ),
                       ),
@@ -565,7 +565,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                               height: 110,
                               child: Center(
                                 child: Icon(
-                                  Icons.broken_image_rounded,
+                                  KyoraIcons.brokenImage,
                                   color: K.muted,
                                 ),
                               ),
@@ -686,7 +686,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(KyoraIcons.close, size: 18),
                     onPressed: () => setState(() {
                       _edit = null;
                       _input.clear();
@@ -731,7 +731,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(KyoraIcons.close, size: 18),
                     onPressed: () => setState(() => _reply = null),
                   ),
                 ],
@@ -777,7 +777,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   ),
                   IconButton(
                     onPressed: _sending ? null : _send,
-                    icon: Icon(Icons.send_rounded, color: K.accent),
+                    icon: Icon(KyoraIcons.send, color: K.accent),
                   ),
                 ],
               ),
@@ -1009,11 +1009,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.live_tv_rounded,
-                            color: K.accent,
-                            size: 18,
-                          ),
+                          Icon(KyoraIcons.liveTv, color: K.accent, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -1062,10 +1058,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                 animeSlug: r.animeSlug,
                                 animeTitle: r.animeTitle,
                               ),
-                              icon: const Icon(
-                                Icons.play_arrow_rounded,
-                                size: 18,
-                              ),
+                              icon: const Icon(KyoraIcons.playArrow, size: 18),
                               label: const Text('Tonton'),
                             ),
                           const Spacer(),
@@ -1224,7 +1217,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                         ),
                         IconButton(
                           onPressed: _sending ? null : _send,
-                          icon: Icon(Icons.send_rounded, color: K.accent),
+                          icon: Icon(KyoraIcons.send, color: K.accent),
                         ),
                       ],
                     ),
@@ -2257,28 +2250,16 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
     String initial = '',
   }) async {
     final c = TextEditingController(text: initial);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: label),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Lanjut'),
-          ),
-        ],
+    final ok = await showKyoraDialog<bool>(
+      context,
+      judul: title,
+      anak: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: label),
       ),
+      labelKonfirmasi: 'Lanjut',
     );
     final n = int.tryParse(c.text.trim());
     c.dispose();
@@ -2309,28 +2290,16 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
     );
     if (n == null || n < 1 || !mounted) return;
     final note = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Catatan pengeluaran'),
-        content: TextField(
-          controller: note,
-          autofocus: true,
-          maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Catatan'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Simpan'),
-          ),
-        ],
+    final ok = await showKyoraDialog<bool>(
+      context,
+      judul: 'Catatan pengeluaran',
+      anak: TextField(
+        controller: note,
+        autofocus: true,
+        maxLength: 200,
+        decoration: const InputDecoration(labelText: 'Catatan'),
       ),
+      labelKonfirmasi: 'Simpan',
     );
     final text = note.text.trim();
     note.dispose();

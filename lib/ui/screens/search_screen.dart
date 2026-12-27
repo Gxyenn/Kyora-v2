@@ -23,13 +23,34 @@ class SearchScreen extends StatefulWidget {
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
-  final TextEditingController _text = TextEditingController();
+class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
+  // Query + kata terkirim direstorasi (rememberSaveable Kotlin).
+  final RestorableTextEditingController _textR =
+      RestorableTextEditingController();
+  TextEditingController get _text => _textR.value;
+  final RestorableString _submittedR = RestorableString('');
+  String get _submitted => _submittedR.value;
+  set _submitted(String v) => _submittedR.value = v;
   Timer? _debounce;
   Timer? _timerSimpan;
   List<String> _recent = [];
   String _query = '';
-  String _submitted = '';
+
+  @override
+  String? get restorationId => 'search';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_textR, 'query');
+    registerForRestoration(_submittedR, 'submitted');
+    if (initialRestore && _text.text.trim().isNotEmpty) {
+      // Hasil dicari ulang untuk query yang direstorasi.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _changed(_text.text);
+      });
+    }
+  }
+
   PagerKatalog? _pager;
   String _jadwalSimpanUntuk = '';
   int _mode = 0; // 0 = katalog, 1 = pengguna
@@ -182,101 +203,90 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetCtx).height * .7,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    await showKyoraSheet<void>(
+      context,
+      builder: (sheetCtx) => SizedBox(
+        height: MediaQuery.sizeOf(sheetCtx).height * .64,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'All Genres',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${genres.length} genres',
-                      style: const TextStyle(
-                        color: K.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: K.accent.withValues(alpha: .16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
                 ),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        for (final g in genres)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Navigator.pop(sheetCtx);
-                              openPage(
-                                context,
-                                GenreBrowseScreen(initialSlug: g.slug),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: K.surface,
-                                borderRadius: BorderRadius.circular(50),
-                              ),
-                              child: Text(
-                                g.name,
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(width: double.infinity, height: 20),
-                      ],
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'All Genres',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                     ),
+                  ),
+                ),
+                Text(
+                  '${genres.length} genres',
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final g in genres)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          openPage(
+                            context,
+                            GenreBrowseScreen(initialSlug: g.slug),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: K.surface,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            g.name,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: double.infinity, height: 20),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -375,7 +385,8 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _debounce?.cancel();
     _timerSimpan?.cancel();
-    _text.dispose();
+    _textR.dispose();
+    _submittedR.dispose();
     super.dispose();
   }
 

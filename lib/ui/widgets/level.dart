@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/cloud_api.dart';
 import '../theme.dart';
 import 'clan_badge.dart';
+import '../kyora_icons.dart';
 
 /// Level & XP — port `XpStore.kt` + `Level.kt`: 1.000 XP = 1 level, mulai Lv.1.
 const int xpPerLevel = 1000;
@@ -760,7 +761,7 @@ class _BarisTier extends StatelessWidget {
             ),
           ),
           Icon(
-            terbuka ? Icons.check_circle_rounded : Icons.lock_rounded,
+            terbuka ? KyoraIcons.checkCircle : KyoraIcons.lock,
             size: 20,
             color: aktif
                 ? Colors.white

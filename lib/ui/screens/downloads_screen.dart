@@ -58,14 +58,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   DownloadManager.instance.tasks.any((t) => t.status == 'error')
                   ? IconButton(
                       tooltip: 'Retry all',
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(KyoraIcons.refresh),
                       onPressed: () => DownloadManager.instance.retryAll(),
                     )
                   : const SizedBox.shrink(),
             ),
             IconButton(
               tooltip: 'Ganti mode',
-              icon: const Icon(Icons.swap_horiz_rounded),
+              icon: const Icon(KyoraIcons.tukar),
               onPressed: () async {
                 final pilih = await pilihMode(context, mode);
                 if (pilih != null && mounted) setState(() => _mode = pilih);
@@ -211,10 +211,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: () => _detailUnduhan(context, t),
-                            icon: const Icon(
-                              Icons.info_outline_rounded,
-                              size: 16,
-                            ),
+                            icon: const Icon(KyoraIcons.info, size: 16),
                             label: const Text('Detail'),
                           ),
                           if (t.status == 'error')
@@ -222,7 +219,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               onPressed: () => DownloadManager.instance.resume(
                                 t.episodeSlug,
                               ),
-                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              icon: const Icon(KyoraIcons.refresh, size: 16),
                               label: const Text('Coba lagi'),
                             )
                           else if (t.done)
@@ -262,28 +259,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                             ),
                           TextButton.icon(
                             onPressed: () async {
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (d) => AlertDialog(
-                                  backgroundColor: K.sheetSurface,
-                                  title: const Text('Hapus unduhan?'),
-                                  content: Text(
+                              final ok = await showKyoraDialog<bool>(
+                                context,
+                                judul: 'Hapus unduhan?',
+                                isi:
                                     '${t.animeTitle} — ${t.episodeTitle} akan dihapus dari perangkat.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d, false),
-                                      child: const Text('Batal'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d, true),
-                                      child: const Text(
-                                        'Hapus',
-                                        style: TextStyle(color: K.destructive),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                labelKonfirmasi: 'Hapus',
+                                bahaya: true,
                               );
                               if (ok == true) {
                                 await DownloadManager.instance.delete(
@@ -331,30 +313,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             onPressed: () async {
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (d) => AlertDialog(
-                                  backgroundColor: K.sheetSurface,
-                                  title: const Text(
-                                    'Hapus semua unduhan judul ini?',
-                                  ),
-                                  content: Text(
+                              final ok = await showKyoraDialog<bool>(
+                                context,
+                                judul: 'Hapus semua unduhan judul ini?',
+                                isi:
                                     '${g.length} $satuan ${g.first.animeTitle} akan dihapus dari perangkat.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d, false),
-                                      child: const Text('Batal'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d, true),
-                                      child: const Text(
-                                        'Hapus',
-                                        style: TextStyle(color: K.destructive),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                labelKonfirmasi: 'Hapus',
+                                bahaya: true,
                               );
                               if (ok == true) {
                                 await DownloadManager.instance.hapusJudul(
@@ -652,45 +617,38 @@ void _detailUnduhan(BuildContext context, DownloadTask t) {
     'error' => 'Gagal',
     _ => 'Menunggu antrean',
   };
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (sheet) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${t.animeTitle} — ${t.episodeTitle}',
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (final teks in [
-              baris('Status', status),
-              baris('Kualitas', t.quality.isEmpty ? '—' : t.quality),
-              if (!t.komik && t.host.isNotEmpty) baris('Sumber', t.host),
-              if (t.komik && t.total > 0)
-                baris('Halaman', '${t.received}/${t.total}'),
-              baris('Ukuran', formatUkuranUnduhan(t.ukuran)),
-              if (t.error.isNotEmpty) baris('Galat', t.error),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  teks,
-                  style: const TextStyle(color: K.muted, fontSize: 12.5),
-                ),
-              ),
-          ],
+  showKyoraSheet<void>(
+    context,
+    builder: (sheet) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${t.animeTitle} — ${t.episodeTitle}',
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        for (final teks in [
+          baris('Status', status),
+          baris('Kualitas', t.quality.isEmpty ? '—' : t.quality),
+          if (!t.komik && t.host.isNotEmpty) baris('Sumber', t.host),
+          if (t.komik && t.total > 0)
+            baris('Halaman', '${t.received}/${t.total}'),
+          baris('Ukuran', formatUkuranUnduhan(t.ukuran)),
+          if (t.error.isNotEmpty) baris('Galat', t.error),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              teks,
+              style: const TextStyle(color: K.muted, fontSize: 12.5),
+            ),
+          ),
+      ],
     ),
   );
 }

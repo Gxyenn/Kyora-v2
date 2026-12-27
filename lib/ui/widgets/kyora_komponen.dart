@@ -299,6 +299,7 @@ Future<T?> showKyoraDialog<T>(
   String? labelKonfirmasi,
   bool bahaya = false,
   bool bisaDitutup = true,
+  VoidCallback? onKonfirmasi,
 }) => showDialog<T>(
   context: context,
   barrierDismissible: bisaDitutup,
@@ -312,6 +313,7 @@ Future<T?> showKyoraDialog<T>(
       labelBatal: labelBatal,
       labelKonfirmasi: labelKonfirmasi,
       bahaya: bahaya,
+      onKonfirmasi: onKonfirmasi,
     ),
   ),
 );

@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cloud_api.dart';
+import '../../data/media_upload.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -17,6 +19,7 @@ import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
 import 'background_adjust_screen.dart';
 import 'image_crop_screen.dart';
+import 'premium_screen.dart';
 
 /// Edit Profil — port `ProfileSettingsScreen.kt`: foto/avatar (potong + ikon),
 /// banner/background (blur, zoom, geser), nama/bio/username, lencana & bingkai,
@@ -40,6 +43,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   bool _blur = false;
   double _scale = 1, _shiftX = 0, _shiftY = 0;
   bool _bgDirty = false;
+  // Banner terunggah yang belum disimpan: draf media yang wajib dibersihkan
+  // bila diganti/dibuang/layar ditutup (paritas drafMedia Kotlin).
+  String? _bgDrafUrl;
+  CloudApi? _cloud;
   bool _busy = false;
   String? _pesan;
   bool _galat = false;
@@ -60,6 +67,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     if (_initialized) return;
     _initialized = true;
     final app = context.read<AppState>();
+    _cloud = app.cloud;
     final user = app.user;
     if (user != null) {
       _avatarUrl = user.avatar;
@@ -78,6 +86,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   @override
   void dispose() {
+    // Keluar layar dengan banner draf belum disimpan: hapus di latar.
+    final draf = _bgDrafUrl;
+    if (draf != null) _cloud?.hapusSemuaDiLatar([draf]);
     _nama.dispose();
     _bio.dispose();
     _handle.dispose();
@@ -127,9 +138,32 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     });
   }
 
-  bool _isGif(XFile file) {
-    final mime = (file.mimeType ?? '').toLowerCase();
-    return mime == 'image/gif' || file.path.toLowerCase().endsWith('.gif');
+  bool _isGif(XFile file, List<int> bytes) =>
+      adalahGif(mime: file.mimeType, nama: file.name, bytes: bytes);
+
+  /// Dialog gate Premium (`infoJeda` Kotlin): judul "Khusus Premium",
+  /// tombol "Tutup" + "Buka Premium".
+  Future<void> _dialogKhususPremium(String isi) async {
+    final buka = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khusus Premium'),
+        content: Text(isi),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tutup'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Buka Premium'),
+          ),
+        ],
+      ),
+    );
+    if (buka == true && mounted) {
+      await openPage(context, const PremiumScreen());
+    }
   }
 
   Future<void> _gantiAvatar() async {
@@ -139,6 +173,35 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
+      final app = context.read<AppState>();
+      if (_isGif(file, bytes)) {
+        // GIF khusus Premium/admin/Developer; diunggah apa adanya (tanpa
+        // potong) supaya animasinya tetap jalan — persis Kotlin. Pengguna
+        // biasa ditolak dengan dialog gate, bukan dipotong jadi PNG.
+        final galat = galatGifAvatar(
+          bytes: bytes,
+          aksesPremium: app.premiumAccess,
+        );
+        if (galat != null) {
+          if (!app.premiumAccess) {
+            await _dialogKhususPremium(galat);
+          } else {
+            _info(galat, error: true);
+          }
+          return;
+        }
+        setState(() => _busy = true);
+        _info('Mengunggah foto profil…');
+        final url = await app.cloud.uploadMedia(bytes, 'image/gif', 'avatar');
+        await app.updateAvatar(url);
+        if (!mounted) return;
+        setState(() {
+          _avatarUrl = url;
+          _busy = false;
+        });
+        _info('Foto profil tersimpan.');
+        return;
+      }
       final cropped = await Navigator.of(context).push<Uint8List>(
         MaterialPageRoute(
           builder: (_) => ImageCropScreen(
@@ -151,9 +214,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (cropped == null || !mounted) return;
       setState(() => _busy = true);
       _info('Mengunggah foto profil…');
-      final app = context.read<AppState>();
       final url = await app.cloud.uploadMedia(cropped, 'image/png', 'avatar');
-      await app.updateAvatar(url);
+      try {
+        await app.updateAvatar(url);
+      } catch (_) {
+        app.cloud.hapusDiLatar(url);
+        rethrow;
+      }
       if (!mounted) return;
       setState(() {
         _avatarUrl = url;
@@ -228,7 +295,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       Uint8List kirim = bytes;
       String mime = 'image/png';
       String tipe = 'image';
-      if (_isGif(file)) {
+      if (_isGif(file, bytes)) {
+        if (bytes.length >= maksBackgroundByte) {
+          _info('Ukuran background harus di bawah 10 MB.', error: true);
+          return;
+        }
         tipe = 'gif';
         mime = 'image/gif';
       } else {
@@ -247,8 +318,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       setState(() => _busy = true);
       _info('Mengunggah banner…');
       final url = await app.cloud.uploadMedia(kirim, mime, 'background');
-      if (!mounted) return;
+      if (!mounted) {
+        app.cloud.hapusDiLatar(url);
+        return;
+      }
+      // Ganti media: draf banner sebelumnya dibuang.
+      if (_bgDrafUrl != null && _bgDrafUrl != url) {
+        app.cloud.hapusDiLatar(_bgDrafUrl);
+      }
       setState(() {
+        _bgDrafUrl = url;
         _bgUrl = url;
         _bgType = tipe;
         _bgDirty = true;
@@ -275,8 +354,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
-      if (bytes.length > 10 * 1024 * 1024) {
-        _info('Ukuran video harus di bawah 10 MB.', error: true);
+      if (bytes.length >= maksBackgroundByte) {
+        _info('Ukuran background harus di bawah 10 MB.', error: true);
         return;
       }
       setState(() => _busy = true);
@@ -286,8 +365,15 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         'video/mp4',
         'background',
       );
-      if (!mounted) return;
+      if (!mounted) {
+        app.cloud.hapusDiLatar(url);
+        return;
+      }
+      if (_bgDrafUrl != null && _bgDrafUrl != url) {
+        app.cloud.hapusDiLatar(_bgDrafUrl);
+      }
       setState(() {
+        _bgDrafUrl = url;
         _bgUrl = url;
         _bgType = 'video';
         _bgDirty = true;
@@ -313,6 +399,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         shiftX: _shiftX,
         shiftY: _shiftY,
       );
+      _bgDrafUrl = null;
       if (!mounted) return;
       setState(() {
         _bgDirty = false;
@@ -328,6 +415,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _hapusBanner() async {
     if (_busy) return;
+    // Draf banner yang belum disimpan ikut dibuang.
+    if (_bgDrafUrl != null) {
+      context.read<AppState>().cloud.hapusDiLatar(_bgDrafUrl);
+      _bgDrafUrl = null;
+    }
     setState(() => _busy = true);
     try {
       await context.read<AppState>().updateBackground(
@@ -865,6 +957,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 scale: _scale,
                 shiftX: _shiftX,
                 shiftY: _shiftY,
+                radius: 0,
               ),
             ),
           ),

@@ -12,6 +12,7 @@ import '../data/download_service.dart';
 import '../data/models.dart';
 import '../data/clan.dart';
 import '../data/extra_models.dart';
+import '../data/media_upload.dart';
 import '../data/notifikasi_lokal.dart';
 import '../data/push_payload.dart';
 import '../data/push_service.dart';
@@ -1385,6 +1386,13 @@ class AppState extends ChangeNotifier {
   Future<void> updateAvatar(String url) async {
     final current = user;
     if (current == null) return;
+    if (url == current.avatar) return;
+    // Foto profil GIF khusus Premium/admin/Developer (`gantiAvatar` Kotlin).
+    if (urlGif(url) && !premiumAccess) {
+      throw const AppFailure(
+        'Foto profil GIF khusus Premium. Buka Premium untuk memasangnya.',
+      );
+    }
     final updated = await cloud.saveProfile({
       ...current.loginPayload,
       'avatar_url': url,

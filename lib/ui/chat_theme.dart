@@ -540,54 +540,89 @@ bool bolehPakaiTemaChat({
 
 /// Penyimpanan tema chat aktif — port `ThemeStore.kt` Kotlin.
 ///
+/// Disimpan **per akun**: kunci `tema_<akunId>` (`tema_tamu` bila belum
+/// masuk), pola sama seperti Kotlin, sehingga berganti akun berarti
+/// berganti tema. Kunci global lama Flutter (`kyora_chat_tema`) dimigrasi
+/// sekali ke kunci akun saat akun dikenal, lalu dihapus.
+///
 /// Fitur Premium: akun tanpa hak selalu memakai tema bawaan, dan tema yang
 /// pernah tersimpan **dihapus** (bukan sekadar diabaikan) supaya tidak
 /// muncul lagi saat masa Premium habis. Pengecualian Kotlin: saat akun
 /// belum dikenal (aplikasi baru dibuka) jangan hapus apa pun, supaya tema
-/// milik akun Premium tidak hilang sebelum login — [akunDikenal] false.
+/// milik akun Premium tidak hilang sebelum login — [akunId] null.
 class ChatThemeStore extends ValueNotifier<TemaChat> {
   ChatThemeStore() : super(katalogTemaChat.first);
 
   static final ChatThemeStore instance = ChatThemeStore();
-  static const _prefKey = 'kyora_chat_tema';
+
+  /// Kunci global lama (sebelum per-akun); hanya untuk migrasi.
+  static const _kunciLama = 'kyora_chat_tema';
+  static const _awalanKunci = 'tema_';
+
+  static String _kunci(String? akunId) => '$_awalanKunci${akunId ?? 'tamu'}';
 
   Future<void> load({
     SharedPreferences? prefs,
     bool premiumAccess = false,
-    bool akunDikenal = false,
+    String? akunId,
   }) async {
     final p = prefs ?? await SharedPreferences.getInstance();
     if (!premiumAccess) {
-      if (akunDikenal) await p.remove(_prefKey);
+      if (akunId != null) {
+        await p.remove(_kunci(akunId));
+        await p.remove(_kunciLama);
+      }
       value = katalogTemaChat.first;
       return;
     }
-    value = temaChatById(p.getString(_prefKey));
+    // Migrasi kunci global lama ke kunci akun ini (sekali, saat dikenal).
+    final lama = p.getString(_kunciLama);
+    if (akunId != null && lama != null) {
+      if (p.getString(_kunci(akunId)) == null) {
+        await p.setString(_kunci(akunId), lama);
+      }
+      await p.remove(_kunciLama);
+    }
+    value = temaChatById(p.getString(_kunci(akunId)) ?? lama);
   }
 
   /// Simpan pilihan; true bila tema yang diminta benar-benar terpasang.
-  /// Non-Premium: tersimpan dihapus + kembali bawaan (Kotlin `simpan`).
+  /// Non-Premium: semua tema tersimpan dihapus + kembali bawaan
+  /// (Kotlin `simpan` memanggil `hapusTersimpan` tanpa akun).
   Future<bool> select(
     TemaChat tema, {
     SharedPreferences? prefs,
     bool premiumAccess = false,
+    String? akunId,
   }) async {
     final p = prefs ?? await SharedPreferences.getInstance();
     if (!premiumAccess) {
-      await p.remove(_prefKey);
-      value = katalogTemaChat.first;
+      await hapusTersimpan(prefs: p);
       return tema.bawaan;
     }
-    if (value.id == tema.id) return true;
     value = tema;
-    await p.setString(_prefKey, tema.id);
+    await p.setString(_kunci(akunId), tema.id);
+    await p.remove(_kunciLama);
     return true;
   }
 
-  /// Hapus tema tersimpan + kembali bawaan (`hapusTersimpan` Kotlin).
-  Future<void> hapusTersimpan([SharedPreferences? prefs]) async {
+  /// Hapus tema tersimpan + kembali bawaan (`hapusTersimpan` Kotlin):
+  /// [akunId] terisi = kunci akun itu saja; null = semua kunci `tema_*`
+  /// (dan kunci global lama).
+  Future<void> hapusTersimpan({
+    SharedPreferences? prefs,
+    String? akunId,
+  }) async {
     final p = prefs ?? await SharedPreferences.getInstance();
-    await p.remove(_prefKey);
+    if (akunId != null) {
+      await p.remove(_kunci(akunId));
+    } else {
+      for (final kunci in p.getKeys().where(
+        (k) => k.startsWith(_awalanKunci) || k == _kunciLama,
+      )) {
+        await p.remove(kunci);
+      }
+    }
     value = katalogTemaChat.first;
   }
 }
@@ -754,6 +789,7 @@ class _ChatEffectPainter extends CustomPainter {
 Future<void> showChatThemeSheet(
   BuildContext context, {
   bool premiumAccess = false,
+  String? akunId,
 }) async {
   final aktif = ChatThemeStore.instance.value;
   await showKyoraSheet<void>(
@@ -812,6 +848,7 @@ Future<void> showChatThemeSheet(
                     await ChatThemeStore.instance.select(
                       t,
                       premiumAccess: premiumAccess,
+                      akunId: akunId,
                     );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },

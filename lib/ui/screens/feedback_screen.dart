@@ -48,8 +48,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       _sending = true;
       _error = null;
     });
+    final images = <String>[];
     try {
-      final images = <String>[];
       if (_foto != null) {
         final url = await app.cloud.uploadMedia(_foto!, _fotoMime, 'feedback');
         images.add(url);
@@ -74,6 +74,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _foto = null;
       });
     } catch (e) {
+      // Foto terunggah tapi masukan gagal terkirim: bersihkan drafnya.
+      if (images.isNotEmpty) app.cloud.hapusSemuaDiLatar(images);
       if (!mounted) return;
       setState(() {
         _sending = false;

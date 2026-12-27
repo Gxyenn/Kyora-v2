@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -13,7 +14,12 @@ import 'profile_settings_screen.dart';
 const Color _permukaan = Color(0x0DFFFFFF);
 const Color _isian = Color(0x0AFFFFFF);
 
-/// Halaman Pengaturan — mengikuti susunan `SettingsScreen.kt`.
+/// Halaman Pengaturan — port `SettingsScreen.kt`: susunan, ikon, dan
+/// kebijakan bahasa persis Kotlin (judul bagian campuran Inggris/Indonesia
+/// apa adanya, keterangan mengikuti layar aslinya).
+///
+/// Deviasi tercatat (ekstra Flutter dipertahankan): pemilih aksen
+/// "Gaya aplikasi" dan sakelar "Kurangi animasi" tidak ada di Kotlin.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -22,11 +28,15 @@ class SettingsScreen extends StatelessWidget {
     final app = context.watch<AppState>();
     final user = app.user;
     final xp = app.userXp;
+    // Status Premium di kartu ini persis Kotlin: premiumUntil saja,
+    // bukan premiumAccess (admin/Developer/owner tidak ikut).
+    final premiumAktif =
+        (user?.premiumUntil ?? 0) > DateTime.now().millisecondsSinceEpoch;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 18, 12, 32),
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 120),
           children: [
             if (user != null) ...[
               Material(
@@ -45,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  subtitle: const Text('Ubah foto, nama, dan dekorasi'),
+                  subtitle: const Text('Edit photo, name, decorations'),
                   trailing: const Icon(KyoraIcons.chevronRight),
                   onTap: () => openPage(context, const ProfileSettingsScreen()),
                 ),
@@ -81,7 +91,7 @@ class SettingsScreen extends StatelessWidget {
             _Bagian(
               icon: KyoraIcons.highQuality,
               judul: 'Kualitas default',
-              keterangan: 'Dipakai saat video mulai diputar',
+              keterangan: 'Used when a video starts playing',
               isi: [
                 Row(
                   children: [
@@ -116,25 +126,25 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             _Bagian(
-              icon: Icons.play_circle_outline_rounded,
+              icon: KyoraIcons.playCircle,
               judul: 'Gestur Kyora',
               keterangan: 'Kendali saat menonton',
               isi: [
                 _Sakelar(
-                  'Gestur layar',
-                  'Ketuk dua kali untuk lompat 10 detik',
+                  'Screen gestures',
+                  'Swipe for brightness and volume, double tap to skip 10 seconds',
                   app.gestures,
                   app.setGestures,
                 ),
                 _Sakelar(
-                  'Putar episode berikutnya',
-                  'Lanjut otomatis saat video selesai',
+                  'Play next episode',
+                  'Continue automatically when a video ends',
                   app.autoplay,
                   app.setAutoplay,
                 ),
                 _Sakelar(
-                  'Judul English',
-                  'Judul anime dalam bahasa Inggris bila tersedia',
+                  'English titles',
+                  'Tampilkan judul anime dalam bahasa Inggris bila tersedia',
                   app.englishTitlesPref,
                   app.setEnglishTitles,
                 ),
@@ -149,43 +159,41 @@ class SettingsScreen extends StatelessWidget {
             _Bagian(
               icon: KyoraIcons.verified,
               judul: 'Kyora Premium',
-              keterangan: app.premiumAccess
-                  ? 'Aktif — 3x XP, centang biru'
-                  : 'Mulai Rp5.000 · 3x XP, centang biru',
+              keterangan: premiumAktif
+                  ? 'Active — 3× XP, blue check'
+                  : 'From Rp5.000 / month · 3× XP, blue check',
               isi: [
                 _Aksi(
-                  app.premiumAccess
-                      ? 'Lihat / perpanjang Premium'
-                      : 'Beli Premium',
+                  premiumAktif ? 'View / extend Premium' : 'Buy Premium',
                   () => openPage(context, const PremiumScreen()),
                 ),
               ],
             ),
             _Bagian(
-              icon: Icons.military_tech_rounded,
+              icon: KyoraIcons.verified,
               judul: 'Level & XP',
-              keterangan: '100 XP per menit menonton, 1.000 XP per level',
+              keterangan: '100 XP per minute watched, 1.000 XP per level',
               isi: [
-                if (user != null && xp != null) ...[
-                  KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
-                  const SizedBox(height: 8),
-                  _Aksi(
-                    'Lihat tier dan progres level',
-                    () => tampilkanPopupLevel(
-                      context,
-                      user.isDeveloper ? xpEternal : xp,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                if (xp != null) ...[
+                  KartuLevel(xp: (user?.isDeveloper ?? false) ? xpEternal : xp),
+                  const SizedBox(height: 10),
                 ],
+                _Aksi(
+                  'See tiers and level progress',
+                  () => tampilkanPopupLevel(
+                    context,
+                    (user?.isDeveloper ?? false) ? xpEternal : (xp ?? 0),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 _Sakelar(
-                  'Popup XP',
-                  'Tampilkan XP yang didapat setelah menonton',
+                  'XP popup',
+                  'Show the XP you earned after leaving the player',
                   app.popupXp,
                   app.setPopupXp,
                 ),
                 _Sakelar(
-                  'Animasi naik level',
+                  'Level up animation',
                   'Perayaan saat levelmu naik',
                   app.popupLevel,
                   app.setPopupLevel,
@@ -194,28 +202,42 @@ class SettingsScreen extends StatelessWidget {
             ),
             if (user != null) _Privasi(key: ValueKey(user.id), id: user.id),
             _Bagian(
-              icon: KyoraIcons.campaign,
+              icon: KyoraIcons.notif,
               judul: 'Notifikasi',
-              keterangan: 'Kabar Kyora di notifikasi HP',
+              keterangan: 'Kyora news in your phone notifications',
               isi: [
                 _Sakelar(
-                  'Notifikasi',
-                  'Episode baru, balasan komentar, pesan pribadi, teman & '
-                      'afinitas. Menyalakan meminta izin notifikasi HP.',
+                  'Notifications',
+                  'New episodes, comment replies, and private messages. '
+                      'Global Chat is not included',
                   app.notificationsEnabled,
                   // Satu sakelar gabungan seperti Kotlin, terikat izin sistem.
                   (v) => app.setNotificationsEnabled(v),
                 ),
-                if (user != null && (user.isAdmin || user.isDeveloper))
-                  _Aksi('Kirim notifikasi uji', () async {
+                if (!PushService.instance.izinDiberikan)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Notification permission is not given yet. Turn on the switch to ask for it.',
+                      style: TextStyle(
+                        color: K.rose,
+                        fontSize: 11,
+                        height: 15 / 11,
+                      ),
+                    ),
+                  ),
+                if (user != null &&
+                    (user.isAdmin || user.isDeveloper) &&
+                    PushService.instance.izinDiberikan)
+                  _Aksi('Send test notification', () async {
                     final pesan = ScaffoldMessenger.of(context);
                     String hasil;
                     try {
                       hasil = await app.cloud.kirimNotifikasiUji() > 0
-                          ? 'Terkirim. Cek panel notifikasi HP-mu.'
-                          : 'Belum terkirim. Buka ulang aplikasi lalu coba lagi.';
+                          ? 'Terkirim — cek panel notifikasi HP-mu.'
+                          : 'Not sent yet. Reopen the app and try again.';
                     } catch (_) {
-                      hasil = 'Server tidak terjangkau. Coba lagi nanti.';
+                      hasil = 'Cannot reach the server. Try again later.';
                     }
                     pesan.showSnackBar(SnackBar(content: Text(hasil)));
                   }),
@@ -254,7 +276,7 @@ class _PrivasiState extends State<_Privasi> {
       final a = await context.read<AppState>().cloud.profileActivity(widget.id);
       if (mounted) setState(() => _publik = a.isPublic);
     } catch (_) {
-      if (mounted) setState(() => _galat = 'Pengaturan privasi gagal dimuat.');
+      if (mounted) setState(() => _galat = 'Failed to load privacy settings.');
     }
   }
 
@@ -270,7 +292,7 @@ class _PrivasiState extends State<_Privasi> {
       if (mounted) {
         setState(() {
           _publik = !baru;
-          _galat = 'Gagal menyimpan. Coba lagi.';
+          _galat = 'Failed to save. Try again.';
         });
       }
     }
@@ -283,21 +305,21 @@ class _PrivasiState extends State<_Privasi> {
     return _Bagian(
       icon: KyoraIcons.lock,
       judul: 'Privasi',
-      keterangan: 'Atur apa yang bisa dilihat orang lain di profilmu',
+      keterangan: 'Choose what others can see on your profile',
       isi: [
         if (publik != null)
           _Sakelar(
-            'Aktivitas publik',
+            'Public activity',
             publik
-                ? 'Orang lain bisa melihat komentar dan riwayat tontonmu'
-                : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu',
+                ? 'Others can see your comments and watch history'
+                : 'Only you can see your comments and watch history',
             publik,
             _sibuk ? null : _ubah,
           )
         else if (_galat == null)
-          const Text('Memuat…', style: TextStyle(color: K.muted, fontSize: 12))
+          const Text('Loading…', style: TextStyle(color: K.muted, fontSize: 12))
         else
-          _Aksi('Coba lagi', _muat),
+          _Aksi('Try again', _muat),
         if (_galat != null)
           Text(_galat!, style: const TextStyle(color: K.rose, fontSize: 11)),
       ],

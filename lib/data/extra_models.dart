@@ -499,6 +499,76 @@ class AppUpdate {
   bool newerThan(int installed) => versionCode > installed && url.isNotEmpty;
 }
 
+/// Satu tautan sosial pemilik: judul bebas + alamat (`SocialLink` Kotlin).
+class SocialLink {
+  const SocialLink(this.title, this.url);
+  final String title, url;
+
+  /// Hanya tautan berjudul **dan** beralamat yang ditampilkan.
+  bool get valid => title.trim().isNotEmpty && url.trim().isNotEmpty;
+}
+
+/// Tautan media sosial pemilik (`SocialLinks` Kotlin): daftar bebas
+/// `{links:[{title,url}]}`; bentuk lama berkunci tetap tetap dibaca.
+class SocialLinks {
+  const SocialLinks([this.links = const []]);
+  final List<SocialLink> links;
+
+  List<SocialLink> get entries => links.where((l) => l.valid).toList();
+  bool get isEmpty => entries.isEmpty;
+
+  factory SocialLinks.fromJson(Json? j) {
+    if (j == null) return const SocialLinks();
+    if (j['links'] is List) {
+      return SocialLinks([
+        for (final e in objectsOf(j['links']))
+          if (textOf(e['title'], textOf(e['name'])).isNotEmpty ||
+              textOf(e['url'], textOf(e['link'])).isNotEmpty)
+            SocialLink(
+              textOf(e['title'], textOf(e['name'])),
+              textOf(e['url'], textOf(e['link'])),
+            ),
+      ]);
+    }
+    const lama = [
+      ('Instagram', 'instagram'),
+      ('X', 'x'),
+      ('Discord', 'discord'),
+      ('Telegram', 'telegram'),
+      ('YouTube', 'youtube'),
+      ('TikTok', 'tiktok'),
+      ('Website', 'website'),
+    ];
+    return SocialLinks([
+      for (final (judul, kunci) in lama)
+        if (textOf(j[kunci]).isNotEmpty) SocialLink(judul, textOf(j[kunci])),
+    ]);
+  }
+}
+
+/// Tautan donasi Saweria (kunci `donation`, cermin `DonationConfig` Kotlin).
+/// Tidak pernah ditebak; kosong = tombol Donate tetap tampil, dialog
+/// menjelaskan donasi belum dibuka dan tombol buka dinonaktifkan.
+class DonationConfig {
+  DonationConfig.fromJson(Json? j)
+    : saweriaUrl = textOf(j?['saweria_url']).trim();
+  final String saweriaUrl;
+  bool get tersedia => saweriaUrl.isNotEmpty;
+}
+
+/// Komentar Developer yang disematkan di semua episode (cermin `DevComment`
+/// Kotlin). Nilainya dititipkan pada objek `broadcast` (`dev_comment_*`);
+/// server mengirimnya sebagai komentar nyata `pinned = true` teratas, jadi
+/// tampilannya memakai kartu komentar biasa + penanda "Disematkan".
+class DevComment {
+  DevComment.fromJson(Json? j)
+    : enabled = j?['dev_comment_enabled'] == true,
+      text = textOf(j?['dev_comment_text']);
+  final bool enabled;
+  final String text;
+  bool get tampil => enabled && text.trim().isNotEmpty;
+}
+
 class RemoteConfig {
   RemoteConfig.fromJson(Json j)
     : maintenance = MaintenanceInfo.fromJson(
@@ -506,6 +576,15 @@ class RemoteConfig {
       ),
       broadcast = BroadcastInfo.fromJson(
         j['broadcast'] is Map ? objectOf(j['broadcast']) : null,
+      ),
+      social = SocialLinks.fromJson(
+        j['social'] is Map ? objectOf(j['social']) : null,
+      ),
+      devComment = DevComment.fromJson(
+        j['broadcast'] is Map ? objectOf(j['broadcast']) : null,
+      ),
+      donation = DonationConfig.fromJson(
+        j['donation'] is Map ? objectOf(j['donation']) : null,
       ),
       avatarIcons = objectsOf(objectOf(j['avatar_icons'])['items'])
           .map((e) => textOf(e['url'], textOf(e['link'])))
@@ -527,6 +606,9 @@ class RemoteConfig {
       );
   final MaintenanceInfo maintenance;
   final BroadcastInfo broadcast;
+  final SocialLinks social;
+  final DevComment devComment;
+  final DonationConfig donation;
   final List<String> avatarIcons;
   final bool chatFilterEnabled;
   final List<String> chatFilterExtra;
@@ -578,7 +660,11 @@ extension on List<String> {
   List<String> ifEmptyDaftar(List<String> lain) => isEmpty ? lain : this;
 }
 
-/* --------------------------------------------------------- Ban, mute & admin ---- */
+/* ------------------------------------------- Ban & mute (status + moderasi) ---- */
+
+// Model daftar ban/admin/staff-request (BanEntry/AdminEntry/StaffRequest/
+// AksiHasil) dihapus: tidak ada UI Kotlin yang memakainya (Panel Admin
+// in-app sudah dicabut; jalur admin asli panel VPS). Lihat moderasi.dart.
 
 class BanInfo {
   BanInfo.fromJson(Json? j)
@@ -603,72 +689,25 @@ class MuteInfo {
   final int untilMs;
   final String mutedBy;
   bool get aktif => muted && untilMs > DateTime.now().millisecondsSinceEpoch;
-}
 
-class BanEntry {
-  BanEntry.fromJson(Json j)
-    : userId = textOf(j['user_id']),
-      email = textOf(j['email']),
-      name = textOf(j['name'], 'Pengguna'),
-      reason = textOf(j['reason']),
-      untilMs = intOf(j['until_ms']),
-      bannedBy = textOf(j['banned_by']),
-      createdAt = intOf(j['created_at']),
-      active = j['active'] != false;
-  final String userId, email, name, reason, bannedBy;
-  final int untilMs, createdAt;
-  final bool active;
-}
-
-class AksiHasil {
-  AksiHasil.fromJson(Json j)
-    : pending = j['pending'] == true,
-      pesan = textOf(j['message'], textOf(j['error']));
-  final bool pending;
-  final String pesan;
-}
-
-class AdminEntry {
-  AdminEntry.fromJson(Json j)
-    : id = textOf(j['id']),
-      email = textOf(j['email']),
-      name = textOf(j['name'], textOf(j['email']).split('@').first),
-      avatarUrl = textOf(j['avatar_url']),
-      addedBy = textOf(j['addedBy']),
-      isOwner = j['isOwner'] == true,
-      tag = textOf(j['tag']),
-      isDeveloper = j['is_developer'] == true,
-      adminTagStyle = textOf(j['admin_tag_style']),
-      avatarFrame = textOf(j['avatar_frame']);
-  final String id, email, name, avatarUrl, addedBy, tag;
-  final String adminTagStyle, avatarFrame;
-  final bool isOwner, isDeveloper;
-}
-
-class StaffRequest {
-  StaffRequest.fromJson(Json j)
-    : id = textOf(j['id']),
-      kind = textOf(j['kind']),
-      targetId = textOf(j['target_id']),
-      targetName = textOf(j['target_name'], 'Pengguna'),
-      targetPublicId = textOf(j['target_public_id']),
-      targetAvatar = textOf(j['target_avatar']),
-      reason = textOf(j['reason']),
-      tag = textOf(j['tag']),
-      adminName = textOf(j['admin_name']),
-      untilMs = intOf(j['until_ms']),
-      requestedBy = textOf(j['requested_by']),
-      requestedByName = textOf(j['requested_by_name']),
-      status = textOf(j['status'], 'pending'),
-      createdAt = intOf(j['created_at']);
-  final String id, kind, targetId, targetName, targetPublicId, targetAvatar;
-  final String reason, tag, adminName, requestedBy, requestedByName, status;
-  final int untilMs, createdAt;
-  String get ringkas => switch (kind) {
-    'admin' => 'Angkat admin${tag.isEmpty ? '' : ' · $tag'}',
-    'ban' => 'Blokir akun${reason.isEmpty ? '' : ' · $reason'}',
-    _ => 'Cabut blokir',
-  };
+  /// Sisa mute terbaca manusia — port `MuteInfo.formatSisa` Kotlin.
+  String formatSisa([int? nowMs]) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final sisa = muted && untilMs > now ? untilMs - now : 0;
+    if (sisa <= 0) return '0 detik';
+    final detik = (sisa + 999) ~/ 1000;
+    if (detik < 60) return '$detik detik';
+    final menitTotal = (detik + 59) ~/ 60;
+    if (menitTotal < 60) return '$menitTotal menit';
+    final jamTotal = menitTotal ~/ 60;
+    final sisaMenit = menitTotal % 60;
+    if (jamTotal < 24) {
+      return sisaMenit > 0 ? '$jamTotal jam $sisaMenit menit' : '$jamTotal jam';
+    }
+    final hari = jamTotal ~/ 24;
+    final sisaJam = jamTotal % 24;
+    return sisaJam > 0 ? '$hari hari $sisaJam jam' : '$hari hari';
+  }
 }
 
 /* ------------------------------------------------------------------ Kyroom ---- */

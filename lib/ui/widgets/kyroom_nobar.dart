@@ -607,7 +607,7 @@ class _CariNobarState extends State<CariNobar> {
                       _detail = null;
                       _info = '';
                     }),
-                    icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                    icon: const Icon(KyoraIcons.arrowBack, size: 20),
                   ),
                 Expanded(
                   child: Text(

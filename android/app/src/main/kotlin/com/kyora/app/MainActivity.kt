@@ -7,8 +7,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.os.Environment
+import android.provider.MediaStore
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.net.Uri
@@ -236,6 +240,16 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "simpanGambarGaleri" -> {
+                        // Simpan QRIS Premium ke galeri (Pictures/Kyora),
+                        // paritas simpanQrisKeGaleri Kotlin: Android 10+
+                        // MediaStore tanpa izin; 8-9 insertImage.
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val nama = call.argument<String>("nama") ?: "Kyora-QRIS"
+                        result.success(
+                            bytes != null && simpanGambarGaleri(bytes, nama),
+                        )
+                    }
                     "isPipSupported" -> result.success(pipSupported())
                     "isInPip" -> result.success(
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -267,6 +281,43 @@ class MainActivity : FlutterActivity() {
         channel = null
         super.onDestroy()
     }
+
+    private fun simpanGambarGaleri(bytes: ByteArray, nama: String): Boolean =
+        runCatching {
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: return@runCatching false
+            if (Build.VERSION.SDK_INT >= 29) {
+                val nilai = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "$nama.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(
+                        MediaStore.Images.Media.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_PICTURES}/Kyora",
+                    )
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val resolver = contentResolver
+                val uri = resolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    nilai,
+                ) ?: return@runCatching false
+                val tertulis = resolver.openOutputStream(uri)?.use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                } ?: false
+                nilai.clear()
+                nilai.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, nilai, null, null)
+                tertulis
+            } else {
+                @Suppress("DEPRECATION")
+                MediaStore.Images.Media.insertImage(
+                    contentResolver,
+                    bitmap,
+                    nama,
+                    "QRIS Kyora Premium",
+                ) != null
+            }
+        }.getOrDefault(false)
 
     private fun registerPipReceiver() {
         if (pipReceiverRegistered) return

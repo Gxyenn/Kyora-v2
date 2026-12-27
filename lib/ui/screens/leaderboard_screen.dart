@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/system_controls.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -31,8 +35,33 @@ class LeaderboardScreen extends StatefulWidget {
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
 }
 
-class _LeaderboardScreenState extends State<LeaderboardScreen> {
-  late int _tab = widget.initialTab.clamp(0, 2);
+class _LeaderboardScreenState extends State<LeaderboardScreen>
+    with RestorationMixin {
+  late final RestorableInt _tabR = RestorableInt(widget.initialTab.clamp(0, 2));
+  int get _tab => _tabR.value;
+  set _tab(int v) => _tabR.value = v;
+
+  @override
+  String? get restorationId => 'leaderboard';
+
+  bool _sudahMuatAwal = false;
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_tabR, 'tab');
+    // Muat awal di sini (bukan initState): nilai restorable baru boleh
+    // dibaca setelah terdaftar, dan tab hasil restorasi yang dipakai.
+    if (!_sudahMuatAwal) {
+      _sudahMuatAwal = true;
+      _muat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabR.dispose();
+    super.dispose();
+  }
 
   // Tiap papan memuat sendiri (Kotlin: LaunchedEffect per tab) dan datanya
   // disimpan supaya pindah tab tidak memuat ulang; cache segar 120 detik
@@ -51,12 +80,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   String? _galatGiveaway, _galatLevel;
 
   static const _umurCache = Duration(milliseconds: 120000);
-
-  @override
-  void initState() {
-    super.initState();
-    _muat();
-  }
 
   bool _segar(DateTime? pada) =>
       pada != null && DateTime.now().difference(pada) < _umurCache;
@@ -163,6 +186,25 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ),
             ),
             const SizedBox(height: 4),
+            // Tombol Donate Saweria (remote config `donation`): selalu tampil,
+            // boleh ditekan tanpa login — dialog yang meminta masuk dulu.
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: _TombolDonate(
+                onTap: () {
+                  final app = context.read<AppState>();
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => _DialogDonasi(
+                      publicId: app.user?.publicId ?? '',
+                      email: app.user?.email ?? '',
+                      masuk: app.user != null,
+                      saweriaUrl: app.remoteConfig?.donation.saweriaUrl ?? '',
+                    ),
+                  );
+                },
+              ),
+            ),
             Expanded(child: _isi()),
           ],
         ),
@@ -589,4 +631,489 @@ class _KartuPeringkat extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Tombol Donate (`TombolDonate` Kotlin): kartu radius 22 padding 12, ikon
+/// hati 44 radius 14 aksen 18%, judul 15 Bold + subjudul 12, pil "Buka".
+class _TombolDonate extends StatelessWidget {
+  const _TombolDonate({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Material(
+      color: K.card,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: K.accent.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(KyoraIcons.favorite, color: K.accent, size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Donate',
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Dukung Kyora lewat Saweria',
+                      style: TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: const Text(
+                  'Buka',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Popup wajib sebelum donasi (`DialogDonasi` Kotlin): tiga langkah bernomor
+/// (salin ID Kyora, tempel di kolom nama Saweria, email yang sama). Tombol
+/// buka Saweria aktif setelah centang persetujuan terisi dan `saweria_url`
+/// sudah diisi admin; tanpa tautan tampil penanda "Donasi belum dibuka."
+class _DialogDonasi extends StatefulWidget {
+  const _DialogDonasi({
+    required this.publicId,
+    required this.email,
+    required this.masuk,
+    required this.saweriaUrl,
+  });
+  final String publicId, email, saweriaUrl;
+  final bool masuk;
+
+  @override
+  State<_DialogDonasi> createState() => _DialogDonasiState();
+}
+
+class _DialogDonasiState extends State<_DialogDonasi> {
+  bool _setuju = false;
+  bool _tersalin = false;
+  Timer? _timerTersalin;
+
+  @override
+  void dispose() {
+    _timerTersalin?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final idKyora = widget.publicId;
+    final adaTautan =
+        widget.saweriaUrl.startsWith('http://') ||
+        widget.saweriaUrl.startsWith('https://');
+    final bisaBuka = widget.masuk && idKyora.isNotEmpty && adaTautan && _setuju;
+    const merah = Color(0xFFFF6B9D);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        decoration: BoxDecoration(
+          color: K.sheetSurface,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          merah.withValues(alpha: 0.40),
+                          merah.withValues(alpha: 0.12),
+                        ],
+                      ),
+                      border: Border.all(color: merah.withValues(alpha: 0.35)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      KyoraIcons.favorite,
+                      color: merah,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dukung Kyora',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Donasi lewat Saweria dan tampil di leaderboard',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            height: 16 / 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (!widget.masuk)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: K.card,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    'Masuk ke akun Kyora dulu supaya donasimu bisa tertaut ke leaderboard.',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 12.5,
+                      height: 18 / 12.5,
+                    ),
+                  ),
+                )
+              else ...[
+                _LangkahDonasi(1, 'Salin ID Kyora-mu', [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                    decoration: BoxDecoration(
+                      color: K.card,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            idKyora.isEmpty ? '—' : idKyora,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                        Material(
+                          color: _tersalin
+                              ? const Color(0xFF22C55E)
+                              : K.aksiIsi,
+                          borderRadius: BorderRadius.circular(50),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: idKyora.isEmpty
+                                ? null
+                                : () {
+                                    Clipboard.setData(
+                                      ClipboardData(text: idKyora),
+                                    );
+                                    setState(() => _tersalin = true);
+                                    _timerTersalin?.cancel();
+                                    _timerTersalin = Timer(
+                                      const Duration(milliseconds: 1800),
+                                      () {
+                                        if (mounted) {
+                                          setState(() => _tersalin = false);
+                                        }
+                                      },
+                                    );
+                                  },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              child: Text(
+                                _tersalin ? 'Tersalin ✓' : 'Salin',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                const _LangkahDonasi(
+                  2,
+                  'Tempel di kolom nama/username pada form Saweria',
+                  [],
+                ),
+                const SizedBox(height: 12),
+                _LangkahDonasi(3, 'Pakai email yang sama dengan akunmu', [
+                  Text(
+                    _maskEmail(widget.email),
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Text(
+                    'Bila email berbeda, donasi tidak tertaut ke leaderboard.',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 11.5,
+                      height: 16 / 11.5,
+                    ),
+                  ),
+                ]),
+              ],
+              const SizedBox(height: 14),
+              const Text(
+                'Pesan donasi bebas diisi dan akan tampil di kartu leaderboard publik.',
+                style: TextStyle(
+                  color: K.muted,
+                  fontSize: 11.5,
+                  height: 16 / 11.5,
+                ),
+              ),
+              if (!adaTautan) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: K.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: const Text(
+                    'Donasi belum dibuka.',
+                    style: TextStyle(
+                      color: K.gold,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+              if (widget.masuk && idKyora.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: () => setState(() => _setuju = !_setuju),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: _setuju,
+                          onChanged: (v) =>
+                              setState(() => _setuju = v ?? false),
+                          activeColor: K.accent,
+                          side: const BorderSide(color: K.muted),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            'Saya sudah menaruh ID Kyora di kolom nama dan memakai email akun yang sama.',
+                            style: TextStyle(
+                              color: K.muted,
+                              fontSize: 11.5,
+                              height: 16 / 11.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 10,
+                    child: _TombolDialogDonasi(
+                      label: 'Tutup',
+                      warna: K.secondary,
+                      aktif: true,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 14,
+                    child: _TombolDialogDonasi(
+                      label: 'Buka Saweria',
+                      warna: K.biruPopup,
+                      aktif: bisaBuka,
+                      onTap: () {
+                        SystemControls.openUrl(widget.saweriaUrl);
+                        Navigator.pop(context);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TombolDialogDonasi extends StatelessWidget {
+  const _TombolDialogDonasi({
+    required this.label,
+    required this.warna,
+    required this.aktif,
+    required this.onTap,
+  });
+  final String label;
+  final Color warna;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: warna.withValues(alpha: aktif ? 1 : 0.4),
+    borderRadius: BorderRadius.circular(50),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: aktif ? onTap : null,
+      child: SizedBox(
+        height: 46,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: aktif ? 1 : 0.6),
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Satu langkah bernomor di popup donasi (`LangkahDonasi` Kotlin).
+class _LangkahDonasi extends StatelessWidget {
+  const _LangkahDonasi(this.nomor, this.judul, this.isi);
+  final int nomor;
+  final String judul;
+  final List<Widget> isi;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: K.accent.withValues(alpha: 0.22),
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          '$nomor',
+          style: TextStyle(
+            color: K.accent,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                judul,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 18 / 13,
+                ),
+              ),
+            ),
+            ...isi,
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Samarkan email: `budi@gmail.com` → `bu***@gmail.com` (`maskEmail` Kotlin).
+String _maskEmail(String email) {
+  final bersih = email.trim();
+  final at = bersih.indexOf('@');
+  if (at <= 0) return bersih.isEmpty ? '—' : bersih;
+  final lokal = bersih.substring(0, at);
+  final domain = bersih.substring(at);
+  final tampil = lokal.length >= 2 ? lokal.substring(0, 2) : lokal;
+  return '${tampil.isEmpty ? '*' : tampil}***$domain';
 }

@@ -140,7 +140,7 @@ class _ClanScreenState extends State<ClanScreen> {
           ? FloatingActionButton.extended(
               onPressed: _create,
               label: const Text('Buat clan'),
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(KyoraIcons.plus),
             )
           : null,
       body: RefreshIndicator(
@@ -154,7 +154,7 @@ class _ClanScreenState extends State<ClanScreen> {
               onSubmitted: (_) => _load(),
               decoration: const InputDecoration(
                 hintText: 'Nama clan atau ID',
-                prefixIcon: Icon(Icons.search_rounded),
+                prefixIcon: Icon(KyoraIcons.search),
               ),
             ),
             const SizedBox(height: 12),
@@ -306,21 +306,11 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
 
   Future<void> _leave() async {
     final cloud = context.read<AppState>().cloud;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Keluar dari clan?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
+    final yes = await showKyoraDialog<bool>(
+      context,
+      judul: 'Keluar dari clan?',
+      labelKonfirmasi: 'Keluar',
+      bahaya: true,
     );
     if (yes == true && mounted) {
       await _act(() => cloud.leaveClan(widget.clanId));
@@ -355,25 +345,13 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       ),
     );
     if (choice == null || !mounted) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(
-          choice == 'kick'
-              ? 'Keluarkan ${m.name}?'
-              : 'Jadikan ${m.name} ${_roles[choice]}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Ya'),
-          ),
-        ],
-      ),
+    final yes = await showKyoraDialog<bool>(
+      context,
+      judul: choice == 'kick'
+          ? 'Keluarkan ${m.name}?'
+          : 'Jadikan ${m.name} ${_roles[choice]}?',
+      labelKonfirmasi: 'Ya',
+      bahaya: choice == 'kick',
     );
     if (yes != true || !mounted) return;
     await _act(() async {
@@ -390,7 +368,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
 
   List<(IconData, String, VoidCallback)> _menu(ClanView v) => [
     (
-      Icons.forum_rounded,
+      KyoraIcons.forum,
       'Chat',
       () => openPage(
         context,
@@ -402,7 +380,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       ),
     ),
     (
-      Icons.live_tv_rounded,
+      KyoraIcons.liveTv,
       'Hall',
       () => openPage(
         context,
@@ -440,12 +418,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         ),
       ),
     ),
-    (Icons.history_rounded, 'Aktivitas', _aktivitas),
-    (
-      Icons.info_rounded,
-      'Info Role',
-      () => tampilInfoRoleClan(context, v.role),
-    ),
+    (KyoraIcons.history, 'Aktivitas', _aktivitas),
+    (KyoraIcons.info, 'Info Role', () => tampilInfoRoleClan(context, v.role)),
     (
       KyoraIcons.star,
       'Peringkat',
@@ -570,7 +544,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       ),
                       IconButton(
                         tooltip: 'Info Role',
-                        icon: const Icon(Icons.info_outline_rounded, size: 18),
+                        icon: const Icon(KyoraIcons.info, size: 18),
                         onPressed: () => tampilInfoRoleClan(context, v.role),
                       ),
                     ],
@@ -602,7 +576,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                                 m.userId != context.read<AppState>().user?.id
                             ? IconButton(
                                 tooltip: 'Kelola ${m.name}',
-                                icon: const Icon(Icons.more_vert_rounded),
+                                icon: const Icon(KyoraIcons.moreVert),
                                 onPressed: _busy ? null : () => _manage(v, m),
                               )
                             : null,

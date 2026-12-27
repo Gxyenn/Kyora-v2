@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/system_controls.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -38,6 +39,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  StateSetter? _perbaruiDialogInput;
   bool _syncing = false;
   bool _cacheCleared = false;
 
@@ -62,121 +64,129 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openSettings() => openPage(context, const SettingsScreen());
 
-  void _showAppInfo() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (sheetCtx) {
-      const rows = [
-        (KyoraIcons.info, 'Versi', AppConfig.appVersion),
-        (KyoraIcons.person, 'Pengembang', 'Gxyenn'),
-        (KyoraIcons.accountCircle, 'Masuk dengan', 'Akun Google'),
-        (KyoraIcons.bookmarkBorder, 'Koleksi', 'Tersimpan di akunmu'),
-      ];
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const KyoraFaceAvatar(size: 38),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tentang Kyora',
-                          style: Theme.of(sheetCtx).textTheme.titleLarge,
-                        ),
-                        const Text(
-                          'Nonton dengan nyaman di Android',
-                          style: TextStyle(color: K.muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              for (final r in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _isianProfil,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(r.$1, size: 19, color: K.accent),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            r.$2,
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          r.$3,
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+  /// Sheet informasi aplikasi — port `AppInfoSheet` Kotlin: baris info,
+  /// tautan sosial pemilik dari remote config ("Ikuti Kyora", hanya bila
+  /// diisi), dan catatan hukum singkat.
+  void _showAppInfo() {
+    final social = context.read<AppState>().remoteConfig?.social;
+    showKyoraSheet<void>(
+      context,
+      tinggiMaks: 0.8,
+      builder: (sheetCtx) {
+        const rows = [
+          (KyoraIcons.info, 'Versi', AppConfig.appVersion),
+          (KyoraIcons.person, 'Pengembang', 'Gxyenn'),
+          (KyoraIcons.accountCircle, 'Masuk dengan', 'Akun Google'),
+          (KyoraIcons.bookmark, 'Koleksi', 'Tersimpan di akunmu'),
+        ];
+        Widget baris(
+          IconData ikon,
+          String label,
+          String? nilai, [
+          VoidCallback? onTap,
+        ]) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: K.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              const SizedBox(height: 10),
-              const Text(
-                'Seluruh video dialirkan langsung ke aplikasi. Aplikasi ini tidak menyimpan atau meng-host konten apa pun.',
-                style: TextStyle(color: K.muted, fontSize: 11, height: 15 / 11),
+                child: Row(
+                  children: [
+                    Icon(ikon, size: 18, color: K.accent),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: nilai == null ? K.text : K.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    if (nilai != null)
+                      Text(
+                        nilai,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        KyoraIcons.chevronRight,
+                        size: 18,
+                        color: K.muted,
+                      ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            KyoraSheetHeader(
+              judul: 'Tentang Kyora',
+              subjudul: 'Nonton dan baca di Android',
+              ikon: KyoraIcons.info,
+              onClose: () => Navigator.pop(sheetCtx),
+            ),
+            for (final r in rows) baris(r.$1, r.$2, r.$3),
+            if (social != null && !social.isEmpty) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Ikuti Kyora',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final tautan in social.entries)
+                baris(
+                  KyoraIcons.openInNew,
+                  tautan.title,
+                  null,
+                  () => SystemControls.openUrl(tautan.url),
+                ),
+            ],
+            const SizedBox(height: 6),
+            const Text(
+              'Seluruh video dialirkan langsung ke aplikasi. Aplikasi ini tidak menyimpan atau meng-host konten apa pun.',
+              style: TextStyle(
+                color: K.muted,
+                fontSize: 10.5,
+                height: 15 / 10.5,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   Future<void> _confirmSignOut() async {
     final app = context.read<AppState>();
     if (app.busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Keluar dari akun?',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        content: const Text(
+    final confirmed = await showKyoraDialog<bool>(
+      context,
+      judul: 'Keluar dari akun?',
+      isi:
           'Koleksi dan riwayatmu tetap tersimpan di akun, jadi tidak ada yang hilang. Untuk kembali, kamu perlu masuk lagi dengan Google.',
-          style: TextStyle(color: K.muted, fontSize: 12.5, height: 18 / 12.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: K.muted)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: K.rose),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Keluar'),
-          ),
-        ],
-      ),
+      labelKonfirmasi: 'Keluar',
+      bahaya: true,
     );
     if (confirmed == true) await app.signOut();
   }
@@ -206,12 +216,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final text = TextEditingController(text: awal);
     String? error;
     var saving = false;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: Text(judul),
-          content: TextField(
+    await showKyoraDialog<void>(
+      context,
+      judul: judul,
+      anak: StatefulBuilder(
+        builder: (context, update) {
+          // Simpan dijalankan tombol konfirmasi Kyora; galat tampil di
+          // kolom lewat update yang didaftarkan di sini.
+          _perbaruiDialogInput = update;
+          return TextField(
             controller: text,
             maxLength: maks,
             maxLines: baris,
@@ -223,37 +236,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               errorText: error,
               errorMaxLines: 3,
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      update(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        await onSimpan(text.text);
-                        if (dialogContext.mounted) Navigator.pop(dialogContext);
-                      } catch (e) {
-                        if (dialogContext.mounted) {
-                          update(() {
-                            error = friendlyError(e);
-                            saving = false;
-                          });
-                        }
-                      }
-                    },
-              child: Text(saving ? 'Menyimpan…' : 'Simpan'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
+      labelKonfirmasi: 'Simpan',
+      onKonfirmasi: () async {
+        if (saving) return;
+        saving = true;
+        error = null;
+        _perbaruiDialogInput?.call(() {});
+        try {
+          await onSimpan(text.text);
+          if (mounted) Navigator.of(context).pop();
+        } catch (e) {
+          error = friendlyError(e);
+          saving = false;
+          _perbaruiDialogInput?.call(() {});
+        }
+      },
     );
     await Future<void>.delayed(K.motion);
     text.dispose();
@@ -269,6 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
     return ListView(
       key: const PageStorageKey('profile'),
+      restorationId: 'profile',
       padding: EdgeInsets.fromLTRB(
         pad,
         16,
@@ -974,8 +975,28 @@ class CollectionScreen extends StatefulWidget {
   State<CollectionScreen> createState() => _CollectionScreenState();
 }
 
-class _CollectionScreenState extends State<CollectionScreen> {
-  late bool _history = widget.history;
+class _CollectionScreenState extends State<CollectionScreen>
+    with RestorationMixin {
+  // Tab Library direstorasi (libraryTab rememberSaveable Kotlin).
+  late final RestorableBool _historyR = RestorableBool(widget.history);
+  bool get _history => _historyR.value;
+  set _history(bool v) => _historyR.value = v;
+
+  @override
+  String? get restorationId =>
+      widget.embedded ? 'library' : 'collection-pushed';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_historyR, 'history');
+  }
+
+  @override
+  void dispose() {
+    _historyR.dispose();
+    super.dispose();
+  }
+
   String? _opening;
   bool _memuatAwal = true;
   bool _selecting = false;
@@ -1267,6 +1288,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
               ? (items.isEmpty
                     ? _keadaanKosong(app, bookmark: true)
                     : ListView.separated(
+                        restorationId: widget.embedded
+                            ? 'library-bookmark'
+                            : null,
                         padding: EdgeInsets.only(bottom: ruangBawah),
                         itemCount: items.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),

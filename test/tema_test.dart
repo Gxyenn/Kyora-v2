@@ -158,17 +158,25 @@ void main() {
     test(
       'non-Premium: pilih tema premium ditolak + tersimpan dihapus',
       () async {
-        SharedPreferences.setMockInitialValues({'kyora_chat_tema': 'aurora'});
+        SharedPreferences.setMockInitialValues({
+          'kyora_chat_tema': 'aurora',
+          'tema_u1': 'aurora',
+          'tema_u2': 'galaxy',
+        });
         final prefs = await SharedPreferences.getInstance();
         final store = ChatThemeStore();
         final terpasang = await store.select(
           temaChatById('galaxy'),
           prefs: prefs,
           premiumAccess: false,
+          akunId: 'u1',
         );
         expect(terpasang, isFalse);
         expect(store.value.id, 'kyora');
+        // Kotlin simpan non-Premium menghapus semua kunci tema_*.
         expect(prefs.getString('kyora_chat_tema'), isNull);
+        expect(prefs.getString('tema_u1'), isNull);
+        expect(prefs.getString('tema_u2'), isNull);
       },
     );
 
@@ -181,30 +189,51 @@ void main() {
           temaChatById('galaxy'),
           prefs: prefs,
           premiumAccess: true,
+          akunId: 'u1',
         ),
         isTrue,
       );
       expect(store.value.id, 'galaxy');
-      expect(prefs.getString('kyora_chat_tema'), 'galaxy');
+      // Tersimpan per akun, bukan kunci global.
+      expect(prefs.getString('tema_u1'), 'galaxy');
+      expect(prefs.getString('kyora_chat_tema'), isNull);
       final store2 = ChatThemeStore();
-      await store2.load(prefs: prefs, premiumAccess: true, akunDikenal: true);
+      await store2.load(prefs: prefs, premiumAccess: true, akunId: 'u1');
       expect(store2.value.id, 'galaxy');
+      // Akun lain tidak ikut memakai tema u1.
+      final store3 = ChatThemeStore();
+      await store3.load(prefs: prefs, premiumAccess: true, akunId: 'u2');
+      expect(store3.value.id, 'kyora');
     });
 
     test(
       'muat non-Premium akun dikenal menghapus, belum dikenal tidak',
       () async {
-        SharedPreferences.setMockInitialValues({'kyora_chat_tema': 'aurora'});
+        SharedPreferences.setMockInitialValues({
+          'kyora_chat_tema': 'aurora',
+          'tema_u1': 'aurora',
+        });
         final prefs = await SharedPreferences.getInstance();
         final store = ChatThemeStore();
         await store.load(prefs: prefs, premiumAccess: false);
         expect(store.value.id, 'kyora');
         expect(prefs.getString('kyora_chat_tema'), 'aurora');
-        await store.load(prefs: prefs, premiumAccess: false, akunDikenal: true);
+        expect(prefs.getString('tema_u1'), 'aurora');
+        await store.load(prefs: prefs, premiumAccess: false, akunId: 'u1');
         expect(store.value.id, 'kyora');
         expect(prefs.getString('kyora_chat_tema'), isNull);
+        expect(prefs.getString('tema_u1'), isNull);
       },
     );
+    test('migrasi kunci global lama ke kunci akun Premium', () async {
+      SharedPreferences.setMockInitialValues({'kyora_chat_tema': 'aurora'});
+      final prefs = await SharedPreferences.getInstance();
+      final store = ChatThemeStore();
+      await store.load(prefs: prefs, premiumAccess: true, akunId: 'u1');
+      expect(store.value.id, 'aurora');
+      expect(prefs.getString('tema_u1'), 'aurora');
+      expect(prefs.getString('kyora_chat_tema'), isNull);
+    });
   });
 
   group('komponen bersama', () {

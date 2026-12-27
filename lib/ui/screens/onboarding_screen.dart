@@ -6,6 +6,8 @@ import '../../core/config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/kyora_logo.dart';
+import '../kyora_icons.dart';
+import '../widgets/kyora_komponen.dart';
 
 /// Alur pembuka setelah splash — port `OnboardingScreen` di `AuthScreens.kt`.
 ///
@@ -64,41 +66,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 /// Lembar kebijakan privasi di dalam aplikasi (Kotlin: dialog WebView).
 void showPrivacySheet(BuildContext context) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (_) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Kebijakan Privasi',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 14),
-            for (final baris in _poinKebijakan) _Poin(baris),
-            const SizedBox(height: 8),
-            const Text(
-              'Versi lengkap dan terbaru:',
-              style: TextStyle(color: K.muted, fontSize: 12.5),
-            ),
-            const SizedBox(height: 4),
-            SelectableText(
-              AppConfig.privacyUrl,
-              style: TextStyle(
-                color: K.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+  showKyoraSheet<void>(
+    context,
+    tinggiMaks: 0.92,
+    builder: (_) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'Kebijakan Privasi',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
-      ),
+        const SizedBox(height: 14),
+        for (final baris in _poinKebijakan) _Poin(baris),
+        const SizedBox(height: 8),
+        const Text(
+          'Versi lengkap dan terbaru:',
+          style: TextStyle(color: K.muted, fontSize: 12.5),
+        ),
+        const SizedBox(height: 4),
+        SelectableText(
+          AppConfig.privacyUrl,
+          style: TextStyle(
+            color: K.accent,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -404,7 +399,7 @@ class _KebijakanFase extends StatelessWidget {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                          Icons.info_outline_rounded,
+                                          KyoraIcons.info,
                                           size: 15,
                                           color: K.accent,
                                         ),
@@ -721,7 +716,7 @@ class _LangkahPenyambutState extends State<_LangkahPenyambut> {
                                 ),
                               ),
                             const Icon(
-                              Icons.chevron_right_rounded,
+                              KyoraIcons.chevronRight,
                               color: Colors.white,
                               size: 22,
                             ),
@@ -821,7 +816,7 @@ class _HeroPemutar extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
-                      Icons.play_arrow_rounded,
+                      KyoraIcons.playArrow,
                       color: Colors.white,
                       size: 28,
                     ),
@@ -897,7 +892,7 @@ class _HeroProfil extends StatelessWidget {
                     color: Color(0xFF221F2C),
                   ),
                   child: const Icon(
-                    Icons.person_rounded,
+                    KyoraIcons.person,
                     color: K.muted,
                     size: 28,
                   ),
@@ -933,7 +928,7 @@ class _HeroProfil extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.verified_rounded, color: K.accent, size: 16),
+                      Icon(KyoraIcons.verified, color: K.accent, size: 16),
                     ],
                   ),
                 ],
@@ -1012,7 +1007,7 @@ class _HeroKoleksi extends StatelessWidget {
                             ),
                           ),
                           Icon(
-                            Icons.bookmark_rounded,
+                            KyoraIcons.bookmark,
                             size: 18,
                             color: i == 1
                                 ? Colors.white.withValues(alpha: 0.3)

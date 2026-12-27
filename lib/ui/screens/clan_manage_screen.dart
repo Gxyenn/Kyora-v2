@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_kelola.dart';
+import '../kyora_icons.dart';
 
 /// ACC permintaan gabung, persetujuan kick, dan undang teman.
 class ClanManageScreen extends StatefulWidget {
@@ -99,7 +100,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     children: [
       IconButton(
         tooltip: 'Tolak',
-        icon: const Icon(Icons.close_rounded),
+        icon: const Icon(KyoraIcons.close),
         onPressed: _busy ? null : () => decide(false),
       ),
       IconButton(

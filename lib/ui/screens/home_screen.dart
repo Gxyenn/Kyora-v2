@@ -200,98 +200,87 @@ class _HomeScreenState extends State<HomeScreen> {
   /// jarak 7 padding 12/8 font 12 SemiBold.
   void _showAllGenres() {
     if (_genres.isEmpty) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetCtx).height * .7,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    showKyoraSheet<void>(
+      context,
+      builder: (sheetCtx) => SizedBox(
+        height: MediaQuery.sizeOf(sheetCtx).height * .64,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .16),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'All Genres',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${_genres.length} genres',
-                      style: const TextStyle(
-                        color: K.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: K.accent.withValues(alpha: .16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
                 ),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        for (final g in _genres)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Navigator.pop(sheetCtx);
-                              _openGenre(g);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: K.surface,
-                                borderRadius: BorderRadius.circular(50),
-                              ),
-                              child: Text(
-                                g.name,
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(width: double.infinity, height: 20),
-                      ],
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'All Genres',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                     ),
+                  ),
+                ),
+                Text(
+                  '${_genres.length} genres',
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final g in _genres)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.pop(sheetCtx);
+                          _openGenre(g);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: K.surface,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            g.name,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: double.infinity, height: 20),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -313,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       child: ListView(
         key: const PageStorageKey('home'),
+        restorationId: 'home',
         padding: EdgeInsets.only(
           bottom: 24 + MediaQuery.paddingOf(context).bottom,
         ),
@@ -694,7 +684,7 @@ class _HomeHeader extends StatelessWidget {
             final pilih = await pilihMode(context, app.contentMode);
             if (pilih != null) await app.setContentMode(pilih);
           },
-          icon: const Icon(Icons.swap_horiz_rounded, size: 22, color: K.text),
+          icon: const Icon(KyoraIcons.tukar, size: 22, color: K.text),
         ),
         IconButton(
           tooltip: 'Notifikasi',

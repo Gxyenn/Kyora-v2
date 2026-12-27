@@ -1565,6 +1565,7 @@ class InboxItem {
     this.refSlug = '',
     this.fromId = '',
     this.fromName = 'Pengguna',
+    this.fromEmail = '',
     this.fromAvatar = '',
     this.isRead = false,
     this.createdAt = 0,
@@ -1588,6 +1589,7 @@ class InboxItem {
       refSlug = textOf(j['ref_slug']),
       fromId = textOf(j['from_id']),
       fromName = textOf(j['from_name'], 'Pengguna'),
+      fromEmail = textOf(j['from_email']),
       fromAvatar = textOf(j['from_avatar']),
       isRead = j['is_read'] == true,
       createdAt = intOf(j['created_at']),
@@ -1609,6 +1611,7 @@ class InboxItem {
       fromPremium =
           j['from_premium_aktif'] == true || j['premium_aktif'] == true;
   final String id, kind, title, body, refId, refSlug, fromId, fromName;
+  final String fromEmail;
   final String fromAvatar, replyId, replyPreview, fromRole, fromTag;
   final String fromAvatarFrame, fromDevTagStyle, fromAdminTagStyle;
   final bool isRead, fromDeveloper, fromPremium;
@@ -1627,6 +1630,7 @@ class InboxItem {
     refSlug: refSlug,
     fromId: fromId,
     fromName: fromName,
+    fromEmail: fromEmail,
     fromAvatar: fromAvatar,
     isRead: isRead ?? this.isRead,
     createdAt: createdAt,

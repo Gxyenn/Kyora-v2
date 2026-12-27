@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/config.dart';
 import '../../core/title_pref.dart';
+import '../../data/media_upload.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 import 'kyora_komponen.dart';
 import 'kyora_logo.dart';
+import '../kyora_icons.dart';
 
 export 'kyora_komponen.dart';
 export 'kyora_logo.dart';
@@ -94,7 +96,11 @@ class Poster extends StatelessWidget {
               fadeInDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : K.motion,
-              memCacheWidth: width == null
+              // GIF (mis. avatar Premium) jangan di-resize: dekode ukuran
+              // cache membekukan animasinya di bingkai pertama.
+              memCacheWidth: urlGif(url)
+                  ? null
+                  : width == null
                   ? 900
                   : (width! * 3).round().clamp(1, 1600),
               placeholder: (_, _) => placeholder,
@@ -143,7 +149,7 @@ class StatusPanel extends StatelessWidget {
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(KyoraIcons.refresh),
               label: Text(action),
             ),
           ],
@@ -327,7 +333,7 @@ class AnimeTile extends StatelessWidget {
                     else
                       const Center(
                         child: Icon(
-                          Icons.broken_image_outlined,
+                          KyoraIcons.brokenImage,
                           color: K.muted,
                           size: 20,
                         ),
@@ -640,7 +646,7 @@ class AnimeListRow extends StatelessWidget {
                 if (studio.isNotEmpty && skor.isNotEmpty)
                   const Text('  •  ', style: kecil),
                 if (skor.isNotEmpty) ...[
-                  const Icon(Icons.star, size: 13, color: K.gold),
+                  const Icon(KyoraIcons.star, size: 13, color: K.gold),
                   const SizedBox(width: 3),
                   Text(
                     formatScore(skor),

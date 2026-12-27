@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/extra_models.dart';
+import '../../data/moderasi.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -106,118 +107,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  bool _bisaModerasi(BuildContext context) {
-    final me = context.watch<AppState>().user;
-    final p = _profile;
-    if (me == null || p == null || me.id == p.id || p.isOwner) return false;
-    return me.isAdmin || me.isDeveloper || AppConfig.isOwner(me.email);
-  }
-
-  Future<void> _bukaModerasi() async {
-    final p = _profile;
-    if (p == null) return;
-    final cloud = context.read<AppState>().cloud;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Moderasi ${p.name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: K.text,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(KyoraIcons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              ListTile(
-                leading: const Icon(KyoraIcons.volumeOff, color: K.gold),
-                title: const Text('Bisukan 1 jam'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await cloud.muteUser(
-                    userId: p.id,
-                    duration: 1,
-                    unit: 'hour',
-                    reason: 'Moderasi profil',
-                  );
-                  if (mounted) {
-                    message(
-                      context,
-                      const AppFailure('Pengguna dibisukan 1 jam.'),
-                    );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(KyoraIcons.volumeUp, color: K.success),
-                title: const Text('Cabut bisu'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await cloud.unmuteUser(p.id);
-                  if (mounted) {
-                    message(context, const AppFailure('Bisu dicabut.'));
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(KyoraIcons.lock, color: K.rose),
-                title: const Text(
-                  'Blokir akun',
-                  style: TextStyle(color: K.rose),
-                ),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await cloud.banUser(
-                    userId: p.id,
-                    reason: 'Pelanggaran aturan komunitas',
-                  );
-                  if (mounted) {
-                    message(
-                      context,
-                      const AppFailure('Akun berhasil diblokir.'),
-                    );
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(KyoraIcons.lockOpen, color: K.success),
-                title: const Text('Cabut blokir'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await cloud.unbanUser(p.id);
-                  if (mounted) {
-                    message(context, const AppFailure('Blokir dicabut.'));
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _kartuClanPublik(PublicProfile p) {
     final clanId = textOf(p.data['clan_id']);
     final clanName = textOf(p.data['clan_name']);
@@ -313,12 +202,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  else if (_bisaModerasi(context))
-                    IconButton(
-                      tooltip: 'Moderasi pengguna',
-                      onPressed: _bukaModerasi,
-                      icon: Icon(KyoraIcons.moreVert, color: K.accent),
-                    ),
+                  else
+                    const SizedBox(width: 48),
                 ],
               ),
             ),
@@ -367,6 +252,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         scale: p.backgroundScale,
                         shiftX: p.backgroundShiftX,
                         shiftY: p.backgroundShiftY,
+                        radius: 0,
+                        pudarBawah: 110,
                       ),
                       Align(
                         alignment: Alignment.bottomCenter,
@@ -533,6 +420,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       outgoing: outgoing,
                     ),
                   ),
+                // Moderasi mute persis Kotlin (UserProfileScreen): baris
+                // sebaris di kartu profil, bukan sheet. Ban tidak ada UI
+                // in-app di Kotlin — lewat panel VPS.
+                if (!self &&
+                    bolehMutePengguna(
+                      akuAdmin: app.user?.isAdmin ?? false,
+                      akuDeveloper: app.user?.isDeveloper ?? false,
+                      akuPemilik: AppConfig.isOwner(app.user?.email ?? ''),
+                      targetAdmin: p.isAdmin,
+                      targetDeveloper: p.isDeveloper,
+                      targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
+                    ))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: _BarisMute(profile: p),
+                  ),
               ],
             ),
           ),
@@ -585,7 +488,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.favorite_rounded, color: K.rose, size: 17),
+              Icon(KyoraIcons.favorite, color: K.rose, size: 17),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -613,11 +516,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           message(context, 'Gift Premium terkirim.');
                         }
                       },
-                icon: Icon(
-                  Icons.card_giftcard_rounded,
-                  color: K.accent,
-                  size: 20,
-                ),
+                icon: Icon(KyoraIcons.gift, color: K.accent, size: 20),
               ),
             ],
           ),
@@ -680,7 +579,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               padding: const EdgeInsets.only(top: 10),
               child: OutlinedButton.icon(
                 onPressed: _busy ? null : () => _kirimAfinitas(p),
-                icon: const Icon(Icons.favorite_border_rounded, size: 17),
+                icon: const Icon(KyoraIcons.favoriteBorder, size: 17),
                 label: const Text('Ajukan afinitas'),
               ),
             ),
@@ -690,29 +589,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _kirimAfinitas(PublicProfile p) async {
-    final kind = await showModalBottomSheet<AffinityKind>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text(
-                'Pilih jenis afinitas',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
+    final kind = await showKyoraSheet<AffinityKind>(
+      context,
+      builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ListTile(
+            title: Text(
+              'Pilih jenis afinitas',
+              style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            for (final k in AffinityKind.semua)
-              ListTile(
-                leading: const Icon(Icons.favorite_rounded, color: K.rose),
-                title: Text(k.label),
-                subtitle: Text('Maksimal ${k.limit} orang'),
-                onTap: () => Navigator.pop(sheet, k),
-              ),
-          ],
-        ),
+          ),
+          for (final k in AffinityKind.semua)
+            ListTile(
+              leading: const Icon(KyoraIcons.favorite, color: K.rose),
+              title: Text(k.label),
+              subtitle: Text('Maksimal ${k.limit} orang'),
+              onTap: () => Navigator.pop(sheet, k),
+            ),
+        ],
       ),
     );
     if (kind == null || !mounted) return;
@@ -1020,4 +915,339 @@ class _Kosong extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
     child: Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
   );
+}
+
+/// Baris moderasi mute di profil publik — port blok mute
+/// `UserProfileScreen.kt` Kotlin: status dimuat saat tampil, ketuk saat
+/// terkunci mencabut mute, ketuk saat bebas membuka dialog durasi.
+class _BarisMute extends StatefulWidget {
+  const _BarisMute({required this.profile});
+  final PublicProfile profile;
+  @override
+  State<_BarisMute> createState() => _BarisMuteState();
+}
+
+class _BarisMuteState extends State<_BarisMute> {
+  MuteInfo? _status;
+  bool _proses = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatStatus();
+  }
+
+  Future<void> _muatStatus() async {
+    try {
+      final info = await context.read<AppState>().cloud.muteStatus(
+        userId: widget.profile.id,
+      );
+      if (mounted) setState(() => _status = info.aktif ? info : null);
+    } catch (_) {
+      // Persis Kotlin: gagal memuat status tidak menampilkan galat,
+      // baris tetap menawarkan mute.
+    }
+  }
+
+  void _toast(String teks) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
+
+  Future<void> _cabut() async {
+    setState(() => _proses = true);
+    try {
+      await context.read<AppState>().cloud.unmuteUser(widget.profile.id);
+      if (!mounted) return;
+      setState(() => _status = null);
+      _toast('Mute ${widget.profile.displayName} dicabut');
+    } catch (e) {
+      if (mounted) {
+        _toast(e is AppFailure ? e.message : 'Gagal mencabut mute');
+      }
+    } finally {
+      if (mounted) setState(() => _proses = false);
+    }
+  }
+
+  Future<void> _bukaDialog() async {
+    final hasil = await showDialog<(int, String, String)>(
+      context: context,
+      builder: (_) => _DialogMute(nama: widget.profile.displayName),
+    );
+    if (hasil == null || !mounted) return;
+    final (durasi, satuan, alasan) = hasil;
+    setState(() => _proses = true);
+    try {
+      final info = await context.read<AppState>().cloud.muteUser(
+        userId: widget.profile.id,
+        duration: durasi,
+        unit: satuan,
+        reason: alasan,
+      );
+      if (!mounted) return;
+      setState(() => _status = info);
+      _toast('${widget.profile.displayName} di-mute ($durasi $satuan)');
+    } catch (e) {
+      if (mounted) {
+        _toast(e is AppFailure ? e.message : 'Gagal me-mute pengguna');
+      }
+    } finally {
+      if (mounted) setState(() => _proses = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terkunci = _status?.aktif ?? false;
+    return Material(
+      color: terkunci ? K.rose.withValues(alpha: .18) : K.kartuTipis,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _proses ? null : (terkunci ? _cabut : _bukaDialog),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Icon(KyoraIcons.lock, color: K.rose, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      terkunci ? 'Buka Mute Akun' : 'Mute Akun',
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      terkunci
+                          ? 'Terkunci · sisa ${_status!.formatSisa()}'
+                                '${_status!.reason.isNotEmpty ? ' · ${_status!.reason}' : ''}'
+                          : 'Kunci komentar, chat pribadi, chat global & lainnya',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dialog durasi mute — port `DialogMutePengguna` Kotlin: pilihan cepat
+/// 10m/1 Jam/1 Hari/7 Hari, durasi custom + satuan menit/jam/hari,
+/// alasan opsional ≤200 karakter.
+class _DialogMute extends StatefulWidget {
+  const _DialogMute({required this.nama});
+  final String nama;
+  @override
+  State<_DialogMute> createState() => _DialogMuteState();
+}
+
+class _DialogMuteState extends State<_DialogMute> {
+  final _durasi = TextEditingController(text: '10');
+  final _alasan = TextEditingController();
+  String _satuan = 'menit';
+
+  @override
+  void dispose() {
+    _durasi.dispose();
+    _alasan.dispose();
+    super.dispose();
+  }
+
+  int get _jumlah => int.tryParse(_durasi.text) ?? 0;
+  bool get _valid => durasiMuteValid(_jumlah, _satuan);
+
+  Widget _pil(String label, bool aktif, VoidCallback onTap, Color warna) =>
+      Expanded(
+        child: Material(
+          color: aktif
+              ? warna.withValues(alpha: .24)
+              : Colors.white.withValues(alpha: .06),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: aktif
+                      ? warna.withValues(alpha: .6)
+                      : Colors.white.withValues(alpha: .10),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: aktif ? K.text : K.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: K.sheetSurface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: K.rose.withValues(alpha: .16),
+                  border: Border.all(color: K.rose.withValues(alpha: .35)),
+                ),
+                child: Icon(KyoraIcons.lock, color: K.rose, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mute ${widget.nama}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const Text(
+                      'Kunci komentar, chat pribadi, chat global & lainnya',
+                      style: TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (label, nilai, satuan) in const [
+                ('10m', '10', 'menit'),
+                ('1 Jam', '1', 'jam'),
+                ('1 Hari', '1', 'hari'),
+                ('7 Hari', '7', 'hari'),
+              ]) ...[
+                _pil(
+                  label,
+                  _durasi.text == nilai && _satuan == satuan,
+                  () => setState(() {
+                    _durasi.text = nilai;
+                    _satuan = satuan;
+                  }),
+                  K.rose,
+                ),
+                if (label != '7 Hari') const SizedBox(width: 6),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _durasi,
+            keyboardType: TextInputType.number,
+            onChanged: (v) {
+              final bersih = v.replaceAll(RegExp(r'[^0-9]'), '');
+              final potong = bersih.length > 5
+                  ? bersih.substring(0, 5)
+                  : bersih;
+              if (potong != v) {
+                _durasi.value = TextEditingValue(
+                  text: potong,
+                  selection: TextSelection.collapsed(offset: potong.length),
+                );
+              }
+              setState(() {});
+            },
+            decoration: InputDecoration(labelText: 'Durasi ($_satuan)'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (kode, label) in const [
+                ('menit', 'Menit'),
+                ('jam', 'Jam'),
+                ('hari', 'Hari'),
+              ]) ...[
+                _pil(
+                  label,
+                  _satuan == kode,
+                  () => setState(() => _satuan = kode),
+                  K.accent,
+                ),
+                if (kode != 'hari') const SizedBox(width: 8),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _alasan,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              labelText: 'Alasan (opsional)',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal', style: TextStyle(color: K.muted)),
+              ),
+              const SizedBox(width: 6),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: K.rose,
+                  disabledBackgroundColor: K.rose.withValues(alpha: .35),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _valid
+                    ? () => Navigator.pop(context, (
+                        _jumlah,
+                        _satuan,
+                        _alasan.text,
+                      ))
+                    : null,
+                child: const Text(
+                  'Kunci (Mute)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -293,6 +293,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
     }
     return PageView.builder(
+      // Pager hari direstorasi (rememberPagerState saveable Kotlin).
+      restorationId: 'schedule',
       controller: _page,
       itemCount: _days.length,
       onPageChanged: (i) {

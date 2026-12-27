@@ -24,9 +24,14 @@ import 'leaderboard_screen.dart';
 /// Explore — port `ExploreScreen.kt`: banner Leaderboard berisi podium
 /// Giveaway/Level/Clan yang bergeser sungguhan dan berganti otomatis,
 /// lalu lima kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
-/// **dalam tab** (navigator bersarang, navbar tetap), Gacha membuka toko.
+/// **dalam tab** (navigator bersarang) dan navbar **disembunyikan** selama
+/// sub-layar itu terbuka (Kotlin `gameLayarPenuh`), Gacha membuka toko.
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  const ExploreScreen({super.key, this.onSubLayar});
+
+  /// Dipanggil saat sub-layar dalam tab terbuka/tertutup; shell memakai
+  /// ini untuk menyembunyikan navbar + ruang bawahnya.
+  final ValueChanged<bool>? onSubLayar;
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
@@ -58,6 +63,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _PengamatKedalaman((d) {
           if (mounted && d != _kedalaman) {
             setState(() => _kedalaman = d);
+            final sub = d > 1;
+            // Di luar fase build navigasi supaya shell aman setState.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) widget.onSubLayar?.call(sub);
+            });
           }
         }),
       ],
@@ -165,6 +175,7 @@ class _ExploreUtamaState extends State<_ExploreUtama>
     // Jarak antar item 12 seperti LazyColumn Kotlin; judul ringkas
     // (26sp w800 ls -0.6, atas 6 bawah 10).
     return ListView(
+      restorationId: 'explore',
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
         Padding(

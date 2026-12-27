@@ -111,9 +111,6 @@ class CloudApi {
                 path.startsWith('/kyrstal') ||
                 path.startsWith('/premium') ||
                 path.startsWith('/stiker') ||
-                path.startsWith('/admins') ||
-                path.startsWith('/staff-requests') ||
-                path.startsWith('/bans') ||
                 path.startsWith('/mutes') ||
                 path.startsWith('/ban-status') ||
                 path.startsWith('/mute-status') ||
@@ -274,6 +271,42 @@ class CloudApi {
         'Belum bisa mengunggah berkas. Periksa internet lalu coba lagi.',
       );
     }
+  }
+
+  /// Hapus satu media milik sendiri di server (`DELETE /media/<id>`), paritas
+  /// `KyoraCloud.hapusMedia` Kotlin. URL bukan media server sendiri diabaikan;
+  /// server tetap menolak bila media masih dirujuk pesan/profil aktif.
+  Future<void> hapusMedia(String urlAtauId) async {
+    final id = ekstrakMediaId(urlAtauId);
+    if (id == null) return;
+    await call('DELETE', '/media/$id');
+  }
+
+  /// Hapus banyak media draf/batal sekaligus (`POST /media/hapus`), paritas
+  /// `KyoraCloud.hapusMediaBatch` Kotlin. Hanya ID media server yang dikirim.
+  Future<void> hapusMediaBatch(Iterable<String> urls) async {
+    final ids = <String>{
+      for (final u in urls)
+        if (ekstrakMediaId(u) != null) ekstrakMediaId(u)!,
+    };
+    if (ids.isEmpty) return;
+    await call('POST', '/media/hapus', body: {'ids': ids.toList()});
+  }
+
+  /// Hapus satu media draf/batal di latar belakang tanpa memblokir UI
+  /// (paritas `ImageUpload.hapusDiLatar` Kotlin; aman walau layar ditutup
+  /// karena tidak terikat lifecycle widget).
+  void hapusDiLatar(String? url) {
+    if (url == null || ekstrakMediaId(url) == null) return;
+    unawaited(hapusMedia(url).catchError((_) {}));
+  }
+
+  /// Hapus banyak media draf/batal di latar belakang, satu panggilan
+  /// `POST /media/hapus` (paritas `ImageUpload.hapusSemuaDiLatar` Kotlin).
+  void hapusSemuaDiLatar(Iterable<String> urls) {
+    final daftar = urls.toList();
+    if (daftar.every((u) => ekstrakMediaId(u) == null)) return;
+    unawaited(hapusMediaBatch(daftar).catchError((_) {}));
   }
 
   Future<void> setAvatarFrame(String style) async {
@@ -1090,38 +1123,24 @@ class CloudApi {
   Future<RemoteConfig> remoteConfig() async =>
       RemoteConfig.fromJson(objectOf((await call('GET', '/settings'))['data']));
 
-  Future<void> putSetting(String key, Json value) =>
-      call('PUT', '/settings', body: {'key': key, 'value': value});
+  // putSetting (PUT /settings) dihapus: satu-satunya pemanggilnya sheet
+  // filter kata, yang di Kotlin komponennya (FilterKataPanel) sudah tidak
+  // terjangkau navigasi. Pengaturan jauh diubah lewat panel VPS.
 
   Future<AppUpdate> refreshUpdate() async => AppUpdate.fromJson(
     objectOf((await call('POST', '/update/check'))['data']),
   );
 
-  /* ------------------------------------------------------------- Ban, mute & admin ---- */
+  /* ------------------------------------------------------------- Ban & mute ---- */
+
+  // API admin mati dihapus (paritas Kotlin, panel VPS jalur admin asli):
+  // daftar/aksi ban, daftar/angkat/cabut admin, dan persetujuan
+  // staff-request — tidak ada UI Kotlin yang memanggilnya. Yang aktif:
+  // status ban/mute akun sendiri di bawah dan mute/unmute moderasi dari
+  // profil publik. Lihat data/moderasi.dart.
 
   Future<BanInfo> banStatus() async =>
       BanInfo.fromJson(objectOf((await call('GET', '/ban-status'))['data']));
-
-  Future<List<BanEntry>> bans() async => objectsOf(
-    (await call('GET', '/bans'))['data'],
-  ).map(BanEntry.fromJson).toList();
-
-  Future<AksiHasil> banUser({
-    required String userId,
-    required String reason,
-    int untilMs = 0,
-  }) async => AksiHasil.fromJson(
-    objectOf(
-      (await call(
-        'POST',
-        '/bans',
-        body: {'user_id': userId, 'reason': reason, 'until_ms': untilMs},
-      ))['data'],
-    ),
-  );
-
-  Future<void> unbanUser(String userId) =>
-      call('DELETE', '/bans', body: {'user_id': userId});
 
   Future<MuteInfo> muteStatus({String? userId}) async => MuteInfo.fromJson(
     objectOf(
@@ -1133,6 +1152,8 @@ class CloudApi {
     ),
   );
 
+  /// Mute pengguna (Admin & Developer Utama). [unit] = menit/jam/hari,
+  /// sama seperti Kotlin — bukan hour/day.
   Future<MuteInfo> muteUser({
     required String userId,
     required int duration,
@@ -1147,7 +1168,7 @@ class CloudApi {
           'user_id': userId,
           'duration': duration,
           'unit': unit,
-          'reason': reason,
+          'reason': reason.trim(),
         },
       ))['data'],
     ),
@@ -1155,51 +1176,6 @@ class CloudApi {
 
   Future<void> unmuteUser(String userId) =>
       call('DELETE', '/mutes', body: {'user_id': userId});
-
-  Future<List<AdminEntry>> admins() async => objectsOf(
-    (await call('GET', '/admins'))['data'],
-  ).map(AdminEntry.fromJson).toList();
-
-  Future<AksiHasil> addAdmin({
-    required String email,
-    String tag = '',
-    bool? isDeveloper,
-    String adminTagStyle = '',
-    String name = '',
-    String userId = '',
-  }) async => AksiHasil.fromJson(
-    objectOf(
-      (await call(
-        'POST',
-        '/admins',
-        body: {
-          'tag': tag,
-          if (userId.isNotEmpty) 'user_id': userId else 'email': email,
-          if (name.isNotEmpty) 'name': name,
-          'is_developer': ?isDeveloper,
-          if (adminTagStyle.isNotEmpty) 'admin_tag_style': adminTagStyle,
-        },
-      ))['data'],
-    ),
-  );
-
-  Future<void> removeAdmin(String email) =>
-      call('DELETE', '/admins', body: {'email': email});
-
-  Future<List<StaffRequest>> staffRequests({String status = 'pending'}) async =>
-      objectsOf(
-        (await call(
-          'GET',
-          '/staff-requests',
-          query: {if (status.isNotEmpty) 'status': status},
-        ))['data'],
-      ).map(StaffRequest.fromJson).toList();
-
-  Future<void> decideStaffRequest(String id, bool approve) => call(
-    'POST',
-    '/staff-requests/decide',
-    body: {'id': id, 'approve': approve},
-  );
 
   /* ------------------------------------------------ Clan lanjutan & Presence ---- */
 
@@ -1456,4 +1432,23 @@ class CloudApi {
       ))['data'],
     ),
   );
+}
+
+final _regexUuidMedia = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+final _regexUrlMedia = RegExp(
+  r'/media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.[a-z0-9]{2,5})?$',
+  caseSensitive: false,
+);
+
+/// Ekstrak UUID media dari URL `/media/<uuid>[.<ext>]` atau UUID polos;
+/// `null` bila bukan media server Kyora (paritas `ImageUpload.ekstrakMediaId`).
+String? ekstrakMediaId(String? urlAtauId) {
+  final s = (urlAtauId ?? '').trim();
+  if (s.isEmpty) return null;
+  if (_regexUuidMedia.hasMatch(s)) return s.toLowerCase();
+  final bersih = s.split('?').first.split('#').first;
+  return _regexUrlMedia.firstMatch(bersih)?.group(1)?.toLowerCase();
 }

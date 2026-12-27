@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'public_profile_screen.dart';
+import '../kyora_icons.dart';
 
 /// Warna chip peran (`RoleBadgeChip` Kotlin).
 Color warnaRoleClan(String role) => switch (role.toLowerCase()) {
@@ -31,8 +32,8 @@ IconData _ikonRoleClan(String role) => switch (role.toLowerCase()) {
   'leader' => Icons.workspace_premium_rounded,
   'vice' => Icons.shield_rounded,
   'admiral' => Icons.anchor_rounded,
-  'officer' => Icons.star_rounded,
-  _ => Icons.person_rounded,
+  'officer' => KyoraIcons.star,
+  _ => KyoraIcons.person,
 };
 
 /// Chip peran: pil radius 50, latar warna 16%, ikon 13, teks 10.5 tebal.
@@ -799,7 +800,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
           children: [
             const Row(
               children: [
-                Icon(Icons.info_rounded, color: K.muted),
+                Icon(KyoraIcons.info, color: K.muted),
                 SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1037,7 +1038,7 @@ Future<void> tampilSheetAnggotaClan(
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.person_rounded),
+                leading: const Icon(KyoraIcons.person),
                 title: const Text('Lihat Profil'),
                 subtitle: const Text('Buka profil publik'),
                 onTap: () {
@@ -1072,7 +1073,7 @@ Future<void> tampilSheetAnggotaClan(
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.info_rounded),
+                leading: const Icon(KyoraIcons.info),
                 title: const Text('Info Role'),
                 subtitle: Text(labelRoleClan(member.role)),
                 onTap: () => tampilInfoRoleClan(sheet, member.role),
@@ -1186,7 +1187,7 @@ class _AktivitasClanState extends State<_AktivitasClan> {
           },
           decoration: const InputDecoration(
             hintText: 'Cari pelaku atau target...',
-            prefixIcon: Icon(Icons.search_rounded),
+            prefixIcon: Icon(KyoraIcons.search),
           ),
         ),
         Expanded(

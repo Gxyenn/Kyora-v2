@@ -468,27 +468,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   /// Penjelasan sekali tampil sebelum pertama kali masuk mode popup.
   Future<void> _tampilCoachPip() async {
-    final lanjut = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Mode popup (PiP)'),
-        content: const Text(
+    final lanjut = await showKyoraDialog<bool>(
+      context,
+      judul: 'Mode popup (PiP)',
+      isi:
           'Video akan mengecil jadi jendela melayang, jadi kamu tetap '
           'bisa menonton sambil membuka aplikasi lain. Ketuk jendelanya '
           'untuk putar/jeda atau pindah episode, dan ketuk lagi untuk '
           'kembali ke Kyora.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Nanti'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Mulai popup'),
-          ),
-        ],
-      ),
+      labelBatal: 'Nanti',
+      labelKonfirmasi: 'Mulai popup',
     );
     if (lanjut != true || !mounted) return;
     await _app.preferences.setBool('pip_coach_seen', true);
@@ -502,26 +491,15 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Perangkat tak mendukung PiP / sistem menolak: tawarkan memutar di
   /// aplikasi lain, sama seperti fallback Kotlin.
   Future<void> _tampilFallbackPip() async {
-    final bukaLain = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Popup tidak tersedia'),
-        content: const Text(
+    final bukaLain = await showKyoraDialog<bool>(
+      context,
+      judul: 'Popup tidak tersedia',
+      isi:
           'Perangkat ini tidak bisa menampilkan video sebagai jendela '
           'melayang. Kamu bisa memutar episode ini di aplikasi pemutar '
           'lain sebagai gantinya.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Tutup'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Putar di aplikasi lain'),
-          ),
-        ],
-      ),
+      labelBatal: 'Tutup',
+      labelKonfirmasi: 'Putar di aplikasi lain',
     );
     if (bukaLain == true && mounted) await _bukaDiAplikasiLain();
   }

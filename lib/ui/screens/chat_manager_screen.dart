@@ -145,94 +145,79 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
 
   Future<void> _pengaturanChat() async {
     final app = context.read<AppState>();
-    await showDialog<void>(
-      context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, atur) => AlertDialog(
-          backgroundColor: K.sheetSurface,
-          title: const Text(
-            'Pengaturan chat',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!app.premiumAccess)
-                Material(
-                  color: K.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const Icon(
-                      KyoraIcons.lock,
+    await showKyoraDialog<void>(
+      context,
+      judul: 'Pengaturan chat',
+      labelBatal: null,
+      anak: StatefulBuilder(
+        builder: (context, atur) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!app.premiumAccess)
+              Material(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: const Icon(KyoraIcons.lock, color: K.gold, size: 20),
+                  title: const Text(
+                    'Popup chat',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Gelembung chat mengambang · khusus Premium',
+                    style: TextStyle(fontSize: 11, color: K.muted),
+                  ),
+                  trailing: const Text(
+                    'Premium',
+                    style: TextStyle(
                       color: K.gold,
-                      size: 20,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
                     ),
-                    title: const Text(
-                      'Popup chat',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Gelembung chat mengambang · khusus Premium',
-                      style: TextStyle(fontSize: 11, color: K.muted),
-                    ),
-                    trailing: const Text(
-                      'Premium',
-                      style: TextStyle(
-                        color: K.gold,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(dialog);
-                      if (mounted) {
-                        openPage(this.context, const PremiumScreen());
-                      }
-                    },
                   ),
-                )
-              else
-                Material(
-                  color: K.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  child: SwitchListTile.adaptive(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    secondary: Icon(
-                      KyoraIcons.chatBubble,
-                      color: K.accent,
-                      size: 19,
-                    ),
-                    title: const Text(
-                      'Popup chat',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Gelembung chat mengambang di dalam aplikasi',
-                      style: TextStyle(fontSize: 11, color: K.muted),
-                    ),
-                    value: app.chatPopupAktif,
-                    onChanged: (v) async {
-                      await app.setChatPopupAktif(v);
-                      atur(() {});
-                    },
-                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    if (mounted) {
+                      openPage(this.context, const PremiumScreen());
+                    }
+                  },
                 ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('Selesai'),
-            ),
+              )
+            else
+              Material(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(18),
+                child: SwitchListTile.adaptive(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  secondary: Icon(
+                    KyoraIcons.chatBubble,
+                    color: K.accent,
+                    size: 19,
+                  ),
+                  title: const Text(
+                    'Popup chat',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Gelembung chat mengambang di dalam aplikasi',
+                    style: TextStyle(fontSize: 11, color: K.muted),
+                  ),
+                  value: app.chatPopupAktif,
+                  onChanged: (v) async {
+                    await app.setChatPopupAktif(v);
+                    atur(() {});
+                  },
+                ),
+              ),
           ],
         ),
       ),
@@ -240,23 +225,12 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   Future<void> _remove(ChatPerson friend) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Hapus teman?'),
-        content: Text('Hapus ${friend.name} dari daftar teman?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Hapus', style: TextStyle(color: K.destructive)),
-          ),
-        ],
-      ),
+    final yes = await showKyoraDialog<bool>(
+      context,
+      judul: 'Hapus teman?',
+      isi: 'Hapus ${friend.name} dari daftar teman?',
+      labelKonfirmasi: 'Hapus',
+      bahaya: true,
     );
     if (yes != true || !mounted) return;
     final cloud = context.read<AppState>().cloud;
@@ -282,9 +256,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                               () => Navigator.of(context).maybePop())
                         : () => Navigator.of(context).maybePop(),
                     icon: Icon(
-                      widget.embedded
-                          ? Icons.close_rounded
-                          : Icons.arrow_back_rounded,
+                      widget.embedded ? KyoraIcons.close : KyoraIcons.arrowBack,
                       color: K.accent,
                     ),
                   ),
@@ -302,7 +274,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                         prefixIcon: IconButton(
                           tooltip: 'Cari',
                           onPressed: _search,
-                          icon: const Icon(Icons.search_rounded, size: 20),
+                          icon: const Icon(KyoraIcons.search, size: 20),
                         ),
                       ),
                     ),
@@ -319,9 +291,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                       backgroundColor: K.rose,
                       label: Text('${_friends.incoming.length}'),
                       child: Icon(
-                        _friendsTab
-                            ? Icons.chat_bubble_rounded
-                            : Icons.group_rounded,
+                        _friendsTab ? KyoraIcons.chatBubble : KyoraIcons.groups,
                         color: K.accent,
                       ),
                     ),
@@ -382,14 +352,14 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     return [
       if (_friends.incoming.isNotEmpty)
         _row(
-          icon: Icons.group_rounded,
+          icon: KyoraIcons.groups,
           title: '${_friends.incoming.length} permintaan teman',
           onTap: () => setState(() => _friendsTab = true),
         ),
       if (staf) ...[
         _label('Sistem'),
         _row(
-          icon: Icons.campaign_rounded,
+          icon: KyoraIcons.campaign,
           title: 'System',
           subtitle: 'Masukan pengguna',
           unread: _systemUnread,
@@ -404,8 +374,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       for (final room in _rooms)
         _row(
           icon: room.isAnnouncement
-              ? Icons.campaign_rounded
-              : Icons.chat_bubble_rounded,
+              ? KyoraIcons.campaign
+              : KyoraIcons.chatBubble,
           title: room.name,
           subtitle: room.isAnnouncement
               ? 'Kabar resmi'

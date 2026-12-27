@@ -88,31 +88,20 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
 
   Future<void> _buatRoom() async {
     final ctrl = TextEditingController();
-    final ajak = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Buat Room Catur'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 32,
-          decoration: const InputDecoration(
-            labelText: 'Username lawan (opsional, kosong = terbuka)',
-            counterText: '',
-          ),
+    final ajak = await showKyoraDialog<String>(
+      context,
+      judul: 'Buat Room Catur',
+      anak: TextField(
+        controller: ctrl,
+        autofocus: true,
+        maxLength: 32,
+        decoration: const InputDecoration(
+          labelText: 'Username lawan (opsional, kosong = terbuka)',
+          counterText: '',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
-            child: const Text('Buat'),
-          ),
-        ],
       ),
+      labelKonfirmasi: 'Buat',
+      onKonfirmasi: () => Navigator.pop(context, ctrl.text.trim()),
     );
     ctrl.dispose();
     if (ajak == null || !mounted) return;

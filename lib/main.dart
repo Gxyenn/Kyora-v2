@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config.dart';
+import 'core/title_pref.dart';
 import 'data/download_service.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
@@ -83,6 +84,9 @@ class KyoraApp extends StatelessWidget {
       listenable: ThemeController.instance,
       builder: (context, _) => MaterialApp(
         title: 'Kyora',
+        // State restoration persis rememberSaveable Kotlin untuk permukaan
+        // yang memang direstorasi (tab shell, gulir tab, tab Library, cari).
+        restorationScopeId: 'kyora',
         debugShowCheckedModeBanner: false,
         theme: K.theme,
         navigatorKey: kunciNavigatorKyora,
@@ -102,7 +106,14 @@ class KyoraApp extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1200),
-                    child: child!,
+                    // Judul English reaktif: sakelar di Settings langsung
+                    // mengubah judul di semua layar (state tetap utuh,
+                    // hanya build yang diulang).
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: englishTitles,
+                      builder: (_, _, anak) => anak!,
+                      child: child,
+                    ),
                   ),
                 ),
               ),
@@ -381,7 +392,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
         ChatThemeStore.instance.load(
           prefs: app.preferences,
           premiumAccess: app.premiumAccess,
-          akunDikenal: app.user != null,
+          akunId: app.user?.id,
         ),
       );
     }
@@ -469,6 +480,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
           showDialog<void>(
             context: context,
             barrierDismissible: false,
+            barrierColor: Colors.black.withValues(alpha: 0.6),
             builder: (_) => _DialogUsernameWajib(app: app),
           ).whenComplete(() {
             _dialogUsernameTerbuka = false;
@@ -623,10 +635,12 @@ class _DialogUsernameWajibState extends State<_DialogUsernameWajib> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
-    child: AlertDialog(
-      backgroundColor: K.sheetSurface,
-      title: const Text('Atur @username'),
-      content: Column(
+    child: KyoraAlertDialog(
+      judul: 'Atur @username',
+      labelBatal: null,
+      labelKonfirmasi: _menyimpan ? 'Menyimpan…' : 'Simpan',
+      onKonfirmasi: _simpan,
+      anak: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -653,12 +667,6 @@ class _DialogUsernameWajibState extends State<_DialogUsernameWajib> {
           ),
         ],
       ),
-      actions: [
-        FilledButton(
-          onPressed: _menyimpan ? null : _simpan,
-          child: Text(_menyimpan ? 'Menyimpan…' : 'Simpan'),
-        ),
-      ],
     ),
   );
 }
@@ -675,12 +683,34 @@ class _Shell extends StatefulWidget {
   State<_Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<_Shell> {
-  int tab = 0;
+class _ShellState extends State<_Shell> with RestorationMixin {
+  // Tab aktif direstorasi (pagerState Kotlin saveable).
+  final RestorableInt _tab = RestorableInt(0);
   final Set<int> visited = {0};
 
+  /// Sub-layar Explore dalam tab terbuka: navbar disembunyikan
+  /// (Kotlin `gameLayarPenuh` untuk Afinitas/Clan/Game/Kyroom).
+  bool _exploreSubLayar = false;
+
+  int get tab => _tab.value;
+
+  @override
+  String? get restorationId => 'shell';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_tab, 'tab');
+    visited.add(_tab.value);
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
   void select(int value) => setState(() {
-    tab = value;
+    _tab.value = value;
     visited.add(value);
   });
 
@@ -689,8 +719,12 @@ class _ShellState extends State<_Shell> {
     final app = context.watch<AppState>();
     final dimens = KyoraDimensScope.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final reserved =
-        dimens.navBarTinggi + dimens.navBarPaddingV * 2 + bottomInset + 14;
+    final navbarSembunyi = tab == 1 && _exploreSubLayar;
+    // Navbar sembunyi: ruang bawah aman saja (ruangBawahAman Kotlin),
+    // tanpa menyisakan ruang kosong untuk navbar.
+    final reserved = navbarSembunyi
+        ? bottomInset + 14
+        : dimens.navBarTinggi + dimens.navBarPaddingV * 2 + bottomInset + 14;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -739,7 +773,13 @@ class _ShellState extends State<_Shell> {
                         visited.contains(1)
                             ? TickerMode(
                                 enabled: tab == 1,
-                                child: const ExploreScreen(),
+                                child: ExploreScreen(
+                                  onSubLayar: (sub) {
+                                    if (mounted && sub != _exploreSubLayar) {
+                                      setState(() => _exploreSubLayar = sub);
+                                    }
+                                  },
+                                ),
                               )
                             : const SizedBox.shrink(),
                         visited.contains(2)
@@ -766,11 +806,7 @@ class _ShellState extends State<_Shell> {
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom:
-                        dimens.navBarTinggi +
-                        dimens.navBarPaddingV * 2 +
-                        bottomInset +
-                        14,
+                    bottom: reserved,
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 760),
@@ -784,16 +820,17 @@ class _ShellState extends State<_Shell> {
                       gain: app.xpPopup!,
                       onClose: app.clearXpPopup,
                     ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: KyoraNavBar(
-                      selectedIndex: tab,
-                      onSelect: select,
-                      dimens: dimens,
+                  if (!navbarSembunyi)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: KyoraNavBar(
+                        selectedIndex: tab,
+                        onSelect: select,
+                        dimens: dimens,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

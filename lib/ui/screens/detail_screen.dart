@@ -309,7 +309,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   tooltip: 'Kembali',
                   color: Colors.white,
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back_rounded),
+                  icon: const Icon(KyoraIcons.arrowBack),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -335,9 +335,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                   onPressed: _bookmarkBusy ? null : simpan,
                   icon: Icon(
-                    tersimpan
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
+                    tersimpan ? KyoraIcons.bookmark : KyoraIcons.bookmarkBorder,
                     size: 20,
                   ),
                   label: Text(tersimpan ? 'Tersimpan' : 'Simpan'),
@@ -350,7 +348,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     backgroundColor: const Color(0x24FFFFFF),
                   ),
                   onPressed: () => _showInfo(detail),
-                  icon: const Icon(Icons.info_outline_rounded, size: 20),
+                  icon: const Icon(KyoraIcons.info, size: 20),
                 ),
               ],
             ),
@@ -395,7 +393,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         right: 10,
                         child: Tag(
                           anime.score,
-                          icon: Icons.star_rounded,
+                          icon: KyoraIcons.star,
                           iconColor: K.gold,
                         ),
                       ),
@@ -584,9 +582,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 _Pil('${daftar.length}', aksen: true),
                 Spacer(),
                 Icon(
-                  buka
-                      ? Icons.keyboard_arrow_down_rounded
-                      : Icons.chevron_right_rounded,
+                  buka ? KyoraIcons.keyboardArrowDown : KyoraIcons.chevronRight,
                   color: K.accent,
                 ),
               ],
@@ -690,7 +686,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
               const SizedBox(width: 8),
               tombol(
-                Icons.sort_rounded,
+                KyoraIcons.sort,
                 _newest ? 'Sort by oldest' : 'Sort by newest',
                 () => setState(() => _newest = !_newest),
                 putar: _newest,
@@ -702,7 +698,7 @@ class _DetailScreenState extends State<DetailScreen> {
             TextField(
               decoration: InputDecoration(
                 hintText: 'Cari ${unit.toLowerCase()}…',
-                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                prefixIcon: const Icon(KyoraIcons.search, size: 18),
                 isDense: true,
               ),
               onChanged: (v) => setState(() => _episodeQuery = v),
@@ -714,14 +710,8 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _bukaUnduh(AnimeDetail detail, Episode? lanjut) async {
-    final pesan = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
+    final pesan = await showKyoraSheet<String>(
+      context,
       builder: (_) => _SheetUnduh(
         detail: detail,
         awal: lanjut ?? detail.episodes.firstOrNull,
@@ -762,131 +752,121 @@ class _DetailScreenState extends State<DetailScreen> {
 
         return idx(a.$1).compareTo(idx(b.$1));
       });
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (_) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _KepalaSheet(
-                judul: 'Informasi',
-                subjudul: judul(detail.anime),
-                ikon: KyoraIcons.info,
-              ),
-              if (rows.isEmpty)
-                const Text(
-                  'Data informasi belum tersedia.',
-                  style: TextStyle(color: K.muted, fontSize: 12),
-                )
-              else ...[
-                if (ringkas.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (label, nilai) in ringkas)
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: K.elevated,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                label,
-                                style: const TextStyle(
-                                  color: Color(0x8CFFFFFF),
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                nilai,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                ],
-                if (sisa.isNotEmpty) ...[
-                  const Text(
-                    'Detail',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (var i = 0; i < sisa.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
-                    IntrinsicHeight(
+    showKyoraSheet<void>(
+      context,
+      tinggiMaks: 0.92,
+      builder: (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _KepalaSheet(
+            judul: 'Informasi',
+            subjudul: judul(detail.anime),
+            ikon: KyoraIcons.info,
+          ),
+          if (rows.isEmpty)
+            const Text(
+              'Data informasi belum tersedia.',
+              style: TextStyle(color: K.muted, fontSize: 12),
+            )
+          else ...[
+            if (ringkas.isNotEmpty) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (label, nilai) in ringkas)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: K.elevated,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 2,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .22),
-                              borderRadius: BorderRadius.circular(1),
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              color: Color(0x8CFFFFFF),
+                              fontSize: 11.5,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  sisa[i].$1,
-                                  style: const TextStyle(
-                                    color: Color(0x80FFFFFF),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  sisa[i].$2,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    height: 19 / 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(width: 6),
+                          Text(
+                            nilai,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
                 ],
+              ),
+              const SizedBox(height: 18),
+            ],
+            if (sisa.isNotEmpty) ...[
+              const Text(
+                'Detail',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (var i = 0; i < sisa.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        width: 2,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .22),
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              sisa[i].$1,
+                              style: const TextStyle(
+                                color: Color(0x80FFFFFF),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              sisa[i].$2,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                height: 19 / 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ],
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
@@ -938,7 +918,7 @@ class _TombolTonton extends StatelessWidget {
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.play_arrow_rounded, color: Colors.white),
+            Icon(KyoraIcons.playArrow, color: Colors.white),
             SizedBox(width: 8),
             Text(
               'Tonton Sekarang',
@@ -982,11 +962,7 @@ class _Mini extends StatelessWidget {
             child: CircleAvatar(
               radius: 14,
               backgroundColor: Color(0x99000000),
-              child: Icon(
-                Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
+              child: Icon(KyoraIcons.playArrow, color: Colors.white, size: 18),
             ),
           ),
           if (progres != null)
@@ -1062,7 +1038,7 @@ class _KartuLanjut extends StatelessWidget {
                 gradient: K.primaryBrush,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+              child: const Icon(KyoraIcons.playArrow, color: Colors.white),
             ),
           ],
         ),
@@ -1443,226 +1419,215 @@ class _SheetUnduhState extends State<_SheetUnduh> {
         !_memuatKualitas &&
         !_mengantre &&
         _pilihan.contains(_kualitas);
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .8,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _KepalaSheet(
-                judul: 'Unduh',
-                subjudul: judul(detail.anime),
-                ikon: KyoraIcons.download,
-                onTutup: () => Navigator.pop(context),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .74,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _KepalaSheet(
+            judul: 'Unduh',
+            subjudul: judul(detail.anime),
+            ikon: KyoraIcons.download,
+            onTutup: () => Navigator.pop(context),
+          ),
+          if (_tersedia.isEmpty)
+            Text(
+              detail.episodes.isEmpty
+                  ? 'Belum ada $_satuan.'
+                  : 'Semua $_satuan sudah tersimpan di perangkat.',
+              style: TextStyle(color: K.muted, fontSize: 12),
+            )
+          else ...[
+            Row(
+              children: [
+                Icon(KyoraIcons.highQuality, color: K.accent, size: 18),
+                const SizedBox(width: 8),
+                const Text(
+                  'Resolusi',
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 10),
+            if (_memuatKualitas)
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: K.accent,
+                ),
+              )
+            else if (_pilihan.isEmpty)
+              const Text('—', style: TextStyle(color: K.muted, fontSize: 14))
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final q in _pilihan) ...[
+                      _PilKualitas(
+                        label: q,
+                        aktif: q == _kualitas,
+                        onTap: () => setState(() => _kualitas = q),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
               ),
-              if (_tersedia.isEmpty)
-                Text(
-                  detail.episodes.isEmpty
-                      ? 'Belum ada $_satuan.'
-                      : 'Semua $_satuan sudah tersimpan di perangkat.',
-                  style: TextStyle(color: K.muted, fontSize: 12),
-                )
-              else ...[
-                Row(
-                  children: [
-                    Icon(KyoraIcons.highQuality, color: K.accent, size: 18),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Resolusi',
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                if (_memuatKualitas)
-                  SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: K.accent,
-                    ),
-                  )
-                else if (_pilihan.isEmpty)
-                  const Text(
-                    '—',
-                    style: TextStyle(color: K.muted, fontSize: 14),
-                  )
-                else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final q in _pilihan) ...[
-                          _PilKualitas(
-                            label: q,
-                            aktif: q == _kualitas,
-                            onTap: () => setState(() => _kualitas = q),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                      ],
-                    ),
-                  ),
-                if (_komik) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    keteranganKualitasKomik(_kualitas),
-                    style: const TextStyle(color: K.muted, fontSize: 11),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _komik ? 'Chapter' : 'Episode',
-                        style: TextStyle(
-                          color: K.text,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() {
-                        _terpilih = semua
-                            ? {}
-                            : _tersedia.map((e) => e.slug).toSet();
-                      }),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          semua ? 'Batal' : 'Pilih semua',
-                          style: TextStyle(
-                            color: K.accent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: GestureDetector(
-                    onLongPressStart: (d) {
-                      final i = _indeksDariY(d.localPosition.dy);
-                      if (i < 0 || i >= _tersedia.length) return;
-                      _jangkar = i;
-                      _posisi = i;
-                      _awalRentang = {..._terpilih};
-                      _modePilih = !_awalRentang.contains(_tersedia[i].slug);
-                      HapticFeedback.heavyImpact();
-                      _terapkanRentang();
-                    },
-                    onLongPressMoveUpdate: (d) {
-                      if (_jangkar < 0) return;
-                      // Ambang 35% baris berikutnya, seperti Kotlin.
-                      final y =
-                          d.localPosition.dy +
-                          (_scroll.hasClients ? _scroll.offset : 0);
-                      var baru = _posisi;
-                      while (baru < _tersedia.length - 1 &&
-                          y > (baru + 1) * 74 + 74 * .35) {
-                        baru++;
-                      }
-                      while (baru > 0 && y < baru * 74 - 74 * .35) {
-                        baru--;
-                      }
-                      if (baru != _posisi) {
-                        _posisi = baru;
-                        HapticFeedback.selectionClick();
-                        _terapkanRentang();
-                      }
-                    },
-                    onLongPressEnd: (_) => _jangkar = _posisi = -1,
-                    onLongPressCancel: () => _jangkar = _posisi = -1,
-                    child: ListView.builder(
-                      controller: _scroll,
-                      shrinkWrap: true,
-                      itemExtent: 74,
-                      itemCount: _tersedia.length,
-                      itemBuilder: (context, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _BarisPilihUnduh(
-                          komik: _komik,
-                          episode: _tersedia[i],
-                          poster: detail.anime.poster,
-                          aktif: _terpilih.contains(_tersedia[i].slug),
-                          onTap: () => setState(() {
-                            final slug = _tersedia[i].slug;
-                            if (!_terpilih.remove(slug)) _terpilih.add(slug);
-                          }),
-                        ),
-                      ),
+            if (_komik) ...[
+              const SizedBox(height: 4),
+              Text(
+                keteranganKualitasKomik(_kualitas),
+                style: const TextStyle(color: K.muted, fontSize: 11),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _komik ? 'Chapter' : 'Episode',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: aktif ? () => unawaited(_konfirmasi()) : null,
-                  child: Container(
-                    height: 56,
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    decoration: BoxDecoration(
-                      gradient: aktif ? K.primaryBrush : null,
-                      color: aktif ? null : K.elevated,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          KyoraIcons.download,
-                          color: aktif ? Colors.white : K.muted,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _terpilih.isNotEmpty
-                                ? 'Unduh ${_terpilih.length} $_satuan'
-                                : 'Unduh',
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: aktif ? Colors.white : K.muted,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (_memuatKualitas || _mengantre)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: K.muted,
-                            ),
-                          ),
-                      ],
+                  onTap: () => setState(() {
+                    _terpilih = semua
+                        ? {}
+                        : _tersedia.map((e) => e.slug).toSet();
+                  }),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Text(
+                      semua ? 'Batal' : 'Pilih semua',
+                      style: TextStyle(
+                        color: K.accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: GestureDetector(
+                onLongPressStart: (d) {
+                  final i = _indeksDariY(d.localPosition.dy);
+                  if (i < 0 || i >= _tersedia.length) return;
+                  _jangkar = i;
+                  _posisi = i;
+                  _awalRentang = {..._terpilih};
+                  _modePilih = !_awalRentang.contains(_tersedia[i].slug);
+                  HapticFeedback.heavyImpact();
+                  _terapkanRentang();
+                },
+                onLongPressMoveUpdate: (d) {
+                  if (_jangkar < 0) return;
+                  // Ambang 35% baris berikutnya, seperti Kotlin.
+                  final y =
+                      d.localPosition.dy +
+                      (_scroll.hasClients ? _scroll.offset : 0);
+                  var baru = _posisi;
+                  while (baru < _tersedia.length - 1 &&
+                      y > (baru + 1) * 74 + 74 * .35) {
+                    baru++;
+                  }
+                  while (baru > 0 && y < baru * 74 - 74 * .35) {
+                    baru--;
+                  }
+                  if (baru != _posisi) {
+                    _posisi = baru;
+                    HapticFeedback.selectionClick();
+                    _terapkanRentang();
+                  }
+                },
+                onLongPressEnd: (_) => _jangkar = _posisi = -1,
+                onLongPressCancel: () => _jangkar = _posisi = -1,
+                child: ListView.builder(
+                  controller: _scroll,
+                  shrinkWrap: true,
+                  itemExtent: 74,
+                  itemCount: _tersedia.length,
+                  itemBuilder: (context, i) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _BarisPilihUnduh(
+                      komik: _komik,
+                      episode: _tersedia[i],
+                      poster: detail.anime.poster,
+                      aktif: _terpilih.contains(_tersedia[i].slug),
+                      onTap: () => setState(() {
+                        final slug = _tersedia[i].slug;
+                        if (!_terpilih.remove(slug)) _terpilih.add(slug);
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: aktif ? () => unawaited(_konfirmasi()) : null,
+              child: Container(
+                height: 56,
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  gradient: aktif ? K.primaryBrush : null,
+                  color: aktif ? null : K.elevated,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      KyoraIcons.download,
+                      color: aktif ? Colors.white : K.muted,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _terpilih.isNotEmpty
+                            ? 'Unduh ${_terpilih.length} $_satuan'
+                            : 'Unduh',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: aktif ? Colors.white : K.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (_memuatKualitas || _mengantre)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: K.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

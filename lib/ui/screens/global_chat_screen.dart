@@ -78,7 +78,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     ChatThemeStore.instance.load(
       prefs: app.preferences,
       premiumAccess: app.premiumAccess,
-      akunDikenal: app.user != null,
+      akunId: app.user?.id,
     );
     if (widget.peer != null) ChatAktif.peer = widget.peer!.id;
     ChatAktif.sinyal.addListener(_sinyalPush);
@@ -367,6 +367,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
     final cloud = app.cloud;
     setState(() => _sending = true);
+    String? fotoTerunggah;
     try {
       var body = text;
       if (photo != null && edit == null) {
@@ -375,6 +376,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           file: photo,
           jenis: widget.peer == null ? 'chat_global' : 'chat_pb',
         );
+        fotoTerunggah = url;
         body = '#imgs $url${text.isEmpty ? '' : '\n$text'}';
       }
       if (widget.peer != null) {
@@ -413,6 +415,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       await _refresh();
       if (edit == null && _scroll.hasClients) _scroll.jumpTo(0);
     } catch (e) {
+      // Foto terunggah tapi pesan gagal terkirim: jangan jadi media yatim.
+      cloud.hapusDiLatar(fotoTerunggah);
       if (mounted) message(context, e);
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -435,10 +439,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     if (mounted && _highlight == id) setState(() => _highlight = null);
   }
 
-  Future<bool> _confirm(String title, String action) async =>
+  Future<bool> _confirm(String title, String action, {String? isi}) async =>
       await showKyoraDialog<bool>(
         context,
         judul: title,
+        isi: isi,
         labelKonfirmasi: action,
         bahaya: true,
       ) ??
@@ -480,10 +485,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   void _actions(GlobalMessage msg, bool mine, bool owner) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      showDragHandle: true,
+    showKyoraSheet<void>(
+      context,
       builder: (sheet) {
         Widget item(IconData icon, String label, VoidCallback onTap) =>
             ListTile(
@@ -494,67 +497,65 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 onTap();
               },
             );
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.peer == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ReactionBar(
-                    hasil: _reaksi[msg.id],
-                    onReact: (r) {
-                      Navigator.pop(sheet);
-                      _reaksikan(msg, r);
-                    },
-                  ),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.peer == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ReactionBar(
+                  hasil: _reaksi[msg.id],
+                  onReact: (r) {
+                    Navigator.pop(sheet);
+                    _reaksikan(msg, r);
+                  },
                 ),
-              if (!(_room?.isAnnouncement ?? false))
-                item(KyoraIcons.reply, 'Balas', () {
-                  setState(() {
-                    _reply = msg;
-                    _edit = null;
-                  });
-                }),
-              if (msg.caption.isNotEmpty)
-                item(KyoraIcons.contentCopy, 'Salin', () {
-                  Clipboard.setData(ClipboardData(text: msg.caption));
-                }),
-              if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
-                item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
-                  final url = msg.sticker.isNotEmpty
-                      ? msg.sticker
-                      : msg.images.first;
-                  await context.read<AppState>().saveGif(url);
-                  if (mounted) {
-                    message(context, const AppFailure('GIF disimpan.'));
-                  }
-                }),
-              // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
-              if (mine &&
-                  msg.sticker.isEmpty &&
-                  !msg.body.startsWith('#gift ') &&
-                  !msg.body.startsWith('#poll '))
-                item(KyoraIcons.edit, 'Edit', () {
-                  setState(() {
-                    _edit = msg;
-                    _reply = null;
-                    _input.text = msg.caption;
-                  });
-                }),
-              if (mine || owner)
-                item(KyoraIcons.deleteSweep, 'Hapus', () async {
-                  if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
-                  if (!mounted) return;
-                  final cloud = context.read<AppState>().cloud;
-                  await _run(
-                    () => widget.peer == null
-                        ? cloud.deleteGlobalMessage(msg.id)
-                        : cloud.deleteDirectMessage(msg.id),
-                  );
-                }),
-            ],
-          ),
+              ),
+            if (!(_room?.isAnnouncement ?? false))
+              item(KyoraIcons.reply, 'Balas', () {
+                setState(() {
+                  _reply = msg;
+                  _edit = null;
+                });
+              }),
+            if (msg.caption.isNotEmpty)
+              item(KyoraIcons.contentCopy, 'Salin', () {
+                Clipboard.setData(ClipboardData(text: msg.caption));
+              }),
+            if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
+              item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
+                final url = msg.sticker.isNotEmpty
+                    ? msg.sticker
+                    : msg.images.first;
+                await context.read<AppState>().saveGif(url);
+                if (mounted) {
+                  message(context, const AppFailure('GIF disimpan.'));
+                }
+              }),
+            // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
+            if (mine &&
+                msg.sticker.isEmpty &&
+                !msg.body.startsWith('#gift ') &&
+                !msg.body.startsWith('#poll '))
+              item(KyoraIcons.edit, 'Edit', () {
+                setState(() {
+                  _edit = msg;
+                  _reply = null;
+                  _input.text = msg.caption;
+                });
+              }),
+            if (mine || owner)
+              item(KyoraIcons.deleteSweep, 'Hapus', () async {
+                if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
+                if (!mounted) return;
+                final cloud = context.read<AppState>().cloud;
+                await _run(
+                  () => widget.peer == null
+                      ? cloud.deleteGlobalMessage(msg.id)
+                      : cloud.deleteDirectMessage(msg.id),
+                );
+              }),
+          ],
         );
       },
     );
@@ -563,7 +564,19 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   Future<void> _purge() async {
     final roomId = _roomId;
     if (roomId == null) return;
-    if (!await _confirm('Hapus semua pesan room ini?', 'Hapus semua')) return;
+    // Teks konfirmasi persis Kotlin (GlobalChatScreen): nama room, jumlah
+    // pesan hidup, dan akibatnya untuk balasan lama.
+    final jumlah = _messages.where((m) => !m.deleted).length;
+    if (!await _confirm(
+      'Hapus semua pesan di "${_room?.name ?? 'room ini'}"?',
+      'Hapus semua',
+      isi:
+          'Seluruh pesan ($jumlah) hilang untuk semua orang dan tidak bisa '
+          'dikembalikan. Balasan yang menunjuk ke pesan lama tetap ada, '
+          'tetapi isinya tidak ditampilkan lagi.',
+    )) {
+      return;
+    }
     if (!mounted) return;
     final cloud = context.read<AppState>().cloud;
     await _run(() => cloud.purgeGlobalRoom(roomId));
@@ -689,16 +702,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           onPressed: () => showChatThemeSheet(
             context,
             premiumAccess: context.read<AppState>().premiumAccess,
+            akunId: context.read<AppState>().user?.id,
           ),
           icon: Icon(KyoraIcons.star, color: K.accent),
         ),
-        if (owner)
-          IconButton(
-            tooltip: 'Filter kata chat',
-            onPressed: () =>
-                showFilterKataSheet(context, context.read<AppState>()),
-            icon: Icon(KyoraIcons.lock, color: K.accent),
-          ),
         if (owner && _messages.isNotEmpty)
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
@@ -828,7 +835,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             listenable: _scroll,
             builder: (_, _) => _scroll.hasClients && _scroll.offset > 240
                 ? TombolChat(
-                    Icons.keyboard_arrow_down_rounded,
+                    KyoraIcons.keyboardArrowDown,
                     'Pesan terbaru',
                     () => _scroll.animateTo(
                       0,

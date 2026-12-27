@@ -11,6 +11,7 @@ import 'clan_badge_screen.dart';
 import 'clan_beranda.dart';
 import 'public_profile_screen.dart';
 import '../widgets/common.dart';
+import '../kyora_icons.dart';
 
 /// Kepala halaman clan: plat, level, statistik, donasi, menu, pengumuman.
 class ClanHome extends StatefulWidget {
@@ -167,7 +168,7 @@ class _ClanHomeState extends State<ClanHome> {
           const Divider(height: 24),
           Row(
             children: [
-              const Icon(Icons.card_giftcard_rounded, color: K.muted),
+              const Icon(KyoraIcons.gift, color: K.muted),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

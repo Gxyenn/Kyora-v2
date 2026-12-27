@@ -596,6 +596,8 @@ abstract final class K {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: sheetSurface,
         modalBackgroundColor: sheetSurface,
+        // Scrim KyoraSheet Kotlin: hitam 60%.
+        modalBarrierColor: Color(0x99000000),
         showDragHandle: true,
         // KyoraDragHandle: 44x4, putih 22%.
         dragHandleColor: Color(0x38FFFFFF),
