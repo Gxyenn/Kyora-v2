@@ -94,10 +94,13 @@ class _GiftCardState extends State<GiftCard> {
   Future<void> _claim() async {
     if (_claiming) return;
     setState(() => _claiming = true);
+    final app = context.read<AppState>();
+    // Claim Premium tidak memakai popup Unlock Premium: tandai dulu
+    // supaya transisi statusnya tidak disalahartikan sebagai gift.
+    await app.tandaiKlaimPremiumMulai();
     try {
-      final hasil = await context.read<AppState>().cloud.klaimGift(
-        widget.giftId,
-      );
+      final hasil = await app.cloud.klaimGift(widget.giftId);
+      await app.tandaiKlaimPremiumSelesai(berhasil: true);
       if (!mounted) return;
       await _load();
       if (!mounted) return;
@@ -109,6 +112,7 @@ class _GiftCardState extends State<GiftCard> {
       );
       widget.onChanged?.call();
     } catch (e) {
+      await app.tandaiKlaimPremiumSelesai(berhasil: false);
       if (mounted) message(context, e);
     } finally {
       if (mounted) setState(() => _claiming = false);
@@ -370,6 +374,9 @@ class _GiftDialogState extends State<GiftDialog> {
         pesan: _message.text.trim(),
         konteks: widget.contextKind,
       );
+      // Saldo Premium pengirim berkurang: samakan baseline/profil.
+      // Popup hanya untuk penerima, bukan pengirim.
+      unawaited(app.periksaPopupPremium());
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {

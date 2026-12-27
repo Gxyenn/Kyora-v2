@@ -29,6 +29,7 @@ import 'ui/widgets/broadcast_offline.dart';
 import 'ui/widgets/common.dart';
 import 'ui/widgets/floating_chat.dart';
 import 'ui/widgets/mini_player.dart';
+import 'ui/widgets/popup_premium.dart';
 import 'ui/widgets/xp_popup.dart';
 import 'ui/widgets/kyora_nav_bar.dart';
 
@@ -180,6 +181,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
   Timer? _timerBroadcast;
   String? _broadcastTerjadwal;
   bool _dialogUsernameTerbuka = false;
+  bool _dialogPremiumTerbuka = false;
 
   @override
   void initState() {
@@ -219,6 +221,9 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
         unawaited(app.loadMuteStatus());
         unawaited(app.pastikanSesi());
         unawaited(app.refreshUpdateCepat());
+        // Gift/pembayaran yang disetujui saat aplikasi di latar:
+        // popup Unlock Premium dinilai begitu kembali ke depan.
+        unawaited(app.periksaPopupPremium());
       }
       _cobaRoutingPush();
       _jadwalEvaluasi();
@@ -488,6 +493,33 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
             _jadwalEvaluasi();
           }),
         );
+      }
+      return;
+    }
+
+    // Popup Unlock Premium: di atas shell (dialog navigator akar,
+    // jadi tetap tampil walau pengguna sedang di halaman Premium),
+    // setelah username wajib dan sebelum broadcast. Saat popup
+    // offline tampil, tunggu sampai ia tertutup.
+    final popupPremium = shellAktif && !_offline && _rutePopupOffline == null
+        ? app.premiumPopup
+        : null;
+    if (popupPremium != null) {
+      _timerBroadcast?.cancel();
+      _broadcastTerjadwal = null;
+      if (!_dialogPremiumTerbuka) {
+        _dialogPremiumTerbuka = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          final ctx = kunciNavigatorKyora.currentContext;
+          if (ctx != null && ctx.mounted) {
+            await tampilPopupPremium(ctx, popupPremium);
+          }
+          _dialogPremiumTerbuka = false;
+          if (mounted) {
+            context.read<AppState>().tutupPopupPremium();
+            _jadwalEvaluasi();
+          }
+        });
       }
       return;
     }

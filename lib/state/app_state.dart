@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../data/extra_models.dart';
 import '../data/media_upload.dart';
 import '../data/notifikasi_lokal.dart';
+import '../data/premium_popup.dart';
 import '../data/push_payload.dart';
 import '../data/push_service.dart';
 
@@ -99,7 +100,7 @@ class AppState extends ChangeNotifier {
     this.catalog.mode = preferences.getString('content_mode') ?? 'anime';
     PushService.instance.saatTokenBerubah = (t) =>
         unawaited(_daftarTokenAman(t));
-    PushService.instance.saatGift = () => unawaited(_segarkanProfil());
+    PushService.instance.saatGift = (p) => unawaited(_tanganiGiftPush(p));
     PushService.instance.revisi.addListener(_revisiNotifikasi);
     // Unduhan per-akun: ruang unduhan mengikuti akun yang masuk
     // (cermin DownloadStore kunci per akun Kotlin).
@@ -122,6 +123,13 @@ class AppState extends ChangeNotifier {
   UserProfile? user;
   int? userXp;
   XpGain? xpPopup;
+
+  /// Popup Unlock Premium yang menunggu ditampilkan gerbang aplikasi
+  /// (beli disetujui / gift ke penerima yang belum Premium).
+  PopupPremiumData? premiumPopup;
+  Timer? _timerPremium;
+  bool _premiumMenunggu = false;
+  bool _periksaPremiumBerjalan = false;
   int _watchSeconds = 0;
   int _secondsSinceXpPopup = 0;
   bool booting = true, busy = false, masukLagi = false;
@@ -681,6 +689,7 @@ class AppState extends ChangeNotifier {
   /// Refresh berkala selama app terbuka: config+ban+mute tiap 60 detik,
   /// sesi tiap 10 menit (di dalam [pastikanSesi] sendiri).
   void _aturBerkala() {
+    _aturPeriksaPremium();
     _timerBerkala?.cancel();
     _timerBerkala = null;
     if (user == null) return;
@@ -1309,6 +1318,199 @@ class AppState extends ChangeNotifier {
     if (xpPopup == null) return;
     xpPopup = null;
     notifyListeners();
+  }
+
+  /* ------------------------------------------------ Popup Unlock Premium ---- */
+
+  String _kunciSudahPopup(String uid) => 'premium_popup_sudah_$uid';
+  String _kunciStatusPopup(String uid) => 'premium_popup_status_$uid';
+  String _kunciKlaimPopup(String uid) => 'premium_popup_klaim_$uid';
+
+  /// Ada transaksi Premium yang menunggu verifikasi (bukti manual baru
+  /// terkirim / pesanan Midtrans dibuat): percepat pemeriksaan popup
+  /// seperti `PremiumRayakan.menunggu` Kotlin.
+  void tandaiPremiumMenunggu() {
+    _premiumMenunggu = true;
+    _jadwalPeriksaPremium(const Duration(seconds: 12));
+  }
+
+  void _aturPeriksaPremium() {
+    _timerPremium?.cancel();
+    _timerPremium = null;
+    if (user == null) return;
+    unawaited(periksaPopupPremium());
+  }
+
+  void _jadwalPeriksaPremium(Duration jeda) {
+    _timerPremium?.cancel();
+    _timerPremium = null;
+    if (user == null) return;
+    _timerPremium = Timer(jeda, () {
+      if (user == null) return;
+      if (!appDiDepan) {
+        _jadwalPeriksaPremium(const Duration(seconds: 300));
+        return;
+      }
+      unawaited(periksaPopupPremium());
+    });
+  }
+
+  /// Push gift pribadi masuk saat aplikasi terbuka. Status Premium
+  /// sebelum gift dibaca dari profil di memori (belum disegarkan),
+  /// lalu pemeriksaan yang memutuskan popup atau tidak.
+  Future<void> _tanganiGiftPush(PushPayload p) async {
+    final sebelum = user?.isPremium;
+    await periksaPopupPremium(
+      giftEventId: p.eventId,
+      dariNama: p.nama,
+      premiumSebelum: sebelum,
+    );
+    await _segarkanProfil();
+  }
+
+  /// Tandai klaim giveaway yang akan/sedang berjalan di perangkat ini
+  /// supaya transisi Premium-nya tidak dirayakan sebagai gift.
+  /// Penanda persisten: aplikasi mati di tengah klaim pun tetap aman.
+  Future<void> tandaiKlaimPremiumMulai() async {
+    final uid = user?.id;
+    if (uid == null || uid.isEmpty) return;
+    await preferences.setInt(
+      _kunciKlaimPopup(uid),
+      DateTime.now().millisecondsSinceEpoch + 15 * 60 * 1000,
+    );
+  }
+
+  /// Selesaikan penanda klaim: berhasil → catat status Premium baru
+  /// sebagai baseline tanpa popup; gagal → penanda dibuang.
+  Future<void> tandaiKlaimPremiumSelesai({required bool berhasil}) async {
+    final uid = user?.id;
+    if (uid == null || uid.isEmpty) return;
+    if (berhasil) await periksaPopupPremium();
+    await preferences.remove(_kunciKlaimPopup(uid));
+  }
+
+  void tutupPopupPremium() {
+    if (premiumPopup == null) return;
+    premiumPopup = null;
+    notifyListeners();
+    // Peristiwa berikutnya (mis. transaksi kedua) dinilai sekarang.
+    unawaited(periksaPopupPremium());
+  }
+
+  /// Periksa apakah ada perolehan Premium yang harus dirayakan popup:
+  /// pembelian disetujui (Midtrans/manual), atau gift dari teman ke
+  /// penerima yang belum Premium. Claim dan gift saat sudah Premium
+  /// tidak dirayakan. Keputusan murninya di `putuskanPopupPremium`;
+  /// di sini hanya ambil data, catat dedup/baseline persisten, dan
+  /// jadwalkan pemeriksaan berikutnya (12 detik selama ada transaksi
+  /// menunggu, 300 detik selain itu — sama dengan Kotlin).
+  Future<void> periksaPopupPremium({
+    String giftEventId = '',
+    String dariNama = '',
+    bool? premiumSebelum,
+  }) async {
+    final u = user;
+    if (u == null || u.id.isEmpty || _periksaPremiumBerjalan) return;
+    _periksaPremiumBerjalan = true;
+    final generation = _generation;
+    try {
+      var info = await cloud.premiumInfo();
+      if (generation != _generation || user?.id != u.id) return;
+      // Pesanan Midtrans menunggu bayar: tanyakan statusnya langsung
+      // supaya Premium aktif walau webhook terlambat (Kotlin).
+      final tunggu = info.midtransPending;
+      if (tunggu != null) {
+        try {
+          final baru = await cloud.premiumMidtransStatus(tunggu.orderId);
+          if (baru.status != 'pending') info = await cloud.premiumInfo();
+        } catch (_) {
+          // Pemeriksaan berikutnya mencoba lagi.
+        }
+        if (generation != _generation || user?.id != u.id) return;
+      }
+      _premiumMenunggu =
+          info.pendingRequest != null ||
+          info.pending ||
+          info.midtransPending != null;
+
+      // Popup sedang tampil: peristiwa lain belum ditandai/dinilai,
+      // supaya tidak hilang tertelan (persis Kotlin).
+      if (premiumPopup == null) {
+        final sekarang = DateTime.now().millisecondsSinceEpoch;
+        final sudah =
+            (preferences.getStringList(_kunciSudahPopup(u.id)) ??
+                    const <String>[])
+                .toSet();
+        StatusPremiumTerakhir? baseline;
+        try {
+          final mentah = preferences.getString(_kunciStatusPopup(u.id));
+          if (mentah != null) {
+            baseline = StatusPremiumTerakhir.fromJson(
+              Map<String, dynamic>.from(jsonDecode(mentah) as Map),
+            );
+          }
+        } catch (_) {
+          baseline = null;
+        }
+        // Gift yang push-nya masuk saat aplikasi tertutup tercatat di
+        // kotak notifikasi lokal; ambil yang belum diproses.
+        var eventId = giftEventId;
+        var nama = dariNama;
+        var giftPada = 0;
+        if (eventId.isEmpty) {
+          for (final item in kotakNotifikasi.muat()) {
+            if (item.refSlug.isEmpty &&
+                item.refId.startsWith('gift:') &&
+                !sudah.contains(item.refId)) {
+              eventId = item.refId;
+              nama = item.fromName;
+              giftPada = item.createdAt;
+              break;
+            }
+          }
+        }
+        final klaimSampai = preferences.getInt(_kunciKlaimPopup(u.id)) ?? 0;
+        final hasil = putuskanPopupPremium(
+          info: info,
+          baseline: baseline,
+          sudah: sudah,
+          sekarang: sekarang,
+          premiumSebelum: premiumSebelum,
+          giftEventId: eventId,
+          giftPada: giftPada,
+          dariNama: nama,
+          klaimBaru: klaimSampai > sekarang,
+        );
+        if (hasil.tandai.isNotEmpty) {
+          final gabung = [
+            ...sudah,
+            ...hasil.tandai.where((k) => !sudah.contains(k)),
+          ];
+          await preferences.setStringList(
+            _kunciSudahPopup(u.id),
+            gabung.length > 100 ? gabung.sublist(gabung.length - 100) : gabung,
+          );
+        }
+        await preferences.setString(
+          _kunciStatusPopup(u.id),
+          jsonEncode(
+            StatusPremiumTerakhir(until: info.until, pada: sekarang).toJson(),
+          ),
+        );
+        if (hasil.popup != null && generation == _generation) {
+          premiumPopup = hasil.popup;
+          notifyListeners();
+        }
+      }
+      // Samakan profil (centang/fitur Premium) begitu status berubah.
+      if (info.until != u.premiumUntil) await _segarkanProfil();
+    } catch (_) {
+      // Offline/gagal sesaat: pemeriksaan berikutnya mencoba lagi,
+      // pembayaran dan gift tidak pernah terhalang popup ini.
+    } finally {
+      _periksaPremiumBerjalan = false;
+      _jadwalPeriksaPremium(Duration(seconds: _premiumMenunggu ? 12 : 300));
+    }
   }
 
   Future<void> removeBookmark(Anime anime) async {
@@ -1953,6 +2155,8 @@ class AppState extends ChangeNotifier {
     user = null;
     userXp = null;
     xpPopup = null;
+    premiumPopup = null;
+    _premiumMenunggu = false;
     banInfo = null;
     muteInfo = null;
     availableUpdate = null;
@@ -1970,6 +2174,8 @@ class AppState extends ChangeNotifier {
     _timerPresence = null;
     _timerBerkala?.cancel();
     _timerBerkala = null;
+    _timerPremium?.cancel();
+    _timerPremium = null;
     _timerRetrySesi?.cancel();
     _timerRetrySesi = null;
     await storage.delete(key: 'kyora-session');
@@ -2015,9 +2221,21 @@ class AppState extends ChangeNotifier {
       for (final k in preferences.getKeys())
         if (k.startsWith('downloads:')) k: preferences.getString(k),
     };
+    // Catatan popup Premium per akun dipertahankan: transaksi yang
+    // sudah dirayakan tidak boleh muncul lagi setelah masuk ulang.
+    final popupPremium = {
+      for (final k in preferences.getKeys())
+        if (k.startsWith('premium_popup_')) k: preferences.get(k),
+    };
     await preferences.clear();
     for (final e in unduhan.entries) {
       if (e.value != null) await preferences.setString(e.key, e.value!);
+    }
+    for (final e in popupPremium.entries) {
+      final v = e.value;
+      if (v is String) await preferences.setString(e.key, v);
+      if (v is int) await preferences.setInt(e.key, v);
+      if (v is List<String>) await preferences.setStringList(e.key, v);
     }
     catalog.mode = 'anime';
     englishTitles.value = false;
@@ -2033,6 +2251,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _timerPresence?.cancel();
     _timerBerkala?.cancel();
+    _timerPremium?.cancel();
     _timerRetrySesi?.cancel();
     catalog.dispose();
     cloud.dispose();

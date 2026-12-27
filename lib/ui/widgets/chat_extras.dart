@@ -18,8 +18,12 @@ import 'common.dart';
 
 /// Panel stiker & GIF untuk chat: koleksi stiker akun (server `/stiker`),
 /// pencarian GIF Giphy, GIF tersimpan, dan unggah stiker baru.
-class StickerGifSheet extends StatefulWidget {
-  const StickerGifSheet({
+///
+/// Bukan bottom sheet: panel ini duduk di bawah bar input menggantikan
+/// area keyboard (`PanelBawahChat`), dengan tab Stiker | GIF. Mengirim
+/// tidak menutup panel (Kotlin `StikerPanel` tetap terbuka).
+class PanelStikerGif extends StatefulWidget {
+  const PanelStikerGif({
     super.key,
     required this.onSend,
     required this.jenisUpload,
@@ -30,10 +34,10 @@ class StickerGifSheet extends StatefulWidget {
   final bool tanpaGif;
 
   @override
-  State<StickerGifSheet> createState() => _StickerGifSheetState();
+  State<PanelStikerGif> createState() => _PanelStikerGifState();
 }
 
-class _StickerGifSheetState extends State<StickerGifSheet> {
+class _PanelStikerGifState extends State<PanelStikerGif> {
   final _cari = TextEditingController();
   int _tab = 0;
   List<String> _stiker = [];
@@ -44,6 +48,16 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
   bool _gifLoading = false;
   String? _gifError;
   Timer? _debounce;
+
+  /// Kategori aktif (`null` = trending) dan kata pencarian terakhir,
+  /// untuk paginasi "Muat lagi".
+  String? _kategori;
+  String _kueriGif = '';
+  bool _gifHabis = false;
+  bool _gifMuatLagi = false;
+
+  /// Penjaga balapan: respons pencarian lama tidak menimpa yang baru.
+  int _generasiGif = 0;
 
   @override
   void initState() {
@@ -78,29 +92,141 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
     }
   }
 
-  Future<void> _loadGif(String q) async {
+  Future<void> _loadGif(String q, {bool tambah = false}) async {
+    final generasi = tambah ? _generasiGif : ++_generasiGif;
+    if (!tambah) _kueriGif = q.trim();
     setState(() {
-      _gifLoading = true;
+      if (tambah) {
+        _gifMuatLagi = true;
+      } else {
+        _gifLoading = true;
+        _gifHabis = false;
+      }
       _gifError = null;
     });
     try {
-      final list = q.trim().isEmpty
-          ? await GifService.trending()
-          : await GifService.search(q);
-      if (!mounted) return;
+      final offset = tambah ? _gif.length : 0;
+      final list = _kueriGif.isEmpty
+          ? await GifService.trending(offset: offset)
+          : await GifService.search(_kueriGif, offset: offset);
+      if (!mounted || generasi != _generasiGif) return;
       setState(() {
-        _gif = list;
+        if (tambah) {
+          final ada = _gif.map((g) => g.url).toSet();
+          _gif = [..._gif, ...list.where((g) => !ada.contains(g.url))];
+        } else {
+          _gif = list;
+        }
+        _gifHabis = list.length < GifService.ukuranHalaman;
         _gifLoading = false;
+        _gifMuatLagi = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generasi != _generasiGif) return;
       setState(() {
-        _gif = [];
+        if (!tambah) _gif = [];
         _gifLoading = false;
+        _gifMuatLagi = false;
         _gifError =
             'GIF online belum bisa dimuat. Kamu masih bisa memakai GIF tersimpan atau menempel tautan GIF.';
       });
     }
+  }
+
+  void _pilihKategori(String? kueri) {
+    _debounce?.cancel();
+    _cari.clear();
+    setState(() => _kategori = kueri);
+    _loadGif(kueri ?? '');
+  }
+
+  /// Pratinjau GIF sebelum dikirim: animasi penuh, judul, simpan, kirim.
+  /// Ketuk grid tidak langsung mengirim supaya tidak salah kirim.
+  Future<void> _pratinjauGif(AppState app, GifItem g) async {
+    final kirim = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: ColoredBox(
+                  color: K.surface,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: Image.network(
+                      g.url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        height: 180,
+                        child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (g.title.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  g.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        if (app.savedGifs.contains(g.url)) {
+                          await app.removeGif(g.url);
+                        } else {
+                          await app.saveGif(g.url);
+                        }
+                        if (sheet.mounted) Navigator.pop(sheet, false);
+                      },
+                      icon: Icon(
+                        app.savedGifs.contains(g.url)
+                            ? KyoraIcons.bookmark
+                            : KyoraIcons.bookmarkBorder,
+                        size: 17,
+                      ),
+                      label: Text(
+                        app.savedGifs.contains(g.url)
+                            ? 'Hapus simpanan'
+                            : 'Simpan GIF',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.pop(sheet, true),
+                      icon: const Icon(KyoraIcons.send, size: 17),
+                      label: const Text('Kirim GIF'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (kirim == true && mounted) _kirim(g.url);
   }
 
   Future<void> _tambahStiker() async {
@@ -169,73 +295,54 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
     }
   }
 
-  void _kirim(String url) {
-    Navigator.pop(context);
-    widget.onSend(url);
-  }
+  void _kirim(String url) => widget.onSend(url);
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final saved = app.savedGifs;
-    final tinggi = MediaQuery.sizeOf(context).height * .62;
-    return SafeArea(
-      child: SizedBox(
-        height: tinggi,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
-              child: Row(
-                children: [
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < (widget.tanpaGif ? 1 : 2); i++)
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: K.surface,
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < (widget.tanpaGif ? 1 : 2); i++)
-                            Expanded(
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => setState(() => _tab = i),
-                                child: Container(
-                                  height: 34,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    gradient: _tab == i ? K.primaryBrush : null,
-                                    borderRadius: BorderRadius.circular(50),
-                                  ),
-                                  child: Text(
-                                    i == 0 ? 'Stiker' : 'GIF',
-                                    style: TextStyle(
-                                      color: _tab == i ? Colors.white : K.muted,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _tab = i),
+                      child: Container(
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          // Polos aksen, tanpa gradien.
+                          color: _tab == i ? K.action : null,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          i == 0 ? 'Stiker' : 'GIF',
+                          style: TextStyle(
+                            color: _tab == i ? Colors.white : K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(KyoraIcons.close, size: 20),
-                  ),
-                ],
-              ),
+              ],
             ),
-            Expanded(child: _tab == 0 ? _gridStiker() : _gridGif(app, saved)),
-          ],
+          ),
         ),
-      ),
+        Expanded(child: _tab == 0 ? _gridStiker() : _gridGif(app, saved)),
+      ],
     );
   }
 
@@ -244,7 +351,9 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null && _stiker.isEmpty) {
-      return StatusPanel(title: _error!, onRetry: _loadStiker);
+      return SingleChildScrollView(
+        child: StatusPanel(title: _error!, onRetry: _loadStiker),
+      );
     }
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
@@ -318,7 +427,8 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
     final savedItems = saved
         .map((u) => GifItem(u, u, u, 'GIF tersimpan'))
         .toList();
-    final items = _cari.text.trim().isEmpty ? [...savedItems, ..._gif] : _gif;
+    final tampilSimpanan = _cari.text.trim().isEmpty && _kategori == null;
+    final items = tampilSimpanan ? [...savedItems, ..._gif] : _gif;
     return Column(
       children: [
         Padding(
@@ -329,16 +439,25 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                 child: TextField(
                   controller: _cari,
                   onChanged: (v) {
+                    _kategori = null;
                     _debounce?.cancel();
                     _debounce = Timer(
                       const Duration(milliseconds: 450),
                       () => _loadGif(v),
                     );
+                    setState(() {});
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Cari GIF…',
-                    prefixIcon: Icon(KyoraIcons.search, size: 18),
+                    prefixIcon: const Icon(KyoraIcons.search, size: 18),
                     isDense: true,
+                    suffixIcon: _cari.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Bersihkan pencarian',
+                            icon: const Icon(KyoraIcons.close, size: 16),
+                            onPressed: () => _pilihKategori(null),
+                          ),
                   ),
                 ),
               ),
@@ -351,14 +470,33 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
             ],
           ),
         ),
-        if (saved.isNotEmpty && _cari.text.trim().isEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 0, 18, 6),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            itemCount: kategoriGif.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final (label, kueri) = kategoriGif[i];
+              final aktif = _cari.text.trim().isEmpty && _kategori == kueri;
+              return ChoiceChip(
+                label: Text(label),
+                selected: aktif,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => _pilihKategori(kueri),
+              );
+            },
+          ),
+        ),
+        if (saved.isNotEmpty && _cari.text.trim().isEmpty && _kategori == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'GIF tersimpan',
-                style: TextStyle(color: K.muted, fontSize: 11),
+                'GIF tersimpan (${saved.length}) · ketuk untuk pratinjau',
+                style: const TextStyle(color: K.muted, fontSize: 11),
               ),
             ),
           ),
@@ -366,14 +504,16 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
           child: _gifLoading && _gif.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : items.isEmpty
-              ? StatusPanel(
-                  title: _gifError ?? 'GIF tidak ditemukan',
-                  subtitle:
-                      'Coba kata lain, atau tambahkan tautan GIF langsung dengan tombol +.',
-                  icon: KyoraIcons.image,
-                  onRetry: _gifError != null
-                      ? () => _loadGif(_cari.text)
-                      : null,
+              ? SingleChildScrollView(
+                  child: StatusPanel(
+                    title: _gifError ?? 'GIF tidak ditemukan',
+                    subtitle:
+                        'Coba kata lain, atau tambahkan tautan GIF langsung dengan tombol +.',
+                    icon: KyoraIcons.image,
+                    onRetry: _gifError != null
+                        ? () => _loadGif(_cari.text)
+                        : null,
+                  ),
                 )
               : GridView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -383,15 +523,27 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                     crossAxisSpacing: 8,
                     childAspectRatio: 1.1,
                   ),
-                  itemCount: items.length,
+                  itemCount: items.length + (_gifHabis ? 0 : 1),
                   itemBuilder: (context, i) {
+                    if (i >= items.length) {
+                      return Center(
+                        child: _gifMuatLagi
+                            ? const CircularProgressIndicator()
+                            : TextButton.icon(
+                                onPressed: () =>
+                                    _loadGif(_kueriGif, tambah: true),
+                                icon: const Icon(KyoraIcons.plus, size: 16),
+                                label: const Text('Muat lagi'),
+                              ),
+                      );
+                    }
                     final g = items[i];
                     final isSaved = saved.contains(g.url);
                     return Stack(
                       children: [
                         Positioned.fill(
                           child: GestureDetector(
-                            onTap: () => _kirim(g.url),
+                            onTap: () => _pratinjauGif(app, g),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(14),
                               child: ColoredBox(
@@ -455,10 +607,42 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
       onKonfirmasi: () => Navigator.pop(context, ctrl.text.trim()),
     );
     ctrl.dispose();
-    if (url == null || !url.startsWith('http') || !mounted) return;
+    if (url == null || url.isEmpty || !mounted) return;
+    if (!tautanGifSah(url)) {
+      message(
+        context,
+        const AppFailure(
+          'Tautan harus alamat GIF langsung (http/https berakhiran .gif).',
+        ),
+      );
+      return;
+    }
     await app.saveGif(url);
     if (mounted) setState(() {});
   }
+}
+
+/// Lencana kecil "GIF" di sudut gelembung gambar/stiker beranimasi,
+/// supaya GIF terlihat beda dari foto diam sebelum diketuk.
+class LencanaGif extends StatelessWidget {
+  const LencanaGif({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: .55),
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: const Text(
+      'GIF',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 9,
+        fontWeight: FontWeight.w800,
+        letterSpacing: .6,
+      ),
+    ),
+  );
 }
 
 /// Kartu polling dengan bilah persentase setelah memilih.

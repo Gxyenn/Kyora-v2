@@ -66,7 +66,10 @@ class PushService {
   final ValueNotifier<int> revisi = ValueNotifier(0);
 
   void Function(String token)? saatTokenBerubah;
-  void Function()? saatGift;
+
+  /// Gift pribadi masuk saat aplikasi terbuka (popup Unlock Premium
+  /// + segarkan status Premium penerima).
+  void Function(PushPayload)? saatGift;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -242,7 +245,7 @@ class PushService {
     final p = PushPayload(data);
     await catatLokal(prefs, p);
     revisi.value++;
-    if (p.jenis == 'gift') saatGift?.call();
+    if (p.jenis == 'gift') saatGift?.call(p);
     // Notification+data di latar sudah digambar sistem; jangan dobel.
     if (latar && pesan.notification != null) return;
     await tampilkan(p);

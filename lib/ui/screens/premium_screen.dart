@@ -301,6 +301,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
         });
         _sinkronTimer();
         await _load();
+        if (mounted) {
+          // Pembayaran lunas: popup Unlock Premium (dialog global).
+          unawaited(context.read<AppState>().periksaPopupPremium());
+        }
       } else if (next.status != 'pending') {
         setState(() {
           _order = null;
@@ -336,9 +340,15 @@ class _PremiumScreenState extends State<PremiumScreen> {
           .premiumMidtransCheckout(p.id);
       if (!mounted) return;
       setState(() => _order = order.status == 'pending' ? order : null);
+      // Pemeriksaan popup dipercepat selama pesanan menunggu bayar;
+      // begitu lunas popup Unlock Premium tampil di atas layar ini.
+      context.read<AppState>().tandaiPremiumMenunggu();
       if (order.status == 'paid') {
         setState(() => _lunas = order);
         await _load();
+        if (mounted) {
+          unawaited(context.read<AppState>().periksaPopupPremium());
+        }
       }
       _sinkronTimer();
     } catch (e) {
@@ -411,6 +421,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
         context,
         const AppFailure('Bukti pembayaran terkirim. Menunggu persetujuan.'),
       );
+      // Persetujuan manual bisa datang kapan saja: pemeriksaan popup
+      // Unlock Premium dipercepat selama bukti menunggu verifikasi.
+      context.read<AppState>().tandaiPremiumMenunggu();
       await _load();
     } catch (e) {
       if (mounted) message(context, e);

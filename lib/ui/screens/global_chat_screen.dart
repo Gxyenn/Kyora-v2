@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../data/clan.dart';
 import '../../data/cloud_api.dart';
 import '../../data/kata_kasar.dart';
+import '../../data/media_upload.dart' show urlGif;
 import '../../data/push_service.dart';
 import '../theme.dart';
 import 'clan_subscreens.dart';
@@ -54,6 +55,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
 
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _focus = FocusNode();
+  late final _panel = PanelChatController(_focus);
   final _keys = <String, GlobalKey>{};
   Timer? _poll, _tick;
   List<GlobalRoom> _rooms = [];
@@ -71,6 +74,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   int _cooldown = 0;
   int _quiet = 0;
   XFile? _photo;
+  Uint8List? _photoBytes;
   List<SaranTag> _mentions = [];
   ChatPeerInfo? _peerSegar;
   bool? _peerOnline;
@@ -112,6 +116,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     _tick?.cancel();
     _mentionDebounce?.cancel();
     _peerPoll?.cancel();
+    _panel.dispose();
+    _focus.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -285,7 +291,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     // GIF jadi gambar diam. Kompresi statis dilakukan saat unggah.
     final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pick == null || !mounted) return;
-    setState(() => _photo = pick);
+    // Bytes untuk pratinjau thumbnail di atas kolom tulis (Kotlin
+    // LampiranPreview 86dp); GIF tetap beranimasi di pratinjau.
+    final bytes = await pick.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _photo = pick;
+      _photoBytes = bytes;
+    });
   }
 
   void _onInputChanged(String value) {
@@ -404,6 +417,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       _pollHasil.clear();
       _reaksi.clear();
       _photo = null;
+      _photoBytes = null;
       _mentions = [];
       _reply = null;
       if (_edit != null) _input.clear();
@@ -490,6 +504,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         _edit = null;
         _reply = null;
         _photo = null;
+        _photoBytes = null;
         _mentions = [];
       });
       if (edit == null) {
@@ -619,14 +634,34 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               item(KyoraIcons.contentCopy, 'Salin', () {
                 Clipboard.setData(ClipboardData(text: msg.caption));
               }),
-            if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
+            // Persis menu Kotlin: GIF punya aksi "Lihat GIF"; stiker orang
+            // lain bisa disimpan ke koleksi stiker server; GIF (stiker/
+            // lampiran .gif) bisa disimpan ke GIF tersimpan lokal.
+            if (msg.images.any(urlGif))
+              item(KyoraIcons.image, 'Lihat GIF', () {
+                _viewImage(msg.images.firstWhere(urlGif));
+              }),
+            if (urlGif(msg.sticker) || msg.images.any(urlGif))
               item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
-                final url = msg.sticker.isNotEmpty
+                final url = urlGif(msg.sticker)
                     ? msg.sticker
-                    : msg.images.first;
+                    : msg.images.firstWhere(urlGif);
                 await context.read<AppState>().saveGif(url);
                 if (mounted) {
                   message(context, const AppFailure('GIF disimpan.'));
+                }
+              }),
+            if (msg.sticker.isNotEmpty && !mine)
+              item(KyoraIcons.sticker, 'Simpan stiker', () async {
+                try {
+                  await context.read<AppState>().cloud.stikerTambah(
+                    msg.sticker,
+                  );
+                  if (mounted) {
+                    message(context, const AppFailure('Stiker disimpan.'));
+                  }
+                } catch (e) {
+                  if (mounted) message(context, e);
                 }
               }),
             // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
@@ -636,6 +671,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 !msg.body.startsWith('#poll '))
               item(KyoraIcons.edit, 'Edit', () {
                 setState(() {
+                  _panel.tutup();
                   _edit = msg;
                   _reply = null;
                   _input.text = msg.caption;
@@ -708,7 +744,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               Expanded(child: _clan!)
             else ...[
               Expanded(child: _list(pad, user?.id ?? '', owner)),
-              if (_roomId != null && !readOnly) _composer(pad),
+              if (_roomId != null && !readOnly) ...[
+                _composer(pad),
+                // Panel lampiran/stiker-GIF menggantikan area keyboard.
+                PanelBawahChat(
+                  controller: _panel,
+                  lampiran: _aksiTambah(owner),
+                  stikerGif: PanelStikerGif(
+                    jenisUpload: widget.peer == null
+                        ? 'chat_global'
+                        : 'chat_pb',
+                    onSend: _kirimStiker,
+                  ),
+                ),
+              ],
             ],
           ],
         ),
@@ -1161,29 +1210,51 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: GestureDetector(
-                onTap: () => _viewImage(url),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Poster(url, width: 220, height: 220, label: 'Foto'),
+                // Kotlin: ketuk GIF membuka menu pesan (ada "Lihat GIF"),
+                // ketuk foto diam membuka penampil.
+                onTap: () =>
+                    urlGif(url) ? _actions(msg, own, owner) : _viewImage(url),
+                child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Poster(
+                        url,
+                        width: 220,
+                        height: 220,
+                        label: urlGif(url) ? 'GIF' : 'Foto',
+                      ),
+                    ),
+                    if (urlGif(url))
+                      const Positioned(left: 8, bottom: 8, child: LencanaGif()),
+                  ],
                 ),
               ),
             ),
           if (msg.sticker.isNotEmpty)
             GestureDetector(
               onTap: () => _viewImage(msg.sticker),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.network(
-                  msg.sticker,
-                  width: 128,
-                  height: 128,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox(
-                    width: 128,
-                    height: 128,
-                    child: Icon(KyoraIcons.brokenImage, color: K.muted),
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.network(
+                      msg.sticker,
+                      width: 128,
+                      height: 128,
+                      // Fit seperti Kotlin (ContentScale.Fit): GIF/stiker
+                      // tidak terpotong cover.
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        width: 128,
+                        height: 128,
+                        child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                      ),
+                    ),
                   ),
-                ),
+                  if (urlGif(msg.sticker))
+                    const Positioned(left: 6, bottom: 6, child: LencanaGif()),
+                ],
               ),
             ),
           if (msg.poll.valid)
@@ -1263,9 +1334,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         children: [
           if (!mine && !announcement) ...[avatar, const SizedBox(width: 6)],
           Flexible(
-            child: GestureDetector(
-              onLongPress: () => _actions(msg, own, owner),
-              child: card,
+            child: GeserBalasChat(
+              aktif: !announcement,
+              onBalas: () => setState(() {
+                _reply = msg;
+                _edit = null;
+              }),
+              child: GestureDetector(
+                onLongPress: () => _actions(msg, own, owner),
+                child: card,
+              ),
             ),
           ),
           if (mine) ...[const SizedBox(width: 6), avatar],
@@ -1274,25 +1352,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
 
     final key = _keys.putIfAbsent(msg.id, GlobalKey.new);
-    if (announcement) return KeyedSubtree(key: key, child: row);
-    // Geser ke kanan untuk membalas; pesan tidak ikut terhapus.
-    return Dismissible(
-      key: key,
-      direction: DismissDirection.startToEnd,
-      dismissThresholds: const {DismissDirection.startToEnd: .25},
-      confirmDismiss: (_) async {
-        setState(() {
-          _reply = msg;
-          _edit = null;
-        });
-        return false;
-      },
-      background: Align(
-        alignment: Alignment.centerLeft,
-        child: Icon(KyoraIcons.reply, color: K.accent),
-      ),
-      child: row,
-    );
+    return KeyedSubtree(key: key, child: row);
   }
 
   Widget _quote(GlobalMessage msg) {
@@ -1354,15 +1414,45 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     ),
   );
 
-  void _bukaStiker() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: K.sheetSurface,
-    builder: (_) => StickerGifSheet(
-      jenisUpload: widget.peer == null ? 'chat_global' : 'chat_pb',
-      onSend: _kirimStiker,
-    ),
-  );
+  /// Pilihan tombol + di panel lampiran (area keyboard).
+  List<AksiTambah> _aksiTambah(bool owner) {
+    final announcement = _room?.isAnnouncement ?? false;
+    return [
+      if (!announcement)
+        (
+          ikon: KyoraIcons.sticker,
+          label: 'Stiker & GIF',
+          onTap: () => _panel.buka(ModePanelChat.stikerGif),
+        ),
+      (
+        ikon: KyoraIcons.image,
+        label: 'Foto',
+        onTap: () {
+          _panel.tutup();
+          _pilihFoto();
+        },
+      ),
+      if (announcement && owner)
+        (
+          ikon: KyoraIcons.campaign,
+          label: 'Buat polling',
+          onTap: () {
+            _panel.tutup();
+            _buatPolling();
+          },
+        ),
+      // Gift hanya untuk akun yang masih punya sisa Premium.
+      if (!announcement && (context.read<AppState>().user?.isPremium ?? false))
+        (
+          ikon: KyoraIcons.gift,
+          label: 'Gift Premium',
+          onTap: () {
+            _panel.tutup();
+            _bukaGift();
+          },
+        ),
+    ];
+  }
 
   Future<void> _buatPolling() async {
     final poll = await showDialog<ChatPoll>(
@@ -1389,13 +1479,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   Widget _composer(double pad) {
     final target = _edit ?? _reply;
     final waiting = _edit == null && _cooldown > 0;
-    final room = _room;
-    final announcement = room?.isAnnouncement ?? false;
-    final owner = AppConfig.isOwner(context.read<AppState>().user?.email ?? '');
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
       child: BarInputChat(
         controller: _input,
+        focusNode: _focus,
         petunjuk: _photo != null ? 'Keterangan foto…' : 'Tulis pesan…',
         onChanged: _onInputChanged,
         onKirim: _send,
@@ -1438,11 +1526,27 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    KyoraIcons.image,
-                    size: K.ikonKecil,
-                    color: K.secondaryText,
-                  ),
+                  if (_photoBytes != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.memory(
+                        _photoBytes!,
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          KyoraIcons.image,
+                          size: K.ikonKecil,
+                          color: K.secondaryText,
+                        ),
+                      ),
+                    )
+                  else
+                    const Icon(
+                      KyoraIcons.image,
+                      size: K.ikonKecil,
+                      color: K.secondaryText,
+                    ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1461,7 +1565,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       foregroundColor: K.secondaryText,
                     ),
-                    onPressed: () => setState(() => _photo = null),
+                    onPressed: () => setState(() {
+                      _photo = null;
+                      _photoBytes = null;
+                    }),
                     icon: const Icon(KyoraIcons.close, size: K.ikonKecil),
                   ),
                 ],
@@ -1483,31 +1590,13 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         ],
         kiri: [
           if (_edit == null)
-            TombolTambahChat(
-              aktif: !_sending,
-              aksi: [
-                if (!announcement)
-                  (
-                    ikon: KyoraIcons.sticker,
-                    label: 'Stiker & GIF',
-                    onTap: _bukaStiker,
-                  ),
-                (ikon: KyoraIcons.image, label: 'Foto', onTap: _pilihFoto),
-                if (announcement && owner)
-                  (
-                    ikon: KyoraIcons.campaign,
-                    label: 'Buat polling',
-                    onTap: _buatPolling,
-                  ),
-                // Gift hanya untuk akun yang masih punya sisa Premium.
-                if (!announcement &&
-                    (context.read<AppState>().user?.isPremium ?? false))
-                  (
-                    ikon: KyoraIcons.gift,
-                    label: 'Gift Premium',
-                    onTap: _bukaGift,
-                  ),
-              ],
+            AnimatedBuilder(
+              animation: _panel,
+              builder: (_, _) => TombolTambahChat(
+                aktif: !_sending,
+                terbuka: _panel.mode == ModePanelChat.lampiran,
+                onTap: () => _panel.alih(ModePanelChat.lampiran),
+              ),
             ),
         ],
       ),

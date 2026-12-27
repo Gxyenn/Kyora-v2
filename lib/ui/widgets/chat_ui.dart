@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../kyora_icons.dart';
@@ -46,12 +49,8 @@ class ChatDock extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(6),
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [
-          Color.alphaBlend(K.action.withValues(alpha: .14), K.chatBar),
-          K.chatBar,
-        ],
-      ),
+      // Warna polos permukaan sheet (Kotlin ChatDock solid), tanpa gradien.
+      color: K.chatBar,
       borderRadius: BorderRadius.circular(28),
       boxShadow: const [
         BoxShadow(color: Colors.black54, blurRadius: 14, offset: Offset(0, 4)),
@@ -104,33 +103,30 @@ class TombolChat extends StatelessWidget {
 /// Satu pilihan di menu tombol +.
 typedef AksiTambah = ({IconData ikon, String label, VoidCallback onTap});
 
-/// Tombol + di bar input: diketuk memunculkan pilihan di atasnya.
+/// Tombol + di bar input: membuka/menutup panel lampiran di area
+/// keyboard (lihat [PanelBawahChat]), bukan menu popup — popup lama
+/// terhalang keyboard sehingga daftar lampiran tidak muncul.
 class TombolTambahChat extends StatelessWidget {
-  const TombolTambahChat({super.key, required this.aksi, this.aktif = true});
-  final List<AksiTambah> aksi;
+  const TombolTambahChat({
+    super.key,
+    required this.onTap,
+    this.aktif = true,
+    this.terbuka = false,
+  });
+  final VoidCallback onTap;
   final bool aktif;
 
+  /// Panel lampiran sedang terbuka: ikon + berputar jadi ×.
+  final bool terbuka;
+
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    alignmentOffset: const Offset(0, 8),
-    style: MenuStyle(
-      backgroundColor: const WidgetStatePropertyAll(K.sheetSurface),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      ),
-    ),
-    menuChildren: [
-      for (final a in aksi)
-        MenuItemButton(
-          leadingIcon: Icon(a.ikon, size: K.ikonMenu, color: K.accent),
-          onPressed: a.onTap,
-          child: Text(a.label, style: const TextStyle(color: K.text)),
-        ),
-    ],
-    builder: (context, menu, _) => TombolChat(
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: terbuka ? 0.125 : 0,
+    duration: const Duration(milliseconds: 180),
+    child: TombolChat(
       KyoraIcons.plus,
-      'Tambah',
-      aktif ? () => menu.isOpen ? menu.close() : menu.open() : null,
+      terbuka ? 'Tutup lampiran' : 'Tambah',
+      aktif ? onTap : null,
     ),
   );
 }
@@ -169,8 +165,8 @@ class TombolKirimChat extends StatelessWidget {
             height: K.sentuhMin,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: aktif ? K.primaryBrush : null,
-              color: aktif ? null : K.chatAksiIsi,
+              // Polos aksen, tanpa gradien (permintaan owner).
+              color: aktif ? K.action : K.chatAksiIsi,
               shape: BoxShape.circle,
             ),
             child: mengirim
@@ -373,4 +369,360 @@ class BarInputChat extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Geser pesan untuk membalas, meniru persis `ChatBubble` Kotlin
+/// (`ChatCommon.kt`): jarak geser dibatasi [batasGeser]dp, balasan terpicu
+/// saat dilepas melewati [ambang]×[batasGeser] (≈41dp — bukan 25% lebar
+/// layar seperti `Dismissible` lama yang membuat pesan meluncur keluar
+/// layar sebelum terpicu), gelembung hanya bergerak [faktorVisual]× jarak
+/// geser, dan ikon balas muncul di celah luar gelembung membesar sampai
+/// ambang. Kotlin tidak memakai haptic di sini. Snap-back dianimasikan
+/// halus (Kotlin langsung reset; owner minta halus).
+class GeserBalasChat extends StatefulWidget {
+  const GeserBalasChat({
+    super.key,
+    required this.onBalas,
+    required this.child,
+    this.aktif = true,
+  });
+
+  static const double batasGeser = 92;
+  static const double ambang = 0.45;
+  static const double faktorVisual = 0.32;
+
+  final VoidCallback onBalas;
+  final Widget child;
+  final bool aktif;
+
+  @override
+  State<GeserBalasChat> createState() => _GeserBalasChatState();
+}
+
+class _GeserBalasChatState extends State<GeserBalasChat>
+    with SingleTickerProviderStateMixin {
+  double _geser = 0;
+  late final AnimationController _balik;
+  Animation<double>? _animasiBalik;
+
+  @override
+  void initState() {
+    super.initState();
+    // Dibuat di initState, bukan lazy: dispose tidak boleh memicu
+    // pembuatan AnimationController (lookup ancestor saat unmount).
+    _balik = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    );
+  }
+
+  @override
+  void dispose() {
+    _balik.dispose();
+    super.dispose();
+  }
+
+  void _snapBack() {
+    _animasiBalik = Tween<double>(begin: _geser, end: 0).animate(
+      CurvedAnimation(parent: _balik, curve: Curves.easeOutCubic),
+    )..addListener(() => setState(() => _geser = _animasiBalik!.value));
+    _balik.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.aktif) return widget.child;
+    final alfa = (_geser.abs() / GeserBalasChat.batasGeser).clamp(0.0, 1.0);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => _balik.stop(),
+      onHorizontalDragUpdate: (d) => setState(
+        () => _geser = (_geser + d.delta.dx).clamp(
+          -GeserBalasChat.batasGeser,
+          GeserBalasChat.batasGeser,
+        ),
+      ),
+      onHorizontalDragEnd: (_) {
+        if (_geser.abs() > GeserBalasChat.batasGeser * GeserBalasChat.ambang) {
+          widget.onBalas();
+        }
+        _snapBack();
+      },
+      onHorizontalDragCancel: _snapBack,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (alfa > 0.04)
+            Positioned(
+              // Ikon duduk di LUAR gelembung mengisi celah yang terbuka.
+              left: _geser > 0
+                  ? -32 + _geser * GeserBalasChat.faktorVisual
+                  : null,
+              right: _geser < 0
+                  ? -32 - _geser * GeserBalasChat.faktorVisual
+                  : null,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Opacity(
+                  opacity: math.min(alfa * 2, 1),
+                  child: Transform.scale(
+                    scale:
+                        0.7 + 0.3 * math.min(alfa / GeserBalasChat.ambang, 1),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: K.accent.withValues(alpha: .18),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(KyoraIcons.reply, size: 16, color: K.accent),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Transform.translate(
+            offset: Offset(_geser * GeserBalasChat.faktorVisual, 0),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Isi panel bawah chat yang menggantikan area keyboard.
+enum ModePanelChat { tutup, lampiran, stikerGif }
+
+/// Keadaan panel bawah chat, port `rememberPanelStiker` Kotlin
+/// (`ChatUi.kt`): panel bergantian tempat dengan keyboard — membuka panel
+/// menurunkan keyboard, mengetuk kolom teks menaikkan keyboard lagi dan
+/// panel bertahan sampai keyboard selesai naik. Tinggi panel mengikuti
+/// tinggi keyboard terakhir (bersama semua layar chat), dibatasi
+/// 180..min(320, 40% tinggi layar).
+class PanelChatController extends ChangeNotifier {
+  PanelChatController(this.focusNode) {
+    focusNode.addListener(_fokusBerubah);
+  }
+
+  final FocusNode focusNode;
+  ModePanelChat _mode = ModePanelChat.tutup;
+  bool _menungguKeyboard = false;
+  Timer? _timerKeyboard;
+
+  /// Tinggi keyboard terakhir (tanpa navbar), dipakai bersama.
+  static double _tinggiKeyboard = 280;
+
+  ModePanelChat get mode => _mode;
+  bool get terbuka => _mode != ModePanelChat.tutup;
+
+  double tinggiPanel(double tinggiLayar) {
+    final maks = (tinggiLayar * 0.40).clamp(180.0, 320.0);
+    return _tinggiKeyboard.clamp(180.0, maks);
+  }
+
+  /// Catat tinggi keyboard penuh selagi panel tertutup (Kotlin: ime>200dp).
+  void catatKeyboard(double inset) {
+    if (!terbuka && inset > 200) _tinggiKeyboard = inset;
+  }
+
+  /// Buka panel [mode]: keyboard turun, panel naik menggantikannya.
+  void buka(ModePanelChat mode) {
+    _timerKeyboard?.cancel();
+    _menungguKeyboard = false;
+    _mode = mode;
+    // Fokus dilepas supaya mengetuk kolom teks memunculkan keyboard lagi.
+    focusNode.unfocus();
+    notifyListeners();
+  }
+
+  /// Tombol panel yang sama diketuk lagi: kembali ke keyboard.
+  void alih(ModePanelChat mode) => _mode == mode ? keKeyboard() : buka(mode);
+
+  void tutup() {
+    _timerKeyboard?.cancel();
+    _menungguKeyboard = false;
+    if (_mode == ModePanelChat.tutup) return;
+    _mode = ModePanelChat.tutup;
+    notifyListeners();
+  }
+
+  /// Kembali ke keyboard: panel bertahan sampai keyboard selesai naik
+  /// (Kotlin menunggu 350ms) supaya bar input tidak melompat.
+  void keKeyboard() {
+    if (!terbuka || _menungguKeyboard) return;
+    _menungguKeyboard = true;
+    focusNode.requestFocus();
+    _jadwalTutup();
+  }
+
+  void _fokusBerubah() {
+    // Kolom teks diketuk saat panel terbuka: keyboard naik, panel menyusul
+    // tutup setelah animasinya selesai.
+    if (focusNode.hasFocus && terbuka && !_menungguKeyboard) {
+      _menungguKeyboard = true;
+      _jadwalTutup();
+    }
+  }
+
+  void _jadwalTutup() {
+    _timerKeyboard?.cancel();
+    _timerKeyboard = Timer(const Duration(milliseconds: 350), () {
+      _menungguKeyboard = false;
+      _mode = ModePanelChat.tutup;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timerKeyboard?.cancel();
+    focusNode.removeListener(_fokusBerubah);
+    super.dispose();
+  }
+}
+
+/// Panel di bawah bar input yang menempati area keyboard: saat keyboard
+/// turun panel tumbuh mengisi ruangnya (dan sebaliknya), jadi bar input
+/// diam di tempat. Taruh tepat di bawah composer dalam kolom layar;
+/// `Scaffold` tetap resize mengikuti keyboard.
+class PanelBawahChat extends StatefulWidget {
+  const PanelBawahChat({
+    super.key,
+    required this.controller,
+    required this.lampiran,
+    required this.stikerGif,
+  });
+
+  final PanelChatController controller;
+
+  /// Pilihan tombol + (Stiker & GIF/Foto/Gift/polling).
+  final List<AksiTambah> lampiran;
+
+  /// Isi panel stiker/GIF (tab di dalamnya).
+  final Widget stikerGif;
+
+  @override
+  State<PanelBawahChat> createState() => _PanelBawahChatState();
+}
+
+class _PanelBawahChatState extends State<PanelBawahChat>
+    with WidgetsBindingObserver {
+  // Isi terakhir dipertahankan selama animasi tutup.
+  ModePanelChat _terakhir = ModePanelChat.lampiran;
+  double _insetTerakhir = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Keyboard naik/turun mengubah metrik view; panel mengikuti inset-nya
+  /// tiap frame supaya pertukaran keyboard↔panel mulus.
+  @override
+  void didChangeMetrics() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        // Inset mentah dari View: Scaffold menghapus viewInsets dari
+        // MediaQuery body-nya (resize), jadi MediaQuery di sini selalu 0.
+        final view = View.of(context);
+        final inset = view.viewInsets.bottom / view.devicePixelRatio;
+        controller.catatKeyboard(inset);
+        final mode = controller.mode;
+        if (mode != ModePanelChat.tutup) _terakhir = mode;
+        final target = mode == ModePanelChat.tutup
+            ? 0.0
+            : controller.tinggiPanel(MediaQuery.of(context).size.height);
+        // Panel mengisi sisa area keyboard: inset + tinggi panel tetap,
+        // jadi pertukaran keyboard↔panel tidak menggeser bar input.
+        final tinggi = (target - inset).clamp(0.0, target);
+        final insetSebelumnya = _insetTerakhir;
+        _insetTerakhir = inset;
+        return PopScope(
+          canPop: mode == ModePanelChat.tutup,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) controller.tutup();
+          },
+          child: AnimatedContainer(
+            // Saat keyboard bergerak (atau baru selesai), tinggi mengikuti
+            // inset tiap frame; animasi hanya untuk buka/tutup panel
+            // tanpa keyboard terlibat.
+            duration: inset == 0 && insetSebelumnya == 0
+                ? const Duration(milliseconds: 220)
+                : Duration.zero,
+            curve: Curves.easeOutCubic,
+            height: tinggi,
+            color: K.sheetSurface,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: 0,
+                maxHeight: controller.tinggiPanel(
+                  MediaQuery.of(context).size.height,
+                ),
+                child: SizedBox(
+                  height: controller.tinggiPanel(
+                    MediaQuery.of(context).size.height,
+                  ),
+                  child: _terakhir == ModePanelChat.lampiran
+                      ? _PanelLampiran(aksi: widget.lampiran)
+                      : widget.stikerGif,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Daftar lampiran tombol + di dalam panel bawah (bukan popup).
+class _PanelLampiran extends StatelessWidget {
+  const _PanelLampiran({required this.aksi});
+  final List<AksiTambah> aksi;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    children: [
+      for (final a in aksi)
+        InkWell(
+          onTap: a.onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: K.chatAksiIsi,
+                  child: Icon(a.ikon, size: K.ikonMenu, color: K.accent),
+                ),
+                const SizedBox(width: 14),
+                Text(
+                  a.label,
+                  style: const TextStyle(color: K.text, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
 }
