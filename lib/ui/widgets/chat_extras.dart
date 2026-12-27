@@ -357,9 +357,9 @@ class _PopupStikerState extends State<_PopupStiker> {
                 width: 160,
                 height: 160,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const ColoredBox(
+                errorBuilder: (_, _, _) => ColoredBox(
                   color: K.surface,
-                  child: SizedBox(width: 160, height: 160),
+                  child: const SizedBox(width: 160, height: 160),
                 ),
               ),
             ),
