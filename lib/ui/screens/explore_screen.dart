@@ -587,6 +587,8 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   bool _menggulir = false;
 
   static const _label = ['GIVEAWAY', 'LEVEL', 'CLAN'];
+  static const _ikon = [KyoraIcons.gift, KyoraIcons.star, KyoraIcons.groups];
+  static const _tinggiPodium = 200.0;
 
   Color _aksen(int tab) => switch (tab) {
     0 => const Color(0xFF10B981),
@@ -702,7 +704,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
       },
       child: _Tekan(
         onTap: () => widget.onOpen(_tab),
-        child: Container(
+        child: AnimatedContainer(
+          duration: _durasiPindah,
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.fromLTRB(
             K.space16,
             K.space16,
@@ -710,9 +714,24 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             K.space12,
           ),
           decoration: BoxDecoration(
-            color: K.card,
-            borderRadius: BorderRadius.circular(K.radiusKartu),
-            border: Border.all(color: K.hairlineSoft),
+            borderRadius: BorderRadius.circular(28),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.alphaBlend(aksen.withValues(alpha: .22), K.card),
+                Color.alphaBlend(aksen.withValues(alpha: .06), K.card),
+                K.card,
+              ],
+              stops: const [0, .55, 1],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: aksen.withValues(alpha: .16),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -745,17 +764,23 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                 ],
               ),
               const SizedBox(height: K.space12),
-              Row(
-                spacing: K.space8,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    _chipTab(i, aktif: _siap && i == _tab),
-                ],
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Expanded(child: _chipTab(i, aktif: _siap && i == _tab)),
+                  ],
+                ),
               ),
               const SizedBox(height: K.space8),
               if (!_siap)
                 const SizedBox(
-                  height: 176,
+                  height: _tinggiPodium,
                   child: Center(
                     child: Text(
                       'Loading…',
@@ -765,7 +790,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                 )
               else ...[
                 SizedBox(
-                  height: 176,
+                  height: _tinggiPodium,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (n is ScrollStartNotification) {
@@ -819,21 +844,32 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
 
   Widget _chipTab(int i, {required bool aktif}) {
     final warna = _aksen(i);
+    final isi = aktif ? warna : K.muted;
     final chip = AnimatedContainer(
       duration: _durasiCepat,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
       decoration: BoxDecoration(
-        color: (aktif ? warna : K.muted).withValues(alpha: aktif ? .16 : .10),
+        color: warna.withValues(alpha: aktif ? .20 : 0),
         borderRadius: BorderRadius.circular(50),
       ),
-      child: Text(
-        _label[i],
-        maxLines: 1,
-        style: TextStyle(
-          color: aktif ? warna : K.muted,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(_ikon[i], size: 13, color: isi),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              _label[i],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isi,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
       ),
     );
     if (!_siap) return chip;
@@ -956,8 +992,7 @@ class _PapanBaris {
 }
 
 /// Isi satu halaman: podium 2·1·3 setinggi 176 atau teks kosong.
-/// Gaya sama dengan `BannerTiga` (podium_papan.dart): ring medali statis,
-/// balok datar, tanpa bintang/kilau/halo.
+/// Juara 1 bermahkota, ring bercahaya lembut, balok bergradasi.
 class _PodiumHalaman extends StatefulWidget {
   const _PodiumHalaman(this.baris, this.kosong);
   final List<_PapanBaris> baris;
@@ -1066,6 +1101,11 @@ class _KolomPodium extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            if (juara && b != null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 2),
+                child: CustomPaint(size: Size(24, 14), painter: _Mahkota()),
+              ),
             if (b?.clanTag != null)
               SizedBox(
                 height: ukuranAvatar + 8,
@@ -1095,6 +1135,14 @@ class _KolomPodium extends StatelessWidget {
                     color: juara ? medali : medali.withValues(alpha: .55),
                     width: juara ? 2.5 : 2,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: medali.withValues(alpha: juara ? .45 : .20),
+                      blurRadius: juara ? 22 : 12,
+                      // Cahaya hanya di luar ring, tidak menutupi avatar.
+                      blurStyle: BlurStyle.outer,
+                    ),
+                  ],
                 ),
                 child: b != null
                     ? FramedAvatar(
@@ -1157,12 +1205,21 @@ class _KolomPodium extends StatelessWidget {
               child: Container(
                 height: tinggiBalok * kemajuan,
                 width: double.infinity,
-                color: medali.withValues(
-                  alpha: switch (posisi) {
-                    1 => .18,
-                    2 => .12,
-                    _ => .10,
-                  },
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      medali.withValues(
+                        alpha: switch (posisi) {
+                          1 => .42,
+                          2 => .28,
+                          _ => .22,
+                        },
+                      ),
+                      medali.withValues(alpha: .03),
+                    ],
+                  ),
                 ),
                 child: Stack(
                   children: [
@@ -1199,4 +1256,35 @@ class _KolomPodium extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Mahkota emas kecil di atas juara 1.
+class _Mahkota extends CustomPainter {
+  const _Mahkota();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final bentuk = Path()
+      ..moveTo(w * .08, h)
+      ..lineTo(0, h * .2)
+      ..lineTo(w * .3, h * .55)
+      ..lineTo(w * .5, 0)
+      ..lineTo(w * .7, h * .55)
+      ..lineTo(w, h * .2)
+      ..lineTo(w * .92, h)
+      ..close();
+    canvas.drawPath(
+      bentuk,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Mahkota oldDelegate) => false;
 }
