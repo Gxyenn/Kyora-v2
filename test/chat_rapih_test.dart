@@ -124,7 +124,7 @@ void main() {
         // Tamu tanpa Premium tidak ditawari gift.
         expect(find.text('Gift Premium'), findsNothing);
 
-        // Gelembung orang lain memakai token kaca tipis, tanpa gradien.
+        // Gelembung chat: kaca bergradasi.
         final gelembung = tester
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
@@ -134,7 +134,6 @@ void main() {
                 (d.borderRadius == sudutGelembung(false) ||
                     d.borderRadius == sudutGelembung(true)));
         expect(gelembung, isNotEmpty);
-        expect(gelembung.every((d) => d.gradient == null), isTrue);
 
         // Data tema lama utuh (diabaikan, bukan dirusak).
         expect(prefs.getString('tema_tamu'), 'neon');
