@@ -11,6 +11,7 @@ import '../widgets/afinitas_orbit.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_backdrop.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'public_profile_screen.dart';
@@ -96,7 +97,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: K.sheetSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
         title: const Text('Akhiri hubungan?'),
         content: Text(
           'Afinitas ${e.kind.label.toLowerCase()} dengan ${e.name} akan '
@@ -119,11 +120,11 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
   }
 
   Widget _entry(AffinityEntry e, String mode) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(12),
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(18),
+      color: kartuFoto,
+      borderRadius: BorderRadius.circular(radiusFotoDalam),
     ),
     child: Row(
       children: [
@@ -133,7 +134,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
               : () => openPage(context, PublicProfileScreen(userId: e.userId)),
           child: FramedAvatar(
             url: e.avatarUrl,
-            size: 42,
+            size: 56,
             frameId: e.avatarFrame,
             userId: e.userId,
           ),
@@ -165,8 +166,8 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                       ),
                       avatarFrame: e.avatarFrame,
                       warna: K.text,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -194,8 +195,8 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: gayaAfinitas(e.kind).$1,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -291,125 +292,121 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
         : state.outgoing;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Afinitas'),
-        actions: [
-          IconButton(
-            tooltip: 'Tambah afinitas',
-            onPressed: _loading || _busy ? null : () => _tambah(),
-            icon: Icon(KyoraIcons.plus, color: K.accent),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      body: SafeArea(
+        child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _tab = i),
-                        child: Container(
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            gradient: _tab == i ? K.primaryBrush : null,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            ['Aktif', 'Masuk', 'Keluar'][i],
-                            style: TextStyle(
-                              color: _tab == i ? Colors.white : K.muted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+            HeaderFoto(
+              judul: 'Afinitas',
+              subjudul: 'Hubunganmu dengan nakama lain',
+              onKembali: () => Navigator.of(context).maybePop(),
+              aksi: [
+                TombolIkonBulatFoto(
+                  ikon: KyoraIcons.plus,
+                  tooltip: 'Tambah afinitas',
+                  gaya: GayaTombolFoto.utama,
+                  ukuran: 46,
+                  onTap: _loading || _busy ? null : () => _tambah(),
+                ),
+              ],
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+                  children: [
+                    TabPilFoto(
+                      label: const ['Aktif', 'Masuk', 'Keluar'],
+                      aktif: _tab,
+                      onPilih: (i) => setState(() => _tab = i),
+                    ),
+                    const SizedBox(height: 14),
+                    if (_tab == 0 && state != null && !_loading)
+                      ..._peta(state),
+                    if (_loading)
+                      const AnimeListSkeleton(count: 4)
+                    else if (_error != null)
+                      StatusPanel(title: _error!, onRetry: _load)
+                    else if (list.isEmpty && _tab != 0)
+                      StatusPanel(
+                        title: _tab == 0
+                            ? 'Belum ada afinitas aktif'
+                            : _tab == 1
+                            ? 'Tidak ada permintaan masuk'
+                            : 'Tidak ada permintaan keluar',
+                        subtitle: 'Tekan tombol + untuk mengundang teman.',
+                        icon: KyoraIcons.favoriteBorder,
+                      )
+                    else
+                      for (final e in list)
+                        _entry(
+                          e,
+                          _tab == 0
+                              ? 'active'
+                              : (_tab == 1 ? 'incoming' : 'outgoing'),
                         ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kartuFoto,
+                        borderRadius: BorderRadius.circular(radiusFoto),
+                      ),
+                      child: Column(
+                        children: [
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Tampilkan afinitas di profil',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            value: state?.publicEnabled ?? true,
+                            onChanged: state == null || _busy
+                                ? null
+                                : (v) => _run(
+                                    () => context
+                                        .read<AppState>()
+                                        .cloud
+                                        .setAffinityPreferences(
+                                          publicEnabled: v,
+                                          requestsEnabled:
+                                              state.requestsEnabled,
+                                        ),
+                                  ),
+                          ),
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Terima permintaan afinitas',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            value: state?.requestsEnabled ?? true,
+                            onChanged: state == null || _busy
+                                ? null
+                                : (v) => _run(
+                                    () => context
+                                        .read<AppState>()
+                                        .cloud
+                                        .setAffinityPreferences(
+                                          publicEnabled: state.publicEnabled,
+                                          requestsEnabled: v,
+                                        ),
+                                  ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_tab == 0 && state != null && !_loading) ..._peta(state),
-            if (_loading)
-              const AnimeListSkeleton(count: 4)
-            else if (_error != null)
-              StatusPanel(title: _error!, onRetry: _load)
-            else if (list.isEmpty && _tab != 0)
-              StatusPanel(
-                title: _tab == 0
-                    ? 'Belum ada afinitas aktif'
-                    : _tab == 1
-                    ? 'Tidak ada permintaan masuk'
-                    : 'Tidak ada permintaan keluar',
-                subtitle: 'Tekan tombol + untuk mengundang teman.',
-                icon: KyoraIcons.favoriteBorder,
-              )
-            else
-              for (final e in list)
-                _entry(
-                  e,
-                  _tab == 0 ? 'active' : (_tab == 1 ? 'incoming' : 'outgoing'),
+                  ],
                 ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Tampilkan afinitas di profil',
-                      style: TextStyle(fontSize: 13.5),
-                    ),
-                    value: state?.publicEnabled ?? true,
-                    onChanged: state == null || _busy
-                        ? null
-                        : (v) => _run(
-                            () => context
-                                .read<AppState>()
-                                .cloud
-                                .setAffinityPreferences(
-                                  publicEnabled: v,
-                                  requestsEnabled: state.requestsEnabled,
-                                ),
-                          ),
-                  ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Terima permintaan afinitas',
-                      style: TextStyle(fontSize: 13.5),
-                    ),
-                    value: state?.requestsEnabled ?? true,
-                    onChanged: state == null || _busy
-                        ? null
-                        : (v) => _run(
-                            () => context
-                                .read<AppState>()
-                                .cloud
-                                .setAffinityPreferences(
-                                  publicEnabled: state.publicEnabled,
-                                  requestsEnabled: v,
-                                ),
-                          ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -457,13 +454,14 @@ class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
             'Tambah afinitas',
             style: TextStyle(
               color: K.text,
-              fontSize: 16,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const Text(
+          const SizedBox(height: 3),
+          Text(
             'Hanya teman yang bisa diajak',
-            style: TextStyle(color: K.muted, fontSize: 11.5),
+            style: TextStyle(color: mutedFoto, fontSize: 13.5),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -484,9 +482,9 @@ class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
           TextField(
             controller: _cari,
             onChanged: (v) => setState(() => _kata = v),
-            decoration: const InputDecoration(
-              hintText: 'Cari nama teman atau ID',
-              prefixIcon: Icon(KyoraIcons.search, size: 18),
+            decoration: dekorasiInputFoto(
+              petunjuk: 'Cari nama teman atau ID',
+              ikon: KyoraIcons.search,
             ),
           ),
           const SizedBox(height: 6),
@@ -497,7 +495,7 @@ class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
                 widget.teman.isEmpty
                     ? 'Belum ada teman. Tambah teman di Chat.'
                     : 'Tidak ada teman yang cocok.',
-                style: const TextStyle(color: K.muted, fontSize: 12),
+                style: TextStyle(color: mutedFoto, fontSize: 13.5),
               ),
             )
           else
@@ -511,7 +509,7 @@ class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
                       contentPadding: EdgeInsets.zero,
                       leading: FramedAvatar(
                         url: p.avatar,
-                        size: 36,
+                        size: 48,
                         frameId: p.avatarFrame,
                         userId: p.id,
                       ),

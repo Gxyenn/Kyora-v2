@@ -323,12 +323,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     if (!KyroomSession.instance.saatMasukPemutarSolo()) {
       _ditolakKyroom = true;
       _loading = false;
-      _error = 'Stop the watch party first to watch solo.';
+      _error = 'Hentikan nobar dulu untuk menonton sendiri.';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Stop the watch party first to watch solo.'),
+            content: Text('Hentikan nobar dulu untuk menonton sendiri.'),
           ),
         );
         Navigator.of(context).maybePop();
@@ -627,7 +627,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 .timeout(
                   const Duration(seconds: 30),
                   onTimeout: () => throw const AppFailure(
-                    'The episode took too long to load. Try again.',
+                    'Episode terlalu lama dimuat. Coba lagi.',
                   ),
                 )
           : await _app.catalog.episode(ep.slug, paksaSegar: paksaSegar);
@@ -1395,8 +1395,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     setState(() {
       _fill = !_fill;
       _aspectBadge = _fill
-          ? 'Fill · Penuhi layar, tanpa memotong gambar'
-          : 'Fit · Gambar utuh, mengikuti bentuk video';
+          ? 'Penuhi · Layar penuh, tanpa memotong gambar'
+          : 'Pas · Gambar utuh, mengikuti bentuk video';
     });
     _badgeTimer?.cancel();
     _badgeTimer = Timer(const Duration(milliseconds: 1600), () {
@@ -1477,12 +1477,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final rilis = textOf(widget.detail.metadata['aired']);
     final episodes = widget.detail.episodes;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 110),
       children: [
         Align(
           alignment: Alignment.centerLeft,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               gradient: K.primaryBrush,
               borderRadius: BorderRadius.circular(50),
@@ -1491,9 +1491,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               '▶  EPISODE ${_episode.label}',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
               ),
             ),
           ),
@@ -1505,9 +1505,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 21,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
-            height: 27 / 21,
+            letterSpacing: -.5,
+            height: 1.15,
           ),
         ),
         if (anime.poster.isNotEmpty ||
@@ -1515,17 +1516,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             rilis.isNotEmpty) ...[
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: K.surface,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(30),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (anime.poster.isNotEmpty) ...[
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(50),
                     child: Poster(
                       anime.poster,
                       width: 116,
@@ -1541,14 +1542,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     children: [
                       Text(
                         sinopsis.isEmpty
-                            ? 'No description for this title yet.'
+                            ? 'Belum ada deskripsi untuk judul ini.'
                             : sinopsis,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.muted,
-                          fontSize: 12.5,
-                          height: 18 / 12.5,
+                          fontSize: 13.5,
+                          height: 1.5,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1571,10 +1572,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         if (episodes.isNotEmpty) ...[
           const SizedBox(height: 24),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: K.surface,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(30),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1582,11 +1583,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 Row(
                   children: [
                     Container(
-                      width: 30,
-                      height: 30,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
                         color: K.primary.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(10),
+                        shape: BoxShape.circle,
                       ),
                       child: Icon(
                         KyoraIcons.playlistPlay,
@@ -1596,10 +1597,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'Episode List (${episodes.length})',
+                      'Daftar Episode (${episodes.length})',
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 17,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
                       ),
@@ -1637,7 +1638,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   Widget _tag(String teks) => Container(
     constraints: const BoxConstraints(maxWidth: 190),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
     decoration: BoxDecoration(
       color: K.tagIsi,
       borderRadius: BorderRadius.circular(50),
@@ -1648,8 +1649,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: K.tagTeks,
-        fontSize: 10.5,
-        fontWeight: FontWeight.w500,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
       ),
     ),
   );
@@ -1782,7 +1783,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 10),
             Text(
-              'The video file for this episode is not available',
+              'Berkas video episode ini tidak tersedia',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: .8),
                 fontSize: 12,
@@ -1791,7 +1792,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 3),
             Text(
-              'Reload, or pick another episode below.',
+              'Muat ulang, atau pilih episode lain di bawah.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white.withValues(alpha: .5),
@@ -1969,23 +1970,28 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           right: 12,
                           child: Row(
                             children: [
-                              _PilJudul(
-                                teks:
-                                    'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
-                                onTap: () {
-                                  if (_fullscreen) {
-                                    _setFullscreen(false);
-                                  } else {
-                                    Navigator.pop(context);
-                                  }
-                                },
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: _PilJudul(
+                                    teks:
+                                        'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
+                                    onTap: () {
+                                      if (_fullscreen) {
+                                        _setFullscreen(false);
+                                      } else {
+                                        Navigator.pop(context);
+                                      }
+                                    },
+                                  ),
+                                ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 6),
                               if (_fullscreen) ...[
                                 _Bulat(
                                   label: 'Kunci layar',
                                   icon: KyoraIcons.lock,
-                                  ukuran: 32,
+                                  ukuran: 38,
                                   onTap: () => setState(() => _locked = true),
                                 ),
                                 const SizedBox(width: 6),
@@ -1993,7 +1999,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   _Bulat(
                                     label: 'Daftar episode',
                                     icon: KyoraIcons.playlistPlay,
-                                    ukuran: 32,
+                                    ukuran: 38,
                                     onTap: _episodeSheet,
                                   ),
                                   const SizedBox(width: 6),
@@ -2002,7 +2008,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               _Pil(
                                 label: 'Ukuran layar',
                                 icon: KyoraIcons.aspectRatio,
-                                teks: _fill ? 'FILL' : 'FIT',
+                                teks: _fill ? 'Penuhi' : 'Pas',
                                 onTap: _cycleAspect,
                               ),
                               const SizedBox(width: 6),
@@ -2017,7 +2023,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               _Bulat(
                                 label: 'Resolusi',
                                 icon: KyoraIcons.settings,
-                                ukuran: 32,
+                                ukuran: 38,
                                 onTap: _settings,
                               ),
                             ],
@@ -2031,7 +2037,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 _Bulat(
                                   label: 'Episode sebelumnya',
                                   icon: KyoraIcons.skipPrevious,
-                                  ukuran: 48,
+                                  ukuran: 52,
                                   ikon: 28,
                                   onTap: _adjacent(-1) == null
                                       ? null
@@ -2043,14 +2049,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                       ? 'Jeda'
                                       : 'Putar',
                                   child: Material(
-                                    color: Colors.black.withValues(alpha: .48),
+                                    color: K.action.withValues(alpha: .94),
                                     shape: const CircleBorder(),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: _togglePlay,
                                       child: SizedBox(
-                                        width: 64,
-                                        height: 64,
+                                        width: 72,
+                                        height: 72,
                                         child: Center(
                                           child: buffering
                                               ? const KyoraFaceLoading(size: 42)
@@ -2059,7 +2065,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                                       ? KyoraIcons.pause
                                                       : KyoraIcons.playArrow,
                                                   color: Colors.white,
-                                                  size: 27,
+                                                  size: 32,
                                                 ),
                                         ),
                                       ),
@@ -2070,7 +2076,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 _Bulat(
                                   label: 'Episode berikutnya',
                                   icon: KyoraIcons.skipNext,
-                                  ukuran: 48,
+                                  ukuran: 52,
                                   ikon: 28,
                                   onTap: _adjacent(1) == null
                                       ? null
@@ -2086,7 +2092,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           right: 12,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
+                              horizontal: 16,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
@@ -2098,8 +2104,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 Text(
                                   formatWaktuPlayer(position),
                                   style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white.withValues(alpha: .9),
                                   ),
                                 ),
@@ -2122,8 +2128,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                       ? formatWaktuPlayer(duration)
                                       : '--:--',
                                   style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white.withValues(alpha: .9),
                                   ),
                                 ),
@@ -2133,8 +2139,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   icon: _fullscreen
                                       ? KyoraIcons.fullscreenExit
                                       : KyoraIcons.fullscreen,
-                                  ukuran: 30,
-                                  ikon: 18,
+                                  ukuran: 36,
+                                  ikon: 20,
                                   latar: false,
                                   onTap: () => _setFullscreen(!_fullscreen),
                                 ),
@@ -2181,8 +2187,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   child: Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                        horizontal: 16,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: .62),
@@ -2211,12 +2217,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                      horizontal: 20,
+                      vertical: 16,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: .52),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -2262,7 +2268,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     padding: const EdgeInsets.symmetric(horizontal: 30),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
+                        horizontal: 18,
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
@@ -2394,7 +2400,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   'Server',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
+                    fontSize: 22,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -2468,7 +2474,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 'Resolusi',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 18,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -2499,7 +2505,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   'Subtitle',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
+                    fontSize: 22,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -2597,7 +2603,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         'Kecepatan Tetap',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 18,
+                          fontSize: 22,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -2929,8 +2935,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       context,
       AppFailure(
         masuk > 0
-            ? 'Downloading $masuk episodes · ${pilihan.kualitas}'
-            : 'That episode is already on this phone',
+            ? 'Mengunduh $masuk episode · ${pilihan.kualitas}'
+            : 'Episode itu sudah ada di perangkat ini',
       ),
     );
   }
@@ -2992,12 +2998,12 @@ class _StripEpisodeState extends State<_StripEpisode> {
       children: [
         if (widget.onDownload != null) ...[
           Tooltip(
-            message: 'Download this episode',
+            message: 'Unduh episode ini',
             child: Material(
               color: widget.unduhanSiap
                   ? K.violet.withValues(alpha: .26)
                   : K.kartuTipis,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(50),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: widget.onDownload,
@@ -3041,11 +3047,11 @@ class _StripEpisodeState extends State<_StripEpisode> {
                     children: [
                       Material(
                         color: aktif
-                            ? K.accent.withValues(alpha: .38)
+                            ? K.action
                             : selesai
                             ? K.accent.withValues(alpha: .26)
                             : K.surface,
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(17),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: widget.onPilih == null
@@ -3072,8 +3078,8 @@ class _StripEpisodeState extends State<_StripEpisode> {
                                 ep.label,
                                 style: TextStyle(
                                   color: aktif ? Colors.white : K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
@@ -3127,12 +3133,12 @@ class _BarisPilihan extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: terpilih ? K.accent : Colors.white.withValues(alpha: .07),
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(22),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         child: Row(
           children: [
             Expanded(
@@ -3191,14 +3197,14 @@ class _PilJudul extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 136),
-          padding: const EdgeInsets.fromLTRB(5, 5, 11, 5),
+          constraints: const BoxConstraints(maxWidth: 176),
+          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 24,
-                height: 24,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: .12),
                   shape: BoxShape.circle,
@@ -3217,8 +3223,8 @@ class _PilJudul extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -3293,11 +3299,11 @@ class _Pil extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: Colors.white),
+              Icon(icon, size: 16, color: Colors.white),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -3306,7 +3312,7 @@ class _Pil extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 9.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.4,
                   ),
@@ -3350,19 +3356,19 @@ class _PilError extends StatelessWidget {
     color: Colors.transparent,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(50),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
         decoration: BoxDecoration(
           gradient: K.primaryBrush,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(50),
         ),
         child: Text(
           label,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 11.5,
-            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),

@@ -65,42 +65,16 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(KyoraIcons.arrowBack, color: K.text),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Atur Tampilan',
-                          style: TextStyle(
-                            color: K.text,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          widget.type == 'video'
-                              ? 'Video tanpa suara, diputar berulang'
-                              : 'GIF beranimasi',
-                          style: const TextStyle(color: K.muted, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            HeaderFoto(
+              judul: 'Atur Tampilan',
+              subjudul: widget.type == 'video'
+                  ? 'Video tanpa suara, diputar berulang'
+                  : 'GIF beranimasi',
+              onKembali: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
               child: Padding(
@@ -143,7 +117,7 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                               scale: _skala,
                               shiftX: _geser.dx,
                               shiftY: _geser.dy,
-                              radius: 22,
+                              radius: radiusFoto,
                             ),
                           ),
                         );
@@ -155,9 +129,9 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                       'Hasilnya tampil persis seperti di kartu profil.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: K.muted,
-                        fontSize: 11,
-                        height: 16 / 11,
+                        color: mutedFoto,
+                        fontSize: 13.5,
+                        height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -166,8 +140,8 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: K.accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -180,9 +154,13 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Text(
+                    child: Text(
                       'Batal',
-                      style: TextStyle(color: K.muted, fontSize: 13),
+                      style: TextStyle(
+                        color: mutedFoto,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -197,8 +175,9 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: K.aksiIsi,
+                        minimumSize: const Size(180, 56),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(50),
                         ),
                       ),
                       child: Row(
@@ -217,8 +196,8 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),

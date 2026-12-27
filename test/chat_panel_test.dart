@@ -209,8 +209,10 @@ void main() {
     });
   });
 
-  group('bar input tanpa gradien', () {
-    testWidgets('ChatDock & tombol kirim warna polos', (tester) async {
+  group('bar input gaya foto', () {
+    testWidgets('ChatDock polos, tombol kirim pill gradasi ungu', (
+      tester,
+    ) async {
       final controller = TextEditingController(text: 'halo');
       addTearDown(controller.dispose);
       await tester.pumpWidget(
@@ -235,10 +237,14 @@ void main() {
         dekorasi.any((d) => d.color == K.chatBar && d.gradient == null),
         isTrue,
       );
-      // Tidak ada gradien sama sekali di bar input (dock + tombol kirim).
-      expect(dekorasi.where((d) => d.gradient != null), isEmpty);
-      // Tombol kirim polos aksen.
-      expect(dekorasi.any((d) => d.color == K.action), isTrue);
+      // Satu-satunya gradien adalah tombol kirim pill ungu elektrik.
+      final gradasi = dekorasi.where((d) => d.gradient != null).toList();
+      expect(gradasi, hasLength(1));
+      expect(gradasi.single.borderRadius, BorderRadius.circular(50));
+      expect(
+        (gradasi.single.gradient! as LinearGradient).colors.last,
+        K.action,
+      );
     });
   });
 }

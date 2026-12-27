@@ -391,7 +391,7 @@ class LencanaLevel extends StatelessWidget {
     final idx = indeksTier(level);
     final t = daftarTier[idx];
     final radius = BorderRadius.circular(50);
-    final huruf = besar ? 12.5 : 10.0;
+    final huruf = besar ? 13.0 : 10.5;
 
     return Semantics(
       button: true,
@@ -534,7 +534,7 @@ class _Bilah extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(50),
     child: ColoredBox(
-      color: Colors.white.withValues(alpha: .10),
+      color: K.secondary,
       child: SizedBox(
         height: tinggi,
         width: double.infinity,
@@ -573,12 +573,12 @@ class KartuLevel extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(K.radiusKartu),
         onTap: () => tampilkanPopupLevel(context, xp),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(K.radiusKartu),
             gradient: LinearGradient(
               colors: [
                 t.warna.withValues(alpha: .22),
@@ -588,8 +588,8 @@ class KartuLevel extends StatelessWidget {
           ),
           child: Row(
             children: [
-              EmblemLevel(level: level, ukuran: 46),
-              const SizedBox(width: 10),
+              EmblemLevel(level: level, ukuran: 52),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,8 +601,8 @@ class KartuLevel extends StatelessWidget {
                             'Lv.$level · ${t.nama}',
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -612,13 +612,14 @@ class KartuLevel extends StatelessWidget {
                               : '$sisa/$xpPerLevel XP',
                           style: const TextStyle(
                             color: K.muted,
-                            fontSize: 10.5,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 7),
-                    _Bilah(nilai: sisa / xpPerLevel, tier: t),
+                    _Bilah(nilai: sisa / xpPerLevel, tier: t, tinggi: 8),
                   ],
                 ),
               ),
@@ -637,7 +638,7 @@ Future<void> tampilkanPopupLevel(BuildContext context, int xp) {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Tutup',
-    barrierColor: Colors.black.withValues(alpha: .65),
+    barrierColor: const Color(0xA60B0620),
     transitionDuration: diam
         ? Duration.zero
         : const Duration(milliseconds: 420),
@@ -678,7 +679,7 @@ class _PopupLevel extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 420),
             child: Material(
               color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(K.radiusPopup),
               clipBehavior: Clip.antiAlias,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -693,7 +694,7 @@ class _PopupLevel extends StatelessWidget {
                 ),
                 child: ListView(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(22),
                   children: [
                     Center(child: EmblemLevel(level: level, ukuran: 112)),
                     Text(
@@ -711,8 +712,9 @@ class _PopupLevel extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: K.text,
-                        fontSize: 28,
+                        fontSize: 32,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
                         shadows: [Shadow(color: t.warna, blurRadius: 18)],
                       ),
                     ),
@@ -730,7 +732,7 @@ class _PopupLevel extends StatelessWidget {
                           ? 'Tier tertinggi'
                           : '${_angka(berikut.batas - level)} level lagi ke ${berikut.nama}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                      style: const TextStyle(color: K.muted, fontSize: 13),
                     ),
                     const SizedBox(height: 14),
                     for (var i = 0; i < daftarTier.length; i++)
@@ -741,7 +743,7 @@ class _PopupLevel extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -766,7 +768,7 @@ class _BarisTier extends StatelessWidget {
     final aktif = i == sekarang;
     final terbuka = i <= sekarang;
     final isi = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: Row(
         children: [
           Opacity(
@@ -782,22 +784,22 @@ class _BarisTier extends StatelessWidget {
                   t.nama,
                   style: TextStyle(
                     color: t.warna.withValues(alpha: terbuka ? 1 : .45),
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   i + 1 < daftarTier.length
                       ? 'Level ${_angka(t.batas)} – ${_angka(daftarTier[i + 1].batas - 1)}'
                       : 'Level ${_angka(t.batas)}+',
-                  style: const TextStyle(color: K.muted, fontSize: 11),
+                  style: const TextStyle(color: K.muted, fontSize: 12.5),
                 ),
               ],
             ),
           ),
           Icon(
             terbuka ? KyoraIcons.checkCircle : KyoraIcons.lock,
-            size: 20,
+            size: 22,
             color: aktif
                 ? Colors.white
                 : terbuka
@@ -818,21 +820,21 @@ class _BarisTier extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.all(1.4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
             gradient: SweepGradient(
               colors: const [
-                Color(0x337052E8),
-                Color(0xFFB794FF),
+                Color(0x337C3AED),
+                Color(0xFFC4B5FD),
                 Colors.white,
-                Color(0xFF7052E8),
-                Color(0x337052E8),
+                Color(0xFF7C3AED),
+                Color(0x337C3AED),
               ],
               transform: GradientRotation(fase.value * math.pi * 2),
             ),
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16.6),
+              borderRadius: BorderRadius.circular(20.6),
               color: Color.alphaBlend(
                 t.warna.withValues(alpha: .14),
                 K.sheetSurface,

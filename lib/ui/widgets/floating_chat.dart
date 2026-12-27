@@ -94,7 +94,7 @@ class FloatingChatButton extends StatefulWidget {
 
 class _FloatingChatButtonState extends State<FloatingChatButton>
     with WidgetsBindingObserver {
-  static const _ukuranGelembung = 48.0;
+  static const _ukuranGelembung = 56.0;
   static const _margin = 12.0;
 
   Timer? _timerUnread;
@@ -343,8 +343,10 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
       math.max(0, layar.height - clearance - 10 - 8 - _ukuranGelembung),
     );
     return AnimatedPositioned(
-      duration: _menyeret ? Duration.zero : K.motion,
-      curve: Curves.easeOut,
+      duration: _menyeret || MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
       left: _margin + _fraksiIkon.dx * ruang.width,
       top: 8 + _fraksiIkon.dy * ruang.height,
       child: Semantics(
@@ -368,19 +370,19 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                 height: _ukuranGelembung,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: K.sheetSurface,
+                  gradient: K.primaryBrush,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: .35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
+                      color: K.action.withValues(alpha: .45),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
                     ),
                   ],
                 ),
-                child: Icon(
+                child: const Icon(
                   KyoraIcons.chatBubble,
-                  color: K.text,
-                  size: K.ikonAksi,
+                  color: Colors.white,
+                  size: 26,
                 ),
               ),
               if (_unread > 0)
@@ -388,20 +390,21 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                   right: -2,
                   top: -2,
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: 19),
-                    height: 19,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    constraints: const BoxConstraints(minWidth: 21),
+                    height: 21,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: K.rose,
+                      color: K.gold,
                       borderRadius: BorderRadius.circular(50),
+                      border: Border.all(color: K.sheetSurface, width: 2),
                     ),
                     child: Text(
                       _unread > 99 ? '99+' : '$_unread',
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF241A00),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -435,13 +438,13 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
           key: const Key('tab-popup-chat'),
           onTap: () => unawaited(_tampilkanIkon()),
           child: Container(
-            width: 26,
-            height: 54,
+            width: 28,
+            height: 58,
             decoration: BoxDecoration(
-              color: K.sheetSurface,
+              gradient: K.primaryBrush,
               borderRadius: diKiri
-                  ? const BorderRadius.horizontal(right: Radius.circular(16))
-                  : const BorderRadius.horizontal(left: Radius.circular(16)),
+                  ? const BorderRadius.horizontal(right: Radius.circular(20))
+                  : const BorderRadius.horizontal(left: Radius.circular(20)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: .30),
@@ -454,9 +457,9 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
               children: [
                 Transform.rotate(
                   angle: diKiri ? math.pi : 0,
-                  child: Icon(
+                  child: const Icon(
                     KyoraIcons.arrowBack,
-                    color: K.text,
+                    color: Colors.white,
                     size: K.ikonKecil,
                   ),
                 ),
@@ -469,7 +472,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: K.rose,
+                        color: K.gold,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -505,8 +508,10 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
         ),
       ),
       AnimatedPositioned(
-        duration: _menyeret ? Duration.zero : K.motion,
-        curve: Curves.easeOut,
+        duration: _menyeret || MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
         left: _margin + _fraksiJendela.dx * ruang.width,
         top: 8 + _fraksiJendela.dy * ruang.height,
         child: PopScope(
@@ -528,13 +533,13 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
               height: ukuran.height,
               decoration: BoxDecoration(
                 color: K.sheetSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withValues(alpha: .14)),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: K.hairline),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: .45),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: .50),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -554,10 +559,10 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                       height: 18,
                       child: Center(
                         child: Container(
-                          width: 34,
-                          height: 4,
+                          width: 44,
+                          height: 5,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .32),
+                            color: K.gold.withValues(alpha: .85),
                             borderRadius: BorderRadius.circular(50),
                           ),
                         ),

@@ -147,18 +147,36 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
     final koleksi = <String>{..._stiker, ...simpananLama}.toList();
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(18, 12, 18, 6),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Stiker & GIF · hanya kamu yang lihat',
-              style: TextStyle(
-                color: K.muted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: K.secondary,
+                child: Icon(KyoraIcons.sticker, color: K.accent, size: 18),
               ),
-            ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Stiker & GIF',
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Hanya kamu yang lihat koleksi ini',
+                      style: TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(child: _gridStiker(koleksi)),
@@ -178,9 +196,9 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 84,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
+        maxCrossAxisExtent: 88,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
       ),
       itemCount: koleksi.length + 1,
       itemBuilder: (context, i) {
@@ -190,8 +208,8 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
             onTap: _tambahStiker,
             child: Container(
               decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(16),
+                gradient: K.primaryBrush,
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -203,19 +221,22 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   else
-                    const Icon(KyoraIcons.plus, color: K.text, size: 22),
+                    const Icon(KyoraIcons.plus, color: Colors.white, size: 26),
                   const SizedBox(height: 4),
                   const Text(
-                    'Buat',
+                    'Tambah',
                     style: TextStyle(
-                      color: K.text,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
                     '${_stiker.length}/$_maks',
-                    style: const TextStyle(color: K.muted, fontSize: 9),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ],
               ),
@@ -227,7 +248,7 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
           onTap: () => _kirim(url),
           onLongPress: () => _hapusStiker(url),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(22),
             child: ColoredBox(
               color: K.surface,
               child: Image.network(
@@ -242,7 +263,6 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
       },
     );
   }
-
 }
 
 /// Lencana kecil "GIF" di sudut gelembung gambar/stiker beranimasi,
@@ -251,17 +271,17 @@ class LencanaGif extends StatelessWidget {
   const LencanaGif({super.key});
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: .55),
+      color: K.gold,
       borderRadius: BorderRadius.circular(50),
     ),
     child: const Text(
       'GIF',
       style: TextStyle(
-        color: Colors.white,
-        fontSize: 9,
-        fontWeight: FontWeight.w800,
+        color: Color(0xFF241A00),
+        fontSize: 9.5,
+        fontWeight: FontWeight.w900,
         letterSpacing: .6,
       ),
     ),
@@ -333,12 +353,13 @@ class _PopupStikerState extends State<_PopupStiker> {
   @override
   Widget build(BuildContext context) => Dialog(
     backgroundColor: K.sheetSurface,
-    insetPadding: const EdgeInsets.all(32),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    surfaceTintColor: Colors.transparent,
+    insetPadding: const EdgeInsets.all(28),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
     child: SizedBox(
-      width: 240,
+      width: 264,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -347,19 +368,20 @@ class _PopupStikerState extends State<_PopupStiker> {
               child: IconButton(
                 tooltip: 'Tutup',
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(KyoraIcons.close, size: 18, color: K.muted),
+                style: IconButton.styleFrom(backgroundColor: K.secondary),
+                icon: const Icon(KyoraIcons.close, size: 18, color: K.text),
               ),
             ),
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(24),
               child: Image.network(
                 resolveMediaUrl(widget.url),
-                width: 160,
-                height: 160,
+                width: 176,
+                height: 176,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => ColoredBox(
                   color: K.surface,
-                  child: const SizedBox(width: 160, height: 160),
+                  child: const SizedBox(width: 176, height: 176),
                 ),
               ),
             ),
@@ -367,6 +389,13 @@ class _PopupStikerState extends State<_PopupStiker> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  textStyle: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 onPressed: _menyimpan || _tersimpan ? null : _simpan,
                 icon: Icon(
                   _tersimpan
@@ -411,10 +440,11 @@ class PollCard extends StatelessWidget {
     final mine = hasil?.mine ?? -1;
     return Container(
       margin: const EdgeInsets.only(top: 4, bottom: 4),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: K.elevated,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: K.hairlineSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -423,7 +453,7 @@ class PollCard extends StatelessWidget {
             poll.question,
             style: const TextStyle(
               color: K.text,
-              fontSize: 13.5,
+              fontSize: 15.5,
               fontWeight: FontWeight.w800,
               height: 1.4,
             ),
@@ -434,16 +464,19 @@ class PollCard extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onVote(i),
               child: Container(
-                margin: const EdgeInsets.only(bottom: 6),
+                margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
+                  horizontal: 14,
+                  vertical: 11,
                 ),
                 decoration: BoxDecoration(
                   color: mine == i
-                      ? K.accent.withValues(alpha: .22)
+                      ? K.action.withValues(alpha: .30)
                       : Colors.white.withValues(alpha: .06),
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(50),
+                  border: Border.all(
+                    color: mine == i ? K.accent : K.hairlineSoft,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,7 +488,7 @@ class PollCard extends StatelessWidget {
                             poll.options[i],
                             style: TextStyle(
                               color: K.text,
-                              fontSize: 12.5,
+                              fontSize: 14,
                               fontWeight: mine == i
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -468,9 +501,9 @@ class PollCard extends StatelessWidget {
                                 ? '0%'
                                 : '${((counts[i] * 100) / total).round()}%',
                             style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: K.gold,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                       ],
@@ -481,9 +514,9 @@ class PollCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(50),
                         child: LinearProgressIndicator(
                           value: total == 0 ? 0 : counts[i] / total,
-                          minHeight: 4,
+                          minHeight: 6,
                           backgroundColor: Colors.white12,
-                          color: K.accent,
+                          color: mine == i ? K.gold : K.accent,
                         ),
                       ),
                     ],
@@ -496,7 +529,7 @@ class PollCard extends StatelessWidget {
             total == 0
                 ? 'Pilih salah satu jawaban'
                 : '$total suara · ketuk untuk mengganti pilihan',
-            style: const TextStyle(color: K.muted, fontSize: 10),
+            style: const TextStyle(color: K.muted, fontSize: 11.5),
           ),
         ],
       ),
@@ -528,7 +561,12 @@ class _PollDialogState extends State<PollDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: K.sheetSurface,
-    title: const Text('Buat polling'),
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+    title: const Text(
+      'Buat polling',
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+    ),
     content: SizedBox(
       width: 360,
       child: SingleChildScrollView(

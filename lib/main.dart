@@ -687,7 +687,11 @@ class _DialogUsernameWajibState extends State<_DialogUsernameWajib> {
         children: [
           const Text(
             'Username dipakai untuk mention dan profil publik. Isi dulu untuk melanjutkan.',
-            style: TextStyle(color: K.muted, fontSize: 12.5, height: 1.45),
+            style: TextStyle(
+              color: K.secondaryText,
+              fontSize: 14,
+              height: 20 / 14,
+            ),
           ),
           const SizedBox(height: 14),
           TextField(

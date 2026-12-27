@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'clan_ui.dart' show Foto;
 import 'avatar_frame.dart';
 import 'tag_user.dart';
 import 'warna_nama.dart';
@@ -225,13 +226,39 @@ class LencanaPeringkat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final medali = rank >= 1 && rank <= 3;
+    // Emas/perak/perunggu untuk medali; warnaPeringkat tetap untuk aksen
+    // banner/intip (kontrak lama).
+    final warnaMedali = switch (rank) {
+      1 => K.gold,
+      2 => const Color(0xFFC0C7D4),
+      _ => const Color(0xFFE08A45),
+    };
     return Container(
       width: ukuran,
       height: ukuran,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: medali ? warnaPeringkat(rank) : const Color(0x1FFFFFFF),
+        gradient: medali
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(warnaMedali, Colors.white, .35)!,
+                  warnaMedali,
+                ],
+              )
+            : null,
+        color: medali ? null : Foto.kartuDalam,
+        border: medali ? null : Border.all(color: Foto.garis),
+        boxShadow: medali
+            ? [
+                BoxShadow(
+                  color: warnaMedali.withValues(alpha: .45),
+                  blurRadius: 14,
+                ),
+              ]
+            : null,
       ),
       child: Text(
         '$rank',
@@ -259,11 +286,7 @@ double tinggiKartuPodium(int posisi) => switch (posisi) {
 /// Permukaan banner peringkat, sama di Explore dan halaman Leaderboard:
 /// gradasi aksen dengan sorot cahaya dari atas tengah.
 class KartuBannerPapan extends StatelessWidget {
-  const KartuBannerPapan({
-    super.key,
-    required this.aksen,
-    required this.child,
-  });
+  const KartuBannerPapan({super.key, required this.aksen, required this.child});
 
   final Color aksen;
   final Widget child;
@@ -273,12 +296,12 @@ class KartuBannerPapan extends StatelessWidget {
     tween: ColorTween(end: aksen),
     duration: const Duration(milliseconds: 420),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       child: child,
     ),
     builder: (context, warna, isi) {
       final w = warna ?? aksen;
-      final bentuk = BorderRadius.circular(28);
+      final bentuk = BorderRadius.circular(32);
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: bentuk,
@@ -352,7 +375,7 @@ class _PodiumKartuState extends State<PodiumKartu>
     with SingleTickerProviderStateMixin {
   late final AnimationController _naik = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: const Duration(milliseconds: 300),
   );
 
   @override
@@ -489,7 +512,7 @@ class _KartuJuara extends StatelessWidget {
           centang: b?.centang,
           bingkaiCentang: b?.bingkaiCentang,
           frameId: b?.bingkai ?? '',
-          fontSize: juara ? 13.5 : 12,
+          fontSize: juara ? 16 : 14,
           tengah: true,
         ),
         const SizedBox(height: 2),
@@ -499,7 +522,7 @@ class _KartuJuara extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: medali,
-            fontSize: juara ? 14 : 12,
+            fontSize: juara ? 18 : 15,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -508,7 +531,11 @@ class _KartuJuara extends StatelessWidget {
             b.keterangan,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: K.muted, fontSize: 10),
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
       ],
     );
@@ -516,7 +543,7 @@ class _KartuJuara extends StatelessWidget {
       height: tinggiKartuPodium(posisi),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -588,14 +615,17 @@ class BannerTiga extends StatelessWidget {
                 'TOP 3',
                 style: TextStyle(
                   color: K.text,
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+                  letterSpacing: 1.6,
                 ),
               ),
               const SizedBox(width: K.space8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: aksen.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(50),
@@ -605,9 +635,9 @@ class BannerTiga extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     color: aksen,
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
+                    letterSpacing: 1.2,
                   ),
                 ),
               ),

@@ -6,21 +6,21 @@ import '../../data/premium_popup.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 
-/// Aksen popup, sama dengan `PopupPremium.kt` Kotlin.
-const _aksen = Color(0xFF7B73FE);
-const _aksenTerang = Color(0xFFB9C0FF);
-const _aksenUjung = Color(0xFF5B8CFF);
+/// Aksen popup overhaul: ungu elektrik + terang keunguan.
+const _aksen = Color(0xFF8B5CF6);
+const _aksenTerang = Color(0xFFC4B5FD);
+const _aksenUjung = Color(0xFF7C3AED);
 const _logamTerkunci = Color(0xFF7F86A8);
 const _keyhole = Color(0xFF1B1636);
 
 const _daftarKeuntungan = <(IconData, String)>[
   (KyoraIcons.speed, '3× XP per menit'),
   (KyoraIcons.checkCircle, 'Centang biru'),
-  (KyoraIcons.image, 'Background profil'),
+  (KyoraIcons.image, 'Latar profil'),
   (KyoraIcons.image, 'Foto profil GIF'),
-  (KyoraIcons.chatBubble, 'Popup chat kecil'),
+  (KyoraIcons.chatBubble, 'Popup obrolan kecil'),
   (KyoraIcons.comment, '15 komentar/episode'),
-  (KyoraIcons.star, 'Tampil di Leaderboard'),
+  (KyoraIcons.star, 'Tampil di papan peringkat'),
   (KyoraIcons.gift, 'Bonus Kyrstal'),
 ];
 
@@ -53,14 +53,14 @@ String _ribuan(int v) {
   return '$out';
 }
 
-/// Tampilkan popup Unlock Premium sebagai dialog di atas semua rute
+/// Tampilkan popup Premium terbuka sebagai dialog di atas semua rute
 /// (termasuk halaman Premium saat pembayaran baru lunas), sama seperti
 /// `Dialog` di `MainActivity` Kotlin.
 Future<void> tampilPopupPremium(BuildContext context, PopupPremiumData data) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierColor: Colors.black.withValues(alpha: .45),
+    barrierColor: const Color(0x8C0B0620),
     builder: (_) => PopupPremiumTerbuka(data: data),
   );
 }
@@ -128,12 +128,12 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
           child: Dialog(
             backgroundColor: Colors.transparent,
             elevation: 0,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20),
             child: GestureDetector(
               onTap: tutup,
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
+                  constraints: const BoxConstraints(maxWidth: 340),
                   child: GestureDetector(
                     // Ketukan di kartu tidak ikut menutup lewat latarnya.
                     onTap: () {},
@@ -144,23 +144,27 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                         child: Container(
                           decoration: BoxDecoration(
                             color: K.sheetSurface,
-                            borderRadius: BorderRadius.circular(28),
+                            borderRadius: BorderRadius.circular(K.radiusPopup),
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                _aksen.withValues(alpha: .20),
-                                _aksen.withValues(alpha: .04),
+                                _aksen.withValues(alpha: .24),
+                                _aksen.withValues(alpha: .05),
                                 Colors.transparent,
                               ],
                               stops: const [0, .45, 1],
                             ),
-                            border: Border.all(
-                              color: _aksen.withValues(alpha: .35),
-                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _aksen.withValues(alpha: .35),
+                                blurRadius: 36,
+                                offset: const Offset(0, 16),
+                              ),
+                            ],
                           ),
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+                            padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -186,9 +190,9 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                           'SEGEL TERBUKA',
                                           style: TextStyle(
                                             color: _aksenTerang,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 1.8,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 2.2,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
@@ -196,8 +200,9 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                           'Premium Aktif!',
                                           style: TextStyle(
                                             color: K.text,
-                                            fontSize: 21,
+                                            fontSize: 27,
                                             fontWeight: FontWeight.w900,
+                                            letterSpacing: -0.4,
                                           ),
                                         ),
                                         const SizedBox(height: 6),
@@ -210,9 +215,9 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                                     'Fitur Premium kini terbuka.',
                                           textAlign: TextAlign.center,
                                           style: const TextStyle(
-                                            color: K.muted,
-                                            fontSize: 12,
-                                            height: 1.35,
+                                            color: K.secondaryText,
+                                            fontSize: 14,
+                                            height: 20 / 14,
                                           ),
                                         ),
                                         const SizedBox(height: 12),
@@ -233,11 +238,11 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                           const SizedBox(height: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 5,
+                                              horizontal: 13,
+                                              vertical: 7,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: _aksen.withValues(
+                                              color: K.oranye.withValues(
                                                 alpha: .18,
                                               ),
                                               borderRadius:
@@ -249,7 +254,7 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                                 const Icon(
                                                   KyoraIcons.star,
                                                   size: 16,
-                                                  color: _aksenTerang,
+                                                  color: K.oranyeTerang,
                                                 ),
                                                 const SizedBox(width: 6),
                                                 Flexible(
@@ -259,8 +264,8 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      color: _aksenTerang,
-                                                      fontSize: 11,
+                                                      color: K.oranyeTerang,
+                                                      fontSize: 12,
                                                       fontWeight:
                                                           FontWeight.w800,
                                                     ),
@@ -273,12 +278,7 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                         const SizedBox(height: 12),
                                         const Text(
                                           'YANG KINI TERBUKA',
-                                          style: TextStyle(
-                                            color: K.muted,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 1.4,
-                                          ),
+                                          style: K.gayaLabelKapital,
                                         ),
                                         const SizedBox(height: 8),
                                         for (
@@ -332,14 +332,14 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                                                     : null,
                                                 child: const Padding(
                                                   padding: EdgeInsets.symmetric(
-                                                    vertical: 11,
+                                                    vertical: 16,
                                                   ),
                                                   child: Text(
                                                     'Mulai Nikmati',
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       color: Colors.white,
-                                                      fontSize: 13,
+                                                      fontSize: 15,
                                                       fontWeight:
                                                           FontWeight.w800,
                                                     ),
@@ -370,9 +370,9 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
   }
 
   Widget _chip(String teks) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
     decoration: BoxDecoration(
-      color: _aksen.withValues(alpha: .16),
+      color: _aksen.withValues(alpha: .20),
       borderRadius: BorderRadius.circular(50),
     ),
     child: Text(
@@ -381,22 +381,22 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(
         color: K.text,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w700,
       ),
     ),
   );
 
   Widget _selKeuntungan((IconData, String) item) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     decoration: BoxDecoration(
-      color: _aksen.withValues(alpha: .13),
-      borderRadius: BorderRadius.circular(12),
+      color: K.secondary,
+      borderRadius: BorderRadius.circular(18),
     ),
     child: Row(
       children: [
-        Icon(item.$1, size: 14, color: _aksenTerang),
-        const SizedBox(width: 6),
+        Icon(item.$1, size: 18, color: _aksenTerang),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             item.$2,
@@ -404,7 +404,7 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 10.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
             ),
           ),

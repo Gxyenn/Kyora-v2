@@ -424,8 +424,8 @@ void main() {
       expect(find.text('Menunggu konfirmasi pemasangan…'), findsOneWidget);
       expect(
         find.text(
-          'This update is required. You can use the app again '
-          'after installing it.',
+          'Pembaruan ini wajib. Kamu bisa memakai aplikasi lagi '
+          'setelah memasangnya.',
         ),
         findsOneWidget,
       );
@@ -442,16 +442,16 @@ void main() {
       await tester.pump();
       downloader.succeed(File('/data/files/update/Kyora-3.0.3.apk'));
       await tester.pump();
-      expect(find.text('Open install permission'), findsOneWidget);
+      expect(find.text('Buka izin pemasangan'), findsOneWidget);
       // Dibuka otomatis sekali setelah jeda 500 ms.
       await tester.pump(const Duration(milliseconds: 500));
       expect(installer.permissionOpens, 1);
       expect(installer.installed, isNull);
 
       // Pengguna menekan "sudah" padahal izin masih mati.
-      await tester.tap(find.text('I have allowed it'));
+      await tester.tap(find.text('Sudah saya izinkan'));
       await tester.pump();
-      expect(find.text('Install permission is still off'), findsOneWidget);
+      expect(find.text('Izin pemasangan masih mati'), findsOneWidget);
 
       // Izin dinyalakan di Setelan, kembali ke aplikasi (resume).
       installer.bolehInstal = true;
@@ -473,7 +473,7 @@ void main() {
       await tester.pump();
       expect(find.text('Unduhan gagal (HTTP 404)'), findsOneWidget);
 
-      await tester.tap(find.text('Try downloading again'));
+      await tester.tap(find.text('Coba unduh lagi'));
       await tester.pump();
       expect(downloader.calls, 2);
       expect(find.text('Mengunduh… 0%'), findsOneWidget);

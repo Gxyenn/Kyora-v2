@@ -211,29 +211,30 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
             Row(
               children: [
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
                     color: K.accent.withValues(alpha: .16),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
+                  child: Icon(KyoraIcons.apps, color: K.accent, size: 20),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
-                    'All Genres',
+                    'Semua Genre',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: K.text,
-                      fontSize: 15,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
                     ),
                   ),
                 ),
                 Text(
-                  '${genres.length} genres',
+                  '${genres.length} genre',
                   style: const TextStyle(
                     color: K.muted,
                     fontSize: 11,
@@ -261,8 +262,8 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 16,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
                             color: K.surface,
@@ -273,8 +274,8 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                             maxLines: 1,
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -326,7 +327,48 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Text(
+            'CARI JUDUL',
+            style: TextStyle(
+              color: K.accent,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 34,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [K.accent, const Color(0xFFF97316)],
+                  ),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Pencarian',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.7,
+                    height: 1.05,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           _SearchField(
             controller: _text,
             loading: menunggu || (pager?.loading ?? false),
@@ -345,9 +387,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
               _fetch();
             },
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           SizedBox(
-            height: 36,
+            height: 46,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -371,7 +413,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Expanded(
             child: browsing
                 ? _recent.isEmpty
@@ -438,8 +480,9 @@ class _KepalaHasil extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.3,
             ),
           ),
         ),
@@ -448,7 +491,11 @@ class _KepalaHasil extends StatelessWidget {
         else
           Text(
             '$jumlah judul',
-            style: const TextStyle(color: K.muted, fontSize: 10.5),
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
       ],
     ),
@@ -478,11 +525,11 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 56,
-    padding: const EdgeInsets.only(left: 14, right: 8),
+    height: 62,
+    padding: const EdgeInsets.only(left: 20, right: 10),
     decoration: BoxDecoration(
       color: K.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
       children: [
@@ -531,13 +578,13 @@ class _SearchField extends StatelessWidget {
             child: GestureDetector(
               onTap: onClear,
               child: Container(
-                width: 32,
-                height: 32,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: K.elevated,
-                  borderRadius: BorderRadius.circular(10),
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(50),
                 ),
-                child: const Icon(KyoraIcons.close, color: K.text, size: 15),
+                child: const Icon(KyoraIcons.close, color: K.text, size: 17),
               ),
             ),
           ),
@@ -572,8 +619,9 @@ class _RecentSearches extends StatelessWidget {
                 'Pencarian terakhir',
                 style: TextStyle(
                   color: K.text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
                 ),
               ),
             ),
@@ -583,7 +631,7 @@ class _RecentSearches extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
-                  'Clear',
+                  'Hapus semua',
                   style: TextStyle(
                     color: K.accent,
                     fontSize: 11.5,
@@ -605,8 +653,8 @@ class _RecentSearches extends StatelessWidget {
                 onTap: () => onPick(kata),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
+                    horizontal: 16,
+                    vertical: 12,
                   ),
                   decoration: BoxDecoration(
                     color: K.surface,
@@ -615,12 +663,16 @@ class _RecentSearches extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(KyoraIcons.search, size: 13, color: K.muted),
+                      Icon(KyoraIcons.history, size: 16, color: K.accent),
                       const SizedBox(width: 6),
                       Text(
                         kata,
                         maxLines: 1,
-                        style: const TextStyle(color: K.text, fontSize: 12),
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
@@ -653,8 +705,8 @@ class _ShortcutChip extends StatelessWidget {
     onTap: onTap,
     child: Container(
       alignment: Alignment.center,
-      constraints: BoxConstraints(minHeight: 36),
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      constraints: BoxConstraints(minHeight: 46),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: K.elevated,
         borderRadius: BorderRadius.circular(50),
@@ -662,15 +714,15 @@ class _ShortcutChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: K.muted),
+          Icon(icon, size: 19, color: K.accent),
           const SizedBox(width: 7),
           Text(
             label,
             maxLines: 1,
             style: TextStyle(
-              color: K.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+              color: K.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -706,7 +758,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title)),
+    appBar: AppBar(
+      title: Text(
+        widget.title,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.4,
+        ),
+      ),
+    ),
     body: DaftarKatalogTakHingga(
       pager: _pager,
       kosong: 'Belum ada judul di halaman ini',

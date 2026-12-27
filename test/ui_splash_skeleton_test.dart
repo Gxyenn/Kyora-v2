@@ -222,7 +222,7 @@ void main() {
           'daftar supaya tinggi kontennya realistis untuk pengukuran.',
     });
 
-    testWidgets('kartu anime = AnimeTile (130 → 259)', (tester) async {
+    testWidgets('kartu anime = AnimeTile (130 → 269)', (tester) async {
       final asli = await ukur(
         tester,
         AnimeTile(anime, onTap: () {}),
@@ -233,39 +233,39 @@ void main() {
         const KyoraAnimeCardSkeleton(),
         lebar: 130,
       );
-      expect(asli, const Size(130, 259));
+      expect(asli, const Size(130, 269));
       expect(kerangka, asli);
     });
 
-    testWidgets('baris daftar = AnimeListRow (176)', (tester) async {
+    testWidgets('baris daftar = AnimeListRow (207)', (tester) async {
       final asli = await ukur(tester, AnimeListRow(anime: anime, onTap: () {}));
       final kerangka = await ukur(tester, const KyoraListRowSkeleton(tepi: 0));
-      expect(asli.height, 176);
+      expect(asli.height, 207);
       expect(kerangka, asli);
       final daftar = await ukur(
         tester,
         const KyoraListSkeleton(count: 3, tepi: 0),
       );
-      expect(daftar.height, 176 * 3 + 10 * 2);
+      expect(daftar.height, 207 * 3 + 12 * 2);
     });
 
     testWidgets('grid 3 kolom & rel seksi beranda', (tester) async {
-      // Kolom (358-2*13)/3 = 110,67; poster 166 + teks 64 = 230.
+      // Kolom (358-2*14)/3 = 110; poster 165 + teks 74 = 239.
       final grid = await ukur(tester, const KyoraGridSkeleton(count: 3));
-      expect(grid.height, closeTo(230, 0.1));
+      expect(grid.height, closeTo(239, 0.1));
       final gridDuaBaris = await ukur(
         tester,
         const KyoraGridSkeleton(count: 6),
       );
-      expect(gridDuaBaris.height, closeTo(230 * 2 + 16, 0.1));
+      expect(gridDuaBaris.height, closeTo(239 * 2 + 18, 0.1));
       final rel = await ukur(tester, const KyoraRailSkeleton(), lebar: 390);
-      expect(rel.height, 259);
+      expect(rel.height, 269);
       final seksi = await ukur(
         tester,
         const KyoraRailSectionSkeleton(),
         lebar: 390,
       );
-      expect(seksi.height, 90 + 259);
+      expect(seksi.height, 88 + 269);
     });
 
     testWidgets('hero + judul seksi + pil genre beranda', (tester) async {
@@ -280,7 +280,7 @@ void main() {
           const KyoraSectionTitleSkeleton(),
           lebar: 390,
         )).height,
-        90,
+        88,
       );
       expect(
         (await ukur(
@@ -288,17 +288,15 @@ void main() {
           const KyoraSectionTitleSkeleton(aksi: false),
           lebar: 390,
         )).height,
-        66,
+        75,
       );
       final pil = await ukur(tester, const KyoraGenrePillsSkeleton());
-      // Baris pil 36 + jarak 9: tinggi total selalu n*36 + (n-1)*9.
-      expect((pil.height + 9) % 45, 0);
-      expect(pil.height, greaterThanOrEqualTo(81));
+      // Baris pil 40 + jarak 10: tinggi total selalu n*40 + (n-1)*10.
+      expect((pil.height + 10) % 50, 0);
+      expect(pil.height, greaterThanOrEqualTo(90));
     });
 
-    testWidgets('podium = BannerTiga, kartu peringkat 66/79', (
-      tester,
-    ) async {
+    testWidgets('podium = BannerTiga, kartu peringkat 80/96', (tester) async {
       final asli = await ukur(
         tester,
         BannerTiga(
@@ -319,70 +317,76 @@ void main() {
       final kerangka = await ukur(tester, const KyoraPodiumSkeleton());
       expect(kerangka.height, closeTo(asli.height, 1));
       expect(kerangka.width, asli.width);
-      expect((await ukur(tester, const KyoraRankCardSkeleton())).height, 66);
+      expect((await ukur(tester, const KyoraRankCardSkeleton())).height, 80);
       expect(
         (await ukur(tester, const KyoraRankCardSkeleton(info: true))).height,
-        79,
+        96,
       );
       expect(
         (await ukur(tester, const KyoraLeaderboardSkeleton(count: 2))).height,
-        kerangka.height + 8 + 66 + 8 + 66,
+        kerangka.height + 8 + 80 + 8 + 80,
       );
     });
 
-    testWidgets('kepala profil 411, dengan level 482', (tester) async {
+    testWidgets('kepala profil 415, dengan level 486', (tester) async {
       expect(
         (await ukur(tester, const KyoraProfileHeaderSkeleton())).height,
-        411,
+        415,
       );
       expect(
         (await ukur(
           tester,
           const KyoraProfileHeaderSkeleton(level: true),
         )).height,
-        482,
+        486,
       );
     });
 
-    testWidgets('baris pengguna pencarian = ListTile asli (72)', (
-      tester,
-    ) async {
+    testWidgets('baris pengguna = baris percakapan Pesan (88)', (tester) async {
       final asli = await ukur(
         tester,
-        Material(
-          color: K.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            leading: const ClipOval(
-              child: Poster('', width: 42, height: 42, label: 'Nama'),
-            ),
-            title: const Text(
-              'Nama Pengguna',
-              maxLines: 1,
-              style: TextStyle(
-                color: K.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: K.surface,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: const Row(
+            children: [
+              ClipOval(child: Poster('', width: 56, height: 56, label: 'Nama')),
+              SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Nama Pengguna',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Halo, apa kabar?',
+                      maxLines: 1,
+                      style: TextStyle(color: K.muted, fontSize: 13.5),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            subtitle: const Text(
-              'ID 123456',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
-            ),
-            trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: () {},
+            ],
           ),
         ),
       );
       final kerangka = await ukur(tester, const KyoraUserRowSkeleton());
-      expect(asli.height, 72);
+      expect(asli.height, 88);
       expect(kerangka, asli);
       expect(
         (await ukur(tester, const KyoraUserListSkeleton(count: 3))).height,
-        72 * 3 + 8 * 2,
+        88 * 3 + 10 * 2,
       );
     });
 

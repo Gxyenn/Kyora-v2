@@ -88,15 +88,15 @@ class _KyroomScreenState extends State<KyroomScreen> {
     final ctrl = TextEditingController();
     final nama = await showKyoraDialog<String>(
       context,
-      judul: 'Create Room',
-      labelBatal: 'Cancel',
-      labelKonfirmasi: 'Create',
+      judul: 'Buat Room',
+      labelBatal: 'Batal',
+      labelKonfirmasi: 'Buat',
       anak: TextField(
         controller: ctrl,
         autofocus: true,
         maxLength: 40,
         decoration: const InputDecoration(
-          labelText: 'Room name',
+          labelText: 'Nama room',
           counterText: '',
         ),
       ),
@@ -118,7 +118,10 @@ class _KyroomScreenState extends State<KyroomScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Kyroom'),
+        title: const Text(
+          'Kyroom',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+        ),
         actions: [
           Padding(
             padding: EdgeInsets.only(right: pad),
@@ -126,20 +129,27 @@ class _KyroomScreenState extends State<KyroomScreen> {
               onTap: _sibuk ? null : _buat,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                  horizontal: 18,
+                  vertical: 11,
                 ),
                 decoration: BoxDecoration(
                   gradient: K.primaryBrush,
                   borderRadius: BorderRadius.circular(50),
                 ),
-                child: const Text(
-                  '+ Create',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(KyoraIcons.plus, color: Colors.white, size: 18),
+                    SizedBox(width: 5),
+                    Text(
+                      'Buat',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -162,11 +172,28 @@ class _KyroomScreenState extends State<KyroomScreen> {
           Expanded(
             child: daftar == null || daftar.isEmpty
                 ? Center(
-                    child: Text(
-                      daftar == null
-                          ? 'Loading...'
-                          : 'No rooms yet. Create one.',
-                      style: const TextStyle(color: K.muted, fontSize: 12.5),
+                    child: Container(
+                      margin: EdgeInsets.symmetric(horizontal: pad),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: K.kartuTipis,
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: K.hairlineSoft),
+                      ),
+                      child: Text(
+                        daftar == null
+                            ? 'Memuat room…'
+                            : 'Belum ada room. Buat satu yuk.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: K.secondaryText,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   )
                 : ListView.separated(
@@ -177,7 +204,7 @@ class _KyroomScreenState extends State<KyroomScreen> {
                       32 + MediaQuery.paddingOf(context).bottom,
                     ),
                     itemCount: daftar.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (_, i) {
                       final r = daftar[i];
                       final host = r.anggota
@@ -185,9 +212,10 @@ class _KyroomScreenState extends State<KyroomScreen> {
                           .firstOrNull;
                       return Material(
                         color: K.kartuTipis,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(28),
+                        clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(28),
                           onTap: _sibuk
                               ? null
                               : () {
@@ -201,17 +229,17 @@ class _KyroomScreenState extends State<KyroomScreen> {
                                 },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                              horizontal: 16,
+                              vertical: 14,
                             ),
                             child: Row(
                               children: [
                                 SizedBox(
-                                  width: 70,
+                                  width: 58,
                                   child: Center(
                                     child: FramedAvatar(
                                       url: host?.avatarUrl ?? '',
-                                      size: 40,
+                                      size: 48,
                                       frameId: host?.bingkai ?? '',
                                       userId: r.host,
                                     ),
@@ -229,7 +257,7 @@ class _KyroomScreenState extends State<KyroomScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: K.text,
-                                          fontSize: 15,
+                                          fontSize: 17,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -237,17 +265,38 @@ class _KyroomScreenState extends State<KyroomScreen> {
                                         host?.nama ?? '',
                                         id: idWarnaNama(host?.bingkai ?? ''),
                                         cadangan: K.muted,
-                                        ukuran: 12,
+                                        ukuran: 13,
                                       ),
                                     ],
                                   ),
                                 ),
-                                Text(
-                                  '${r.anggota.length}/${r.maks}',
-                                  style: TextStyle(
-                                    color: K.accent,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: K.action.withValues(alpha: .22),
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        KyoraIcons.groups,
+                                        size: 15,
+                                        color: K.accent,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        '${r.anggota.length}/${r.maks}',
+                                        style: TextStyle(
+                                          color: K.accent,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -382,12 +431,12 @@ class RuangKyroomState extends State<RuangKyroom> {
     final room = sesi.room;
     final yakin = await showKyoraDialog<bool>(
       konteksDialogKyora(context),
-      judul: 'Leave room?',
+      judul: 'Keluar room?',
       isi: room != null && room.sayaHost && room.anggota.length > 1
-          ? 'Another member will become the host.'
-          : 'You will stop hearing the chat.',
-      labelBatal: 'Cancel',
-      labelKonfirmasi: 'Leave',
+          ? 'Anggota lain akan jadi host.'
+          : 'Kamu tidak akan mendengar obrolan lagi.',
+      labelBatal: 'Batal',
+      labelKonfirmasi: 'Keluar',
       bahaya: true,
     );
     if (yakin == true) sesi.keluar();
@@ -431,8 +480,10 @@ class RuangKyroomState extends State<RuangKyroom> {
                           children: [
                             IconButton(
                               tooltip: 'Perkecil',
-                              visualDensity: VisualDensity.compact,
                               onPressed: sesi.perkecil,
+                              style: IconButton.styleFrom(
+                                backgroundColor: K.secondary,
+                              ),
                               icon: const Icon(
                                 KyoraIcons.arrowBack,
                                 color: K.text,
@@ -446,7 +497,7 @@ class RuangKyroomState extends State<RuangKyroom> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.text,
-                                  fontSize: 20,
+                                  fontSize: 24,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -.4,
                                 ),
@@ -457,8 +508,8 @@ class RuangKyroomState extends State<RuangKyroom> {
                                 onTap: _cariNobar,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 8,
+                                    horizontal: 16,
+                                    vertical: 10,
                                   ),
                                   decoration: BoxDecoration(
                                     gradient: K.primaryBrush,
@@ -470,15 +521,15 @@ class RuangKyroomState extends State<RuangKyroom> {
                                       Icon(
                                         KyoraIcons.liveTv,
                                         color: Colors.white,
-                                        size: 16,
+                                        size: 18,
                                       ),
                                       SizedBox(width: 6),
                                       Text(
-                                        'Watch anime',
+                                        'Nonton anime',
                                         style: TextStyle(
                                           color: Colors.white,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ],
@@ -500,43 +551,34 @@ class RuangKyroomState extends State<RuangKyroom> {
                         ),
                       ),
                     if (!layarBesar) ...[
-                      if (sesi.menyambung)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(pad, 4, pad, 0),
-                          child: const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Connection lost. Reconnecting...',
-                              style: TextStyle(color: K.rose, fontSize: 12),
-                            ),
-                          ),
-                        ),
                       Padding(
-                        padding: EdgeInsets.fromLTRB(pad, 4, pad, 4),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            sesi.dibisukan
-                                ? 'You are muted by the host'
-                                : '${room.anggota.length}/${room.maks} people',
-                            style: TextStyle(
-                              color: sesi.dibisukan ? K.rose : K.muted,
-                              fontSize: 12,
+                        padding: EdgeInsets.fromLTRB(pad, 6, pad, 2),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _PilStatusKyroom(
+                              ikon: KyoraIcons.groups,
+                              teks: sesi.dibisukan
+                                  ? 'Kamu dibisukan host'
+                                  : '${room.anggota.length}/${room.maks} orang',
+                              warna: sesi.dibisukan ? K.rose : K.accent,
                             ),
-                          ),
+                            if (sesi.menyambung)
+                              const _PilStatusKyroom(
+                                ikon: KyoraIcons.cloudOff,
+                                teks: 'Koneksi putus, menyambung lagi…',
+                                warna: K.rose,
+                              ),
+                            if (sesi.pengendaliSementara)
+                              const _PilStatusKyroom(
+                                ikon: KyoraIcons.liveTv,
+                                teks: 'Host pergi, kamu pegang video',
+                                warna: K.gold,
+                              ),
+                          ],
                         ),
                       ),
-                      if (sesi.pengendaliSementara)
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: pad),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Host is away. You control the video for now.',
-                              style: TextStyle(color: K.accent, fontSize: 12),
-                            ),
-                          ),
-                        ),
                       Expanded(
                         child: GridView.builder(
                           padding: EdgeInsets.symmetric(
@@ -546,9 +588,9 @@ class RuangKyroomState extends State<RuangKyroom> {
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 3,
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 4,
-                                mainAxisExtent: 148,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                mainAxisExtent: 174,
                               ),
                           itemCount: room.anggota.length,
                           itemBuilder: (_, i) {
@@ -588,51 +630,75 @@ class RuangKyroomState extends State<RuangKyroom> {
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           pad,
+                          8,
                           pad,
-                          pad,
-                          pad + MediaQuery.paddingOf(context).bottom,
+                          12 + MediaQuery.paddingOf(context).bottom,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            TombolPanggilan(
-                              ikon: sesi.micHidup ? Icons.mic : Icons.mic_off,
-                              label: sesi.micHidup ? 'Mic on' : 'Mic off',
-                              aktif: sesi.micHidup,
-                              onTap: () =>
-                                  unawaited(sesi.aturMic(!sesi.micDiminta)),
-                            ),
-                            TombolPanggilan(
-                              ikon: KyoraIcons.volumeUp,
-                              label: 'Speaker',
-                              aktif: suara?.keras ?? true,
-                              onTap: () => unawaited(
-                                sesi.aturPengeras(!(suara?.keras ?? true)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: K.sheetSurface,
+                            borderRadius: BorderRadius.circular(32),
+                            border: Border.all(color: K.hairline),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TombolPanggilan(
+                                  ikon: sesi.micHidup
+                                      ? Icons.mic
+                                      : Icons.mic_off,
+                                  label: sesi.micHidup
+                                      ? 'Mik nyala'
+                                      : 'Mik mati',
+                                  aktif: sesi.micHidup,
+                                  onTap: () =>
+                                      unawaited(sesi.aturMic(!sesi.micDiminta)),
+                                ),
                               ),
-                            ),
-                            TombolPanggilan(
-                              ikon: KyoraIcons.volumeOff,
-                              label: 'Deafen',
-                              aktif: suara?.tuli ?? false,
-                              onTap: () =>
-                                  sesi.aturTuli(!(suara?.tuli ?? false)),
-                            ),
-                            TombolPanggilan(
-                              ikon: KyoraIcons.forum,
-                              label: 'Chat',
-                              aktif: sesi.chatTerbuka,
-                              lencana: sesi.belumDibaca,
-                              onTap: () =>
-                                  sesi.aturChatTerbuka(!sesi.chatTerbuka),
-                            ),
-                            TombolPanggilan(
-                              ikon: KyoraIcons.logout,
-                              label: 'Leave',
-                              aktif: true,
-                              warna: K.rose,
-                              onTap: _tanyaKeluar,
-                            ),
-                          ],
+                              Expanded(
+                                child: TombolPanggilan(
+                                  ikon: KyoraIcons.volumeUp,
+                                  label: 'Pengeras',
+                                  aktif: suara?.keras ?? true,
+                                  onTap: () => unawaited(
+                                    sesi.aturPengeras(!(suara?.keras ?? true)),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: TombolPanggilan(
+                                  ikon: KyoraIcons.volumeOff,
+                                  label: 'Bisu',
+                                  aktif: suara?.tuli ?? false,
+                                  onTap: () =>
+                                      sesi.aturTuli(!(suara?.tuli ?? false)),
+                                ),
+                              ),
+                              Expanded(
+                                child: TombolPanggilan(
+                                  ikon: KyoraIcons.forum,
+                                  label: 'Obrolan',
+                                  aktif: sesi.chatTerbuka,
+                                  lencana: sesi.belumDibaca,
+                                  onTap: () =>
+                                      sesi.aturChatTerbuka(!sesi.chatTerbuka),
+                                ),
+                              ),
+                              Expanded(
+                                child: TombolPanggilan(
+                                  ikon: KyoraIcons.logout,
+                                  label: 'Keluar',
+                                  aktif: true,
+                                  warna: K.rose,
+                                  onTap: _tanyaKeluar,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -701,7 +767,7 @@ class _KartuAnggotaState extends State<_KartuAnggota>
     with SingleTickerProviderStateMixin {
   late final AnimationController _guncang = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 300),
   );
   Timer? _tunda;
 
@@ -713,7 +779,9 @@ class _KartuAnggotaState extends State<_KartuAnggota>
       // Guncang saat proyektil mendarat (~520 ms setelah dilempar).
       _tunda?.cancel();
       _tunda = Timer(const Duration(milliseconds: 520), () {
-        if (mounted) _guncang.forward(from: 0);
+        if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+          _guncang.forward(from: 0);
+        }
       });
     }
   }
@@ -734,74 +802,140 @@ class _KartuAnggotaState extends State<_KartuAnggota>
     return GestureDetector(
       onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          AnimatedBuilder(
-            animation: _guncang,
-            builder: (_, anak) {
-              final fase = _guncang.value;
-              final geserX = fase > 0
-                  ? math.sin(fase * 4 * math.pi) * (1 - fase) * 16
-                  : 0.0;
-              final skala = fase > 0 ? 1 + math.sin(fase * math.pi) * .09 : 1.0;
-              return Transform.translate(
-                offset: Offset(geserX, 0),
-                child: Transform.scale(scale: skala, child: anak),
-              );
-            },
-            child: SizedBox(
-              key: widget.kunciAvatar,
-              width: 108,
-              height: 108,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  CincinBicara(level: bersuara ? widget.level : 0, ukuran: 108),
-                  FramedAvatar(
-                    url: a.avatarUrl,
-                    size: 48,
-                    frameId: a.bingkai,
-                    userId: a.id,
-                  ),
-                  Positioned(
-                    right: 19,
-                    bottom: 19,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: (widget.tuli || widget.disenyapkan || mati)
-                            ? K.rose
-                            : K.accent,
-                      ),
-                      child: Icon(
-                        (widget.tuli || widget.disenyapkan)
-                            ? KyoraIcons.volumeOff
-                            : mati
-                            ? Icons.mic_off
-                            : Icons.mic,
-                        color: Colors.white,
-                        size: 13,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        decoration: BoxDecoration(
+          color: K.kartuTipis,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: widget.host ? K.gold.withValues(alpha: .55) : K.hairlineSoft,
+          ),
+        ),
+        child: Column(
+          children: [
+            AnimatedBuilder(
+              animation: _guncang,
+              builder: (_, anak) {
+                final fase = _guncang.value;
+                final geserX = fase > 0
+                    ? math.sin(fase * 4 * math.pi) * (1 - fase) * 16
+                    : 0.0;
+                final skala = fase > 0
+                    ? 1 + math.sin(fase * math.pi) * .09
+                    : 1.0;
+                return Transform.translate(
+                  offset: Offset(geserX, 0),
+                  child: Transform.scale(scale: skala, child: anak),
+                );
+              },
+              child: SizedBox(
+                key: widget.kunciAvatar,
+                width: 108,
+                height: 108,
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    CincinBicara(
+                      level: bersuara ? widget.level : 0,
+                      ukuran: 108,
+                    ),
+                    FramedAvatar(
+                      url: a.avatarUrl,
+                      size: 56,
+                      frameId: a.bingkai,
+                      userId: a.id,
+                    ),
+                    Positioned(
+                      right: 19,
+                      bottom: 19,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: (widget.tuli || widget.disenyapkan || mati)
+                              ? K.rose
+                              : K.accent,
+                        ),
+                        child: Icon(
+                          (widget.tuli || widget.disenyapkan)
+                              ? KyoraIcons.volumeOff
+                              : mati
+                              ? Icons.mic_off
+                              : Icons.mic,
+                          color: Colors.white,
+                          size: 13,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          NamaWarna(
-            a.saya ? 'You' : a.nama,
-            id: idWarnaNama(a.bingkai),
-            cadangan: K.text,
-            ukuran: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
-          if (widget.host)
-            const Text('Host', style: TextStyle(color: K.muted, fontSize: 10)),
-        ],
+            NamaWarna(
+              a.saya ? 'Kamu' : a.nama,
+              id: idWarnaNama(a.bingkai),
+              cadangan: K.text,
+              ukuran: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
+            if (widget.host)
+              Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(
+                  color: K.gold,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: const Text(
+                  'Host',
+                  style: TextStyle(
+                    color: Color(0xFF241A00),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Pil status kecil di bawah header room (jumlah orang / koneksi / host).
+class _PilStatusKyroom extends StatelessWidget {
+  const _PilStatusKyroom({
+    required this.ikon,
+    required this.teks,
+    required this.warna,
+  });
+  final IconData ikon;
+  final String teks;
+  final Color warna;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    decoration: BoxDecoration(
+      color: warna.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: 15, color: warna),
+        const SizedBox(width: 6),
+        Text(
+          teks,
+          style: TextStyle(
+            color: warna,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
 }

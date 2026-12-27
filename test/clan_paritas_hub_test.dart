@@ -37,11 +37,11 @@ void main() {
         'Profil',
         'Join',
         'Persetujuan',
-        'Role',
+        'Peran',
         'Slot',
         'Tinjauan',
         'Undang',
-        'Blacklist',
+        'Daftar Blokir',
         'Lainnya',
       ]);
     });

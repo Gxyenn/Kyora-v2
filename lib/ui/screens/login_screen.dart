@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/kyora_logo.dart';
+import '../widgets/profile_backdrop.dart';
 import 'onboarding_screen.dart';
 import 'splash_screen.dart';
 
@@ -41,38 +42,50 @@ class LoginScreen extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const SizedBox(height: 24),
                         MasukHalus(
                           naik: 20,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Mengambang(
-                                jarak: 8,
-                                child: KyoraMascotCard(size: 104),
-                              ),
-                              const SizedBox(height: 26),
-                              const Text(
-                                'Masuk ke Kyora',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: K.text,
-                                  fontSize: 29,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.7,
+                          child: KartuFoto(
+                            bintang: true,
+                            padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Mengambang(
+                                  jarak: 8,
+                                  child: KyoraMascotCard(size: 112),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Simpan bookmark dan riwayat tontonmu.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: K.muted, fontSize: 15),
-                              ),
-                            ],
+                                const SizedBox(height: 24),
+                                const LabelKapitalFoto('Selamat datang'),
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Masuk ke Kyora',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: K.text,
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.8,
+                                    height: 1.1,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Simpan bookmark, riwayat tontonan, dan '
+                                  'profilmu di semua perangkat.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: mutedFoto,
+                                    fontSize: 14.5,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 36),
@@ -135,7 +148,7 @@ class LoginScreen extends StatelessWidget {
                                     'Dengan masuk, kamu menyetujui ',
                                     style: TextStyle(
                                       color: K.muted,
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                   GestureDetector(
@@ -144,7 +157,7 @@ class LoginScreen extends StatelessWidget {
                                       'Kebijakan Privasi',
                                       style: TextStyle(
                                         color: K.accent,
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -226,12 +239,12 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
         onTapUp: (_) => setState(() => _tekan = false),
         onTap: widget.busy ? null : widget.onTap,
         child: AnimatedScale(
-          scale: _tekan ? 0.97 : 1,
+          scale: _tekan && !MediaQuery.disableAnimationsOf(context) ? 0.97 : 1,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: Container(
             width: double.infinity,
-            height: 60,
+            height: 62,
             decoration: const BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.all(Radius.circular(60)),

@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_backdrop.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
@@ -177,44 +178,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Notifikasi',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                  ),
-                  if (_unread > 0)
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _act(() async {
-                              final app = context.read<AppState>();
-                              await app.kotakNotifikasi.tandaiSemuaDibaca();
-                            }),
-                      child: const Text(
-                        'Baca semua',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
+            HeaderFoto(
+              judul: 'Notifikasi',
+              subjudul: _unread > 0
+                  ? '$_unread belum dibaca'
+                  : 'Semua kabar sudah dibaca',
+              onKembali: () => Navigator.of(context).maybePop(),
+              aksi: [
+                if (_unread > 0)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _act(() async {
+                            final app = context.read<AppState>();
+                            await app.kotakNotifikasi.tandaiSemuaDibaca();
+                          }),
+                    child: const Text(
+                      'Baca semua',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  IconButton(
-                    tooltip: 'Segarkan',
-                    onPressed: _loading ? null : _load,
-                    icon: Icon(KyoraIcons.refresh, color: K.accent),
                   ),
-                ],
-              ),
+                TombolIkonBulatFoto(
+                  ikon: KyoraIcons.refresh,
+                  tooltip: 'Segarkan',
+                  ukuran: 46,
+                  onTap: _loading ? null : _load,
+                ),
+              ],
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: pad),
@@ -238,7 +231,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             Expanded(
               child: _loading
                   ? ListView(
@@ -263,9 +256,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (tab == 0 && _unreadChat > 0) {
       rows.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 12),
           child: _kartu(
-            leading: Icon(KyoraIcons.chatBubble, color: K.accent, size: 22),
+            leading: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(KyoraIcons.chatBubble, color: K.accent, size: 24),
+            ),
             title: 'Pesan belum dibaca',
             subtitle: '$_unreadChat pesan di Chat Manager',
             onTap: () => openPage(context, const ChatManagerScreen()),
@@ -276,7 +277,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     for (final item in _untukTab(tab)) {
       rows.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 12),
           child: _NotifTile(
             item: item,
             waktu: _waktu(item.createdAt),
@@ -388,13 +389,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     bool belumDibaca = false,
     String waktu = '',
   }) => Material(
-    color: belumDibaca ? K.elevated : K.surface,
-    borderRadius: BorderRadius.circular(18),
+    color: belumDibaca ? kartuFotoDalam : kartuFoto,
+    borderRadius: BorderRadius.circular(radiusFotoDalam),
     child: InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(radiusFotoDalam),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Row(
           children: [
             leading,
@@ -423,15 +424,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                       if (waktu.isNotEmpty)
                         Text(
                           waktu,
-                          style: const TextStyle(color: K.muted, fontSize: 10),
+                          style: TextStyle(color: mutedFoto, fontSize: 11.5),
                         ),
                     ],
                   ),
@@ -440,7 +441,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     subtitle,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    style: TextStyle(color: mutedFoto, fontSize: 13),
                   ),
                 ],
               ),
@@ -456,7 +457,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     onPressed: onTap,
     child: Text(
       label,
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
     ),
   );
 }
@@ -477,9 +478,10 @@ class _Pil extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
       decoration: BoxDecoration(
-        color: aktif ? K.pilihanBrush : K.surface,
+        color: aktif ? null : kartuFoto,
+        gradient: aktif ? gradasiFoto : null,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
@@ -488,9 +490,9 @@ class _Pil extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: aktif ? K.accent : K.muted,
-              fontSize: 12.5,
-              fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+              color: aktif ? Colors.white : mutedFoto,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
             ),
           ),
           if (titik) ...[
@@ -499,7 +501,7 @@ class _Pil extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: BoxDecoration(
-                color: K.accent,
+                color: aktif ? K.gold : K.accent,
                 shape: BoxShape.circle,
               ),
             ),
@@ -533,19 +535,19 @@ class _NotifTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: item.isRead ? K.surface : K.elevated,
-    borderRadius: BorderRadius.circular(18),
+    color: item.isRead ? kartuFoto : kartuFotoDalam,
+    borderRadius: BorderRadius.circular(radiusFotoDalam),
     child: InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(radiusFotoDalam),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FramedAvatar(
               url: item.fromAvatar,
-              size: 42,
+              size: 54,
               frameId: item.fromAvatarFrame,
               userId: item.fromId,
             ),
@@ -581,7 +583,7 @@ class _NotifTile extends StatelessWidget {
                       ),
                       Text(
                         waktu,
-                        style: const TextStyle(color: K.muted, fontSize: 10),
+                        style: TextStyle(color: mutedFoto, fontSize: 11.5),
                       ),
                     ],
                   ),
@@ -639,8 +641,8 @@ class _NotifTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: K.secondaryText,
-                      fontSize: 12.5,
-                      height: 1.35,
+                      fontSize: 14,
+                      height: 1.45,
                     ),
                   ),
                   if (item.replyPreview.isNotEmpty) ...[
@@ -651,8 +653,8 @@ class _NotifTile extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: K.elevated,
-                        borderRadius: BorderRadius.circular(12),
+                        color: kartuFotoLembut,
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: Row(
                         children: [

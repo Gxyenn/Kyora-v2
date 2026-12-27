@@ -131,10 +131,10 @@ class _BannerGachaState extends State<BannerGacha>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
+    borderRadius: BorderRadius.circular(32),
     child: SizedBox(
       width: double.infinity,
-      height: 200,
+      height: 224,
       child: AnimatedBuilder(
         animation: gabungan,
         builder: (_, _) => CustomPaint(
@@ -409,10 +409,10 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
     final gaya = _semua[_indeks.clamp(0, _semua.length - 1)];
     final wakil = wakilWarnaNama(gaya.key) ?? gaya.value.$2.first;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(32),
       child: SizedBox(
         width: double.infinity,
-        height: 200,
+        height: 224,
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: wakil),
           duration: Duration(milliseconds: widget.mengisi ? 200 : 800),
@@ -445,7 +445,7 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                       child: NamaWarna(
                         widget.nama,
                         id: gaya.key,
-                        ukuran: 38,
+                        ukuran: 44,
                         berat: FontWeight.w900,
                       ),
                     ),
@@ -456,7 +456,7 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                         '${labelRaritasKode(raritasWarnaNama(gaya.key))}',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .7),
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -635,10 +635,10 @@ class _BannerAltarClanState extends State<BannerAltarClan>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
+    borderRadius: BorderRadius.circular(32),
     child: SizedBox(
       width: double.infinity,
-      height: 232,
+      height: 252,
       child: Stack(
         children: [
           Positioned.fill(
@@ -656,8 +656,8 @@ class _BannerAltarClanState extends State<BannerAltarClan>
             ),
           ),
           Positioned(
-            top: 4,
-            right: 6,
+            top: 12,
+            right: 12,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

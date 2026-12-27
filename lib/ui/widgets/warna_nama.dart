@@ -329,6 +329,7 @@ class _NamaWarnaState extends State<NamaWarna>
       fontWeight: widget.berat ?? widget.fontWeight,
       color: warna,
       height: 1.15,
+      letterSpacing: widget.ukuran >= 20 ? -0.5 : -0.1,
     ),
   );
 

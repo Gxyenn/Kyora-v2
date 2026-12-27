@@ -49,7 +49,7 @@ class BarisChipJenisAfinitas extends StatelessWidget {
         children: [
           for (final (kind, jumlah) in perJenis) ...[
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               decoration: BoxDecoration(
                 color: gayaAfinitas(kind).$1.withValues(alpha: .16),
                 borderRadius: BorderRadius.circular(50),
@@ -63,7 +63,7 @@ class BarisChipJenisAfinitas extends StatelessWidget {
                     '$jumlah',
                     style: TextStyle(
                       color: gayaAfinitas(kind).$1,
-                      fontSize: 11.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -88,13 +88,13 @@ class PilihJenisAfinitas extends StatelessWidget {
   Widget build(BuildContext context) {
     final (warna, ikon) = gayaAfinitas(kind);
     return Material(
-      color: warna.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(16),
+      color: warna.withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
               Icon(ikon, color: warna, size: 20),
@@ -109,13 +109,13 @@ class PilihJenisAfinitas extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 12.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       'Maksimal ${kind.limit} orang',
-                      style: const TextStyle(color: K.muted, fontSize: 10.5),
+                      style: TextStyle(color: K.labelRedup, fontSize: 12.5),
                     ),
                   ],
                 ),
@@ -215,8 +215,14 @@ class AfinitasOrbit extends StatelessWidget {
                           child: Container(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: K.latarTengah,
-                              border: Border.all(color: warna, width: 1.6),
+                              color: K.permukaanKartu,
+                              border: Border.all(color: warna, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: warna.withValues(alpha: 0.35),
+                                  blurRadius: 12,
+                                ),
+                              ],
                             ),
                             alignment: Alignment.center,
                             child: e == null
@@ -246,8 +252,11 @@ class AfinitasOrbit extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF211E31),
-                        border: Border.all(color: warna.withValues(alpha: .45)),
+                        color: K.permukaanTinggi,
+                        border: Border.all(
+                          color: warna.withValues(alpha: .55),
+                          width: 1.6,
+                        ),
                       ),
                       child: Icon(ikon, color: warna, size: s * .07),
                     ),
@@ -295,8 +304,8 @@ class AfinitasOrbit extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -306,7 +315,7 @@ class AfinitasOrbit extends StatelessWidget {
             child: Text(
               keterangan!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: K.muted, fontSize: 10.5),
+              style: TextStyle(color: K.labelRedup, fontSize: 12.5),
             ),
           ),
       ],
@@ -321,19 +330,31 @@ class _PelukisOrbit extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pusat = size.center(Offset.zero);
+    // Taburan bintang halus di latar orbit (deterministik).
+    for (var i = 0; i < 30; i++) {
+      final hx = ((i * 2654435761) % 1000) / 1000;
+      final hy = ((i * 40503 + 777) % 1000) / 1000;
+      canvas.drawCircle(
+        Offset(hx * size.width, hy * size.height),
+        0.8 + (i % 3) * 0.5,
+        Paint()..color = Colors.white.withValues(alpha: 0.14 + (i % 4) * 0.07),
+      );
+    }
     final cincin = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = K.hairline;
+      ..strokeWidth = 1.6
+      ..color = K.accent.withValues(alpha: .28);
     canvas.drawCircle(pusat, size.width * .27, cincin);
     canvas.drawCircle(pusat, size.width * .345, cincin);
+    canvas.drawCircle(pusat, size.width * .435, cincin);
     for (final (a, b, warna) in garis) {
       canvas.drawLine(
         a,
         b,
         Paint()
-          ..strokeWidth = 2
-          ..color = warna.withValues(alpha: .5),
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round
+          ..color = warna.withValues(alpha: .62),
       );
     }
   }
@@ -358,46 +379,43 @@ class KartuJenisAfinitas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (warna, ikon) = gayaAfinitas(kind);
-    final radius = BorderRadius.circular(18);
+    final radius = BorderRadius.circular(28);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: K.kartuTipis,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: const BorderSide(color: K.hairline),
-        ),
+        color: K.permukaanKartu,
+        shape: RoundedRectangleBorder(borderRadius: radius),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(18),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: warna.withValues(alpha: .5)),
+                    color: warna.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Icon(ikon, color: warna, size: 20),
+                  child: Icon(ikon, color: warna, size: 25),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     kind.label,
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 15,
+                      fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+                    horizontal: 14,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
                     color: warna.withValues(alpha: .16),

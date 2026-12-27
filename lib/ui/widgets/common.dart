@@ -47,7 +47,7 @@ Future<T?> openPage<T>(BuildContext context, Widget page) =>
                 curve: Curves.easeOut,
               ),
               child: SlideTransition(
-                position: Tween(begin: const Offset(.035, 0), end: Offset.zero)
+                position: Tween(begin: const Offset(0, .02), end: Offset.zero)
                     .animate(
                       CurvedAnimation(
                         parent: animation,
@@ -67,8 +67,8 @@ class Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KyoraLogo(
-    markSize: small ? 34 : 38,
-    titleSize: small ? 18 : 20,
+    markSize: small ? 38 : 44,
+    titleSize: small ? 20 : 23,
     subtitle: subtitle,
   );
 }
@@ -193,27 +193,39 @@ class StatusPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 42, color: K.accent),
-          const SizedBox(height: 18),
+          Container(
+            width: 76,
+            height: 76,
+            decoration: const BoxDecoration(
+              color: K.secondary,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 36, color: K.accent),
+          ),
+          const SizedBox(height: 20),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 8),
             Text(
               subtitle!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: K.muted),
+              style: const TextStyle(
+                color: K.muted,
+                fontSize: 14.5,
+                height: 21 / 14.5,
+              ),
             ),
           ],
           if (onRetry != null) ...[
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(KyoraIcons.refresh),
-              label: Text(action),
+            const SizedBox(height: 24),
+            KyoraTombol(
+              label: action,
+              ikon: KyoraIcons.refresh,
+              onTap: onRetry,
             ),
           ],
         ],
@@ -222,8 +234,8 @@ class StatusPanel extends StatelessWidget {
   );
 }
 
-/// Blok skeleton shimmer — alias [KyoraSkeleton] (dasar 0x1AFFFFFF,
-/// radius bawaan 10, sapuan 1,5 dtk) supaya pemanggil lama ikut paritas.
+/// Blok skeleton shimmer — alias [KyoraSkeleton] supaya pemanggil lama
+/// ikut bahasa overhaul (radius bawaan 16).
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key, this.height = 180, this.width, this.radius});
   final double height;
@@ -232,7 +244,7 @@ class Skeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Sedang memuat',
-    child: KyoraSkeleton(width: width, height: height, radius: radius ?? 10),
+    child: KyoraSkeleton(width: width, height: height, radius: radius ?? 16),
   );
 }
 
@@ -240,17 +252,19 @@ class LoadingPage extends StatelessWidget {
   const LoadingPage({super.key});
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(20),
     children: const [
-      Skeleton(height: 330),
-      SizedBox(height: 24),
-      Skeleton(height: 26, width: 160),
-      SizedBox(height: 16),
-      Skeleton(height: 200),
+      Skeleton(height: 330, radius: 32),
+      SizedBox(height: 28),
+      Skeleton(height: 28, width: 180, radius: 50),
+      SizedBox(height: 18),
+      Skeleton(height: 200, radius: 28),
     ],
   );
 }
 
+/// Judul seksi overhaul: judul 21 w800, subjudul 13 redup, aksi berupa
+/// chip pill solid di kanan. API lama dipertahankan.
 class SectionTitle extends StatelessWidget {
   const SectionTitle(
     this.title, {
@@ -263,46 +277,47 @@ class SectionTitle extends StatelessWidget {
   final String? subtitle, action;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      KyoraDimensScope.of(context).paddingLayar,
-      28,
-      KyoraDimensScope.of(context).paddingLayar - 8,
-      14,
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.2,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 3),
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, 32, pad, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  subtitle!,
-                  style: const TextStyle(color: K.muted, fontSize: 12),
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: K.gayaJudulSeksi,
                 ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.muted,
+                      fontSize: 13,
+                      height: 18 / 13,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-        if (onTap != null)
-          TextButton(
-            onPressed: onTap,
-            child: Text('${action ?? 'Lihat Semua'}  ›'),
-          ),
-      ],
-    ),
-  );
+          if (onTap != null) ...[
+            const SizedBox(width: 12),
+            KyoraChip(label: action ?? 'Lihat semua', onTap: onTap),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// Nilai episode yang layak jadi badge (port `EpisodeBadgeText` Kotlin):
@@ -327,27 +342,26 @@ String formatScore(String raw) {
   return v == null ? raw : v.toStringAsFixed(1);
 }
 
-/// Badge "EP n" / "CH n" di atas poster (port `EpisodeBadge` overPoster):
-/// radius 8, hitam 62%, padding 7/3, 10sp w600 ls 0.3.
+/// Badge "EP n" / "CH n" di atas poster: pill hitam 55%, 10,5sp w800.
 class EpisodeBadge extends StatelessWidget {
   const EpisodeBadge(this.nomor, {super.key, required this.komik});
   final String nomor;
   final bool komik;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: .62),
-      borderRadius: BorderRadius.circular(8),
+      color: Colors.black.withValues(alpha: .55),
+      borderRadius: BorderRadius.circular(K.radiusPil),
     ),
     child: Text(
       komik ? 'CH $nomor' : 'EP $nomor',
       maxLines: 1,
       style: const TextStyle(
         color: Colors.white,
-        fontSize: 10,
-        fontWeight: FontWeight.w600,
-        letterSpacing: .3,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w800,
+        letterSpacing: .6,
       ),
     ),
   );
@@ -358,9 +372,9 @@ bool slugKomik(String slug) =>
     slug.startsWith('mw--') ||
     slug.startsWith('mh--');
 
-/// Kartu anime — port `AnimeCard.kt`: poster 2:3 radius 14 mengapung tanpa
-/// kotak/bingkai, scrim kaki poster, badge episode + skor di dalam poster,
-/// judul di bawahnya.
+/// Kartu anime overhaul: poster 2:3 radius 20 mengapung tanpa bingkai,
+/// scrim kaki poster, badge pill episode + skor, judul 13,5 di bawahnya.
+/// Lebar 130 → tinggi 268 (sama dengan skeletonnya).
 class AnimeTile extends StatelessWidget {
   const AnimeTile(this.anime, {super.key, required this.onTap, this.rank});
   final Anime anime;
@@ -386,7 +400,7 @@ class AnimeTile extends StatelessWidget {
             AspectRatio(
               aspectRatio: 2 / 3,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(K.radiusPoster),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -404,22 +418,22 @@ class AnimeTile extends StatelessWidget {
                     ),
                     if (ep != null)
                       Positioned(
-                        left: 7,
-                        bottom: 7,
+                        left: 8,
+                        bottom: 8,
                         child: EpisodeBadge(ep, komik: slugKomik(anime.slug)),
                       ),
                     if (skor.isNotEmpty)
                       Positioned(
-                        right: 7,
-                        top: 7,
+                        right: 8,
+                        top: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .68),
-                            borderRadius: BorderRadius.circular(8),
+                            color: Colors.black.withValues(alpha: .55),
+                            borderRadius: BorderRadius.circular(K.radiusPil),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -427,14 +441,14 @@ class AnimeTile extends StatelessWidget {
                             children: [
                               const Text(
                                 '★',
-                                style: TextStyle(color: K.gold, fontSize: 10.5),
+                                style: TextStyle(color: K.gold, fontSize: 11),
                               ),
                               Text(
                                 formatScore(skor),
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -448,9 +462,9 @@ class AnimeTile extends StatelessWidget {
                         child: Text(
                           '${rank!}'.padLeft(2, '0'),
                           style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white.withValues(alpha: .85),
-                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                            color: Colors.white.withValues(alpha: .9),
+                            fontWeight: FontWeight.w800,
                             letterSpacing: 1,
                           ),
                         ),
@@ -460,22 +474,22 @@ class AnimeTile extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // minLines = 2 di Kotlin: tinggi judul selalu 2 baris.
+                  // Tinggi judul selalu 2 baris supaya rel rata.
                   SizedBox(
-                    height: 32,
+                    height: 36,
                     child: Text(
                       judul(anime),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        height: 16 / 12.5,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 18 / 13.5,
                       ),
                     ),
                   ),
@@ -485,7 +499,7 @@ class AnimeTile extends StatelessWidget {
                       sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 10),
+                      style: const TextStyle(color: K.muted, fontSize: 11),
                     ),
                   ],
                 ],
@@ -512,16 +526,16 @@ class Tag extends StatelessWidget {
   final Color iconColor;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: accent ? K.action : Colors.black.withValues(alpha: .65),
-      borderRadius: BorderRadius.circular(8),
+      color: accent ? K.action : Colors.black.withValues(alpha: .55),
+      borderRadius: BorderRadius.circular(K.radiusPil),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 11, color: iconColor),
+          Icon(icon, size: 13, color: iconColor),
           const SizedBox(width: 3),
         ],
         Flexible(
@@ -530,9 +544,9 @@ class Tag extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               color: Colors.white,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ),
@@ -541,8 +555,8 @@ class Tag extends StatelessWidget {
   );
 }
 
-/// Port `KartuUpdate` Kotlin: kartu radius 22, poster penuh setinggi 174,
-/// lencana episode di kiri bawah, judul dua baris di dalam kartu.
+/// Kartu update overhaul: radius 28 permukaan solid, poster setinggi 174,
+/// badge pill episode di kiri bawah, judul dua baris di dalam kartu.
 class KartuUpdate extends StatelessWidget {
   const KartuUpdate(this.anime, {super.key, required this.onTap});
   final Anime anime;
@@ -558,7 +572,7 @@ class KartuUpdate extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(K.radiusKartu),
           child: ColoredBox(
             color: K.kartuTipis,
             child: Column(
@@ -576,19 +590,19 @@ class KartuUpdate extends StatelessWidget {
                           bottom: 9,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                              horizontal: 11,
+                              vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .65),
-                              borderRadius: BorderRadius.circular(10),
+                              color: Colors.black.withValues(alpha: .55),
+                              borderRadius: BorderRadius.circular(K.radiusPil),
                             ),
                             child: Text(
                               slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -598,15 +612,15 @@ class KartuUpdate extends StatelessWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                    padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
                     child: Text(
                       judul(anime),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 12,
-                        height: 15.5 / 12,
+                        fontSize: 13,
+                        height: 17 / 13,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -638,14 +652,14 @@ class AnimeRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     // Lebar 130: poster 2:3 = 195, judul 2 baris + subjudul di bawahnya.
-    height: berkartu ? 232 : 259,
+    height: berkartu ? 236 : 269,
     child: ListView.separated(
       padding: EdgeInsets.symmetric(
         horizontal: KyoraDimensScope.of(context).paddingLayar,
       ),
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      separatorBuilder: (_, _) => const SizedBox(width: 14),
       itemBuilder: (_, i) => SizedBox(
         width: 130,
         child: berkartu
@@ -685,7 +699,7 @@ class AnimeRows extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(pad, 4, pad, 0),
           sliver: SliverList.separated(
             itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, i) =>
                 AnimeListRow(anime: items[i], onTap: () => onOpen(items[i])),
           ),
@@ -699,9 +713,9 @@ class AnimeRows extends StatelessWidget {
   }
 }
 
-/// Satu baris kartu anime horizontal — port `AnimeListRow` di `AnimeCard.kt`.
-/// Dipakai oleh seksi Selesai di Beranda dan daftar hasil di Pencarian supaya
-/// judul utuh tidak terpotong seperti pada grid sempit.
+/// Satu baris kartu anime horizontal overhaul: radius 28 permukaan solid,
+/// judul 17 w800, chip pill. Dipakai seksi Selesai di Beranda dan hasil
+/// Pencarian supaya judul utuh tidak terpotong seperti pada grid sempit.
 class AnimeListRow extends StatelessWidget {
   const AnimeListRow({
     super.key,
@@ -734,17 +748,17 @@ class AnimeListRow extends StatelessWidget {
 
     final sinopsis = anime.synopsis.trim();
     final studio = anime.studio.trim();
-    const kecil = TextStyle(color: K.muted, fontSize: 12);
+    const kecil = TextStyle(color: K.muted, fontSize: 12.5);
 
     final isi = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 5,
+        spacing: 7,
         children: [
           if (eps != null || status.isNotEmpty || tanggal.isNotEmpty)
             Row(
-              spacing: 5,
+              spacing: 6,
               children: [
                 if (eps != null) _InfoChip(eps),
                 Expanded(
@@ -764,9 +778,10 @@ class AnimeListRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              height: 21 / 16,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              height: 22 / 17,
+              letterSpacing: -0.2,
             ),
           ),
           if (anime.genres.isNotEmpty)
@@ -792,14 +807,14 @@ class AnimeListRow extends StatelessWidget {
                 if (studio.isNotEmpty && skor.isNotEmpty)
                   const Text('  •  ', style: kecil),
                 if (skor.isNotEmpty) ...[
-                  const Icon(KyoraIcons.star, size: 13, color: K.gold),
+                  const Icon(KyoraIcons.star, size: 14, color: K.gold),
                   const SizedBox(width: 3),
                   Text(
                     formatScore(skor),
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -810,7 +825,7 @@ class AnimeListRow extends StatelessWidget {
               sinopsis,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: kecil.copyWith(height: 16 / 12),
+              style: kecil.copyWith(height: 17 / 12.5),
             ),
         ],
       ),
@@ -818,7 +833,7 @@ class AnimeListRow extends StatelessWidget {
 
     return Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(K.radiusListCard),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -828,7 +843,7 @@ class AnimeListRow extends StatelessWidget {
               padding: const EdgeInsets.only(left: 116),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
-                  minHeight: 176,
+                  minHeight: 184,
                   minWidth: double.infinity,
                 ),
                 child: isi,
@@ -849,13 +864,13 @@ class AnimeListRow extends StatelessWidget {
                       top: 0,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
+                          horizontal: 11,
+                          vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.58),
+                          color: Colors.black.withValues(alpha: 0.55),
                           borderRadius: const BorderRadius.only(
-                            bottomRight: Radius.circular(12),
+                            bottomRight: Radius.circular(16),
                           ),
                         ),
                         child: Text(
@@ -885,7 +900,7 @@ class _InfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: netral ? 8 : 6.5, vertical: 2.5),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
       color: K.tagIsi,
       borderRadius: BorderRadius.circular(50),
@@ -896,9 +911,9 @@ class _InfoChip extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: netral ? K.muted : K.tagTeks,
-        fontSize: netral ? 10 : 9.5,
-        height: 13 / (netral ? 10 : 9.5),
-        fontWeight: FontWeight.w600,
+        fontSize: netral ? 11 : 10.5,
+        height: 14 / (netral ? 11 : 10.5),
+        fontWeight: FontWeight.w700,
       ),
     ),
   );

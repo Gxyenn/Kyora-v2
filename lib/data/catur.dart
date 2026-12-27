@@ -178,16 +178,9 @@ ItemEmoteCatur cariEmoteCatur(String teks) {
   );
 }
 
-/// Alasan akhir partai dikirim server dalam Bahasa Indonesia.
-String alasanEnglishCatur(String alasan) => switch (alasan) {
-  'Koneksi terputus' => 'Connection lost',
-  'Menyerah' => 'Resigned',
-  'Waktu habis' => 'Time out',
-  'Skakmat' => 'Checkmate',
-  'Pat' => 'Stalemate',
-  'Seri' => 'Draw',
-  _ => alasan,
-};
+/// Alasan akhir partai dari server, ditampilkan apa adanya dalam
+/// Bahasa Indonesia (dulu diterjemahkan ke Inggris).
+String alasanCatur(String alasan) => alasan;
 
 /// Format milidetik ke MM:SS (jam catur 10 menit), dibulatkan ke atas.
 String formatJamCatur(int ms) {
@@ -345,26 +338,26 @@ String statusCatur(RoomGame room) {
   final saya = sayaCatur(room);
   if (nontonCatur(room) && selesai) {
     if (main.pemenang.isEmpty) {
-      return 'Draw (${alasanEnglishCatur(main.alasan)})';
+      return 'Seri (${alasanCatur(main.alasan)})';
     }
     final juara = main.pemenang == room.tuan?.id ? room.tuan : room.tamu;
-    return '${juara?.nama} wins (${alasanEnglishCatur(main.alasan)})';
+    return '${juara?.nama} menang (${alasanCatur(main.alasan)})';
   }
   if (nontonCatur(room)) {
     final giliran = main.giliran == room.tuan?.id ? room.tuan : room.tamu;
-    return '${giliran?.nama}’s turn';
+    return 'Giliran ${giliran?.nama}';
   }
   if (selesai && main.pemenang.isEmpty) {
-    return 'Draw (${alasanEnglishCatur(main.alasan)})';
+    return 'Seri (${alasanCatur(main.alasan)})';
   }
   if (selesai) {
-    return '${main.pemenang == saya?.id ? 'You win' : 'You lose'} '
-        '(${alasanEnglishCatur(main.alasan)})';
+    return '${main.pemenang == saya?.id ? 'Kamu menang' : 'Kamu kalah'} '
+        '(${alasanCatur(main.alasan)})';
   }
   if (main.giliran == saya?.id) {
-    return main.skak ? 'Check! Your turn' : 'Your turn';
+    return main.skak ? 'Skak! Giliranmu' : 'Giliranmu';
   }
-  return 'Opponent’s turn';
+  return 'Giliran lawan';
 }
 
 /// Judul + kemeriahan layar hasil (`LayarHasil` Kotlin).
@@ -378,11 +371,11 @@ String statusCatur(RoomGame room) {
     nontonCatur(room),
     main.pemenang == saya?.id,
   )) {
-    (true, _, _, _) => 'Game cancelled',
-    (_, true, _, _) => 'Draw',
-    (_, _, true, _) => '${juara?.nama} wins',
-    (_, _, _, true) => 'You win!',
-    _ => 'You lose',
+    (true, _, _, _) => 'Pertandingan dibatalkan',
+    (_, true, _, _) => 'Seri',
+    (_, _, true, _) => '${juara?.nama} menang',
+    (_, _, _, true) => 'Kamu menang!',
+    _ => 'Kamu kalah',
   };
   final meriah =
       main.pemenang.isNotEmpty &&
@@ -470,23 +463,23 @@ List<RoomGame> berlangsungCatur(List<RoomGame> rooms) => [
   if (roomSaya != null && roomSaya.mode == 'cari') {
     return (
       'Batalkan matching?',
-      'If you leave now, the search for an opponent will stop.',
-      'Stay here',
+      'Kalau keluar sekarang, pencarian lawan akan berhenti.',
+      'Tetap di sini',
     );
   }
   if (roomSaya != null) {
     return (
       'Batalkan room custom?',
-      'If you leave, your invite will be cancelled and the room closed.',
-      'Stay here',
+      'Kalau keluar, undanganmu dibatalkan dan room ditutup.',
+      'Tetap di sini',
     );
   }
-  return ('Leave Chess?', 'You will go back to the Kyora home page.', 'Cancel');
+  return ('Keluar dari Catur?', 'Kamu akan kembali ke beranda Kyora.', 'Batal');
 }
 
 /// Judul layar menunggu (`Menunggu` Kotlin).
 String judulMenungguCatur(RoomGame r) => switch (r.mode) {
-  'cari' => 'Matching...',
-  'ajak' => 'Waiting for ${r.diajak?.nama ?? 'your friend'}',
+  'cari' => 'Mencari lawan...',
+  'ajak' => 'Menunggu ${r.diajak?.nama ?? 'temanmu'}',
   _ => 'Room custom terbuka',
 };

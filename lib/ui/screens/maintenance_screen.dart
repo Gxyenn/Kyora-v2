@@ -7,6 +7,7 @@ import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/profile_backdrop.dart';
 
 /// Layar mode perawatan dari remote config (`maintenance`).
 class MaintenanceScreen extends StatefulWidget {
@@ -64,71 +65,83 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   Widget build(BuildContext context) {
     final m = context.watch<AppState>().remoteConfig?.maintenance;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .18),
-                    shape: BoxShape.circle,
+            padding: const EdgeInsets.all(20),
+            child: KartuFoto(
+              bintang: true,
+              padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      color: K.accent.withValues(alpha: .18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(KyoraIcons.settings, color: K.accent, size: 42),
                   ),
-                  child: Icon(KyoraIcons.settings, color: K.accent, size: 34),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  m?.title.isNotEmpty == true
-                      ? m!.title
-                      : 'Kyora sedang dirawat',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  m?.message.isNotEmpty == true
-                      ? m!.message
-                      : 'Kami sedang meningkatkan layanan. Coba lagi sebentar lagi.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: K.muted,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-                if (m != null && m.untilMs > 0) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 18),
                   Text(
-                    '${_sisa(m.untilMs)} · perkiraan selesai ${_waktu(m.untilMs)}',
+                    m?.title.isNotEmpty == true
+                        ? m!.title
+                        : 'Kyora sedang dirawat',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 29,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    m?.message.isNotEmpty == true
+                        ? m!.message
+                        : 'Kami sedang meningkatkan layanan. Coba lagi sebentar lagi.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: mutedFoto,
+                      fontSize: 14.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  if (m != null && m.untilMs > 0) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '${_sisa(m.untilMs)} · perkiraan selesai ${_waktu(m.untilMs)}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: _checking ? null : _cek,
+                    icon: _checking
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(KyoraIcons.refresh, size: 18),
+                    label: Text(_checking ? 'Memeriksa…' : 'Coba lagi'),
                   ),
                 ],
-                const SizedBox(height: 22),
-                FilledButton.icon(
-                  onPressed: _checking ? null : _cek,
-                  icon: _checking
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(KyoraIcons.refresh, size: 18),
-                  label: Text(_checking ? 'Memeriksa…' : 'Coba lagi'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -163,74 +176,86 @@ class _BanScreenState extends State<BanScreen> {
         ? DateTime.fromMillisecondsSinceEpoch(until).difference(DateTime.now())
         : null;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: K.rose.withValues(alpha: .18),
-                    shape: BoxShape.circle,
+            padding: const EdgeInsets.all(20),
+            child: KartuFoto(
+              bintang: true,
+              padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      color: K.rose.withValues(alpha: .18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(KyoraIcons.lock, color: K.rose, size: 42),
                   ),
-                  child: const Icon(KyoraIcons.lock, color: K.rose, size: 34),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Akun diblokir',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Akun diblokir',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 29,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  info?.reason.isNotEmpty == true
-                      ? info!.reason
-                      : 'Akunmu diblokir sementara karena pelanggaran aturan.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: K.muted,
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  until == 0
-                      ? 'Durasi: permanen'
-                      : sisa != null && !sisa.isNegative
-                      ? 'Berakhir dalam ${sisa.inDays} hari ${sisa.inHours % 24} jam ${sisa.inMinutes % 60} menit'
-                      : 'Masa blokir sudah berakhir',
-                  style: const TextStyle(color: K.muted, fontSize: 11.5),
-                ),
-                if (info != null && info.bannedBy.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
-                    'Diblokir oleh ${info.bannedBy}',
-                    style: const TextStyle(color: K.muted, fontSize: 11),
+                    info?.reason.isNotEmpty == true
+                        ? info!.reason
+                        : 'Akunmu diblokir sementara karena pelanggaran aturan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: mutedFoto,
+                      fontSize: 14.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    until == 0
+                        ? 'Durasi: permanen'
+                        : sisa != null && !sisa.isNegative
+                        ? 'Berakhir dalam ${sisa.inDays} hari ${sisa.inHours % 24} jam ${sisa.inMinutes % 60} menit'
+                        : 'Masa blokir sudah berakhir',
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+                  if (info != null && info.bannedBy.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Diblokir oleh ${info.bannedBy}',
+                      style: const TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: _checking ? null : _cek,
+                    icon: const Icon(KyoraIcons.refresh, size: 18),
+                    label: Text(_checking ? 'Memeriksa…' : 'Periksa status'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () async {
+                      await context.read<AppState>().signOut();
+                    },
+                    child: const Text('Keluar akun'),
                   ),
                 ],
-                const SizedBox(height: 22),
-                FilledButton.icon(
-                  onPressed: _checking ? null : _cek,
-                  icon: const Icon(KyoraIcons.refresh, size: 18),
-                  label: Text(_checking ? 'Memeriksa…' : 'Periksa status'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () async {
-                    await context.read<AppState>().signOut();
-                  },
-                  child: const Text('Keluar akun'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -277,54 +302,66 @@ class _PerluMasukUlangScreenState extends State<PerluMasukUlangScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .18),
-                    shape: BoxShape.circle,
+            padding: const EdgeInsets.all(20),
+            child: KartuFoto(
+              bintang: true,
+              padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    decoration: BoxDecoration(
+                      color: K.accent.withValues(alpha: .18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(KyoraIcons.lock, color: K.accent, size: 42),
                   ),
-                  child: Icon(KyoraIcons.lock, color: K.accent, size: 34),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Perlu masuk ulang',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Sesi kamu belum bisa dipulihkan. Kami terus mencoba di latar; bila tetap gagal, keluar lalu masuk lagi dengan Google.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: K.muted, fontSize: 13, height: 1.5),
-                ),
-                if (app.authError != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    app.authError!,
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Perlu masuk ulang',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.rose, fontSize: 11.5),
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 29,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sesi kamu belum bisa dipulihkan. Kami terus mencoba di latar; bila tetap gagal, keluar lalu masuk lagi dengan Google.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: K.muted, fontSize: 13, height: 1.5),
+                  ),
+                  if (app.authError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      app.authError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.rose, fontSize: 11.5),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(220, 56),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: app.busy ? null : () => app.signOut(),
+                    icon: const Icon(KyoraIcons.logout, size: 18),
+                    label: const Text('Keluar dan masuk lagi'),
                   ),
                 ],
-                const SizedBox(height: 22),
-                FilledButton.icon(
-                  onPressed: app.busy ? null : () => app.signOut(),
-                  icon: const Icon(KyoraIcons.logout, size: 18),
-                  label: const Text('Keluar dan masuk lagi'),
-                ),
-              ],
+              ),
             ),
           ),
         ),

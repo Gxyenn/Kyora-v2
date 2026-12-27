@@ -570,7 +570,7 @@ class _TagUserBannerState extends State<TagUserBanner>
         return CustomPaint(painter: _PitaPainter(gaya, t), child: child);
       },
       child: Padding(
-        padding: EdgeInsets.fromLTRB(7 + padUjung, 2, 7 + padUjung, 2),
+        padding: EdgeInsets.fromLTRB(8 + padUjung, 3, 8 + padUjung, 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -588,7 +588,7 @@ class _TagUserBannerState extends State<TagUserBanner>
                   color: Colors.white,
                   fontSize: widget.fontSize,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: .5,
+                  letterSpacing: .8,
                   height: 1.2,
                   shadows: const [
                     Shadow(

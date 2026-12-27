@@ -130,16 +130,16 @@ Widget _lencanaBelumDibaca(int jumlah, {double min = 18, double huruf = 10}) {
     constraints: BoxConstraints(minWidth: min, minHeight: min),
     padding: const EdgeInsets.symmetric(horizontal: 4),
     decoration: BoxDecoration(
-      color: K.rose,
+      color: K.gold,
       borderRadius: BorderRadius.circular(99),
     ),
     alignment: Alignment.center,
     child: Text(
       jumlah > 99 ? '99+' : '$jumlah',
       style: TextStyle(
-        color: Colors.white,
+        color: const Color(0xFF241A00),
         fontSize: huruf,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w900,
       ),
     ),
   );
@@ -189,26 +189,36 @@ class _BilahKyroomState extends State<_BilahKyroom> {
         },
         child: Container(
           key: _kunci,
-          constraints: const BoxConstraints(maxWidth: 240),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          constraints: const BoxConstraints(maxWidth: 260),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: K.sheetSurface,
             borderRadius: BorderRadius.circular(50),
+            border: Border.all(color: K.hairline),
             boxShadow: const [
               BoxShadow(
-                color: Colors.black45,
-                blurRadius: 14,
-                offset: Offset(0, 4),
+                color: Colors.black54,
+                blurRadius: 18,
+                offset: Offset(0, 6),
               ),
             ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                sesi.micHidup ? Icons.mic : Icons.mic_off,
-                color: K.accent,
-                size: 20,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: sesi.micHidup ? K.primaryBrush : null,
+                  color: sesi.micHidup ? null : K.secondary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  sesi.micHidup ? Icons.mic : Icons.mic_off,
+                  color: sesi.micHidup ? Colors.white : K.muted,
+                  size: 19,
+                ),
               ),
               const SizedBox(width: 10),
               Flexible(
@@ -218,7 +228,7 @@ class _BilahKyroomState extends State<_BilahKyroom> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -227,10 +237,18 @@ class _BilahKyroomState extends State<_BilahKyroom> {
                 const SizedBox(width: 8),
                 _lencanaBelumDibaca(sesi.belumDibaca),
               ],
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: () => sesi.keluar(),
-                child: const Icon(KyoraIcons.logout, color: K.rose, size: 20),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: K.rose.withValues(alpha: .16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(KyoraIcons.logout, color: K.rose, size: 18),
+                ),
               ),
             ],
           ),
@@ -280,12 +298,13 @@ class _MiniPlayerKyroom extends StatelessWidget {
           width: lebarMiniKyroom,
           decoration: BoxDecoration(
             color: K.sheetSurface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: K.hairline),
             boxShadow: const [
               BoxShadow(
-                color: Colors.black45,
-                blurRadius: 14,
-                offset: Offset(0, 4),
+                color: Colors.black54,
+                blurRadius: 20,
+                offset: Offset(0, 7),
               ),
             ],
           ),
@@ -322,7 +341,7 @@ class _MiniPlayerKyroom extends StatelessWidget {
                           right: 6,
                           child: _TombolMiniKyroom(
                             ikon: KyoraIcons.volumeUp,
-                            label: 'Voice only',
+                            label: 'Suara saja',
                             ukuran: 26,
                             ikonUkuran: 14,
                             onTap: sesi.masukModeSuaraSaja,
@@ -338,7 +357,7 @@ class _MiniPlayerKyroom extends StatelessWidget {
                               ikon: sesi.inginMain
                                   ? KyoraIcons.pause
                                   : KyoraIcons.playArrow,
-                              label: sesi.inginMain ? 'Pause' : 'Play',
+                              label: sesi.inginMain ? 'Jeda' : 'Putar',
                               ukuran: 28,
                               ikonUkuran: 16,
                               onTap: sesi.togglePutarNobar,
@@ -354,15 +373,24 @@ class _MiniPlayerKyroom extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
+                    horizontal: 12,
+                    vertical: 9,
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        sesi.micHidup ? Icons.mic : Icons.mic_off,
-                        color: sesi.micHidup ? K.accent : K.muted,
-                        size: 17,
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          gradient: sesi.micHidup ? K.primaryBrush : null,
+                          color: sesi.micHidup ? null : K.secondary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          sesi.micHidup ? Icons.mic : Icons.mic_off,
+                          color: sesi.micHidup ? Colors.white : K.muted,
+                          size: 16,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -372,7 +400,7 @@ class _MiniPlayerKyroom extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 11.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

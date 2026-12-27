@@ -14,7 +14,12 @@ import '../widgets/common.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
+import 'afinitas_screen.dart';
+import 'clan_screen.dart';
 import 'detail_screen.dart';
+import 'leaderboard_screen.dart';
+import 'notifications_screen.dart';
+import 'premium_screen.dart';
 import 'feedback_screen.dart';
 import 'downloads_screen.dart';
 import 'panel_trx_screen.dart';
@@ -27,9 +32,9 @@ import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
 
-/// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
-const Color _permukaanProfil = Color(0x0DFFFFFF);
-const Color _isianProfil = Color(0x0AFFFFFF);
+/// Permukaan kartu profil gaya foto (solid, dari token K.*).
+Color get _permukaanProfil => kartuFoto;
+Color get _isianProfil => kartuFotoLembut;
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -86,13 +91,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Material(
-            color: K.card,
-            borderRadius: BorderRadius.circular(16),
+            color: kartuFotoDalam,
+            borderRadius: BorderRadius.circular(radiusFotoDalam),
             child: InkWell(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(radiusFotoDalam),
               onTap: onTap,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
+                constraints: const BoxConstraints(minHeight: 64),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 10,
@@ -228,12 +233,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             maxLength: maks,
             maxLines: baris,
             autofocus: true,
-            decoration: InputDecoration(
-              labelText: label,
-              helperText: bantuan,
-              helperMaxLines: 2,
-              errorText: error,
-              errorMaxLines: 3,
+            decoration: dekorasiInputFoto(
+              label: label,
+              bantuan: bantuan,
+              galat: error,
             ),
           );
         },
@@ -287,7 +290,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     header: true,
                     child: Text(
                       'Profil',
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -314,11 +322,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onGantiMode: _pilihModeKonten,
                     onOpenSettings: _openSettings,
                   ),
+                  const SizedBox(height: 14),
+                  _BannerPremium(user: user),
+                  const SizedBox(height: 14),
+                  _KartuKlaimUsername(user: user, onTap: _editHandle),
                   if (xp != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
+                  const _GridSosial(),
+                  const SizedBox(height: 24),
                 ],
                 // Menu berkelompok menurut maksudnya — aktivitas,
                 // pengelolaan staf, aplikasi — supaya tidak satu daftar
@@ -328,6 +342,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   items: [
                     _BarisMenu(
                       icon: KyoraIcons.download,
+                      warna: K.admin,
                       title: 'Unduhan',
                       subtitle: 'Simpan episode untuk ditonton offline',
                       onTap: () => openPage(context, const DownloadsScreen()),
@@ -335,6 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     if (user != null)
                       _BarisMenu(
                         icon: KyoraIcons.history,
+                        warna: K.success,
                         title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
                         subtitle:
                             app.syncError ?? 'Tarik ulang koleksi & riwayat',
@@ -352,6 +368,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (AppConfig.isOwner(user.email))
                         _BarisMenu(
                           icon: KyoraIcons.verified,
+                          warna: K.gold,
                           title: 'Panel Transaksi',
                           subtitle: 'Verifikasi & monitoring Premium',
                           onTap: () =>
@@ -360,6 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (isStaff)
                         _BarisMenu(
                           icon: KyoraIcons.campaign,
+                          warna: oranyeGift,
                           title: 'Masukan pengguna',
                           subtitle: 'Kotak masuk saran & laporan bug',
                           onTap: () => openPage(context, const SystemScreen()),
@@ -373,6 +391,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   items: [
                     _BarisMenu(
                       icon: KyoraIcons.deleteSweep,
+                      warna: K.rose,
                       title: _cacheCleared ? 'Cache bersih' : 'Bersihkan cache',
                       subtitle: 'Kosongkan cache gambar & data',
                       onTap: () async {
@@ -388,18 +407,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     _BarisMenu(
                       icon: KyoraIcons.send,
+                      warna: K.accent,
                       title: 'Kirim masukan',
                       subtitle: 'Lapor bug atau saran fitur',
                       onTap: () => openPage(context, const FeedbackScreen()),
                     ),
                     _BarisMenu(
                       icon: KyoraIcons.lock,
+                      warna: K.success,
                       title: 'Kebijakan privasi',
                       subtitle: 'Cara Kyora menjaga datamu',
                       onTap: () => showPrivacySheet(context),
                     ),
                     _BarisMenu(
                       icon: KyoraIcons.info,
+                      warna: K.admin,
                       title: 'Tentang aplikasi',
                       subtitle: 'Versi dan info Kyora',
                       onTap: _showAppInfo,
@@ -443,15 +465,15 @@ class _PilKaca extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
     child: Material(
-      color: Colors.black.withValues(alpha: .38),
+      color: Colors.black.withValues(alpha: .42),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, color: Colors.white, size: 19),
+          width: 46,
+          height: 46,
+          child: Icon(icon, color: Colors.white, size: 21),
         ),
       ),
     ),
@@ -519,13 +541,14 @@ class _IdentityCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: _permukaanProfil,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(radiusFoto),
+        boxShadow: K.bayanganKartu,
       ),
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         children: [
           SizedBox(
-            height: 176,
+            height: 250,
             width: double.infinity,
             child: Stack(
               fit: StackFit.expand,
@@ -538,9 +561,11 @@ class _IdentityCard extends StatelessWidget {
                   shiftX: user.backgroundShiftX,
                   shiftY: user.backgroundShiftY,
                 ),
+                if (user.isPremium)
+                  const Positioned(left: 16, top: 16, child: ChipPremiumFoto()),
                 Positioned(
-                  right: 12,
-                  top: 12,
+                  right: 14,
+                  top: 14,
                   child: Row(
                     children: [
                       _PilKaca(
@@ -561,7 +586,7 @@ class _IdentityCard extends StatelessWidget {
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Container(
-                    height: 88,
+                    height: 110,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -570,7 +595,7 @@ class _IdentityCard extends StatelessWidget {
                           Colors.transparent,
                           // Warna akhir = permukaan kartu di atas latar,
                           // supaya tidak ada garis sambungan di bawah avatar.
-                          Color.alphaBlend(_permukaanProfil, K.latarTengah),
+                          _permukaanProfil,
                         ],
                       ),
                     ),
@@ -582,7 +607,7 @@ class _IdentityCard extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: FramedAvatar(
                       url: user.avatar,
-                      size: 96,
+                      size: 122,
                       frameId: user.avatarFrame,
                       badgeColor: warnaLencana,
                       userId: user.id,
@@ -593,6 +618,13 @@ class _IdentityCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          PillRankFoto(
+            teks: user.isPremium && user.pangkat == 'Member'
+                ? 'Premium'
+                : user.pangkat,
+            ikon: KyoraIcons.star,
+          ),
+          const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -604,7 +636,7 @@ class _IdentityCard extends StatelessWidget {
                     user.name,
                     id: idWarnaNama(user.avatarFrame),
                     cadangan: K.text,
-                    ukuran: 22,
+                    ukuran: 30,
                     fontWeight: FontWeight.w800,
                     textAlign: TextAlign.center,
                   ),
@@ -613,7 +645,7 @@ class _IdentityCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   CentangUser(
                     warna: warnaLencana,
-                    ukuran: 19,
+                    ukuran: 23,
                     bingkai: bingkaiCentangUntuk(
                       developer: user.isDeveloper,
                       admin: user.isAdmin,
@@ -650,7 +682,7 @@ class _IdentityCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: user.handle.isEmpty ? K.accent : K.muted,
-                          fontSize: 12.5,
+                          fontSize: 14.5,
                           fontWeight: user.handle.isEmpty
                               ? FontWeight.w600
                               : FontWeight.w500,
@@ -686,7 +718,7 @@ class _IdentityCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: K.muted,
-                            fontSize: 12.5,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -697,7 +729,16 @@ class _IdentityCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          if (user.email.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              emailTersamarFoto(user.email),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: mutedFoto, fontSize: 13.5),
+            ),
+          ],
+          const SizedBox(height: 12),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -727,8 +768,8 @@ class _IdentityCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 13,
-                  height: 18 / 13,
+                  fontSize: 14.5,
+                  height: 1.45,
                 ),
               ),
             ),
@@ -751,7 +792,7 @@ class _IdentityCard extends StatelessWidget {
                       _teksBergabung(user.createdAt),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 11),
+                      style: TextStyle(color: mutedFoto, fontSize: 12.5),
                     ),
                   ),
                 ],
@@ -759,12 +800,12 @@ class _IdentityCard extends StatelessWidget {
             ),
           ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: 18),
               decoration: BoxDecoration(
                 color: _isianProfil,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(radiusFotoDalam),
               ),
               child: Row(
                 children: [
@@ -774,7 +815,7 @@ class _IdentityCard extends StatelessWidget {
                       onTap: onOpenBookmarks,
                       child: _AngkaRingkas(
                         nilai: '$bookmarkCount',
-                        label: 'BOOKMARK',
+                        label: 'Bookmark',
                       ),
                     ),
                   ),
@@ -785,7 +826,7 @@ class _IdentityCard extends StatelessWidget {
                       onTap: onOpenHistory,
                       child: _AngkaRingkas(
                         nilai: '$watchedCount',
-                        label: 'RIWAYAT',
+                        label: 'Riwayat',
                       ),
                     ),
                   ),
@@ -796,7 +837,7 @@ class _IdentityCard extends StatelessWidget {
                       onTap: onOpenHistory,
                       child: _AngkaRingkas(
                         nilai: '$completedCount',
-                        label: 'SELESAI',
+                        label: 'Selesai',
                       ),
                     ),
                   ),
@@ -827,23 +868,12 @@ class _AngkaRingkas extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 19,
+            fontSize: 23,
             fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
-          ),
-        ),
+        LabelKapitalFoto(label, ukuran: 10),
       ],
     ),
   );
@@ -853,7 +883,7 @@ class _GarisStatistik extends StatelessWidget {
   const _GarisStatistik();
   @override
   Widget build(BuildContext context) =>
-      Container(width: 1, height: 30, color: K.hairlineSoft);
+      Container(width: 1, height: 38, color: K.hairlineSoft);
 }
 
 class _BagianProfil extends StatelessWidget {
@@ -868,22 +898,12 @@ class _BagianProfil extends StatelessWidget {
     children: [
       if (judul != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Semantics(
-            header: true,
-            child: Text(
-              judul!,
-              style: const TextStyle(
-                color: K.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+          child: Semantics(header: true, child: LabelKapitalFoto(judul!)),
         ),
       Material(
         color: _permukaanProfil,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(radiusFoto),
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
@@ -892,9 +912,9 @@ class _BagianProfil extends StatelessWidget {
                 const Divider(
                   height: 1,
                   thickness: 1,
-                  indent: 64,
+                  indent: 80,
                   endIndent: 12,
-                  color: _permukaanProfil,
+                  color: K.hairlineSoft,
                 ),
               items[i],
             ],
@@ -911,11 +931,13 @@ class _BarisMenu extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.warna,
     this.bahaya = false,
     this.memuat = false,
   });
 
   final IconData icon;
+  final Color? warna;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
@@ -924,27 +946,27 @@ class _BarisMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warnaIkon = bahaya ? K.rose : K.accent;
+    final warnaIkon = bahaya ? K.rose : (warna ?? K.accent);
     return Material(
       // Tint bahaya memenuhi baris; radius dipotong permukaan grup.
       color: bahaya ? K.rose.withValues(alpha: 0.09) : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 62),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 74),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  color: warnaIkon.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
+                  color: warnaIkon.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(17),
                 ),
-                child: Icon(icon, color: warnaIkon, size: K.ikonMenu),
+                child: Icon(icon, color: warnaIkon, size: 23),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -956,8 +978,8 @@ class _BarisMenu extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: bahaya ? K.rose : K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -965,7 +987,7 @@ class _BarisMenu extends StatelessWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 12),
+                      style: TextStyle(color: mutedFoto, fontSize: 13),
                     ),
                   ],
                 ),
@@ -985,6 +1007,257 @@ class _BarisMenu extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Banner Premium gaya foto: gradasi ungu berbintang + tombol pill
+/// putih "Aktifkan" (atau "Lihat" bila sudah Premium).
+class _BannerPremium extends StatelessWidget {
+  const _BannerPremium({required this.user});
+  final UserProfile user;
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = user.isPremium;
+    return KartuFoto(
+      gradasi: gradasiFoto,
+      bintang: true,
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(KyoraIcons.star, size: 16, color: K.gold),
+                    const SizedBox(width: 6),
+                    const Flexible(
+                      child: LabelKapitalFoto(
+                        'Kyora Premium',
+                        warna: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  aktif ? 'Premium kamu aktif' : 'Naik kelas jadi Premium',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  aktif
+                      ? 'Centang biru, XP 3×, dan dekorasi eksklusif.'
+                      : 'Centang biru, XP 3×, banner & bingkai eksklusif.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          TombolPilFoto(
+            label: aktif ? 'Lihat' : 'Aktifkan',
+            gaya: GayaTombolFoto.putih,
+            tinggi: 48,
+            onTap: () => openPage(context, const PremiumScreen()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu klaim @username dengan border gradasi ungu–emas.
+class _KartuKlaimUsername extends StatelessWidget {
+  const _KartuKlaimUsername({required this.user, required this.onTap});
+  final UserProfile user;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final punya = user.handle.isNotEmpty;
+    return TekanFoto(
+      onTap: onTap,
+      label: punya ? 'Username @${user.handle}' : 'Klaim username',
+      child: Container(
+        padding: const EdgeInsets.all(1.6),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [K.accent, K.gold, oranyeGift]),
+          borderRadius: BorderRadius.circular(radiusFoto),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: kartuFoto,
+            borderRadius: BorderRadius.circular(radiusFoto - 2),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: gradasiFoto,
+                  borderRadius: BorderRadius.circular(17),
+                ),
+                child: const Icon(
+                  KyoraIcons.accountCircle,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      punya ? '@${user.handle}' : 'Klaim @username kamu',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      punya
+                          ? 'Ketuk untuk mengganti (maks 1×/7 hari)'
+                          : 'Biar gampang dicari & disebut teman',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: mutedFoto, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(KyoraIcons.chevronRight, color: mutedFoto, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Grid SOSIAL dua kolom: kartu besar ikon kotak membulat berwarna.
+class _GridSosial extends StatelessWidget {
+  const _GridSosial();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(IconData, Color, String, String, VoidCallback)>[
+      (
+        KyoraIcons.favorite,
+        K.rose,
+        'Afinitas',
+        'Pasangan, sahabat & hubunganmu',
+        () => openPage(context, const AfinitasScreen()),
+      ),
+      (
+        KyoraIcons.groups,
+        K.accent,
+        'Clan',
+        'Komunitas & gacha clan',
+        () => openPage(context, const ClanScreen()),
+      ),
+      (
+        KyoraIcons.star,
+        K.gold,
+        'Peringkat',
+        'Papan level, giveaway & clan',
+        () => openPage(context, const LeaderboardScreen()),
+      ),
+      (
+        KyoraIcons.notif,
+        K.admin,
+        'Notifikasi',
+        'Balasan, teman & kabar Kyora',
+        () => openPage(context, const NotificationsScreen()),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+          child: Semantics(
+            header: true,
+            child: const LabelKapitalFoto('Sosial'),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, batas) {
+            final lebar = (batas.maxWidth - 12) / 2;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final it in items)
+                  SizedBox(
+                    width: lebar,
+                    child: KartuFoto(
+                      radius: radiusFotoDalam,
+                      padding: const EdgeInsets.all(18),
+                      label: it.$3,
+                      onTap: it.$5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: it.$2.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Icon(it.$1, color: it.$2, size: 25),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            it.$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            it.$4,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: mutedFoto,
+                              fontSize: 12.5,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
@@ -1012,30 +1285,33 @@ class ProfilSkeleton extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: _permukaanProfil,
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(radiusFoto),
                   ),
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: 20),
                   child: Column(
                     children: [
                       SizedBox(
-                        height: 176,
+                        height: 250,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            const Skeleton(height: 176, radius: 0),
+                            const Skeleton(height: 250, radius: 0),
                             Align(
                               alignment: Alignment.bottomCenter,
                               child: Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Container(
-                                  width: 96,
-                                  height: 96,
+                                  width: 122,
+                                  height: 122,
                                   decoration: const BoxDecoration(
                                     color: K.latarTengah,
                                     shape: BoxShape.circle,
                                   ),
                                   padding: const EdgeInsets.all(4),
-                                  child: const Skeleton(height: 88, radius: 44),
+                                  child: const Skeleton(
+                                    height: 114,
+                                    radius: 57,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1078,7 +1354,7 @@ class ProfilSkeleton extends StatelessWidget {
                 ),
                 Material(
                   color: _permukaanProfil,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(radiusFoto),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
@@ -1089,7 +1365,7 @@ class ProfilSkeleton extends StatelessWidget {
                             thickness: 1,
                             indent: 64,
                             endIndent: 12,
-                            color: _permukaanProfil,
+                            color: K.hairlineSoft,
                           ),
                         const SizedBox(
                           height: 62,
@@ -1246,14 +1522,14 @@ class _CollectionScreenState extends State<CollectionScreen>
         isi: isi,
         tombol: [
           (
-            label: 'Cancel',
+            label: 'Batal',
             latar: K.secondary,
             teks: K.muted,
             bold: false,
             hasil: false,
           ),
           (
-            label: 'Delete',
+            label: 'Hapus',
             latar: K.destructiveDeep,
             teks: Colors.white,
             bold: true,
@@ -1269,10 +1545,10 @@ class _CollectionScreenState extends State<CollectionScreen>
     final app = context.read<AppState>();
     final kata = app.appModeLabel.toLowerCase();
     final yes = await _confirmHapus(
-      'Delete this $kata from history?',
-      'History of “${grup.lanjut.animeTitle}” will be removed from Library '
-          'and from the History tab in your profile Activity. '
-          'Your level and XP stay the same.',
+      'Hapus $kata ini dari riwayat?',
+      'Riwayat “${grup.lanjut.animeTitle}” akan dihapus dari Koleksi '
+          'dan tab Riwayat di profilmu. '
+          'Level dan XP kamu tetap sama.',
     );
     if (!yes || !mounted) return;
     await app.deleteHistoryAnime(grup.animeSlug);
@@ -1281,9 +1557,9 @@ class _CollectionScreenState extends State<CollectionScreen>
   Future<void> _deleteSelected() async {
     final app = context.read<AppState>();
     final yes = await _confirmHapus(
-      'Delete ${_selected.length} history items?',
-      'The selected history will be removed from Library and your '
-          'profile Activity. Your level and XP stay the same.',
+      'Hapus ${_selected.length} riwayat?',
+      'Riwayat terpilih akan dihapus dari Koleksi dan profilmu. '
+          'Level dan XP kamu tetap sama.',
     );
     if (!yes || !mounted) return;
     await app.deleteHistoryAnimes({..._selected});
@@ -1303,13 +1579,13 @@ class _CollectionScreenState extends State<CollectionScreen>
           children: [
             _BarisAksiRiwayat(
               icon: KyoraIcons.checkCircle,
-              label: 'Select',
+              label: 'Pilih',
               warna: K.text,
               onTap: () => Navigator.pop(dialog, 'pilih'),
             ),
             _BarisAksiRiwayat(
               icon: KyoraIcons.deleteSweep,
-              label: 'Delete this history',
+              label: 'Hapus riwayat ini',
               warna: K.rose,
               onTap: () => Navigator.pop(dialog, 'hapus'),
             ),
@@ -1317,7 +1593,7 @@ class _CollectionScreenState extends State<CollectionScreen>
         ),
         tombol: [
           (
-            label: 'Close',
+            label: 'Tutup',
             latar: K.biruPopup,
             teks: K.muted,
             bold: false,
@@ -1364,15 +1640,16 @@ class _CollectionScreenState extends State<CollectionScreen>
     }
     return bookmark
         ? _StateMessageKoleksi(
-            title: 'No bookmarks yet',
+            title: 'Belum ada bookmark',
             subtitle:
-                'Mark ${app.appModeLabel.toLowerCase()} with the Save '
-                'button on the detail page.',
+                'Tandai ${app.appModeLabel.toLowerCase()} dengan tombol '
+                'Simpan di halaman detail.',
             icon: KyoraIcons.bookmarkBorder,
           )
         : _StateMessageKoleksi(
-            title: 'No history yet',
-            subtitle: '${app.appModeLabel} you watch will show up here.',
+            title: 'Belum ada riwayat',
+            subtitle:
+                '${app.appModeLabel} yang kamu tonton akan tampil di sini.',
             icon: KyoraIcons.history,
           );
   }
@@ -1399,32 +1676,22 @@ class _CollectionScreenState extends State<CollectionScreen>
                 child: Row(
                   children: [
                     if (!widget.embedded) ...[
-                      GestureDetector(
+                      TombolIkonBulatFoto(
+                        ikon: KyoraIcons.arrowBack,
+                        tooltip: 'Kembali',
+                        ukuran: 46,
                         onTap: () => Navigator.maybePop(context),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: K.kartuTipis,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            KyoraIcons.arrowBack,
-                            size: 18,
-                            color: K.text,
-                          ),
-                        ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                     ],
                     Expanded(
                       child: Text(
-                        'Library',
+                        'Koleksi',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: K.text,
-                          fontSize: widget.embedded ? 26 : 24,
+                          fontSize: widget.embedded ? 30 : 28,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.6,
                         ),
@@ -1433,33 +1700,13 @@ class _CollectionScreenState extends State<CollectionScreen>
                   ],
                 ),
               ),
-              // Tab bersih tanpa garis: hanya latar lembut yang terpilih.
-              Container(
-                decoration: BoxDecoration(
-                  color: K.kartuTipis,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    _TabKoleksi(
-                      label: 'Bookmark',
-                      icon: KyoraIcons.bookmark,
-                      selected: !_history,
-                      onTap: () {
-                        _exitSelection();
-                        setState(() => _history = false);
-                      },
-                    ),
-                    _TabKoleksi(
-                      label: 'History',
-                      icon: KyoraIcons.history,
-                      selected: _history,
-                      onTap: () => setState(() => _history = true),
-                    ),
-                  ],
-                ),
+              TabPilFoto(
+                label: const ['Bookmark', 'Riwayat'],
+                aktif: _history ? 1 : 0,
+                onPilih: (i) {
+                  if (i == 0) _exitSelection();
+                  setState(() => _history = i == 1);
+                },
               ),
               const SizedBox(height: 16),
             ],
@@ -1580,59 +1827,6 @@ class _CollectionScreenState extends State<CollectionScreen>
   }
 }
 
-/// Tab Koleksi tanpa garis: latar gradien lembut saat terpilih,
-/// transparan saat tidak.
-class _TabKoleksi extends StatelessWidget {
-  const _TabKoleksi({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dimens = KyoraDimensScope.of(context);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          constraints: BoxConstraints(minHeight: dimens.tabTinggiMin),
-          decoration: BoxDecoration(
-            gradient: selected ? K.primaryBrush : null,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: selected ? Colors.white : K.muted),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected ? Colors.white : K.muted,
-                    fontSize: dimens.tabFontSp,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Kartu riwayat satu anime — port `HistoryRow` Kotlin: poster penuh
 /// sampai tepi kiri (lebar 138, tinggi min 168), lencana persen, judul,
 /// episode lanjut, bilah progres, tombol putar/penanda pilih.
@@ -1657,8 +1851,8 @@ class _KartuRiwayat extends StatelessWidget {
     final entry = grup.lanjut;
     final persen = (entry.progress * 100).toInt();
     return Material(
-      color: selected ? K.accent.withValues(alpha: 0.20) : K.kartuTipis,
-      borderRadius: BorderRadius.circular(22),
+      color: selected ? K.accent.withValues(alpha: 0.22) : kartuFoto,
+      borderRadius: BorderRadius.circular(radiusFotoDalam),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: membuka && !selecting ? null : onTap,
@@ -1760,7 +1954,7 @@ class _KartuRiwayat extends StatelessWidget {
                         entry.episodeTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 14),
+                        style: TextStyle(color: mutedFoto, fontSize: 14),
                       ),
                       const SizedBox(height: 14),
                       ClipRRect(
@@ -1788,7 +1982,7 @@ class _KartuRiwayat extends StatelessWidget {
                       const SizedBox(height: 7),
                       Text(
                         '$persen% ditonton',
-                        style: const TextStyle(color: K.muted, fontSize: 12.5),
+                        style: TextStyle(color: mutedFoto, fontSize: 12.5),
                       ),
                     ],
                   ),
@@ -1906,13 +2100,13 @@ class _BarisAksiRiwayat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: K.panelIsi,
-    borderRadius: BorderRadius.circular(16),
+    color: kartuFotoDalam,
+    borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Row(
           children: [
             Icon(icon, size: 20, color: warna),
@@ -1955,16 +2149,17 @@ class _BarPilihRiwayat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(22),
+      color: kartuFoto,
+      borderRadius: BorderRadius.circular(50),
+      boxShadow: K.bayanganKartu,
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
     child: Row(
       spacing: 6,
       children: [
         Expanded(
           child: Text(
-            '$jumlah selected',
+            '$jumlah terpilih',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -1983,12 +2178,12 @@ class _BarPilihRiwayat extends StatelessWidget {
             ),
             onPressed: onSemua,
             child: Text(
-              semuaTerpilih ? 'Unselect all' : 'Select all',
+              semuaTerpilih ? 'Batal pilih semua' : 'Pilih semua',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: K.accent,
-                fontSize: 12.5,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -2003,7 +2198,7 @@ class _BarPilihRiwayat extends StatelessWidget {
             ),
             onPressed: onBatal,
             child: const Text(
-              'Cancel',
+              'Batal',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: K.muted, fontSize: 12.5),
@@ -2016,10 +2211,10 @@ class _BarPilihRiwayat extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
               color: K.rose,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(50),
             ),
             child: const Text(
-              'Delete',
+              'Hapus',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 13,
@@ -2054,38 +2249,36 @@ class _StateMessageKoleksi extends StatelessWidget {
     child: Column(
       children: [
         Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: K.kartuTipis,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Icon(icon, size: 24, color: K.muted),
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(color: kartuFoto, shape: BoxShape.circle),
+          child: Icon(icon, size: 30, color: K.accent),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Text(
           title,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             color: K.text,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 11.5),
+          style: TextStyle(color: mutedFoto, fontSize: 13.5, height: 1.45),
         ),
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 16),
           GestureDetector(
             onTap: onAction,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
               decoration: BoxDecoration(
-                gradient: K.primaryBrush,
-                borderRadius: BorderRadius.circular(12),
+                gradient: gradasiFoto,
+                borderRadius: BorderRadius.circular(50),
               ),
               child: Text(
                 actionLabel!,
@@ -2125,7 +2318,7 @@ class _DialogKoleksi extends StatelessWidget {
     backgroundColor: K.sheetSurface,
     surfaceTintColor: Colors.transparent,
     insetPadding: const EdgeInsets.all(24),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: Padding(
@@ -2152,19 +2345,15 @@ class _DialogKoleksi extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 12),
             if (isi != null)
               Text(
                 isi!,
-                style: const TextStyle(
-                  color: K.muted,
-                  fontSize: 12,
-                  height: 17 / 12,
-                ),
+                style: TextStyle(color: mutedFoto, fontSize: 14, height: 1.45),
               ),
             ?anak,
             const SizedBox(height: 20),
@@ -2176,7 +2365,7 @@ class _DialogKoleksi extends StatelessWidget {
                     child: GestureDetector(
                       onTap: () => Navigator.pop(context, t.hasil),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
+                        constraints: const BoxConstraints(minHeight: 54),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: t.latar,

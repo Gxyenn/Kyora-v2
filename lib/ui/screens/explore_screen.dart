@@ -191,21 +191,58 @@ class _ExploreUtamaState extends State<_ExploreUtama>
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
-          child: const Text(
-            'Explore',
-            maxLines: 1,
-            style: TextStyle(
-              color: K.text,
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.6,
-            ),
+          padding: EdgeInsets.fromLTRB(pad, 10, pad, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'KOMUNITAS & PERMAINAN',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: K.accent,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.8,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  Container(
+                    width: 5,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [K.accent, const Color(0xFFF97316)],
+                      ),
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Jelajahi',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.7,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: pad),
           child: _BannerLeaderboard(
             onOpen: (tab) => openPage(
               // Navigator akar: leaderboard layar penuh di atas shell.
@@ -215,13 +252,14 @@ class _ExploreUtamaState extends State<_ExploreUtama>
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(pad + 4, 16, pad + 4, 0),
+          padding: EdgeInsets.fromLTRB(pad + 4, 24, pad + 4, 2),
           child: const Text(
-            'Menu',
+            'MENU UTAMA',
             style: TextStyle(
               color: K.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
             ),
           ),
         ),
@@ -276,8 +314,10 @@ class _TekanState extends State<_Tekan> {
     onTapUp: (_) => setState(() => _ditekan = false),
     onTapCancel: () => setState(() => _ditekan = false),
     child: AnimatedScale(
-      scale: _ditekan ? .96 : 1,
-      duration: const Duration(milliseconds: 180),
+      scale: _ditekan && !MediaQuery.disableAnimationsOf(context) ? .97 : 1,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
       curve: Curves.easeOutBack,
       child: widget.child,
     ),
@@ -353,9 +393,9 @@ class _KartuMenu extends StatelessWidget {
     child: _Tekan(
       onTap: onTap,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(30),
         child: SizedBox(
-          height: 132,
+          height: 148,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -403,8 +443,9 @@ class _KartuMenu extends StatelessWidget {
                               maxLines: 1,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 18,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: -.3,
                               ),
                             ),
                             Text(
@@ -413,7 +454,7 @@ class _KartuMenu extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: .85),
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                               ),
                             ),
                           ],
@@ -723,18 +764,18 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               const Row(
                 children: [
                   Text(
-                    'LEADERBOARD',
+                    'PAPAN PERINGKAT',
                     maxLines: 1,
                     style: TextStyle(
                       color: K.text,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: .8,
+                      letterSpacing: 1.4,
                     ),
                   ),
                   Expanded(
                     child: Text(
-                      'See all ›',
+                      'Lihat semua ›',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -767,7 +808,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   height: _tinggiPodium,
                   child: Center(
                     child: Text(
-                      'Loading…',
+                      'Memuat…',
                       style: TextStyle(color: K.muted, fontSize: 12),
                     ),
                   ),
@@ -792,9 +833,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         if (i != _tab) setState(() => _tab = i);
                       },
                       children: [
-                        _halaman(0, _barisGiveaway, 'No giveaways yet'),
-                        _halaman(1, _barisLevel, 'No level ranking yet'),
-                        _halaman(2, _barisClan, 'No clan ranking yet'),
+                        _halaman(0, _barisGiveaway, 'Belum ada giveaway'),
+                        _halaman(1, _barisLevel, 'Belum ada peringkat level'),
+                        _halaman(2, _barisClan, 'Belum ada peringkat clan'),
                       ],
                     ),
                   ),
@@ -831,7 +872,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
     final isi = aktif ? warna : K.muted;
     final chip = AnimatedContainer(
       duration: _durasiCepat,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
       decoration: BoxDecoration(
         color: warna.withValues(alpha: aktif ? .20 : 0),
         borderRadius: BorderRadius.circular(50),
@@ -848,8 +889,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isi,
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
+                letterSpacing: .6,
               ),
             ),
           ),

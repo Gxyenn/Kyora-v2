@@ -18,10 +18,10 @@ import '../theme.dart';
 
 /// Sudut gelembung: ekor kecil di sisi pengirim.
 BorderRadius sudutGelembung(bool dariAku) => BorderRadius.only(
-  topLeft: Radius.circular(dariAku ? 22 : 6),
-  topRight: const Radius.circular(22),
-  bottomLeft: const Radius.circular(22),
-  bottomRight: Radius.circular(dariAku ? 6 : 22),
+  topLeft: Radius.circular(dariAku ? 26 : 8),
+  topRight: const Radius.circular(26),
+  bottomLeft: const Radius.circular(26),
+  bottomRight: Radius.circular(dariAku ? 8 : 26),
 );
 
 /// Dekorasi gelembung chat standar (global/DM/clan/catur): kaca bergradasi
@@ -38,11 +38,12 @@ BoxDecoration dekorasiGelembung({
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: sorot
-        ? [K.tagIsi, K.tagIsi]
+        ? [K.gold.withValues(alpha: .30), K.gold.withValues(alpha: .16)]
         : kyroom && dariAku
-        ? [K.action.withValues(alpha: .46), K.action.withValues(alpha: .20)]
-        : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
+        ? [K.action.withValues(alpha: .55), K.action.withValues(alpha: .28)]
+        : const [Color(0x22FFFFFF), Color(0x0DFFFFFF)],
   ),
+  border: Border.all(color: K.hairlineSoft),
   borderRadius: sudutGelembung(dariAku),
 );
 
@@ -53,13 +54,14 @@ class ChatDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(6),
+    padding: const EdgeInsets.all(7),
     decoration: BoxDecoration(
-      // Warna polos permukaan sheet (Kotlin ChatDock solid), tanpa gradien.
+      // Pill dock: permukaan sheet solid + garis rambut, radius kartu besar.
       color: K.chatBar,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(32),
+      border: Border.all(color: K.hairline),
       boxShadow: const [
-        BoxShadow(color: Colors.black54, blurRadius: 14, offset: Offset(0, 4)),
+        BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 6)),
       ],
     ),
     child: Column(mainAxisSize: MainAxisSize.min, children: children),
@@ -76,11 +78,15 @@ class TombolChat extends StatelessWidget {
     this.onTap, {
     super.key,
     this.warna,
+    this.latar,
   });
   final IconData ikon;
   final String keterangan;
   final VoidCallback? onTap;
   final Color? warna;
+
+  /// Isian lingkaran; bawaan netral, aktif bisa ungu elektrik.
+  final Color? latar;
 
   @override
   Widget build(BuildContext context) {
@@ -91,16 +97,17 @@ class TombolChat extends StatelessWidget {
         tooltip: keterangan,
         onPressed: onTap,
         style: IconButton.styleFrom(
-          backgroundColor: K.chatAksiIsi,
+          backgroundColor: latar ?? K.chatAksiIsi,
           disabledBackgroundColor: K.chatAksiIsi,
           foregroundColor: warna ?? K.secondaryText,
           disabledForegroundColor: K.muted,
+          shape: const CircleBorder(),
           fixedSize: Size(ukuran, ukuran),
           minimumSize: Size(ukuran, ukuran),
           padding: EdgeInsets.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        icon: Icon(ikon, size: K.ikonMenu),
+        icon: Icon(ikon, size: K.ikonMenu + 1),
       ),
     );
   }
@@ -128,11 +135,16 @@ class TombolTambahChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedRotation(
     turns: terbuka ? 0.125 : 0,
-    duration: const Duration(milliseconds: 180),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    curve: Curves.easeOutCubic,
     child: TombolChat(
       KyoraIcons.plus,
       terbuka ? 'Tutup lampiran' : 'Tambah',
       aktif ? onTap : null,
+      warna: terbuka ? Colors.white : null,
+      latar: terbuka ? K.action : null,
     ),
   );
 }
@@ -161,19 +173,20 @@ class TombolKirimChat extends StatelessWidget {
       label: keterangan,
       child: Material(
         color: Colors.transparent,
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(50),
           child: Container(
-            width: K.sentuhMin,
+            width: 54,
             height: K.sentuhMin,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              // Polos aksen, tanpa gradien (permintaan owner).
-              color: aktif ? K.action : K.chatAksiIsi,
-              shape: BoxShape.circle,
+              // CTA pill ungu elektrik saat siap kirim.
+              gradient: aktif ? K.primaryBrush : null,
+              color: aktif ? null : K.chatAksiIsi,
+              borderRadius: BorderRadius.circular(50),
             ),
             child: mengirim
                 ? const SizedBox(
@@ -189,13 +202,13 @@ class TombolKirimChat extends StatelessWidget {
                     labelTunggu!,
                     style: TextStyle(
                       color: aktif ? Colors.white : K.muted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
                     ),
                   )
                 : Icon(
                     KyoraIcons.send,
-                    size: K.ikonMenu - 1,
+                    size: K.ikonMenu,
                     color: aktif ? Colors.white : K.muted,
                   ),
           ),
@@ -220,18 +233,18 @@ class ChatBalasBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 6),
-    padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+    margin: const EdgeInsets.only(bottom: 7),
+    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
     decoration: BoxDecoration(
       color: K.chatBalasIsi,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
     ),
     child: Row(
       children: [
         CircleAvatar(
-          radius: 15,
-          backgroundColor: K.accent.withValues(alpha: .18),
-          child: Icon(ikon, size: 15, color: K.accent),
+          radius: 16,
+          backgroundColor: K.action,
+          child: Icon(ikon, size: 16, color: Colors.white),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -245,8 +258,8 @@ class ChatBalasBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               if (cuplikan.isNotEmpty)
@@ -254,7 +267,7 @@ class ChatBalasBar extends StatelessWidget {
                   cuplikan,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 11),
+                  style: const TextStyle(color: K.muted, fontSize: 12.5),
                 ),
             ],
           ),
@@ -279,14 +292,14 @@ class ChatBalasBar extends StatelessWidget {
 /// Dekorasi kolom teks yang menyatu dengan dock.
 InputDecoration dekorasiChat(String petunjuk) => InputDecoration(
   hintText: petunjuk,
-  hintStyle: const TextStyle(color: K.muted),
+  hintStyle: const TextStyle(color: K.muted, fontSize: 15),
   counterText: '',
   isDense: true,
   filled: false,
   border: InputBorder.none,
   enabledBorder: InputBorder.none,
   focusedBorder: InputBorder.none,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
 );
 
 /// Bar input chat bersama: [atas] (panel balas/edit, chip foto, saran
@@ -356,7 +369,7 @@ class BarInputChat extends StatelessWidget {
                 onSubmitted: onSubmitted,
                 style: TextStyle(
                   color: K.text,
-                  fontSize: dimens.chatInputSp,
+                  fontSize: dimens.chatInputSp + 0.5,
                   height: dimens.chatInputLineHeight / dimens.chatInputSp,
                 ),
                 decoration: dekorasiChat(petunjuk),
@@ -418,7 +431,7 @@ class _GeserBalasChatState extends State<GeserBalasChat>
     // pembuatan AnimationController (lookup ancestor saat unmount).
     _balik = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 240),
     );
   }
 
@@ -429,6 +442,10 @@ class _GeserBalasChatState extends State<GeserBalasChat>
   }
 
   void _snapBack() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _geser = 0);
+      return;
+    }
     _animasiBalik = Tween<double>(begin: _geser, end: 0).animate(
       CurvedAnimation(parent: _balik, curve: Curves.easeOutCubic),
     )..addListener(() => setState(() => _geser = _animasiBalik!.value));
@@ -476,13 +493,17 @@ class _GeserBalasChatState extends State<GeserBalasChat>
                     scale:
                         0.7 + 0.3 * math.min(alfa / GeserBalasChat.ambang, 1),
                     child: Container(
-                      width: 28,
-                      height: 28,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .18),
+                        gradient: K.primaryBrush,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(KyoraIcons.reply, size: 16, color: K.accent),
+                      child: const Icon(
+                        KyoraIcons.reply,
+                        size: 17,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -668,12 +689,20 @@ class _PanelBawahChatState extends State<PanelBawahChat>
             // Saat keyboard bergerak (atau baru selesai), tinggi mengikuti
             // inset tiap frame; animasi hanya untuk buka/tutup panel
             // tanpa keyboard terlibat.
-            duration: inset == 0 && insetSebelumnya == 0
-                ? const Duration(milliseconds: 220)
+            duration:
+                inset == 0 &&
+                    insetSebelumnya == 0 &&
+                    !MediaQuery.disableAnimationsOf(context)
+                ? const Duration(milliseconds: 260)
                 : Duration.zero,
             curve: Curves.easeOutCubic,
             height: tinggi,
-            color: K.sheetSurface,
+            decoration: const BoxDecoration(
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              border: Border(top: BorderSide(color: K.hairline)),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: ClipRect(
               child: OverflowBox(
                 alignment: Alignment.topCenter,
@@ -705,27 +734,49 @@ class _PanelLampiran extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
     children: [
       for (final a in aksi)
-        InkWell(
-          onTap: a.onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: K.chatAksiIsi,
-                  child: Icon(a.ikon, size: K.ikonMenu, color: K.accent),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: a.onTap,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                const SizedBox(width: 14),
-                Text(
-                  a.label,
-                  style: const TextStyle(color: K.text, fontSize: 14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: K.action.withValues(alpha: .22),
+                      child: Icon(a.ikon, size: 22, color: K.accent),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        a.label,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      KyoraIcons.chevronRight,
+                      size: 18,
+                      color: K.muted,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

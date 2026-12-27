@@ -9,6 +9,7 @@ import '../../data/suara_gacha.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_ui.dart' show Foto;
 import '../widgets/gacha_banner.dart';
 import '../widgets/gacha_ui.dart';
 import '../widgets/warna_nama.dart';
@@ -170,7 +171,10 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text(_tab == 1 ? 'Gacha Warna Nama' : 'Gacha Border'),
+        title: Text(
+          _tab == 1 ? 'Gacha Warna Nama' : 'Gacha Border',
+          style: Foto.judul(26),
+        ),
       ),
       body: TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: _aksenTujuan),
@@ -193,7 +197,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                   child: Text(
                     _galat ?? 'Memuat…',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted, fontSize: 13),
+                    style: const TextStyle(color: K.muted, fontSize: 14),
                   ),
                 )
               else ...[
@@ -223,7 +227,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                   children: [
                     Expanded(
                       child: TombolSummon(
-                        label: 'Summon 1x',
+                        label: 'Tarik 1×',
                         utama: false,
                         harga: data.hargaTarik,
                         bebas: data.takTerbatas,
@@ -240,7 +244,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: TombolSummon(
-                        label: 'Summon 10x',
+                        label: 'Tarik 10×',
                         utama: true,
                         harga: data.hargaTarik10,
                         bebas: data.takTerbatas,
@@ -264,7 +268,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFFFFD98A),
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -277,7 +281,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: aksen,
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -339,7 +343,7 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
     final kolom = widget.hasil.hasil.length == 1 ? 1 : 3;
     final tampil = widget.hasil.hasil.take(_terbuka).toList();
     return PopupGacha(
-      judul: 'Hasil Summon',
+      judul: 'Hasil Tarikan',
       aksen: widget.aksen,
       ikon: const IkonKyrstal(ukuran: 46),
       onTutup: () {
@@ -379,7 +383,7 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
                   ? 'Warna tersimpan di koleksi'
                   : 'Border tersimpan di koleksi',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFC9C4F0), fontSize: 11),
+              style: const TextStyle(color: Color(0xFFC9C4F0), fontSize: 12),
             ),
           ),
           TombolPopupGacha(
@@ -468,7 +472,7 @@ class _KartuHasilPersonal extends StatelessWidget {
                       : 'Kembar',
                   style: TextStyle(
                     color: h.baru ? Colors.white : const Color(0xFFC9C4F0),
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -559,7 +563,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
               decoration: BoxDecoration(
                 color: warna.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(28),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -579,12 +583,12 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                     b.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
                   ),
                   if (punya.contains(b.id))
                     Text(
                       'Dimiliki',
-                      style: TextStyle(color: warna, fontSize: 9.5),
+                      style: TextStyle(color: warna, fontSize: 10.5),
                     ),
                 ],
               ),
@@ -629,7 +633,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -637,7 +641,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                   labelRaritasKode(raritasBorderGacha(b.id)),
                   style: TextStyle(
                     color: warnaRaritasKode(raritasBorderGacha(b.id)),
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -645,7 +649,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                   padding: EdgeInsets.only(top: 10),
                   child: Text(
                     'Ketuk untuk menutup',
-                    style: TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ),
               ],
@@ -716,7 +720,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
               decoration: BoxDecoration(
                 color: warna.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(28),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -736,12 +740,12 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                     g.value.$1,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
                   ),
                   if (punya.contains(g.key))
                     Text(
                       'Dimiliki',
-                      style: TextStyle(color: warna, fontSize: 9.5),
+                      style: TextStyle(color: warna, fontSize: 10.5),
                     ),
                 ],
               ),
@@ -786,7 +790,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 20,
+                    fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -794,7 +798,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                   labelRaritasKode(raritasWarnaNama(g.key)),
                   style: TextStyle(
                     color: warnaRaritasKode(raritasWarnaNama(g.key)),
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -802,7 +806,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                   padding: EdgeInsets.only(top: 10),
                   child: Text(
                     'Ketuk untuk menutup',
-                    style: TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ),
               ],

@@ -29,6 +29,7 @@ class GelombangSuara extends StatefulWidget {
 class _GelombangSuaraState extends State<GelombangSuara>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fase;
+  bool _diam = false;
 
   @override
   void initState() {
@@ -41,15 +42,22 @@ class _GelombangSuaraState extends State<GelombangSuara>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _diam = MediaQuery.disableAnimationsOf(context);
+    _aturFase();
+  }
+
+  @override
   void didUpdateWidget(covariant GelombangSuara oldWidget) {
     super.didUpdateWidget(oldWidget);
     _aturFase();
   }
 
-  /// Fase hanya berputar saat ada suara: ticker abadi membakar frame dan
-  /// membuat layar tidak pernah diam.
+  /// Fase hanya berputar saat ada suara (dan gerak tidak dikurangi):
+  /// ticker abadi membakar frame dan membuat layar tidak pernah diam.
   void _aturFase() {
-    final aktif = widget.level > 0.02;
+    final aktif = widget.level > 0.02 && !_diam;
     if (aktif && !_fase.isAnimating) _fase.repeat();
     if (!aktif && _fase.isAnimating) _fase.stop();
   }
@@ -64,7 +72,7 @@ class _GelombangSuaraState extends State<GelombangSuara>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _fase,
     builder: (_, _) {
-      final fase = _fase.value * 2 * math.pi;
+      final fase = _diam ? 0.0 : _fase.value * 2 * math.pi;
       return SizedBox(
         height: widget.tinggiMax,
         child: Row(
@@ -119,6 +127,7 @@ class CincinBicara extends StatefulWidget {
 class _CincinBicaraState extends State<CincinBicara>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fase;
+  bool _diam = false;
 
   @override
   void initState() {
@@ -131,15 +140,22 @@ class _CincinBicaraState extends State<CincinBicara>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _diam = MediaQuery.disableAnimationsOf(context);
+    _aturFase();
+  }
+
+  @override
   void didUpdateWidget(covariant CincinBicara oldWidget) {
     super.didUpdateWidget(oldWidget);
     _aturFase();
   }
 
-  /// Fase hanya berputar saat ada suara: ticker abadi membakar frame dan
-  /// membuat layar tidak pernah diam.
+  /// Fase hanya berputar saat ada suara (dan gerak tidak dikurangi):
+  /// ticker abadi membakar frame dan membuat layar tidak pernah diam.
   void _aturFase() {
-    final aktif = widget.level > 0.02;
+    final aktif = widget.level > 0.02 && !_diam;
     if (aktif && !_fase.isAnimating) _fase.repeat();
     if (!aktif && _fase.isAnimating) _fase.stop();
   }
@@ -159,7 +175,7 @@ class _CincinBicaraState extends State<CincinBicara>
         size: Size.square(widget.ukuran),
         painter: _CincinPainter(
           level: widget.level.clamp(0.0, 1.0),
-          fase: _fase.value,
+          fase: _diam ? 0 : _fase.value,
           warna: K.accent,
         ),
       ),
@@ -241,14 +257,32 @@ class TombolPanggilan extends StatelessWidget {
           children: [
             GestureDetector(
               onTap: onTap,
-              child: Container(
-                width: 50,
-                height: 50,
+              child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: aktif ? w.withValues(alpha: 0.2) : K.surface,
+                  gradient: aktif && warna == null ? K.primaryBrush : null,
+                  color: aktif
+                      ? (warna == null ? null : w.withValues(alpha: 0.22))
+                      : K.surface,
+                  border: Border.all(
+                    color: aktif ? w.withValues(alpha: 0.55) : K.hairlineSoft,
+                  ),
                 ),
-                child: Icon(ikon, size: 22, color: aktif ? w : K.text),
+                child: Icon(
+                  ikon,
+                  size: 24,
+                  color: aktif && warna == null
+                      ? Colors.white
+                      : aktif
+                      ? w
+                      : K.text,
+                ),
               ),
             ),
             if (lencana > 0)
@@ -262,16 +296,16 @@ class TombolPanggilan extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: K.rose,
+                    color: K.gold,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     lencana > 99 ? '99+' : '$lencana',
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF241A00),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -281,9 +315,12 @@ class TombolPanggilan extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: aktif ? K.text : K.muted,
+            fontSize: 11.5,
             fontWeight: FontWeight.w700,
           ),
         ),

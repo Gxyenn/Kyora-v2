@@ -6,7 +6,7 @@ import 'package:flutter/physics.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
-import 'clan_ui.dart' show bacaPath;
+import 'clan_ui.dart' show Foto, FotoLabel, FotoTekan, bacaPath;
 
 /// Komponen + logika bersama gacha personal (Border/Warna Nama) dan gacha
 /// clan, disalin dari `GachaUi.kt`, `KyrstalScreen.kt`, `ClanGacha.kt`,
@@ -292,7 +292,7 @@ class KapsulKyrstal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(8, 5, 14, 5),
+    padding: const EdgeInsets.fromLTRB(10, 7, 18, 7),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
         colors: [Color(0xFF2B2655), Color(0xFF1C1A33)],
@@ -302,7 +302,7 @@ class KapsulKyrstal extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const IkonKyrstal(ukuran: 22),
+        const IkonKyrstal(ukuran: 26),
         const SizedBox(width: 6),
         Text(
           takTerbatas ? '∞' : formatAngkaGacha(saldo),
@@ -334,12 +334,25 @@ class TombolHadiah extends StatelessWidget {
     child: GestureDetector(
       onTap: onClick,
       child: Container(
-        width: 44,
-        height: 44,
+        width: 52,
+        height: 52,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: aksen.withValues(alpha: .18),
-          borderRadius: BorderRadius.circular(14),
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(Foto.oranyeGift, Colors.white, .25)!,
+              Foto.oranyeGift,
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Foto.oranyeGift.withValues(alpha: .45),
+              blurRadius: 18,
+            ),
+          ],
         ),
         child: const Icon(KyoraIcons.gift, color: Colors.white, size: 22),
       ),
@@ -363,38 +376,35 @@ class KartuSaldoKyr extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [aksen.withValues(alpha: .16), const Color(0x08FFFFFF)],
+        colors: [
+          Color.alphaBlend(aksen.withValues(alpha: .28), Foto.kartu),
+          Foto.kartu,
+        ],
       ),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(Foto.radiusKartu),
+      border: Border.all(color: aksen.withValues(alpha: .35)),
     ),
     child: Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 54,
+          height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: aksen.withValues(alpha: .16),
             shape: BoxShape.circle,
           ),
-          child: const IkonKyrstal(ukuran: 26),
+          child: const IkonKyrstal(ukuran: 34),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Saldo Kyrstal',
-                style: TextStyle(
-                  color: K.muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const FotoLabel('Saldo Kyrstal'),
               Text(
                 takTerbatas ? '∞' : formatAngkaGacha(saldo),
                 maxLines: 1,
@@ -402,7 +412,7 @@ class KartuSaldoKyr extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 22,
+                  fontSize: 24,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -512,8 +522,8 @@ class TombolSummon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isi = Container(
-      constraints: const BoxConstraints(minHeight: 42),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         gradient: utama
             ? LinearGradient(
@@ -522,7 +532,7 @@ class TombolSummon extends StatelessWidget {
             : const LinearGradient(
                 colors: [Color(0x14FFFFFF), Color(0x14FFFFFF)],
               ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -533,8 +543,8 @@ class TombolSummon extends StatelessWidget {
             softWrap: false,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 1),
@@ -549,7 +559,7 @@ class TombolSummon extends StatelessWidget {
                 softWrap: false,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: .85),
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -561,9 +571,10 @@ class TombolSummon extends StatelessWidget {
     return Opacity(
       opacity: aktif ? 1 : .45,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: GestureDetector(
+        borderRadius: BorderRadius.circular(50),
+        child: FotoTekan(
           onTap: aktif ? onClick : null,
+          aktif: aktif,
           child: utama && aktif
               ? _KilapSummon(
                   durasi: const Duration(milliseconds: 2800),
@@ -597,7 +608,7 @@ class TombolSummonClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isi = Container(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -606,7 +617,7 @@ class TombolSummonClan extends StatelessWidget {
               ? [aksen, aksen.withValues(alpha: .62)]
               : const [Color(0x14FFFFFF), Color(0x14FFFFFF)],
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Column(
         children: [
@@ -614,8 +625,8 @@ class TombolSummonClan extends StatelessWidget {
             label,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 2),
@@ -634,7 +645,7 @@ class TombolSummonClan extends StatelessWidget {
                   formatAngkaGacha(harga),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -647,9 +658,10 @@ class TombolSummonClan extends StatelessWidget {
     return Opacity(
       opacity: aktif ? 1 : .45,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: GestureDetector(
+        borderRadius: BorderRadius.circular(50),
+        child: FotoTekan(
           onTap: aktif ? onClick : null,
+          aktif: aktif,
           child: emas && aktif
               ? _KilapSummon(
                   durasi: const Duration(milliseconds: 2700),
@@ -684,7 +696,7 @@ class TabJenisGacha extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onPilih(i),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   gradient: i == pilih
@@ -698,7 +710,7 @@ class TabJenisGacha extends StatelessWidget {
                   i == 0 ? 'Border' : 'Warna Nama',
                   style: TextStyle(
                     color: i == pilih ? Colors.white : const Color(0xFFC9C4F0),
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -738,7 +750,7 @@ class HeaderKoleksi extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 17,
+              fontSize: 19,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -756,7 +768,7 @@ class HeaderKoleksi extends StatelessWidget {
             softWrap: false,
             style: TextStyle(
               color: aksen,
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -767,12 +779,12 @@ class HeaderKoleksi extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Text(
-              'Refresh',
+              'Segarkan',
               maxLines: 1,
               softWrap: false,
               style: TextStyle(
                 color: aksen,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -801,10 +813,10 @@ class KartuAksiGacha extends StatelessWidget {
     onTap: onClick,
     child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       decoration: BoxDecoration(
         color: const Color(0x0FFFFFFF),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         children: [
@@ -813,7 +825,7 @@ class KartuAksiGacha extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(
               color: K.text,
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -823,7 +835,7 @@ class KartuAksiGacha extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: aksen,
-              fontSize: 9.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -851,7 +863,7 @@ class ChipPityKecil extends StatelessWidget {
     ),
     child: Text(
       teks,
-      style: TextStyle(color: warna, fontSize: 10, fontWeight: FontWeight.w800),
+      style: TextStyle(color: warna, fontSize: 11, fontWeight: FontWeight.w800),
     ),
   );
 }
@@ -976,7 +988,7 @@ class PopupGacha extends StatelessWidget {
               aksen.withValues(alpha: .02),
             ],
           ),
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(32),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -989,7 +1001,7 @@ class PopupGacha extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                   letterSpacing: letterSpacing,
                 ),
@@ -1015,8 +1027,8 @@ class TombolPopupGacha extends StatelessWidget {
     required this.label,
     required this.aksen,
     required this.onClick,
-    this.paddingVertikal = 11,
-    this.fontSize = 14,
+    this.paddingVertikal = 15,
+    this.fontSize = 15,
   });
   final String label;
   final Color aksen;
@@ -1032,7 +1044,7 @@ class TombolPopupGacha extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: aksen.withValues(alpha: .32),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
         label,
@@ -1072,7 +1084,7 @@ class KartuHasilGacha extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: warna.withValues(alpha: .14),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: child,
     ),
@@ -1105,7 +1117,7 @@ class KepalaHadiah extends StatelessWidget {
             judul,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -1118,7 +1130,7 @@ class KepalaHadiah extends StatelessWidget {
               'Tutup',
               style: TextStyle(
                 color: warnaTutup,
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1158,7 +1170,7 @@ class ChipTingkatHadiah extends StatelessWidget {
         label,
         style: TextStyle(
           color: pilih ? Colors.white : warna,
-          fontSize: 12,
+          fontSize: 13,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1211,7 +1223,7 @@ class LayarHadiahGacha extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Text(
                 subjudul,
-                style: const TextStyle(color: K.muted, fontSize: 11),
+                style: const TextStyle(color: K.muted, fontSize: 12),
               ),
             ),
           ),

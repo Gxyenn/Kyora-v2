@@ -67,11 +67,14 @@ void main() {
   group('chat tanpa tema obrolan', () {
     test('token gelembung/bar tenang dari K, bukan katalog tema', () {
       expect(K.chatBubbleLain, K.kartuTipis);
-      expect(K.chatBubbleSendiri, K.action.withValues(alpha: 0.20));
+      expect(K.chatBubbleSendiri, K.action.withValues(alpha: 0.42));
       expect(K.chatBar, K.sheetSurface);
       expect(dekorasiGelembung(dariAku: true).gradient, isNotNull);
       expect(dekorasiGelembung(dariAku: false).gradient, isNotNull);
-      expect(dekorasiGelembung(dariAku: false).border, isNull);
+      // Gelembung orang lain: garis hairline sangat lembut, bukan border keras.
+      final border = dekorasiGelembung(dariAku: false).border;
+      expect(border, isNotNull);
+      expect(border!.top.color, K.hairlineSoft);
     });
 
     testWidgets(
@@ -146,7 +149,7 @@ void main() {
   });
 
   group('bar input chat', () {
-    testWidgets('320dp + font besar: tidak overflow, kirim 44dp', (
+    testWidgets('320dp + font besar: tidak overflow, kirim pill 54x48', (
       tester,
     ) async {
       final controller = TextEditingController(
@@ -195,12 +198,9 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      // Kolom tulis masih lega, tombol kirim area sentuh penuh.
+      // Kolom tulis masih lega, tombol kirim pill 54x48.
       expect(tester.getSize(find.byType(TextField)).width, greaterThan(80));
-      expect(
-        tester.getSize(find.byType(TombolKirimChat)),
-        const Size(K.sentuhMin, K.sentuhMin),
-      );
+      expect(tester.getSize(find.byType(TombolKirimChat)), const Size(54, 48));
       // Tombol aksi kompak 36dp, ikon menu 20dp seragam.
       final tombol = tester.getSize(find.byType(TombolChat).first);
       expect(tombol.width, 40); // 36 + padding kanan 4
@@ -210,7 +210,17 @@ void main() {
           matching: find.byType(Icon),
         ),
       )) {
-        expect(ikon.size, anyOf(K.ikonMenu, K.ikonMenu - 1, K.ikonKecil, 15));
+        expect(
+          ikon.size,
+          anyOf(
+            K.ikonAksi - 1,
+            K.ikonMenu,
+            K.ikonMenu - 1,
+            K.ikonKecil,
+            16,
+            15,
+          ),
+        );
       }
 
       await tester.tap(find.byType(TombolKirimChat));
@@ -255,10 +265,10 @@ void main() {
 
   group('ikon seragam', () {
     test('token ikon + tema bawaan satu ukuran/warna/sentuh', () {
-      expect(K.ikonKecil, 18);
-      expect(K.ikonMenu, 20);
-      expect(K.ikonAksi, 22);
-      expect(K.sentuhMin, 44);
+      expect(K.ikonKecil, 19);
+      expect(K.ikonMenu, 22);
+      expect(K.ikonAksi, 24);
+      expect(K.sentuhMin, 48);
       expect(K.theme.iconTheme.size, K.ikonAksi);
       expect(K.theme.iconTheme.color, K.text);
       final gaya = K.theme.iconButtonTheme.style!;
@@ -269,7 +279,7 @@ void main() {
       expect(gaya.iconSize!.resolve({}), K.ikonAksi);
     });
 
-    testWidgets('navbar 320dp: ikon Kyora satu ukuran, tanpa label', (
+    testWidgets('navbar 320dp: ikon Kyora satu ukuran, label hanya tab aktif', (
       tester,
     ) async {
       var terpilih = 0;
@@ -308,16 +318,20 @@ void main() {
         KyoraIcons.bookmark,
         KyoraIcons.person,
       ]);
-      // Semua ikon navbar ukuran dimens yang sama (kompak 20dp).
+      // Semua ikon navbar ukuran dimens yang sama (kompak 23dp).
       expect(
         ikon.every((i) => i.size == KyoraDimens.hitung(320).navBarIkon),
         isTrue,
       );
-      expect(find.text('Home'), findsNothing);
+      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Profil'), findsNothing);
 
       await tester.tap(find.byIcon(KyoraIcons.person));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(terpilih, 4);
+      expect(find.text('Profil'), findsOneWidget);
+      expect(find.text('Beranda'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

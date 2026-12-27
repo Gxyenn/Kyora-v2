@@ -298,7 +298,7 @@ void main() {
       expect(find.text('Super'), findsOneWidget);
       expect(find.text('Jarak antar halaman'), findsOneWidget);
       expect(find.text('Layar tetap menyala'), findsOneWidget);
-      expect(find.text('Auto scroll lanjut chapter'), findsOneWidget);
+      expect(find.text('Gulir otomatis lanjut chapter'), findsOneWidget);
       expect(find.text('Redupkan layar'), findsOneWidget);
       await tester.tap(find.text('Berjarak'));
       await tester.pump();

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/profile_backdrop.dart';
 
 /// Layar atur foto/background — port `AvatarCropScreen.kt` +
 /// `BackgroundCropScreen.kt` Kotlin.
@@ -160,44 +161,14 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: _sibuk
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
-                    icon: const Icon(KyoraIcons.arrowBack, color: K.text),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.judul,
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const Text(
-                          'Cubit untuk memperbesar, geser untuk memposisikan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: K.muted, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            HeaderFoto(
+              judul: widget.judul,
+              subjudul: 'Cubit untuk memperbesar, geser untuk memposisikan',
+              onKembali: _sibuk ? null : () => Navigator.of(context).maybePop(),
             ),
             Expanded(
               child: LayoutBuilder(
@@ -236,7 +207,7 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                         RepaintBoundary(
                           key: _kanvas,
                           child: ColoredBox(
-                            color: K.background,
+                            color: K.latarBawah,
                             child: Center(
                               child: Transform(
                                 alignment: Alignment.center,
@@ -283,33 +254,26 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Text(
-                      'Ukuran',
-                      style: TextStyle(
-                        color: K.muted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    const LabelKapitalFoto('Ukuran'),
                     const SizedBox(width: 8),
                     for (final (label, rasio) in _rasioPilihan) ...[
                       GestureDetector(
                         onTap: () => setState(() => _rasio = rasio),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
+                            horizontal: 18,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            gradient: _rasio == rasio ? K.primaryBrush : null,
-                            color: _rasio == rasio ? null : K.secondary,
+                            gradient: _rasio == rasio ? gradasiFoto : null,
+                            color: _rasio == rasio ? null : kartuFoto,
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
                             label,
                             style: TextStyle(
-                              color: _rasio == rasio ? Colors.white : K.muted,
-                              fontSize: 11,
+                              color: _rasio == rasio ? Colors.white : mutedFoto,
+                              fontSize: 13.5,
                               fontWeight: _rasio == rasio
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -330,9 +294,13 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                     onPressed: _sibuk
                         ? null
                         : () => Navigator.of(context).maybePop(),
-                    child: const Text(
+                    child: Text(
                       'Batal',
-                      style: TextStyle(color: K.muted, fontSize: 13),
+                      style: TextStyle(
+                        color: mutedFoto,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -343,8 +311,9 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                           : _potong,
                       style: FilledButton.styleFrom(
                         backgroundColor: K.aksiIsi,
+                        minimumSize: const Size(180, 56),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(50),
                         ),
                       ),
                       child: _sibuk
@@ -352,7 +321,8 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                               'Memotong…',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 12.5,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
                               ),
                             )
                           : Row(
@@ -414,14 +384,17 @@ class _PelukisTopeng extends CustomPainter {
       ..fillType = PathFillType.evenOdd;
     canvas.drawPath(luar, Paint()..color = const Color(0xB3000000));
     final garis = Paint()
-      ..color = Colors.white.withValues(alpha: 0.9)
+      ..color = K.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     if (lingkaran) {
       canvas.drawCircle(tengah, bingkai.width / 2, garis);
     } else {
-      canvas.drawRect(rect, garis);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(24)),
+        garis,
+      );
     }
   }
 

@@ -8,7 +8,7 @@ import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
-import 'clan_ui.dart' show warnaHexClan;
+import 'clan_ui.dart' show Foto, FotoTekan, warnaHexClan;
 import 'gacha_ui.dart';
 import 'warna_nama.dart';
 
@@ -52,7 +52,7 @@ class _KetukKenyalState extends State<KetukKenyal>
     }
     _c.animateWith(
       SpringSimulation(
-        SpringDescription.withDampingRatio(mass: 1, stiffness: 1500, ratio: .5),
+        SpringDescription.withDampingRatio(mass: 1, stiffness: 900, ratio: .85),
         _c.value,
         tujuan,
         0,
@@ -72,7 +72,7 @@ class _KetukKenyalState extends State<KetukKenyal>
     onTapDown: widget.aktif
         ? (_) {
             _ditekan = true;
-            _animasi(.92);
+            _animasi(.97);
           }
         : null,
     onTapUp: widget.aktif
@@ -216,7 +216,7 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
         if (info != null && punya.isEmpty)
           const Text(
             'Belum ada border. Summon untuk mengoleksi border.',
-            style: TextStyle(color: K.muted, fontSize: 12),
+            style: TextStyle(color: K.muted, fontSize: 13),
           ),
         AnimatedSize(
           duration: const Duration(milliseconds: 260),
@@ -263,7 +263,7 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
                   'Tampilkan lebih banyak (${punya.length - _tampil})',
                   style: const TextStyle(
                     color: Color(0xFF7052E8),
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -271,7 +271,7 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
             ),
           ),
         if (_pesan != null)
-          Text(_pesan!, style: const TextStyle(color: K.muted, fontSize: 12)),
+          Text(_pesan!, style: const TextStyle(color: K.muted, fontSize: 13)),
       ],
     );
   }
@@ -279,13 +279,20 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
   Widget _ubin(BorderKoleksi b) {
     final dipakai = _terpasang.split(',').first == b.id;
     final ubin = AnimatedContainer(
-      duration: const Duration(milliseconds: 280),
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
         color: dipakai
-            ? K.accent.withValues(alpha: .16)
-            : const Color(0x0FFFFFFF),
-        borderRadius: BorderRadius.circular(16),
+            ? Color.alphaBlend(K.accent.withValues(alpha: .22), Foto.kartu)
+            : Foto.kartu,
+        borderRadius: BorderRadius.circular(Foto.radiusDalam),
+        border: Border.all(
+          color: dipakai
+              ? K.accent.withValues(alpha: .65)
+              : warnaRaritasKode(b.raritas.code).withValues(alpha: .35),
+        ),
       ),
       child: Column(
         children: [
@@ -294,7 +301,7 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
             child: Center(
               child: FramedAvatar(
                 url: context.read<AppState>().user?.avatar ?? '',
-                size: 48,
+                size: 56,
                 frameId: b.id,
                 userId: context.read<AppState>().user?.id ?? '',
               ),
@@ -305,14 +312,20 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
             frameById(b.id)?.name ?? b.id,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: K.text, fontSize: 11.5),
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Text(
-            b.raritas.label,
+            b.raritas.label.toUpperCase(),
             maxLines: 1,
             style: TextStyle(
-              color: warnaRaritasKode(b.raritas.code).withValues(alpha: .75),
-              fontSize: 10,
+              color: warnaRaritasKode(b.raritas.code),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
             ),
           ),
         ],
@@ -417,7 +430,7 @@ class _EditorWarnaImortal extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: K.elevated,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,7 +439,7 @@ class _EditorWarnaImortal extends StatelessWidget {
             'Warna Dewa Angin Abadi',
             style: TextStyle(
               color: K.text,
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -446,7 +459,7 @@ class _EditorWarnaImortal extends StatelessWidget {
               slot < _labelWarnaImortal.length
                   ? _labelWarnaImortal[slot]
                   : 'Warna ${slot + 1}',
-              style: const TextStyle(color: K.muted, fontSize: 11),
+              style: const TextStyle(color: K.muted, fontSize: 12),
             ),
             const SizedBox(height: 8),
             SingleChildScrollView(
@@ -503,7 +516,7 @@ class _EditorWarnaImortal extends StatelessWidget {
                       color: status == 'tersimpan'
                           ? const Color(0xFF16A34A)
                           : K.accent,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -527,7 +540,7 @@ class _EditorWarnaImortal extends StatelessWidget {
                           },
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -547,11 +560,11 @@ class _EditorWarnaImortal extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: K.accent.withValues(alpha: .22),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Text(
                     'Setel ulang',
-                    style: TextStyle(color: K.text, fontSize: 12),
+                    style: TextStyle(color: K.text, fontSize: 13),
                   ),
                 ),
               ),
@@ -645,7 +658,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
     if (data == null) {
       return Text(
         _pesan ?? '',
-        style: const TextStyle(color: K.muted, fontSize: 12),
+        style: const TextStyle(color: K.muted, fontSize: 13),
       );
     }
     final namaSaya = context.read<AppState>().user?.name.trim() ?? '';
@@ -684,7 +697,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                     ],
                     radius: 1.2,
                   ),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             children: [
@@ -702,7 +715,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                     '${labelRaritasKode(raritasWarnaNama(data.terpasang))}',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: .65),
-                      fontSize: 11,
+                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -713,7 +726,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -723,7 +736,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                     'Tanpa warna khusus',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: .55),
-                      fontSize: 11,
+                      fontSize: 12,
                     ),
                   ),
                 ),
@@ -735,7 +748,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
         if (punya.isEmpty)
           const Text(
             'Belum ada warna. Summon untuk mengoleksi warna nama.',
-            style: TextStyle(color: K.muted, fontSize: 12),
+            style: TextStyle(color: K.muted, fontSize: 13),
           )
         else ...[
           const Padding(
@@ -743,7 +756,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
             child: Text(
               'Ketuk warna untuk memakainya di namamu (komentar, chat, '
               'profil, dan lainnya). Ketuk lagi untuk melepas.',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
+              style: TextStyle(color: K.muted, fontSize: 12.5),
             ),
           ),
           if (tingkat.length > 1)
@@ -775,7 +788,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                     'Tampilkan lebih banyak (${tersaring.length - _tampil})',
                     style: const TextStyle(
                       color: Color(0xFF7052E8),
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -786,7 +799,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
         if (_pesan != null)
           Text(
             _pesan!,
-            style: const TextStyle(color: Color(0xFF7052E8), fontSize: 12),
+            style: const TextStyle(color: Color(0xFF7052E8), fontSize: 13),
           ),
       ],
     );
@@ -794,26 +807,25 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
 
   Widget _chipFilter(String label, String? kode) {
     final pilih = _filter == kode;
-    return GestureDetector(
+    return FotoTekan(
       onTap: () => setState(() {
         _filter = kode;
         _tampil = 30;
       }),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         decoration: BoxDecoration(
-          color: pilih
-              ? K.accent.withValues(alpha: .24)
-              : const Color(0x0FFFFFFF),
+          color: pilih ? K.action : Foto.kartu,
           borderRadius: BorderRadius.circular(50),
+          border: Border.all(color: pilih ? Colors.transparent : Foto.garis),
         ),
         child: Text(
           label,
           maxLines: 1,
           softWrap: false,
           style: TextStyle(
-            color: pilih ? Colors.white : K.muted,
-            fontSize: 11.5,
+            color: pilih ? Colors.white : K.secondaryText,
+            fontSize: 13.5,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -825,34 +837,45 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
     final gaya = katalogWarnaNama[w.id];
     final dipakai = data.terpasang == w.id;
     final tint = warnaRaritasKode(w.raritas.code);
-    return GestureDetector(
+    return FotoTekan(
       onTap: _sibuk ? null : () => _pasang(w, dipakai),
+      aktif: !_sibuk,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: dipakai
-              ? K.accent.withValues(alpha: .16)
-              : Colors.white.withValues(alpha: .04),
-          borderRadius: BorderRadius.circular(18),
+              ? Color.alphaBlend(K.accent.withValues(alpha: .22), Foto.kartu)
+              : Foto.kartu,
+          borderRadius: BorderRadius.circular(Foto.radiusDalam),
+          border: Border.all(
+            color: dipakai ? K.accent.withValues(alpha: .65) : Foto.garis,
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 46,
+              height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .06),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: wakilWarnaNama(w.id) ?? tint,
-                  borderRadius: BorderRadius.circular(50),
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(wakilWarnaNama(w.id) ?? tint, Colors.white, .3)!,
+                    wakilWarnaNama(w.id) ?? tint,
+                  ],
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (wakilWarnaNama(w.id) ?? tint).withValues(
+                      alpha: .45,
+                    ),
+                    blurRadius: 16,
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 12),
@@ -861,22 +884,34 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                   ? Text(
                       w.id,
                       maxLines: 1,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
                     )
                   : Align(
                       alignment: Alignment.centerLeft,
                       child: NamaWarna(
                         gaya.$1,
                         id: w.id,
-                        ukuran: 13.5,
+                        ukuran: 16,
                         berat: FontWeight.w800,
                       ),
                     ),
             ),
-            Text(
-              w.raritas.label,
-              maxLines: 1,
-              style: const TextStyle(color: K.muted, fontSize: 9.5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Text(
+                w.raritas.label.toUpperCase(),
+                maxLines: 1,
+                style: TextStyle(
+                  color: tint,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                ),
+              ),
             ),
             if (dipakai) ...[
               const SizedBox(width: 8),
@@ -884,7 +919,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                 '✓',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -921,20 +956,27 @@ class KartuKoleksiClan extends StatelessWidget {
     final warnaR = warnaRarityClan(item.rarity);
     final warnaItem = warnaHexClan(item.colorHex, warnaR);
     final bisaPasang = canManage && !item.equipped && !memasang;
-    return GestureDetector(
+    return FotoTekan(
       onTap: bisaPasang ? onPasang : null,
+      aktif: bisaPasang,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              warnaR.withValues(alpha: item.equipped ? .22 : .10),
-              const Color(0x08FFFFFF),
+              Color.alphaBlend(
+                warnaR.withValues(alpha: item.equipped ? .30 : .16),
+                Foto.kartu,
+              ),
+              Foto.kartu,
             ],
           ),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Foto.radiusDalam),
+          border: Border.all(
+            color: warnaR.withValues(alpha: item.equipped ? .65 : .35),
+          ),
         ),
         child: Column(
           children: [
@@ -943,7 +985,7 @@ class KartuKoleksiClan extends StatelessWidget {
               hex: item.colorHex,
               icon: item.icon.isNotEmpty ? item.icon : item.symbol,
               warnaItem: warnaItem,
-              ukuran: 44,
+              ukuran: 56,
             ),
             const SizedBox(height: 8),
             Text(
@@ -953,8 +995,8 @@ class KartuKoleksiClan extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
               ),
             ),
             Text(
@@ -963,14 +1005,17 @@ class KartuKoleksiClan extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color: warnaR,
-                fontSize: 9.5,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
             if (item.equipped)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: K.success.withValues(alpha: .16),
                   borderRadius: BorderRadius.circular(50),
@@ -979,7 +1024,7 @@ class KartuKoleksiClan extends StatelessWidget {
                   'Dipakai',
                   style: TextStyle(
                     color: K.success,
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -987,8 +1032,8 @@ class KartuKoleksiClan extends StatelessWidget {
             else if (canManage)
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 3,
+                  horizontal: 16,
+                  vertical: 7,
                 ),
                 decoration: BoxDecoration(
                   color: K.accent,
@@ -998,7 +1043,7 @@ class KartuKoleksiClan extends StatelessWidget {
                   memasang ? '...' : 'Pasang',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1008,7 +1053,7 @@ class KartuKoleksiClan extends StatelessWidget {
                 'Dimiliki',
                 style: TextStyle(
                   color: K.muted,
-                  fontSize: 9.5,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),

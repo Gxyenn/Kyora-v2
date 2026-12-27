@@ -125,7 +125,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
           if (index == pager.items.length + 1) return _footer(pager);
           final anime = pager.items[index - 1];
           return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 12),
             child: AnimeListRow(
               anime: anime,
               onTap: () => openPage(context, DetailScreen(slug: anime.slug)),
@@ -149,7 +149,10 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
             ),
             TextButton(
               onPressed: () => unawaited(pager.loadMore()),
-              child: const Text('Coba lagi'),
+              child: const Text(
+                'Coba lagi',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
@@ -326,7 +329,7 @@ class _TypeBrowseScreenState extends State<TypeBrowseScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SizedBox(
-                  height: 36,
+                  height: 46,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _opsi.length,
@@ -412,7 +415,7 @@ class _AzBrowseScreenState extends State<AzBrowseScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SizedBox(
-                  height: 36,
+                  height: 46,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _huruf.length,
@@ -456,20 +459,17 @@ class _Header extends StatelessWidget {
   final String? subtitle;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 10),
+    padding: const EdgeInsets.only(top: 12, bottom: 16),
     child: Row(
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
           child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(KyoraIcons.arrowBack, color: K.text, size: 18),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: K.surface, shape: BoxShape.circle),
+            child: const Icon(KyoraIcons.arrowBack, color: K.text, size: 20),
           ),
         ),
         const SizedBox(width: 10),
@@ -483,8 +483,10 @@ class _Header extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 20,
+                  fontSize: 28,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -.6,
+                  height: 1.05,
                 ),
               ),
               if (subtitle != null)
@@ -492,7 +494,11 @@ class _Header extends StatelessWidget {
                   subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  style: TextStyle(
+                    color: K.accent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
             ],
           ),
@@ -514,22 +520,26 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
-    child: Container(
+    child: AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
       alignment: Alignment.center,
-      constraints: BoxConstraints(minHeight: 36),
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      constraints: BoxConstraints(minHeight: 46),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.elevated,
+        color: aktif ? null : K.surface,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
         label,
         maxLines: 1,
         style: TextStyle(
-          color: aktif ? Colors.white : K.muted,
-          fontSize: 13,
-          fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
+          color: aktif ? Colors.white : K.secondaryText,
+          fontSize: 14,
+          fontWeight: aktif ? FontWeight.w800 : FontWeight.w700,
         ),
       ),
     ),
@@ -584,7 +594,7 @@ class _BarGenreState extends State<_BarGenre> {
             .where((g) => g.slug == widget.selected)
             .firstOrNull
             ?.name ??
-        'Genres';
+        'Genre';
     return PopScope(
       canPop: !_buka,
       onPopInvokedWithResult: (didPop, _) {
@@ -592,8 +602,8 @@ class _BarGenreState extends State<_BarGenre> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(16),
+          color: K.surface,
+          borderRadius: BorderRadius.circular(24),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -603,8 +613,8 @@ class _BarGenreState extends State<_BarGenre> {
               onTap: _toggle,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+                  horizontal: 20,
+                  vertical: 18,
                 ),
                 child: Row(
                   children: [
@@ -615,14 +625,16 @@ class _BarGenreState extends State<_BarGenre> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                     AnimatedRotation(
                       turns: _buka ? 0 : -0.25,
-                      duration: const Duration(milliseconds: 180),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
                       child: const Icon(
                         KyoraIcons.keyboardArrowDown,
                         color: K.text,
@@ -657,22 +669,22 @@ class _BarGenreState extends State<_BarGenre> {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
+                            horizontal: 16,
+                            vertical: 14,
                           ),
                           decoration: BoxDecoration(
                             color: aktif
-                                ? Colors.white.withValues(alpha: .08)
+                                ? K.accent.withValues(alpha: .18)
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
                             g.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: aktif ? K.text : K.muted,
-                              fontSize: 14,
+                              color: aktif ? K.accent : K.secondaryText,
+                              fontSize: 15,
                               fontWeight: aktif
                                   ? FontWeight.w700
                                   : FontWeight.w500,
