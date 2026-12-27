@@ -2765,7 +2765,8 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
                 ? null
                 : RadialGradient(
                     colors: [
-                      aktif.$2.first.withValues(alpha: 0.12),
+                      (wakilWarnaNama(data.terpasang) ?? aktif.$2.first)
+                          .withValues(alpha: 0.12),
                       Colors.transparent,
                     ],
                     radius: 1.2,
@@ -2933,7 +2934,7 @@ class _KoleksiWarnaProfilState extends State<_KoleksiWarnaProfil> {
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
-                  color: gaya?.$2.first ?? tint,
+                  color: wakilWarnaNama(w.id) ?? tint,
                   borderRadius: BorderRadius.circular(50),
                 ),
               ),

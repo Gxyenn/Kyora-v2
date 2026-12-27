@@ -1,3 +1,4 @@
+import 'cache_swr.dart';
 import 'cloud_api.dart';
 import 'lencana_pengguna.dart';
 import 'models.dart';
@@ -198,12 +199,19 @@ class ClanPage<T> {
 /// tidak membawa tag/warna/emblem clan) tetap bisa men-seed badge anggotanya.
 final _clanTerakhir = <String, ({Clan clan, int levelTier})>{};
 
+void _bersihkanClanTerakhir() => _clanTerakhir.clear();
+
 void _ingatClan(Clan clan, {int? levelTier}) {
   if (clan.id.isEmpty) return;
+  CacheStatisAkun.daftarkan(_bersihkanClanTerakhir);
+  _clanTerakhir.remove(clan.id);
   _clanTerakhir[clan.id] = (
     clan: clan,
     levelTier: levelTier ?? clan.levelBadge,
   );
+  while (_clanTerakhir.length > 32) {
+    _clanTerakhir.remove(_clanTerakhir.keys.first);
+  }
 }
 
 /// Seed badge clan untuk [userIds] dari data clan yang sudah dimuat
@@ -896,12 +904,43 @@ class ClanNotification {
   bool get isRead => readAt.isNotEmpty;
 }
 
+/// Dua salinan pesan clan yang sama persis — instance lama dipertahankan
+/// saat merge SWR.
+bool pesanClanSama(ClanChatMessage a, ClanChatMessage b) =>
+    a.id == b.id &&
+    a.userId == b.userId &&
+    a.name == b.name &&
+    a.avatarUrl == b.avatarUrl &&
+    a.avatarFrame == b.avatarFrame &&
+    a.role == b.role &&
+    a.body == b.body &&
+    a.publicId == b.publicId &&
+    a.userRole == b.userRole &&
+    a.userTag == b.userTag &&
+    a.isDeveloper == b.isDeveloper &&
+    a.devTagStyle == b.devTagStyle &&
+    a.adminTagStyle == b.adminTagStyle &&
+    a.online == b.online &&
+    a.replyId == b.replyId &&
+    a.replyName == b.replyName &&
+    a.replyPreview == b.replyPreview &&
+    a.replyIsPhoto == b.replyIsPhoto &&
+    a.edited == b.edited &&
+    a.createdAt == b.createdAt;
+
 extension ClanChatApi on CloudApi {
+  /// Salinan cache halaman pertama chat clan (cache-first), `null` bila
+  /// belum pernah dimuat di ruang akun ini.
+  ClanChatPage? cacheClanChatPage(String id) =>
+      cacheClanChat.ambil(id) as ClanChatPage?;
+
   Future<ClanChatPage> clanChat(
     String id, {
     String cursor = '',
     String after = '',
   }) async {
+    final uid = cacheUid;
+    final generasi = cacheGenerasi;
     final data = await _clan(
       'GET',
       '/clan/$id/chat',
@@ -911,11 +950,30 @@ extension ClanChatApi on CloudApi {
         if (after.isNotEmpty) 'after': after,
       },
     );
-    return ClanChatPage(
-      objectsOf(data['items']).map(ClanChatMessage.fromJson).toList(),
+    final segar = ClanChatPage(
+      objectsOf(
+        data['items'],
+      ).map(ClanChatMessage.fromJson).where((m) => m.id.isNotEmpty).toList(),
       textOf(data['next_cursor']),
       intOf(data['online_count']),
     );
+    // Hanya halaman pertama yang di-cache/digabung; halaman cursor adalah
+    // jendela lain dan tidak boleh menimpa cache halaman pertama.
+    if (cursor.isNotEmpty || after.isNotEmpty) return segar;
+    if (!ruangCacheSama(uid, generasi)) return segar;
+    final lama = cacheClanChat.intip(id) as ClanChatPage?;
+    final gabung = ClanChatPage(
+      gabungPerId(
+        lama?.items ?? const <ClanChatMessage>[],
+        segar.items,
+        id: (m) => m.id,
+        sama: pesanClanSama,
+      ),
+      segar.nextCursor,
+      segar.onlineCount,
+    );
+    cacheClanChat.simpan(id, gabung);
+    return gabung;
   }
 
   Future<void> sendClanChat(String id, String body, {String replyId = ''}) =>
@@ -925,11 +983,15 @@ extension ClanChatApi on CloudApi {
         body: {'body': body, if (replyId.isNotEmpty) 'reply_id': replyId},
       );
 
-  Future<void> editClanChat(String id, String msgId, String body) =>
-      _clan('PATCH', '/clan/$id/chat/$msgId', body: {'body': body});
+  Future<void> editClanChat(String id, String msgId, String body) async {
+    await _clan('PATCH', '/clan/$id/chat/$msgId', body: {'body': body});
+    cacheClanChat.hapus(id);
+  }
 
-  Future<void> deleteClanChat(String id, String msgId) =>
-      _clan('DELETE', '/clan/$id/chat/$msgId');
+  Future<void> deleteClanChat(String id, String msgId) async {
+    await _clan('DELETE', '/clan/$id/chat/$msgId');
+    cacheClanChat.hapus(id);
+  }
 
   Future<void> muteClanMember(
     String id,

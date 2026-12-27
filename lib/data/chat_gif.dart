@@ -2,17 +2,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import 'media_upload.dart' show urlGif;
+import 'media_upload.dart' show maksDurasiGif, urlGif;
 
 /// Pencarian GIF lewat Giphy. Kunci dapat diganti saat build dengan
 /// `--dart-define=KYORA_GIPHY_KEY=...`; kunci beta publik dipakai sebagai fallback.
 /// Bila jaringan/Giphy gagal, UI memakai GIF yang disimpan pengguna.
 ///
-/// Catatan paritas: Kotlin tidak punya picker/search GIF dan tidak ada
-/// gate Premium untuk GIF chat (GIF masuk lewat lampiran/stiker unggahan,
-/// batas 5 MB, `POST /media`). Picker ini tambahan Flutter, jadi perilakunya
-/// dibuat lengkap tanpa mengarang paywall: semua pengguna bisa kirim GIF,
-/// sama seperti lampiran GIF di Kotlin.
+/// Keputusan owner: picker GIF chat bebas untuk semua pengguna (bukan
+/// Premium) di global/DM/clan, durasi maksimal 30 detik, unggahan di
+/// bawah 5 MB (validasi unggahan di `galatLampiranChat`).
 class GifItem {
   const GifItem(
     this.id,
@@ -21,9 +19,16 @@ class GifItem {
     this.title, {
     this.width = 0,
     this.height = 0,
+    this.durasi,
   });
   final String id, url, preview, title;
   final int width, height;
+
+  /// Durasi dari metadata penyedia bila tersedia; `null` = tak diketahui
+  /// (Giphy umumnya tidak mengirim durasi, hanya jumlah frame).
+  final Duration? durasi;
+
+  bool get melebihiBatasDurasi => durasi != null && durasi! > maksDurasiGif;
 
   /// Rasio lebar/tinggi untuk pratinjau; 1 bila tak diketahui.
   double get rasio => width > 0 && height > 0 ? width / height : 1;
@@ -84,6 +89,14 @@ abstract final class GifService {
           : varian('fixed_height');
       final url = '${kirim['url'] ?? ''}';
       if (!url.startsWith('http') || !terlihat.add(url)) continue;
+      // Saring durasi >30 detik bila metadata tersedia (field durasi di
+      // item/varian, detik atau milidetik). Tanpa metadata: lolos,
+      // karena durasi tidak bisa ditebak dari jumlah frame saja.
+      final durasi =
+          _durasiMetadata(raw) ??
+          _durasiMetadata(kirim) ??
+          _durasiMetadata(varian('original'));
+      if (durasi != null && durasi > maksDurasiGif) continue;
       final preview = '${kecil['url'] ?? url}';
       out.add(
         GifItem(
@@ -93,10 +106,25 @@ abstract final class GifService {
           '${raw['title'] ?? ''}'.trim(),
           width: int.tryParse('${kirim['width'] ?? ''}') ?? 0,
           height: int.tryParse('${kirim['height'] ?? ''}') ?? 0,
+          durasi: durasi,
         ),
       );
     }
     return out;
+  }
+
+  static Duration? _durasiMetadata(Map m) {
+    for (final kunci in const ['duration', 'durasi', 'length']) {
+      final v = num.tryParse('${m[kunci] ?? ''}');
+      if (v != null && v > 0) {
+        return Duration(milliseconds: (v * 1000).round());
+      }
+    }
+    for (final kunci in const ['duration_ms', 'durasi_ms']) {
+      final v = num.tryParse('${m[kunci] ?? ''}');
+      if (v != null && v > 0) return Duration(milliseconds: v.round());
+    }
+    return null;
   }
 
   static Future<List<GifItem>> _fetch(

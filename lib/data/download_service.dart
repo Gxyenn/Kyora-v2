@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
+import 'cache_swr.dart';
 import 'catalog_api.dart';
 import 'extra_models.dart';
 import 'hls_unduh.dart';
@@ -21,6 +22,7 @@ class DownloadSource {
     required this.host,
     required this.url,
     this.headers = const {},
+    this.diambilPadaMs = 0,
   });
   factory DownloadSource.fromJson(Map<String, dynamic> j) => DownloadSource(
     quality: '${j['quality'] ?? ''}',
@@ -29,9 +31,32 @@ class DownloadSource {
     headers: (j['headers'] is Map
         ? (j['headers'] as Map).map((k, v) => MapEntry('$k', '$v'))
         : const <String, String>{}),
+    diambilPadaMs: j['diambilPadaMs'] is num
+        ? (j['diambilPadaMs'] as num).toInt()
+        : 0,
   );
   final String quality, host, url;
   final Map<String, String> headers;
+
+  /// Kapan URL ini diambil dari katalog (ms epoch). URL unduhan membawa
+  /// token kedaluwarsa ±1 jam, jadi sumber hanya sah [ttlSumberUnduhan];
+  /// catatan lama tanpa cap waktu (0) dianggap sudah kedaluwarsa.
+  final int diambilPadaMs;
+
+  static const ttlSumberUnduhan = Duration(minutes: 30);
+
+  bool kedaluwarsaPada(DateTime sekarang) =>
+      diambilPadaMs <= 0 ||
+      sekarang.millisecondsSinceEpoch - diambilPadaMs >=
+          ttlSumberUnduhan.inMilliseconds;
+
+  DownloadSource denganCapWaktu(int ms) => DownloadSource(
+    quality: quality,
+    host: host,
+    url: url,
+    headers: headers,
+    diambilPadaMs: ms,
+  );
 
   bool get isHls {
     final path = url.toLowerCase().split('?').first;
@@ -43,6 +68,7 @@ class DownloadSource {
     'host': host,
     'url': url,
     'headers': headers,
+    'diambilPadaMs': diambilPadaMs,
   };
 }
 
@@ -184,7 +210,14 @@ class DownloadTask {
     'animeTitle': animeTitle,
     'episodeTitle': episodeTitle,
     'poster': poster,
-    'sources': sources.map((e) => e.toJson()).toList(),
+    // URL bertoken tidak disimpan lebih lama dari masa sahnya, dan
+    // unduhan selesai tidak membutuhkannya lagi sama sekali.
+    'sources': done
+        ? const []
+        : sources
+              .where((e) => !e.kedaluwarsaPada(DateTime.now()))
+              .map((e) => e.toJson())
+              .toList(),
     'directory': directory,
     'akun': akun,
     'quality': quality,
@@ -327,10 +360,18 @@ class DownloadManager extends ChangeNotifier {
     this.klienGambar,
     this.pengambilChapter,
     this.jedaUlangChapter = const Duration(seconds: 15),
+    DateTime Function()? sekarang,
   }) : _klienFactory = klien ?? http.Client.new,
        _penyegar = penyegar,
        _rootAwal = root,
-       _pakaiFgs = pakaiFgs;
+       _pakaiFgs = pakaiFgs,
+       _sekarang = sekarang ?? DateTime.now {
+    _cacheSumber = CacheLru(
+      maksEntri: 24,
+      ttl: DownloadSource.ttlSumberUnduhan,
+      sekarang: _sekarang,
+    );
+  }
   static final DownloadManager instance = DownloadManager._();
 
   @visibleForTesting
@@ -341,6 +382,7 @@ class DownloadManager extends ChangeNotifier {
     http.Client? klienGambar,
     Future<ChapterPage> Function(String slug)? pengambilChapter,
     Duration jedaUlangChapter = const Duration(seconds: 15),
+    DateTime Function()? sekarang,
   }) => DownloadManager._(
     klien: klien,
     penyegar: penyegar,
@@ -349,6 +391,7 @@ class DownloadManager extends ChangeNotifier {
     klienGambar: klienGambar,
     pengambilChapter: pengambilChapter,
     jedaUlangChapter: jedaUlangChapter,
+    sekarang: sekarang,
   );
 
   /// Alias ejaan area komik untuk [untukTest].
@@ -375,6 +418,7 @@ class DownloadManager extends ChangeNotifier {
   final PenyegarSumberUnduhan? _penyegar;
   final Directory? _rootAwal;
   final bool _pakaiFgs;
+  final DateTime Function() _sekarang;
 
   /// Naik saat notifikasi unduhan diketuk (buka halaman Unduhan).
   final ValueNotifier<int> bukaUnduhan = ValueNotifier(0);
@@ -383,6 +427,11 @@ class DownloadManager extends ChangeNotifier {
   /// (`main.dart`). Diambil ulang saat tugas benar-benar jalan karena
   /// URL gambar bisa kedaluwarsa — sama seperti Kotlin.
   Future<ChapterPage> Function(String slug)? pengambilChapter;
+
+  /// Katalog bersama milik AppState (dipasang di `main.dart`) supaya
+  /// cache stream 30 menit + invalidasi ruang akun yang sama berlaku
+  /// untuk unduhan; tanpa ini dibuat katalog sendiri sebagai cadangan.
+  CatalogApi? katalogBersama;
 
   /// Klien HTTP halaman komik; null = klien baru per chapter.
   http.Client? klienGambar;
@@ -409,8 +458,8 @@ class DownloadManager extends ChangeNotifier {
 
   /// Stream yang sudah diketahui dari detail/watch — hanya memori,
   /// tidak ditulis ke disk (tokennya bisa kedaluwarsa), cermin
-  /// `CacheStream` Kotlin.
-  final Map<String, List<DownloadSource>> _cacheSumber = {};
+  /// `CacheStream` Kotlin. Dibatasi 24 episode + TTL 30 menit.
+  late final CacheLru<String, List<DownloadSource>> _cacheSumber;
   SharedPreferences? _prefs;
   Directory? _root;
   CatalogApi? _catalog;
@@ -473,6 +522,7 @@ class DownloadManager extends ChangeNotifier {
   Future<void> setAccount(String? id) async {
     final baru = (id == null || id.isEmpty) ? 'guest' : id;
     if (!_initialized || baru == _akun) return;
+    _cacheSumber.bersihkan();
     for (final t in tasks) {
       if (_active.contains(t.episodeSlug)) _paused.add(t.episodeSlug);
     }
@@ -508,6 +558,9 @@ class DownloadManager extends ChangeNotifier {
           .where((t) => t.episodeSlug.isNotEmpty)
           .toList();
       for (final t in tasks) {
+        t.sources = t.done
+            ? []
+            : t.sources.where((e) => !e.kedaluwarsaPada(_sekarang())).toList();
         if (t.quality.isEmpty && t.sources.isNotEmpty) {
           t.quality = t.sources.first.quality;
         }
@@ -585,7 +638,12 @@ class DownloadManager extends ChangeNotifier {
         : (valid.isNotEmpty ? valid.first.quality : '');
     if (valid.isEmpty && preferensi.isEmpty) return null;
     // Sumber saat enqueue hanya cache memori (cadangan), bukan dibekukan.
-    if (valid.isNotEmpty) _cacheSumber[episodeSlug] = valid;
+    if (valid.isNotEmpty) {
+      final kini = _sekarang().millisecondsSinceEpoch;
+      _cacheSumber.simpan(episodeSlug, [
+        for (final s in valid) s.diambilPadaMs > 0 ? s : s.denganCapWaktu(kini),
+      ]);
+    }
     final old = byEpisode(episodeSlug);
     if (old != null) {
       if (old.done && File(old.filePath).existsSync()) return old;
@@ -831,7 +889,7 @@ class DownloadManager extends ChangeNotifier {
     _dihapus.add(t);
     _paused.add(slug);
     tasks.remove(t);
-    _cacheSumber.remove(slug);
+    _cacheSumber.hapus(slug);
     try {
       final dir = Directory(t.directory);
       if (await dir.exists()) await dir.delete(recursive: true);
@@ -996,20 +1054,37 @@ class DownloadManager extends ChangeNotifier {
       final segar = _penyegar != null
           ? await _penyegar(task)
           : await _sumberDariKatalog(task);
-      final valid = segar.where((s) => s.url.startsWith('http')).toList();
-      if (valid.isNotEmpty) return valid;
+      final kini = _sekarang();
+      final valid = [
+        for (final s in segar.where((s) => s.url.startsWith('http')))
+          if (!(s.diambilPadaMs > 0
+                  ? s
+                  : s.denganCapWaktu(kini.millisecondsSinceEpoch))
+              .kedaluwarsaPada(kini))
+            s.diambilPadaMs > 0
+                ? s
+                : s.denganCapWaktu(kini.millisecondsSinceEpoch),
+      ];
+      if (valid.isNotEmpty) {
+        _cacheSumber.simpan(task.episodeSlug, valid);
+        return valid;
+      }
     } catch (_) {
       // Jatuh ke cadangan di bawah.
     }
-    final cache = _cacheSumber[task.episodeSlug];
+    final cache = _cacheSumber
+        .ambil(task.episodeSlug)
+        ?.where((s) => !s.kedaluwarsaPada(_sekarang()))
+        .toList();
     if (cache != null && cache.isNotEmpty) return cache;
-    return task.sources;
+    // Cadangan persisten hanya bila belum kedaluwarsa.
+    return task.sources.where((s) => !s.kedaluwarsaPada(_sekarang())).toList();
   }
 
   Future<List<DownloadSource>> _sumberDariKatalog(DownloadTask task) async {
     final prefs = _prefs;
     if (prefs == null) return const [];
-    final catalog = _catalog ??= CatalogApi(prefs);
+    final catalog = katalogBersama ?? (_catalog ??= CatalogApi(prefs));
     final video = await catalog.episode(task.episodeSlug);
     final serverUtama = (prefs.getInt('server_utama') ?? 1).clamp(1, 3);
     final streams = semuaStreamUnduh(video, serverUtama);
@@ -1033,6 +1108,7 @@ class DownloadManager extends ChangeNotifier {
           host: st.provider.isEmpty ? 'Stream utama' : st.provider,
           url: st.url,
           headers: video.headersFor(st),
+          diambilPadaMs: _sekarang().millisecondsSinceEpoch,
         ),
     ];
   }

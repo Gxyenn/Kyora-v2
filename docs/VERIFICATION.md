@@ -8,7 +8,6 @@
 - Widget tests: gerbang terms login; layout login 320×720, 390×844, 768×1024, 1280×900; pencarian, home sections, profil member tanpa badge admin. Network/account fixture hanya di folder `test`, tidak di aplikasi produksi.
 - Smoke read-only ke backend existing: `/health`, katalog recent, search, detail dan metadata signed stream berhasil. Tidak menulis user/database atau menjalankan migrasi.
 - Perhitungan kontras enam pasangan token utama lulus AA 4.5:1: teks utama 18.17, muted/background 8.48, muted/surface 7.75, accent/surface 7.78, white/button 5.93, success/surface 10.60. Ini pemeriksaan token, bukan sertifikasi WCAG menyeluruh.
-- Screenshot widget Flutter di `docs/screenshots`: login menggunakan aset produksi; screenshot search/profile diberi nama `test-fixture`/`test-account` dan bukan akun/data produksi.
 
 ## Batas dan pengujian perangkat yang masih diperlukan
 

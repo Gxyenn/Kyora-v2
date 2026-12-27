@@ -17,6 +17,7 @@ PremiumInfo _info({
   int? until,
   int? startedAt,
   List<Map<String, dynamic>> history = const [],
+  List<Map<String, dynamic>> events = const [],
 }) => PremiumInfo.fromJson({
   'active': aktif,
   'until': until ?? (aktif ? _sekarang + 30 * _hari : 0),
@@ -35,7 +36,27 @@ PremiumInfo _info({
     },
   ],
   'history': history,
+  'events': events,
 });
+
+Map<String, dynamic> _event(
+  String id,
+  String source, {
+  bool premiumBefore = false,
+  int? createdAt,
+  String packageName = '',
+  int durationDays = 0,
+  String fromName = '',
+}) => {
+  'id': id,
+  'source': source,
+  'premium_before': premiumBefore,
+  'until': _sekarang + 30 * _hari,
+  'package_name': packageName,
+  'duration_days': durationDays,
+  'from_name': fromName,
+  'created_at': createdAt ?? _sekarang - 3600000,
+};
 
 Map<String, dynamic> _approved(String id, {int? decidedAt}) => {
   'id': id,
@@ -231,6 +252,57 @@ void main() {
         sekarang: _sekarang,
       );
       expect(hasil.popup, isNull);
+    });
+  });
+
+  group('peristiwa server (premium_events)', () {
+    // Baseline sengaja "sudah Premium": keputusan harus datang dari
+    // catatan server, bukan status perangkat ini (lintas perangkat).
+    HasilPutusanPopupPremium putus(List<Map<String, dynamic>> events) =>
+        putuskanPopupPremium(
+          info: _info(events: events),
+          baseline: _baseline(aktif: true),
+          sudah: const {},
+          sekarang: _sekarang,
+        );
+
+    test('claim di perangkat lain -> tidak popup di sini', () {
+      final hasil = putus([_event('claim:g1:user-a', 'claim')]);
+      expect(hasil.popup, isNull);
+      expect(hasil.tandai, contains('claim:g1:user-a'));
+    });
+
+    test('gift saat belum Premium -> popup walau baseline perangkat aktif', () {
+      final hasil = putus([_event('gift:g2', 'gift', fromName: 'Budi')]);
+      expect(hasil.popup?.sumber, SumberPerolehanPremium.gift);
+      expect(hasil.popup?.labelChip, 'Gift dari Budi');
+    });
+
+    test('gift saat sudah Premium -> tidak popup', () {
+      final hasil = putus([_event('gift:g3', 'gift', premiumBefore: true)]);
+      expect(hasil.popup, isNull);
+    });
+
+    test('beli -> popup + bonus, walau sudah Premium sebelumnya', () {
+      final hasil = putus([
+        _event(
+          'beli:trx-9',
+          'beli',
+          premiumBefore: true,
+          packageName: '1 Bulan',
+          durationDays: 30,
+        ),
+      ]);
+      expect(hasil.popup?.sumber, SumberPerolehanPremium.beli);
+      expect(hasil.popup?.bonusKyrstal, 1000);
+    });
+
+    test('peristiwa lama (>3 hari) tidak dirayakan, tetap ditandai', () {
+      final hasil = putus([
+        _event('gift:g4', 'gift', createdAt: _sekarang - 4 * _hari),
+      ]);
+      expect(hasil.popup, isNull);
+      expect(hasil.tandai, contains('gift:g4'));
     });
   });
 

@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import 'screens/afinitas_screen.dart';
 import 'screens/catur_screen.dart';
 import 'screens/chat_manager_screen.dart';
+import 'screens/detail_screen.dart';
 import 'screens/clan_screen.dart';
 import 'screens/episode_open.dart';
 import 'screens/global_chat_screen.dart';
@@ -26,6 +27,10 @@ Future<void> bukaTujuanPush(
       (app.user?.isOwner ?? false) || AppConfig.isOwner(app.user?.email ?? '');
   final pesan = pesanTujuan(p);
   switch (tujuanUntuk(p, isOwner: owner)) {
+    case PushTujuan.detailJudul:
+      // Slug bertanda mode menentukan katalog detailnya (anime polos,
+      // donghua dh--, komik mg--/mw--/mh--).
+      await openPage(context, DetailScreen(slug: p.slugDetail));
     case PushTujuan.episodeKomentar:
       await openEpisodeSlug(context, p.episode, komentarId: p.komentar);
     case PushTujuan.chatPribadi:

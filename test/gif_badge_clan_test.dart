@@ -210,7 +210,7 @@ void main() {
           jenis: 'stiker',
           nama: 'a.gif',
         ),
-        contains('melebihi batas 5 MB'),
+        contains('harus di bawah 5 MB'),
       );
       // JPEG statis kegedean: bukan galat, pemanggil mengompres.
       final jpeg = Uint8List(batas + 1)..setAll(0, const [0xFF, 0xD8, 0xFF]);

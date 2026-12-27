@@ -1,339 +1,596 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/config.dart';
-import '../../data/extra_models.dart';
+import '../../core/system_controls.dart';
 import '../../data/models.dart';
+import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
-import '../../state/mini_player.dart';
+import '../../state/kyroom_session.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
 
-// Ambang sinkron, sama dengan `KyroomNobar.kt` (DESIGN.md §9.2).
-const _toleransiPerintahMs = 1500;
-const _toleransiDriftMs = 3500;
-const _jedaKoreksi = Duration(seconds: 10);
-const _lompatanMs = 3000;
-
-/// Status nobar beserta waktu diterima, supaya posisi kini bisa dihitung.
-class SinyalNobar {
-  SinyalNobar(this.data) : diterima = DateTime.now();
-  final KyroomNobar data;
-  final DateTime diterima;
-
-  int get posisiKiniMs {
-    final lewat = data.main
-        ? DateTime.now().difference(diterima).inMilliseconds * data.speed
-        : 0;
-    return (data.posisi * 1000 + lewat).round();
-  }
-}
-
-/// Video nobar: diputar penuh di tiap HP, server hanya meneruskan sinyal.
+/// Panel video nobar di Kyroom. Pemutar milik [KyroomSession] (bertahan
+/// saat halaman diperkecil ke mini player); panel ini hanya permukaan
+/// kontrolnya: subtitle, daftar episode, gestur, PiP, kualitas/server,
+/// kecepatan, kunci layar, layar penuh — sama seperti pemutar solo,
+/// tetapi kendali putar hanya untuk pemegang kendali room.
 class PanelNobar extends StatefulWidget {
   const PanelNobar({
     super.key,
-    required this.sinyal,
-    required this.pegang,
-    required this.layarPenuh,
-    required this.onLayarPenuh,
-    required this.onKirim,
-    this.onStop,
+    required this.sesi,
+    required this.besar,
+    required this.onBesar,
   });
 
-  final SinyalNobar sinyal;
-
-  /// Perangkat ini mengendalikan video (host atau pengganti).
-  final bool pegang;
-  final bool layarPenuh;
-  final ValueChanged<bool> onLayarPenuh;
-  final void Function({
-    required String eps,
-    required String judul,
-    required String animeSlug,
-    required int posisiMs,
-    required bool main,
-    required double speed,
-  })
-  onKirim;
-
-  /// Hanya host.
-  final VoidCallback? onStop;
+  final KyroomSession sesi;
+  final bool besar;
+  final ValueChanged<bool> onBesar;
 
   @override
   State<PanelNobar> createState() => _PanelNobarState();
 }
 
 class _PanelNobarState extends State<PanelNobar> {
-  VideoPlayerController? _player;
-  EpisodeVideo? _video;
-  VideoStream? _stream;
-  List<Episode> _episodes = const [];
-  String? _galat;
-  int _generasi = 0;
-  int _detik = 0;
-  bool _ingin = false;
-  bool _selesai = false;
+  bool _kontrol = true;
+  bool _kunci = false;
+  bool _fill = false;
+  bool _diPip = false;
+  bool _janganAutoEnter = false;
+  DateTime? _pipAkanMasukAt;
+  Timer? _timerSembunyi;
+  Timer? _timerHud;
+  Timer? _timerSeekHud;
+  Timer? _timerTahan;
   double? _geser;
-  DateTime _koreksi = DateTime.fromMillisecondsSinceEpoch(0);
-  Timer? _timer;
+  String? _hudLabel;
+  double _hudNilai = 0;
+  IconData? _hudIkon;
+  String? _seekHud;
+  bool _seekHudMaju = true;
+  bool? _tahanMaju;
+  bool _tahanDuluMain = false;
+  double _kecerahan = 0.5;
+  double _volume = 1;
+  bool _kecerahanBerubah = false;
+  bool _seretKiri = false;
+  double _basisKecerahan = 0.5, _basisVolume = 1, _akumY = 0;
+  String? _tandaPlatform;
 
-  KyroomNobar get _nobar => widget.sinyal.data;
+  // Subtitle eksternal (VTT/SRT), pilihan per episode seperti Watch.
+  List<SubtitleTrack> _tracks = const [];
+  SubtitleTrack? _subtitle;
+  bool _subtitleOff = false;
+  List<SubtitleCue> _cues = const [];
+  int _subtitleGen = 0;
+  final Map<String, List<SubtitleCue>> _subCache = {};
+  String? _kunciSubtitle;
+
+  KyroomSession get sesi => widget.sesi;
+  bool get pegang => sesi.sayaPengendali;
 
   @override
   void initState() {
     super.initState();
-    MiniPlayerSession.instance.controller?.pause();
-    _muat();
-    _muatEpisode();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _detak());
-  }
-
-  @override
-  void didUpdateWidget(PanelNobar old) {
-    super.didUpdateWidget(old);
-    final lama = old.sinyal.data;
-    if (lama.eps != _nobar.eps) {
-      _muat();
-      if (lama.animeSlug != _nobar.animeSlug) _muatEpisode();
-      return;
-    }
-    final p = _player;
-    if (p == null) return;
-    // Kendali baru pindah ke HP ini: samakan dulu sebelum mengirim sinyal.
-    final ambilAlih = widget.pegang && !old.pegang;
-    if (widget.pegang && !ambilAlih) return;
-    final target = widget.sinyal.posisiKiniMs;
-    final perintah =
-        ambilAlih ||
-        lama.main != _nobar.main ||
-        lama.speed != _nobar.speed ||
-        (target - old.sinyal.posisiKiniMs).abs() > _lompatanMs;
-    if (lama.speed != _nobar.speed) p.setPlaybackSpeed(_nobar.speed);
-    if (lama.main != _nobar.main || ambilAlih) _putar(_nobar.main);
-    if (perintah &&
-        (p.value.position.inMilliseconds - target).abs() >
-            _toleransiPerintahMs) {
-      p.seekTo(Duration(milliseconds: target));
-      _koreksi = DateTime.now();
-    }
+    sesi.addListener(_sesiBerubah);
+    SystemControls.pasangHandlerPip(
+      onModeChanged: _tanganiModePip,
+      onAction: _tanganiAksiPip,
+      onWillEnter: () => _pipAkanMasukAt = DateTime.now(),
+    );
+    unawaited(
+      SystemControls.isInPip().then((diPip) {
+        if (mounted && diPip) _tanganiModePip(true);
+      }),
+    );
+    unawaited(SystemControls.getBrightness().then((v) => _kecerahan = v));
+    unawaited(SystemControls.getVolume().then((v) => _volume = v));
+    _segarkanSubtitle();
+    _jadwalSembunyi();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sinkronPlatform());
   }
 
   @override
   void dispose() {
-    _generasi++;
-    _timer?.cancel();
-    _player?.dispose();
+    sesi.removeListener(_sesiBerubah);
+    _timerSembunyi?.cancel();
+    _timerHud?.cancel();
+    _timerSeekHud?.cancel();
+    _timerTahan?.cancel();
+    if (_kecerahanBerubah) {
+      unawaited(SystemControls.resetBrightness());
+    }
+    // Lepas persenjataan PiP nobar; pemutar solo (bila dibuka sesudah
+    // ini) memasang keadaannya sendiri. Saat masuk PiP panel memang
+    // dipasang ulang oleh ruang, jadi jangan lucuti panel popup-nya.
+    if (!sesi.diPip) {
+      unawaited(
+        SystemControls.setPipState(
+          autoEnter: false,
+          isPlaying: false,
+          hasNext: false,
+          hasPrev: false,
+          aspectWidth: 16,
+          aspectHeight: 9,
+        ),
+      );
+    }
     super.dispose();
   }
 
-  void _putar(bool main) {
-    _ingin = main;
-    final p = _player;
-    if (p == null) return;
-    main ? p.play() : p.pause();
+  void _sesiBerubah() {
+    if (!mounted) return;
+    _segarkanSubtitle();
+    _sinkronPlatform();
+    setState(() {});
   }
 
-  /// Jeda dari luar (aplikasi ke latar belakang).
-  void jeda() => _player?.pause();
+  /* -------------------------------------------------------------- subtitle */
 
-  Future<void> _muatEpisode() async {
-    final slug = _nobar.animeSlug;
-    if (slug.isEmpty) return;
+  void _segarkanSubtitle() {
+    final video = sesi.videoNobar;
+    final stream = sesi.streamNobar;
+    final kunci = '${sesi.room?.nobar?.eps}|${stream?.url}';
+    if (kunci == _kunciSubtitle) return;
+    _kunciSubtitle = kunci;
+    _tracks = video?.subtitlesFor(stream) ?? const [];
+    _subtitleOff = false;
+    _pilihSubtitle();
+  }
+
+  void _pilihSubtitle() {
+    _subtitleGen++;
+    if (_tracks.isEmpty || _subtitleOff) {
+      _subtitle = null;
+      _cues = const [];
+      return;
+    }
+    final prev = _subtitle?.url;
+    _subtitle =
+        _tracks.where((t) => t.url == prev).firstOrNull ??
+        _tracks.where((t) => t.lang == 'id').firstOrNull ??
+        _tracks.where((t) => t.isDefault).firstOrNull ??
+        _tracks.first;
+    final track = _subtitle!;
+    final cached = _subCache[track.url];
+    if (cached != null) {
+      _cues = cached;
+      return;
+    }
+    _cues = const [];
+    unawaited(_ambilSubtitle(track, _subtitleGen));
+  }
+
+  Future<void> _ambilSubtitle(SubtitleTrack track, int generasi) async {
     try {
-      final d = await context.read<AppState>().catalog.detail(slug);
-      if (mounted && slug == _nobar.animeSlug) {
-        setState(() => _episodes = d.episodes);
+      final headers =
+          sesi.videoNobar?.headersForSubtitle(track) ??
+          const <String, String>{};
+      final res = await http
+          .get(Uri.parse(track.url), headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
+      final cues = parseSubtitle(res.body);
+      _subCache[track.url] = cues;
+      if (mounted && generasi == _subtitleGen) {
+        setState(() => _cues = cues);
       }
     } catch (_) {
-      // Tombol episode sebelum/berikut saja yang tidak tampil.
+      // Subtitle gagal dimuat: video tetap berjalan tanpa overlay.
     }
   }
 
-  Future<void> _muat({int? server, VideoStream? pilihan}) async {
-    final generasi = ++_generasi;
-    final app = context.read<AppState>();
-    final lama = _player;
-    _player = null;
-    lama?.dispose();
+  /* ------------------------------------------------------------------- PiP */
+
+  bool get _sedangMasukPip =>
+      _diPip ||
+      (_pipAkanMasukAt != null &&
+          DateTime.now().difference(_pipAkanMasukAt!) <
+              const Duration(seconds: 3));
+
+  void _tanganiModePip(bool diPip) {
+    if (!mounted) return;
+    _pipAkanMasukAt = null;
     setState(() {
-      _galat = null;
-      _geser = null;
-      _selesai = false;
+      _diPip = diPip;
+      _kontrol = !diPip;
+      if (diPip) _hudLabel = null;
     });
-    try {
-      EpisodeVideo video;
-      VideoStream? stream;
-      if (pilihan != null && _video != null) {
-        video = server == null ? _video! : _video!.withServer(server);
-        stream = pilihan;
-      } else {
-        final data = await app.catalog.episode(_nobar.eps);
-        final hasil = pilihEpisodeServer(data, app.quality, app.serverUtama);
-        video = hasil.$1;
-        stream = hasil.$2 ?? video.streams.firstOrNull;
-      }
-      if (!mounted || generasi != _generasi) return;
-      if (stream == null) throw const AppFailure('No video for this episode.');
-      final p = VideoPlayerController.networkUrl(
-        Uri.parse(stream.url),
-        formatHint: stream.needsHlsHint ? VideoFormat.hls : null,
-        httpHeaders: video.headersFor(stream),
-      );
-      try {
-        await p.initialize().timeout(const Duration(seconds: 35));
-        await p.setPlaybackSpeed(_nobar.speed);
-        await p.seekTo(Duration(milliseconds: widget.sinyal.posisiKiniMs));
-      } catch (_) {
-        await p.dispose();
-        throw const AppFailure('Failed to load video.');
-      }
-      if (!mounted || generasi != _generasi) {
-        await p.dispose();
-        return;
-      }
-      _video = video;
-      _stream = stream;
-      _player = p;
-      _putar(_nobar.main);
-      setState(() {});
-    } catch (e) {
-      if (mounted && generasi == _generasi) {
-        setState(() => _galat = friendlyError(e));
-      }
-    }
-  }
-
-  void _kirim({int? posisiMs, bool? main, double? speed}) {
-    final p = _player;
-    if (!widget.pegang || p == null) return;
-    widget.onKirim(
-      eps: _nobar.eps,
-      judul: _nobar.judul,
-      animeSlug: _nobar.animeSlug,
-      posisiMs: posisiMs ?? p.value.position.inMilliseconds,
-      main: main ?? _ingin,
-      speed: speed ?? _nobar.speed,
-    );
-  }
-
-  void _pindah(Episode e) {
-    if (!widget.pegang) return;
-    final seri = _nobar.judul.split(' - Ep ').first;
-    widget.onKirim(
-      eps: e.slug,
-      judul: '$seri - Ep ${e.label}',
-      animeSlug: _nobar.animeSlug,
-      posisiMs: 0,
-      main: true,
-      speed: _nobar.speed,
-    );
-  }
-
-  Episode? _tetangga(int arah) {
-    final i = _episodes.indexWhere((e) => e.slug == _nobar.eps);
-    final n = i + arah;
-    return i < 0 || n < 0 || n >= _episodes.length ? null : _episodes[n];
-  }
-
-  void _detak() {
-    final p = _player;
-    if (!mounted || p == null || !p.value.isInitialized) return;
-    final v = p.value;
-    final pos = v.position.inMilliseconds;
-    if (widget.pegang) {
-      final habis =
-          v.duration > Duration.zero &&
-          v.position >= v.duration - const Duration(milliseconds: 500);
-      if (habis && !_selesai) {
-        _selesai = true;
-        final lanjut = _tetangga(1);
-        if (lanjut != null) {
-          _pindah(lanjut);
-        } else {
-          _ingin = false;
-          _kirim(main: false);
-        }
-      } else if (v.isPlaying && ++_detik % 8 == 0) {
-        _kirim(main: true);
-      }
+    sesi.aturDiPip(diPip);
+    if (diPip) {
+      _timerSembunyi?.cancel();
+      // Di dalam PiP video tetap terlihat: sesi tidak dianggap sembunyi.
+      sesi.aturAplikasiTerlihat(true);
     } else {
-      final target = widget.sinyal.posisiKiniMs;
-      if ((pos - target).abs() > _toleransiDriftMs &&
-          DateTime.now().difference(_koreksi) > _jedaKoreksi) {
-        p.seekTo(Duration(milliseconds: target));
-        _koreksi = DateTime.now();
+      _jadwalSembunyi();
+    }
+    _sinkronPlatform(paksa: true);
+  }
+
+  void _tanganiAksiPip(String aksi) {
+    if (!mounted || !pegang) return;
+    switch (aksi) {
+      case 'playPause':
+        sesi.togglePutarNobar();
+      case 'next':
+        final next = sesi.episodeTetangga(1);
+        if (next != null) sesi.pindahEpisode(next);
+      case 'prev':
+        final prev = sesi.episodeTetangga(-1);
+        if (prev != null) sesi.pindahEpisode(prev);
+    }
+    _sinkronPlatform(paksa: true);
+  }
+
+  /// Sinkronkan keep-screen + persenjataan PiP ke native.
+  void _sinkronPlatform({bool paksa = false}) {
+    final p = sesi.pemutar;
+    final siap = p?.initialized ?? false;
+    final main = p?.playing ?? false;
+    final (rasioW, rasioH) = rasioPip(p?.size.width ?? 16, p?.size.height ?? 9);
+    final autoEnter =
+        !_janganAutoEnter &&
+        sesi.penuh &&
+        bolehAutoEnterPip(
+          inginMain: sesi.inginMain,
+          terinisialisasi: siap,
+          adaError: sesi.galatNobar != null,
+          selesai: p?.completed ?? false,
+        );
+    final tanda =
+        '$autoEnter|$main|${pegang && sesi.episodeTetangga(1) != null}'
+        '|${pegang && sesi.episodeTetangga(-1) != null}|$rasioW:$rasioH';
+    if (!paksa && tanda == _tandaPlatform) return;
+    _tandaPlatform = tanda;
+    // Halaman room penuh menahan layar (FLAG_KEEP_SCREEN_ON RuangKyroom
+    // Kotlin); overlay yang melepasnya saat diperkecil/keluar.
+    unawaited(
+      SystemControls.setPipState(
+        autoEnter: autoEnter,
+        isPlaying: main,
+        hasNext: pegang && sesi.episodeTetangga(1) != null,
+        hasPrev: pegang && sesi.episodeTetangga(-1) != null,
+        aspectWidth: rasioW,
+        aspectHeight: rasioH,
+      ),
+    );
+  }
+
+  Future<void> _masukPip() async {
+    final p = sesi.pemutar;
+    if (p == null || _sedangMasukPip) return;
+    final didukung = await SystemControls.isPipSupported();
+    if (!mounted) return;
+    if (!didukung) {
+      final url = sesi.streamNobar?.url ?? '';
+      final ok = url.isEmpty
+          ? false
+          : await SystemControls.openVideoExternal(url);
+      if (!ok && mounted) {
+        message(context, 'Picture-in-Picture tidak didukung di perangkat ini.');
       }
+      return;
+    }
+    _pipAkanMasukAt = DateTime.now();
+    final (rasioW, rasioH) = rasioPip(p.size.width, p.size.height);
+    final ok = await SystemControls.enterPip(
+      isPlaying: p.playing,
+      hasNext: pegang && sesi.episodeTetangga(1) != null,
+      hasPrev: pegang && sesi.episodeTetangga(-1) != null,
+      aspectWidth: rasioW,
+      aspectHeight: rasioH,
+    );
+    if (!ok) {
+      _pipAkanMasukAt = null;
+      _janganAutoEnter = true;
+      if (mounted) message(context, 'Gagal masuk Picture-in-Picture.');
     }
   }
 
-  void _toggle() {
-    final main = !_ingin;
-    setState(() {
-      _putar(main);
-      if (main) _selesai = false;
+  /* --------------------------------------------------------------- gestur */
+
+  void _jadwalSembunyi() {
+    _timerSembunyi?.cancel();
+    _timerSembunyi = Timer(const Duration(milliseconds: 4200), () {
+      if (mounted && _kontrol && !_kunci && (sesi.pemutar?.playing ?? false)) {
+        setState(() => _kontrol = false);
+      }
     });
-    _kirim(main: main);
   }
 
-  void _cari(int ms) {
-    final p = _player;
-    if (p == null) return;
-    final target = ms.clamp(0, p.value.duration.inMilliseconds);
-    p.seekTo(Duration(milliseconds: target));
-    _selesai = false;
-    _kirim(posisiMs: target);
+  void _tampilKontrol() {
+    if (!_kontrol) setState(() => _kontrol = true);
+    _jadwalSembunyi();
   }
+
+  void _seekBy(int detik) {
+    final p = sesi.pemutar;
+    if (p == null || !pegang) return;
+    sesi.cariNobar(p.position.inMilliseconds + detik * 1000);
+    setState(() {
+      _seekHudMaju = detik > 0;
+      _seekHud = '${detik.abs()}s';
+    });
+    _timerSeekHud?.cancel();
+    _timerSeekHud = Timer(const Duration(milliseconds: 560), () {
+      if (mounted) setState(() => _seekHud = null);
+    });
+    _tampilKontrol();
+  }
+
+  void _hud(String label, double nilai, IconData ikon) {
+    setState(() {
+      _hudLabel = label;
+      _hudNilai = fraksiHud(nilai);
+      _hudIkon = ikon;
+    });
+    _timerHud?.cancel();
+    _timerHud = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _hudLabel = null);
+    });
+  }
+
+  void _mulaiSeret(DragStartDetails d, double lebar) {
+    _seretKiri = d.localPosition.dx < lebar / 2;
+    _basisKecerahan = _kecerahan;
+    _basisVolume = _volume;
+    _akumY = 0;
+  }
+
+  void _ubahSeret(DragUpdateDetails d, double tinggi) {
+    if (tinggi <= 0 || _tahanMaju != null) return;
+    if (d.delta.dy.abs() < d.delta.dx.abs()) return;
+    _akumY += d.delta.dy;
+    final delta = -_akumY / tinggi * 0.55;
+    if (_seretKiri) {
+      final nilai = (_basisKecerahan + delta).clamp(0.02, 1.0);
+      _kecerahan = nilai;
+      _kecerahanBerubah = true;
+      unawaited(SystemControls.setBrightness(nilai));
+      _hud('Kecerahan', nilai, KyoraIcons.brightness6);
+    } else {
+      final nilai = (_basisVolume + delta).clamp(0.0, 1.0);
+      _volume = nilai;
+      unawaited(SystemControls.setVolume(nilai));
+      _hud(
+        'Volume',
+        nilai,
+        volumeBisu(nilai) ? KyoraIcons.volumeOff : KyoraIcons.volumeUp,
+      );
+    }
+  }
+
+  /// Tahan lama (pengendali saja): kanan 2x, kiri mundur 2x.
+  void _mulaiTahan(bool maju) {
+    final p = sesi.pemutar;
+    if (p == null || !pegang || !p.initialized) return;
+    _timerSembunyi?.cancel();
+    setState(() {
+      _tahanMaju = maju;
+      _kontrol = false;
+    });
+    if (maju) {
+      unawaited(p.setSpeed(2));
+    } else {
+      _tahanDuluMain = p.playing;
+      unawaited(p.pause());
+      _timerTahan?.cancel();
+      _timerTahan = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        final kini = sesi.pemutar;
+        if (kini == null) return;
+        final tujuan = kini.position - const Duration(milliseconds: 500);
+        unawaited(kini.seekTo(tujuan < Duration.zero ? Duration.zero : tujuan));
+      });
+    }
+  }
+
+  void _hentikanTahan() {
+    final maju = _tahanMaju;
+    if (maju == null) return;
+    _timerTahan?.cancel();
+    _timerTahan = null;
+    if (mounted) setState(() => _tahanMaju = null);
+    final p = sesi.pemutar;
+    if (p == null) return;
+    unawaited(p.setSpeed(sesi.room?.nobar?.speed ?? 1));
+    if (!maju && _tahanDuluMain) unawaited(p.play());
+    // Posisi akhir tahan dilaporkan ke room sekali.
+    if (pegang) sesi.cariNobar(p.position.inMilliseconds);
+  }
+
+  /* ----------------------------------------------------------------- sheet */
 
   void _pengaturan() {
-    final video = _video;
+    final video = sesi.videoNobar;
     if (video == null) return;
     showModalBottomSheet<void>(
-      context: context,
+      context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
+      isScrollControlled: true,
       builder: (s) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(16),
-          children: [
-            for (final sv in video.servers.where((x) => x.streams.isNotEmpty))
-              for (final st in sv.streams)
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(s).height * .72,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(16),
+            children: [
+              const _JudulSheet('Server'),
+              for (final sv in video.servers)
                 ListTile(
                   dense: true,
-                  title: Text('${sv.name} · ${st.quality}'),
-                  trailing: st.url == _stream?.url
+                  enabled: sv.streams.isNotEmpty,
+                  title: Text(sv.name),
+                  subtitle: sv.streams.isEmpty
+                      ? const Text('Tidak tersedia')
+                      : null,
+                  trailing: sv.nomor == video.selectedServer
+                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
+                      : null,
+                  onTap: sv.streams.isEmpty
+                      ? null
+                      : () {
+                          Navigator.pop(s);
+                          final hasil = pilihEpisodeServer(
+                            video.withServer(sv.nomor),
+                            context.read<AppState>().quality,
+                            sv.nomor,
+                          );
+                          unawaited(
+                            sesi.gantiSumber(
+                              server: sv.nomor,
+                              stream: hasil.$2,
+                            ),
+                          );
+                        },
+                ),
+              const _JudulSheet('Resolusi'),
+              for (final st in video.streams)
+                ListTile(
+                  dense: true,
+                  title: Text(st.quality),
+                  trailing: st.url == sesi.streamNobar?.url
                       ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
                       : null,
                   onTap: () {
                     Navigator.pop(s);
-                    _muat(server: sv.nomor, pilihan: st);
+                    unawaited(sesi.gantiSumber(stream: st));
                   },
                 ),
-            if (widget.pegang)
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
-                    ChoiceChip(
-                      label: Text('${k}x'),
-                      selected: _nobar.speed == k,
-                      onSelected: (_) {
-                        Navigator.pop(s);
-                        _player?.setPlaybackSpeed(k);
-                        _kirim(speed: k);
-                      },
-                    ),
-                ],
+              const _JudulSheet('Subtitle'),
+              ListTile(
+                dense: true,
+                title: const Text('Mati'),
+                trailing: _subtitle == null
+                    ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
+                    : null,
+                onTap: () {
+                  Navigator.pop(s);
+                  setState(() {
+                    _subtitleOff = true;
+                    _pilihSubtitle();
+                  });
+                },
               ),
-          ],
+              for (final t in _tracks)
+                ListTile(
+                  dense: true,
+                  title: Text(t.label),
+                  trailing: _subtitle?.url == t.url
+                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(s);
+                    setState(() {
+                      _subtitleOff = false;
+                      _subtitle = t;
+                      _pilihSubtitle();
+                    });
+                  },
+                ),
+              if (pegang) ...[
+                const _JudulSheet('Kecepatan'),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
+                      ChoiceChip(
+                        label: Text('${k}x'),
+                        selected: sesi.room?.nobar?.speed == k,
+                        onSelected: (_) {
+                          Navigator.pop(s);
+                          sesi.aturKecepatanNobar(k);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  void _daftarEpisode() {
+    final daftar = sesi.daftarEpisode;
+    if (daftar.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: konteksDialogKyora(context),
+      backgroundColor: K.sheetSurface,
+      isScrollControlled: true,
+      builder: (s) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(s).height * .72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Text(
+                  'Episode List (${daftar.length})',
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 64,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                  ),
+                  itemCount: daftar.length,
+                  itemBuilder: (_, i) {
+                    final e = daftar[i];
+                    final aktif = e.slug == sesi.room?.nobar?.eps;
+                    return Material(
+                      color: aktif ? K.action : K.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: pegang && !aktif
+                            ? () {
+                                Navigator.pop(s);
+                                sesi.pindahEpisode(e);
+                              }
+                            : null,
+                        child: Center(
+                          child: Text(
+                            e.label,
+                            style: TextStyle(
+                              color: aktif ? Colors.white : K.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /* ------------------------------------------------------------------ build */
 
   static String _jam(int ms) {
     final d = Duration(milliseconds: ms);
@@ -360,144 +617,425 @@ class _PanelNobarState extends State<PanelNobar> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _player;
+    final p = sesi.pemutar;
     final isi = ColoredBox(
       color: Colors.black,
-      child: _galat != null
+      child: sesi.galatNobar != null && p == null
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    _galat!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      sesi.galatNobar!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
                   ),
-                  TextButton(onPressed: _muat, child: const Text('Retry')),
-                  if (widget.onStop != null)
+                  TextButton(
+                    onPressed: sesi.cobaLagiNobar,
+                    child: const Text('Retry'),
+                  ),
+                  if (sesi.sayaHost)
                     TextButton(
-                      onPressed: widget.onStop,
+                      onPressed: sesi.hentikanNobar,
                       child: const Text('Close video'),
                     ),
                 ],
               ),
             )
-          : p == null
-          ? const Center(child: CircularProgressIndicator())
-          : ValueListenableBuilder<VideoPlayerValue>(
-              valueListenable: p,
-              builder: (_, v, _) => _pemutar(p, v),
+          : p == null || p.controller == null
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 10),
+                  Text(
+                    'Preparing video…',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            )
+          : ListenableBuilder(
+              listenable: p.listenable,
+              builder: (_, _) => _pemutar(p),
             ),
     );
-    if (widget.layarPenuh) return SizedBox.expand(child: isi);
+    if (widget.besar || _diPip) return SizedBox.expand(child: isi);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: AspectRatio(aspectRatio: 16 / 9, child: isi),
     );
   }
 
-  Widget _pemutar(VideoPlayerController p, VideoPlayerValue v) {
-    final total = v.duration.inMilliseconds;
-    final pos = (_geser?.round() ?? v.position.inMilliseconds).clamp(0, total);
-    final sebelum = _tetangga(-1);
-    final berikut = _tetangga(1);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Center(
-          child: AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(p)),
-        ),
-        if (v.isBuffering) const Center(child: CircularProgressIndicator()),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: ColoredBox(
-            color: const Color(0x66000000),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.pegang)
-                  SizedBox(
-                    height: 24,
-                    child: Slider(
-                      value: pos.toDouble(),
-                      max: total <= 0 ? 1 : total.toDouble(),
-                      onChanged: (x) => setState(() => _geser = x),
-                      onChangeEnd: (x) {
-                        _geser = null;
-                        _cari(x.round());
-                      },
+  Widget _pemutar(NobarPlayer p) {
+    final total = p.duration.inMilliseconds;
+    final pos = (_geser?.round() ?? p.position.inMilliseconds).clamp(0, total);
+    final sebelum = sesi.episodeTetangga(-1);
+    final berikut = sesi.episodeTetangga(1);
+    final cue = _cues.isEmpty ? '' : cueAt(_cues, p.position);
+    final tampilKontrol = _kontrol && !_kunci && !_diPip;
+    return LayoutBuilder(
+      builder: (context, batas) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: _fill
+                ? SizedBox.expand(
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(
+                        width: p.size.width > 0 ? p.size.width : 160,
+                        height: p.size.height > 0 ? p.size.height : 90,
+                        child: VideoPlayer(p.controller!),
+                      ),
                     ),
                   )
-                else
-                  LinearProgressIndicator(
-                    value: total <= 0 ? 0 : pos / total,
-                    minHeight: 2,
+                : AspectRatio(
+                    aspectRatio: p.size.height > 0
+                        ? p.size.width / p.size.height
+                        : 16 / 9,
+                    child: VideoPlayer(p.controller!),
                   ),
-                Row(
-                  children: [
-                    if (widget.pegang) ...[
-                      _tombol(
-                        KyoraIcons.skipPrevious,
-                        'Previous episode',
-                        sebelum == null ? null : () => _pindah(sebelum),
-                      ),
-                      _tombol(
-                        KyoraIcons.replay10,
-                        'Back 10 seconds',
-                        () => _cari(pos - 10000),
-                      ),
-                      _tombol(
-                        _ingin ? KyoraIcons.pause : KyoraIcons.playArrow,
-                        _ingin ? 'Pause' : 'Play',
-                        _toggle,
-                        ukuran: 24,
-                      ),
-                      _tombol(
-                        KyoraIcons.forward10,
-                        'Forward 10 seconds',
-                        () => _cari(pos + 10000),
-                      ),
-                      _tombol(
-                        KyoraIcons.skipNext,
-                        'Next episode',
-                        berikut == null ? null : () => _pindah(berikut),
-                      ),
-                    ],
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          '${_jam(pos)} / ${_jam(total)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                          ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (_diPip || _kunci) return;
+              setState(() => _kontrol = !_kontrol);
+              if (_kontrol) _jadwalSembunyi();
+            },
+            onDoubleTapDown: (d) {
+              if (_diPip || _kunci || !pegang) return;
+              _seekBy(d.localPosition.dx < batas.maxWidth / 2 ? -10 : 10);
+            },
+            onDoubleTap: () {},
+            onLongPressStart: (d) {
+              if (_diPip || _kunci) return;
+              _mulaiTahan(d.localPosition.dx >= batas.maxWidth / 2);
+            },
+            onLongPressEnd: (_) => _hentikanTahan(),
+            onLongPressCancel: _hentikanTahan,
+            onPanStart: (d) {
+              if (_diPip || _kunci) return;
+              _mulaiSeret(d, batas.maxWidth);
+            },
+            onPanUpdate: (d) {
+              if (_diPip || _kunci) return;
+              _ubahSeret(d, batas.maxHeight);
+            },
+          ),
+          if (p.buffering && sesi.galatNobar == null)
+            const Center(child: CircularProgressIndicator()),
+          if (!pegang && sesi.namaPengendali.isNotEmpty && tampilKontrol)
+            Positioned(
+              top: 8,
+              left: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .5),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  'Following ${sesi.namaPengendali}',
+                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
+                ),
+              ),
+            ),
+          if (cue.isNotEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: tampilKontrol ? 58 : 18,
+              child: IgnorePointer(
+                child: Center(
+                  child: Text(
+                    cue,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      height: 1.25,
+                      shadows: [
+                        Shadow(color: Colors.black, blurRadius: 3),
+                        Shadow(
+                          color: Colors.black,
+                          offset: Offset(1, 1),
+                          blurRadius: 1,
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (_hudLabel != null && !_diPip)
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .52),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_hudIkon, color: Colors.white, size: 18),
+                    const SizedBox(height: 7),
+                    Text(
+                      _hudLabel!,
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: 80,
+                      child: LinearProgressIndicator(
+                        value: _hudNilai,
+                        minHeight: 4,
+                        backgroundColor: Colors.white.withValues(alpha: .22),
+                        color: Colors.white,
                       ),
                     ),
-                    _tombol(Icons.tune_rounded, 'Quality', _pengaturan),
-                    _tombol(
-                      widget.layarPenuh
-                          ? KyoraIcons.fullscreenExit
-                          : KyoraIcons.fullscreen,
-                      'Fullscreen',
-                      () => widget.onLayarPenuh(!widget.layarPenuh),
-                    ),
-                    if (widget.onStop != null)
-                      _tombol(KyoraIcons.close, 'Close video', widget.onStop),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ],
+          if (_seekHud != null)
+            Align(
+              alignment: _seekHudMaju
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .5),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _seekHudMaju
+                            ? KyoraIcons.forward10
+                            : KyoraIcons.replay10,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _seekHud!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (_tahanMaju != null)
+            Positioned(
+              top: 14,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Text(
+                    _tahanMaju! ? '2x >>' : '<< 2x',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (_kunci && !_diPip)
+            Positioned(
+              left: 16,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: _tombol(KyoraIcons.lockOpen, 'Buka kunci', () {
+                  setState(() {
+                    _kunci = false;
+                    _kontrol = true;
+                  });
+                  _jadwalSembunyi();
+                }, ukuran: 24),
+              ),
+            ),
+          if (tampilKontrol)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ColoredBox(
+                color: const Color(0x66000000),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (pegang)
+                      SizedBox(
+                        height: 24,
+                        child: Slider(
+                          value: pos.toDouble(),
+                          max: total <= 0 ? 1 : total.toDouble(),
+                          onChanged: (x) => setState(() => _geser = x),
+                          onChangeEnd: (x) {
+                            _geser = null;
+                            sesi.cariNobar(x.round());
+                            _tampilKontrol();
+                          },
+                        ),
+                      )
+                    else
+                      LinearProgressIndicator(
+                        value: total <= 0 ? 0 : pos / total,
+                        minHeight: 2,
+                      ),
+                    Row(
+                      children: [
+                        if (pegang) ...[
+                          _tombol(
+                            KyoraIcons.skipPrevious,
+                            'Previous episode',
+                            sebelum == null
+                                ? null
+                                : () => sesi.pindahEpisode(sebelum),
+                          ),
+                          _tombol(
+                            KyoraIcons.replay10,
+                            'Back 10 seconds',
+                            () => _seekBy(-10),
+                          ),
+                          _tombol(
+                            sesi.inginMain
+                                ? KyoraIcons.pause
+                                : KyoraIcons.playArrow,
+                            sesi.inginMain ? 'Pause' : 'Play',
+                            () {
+                              sesi.togglePutarNobar();
+                              _tampilKontrol();
+                            },
+                            ukuran: 24,
+                          ),
+                          _tombol(
+                            KyoraIcons.forward10,
+                            'Forward 10 seconds',
+                            () => _seekBy(10),
+                          ),
+                          _tombol(
+                            KyoraIcons.skipNext,
+                            'Next episode',
+                            berikut == null
+                                ? null
+                                : () => sesi.pindahEpisode(berikut),
+                          ),
+                        ],
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              '${_jam(pos)} / ${_jam(total)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (sesi.daftarEpisode.isNotEmpty)
+                          _tombol(
+                            KyoraIcons.playlistPlay,
+                            'Daftar episode',
+                            _daftarEpisode,
+                          ),
+                        _tombol(
+                          KyoraIcons.aspectRatio,
+                          _fill ? 'FIT' : 'FILL',
+                          () => setState(() => _fill = !_fill),
+                        ),
+                        _tombol(
+                          KyoraIcons.pictureInPictureAlt,
+                          'Picture-in-Picture',
+                          _masukPip,
+                        ),
+                        _tombol(Icons.tune_rounded, 'Quality', _pengaturan),
+                        if (widget.besar)
+                          _tombol(KyoraIcons.lock, 'Kunci layar', () {
+                            setState(() {
+                              _kunci = true;
+                              _kontrol = false;
+                            });
+                          }),
+                        _tombol(
+                          widget.besar
+                              ? KyoraIcons.fullscreenExit
+                              : KyoraIcons.fullscreen,
+                          'Fullscreen',
+                          () => widget.onBesar(!widget.besar),
+                        ),
+                        if (sesi.sayaHost)
+                          _tombol(
+                            KyoraIcons.close,
+                            'Close video',
+                            sesi.hentikanNobar,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
+}
+
+class _JudulSheet extends StatelessWidget {
+  const _JudulSheet(this.teks);
+  final String teks;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10, bottom: 4),
+    child: Text(
+      teks,
+      style: const TextStyle(
+        color: K.muted,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 /// Pilih series lalu episode untuk nobar (pengganti isian slug manual).

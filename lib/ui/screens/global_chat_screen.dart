@@ -6,9 +6,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cache_swr.dart';
+import '../../data/clan.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
-import '../../data/clan.dart';
 import '../../data/cloud_api.dart';
 import '../../data/kata_kasar.dart';
 import '../../data/media_upload.dart' show urlGif;
@@ -62,7 +63,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   List<GlobalRoom> _rooms = [];
   List<GlobalMessage> _messages = [];
   final Map<String, HasilPoll> _pollHasil = {};
-  final Map<String, HasilPoll> _reaksi = {};
   GlobalMessage? _reply, _edit;
   String? _roomId, _error, _highlight;
   bool _loading = true;
@@ -79,6 +79,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   ChatPeerInfo? _peerSegar;
   bool? _peerOnline;
   Timer? _peerPoll;
+  int? _onlineGlobal;
+  Timer? _onlinePoll;
   Timer? _mentionDebounce;
 
   GlobalRoom? get _room => _rooms.where((r) => r.id == _roomId).firstOrNull;
@@ -86,6 +88,26 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   @override
   void initState() {
     super.initState();
+    // Cache-first: salinan terakhir langsung tampil di bingkai pertama,
+    // refresh latar menggabungkannya per-id (tanpa kedip/lompat).
+    final cloud = context.read<AppState>().cloud;
+    if (widget.peer != null) {
+      _roomId = widget.peer!.id;
+      _messages = cloud.cachePesanDm(widget.peer!.id) ?? [];
+      _loading = _messages.isEmpty;
+    } else {
+      _rooms = cloud.cacheDaftarRoom() ?? [];
+      final awal =
+          _rooms.where((r) => r.id == widget.roomId).firstOrNull ??
+          _rooms.where((r) => !r.isAnnouncement).firstOrNull ??
+          _rooms.firstOrNull;
+      if (awal != null) {
+        _roomId = awal.id;
+        ChatAktif.room = awal.id;
+        _messages = cloud.cachePesanGlobal(awal.id) ?? [];
+        _loading = _messages.isEmpty;
+      }
+    }
     if (widget.peer != null) {
       ChatAktif.peer = widget.peer!.id;
       _muatPeer();
@@ -97,7 +119,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       );
     }
     ChatAktif.sinyal.addListener(_sinyalPush);
-    if (widget.peer == null) _muatClanSaya();
+    if (widget.peer == null) {
+      _muatClanSaya();
+      _muatOnlineGlobal();
+      _onlinePoll = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _muatOnlineGlobal(),
+      );
+    }
     _loadRooms();
   }
 
@@ -116,6 +145,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     _tick?.cancel();
     _mentionDebounce?.cancel();
     _peerPoll?.cancel();
+    _onlinePoll?.cancel();
     _panel.dispose();
     _focus.dispose();
     _input.dispose();
@@ -124,10 +154,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<void> _loadRooms() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     final peer = widget.peer;
     if (peer != null) {
       _roomId = peer.id;
@@ -135,9 +161,24 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       _schedule();
       return;
     }
+    // Sudah ada cache room+pesan: tampilkan itu, segarkan keduanya di
+    // latar tanpa keadaan memuat.
+    if (_rooms.isNotEmpty && _roomId != null) {
+      unawaited(_segarkanRooms());
+      await _refresh();
+      _schedule();
+      return;
+    }
+    setState(() {
+      _loading = _messages.isEmpty;
+      _error = null;
+    });
+    final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
     try {
-      final rooms = await context.read<AppState>().cloud.globalRooms();
-      if (!mounted) return;
+      final rooms = await cloud.globalRooms();
+      if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
       // Bawaan: room percakapan, bukan Pengumuman.
       final first =
           rooms.where((r) => r.id == widget.roomId).firstOrNull ??
@@ -147,16 +188,36 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         _rooms = rooms;
         _roomId = first?.id;
         ChatAktif.room = _roomId;
-        _loading = first != null;
+        if (first != null && _messages.isEmpty) {
+          _messages = cloud.cachePesanGlobal(first.id) ?? [];
+        }
+        _loading = first != null && _messages.isEmpty;
       });
       await _refresh();
       _schedule();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = friendlyError(e);
+        if (_messages.isEmpty) _error = friendlyError(e);
         _loading = false;
       });
+    }
+  }
+
+  /// Segarkan daftar room di latar (jumlah belum dibaca dsb.) tanpa
+  /// mengganggu room yang sedang dibuka.
+  Future<void> _segarkanRooms() async {
+    final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
+    try {
+      final rooms = await cloud.globalRooms();
+      if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
+      if (!daftarIdentik(_rooms, rooms)) {
+        setState(() => _rooms = rooms);
+      }
+    } catch (_) {
+      // Daftar cache tetap tampil.
     }
   }
 
@@ -180,22 +241,59 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final roomId = _roomId;
     if (roomId == null) return;
     final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
     try {
-      final list =
+      final segar =
           (widget.peer == null
                   ? await cloud.globalMessages(roomId)
                   : await cloud.directMessages(roomId))
               .where((m) => !m.deleted)
-              .toList();
-      if (!mounted || _roomId != roomId) return;
-      list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+              .toList()
+            ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      if (!mounted ||
+          _roomId != roomId ||
+          !cloud.ruangCacheSama(uid, generasi)) {
+        return;
+      }
+      // Merge per-id terhadap yang sedang tampil: baris tak berubah
+      // mempertahankan instance+key-nya, pesan baru muncul di tempatnya.
+      final list = gabungPerId(
+        _messages,
+        segar,
+        id: (m) => m.id,
+        sama: pesanGlobalSama,
+      );
       final changed = list.lastOrNull?.id != _messages.lastOrNull?.id;
-      _quiet = changed ? 0 : _quiet + 1;
-      setState(() {
-        _messages = list;
-        _loading = false;
-        _error = null;
-      });
+      final identik = daftarIdentik(_messages, list);
+      _quiet = identik ? _quiet + 1 : 0;
+      if (!identik || _loading || _error != null) {
+        // Jangkar gulir: pengguna yang sedang membaca pesan lama tidak
+        // ditarik/digeser saat pesan baru masuk di bawah.
+        final offsetSebelum = _scroll.hasClients ? _scroll.offset : 0.0;
+        final extentSebelum = _scroll.hasClients
+            ? _scroll.position.maxScrollExtent
+            : 0.0;
+        setState(() {
+          _messages = list;
+          _loading = false;
+          _error = null;
+        });
+        if (offsetSebelum > 240) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!_scroll.hasClients) return;
+            final delta = _scroll.position.maxScrollExtent - extentSebelum;
+            if (delta != 0) {
+              _scroll.jumpTo(
+                (offsetSebelum + delta).clamp(
+                  0.0,
+                  _scroll.position.maxScrollExtent,
+                ),
+              );
+            }
+          });
+        }
+      }
       unawaited(_refreshExtras(list));
       final awal = widget.pesanAwal;
       if (!_sudahLompat && awal != null && awal.isNotEmpty) {
@@ -224,17 +322,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         .map((m) => m.id)
         .take(50)
         .toList();
-    final reactIds = list.map((m) => m.id).take(50).toList();
     try {
       final polls = await cloud.pollHasil(pollIds);
-      final reacts = await cloud.reaksiHasil(reactIds);
       if (!mounted) return;
-      setState(() {
-        _pollHasil.addAll(polls);
-        _reaksi.addAll(reacts);
-      });
+      setState(() => _pollHasil.addAll(polls));
     } catch (_) {
-      // Hasil polling/reaksi opsional; pesan tetap tampil.
+      // Hasil polling opsional; pesan tetap tampil.
     }
   }
 
@@ -357,6 +450,23 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     } catch (_) {}
   }
 
+  /// Jumlah online global (`GET /presence/online`, poll 30 detik) untuk
+  /// header chat global. Gagal/bentuk tak dikenal → disembunyikan, tidak
+  /// menampilkan angka tebakan atau angka lama.
+  Future<void> _muatOnlineGlobal() async {
+    if (widget.peer != null || !mounted) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    try {
+      final n = await context.read<AppState>().cloud.presenceOnline();
+      if (mounted) setState(() => _onlineGlobal = n);
+    } catch (_) {
+      if (mounted && _onlineGlobal != null) {
+        setState(() => _onlineGlobal = null);
+      }
+    }
+  }
+
   /// Ketuk `@nama` di gelembung → profil pemilik handle (`GET /handle/id`,
   /// cadangan saran persis seperti Kotlin). Tak ditemukan: snackbar ringan.
   Future<void> _bukaMention(String handle) async {
@@ -410,12 +520,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
     if (room.id == _roomId) return;
     ChatAktif.room = room.id;
+    final cache = context.read<AppState>().cloud.cachePesanGlobal(room.id);
     setState(() {
       _roomId = room.id;
-      _messages = [];
+      _messages = cache ?? [];
       _keys.clear();
       _pollHasil.clear();
-      _reaksi.clear();
       _photo = null;
       _photoBytes = null;
       _mentions = [];
@@ -424,7 +534,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       _edit = null;
       _cooldown = 0;
       _quiet = 0;
-      _loading = true;
+      _loading = _messages.isEmpty;
       _error = null;
     });
     _tick?.cancel();
@@ -562,32 +672,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
   }
 
-  Future<void> _reaksikan(GlobalMessage msg, int r) async {
-    final before = _reaksi[msg.id];
-    final mine = before?.mine ?? -1;
-    final next = mine == r ? -1 : r;
-    final counts = List<int>.generate(
-      6,
-      (i) => before?.counts.length != null && i < before!.counts.length
-          ? before.counts[i]
-          : 0,
-    );
-    if (mine >= 0 && mine < counts.length && counts[mine] > 0) {
-      counts[mine]--;
-    }
-    if (next >= 0 && next < counts.length) counts[next]++;
-    setState(() {
-      _reaksi[msg.id] = HasilPoll(counts, next);
-    });
-    try {
-      await context.read<AppState>().cloud.reaksiPilih(msg.id, next);
-    } catch (e) {
-      if (mounted && before != null) {
-        setState(() => _reaksi[msg.id] = before);
-      }
-    }
-  }
-
   void _actions(GlobalMessage msg, bool mine, bool owner) {
     showKyoraSheet<void>(
       context,
@@ -612,17 +696,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.peer == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ReactionBar(
-                  hasil: _reaksi[msg.id],
-                  onReact: (r) {
-                    Navigator.pop(sheet);
-                    _reaksikan(msg, r);
-                  },
-                ),
-              ),
             if (!(_room?.isAnnouncement ?? false))
               item(KyoraIcons.reply, 'Balas', () {
                 setState(() {
@@ -740,6 +813,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         child: Column(
           children: [
             _header(pad, owner),
+            if (widget.peer == null && !_modeClan && _onlineGlobal != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad + 6, 0, pad, 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle, size: 7, color: K.success),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$_onlineGlobal online',
+                      style: const TextStyle(color: K.muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
             if (_modeClan)
               Expanded(child: _clan!)
             else ...[
@@ -1067,6 +1154,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             for (var i = 0; i < _messages.length; i++)
               // Animasi bingkai/nama tidak ikut melukis ulang gelembung lain.
               AnimasiHemat(
+                key: ValueKey('pesan-${_messages[i].id}'),
                 child: _bubble(
                   _messages[i],
                   mine: !announcement && _messages[i].userId == userId,
@@ -1131,8 +1219,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .72),
       ),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      // Tanpa tema obrolan: sendiri = aksen transparan, lain/pengumuman =
-      // kaca putih tipis (token K.chatBubble*), sama di semua chat.
+      // Tanpa tema obrolan: sendiri dan lawan sama-sama kaca putih tipis;
+      // pengumuman kartu rata tengah.
       decoration: announcement
           ? BoxDecoration(
               color: _highlight == msg.id ? K.tagIsi : K.chatBubbleLain,
@@ -1153,7 +1241,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     child: NamaWarna(
                       msg.authorName,
                       id: idWarnaNama(msg.authorAvatarFrame),
-                      cadangan: msg.authorAdmin ? K.admin : K.text,
+                      cadangan: K.text,
                     ),
                   ),
                   if (centang != null) ...[
@@ -1233,7 +1321,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
           if (msg.sticker.isNotEmpty)
             GestureDetector(
-              onTap: () => _viewImage(msg.sticker),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => tampilkanPopupStiker(context, msg.sticker),
               child: Stack(
                 children: [
                   ClipRRect(
@@ -1285,15 +1374,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 height: 1.4,
               ),
               onMention: _bukaMention,
-            ),
-          if (widget.peer == null &&
-              (_reaksi[msg.id]?.counts.any((n) => n > 0) ?? false))
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: ReactionBar(
-                hasil: _reaksi[msg.id],
-                onReact: (r) => _reaksikan(msg, r),
-              ),
             ),
           const SizedBox(height: 4),
           Align(

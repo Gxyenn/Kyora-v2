@@ -7,6 +7,69 @@ import 'dart:typed_data';
 /// (`MAKS_BACKGROUND_BYTE` Kotlin).
 const int maksBackgroundByte = 10 * 1024 * 1024;
 
+/// Batas GIF chat (keputusan owner): picker bebas untuk semua pengguna,
+/// durasi maksimal 30 detik, unggahan harus di bawah 5 MB.
+const Duration maksDurasiGif = Duration(seconds: 30);
+const int maksUnggahGifByte = 5 * 1024 * 1024;
+
+/// Durasi satu putaran GIF dari jumlah delay antar-frame (Graphic Control
+/// Extension), atau `null` bila struktur tak terbaca. Delay 0-10ms
+/// dihitung 100ms mengikuti clamp browser. Loop NETSCAPE tidak
+/// mengalikan durasi (satu putaran yang dinilai).
+Duration? durasiGif(List<int> b) {
+  if (mimeDariMagic(b) != 'image/gif' || b.length < 13) return null;
+  var i = 6; // header GIF87a/89a
+  // Logical Screen Descriptor: packed field di offset 10.
+  final packed = b[10];
+  i += 7;
+  if (packed & 0x80 != 0) i += 3 * (1 << ((packed & 0x07) + 1));
+  var totalCs = 0;
+  var adaFrame = false;
+  bool lewatiSubBlok() {
+    while (true) {
+      if (i >= b.length) return false;
+      final ukuran = b[i++];
+      if (ukuran == 0) return true;
+      i += ukuran;
+      if (i > b.length) return false;
+    }
+  }
+
+  while (i < b.length) {
+    final penanda = b[i++];
+    if (penanda == 0x3B) break; // trailer
+    if (penanda == 0x21) {
+      // Extension: label + sub-blok. GCE (0xF9) membawa delay frame.
+      if (i >= b.length) return null;
+      final label = b[i++];
+      if (label == 0xF9) {
+        if (i + 6 > b.length || b[i] != 4) return null;
+        var delayCs = b[i + 2] | (b[i + 3] << 8);
+        if (delayCs <= 1) delayCs = 10;
+        totalCs += delayCs;
+        adaFrame = true;
+        i += 6; // ukuran, packed, delay(2), indeks transparan, terminator
+      } else if (!lewatiSubBlok()) {
+        return null;
+      }
+    } else if (penanda == 0x2C) {
+      // Image descriptor 9 byte + tabel warna lokal opsional + data LZW.
+      if (i + 9 > b.length) return null;
+      final packedGambar = b[i + 8];
+      i += 9;
+      if (packedGambar & 0x80 != 0) {
+        i += 3 * (1 << ((packedGambar & 0x07) + 1));
+      }
+      if (i >= b.length) return null;
+      i++; // ukuran kode LZW minimum
+      if (!lewatiSubBlok()) return null;
+    } else {
+      return null;
+    }
+  }
+  return adaFrame ? Duration(milliseconds: totalCs * 10) : null;
+}
+
 /// Batas ukuran media server per jenis (`batasMedia` Kotlin, selaras
 /// `MEDIA_BATAS_BYTE` backend).
 int batasMedia(String jenis) => switch (jenis.trim().toLowerCase()) {
@@ -167,9 +230,11 @@ String? galatBannerBergerak({
 
 /// Pesan galat validasi lampiran chat/stiker, atau `null` bila boleh
 /// diunggah (mungkin setelah kompresi gambar statis). Persis
-/// `siapkanMedia` Kotlin: isi tak dikenal ditolak; GIF/MP4 melebihi
-/// [batasMedia] (stiker & chat 5 MB) ditolak karena tidak bisa dikompres
-/// tanpa membekukan animasi; gambar statis kegedean dikompres pemanggil.
+/// `siapkanMedia` Kotlin + batas owner: isi tak dikenal ditolak;
+/// GIF/MP4 mencapai [batasMedia] (stiker & chat: harus di bawah 5 MB)
+/// ditolak karena tidak bisa dikompres tanpa membekukan animasi; GIF
+/// berdurasi di atas [maksDurasiGif] ditolak; gambar statis kegedean
+/// dikompres pemanggil.
 String? galatLampiranChat({
   required Uint8List bytes,
   required String jenis,
@@ -180,12 +245,22 @@ String? galatLampiranChat({
     return 'Berkas bukan gambar JPEG/PNG/WebP/GIF atau video MP4 yang sah';
   }
   final batas = batasMedia(jenis);
-  if (bytes.length > batas && (mime == 'image/gif' || mime == 'video/mp4')) {
+  // GIF/MP4 tidak bisa dikompres tanpa membekukan animasi: unggahan
+  // harus di bawah batas (5 MB untuk chat/stiker), sama persis batas
+  // pun ditolak. Gambar statis kegedean dikompres pemanggil.
+  if (bytes.length >= batas && (mime == 'image/gif' || mime == 'video/mp4')) {
     final mb = batas ~/ (1024 * 1024);
     final saran = mime == 'image/gif'
         ? ' Perkecil GIF (kurangi durasi/resolusi) lalu coba lagi.'
         : '';
-    return 'Ukuran berkas melebihi batas $mb MB.$saran';
+    return 'Ukuran berkas harus di bawah $mb MB.$saran';
+  }
+  if (mime == 'image/gif') {
+    final durasi = durasiGif(bytes);
+    if (durasi != null && durasi > maksDurasiGif) {
+      return 'Durasi GIF ${durasi.inSeconds} detik melebihi batas '
+          '${maksDurasiGif.inSeconds} detik. Potong GIF lalu coba lagi.';
+    }
   }
   return null;
 }

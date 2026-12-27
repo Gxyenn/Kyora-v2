@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cache_swr.dart';
 import '../../data/clan.dart';
 import '../../data/lencana_pengguna.dart';
 import '../../data/models.dart';
@@ -164,6 +165,13 @@ class _PapanClanState extends State<PapanClan> {
   static List<ClanLeaderEntry> _cacheItems = const [];
   static Clan? _cacheMyClan;
 
+  /// Buang cache papan + clan sendiri saat logout/ganti akun — bar
+  /// "Clan kamu" akun lama adalah bocor antar-akun yang paling kentara.
+  static void bersihkanCachePapanClan() {
+    _cacheItems = const [];
+    _cacheMyClan = null;
+  }
+
   List<ClanLeaderEntry> _items = _cacheItems;
   Clan? _myClan = _cacheMyClan;
   bool _loading = _cacheItems.isEmpty;
@@ -172,11 +180,15 @@ class _PapanClanState extends State<PapanClan> {
   @override
   void initState() {
     super.initState();
+    CacheStatisAkun.daftarkan(bersihkanCachePapanClan);
     _load();
   }
 
   Future<void> _load() async {
     final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
+    bool ruangSama() => cloud.ruangCacheSama(uid, generasi);
     setState(() {
       _loading = _items.isEmpty;
       _error = null;
@@ -189,7 +201,7 @@ class _PapanClanState extends State<PapanClan> {
             period: 'all',
             limit: 50,
           );
-          if (!mounted) return;
+          if (!mounted || !ruangSama()) return;
           setState(() {
             _items = _cacheItems = rows
               ..sort((a, b) => a.rank.compareTo(b.rank));
@@ -214,7 +226,9 @@ class _PapanClanState extends State<PapanClan> {
       () async {
         try {
           final mine = await cloud.myClan();
-          if (mounted) setState(() => _myClan = _cacheMyClan = mine);
+          if (mounted && ruangSama()) {
+            setState(() => _myClan = _cacheMyClan = mine);
+          }
         } catch (_) {
           // Bar clan sendiri opsional.
         }

@@ -1222,7 +1222,7 @@ class _CommentTile extends StatelessWidget {
                           adminTagStyle: comment.authorAdminTagStyle,
                         ),
                         avatarFrame: comment.authorAvatarFrame,
-                        warna: comment.authorAdmin ? K.admin : K.text,
+                        warna: K.text,
                         fontSize: compact ? 12 : 12.5,
                         fontWeight: FontWeight.w700,
                       ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 /// Katalog Warna Nama gacha, disalin dari WarnaNama.kt Kyora Kotlin.
 const katalogWarnaNama = <String, (String, List<Color>)>{
@@ -227,6 +228,19 @@ String? idWarnaNama(String kode) {
       _ => (alirMs: 6000, kilapMs: 3400, kilapAlpha: .40),
     };
 
+/// Langkah fase animasi warna nama: waktu monotonik (Stopwatch bersama,
+/// bukan jam dinding) dikuantisasi ke 30fps — fase hanya berubah tiap
+/// 1/30 detik, jadi rebuild tidak mengikuti refresh rate layar.
+int langkahFaseWarnaNama(Duration berlalu) =>
+    berlalu.inMicroseconds * 30 ~/ Duration.microsecondsPerSecond;
+
+/// Fase 0..1 untuk periode [periodeMs] dari waktu monotonik terkuantisasi
+/// 30fps (lihat [langkahFaseWarnaNama]).
+double faseWarnaNama(Duration berlalu, int periodeMs) {
+  final ms = langkahFaseWarnaNama(berlalu) * 1000 / 30;
+  return (ms % periodeMs) / periodeMs;
+}
+
 /// Nama pengguna dengan warna/gradasi hasil gacha (`NamaBerwarna` +
 /// `Modifier.warnaNama` Kotlin): palet mengalir kiri→kanan (panjang 1.3×
 /// lebar, tile ulang) ditambah sapuan kilau di atas huruf. Warna polos
@@ -258,10 +272,12 @@ class NamaWarna extends StatefulWidget {
 
 class _NamaWarnaState extends State<NamaWarna>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 100),
-  );
+  /// Jam monotonik bersama semua nama: fase tetap sinkron antar nama
+  /// tanpa membaca jam dinding.
+  static final Stopwatch _jamMonotonik = Stopwatch()..start();
+
+  late final Ticker _ticker = createTicker(_detak);
+  int _langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
   double _lebar = 48;
 
   bool get _bergerak =>
@@ -269,29 +285,37 @@ class _NamaWarnaState extends State<NamaWarna>
       katalogWarnaNama.containsKey(widget.id) &&
       !MediaQuery.disableAnimationsOf(context);
 
+  /// Hanya rebuild saat langkah 30fps dari jam monotonik berubah.
+  void _detak(Duration _) {
+    final langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
+    if (langkah != _langkah && mounted) {
+      setState(() => _langkah = langkah);
+    }
+  }
+
+  void _sinkronTicker() {
+    if (_bergerak && !_ticker.isActive) {
+      _ticker.start();
+    } else if (!_bergerak && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_bergerak && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!_bergerak && _c.isAnimating) {
-      _c.stop();
-    }
+    _sinkronTicker();
   }
 
   @override
   void didUpdateWidget(NamaWarna old) {
     super.didUpdateWidget(old);
-    if (_bergerak && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!_bergerak && _c.isAnimating) {
-      _c.stop();
-    }
+    _sinkronTicker();
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
@@ -356,16 +380,13 @@ class _NamaWarnaState extends State<NamaWarna>
     }
 
     if (!_bergerak) return lapis(.08, .08);
-    return AnimatedBuilder(
-      animation: _c,
-      // Jam dibaca tiap frame; kalau di luar builder, fasenya membeku.
-      builder: (context, _) {
-        final sekarang = DateTime.now().millisecondsSinceEpoch;
-        return lapis(
-          (sekarang % timing.alirMs) / timing.alirMs,
-          (sekarang % timing.kilapMs) / timing.kilapMs,
-        );
-      },
+    // Fase dari langkah monotonik terkuantisasi 30fps (_detak), bukan
+    // jam dinding: tidak melompat saat jam sistem berubah dan rebuild
+    // dibatasi 30x/detik berapa pun refresh rate layar.
+    final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
+    return lapis(
+      faseWarnaNama(berlalu, timing.alirMs),
+      faseWarnaNama(berlalu, timing.kilapMs),
     );
   }
 }

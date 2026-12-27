@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
+import 'cache_swr.dart';
 import 'models.dart';
 import 'lencana_pengguna.dart';
 import 'extra_models.dart';
@@ -26,6 +27,67 @@ class CloudApi {
   Future<bool> Function()? refreshSession;
   Future<bool>? _refreshing;
 
+  /* ------------------------------------------------ cache chat SWR ---- */
+
+  /// Ruang cache saat ini: uid + generasi akun dari AppState. Cache chat
+  /// hanya sah untuk ruang ini; begitu uid/generasi berubah (logout,
+  /// ganti akun, masuk ulang) seluruhnya dibuang, dan jawaban jaringan
+  /// yang berangkat dari ruang lama tidak disimpan ke ruang baru.
+  String? _cacheUid;
+  int _cacheGenerasi = -1;
+
+  String? get cacheUid => _cacheUid;
+  int get cacheGenerasi => _cacheGenerasi;
+
+  void aturRuangCache(String? uid, int generasi) {
+    if (uid == _cacheUid && generasi == _cacheGenerasi) return;
+    _cacheUid = uid;
+    _cacheGenerasi = generasi;
+    bersihkanCacheChat();
+  }
+
+  bool _ruangSama(String? uid, int generasi) =>
+      uid == _cacheUid && generasi == _cacheGenerasi;
+
+  // Cermin Kotlin: 8 room global + 16 percakapan DM terakhir, memori saja.
+  // Clan ditambah dengan batas yang sama seperti room (8 clan terakhir).
+  final CacheLru<String, List<GlobalMessage>> _cacheGlobal = CacheLru(
+    maksEntri: 8,
+  );
+  final CacheLru<String, List<GlobalMessage>> _cacheDm = CacheLru(
+    maksEntri: 16,
+  );
+  final CacheLru<String, Object> _cacheClan = CacheLru(maksEntri: 8);
+  List<GlobalRoom>? _cacheRooms;
+  List<ChatPerson>? _cacheThreads;
+
+  /// Salinan cache pesan global satu room (cache-first), `null` bila
+  /// belum pernah dimuat di ruang akun ini.
+  List<GlobalMessage>? cachePesanGlobal(String roomId) =>
+      _cacheGlobal.ambil(roomId);
+
+  List<GlobalMessage>? cachePesanDm(String peerId) => _cacheDm.ambil(peerId);
+
+  List<GlobalRoom>? cacheDaftarRoom() => _cacheRooms;
+  List<ChatPerson>? cacheDaftarChat() => _cacheThreads;
+
+  void hapusCachePesanDm(String peerId) => _cacheDm.hapus(peerId);
+  void hapusCachePesanGlobal(String roomId) => _cacheGlobal.hapus(roomId);
+
+  void bersihkanCacheChat() {
+    _cacheGlobal.bersihkan();
+    _cacheDm.bersihkan();
+    _cacheClan.bersihkan();
+    _cacheRooms = null;
+    _cacheThreads = null;
+  }
+
+  /// Akses cache clan untuk ekstensi di `clan.dart` (satu ruang akun).
+  /// Nilainya `ClanChatPage` dari clan.dart; bertipe [Object] di sini
+  /// supaya cloud_api tidak mengimpor clan.dart (yang mengimpor berkas ini).
+  CacheLru<String, Object> get cacheClanChat => _cacheClan;
+  bool ruangCacheSama(String? uid, int generasi) => _ruangSama(uid, generasi);
+
   String get _base {
     var v = (_baseUrl ?? AppConfig.cloudBase).trim();
     while (v.endsWith('/')) {
@@ -41,6 +103,8 @@ class CloudApi {
     Map<String, String> query = const {},
     bool retry = true,
   }) async {
+    final ruangUid = _cacheUid;
+    final ruangGenerasi = _cacheGenerasi;
     if (_base.isEmpty) {
       throw const AppFailure(
         'Alamat server Kyora belum disertakan saat build aplikasi.',
@@ -135,7 +199,11 @@ class CloudApi {
           _ => 'Server belum bisa memproses permintaan. Coba lagi nanti.',
         }, status: response.statusCode);
       }
-      catatLencanaPengguna(result);
+      // Balasan yang berangkat dari ruang akun lama tidak boleh mengisi
+      // store lencana/GIF akun yang sekarang aktif.
+      if (_ruangSama(ruangUid, ruangGenerasi)) {
+        catatLencanaPengguna(result);
+      }
       return result;
     } on AppFailure {
       rethrow;
@@ -610,17 +678,55 @@ class CloudApi {
     ))['data'],
   ).map(BalasanKomentar.fromJson).where((b) => b.id.isNotEmpty).toList();
 
-  Future<List<GlobalRoom>> globalRooms() async => objectsOf(
-    (await call('GET', '/global/rooms'))['data'],
-  ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
+  Future<List<GlobalRoom>> globalRooms() async {
+    final uid = _cacheUid;
+    final generasi = _cacheGenerasi;
+    final segar = objectsOf(
+      (await call('GET', '/global/rooms'))['data'],
+    ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
+    if (!_ruangSama(uid, generasi)) return segar;
+    final gabung = gabungPerId(
+      _cacheRooms ?? const <GlobalRoom>[],
+      segar,
+      id: (r) => r.id,
+      sama: ruangGlobalSama,
+    );
+    _cacheRooms = gabung;
+    return gabung;
+  }
 
-  Future<List<GlobalMessage>> globalMessages(String roomId) async => objectsOf(
-    (await call(
-      'GET',
-      '/global/messages',
-      query: {'room': roomId, 'limit': '50'},
-    ))['data'],
-  ).map(GlobalMessage.fromJson).where((m) => m.id.isNotEmpty).toList();
+  /// Pesan global segar dari server, digabung per-id ke cache room ini
+  /// (maks 50 pesan terbaru, sama dengan batas layar Kotlin). Layar
+  /// menampilkan [cachePesanGlobal] dulu, lalu hasil ini menggantikannya
+  /// tanpa membangun ulang baris yang tidak berubah.
+  Future<List<GlobalMessage>> globalMessages(String roomId) async {
+    final uid = _cacheUid;
+    final generasi = _cacheGenerasi;
+    final segar =
+        objectsOf(
+              (await call(
+                'GET',
+                '/global/messages',
+                query: {'room': roomId, 'limit': '50'},
+              ))['data'],
+            )
+            .map(GlobalMessage.fromJson)
+            .where((m) => m.id.isNotEmpty && !m.deleted)
+            .toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final terbatas = segar.length > 50
+        ? segar.sublist(segar.length - 50)
+        : segar;
+    if (!_ruangSama(uid, generasi)) return terbatas;
+    final gabung = gabungPerId(
+      _cacheGlobal.intip(roomId) ?? const <GlobalMessage>[],
+      terbatas,
+      id: (m) => m.id,
+      sama: pesanGlobalSama,
+    );
+    _cacheGlobal.simpan(roomId, gabung);
+    return gabung;
+  }
 
   Future<void> sendGlobalMessage(
     String roomId,
@@ -636,10 +742,14 @@ class CloudApi {
 
   Future<void> editGlobalMessage(String id, String text) async {
     await call('PUT', '/global/messages', body: {'id': id, 'text': text});
+    // Room pemilik pesan tidak diketahui di sini; cache global kecil
+    // (8 room) jadi dibuang seluruhnya daripada menyajikan isi lama.
+    _cacheGlobal.bersihkan();
   }
 
   Future<void> deleteGlobalMessage(String id) async {
     await call('DELETE', '/global/messages', body: {'id': id});
+    _cacheGlobal.bersihkan();
   }
 
   Future<void> purgeGlobalRoom(String roomId) async {
@@ -648,6 +758,7 @@ class CloudApi {
       '/global/messages',
       body: {'all': true, 'room': roomId},
     );
+    _cacheGlobal.hapus(roomId);
   }
 
   Future<void> markGlobalRead(String roomId) async {
@@ -662,9 +773,22 @@ class CloudApi {
         intOf(data['global_chat']);
   }
 
-  Future<List<ChatPerson>> chatThreads() async => objectsOf(
-    (await call('GET', '/chat/threads'))['data'],
-  ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+  Future<List<ChatPerson>> chatThreads() async {
+    final uid = _cacheUid;
+    final generasi = _cacheGenerasi;
+    final segar = objectsOf(
+      (await call('GET', '/chat/threads'))['data'],
+    ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+    if (!_ruangSama(uid, generasi)) return segar;
+    final gabung = gabungPerId(
+      _cacheThreads ?? const <ChatPerson>[],
+      segar,
+      id: (p) => p.id,
+      sama: orangChatSama,
+    );
+    _cacheThreads = gabung;
+    return gabung;
+  }
 
   Future<List<ChatPerson>> searchPeople(String query) async => objectsOf(
     (await call('GET', '/chat/search', query: {'q': query}))['data'],
@@ -705,6 +829,8 @@ class CloudApi {
   /// Percakapan pribadi, dibentuk seperti [GlobalMessage] supaya satu layar
   /// chat bisa dipakai untuk keduanya. Pesan yang belum dibaca ditandai.
   Future<List<GlobalMessage>> directMessages(String userId) async {
+    final uid = _cacheUid;
+    final generasi = _cacheGenerasi;
     final rows = objectsOf(
       (await call('GET', '/inbox/thread', query: {'with': userId}))['data'],
     );
@@ -712,7 +838,9 @@ class CloudApi {
       for (final r in rows)
         if (r['from_id'] == userId && r['is_read'] != true) textOf(r['id']),
     ];
-    if (unread.isNotEmpty) {
+    // Jangan tandai terbaca memakai sesi akun lain bila akun berganti
+    // selagi permintaan ini berjalan.
+    if (unread.isNotEmpty && _ruangSama(uid, generasi)) {
       unawaited(
         call(
           'POST',
@@ -721,14 +849,33 @@ class CloudApi {
         ).then((_) {}, onError: (_) {}),
       );
     }
-    return [
-      for (final r in rows)
-        GlobalMessage.fromJson({
-          ...r,
-          'user_id': r['from_id'],
-          'author': {'name': r['from_name'], 'avatar_url': r['from_avatar']},
-        }),
-    ];
+    final segar =
+        [
+            for (final r in rows)
+              GlobalMessage.fromJson({
+                ...r,
+                'user_id': r['from_id'],
+                'author': {
+                  'name': r['from_name'],
+                  'avatar_url': r['from_avatar'],
+                },
+              }),
+          ].where((m) => m.id.isNotEmpty && !m.deleted).toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    if (!_ruangSama(uid, generasi)) return segar;
+    final gabung = gabungPerId(
+      _cacheDm.intip(userId) ?? const <GlobalMessage>[],
+      segar,
+      id: (m) => m.id,
+      sama: pesanGlobalSama,
+    );
+    // Cache dibatasi 200 pesan terakhir per percakapan (16 percakapan);
+    // daftar yang dikembalikan tetap utuh seperti balasan server.
+    _cacheDm.simpan(
+      userId,
+      gabung.length > 200 ? gabung.sublist(gabung.length - 200) : gabung,
+    );
+    return gabung;
   }
 
   Future<void> sendDirectMessage(
@@ -751,10 +898,12 @@ class CloudApi {
 
   Future<void> editDirectMessage(String id, String text) async {
     await call('PUT', '/inbox/chat', body: {'id': id, 'text': text});
+    _cacheDm.bersihkan();
   }
 
   Future<void> deleteDirectMessage(String id) async {
     await call('DELETE', '/inbox', body: {'id': id});
+    _cacheDm.bersihkan();
   }
 
   Future<void> sendFeedback({
@@ -847,7 +996,7 @@ class CloudApi {
   Future<void> stikerHapus(String url) =>
       call('DELETE', '/stiker', body: {'url': url});
 
-  /* ------------------------------------------------------- polling & reaksi chat ---- */
+  /* ------------------------------------------------------------ polling chat ---- */
 
   Future<Map<String, HasilPoll>> pollHasil(List<String> ids) async {
     if (ids.isEmpty) return const {};
@@ -865,24 +1014,6 @@ class CloudApi {
     'POST',
     '/global/poll/vote',
     body: {'message_id': messageId, 'option': option},
-  );
-
-  Future<Map<String, HasilPoll>> reaksiHasil(List<String> ids) async {
-    if (ids.isEmpty) return const {};
-    final data = objectOf(
-      (await call(
-        'GET',
-        '/global/react',
-        query: {'ids': ids.join(',')},
-      ))['data'],
-    );
-    return data.map((k, v) => MapEntry(k, HasilPoll.fromJson(objectOf(v))));
-  }
-
-  Future<void> reaksiPilih(String messageId, int reaction) => call(
-    'POST',
-    '/global/react',
-    body: {'message_id': messageId, 'reaction': reaction},
   );
 
   /// Saran @mention (`GET /handle/cari`): `data` berupa **array** baris
@@ -923,8 +1054,11 @@ class CloudApi {
 
   /// Hapus **seluruh percakapan** DM dengan [withId]
   /// (`DELETE /inbox/thread`); pesannya hilang di kedua sisi.
-  Future<void> deleteChatThread(String withId) =>
-      call('DELETE', '/inbox/thread', body: {'with': withId});
+  Future<void> deleteChatThread(String withId) async {
+    await call('DELETE', '/inbox/thread', body: {'with': withId});
+    _cacheDm.hapus(withId);
+    _cacheThreads = _cacheThreads?.where((p) => p.id != withId).toList();
+  }
 
   /* ------------------------------------------------------------------ Afinitas ---- */
 
@@ -1265,6 +1399,13 @@ class CloudApi {
 
   Future<void> presencePing() => call('POST', '/presence/ping');
 
+  /// Jumlah pengguna online (`GET /presence/online`) untuk header chat
+  /// global. Bentuk yang dirancang `{data: {online: n}}`; parser toleran
+  /// field lain. `null` bila balasan tidak memuat angka yang masuk akal —
+  /// pemanggil menyembunyikan labelnya, bukan menebak.
+  Future<int?> presenceOnline() async =>
+      parseOnlinePresence((await call('GET', '/presence/online'))['data']);
+
   Future<List<InboxItem>> systemFeedback() async => objectsOf(
     (await call('GET', '/system/feedback'))['data'],
   ).map(InboxItem.fromJson).toList();
@@ -1586,3 +1727,89 @@ String? ekstrakMediaId(String? urlAtauId) {
   final bersih = s.split('?').first.split('#').first;
   return _regexUrlMedia.firstMatch(bersih)?.group(1)?.toLowerCase();
 }
+
+/// Baca jumlah online dari balasan `GET /presence/online` secara toleran:
+/// angka langsung, daftar pengguna, atau map dengan salah satu field
+/// `online`/`online_count`/`count`/`total`/`jumlah` (angka atau daftar).
+/// Negatif/tidak dikenal → `null`.
+int? parseOnlinePresence(dynamic data) {
+  int? dariNilai(dynamic v) {
+    if (v is bool) return null;
+    if (v is num) return v >= 0 ? v.toInt() : null;
+    if (v is String) {
+      final n = num.tryParse(v.trim());
+      return n != null && n >= 0 ? n.toInt() : null;
+    }
+    if (v is List) return v.length;
+    return null;
+  }
+
+  final langsung = dariNilai(data);
+  if (langsung != null) return langsung;
+  if (data is Map) {
+    for (final kunci in const [
+      'online',
+      'online_count',
+      'count',
+      'total',
+      'jumlah',
+    ]) {
+      final n = dariNilai(data[kunci]);
+      if (n != null) return n;
+    }
+    // Bungkus bersarang, mis. {data: {online: n}} tanpa amplop luar.
+    return parseOnlinePresence(data['data']);
+  }
+  return null;
+}
+/* -------------------------------------------------- kesamaan untuk merge ---- */
+
+/// Dua salinan pesan yang sama persis isinya — instance lama dipertahankan
+/// saat merge SWR supaya barisnya tidak dibangun ulang.
+bool pesanGlobalSama(GlobalMessage a, GlobalMessage b) =>
+    a.id == b.id &&
+    a.userId == b.userId &&
+    a.body == b.body &&
+    a.deleted == b.deleted &&
+    a.createdAt == b.createdAt &&
+    a.edited == b.edited &&
+    a.replyId == b.replyId &&
+    a.replyPreview == b.replyPreview &&
+    a.replyIsPhoto == b.replyIsPhoto &&
+    a.authorName == b.authorName &&
+    a.authorAvatar == b.authorAvatar &&
+    a.authorAdmin == b.authorAdmin &&
+    a.authorAvatarFrame == b.authorAvatarFrame &&
+    a.authorPublicId == b.authorPublicId &&
+    a.authorTag == b.authorTag &&
+    a.authorDevTagStyle == b.authorDevTagStyle &&
+    a.authorAdminTagStyle == b.authorAdminTagStyle &&
+    a.authorDeveloper == b.authorDeveloper;
+
+bool ruangGlobalSama(GlobalRoom a, GlobalRoom b) =>
+    a.id == b.id &&
+    a.name == b.name &&
+    a.slug == b.slug &&
+    a.kind == b.kind &&
+    a.slowSeconds == b.slowSeconds &&
+    a.unread == b.unread;
+
+bool orangChatSama(ChatPerson a, ChatPerson b) =>
+    a.id == b.id &&
+    a.name == b.name &&
+    a.avatar == b.avatar &&
+    a.publicId == b.publicId &&
+    a.requestId == b.requestId &&
+    a.last == b.last &&
+    a.lastAt == b.lastAt &&
+    a.unread == b.unread &&
+    a.isFriend == b.isFriend &&
+    a.role == b.role &&
+    a.tag == b.tag &&
+    a.avatarFrame == b.avatarFrame &&
+    a.devTagStyle == b.devTagStyle &&
+    a.adminTagStyle == b.adminTagStyle &&
+    a.isDeveloper == b.isDeveloper &&
+    a.isOwner == b.isOwner &&
+    a.email == b.email &&
+    a.premium == b.premium;

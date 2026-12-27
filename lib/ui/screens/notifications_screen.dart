@@ -16,6 +16,7 @@ import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
+import 'detail_screen.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
 
@@ -109,7 +110,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     await app.kotakNotifikasi.tandaiDibaca(item.id);
     await _muatLokal();
     if (!mounted) return;
-    if (item.isReply && item.refSlug.isNotEmpty) {
+    if (item.isUpdate && item.refSlug.isNotEmpty) {
+      await openPage(context, DetailScreen(slug: item.refSlug));
+    } else if (item.isReply && item.refSlug.isNotEmpty) {
       await openEpisodeSlug(context, item.refSlug, komentarId: item.refId);
     } else if (item.isReply && item.fromId.isNotEmpty) {
       // Gift dicatat sebagai kind reply tanpa slug: buka DM pengirim.
@@ -294,8 +297,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             StatusPanel(
               title: 'Belum ada notifikasi',
               subtitle:
-                  'Kabar balasan komentar, permintaan teman, dan afinitas '
-                  'akan tampil di sini.',
+                  'Kabar update bookmark, balasan komentar, permintaan '
+                  'teman, dan afinitas akan tampil di sini.',
               icon: KyoraIcons.notif,
             ),
           ],

@@ -117,6 +117,47 @@ void main() {
       expect(pesanTujuan(p({'dibalas': 'm1'})), 'm1');
       expect(pesanTujuan(p({'pesan': 'm2', 'dibalas': 'm1'})), 'm2');
     });
+
+    test('update bookmark semua mode: slug detail + routing', () {
+      final manhwa = p({
+        'jenis': 'update',
+        'mode': 'manhwa',
+        'slug': 'mw--solo-leveling',
+        'episode': 'Chapter 200',
+        'event_id': 'update:manhwa:solo-leveling-chapter-200',
+      });
+      expect(manhwa.isUpdate, isTrue);
+      expect(manhwa.slugDetail, 'mw--solo-leveling');
+      expect(tujuanUntuk(manhwa, isOwner: false), PushTujuan.detailJudul);
+      // Slug polos + mode tetap ditandai sekali.
+      expect(
+        p({'jenis': 'update', 'mode': 'donghua', 'slug': 'x'}).slugDetail,
+        'dh--x',
+      );
+      expect(
+        p({'jenis': 'update', 'mode': 'manga', 'slug': 'mg--y'}).slugDetail,
+        'mg--y',
+      );
+    });
+
+    test('dedup update lama vs baru episode yang sama', () {
+      final lama = p({
+        'jenis': 'anime',
+        'slug': 'one-piece',
+        'episode': 'Episode 1100',
+        'event_id': 'anime:one-piece-episode-1100',
+      });
+      final baru = p({
+        'jenis': 'update',
+        'mode': 'anime',
+        'slug': 'one-piece',
+        'episode': 'Episode 1100',
+        'event_id': 'update:anime:one-piece-episode-1100',
+      });
+      expect(lama.isUpdate, isTrue);
+      expect(lama.kunciDedup, baru.kunciDedup);
+      expect(tujuanUntuk(lama, isOwner: false), PushTujuan.detailJudul);
+    });
   });
 
   group('NotifikasiLokal', () {
@@ -191,6 +232,26 @@ void main() {
       expect(kotak.imporSelesai, isFalse);
       await kotak.tandaiImporSelesai();
       expect(kotak.imporSelesai, isTrue);
+    });
+
+    test('update bookmark masuk lonceng + dedup', () async {
+      Future<void> update() => kotak.tambahUpdate(
+        judul: 'Chapter baru · Solo Leveling',
+        isi: 'Chapter 200 sudah bisa dibaca di Kyora',
+        kunci: 'update:manhwa:solo-leveling-chapter-200',
+        slugDetail: 'mw--solo-leveling',
+        poster: 'https://example.test/p.jpg',
+      );
+      await update();
+      await update();
+      final item = kotak.muat().single;
+      expect(item.isUpdate, isTrue);
+      expect(item.refSlug, 'mw--solo-leveling');
+      expect(kotak.belumDibaca, 1);
+      // Sudah dihapus pengguna pun tidak dicatat ulang.
+      await kotak.hapus(item.id);
+      await update();
+      expect(kotak.muat(), isEmpty);
     });
 
     test('watermark balasan', () async {

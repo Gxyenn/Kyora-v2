@@ -1,7 +1,7 @@
 # Audit Kyora → Flutter
 
 Baseline: `Gxyenn/Kyora@70b67dd8c8b11493cd5e06ed3d78c23e7379a4b1`.
-Audit dibuat sebelum implementasi Flutter. Inventaris semua berkas sumber beserta hash dan simbol berada di `source-inventory.json` (bukan klaim pengujian runtime semua fitur).
+Audit dibuat sebelum implementasi Flutter (bukan klaim pengujian runtime semua fitur).
 
 ## Struktur dan cakupan seluruh produk sumber
 

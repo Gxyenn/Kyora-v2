@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'cache_swr.dart';
+
 /// Gaya badge clan per pengguna, mengikuti `LencanaClanStore` Kotlin.
 /// [tier] (kode style dari level clan, `clan_tier`) disimpan terpisah dari
 /// [emblem] gacha (`clan_emblem`): emblem gacha menang untuk gambar medali,
@@ -21,6 +23,24 @@ final ValueNotifier<Map<String, LencanaClan>> lencanaClan = ValueNotifier({});
 /// terbukti berhak yang tercatat `true`; tidak tercatat = tidak boleh
 /// (foto Google ditampilkan statis), persis Kotlin.
 final ValueNotifier<Map<String, bool>> aksesGifAvatar = ValueNotifier({});
+
+/// Batas entri store lencana/GIF supaya tidak tumbuh tanpa batas selama
+/// proses hidup; yang paling lama tidak disentuh dibuang lebih dulu.
+const maksEntriLencana = 500;
+
+Map<K, V> _batasiLencana<K, V>(Map<K, V> peta) {
+  while (peta.length > maksEntriLencana) {
+    peta.remove(peta.keys.first);
+  }
+  return peta;
+}
+
+/// Buang seluruh lencana/GIF tercatat — dipanggil saat logout/ganti
+/// akun supaya hak/badge akun lama tidak tampil di akun berikutnya.
+void bersihkanLencanaPengguna() {
+  if (lencanaClan.value.isNotEmpty) lencanaClan.value = {};
+  if (aksesGifAvatar.value.isNotEmpty) aksesGifAvatar.value = {};
+}
 
 /// 20 style badge clan: style baru tiap 50 level (`URUTAN_TIER_CLAN`
 /// ClanBanner.kt; urutan sama dengan server).
@@ -136,13 +156,14 @@ bool _benar(Object? v) => v == true || v == 1 || '$v'.toLowerCase() == 'true';
 /// Kotlin), untuk seeding dari data clan yang sudah dimuat. Tag kosong atau
 /// [lencana] `null` menghapus catatan.
 void catatLencanaClanManual(String userId, LencanaClan? lencana) {
+  CacheStatisAkun.daftarkan(bersihkanLencanaPengguna);
   if (userId.trim().isEmpty) return;
   final lama = lencanaClan.value[userId];
   if (lencana == null || lencana.tag.trim().isEmpty) {
     if (lama == null) return;
     lencanaClan.value = {...lencanaClan.value}..remove(userId);
   } else if (lama != lencana) {
-    lencanaClan.value = {...lencanaClan.value, userId: lencana};
+    lencanaClan.value = _batasiLencana({...lencanaClan.value, userId: lencana});
   }
 }
 
@@ -156,6 +177,7 @@ void catatLencanaClanManual(String userId, LencanaClan? lencana) {
 /// gacha dilepas), supaya balasan sebagian tidak menghapus data yang sudah
 /// diketahui.
 void catatLencanaPengguna(Object? json) {
+  CacheStatisAkun.daftarkan(bersihkanLencanaPengguna);
   // Nilai null di catatan sebagian berarti field-nya tidak disebut server.
   final clan =
       <
@@ -238,7 +260,7 @@ void catatLencanaPengguna(Object? json) {
       simpan == null ? baru.remove(id) : baru[id] = simpan;
       berubah = true;
     });
-    if (berubah) lencanaClan.value = baru;
+    if (berubah) lencanaClan.value = _batasiLencana(baru);
   }
   if (gif.isNotEmpty) {
     final baru = {...aksesGifAvatar.value};
@@ -248,6 +270,6 @@ void catatLencanaPengguna(Object? json) {
       baru[id] = boleh;
       berubah = true;
     });
-    if (berubah) aksesGifAvatar.value = baru;
+    if (berubah) aksesGifAvatar.value = _batasiLencana(baru);
   }
 }

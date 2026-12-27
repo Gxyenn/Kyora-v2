@@ -13,6 +13,18 @@ import '../kyora_icons.dart';
 export 'kyora_komponen.dart';
 export 'kyora_logo.dart';
 
+/// Kunci navigator akar aplikasi (dipasang di MaterialApp `main.dart`).
+final kunciNavigatorKyora = GlobalKey<NavigatorState>();
+
+/// Konteks untuk dialog/sheet dari permukaan overlay global (Kyroom)
+/// yang hidup di atas Navigator: Navigator tidak ada di leluhurnya,
+/// jadi pakai konteks navigator akar. Di dalam route biasa konteks
+/// asal dipakai apa adanya.
+BuildContext konteksDialogKyora(BuildContext context) =>
+    Navigator.maybeOf(context, rootNavigator: true)?.context ??
+    kunciNavigatorKyora.currentContext ??
+    context;
+
 void message(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(error is String ? error : friendlyError(error))),

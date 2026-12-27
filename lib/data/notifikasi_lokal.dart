@@ -96,6 +96,40 @@ class NotifikasiLokal {
     return dipotong;
   }
 
+  /// Catat kabar episode/chapter baru judul bookmark ke lonceng.
+  /// [kunci] kunci dedup kanonik peristiwa (`update:<mode>:<penanda>`):
+  /// kabar yang sama — termasuk bentuk lama broadcast anime dan yang
+  /// sudah dihapus pengguna — tidak dicatat ulang.
+  Future<List<InboxItem>> tambahUpdate({
+    required String judul,
+    required String isi,
+    required String kunci,
+    required String slugDetail,
+    required String poster,
+  }) async {
+    if (kunci.isNotEmpty) {
+      final sudah = _muatPermintaan();
+      if (sudah.contains(kunci)) return muat();
+      await _simpanPermintaan([...sudah, kunci]);
+    }
+    final item = InboxItem(
+      id: 'lokal-$kunci',
+      kind: 'update',
+      title: judul,
+      body: isi,
+      refId: kunci,
+      refSlug: slugDetail,
+      fromName: 'Kyora',
+      fromAvatar: poster,
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    final hasil = [item, ...muat().where((i) => i.id != item.id)]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final dipotong = hasil.take(maks).toList();
+    await simpan(dipotong);
+    return dipotong;
+  }
+
   /// Catat peristiwa afinitas (bukan permintaan) dengan id stabil.
   Future<List<InboxItem>> tambahAfinitas({
     required String eventId,

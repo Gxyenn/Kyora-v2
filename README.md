@@ -75,4 +75,4 @@ android/                   package dan signing compatible dengan Kyora
 - [Skill sources, licenses, revisions](docs/SKILLS.md).
 - [Verification ledger dan batas pengujian](docs/VERIFICATION.md).
 
-Target pengiriman utama adalah **APK Android**. Folder web merupakan scaffold pengembangan; Google OAuth browser origins dan batas CORS penyedia tidak dikonfigurasi sebagai produk web. Tidak ada bypass login/demo mode dalam aplikasi produksi.
+Target pengiriman utama adalah **APK Android** (tidak ada target web). Tidak ada bypass login/demo mode dalam aplikasi produksi.

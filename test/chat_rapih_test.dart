@@ -38,9 +38,6 @@ class _CloudChat extends CloudApi {
 
   @override
   Future<Map<String, HasilPoll>> pollHasil(List<String> ids) async => {};
-
-  @override
-  Future<Map<String, HasilPoll>> reaksiHasil(List<String> ids) async => {};
 }
 
 Widget _bungkus(

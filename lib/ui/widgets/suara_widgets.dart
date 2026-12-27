@@ -28,10 +28,31 @@ class GelombangSuara extends StatefulWidget {
 
 class _GelombangSuaraState extends State<GelombangSuara>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _fase = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 720),
-  )..repeat();
+  late final AnimationController _fase;
+
+  @override
+  void initState() {
+    super.initState();
+    _fase = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    );
+    _aturFase();
+  }
+
+  @override
+  void didUpdateWidget(covariant GelombangSuara oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _aturFase();
+  }
+
+  /// Fase hanya berputar saat ada suara: ticker abadi membakar frame dan
+  /// membuat layar tidak pernah diam.
+  void _aturFase() {
+    final aktif = widget.level > 0.02;
+    if (aktif && !_fase.isAnimating) _fase.repeat();
+    if (!aktif && _fase.isAnimating) _fase.stop();
+  }
 
   @override
   void dispose() {
@@ -97,10 +118,31 @@ class CincinBicara extends StatefulWidget {
 
 class _CincinBicaraState extends State<CincinBicara>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _fase = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 950),
-  )..repeat();
+  late final AnimationController _fase;
+
+  @override
+  void initState() {
+    super.initState();
+    _fase = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    );
+    _aturFase();
+  }
+
+  @override
+  void didUpdateWidget(covariant CincinBicara oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _aturFase();
+  }
+
+  /// Fase hanya berputar saat ada suara: ticker abadi membakar frame dan
+  /// membuat layar tidak pernah diam.
+  void _aturFase() {
+    final aktif = widget.level > 0.02;
+    if (aktif && !_fase.isAnimating) _fase.repeat();
+    if (!aktif && _fase.isAnimating) _fase.stop();
+  }
 
   @override
   void dispose() {

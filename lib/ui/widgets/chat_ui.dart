@@ -13,8 +13,8 @@ import '../theme.dart';
 /// gradasi netral + debu bintang); layar chat cukup `Scaffold` transparan.
 /// Fitur tema obrolan (katalog bubble/backdrop per pengguna) sedang
 /// dimatikan atas permintaan owner — warna gelembung/bar/input semuanya
-/// dari token [K] yang tenang: gelembung sendiri aksen transparan,
-/// gelembung lain kaca putih tipis, bar input permukaan sheet solid.
+/// dari token [K] yang tenang: gelembung sendiri dan lawan sama-sama
+/// kaca putih tipis (Kyroom pengecualian), bar input permukaan sheet solid.
 
 /// Sudut gelembung: ekor kecil di sisi pengirim.
 BorderRadius sudutGelembung(bool dariAku) => BorderRadius.only(
@@ -24,21 +24,27 @@ BorderRadius sudutGelembung(bool dariAku) => BorderRadius.only(
   bottomRight: Radius.circular(dariAku ? 6 : 22),
 );
 
-/// Dekorasi gelembung chat standar (global/DM/clan/Kyroom/catur): kaca
-/// bergradasi dengan bayangan lembut, tanpa garis tepi.
-BoxDecoration dekorasiGelembung({required bool dariAku, bool sorot = false}) =>
-    BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: sorot
-            ? [K.tagIsi, K.tagIsi]
-            : dariAku
-            ? [K.action.withValues(alpha: .46), K.action.withValues(alpha: .20)]
-            : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
-      ),
-      borderRadius: sudutGelembung(dariAku),
-    );
+/// Dekorasi gelembung chat standar (global/DM/clan/catur): kaca bergradasi
+/// tanpa garis tepi. Pesan sendiri memakai warna yang sama dengan pesan
+/// lawan — pembedanya posisi dan ekor sudut ([sudutGelembung]).
+/// Pengecualian Kyroom ([kyroom] = true): pesan sendiri tetap aksen supaya
+/// mudah dikenali di tengah daftar peserta room.
+BoxDecoration dekorasiGelembung({
+  required bool dariAku,
+  bool sorot = false,
+  bool kyroom = false,
+}) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: sorot
+        ? [K.tagIsi, K.tagIsi]
+        : kyroom && dariAku
+        ? [K.action.withValues(alpha: .46), K.action.withValues(alpha: .20)]
+        : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
+  ),
+  borderRadius: sudutGelembung(dariAku),
+);
 
 /// Kapsul melayang tempat lampiran, kutipan, dan kolom tulis.
 class ChatDock extends StatelessWidget {

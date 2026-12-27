@@ -238,11 +238,20 @@ class PushService {
 
   Future<void> tanganiPesan(RemoteMessage pesan, {required bool latar}) async {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
-    if (!await _lolosDedup(prefs, pesan.messageId)) return;
     final data = Map<String, String>.from(pesan.data);
     data.putIfAbsent('title', () => pesan.notification?.title ?? '');
     data.putIfAbsent('body', () => pesan.notification?.body ?? '');
     final p = PushPayload(data);
+    // Dedup per messageId DAN per peristiwa kanonik: kabar update lama
+    // (broadcast anime) dan baru (per-bookmark) untuk episode yang sama
+    // tidak tampil dobel di masa transisi backend.
+    if (!await _lolosDedup(prefs, [
+      if (pesan.messageId != null && pesan.messageId!.isNotEmpty)
+        pesan.messageId!,
+      if (p.kunciDedup.isNotEmpty) p.kunciDedup,
+    ])) {
+      return;
+    }
     await catatLokal(prefs, p);
     revisi.value++;
     if (p.jenis == 'gift') saatGift?.call(p);
@@ -251,8 +260,8 @@ class PushService {
     await tampilkan(p);
   }
 
-  Future<bool> _lolosDedup(SharedPreferences prefs, String? id) async {
-    if (id == null || id.isEmpty) return true;
+  Future<bool> _lolosDedup(SharedPreferences prefs, List<String> kunci) async {
+    if (kunci.isEmpty) return true;
     final ids = <String>[];
     try {
       final mentah = prefs.getString(_kunciDedup);
@@ -260,9 +269,9 @@ class PushService {
         ids.addAll((jsonDecode(mentah) as List).map((e) => '$e'));
       }
     } catch (_) {}
-    if (ids.contains(id)) return false;
-    ids.add(id);
-    while (ids.length > 100) {
+    if (kunci.any(ids.contains)) return false;
+    ids.addAll(kunci);
+    while (ids.length > 200) {
       ids.removeAt(0);
     }
     await prefs.setString(_kunciDedup, jsonEncode(ids));
@@ -271,11 +280,21 @@ class PushService {
 
   /// Catat kabar yang memang disimpan di perangkat (cermin
   /// KyoraMessagingService): balasan komentar, gift, permintaan &
-  /// peristiwa afinitas/teman.
+  /// peristiwa afinitas/teman, dan update episode/chapter bookmark.
   Future<void> catatLokal(SharedPreferences prefs, PushPayload p) async {
     final kotak = NotifikasiLokal(prefs);
     final judul = p.title.isEmpty ? 'Kyora' : p.title;
     final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : p.body;
+    if (p.isUpdate) {
+      await kotak.tambahUpdate(
+        judul: judul,
+        isi: isi,
+        kunci: p.kunciDedup,
+        slugDetail: p.slugDetail,
+        poster: p.image,
+      );
+      return;
+    }
     switch (p.jenis) {
       case 'komentar':
         await kotak.tambah(

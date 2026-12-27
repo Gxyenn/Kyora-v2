@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../core/system_controls.dart';
+import '../../data/cache_swr.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -55,6 +56,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
     // dibaca setelah terdaftar, dan tab hasil restorasi yang dipakai.
     if (!_sudahMuatAwal) {
       _sudahMuatAwal = true;
+      CacheStatisAkun.daftarkan(bersihkanCacheLeaderboard);
       _muat();
     }
   }
@@ -74,6 +76,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   static List<LeaderLevelEntry> _cacheLevel = [];
   static DateTime? _cacheGiveawayPada, _cacheLevelPada;
 
+  /// Buang cache papan saat logout/ganti akun supaya papan akun lama
+  /// tidak sempat tampil di akun berikutnya.
+  static void bersihkanCacheLeaderboard() {
+    _cacheGiveaway = [];
+    _cacheLevel = [];
+    _cacheGiveawayPada = null;
+    _cacheLevelPada = null;
+  }
+
   List<GiveawayLeaderEntry> get _giveaway => _cacheGiveaway;
   List<LeaderLevelEntry> get _level => _cacheLevel;
   DateTime? get _giveawayPada => _cacheGiveawayPada;
@@ -88,6 +99,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
 
   Future<void> _muat({bool paksa = false}) async {
     final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
+    bool ruangSama() => cloud.ruangCacheSama(uid, generasi);
     if (_tab == 0) {
       if (!paksa && _segar(_giveawayPada)) return;
       setState(() {
@@ -96,7 +110,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       });
       try {
         final rows = await cloud.leaderboardGiveaway();
-        if (!mounted) return;
+        if (!mounted || !ruangSama()) return;
         setState(() {
           _cacheGiveaway = rows;
           _cacheGiveawayPada = DateTime.now();
@@ -117,7 +131,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       });
       try {
         final rows = await cloud.leaderboardLevel();
-        if (!mounted) return;
+        if (!mounted || !ruangSama()) return;
         setState(() {
           _cacheLevel = rows;
           _cacheLevelPada = DateTime.now();

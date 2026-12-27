@@ -14,6 +14,7 @@ import '../../data/download_service.dart';
 import '../../data/models.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
+import '../../state/kyroom_session.dart';
 import '../../state/mini_player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -252,6 +253,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   String? _aspectBadge;
   String? _switchingLabel;
   bool _noStream = false;
+  bool _ditolakKyroom = false;
   DateTime? _dragSelesaiAt;
   double? _volumeAwal;
   String? _error;
@@ -316,11 +318,29 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _app = context.read<AppState>();
+    // Guard Kyroom: host yang sedang nobar tidak boleh nonton solo;
+    // penonton nobar otomatis jadi mode suara saja (persis Kotlin).
+    if (!KyroomSession.instance.saatMasukPemutarSolo()) {
+      _ditolakKyroom = true;
+      _loading = false;
+      _error = 'Stop the watch party first to watch solo.';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Stop the watch party first to watch solo.'),
+          ),
+        );
+        Navigator.of(context).maybePop();
+      });
+    }
     _episode = widget.initialEpisode;
     _speed = _app.playbackSpeed;
     WidgetsBinding.instance.addObserver(this);
     final session = MiniPlayerSession.instance;
-    final reused = session.takeFor(widget.initialEpisode.slug);
+    final reused = _ditolakKyroom
+        ? null
+        : session.takeFor(widget.initialEpisode.slug);
     if (reused != null) {
       _player = reused.controller;
       _video = reused.video;
@@ -333,9 +353,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _inginMain = _player!.value.isPlaying;
       _player!.addListener(_tick);
       _scheduleHide();
-    } else {
+    } else if (!_ditolakKyroom) {
       if (session.controller != null) unawaited(session.clear());
       _loadEpisode();
+    } else if (session.controller != null) {
+      unawaited(session.clear());
     }
     // Simpan progres tiap 5 detik saat bermain, sama seperti ticker Kotlin.
     _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -553,6 +575,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     Episode? target,
     Duration? resumeOverride,
     bool silent = false,
+    bool paksaSegar = false,
   }) async {
     final generation = ++_generation;
     final ep = target ?? _episode;
@@ -600,14 +623,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       }
       final data = pindahEpisode
           ? await _app.catalog
-                .episode(ep.slug)
+                .episode(ep.slug, paksaSegar: paksaSegar)
                 .timeout(
                   const Duration(seconds: 30),
                   onTimeout: () => throw const AppFailure(
                     'The episode took too long to load. Try again.',
                   ),
                 )
-          : await _app.catalog.episode(ep.slug);
+          : await _app.catalog.episode(ep.slug, paksaSegar: paksaSegar);
       if (!mounted || generation != _generation) return;
       if (data.streams.isEmpty) {
         if (mounted) {
@@ -790,7 +813,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _urlDicoba.clear();
     _pemulihanLanjutan = false;
     final pos = _player?.value.position ?? Duration.zero;
-    unawaited(_loadEpisode(resumeOverride: pos > Duration.zero ? pos : null));
+    unawaited(
+      _loadEpisode(
+        resumeOverride: pos > Duration.zero ? pos : null,
+        paksaSegar: true,
+      ),
+    );
   }
 
   void _prepareSubtitleSelection() {
@@ -990,6 +1018,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         _loadEpisode(
           resumeOverride: pos,
           silent: true,
+          paksaSegar: true,
         ).whenComplete(() => _recovering = false),
       );
       return;

@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
 import '../core/title_pref.dart';
+import '../data/cache_swr.dart';
 import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
 import '../data/download_service.dart';
@@ -108,7 +109,34 @@ class AppState extends ChangeNotifier {
   }
 
   String? _akunUnduhanTerakhir;
+  String? _ruangCacheUid;
+  int _ruangCacheGenerasi = -1;
+  bool _ruangCacheAwal = true;
+
+  /// Samakan ruang cache (uid+generasi) ke cloud/catalog/cache statis.
+  /// Setiap perubahan ruang — logout, ganti akun, masuk ulang dengan
+  /// akun yang sama — membuang cache chat/statis akun sebelumnya supaya
+  /// tidak bocor ke akun berikutnya.
+  void _sinkronRuangCache() {
+    final id = user?.id;
+    if (!_ruangCacheAwal &&
+        id == _ruangCacheUid &&
+        _generation == _ruangCacheGenerasi) {
+      return;
+    }
+    _ruangCacheAwal = false;
+    _ruangCacheUid = id;
+    _ruangCacheGenerasi = _generation;
+    cloud.aturRuangCache(id, _generation);
+    catalog.aturRuangCache(id, _generation);
+    CacheStatisAkun.bersihkanSemua();
+    ChatAktif.peer = null;
+    ChatAktif.room = null;
+    ChatAktif.userIdSaya = id;
+  }
+
   void _sinkronAkunUnduhan() {
+    _sinkronRuangCache();
     final id = user?.id;
     if (id == _akunUnduhanTerakhir) return;
     _akunUnduhanTerakhir = id;
@@ -220,6 +248,27 @@ class AppState extends ChangeNotifier {
   Future<void> setChatIkonDisembunyikan(bool value) async {
     await preferences.setBool('chat_ikon_disembunyi', value);
     notifyListeners();
+  }
+
+  /// Posisi popup chat yang diingat persisten sebagai fraksi 0..1 dari
+  /// ruang geraknya (bukan piksel), jadi tetap masuk akal sesudah rotasi/
+  /// ganti ukuran layar. [jendela] = jendela popup, selain itu gelembung.
+  ({double x, double y})? posisiFraksiPopupChat({required bool jendela}) {
+    final awalan = jendela ? 'chat_popup_jendela' : 'chat_popup_ikon';
+    final x = preferences.getDouble('${awalan}_x');
+    final y = preferences.getDouble('${awalan}_y');
+    if (x == null || y == null) return null;
+    return (x: x.clamp(0.0, 1.0), y: y.clamp(0.0, 1.0));
+  }
+
+  Future<void> simpanPosisiFraksiPopupChat({
+    required bool jendela,
+    required double x,
+    required double y,
+  }) async {
+    final awalan = jendela ? 'chat_popup_jendela' : 'chat_popup_ikon';
+    await preferences.setDouble('${awalan}_x', x.clamp(0.0, 1.0));
+    await preferences.setDouble('${awalan}_y', y.clamp(0.0, 1.0));
   }
 
   List<Anime> get bookmarksMode => bookmarks
@@ -368,12 +417,14 @@ class AppState extends ChangeNotifier {
       }
       if (tersimpan != null) {
         user = tersimpan;
+        _sinkronRuangCache();
         _readCollections();
       }
       if (cloud.session != null || tersimpan != null) {
         onStatus?.call('Memulihkan sesi');
         try {
           user = await cloud.me();
+          _sinkronRuangCache();
           perluMasukUlang = false;
           _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
           await _storeProfile();
@@ -389,6 +440,7 @@ class AppState extends ChangeNotifier {
             if (pulih) {
               try {
                 user = await cloud.me();
+                _sinkronRuangCache();
                 berhasil = true;
                 await _storeProfile();
                 _readCollections();
@@ -502,13 +554,16 @@ class AppState extends ChangeNotifier {
         user = UserProfile.fromJson(payload);
         syncError = friendlyError(e);
       }
+      // Ruang cache diganti sebelum data akun baru dimuat: cache chat/
+      // statis akun sebelumnya tidak boleh ikut terbaca akun ini.
+      _generation++;
+      _sinkronRuangCache();
       if (cloud.session != null) {
         await storage.write(key: 'kyora-session', value: cloud.session);
       } else {
         await storage.delete(key: 'kyora-session');
       }
       await _storeProfile();
-      _generation++;
       final generation = _generation;
       perluMasukUlang = false;
       if (sesi == null) _jadwalkanRetrySesi(token, generation);
@@ -640,6 +695,8 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
     if (pulih == null || pulih.id.isEmpty) return false;
     user = pulih;
+    _generation++;
+    _sinkronRuangCache();
     perluMasukUlang = false;
     authError = null;
     _sesiTerakhirDiperiksa = DateTime.now().millisecondsSinceEpoch;
@@ -2153,6 +2210,9 @@ class AppState extends ChangeNotifier {
   Future<void> _clearSession() async {
     _generation++;
     user = null;
+    // Cache akun lama dibuang saat itu juga, bukan menunggu notify di
+    // akhir signOut (yang bisa tertahan panggilan jaringan logout).
+    _sinkronRuangCache();
     userXp = null;
     xpPopup = null;
     premiumPopup = null;

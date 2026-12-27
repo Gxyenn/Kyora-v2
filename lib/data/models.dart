@@ -1657,6 +1657,10 @@ class InboxItem {
   bool get isAffinity => kind == 'affinity';
   bool get isFriend => kind == 'friend';
 
+  /// Kabar episode/chapter baru judul bookmark; [refSlug] slug detail
+  /// bertanda mode, [refId] kunci dedup peristiwa update-nya.
+  bool get isUpdate => kind == 'update';
+
   InboxItem copyWith({bool? isRead}) => InboxItem(
     id: id,
     kind: kind,

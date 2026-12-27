@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/config.dart';
 import '../../core/qris.dart';
+import '../../data/cache_swr.dart';
 import '../../data/extra_models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -53,9 +54,14 @@ String _menitDetik(int detik) =>
 /// Coba bangun painter-nya sekalian (cermin `bitmapQr` Kotlin -> null).
 final Map<String, bool> _qrValidCache = {};
 
+/// Payload QRIS bersifat sensitif: cache validasinya hanya memori,
+/// dibatasi 16 entri, dan dibuang saat logout/ganti akun.
+void _bersihkanCacheQr() => _qrValidCache.clear();
+
 bool _qrValid(String payload) {
   if (payload.trim().isEmpty) return false;
-  return _qrValidCache.putIfAbsent(payload, () {
+  CacheStatisAkun.daftarkan(_bersihkanCacheQr);
+  final hasil = _qrValidCache.putIfAbsent(payload, () {
     try {
       QrPainter(data: payload, version: QrVersions.auto);
       return true;
@@ -63,6 +69,10 @@ bool _qrValid(String payload) {
       return false;
     }
   });
+  while (_qrValidCache.length > 16) {
+    _qrValidCache.remove(_qrValidCache.keys.first);
+  }
+  return hasil;
 }
 
 /// Kartu datar hairline bahasa visual Kyora (KyoraKartuTipis + garis tipis).

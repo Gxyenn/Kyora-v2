@@ -10,6 +10,7 @@ import 'core/title_pref.dart';
 import 'data/download_service.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
+import 'state/kyroom_session.dart';
 import 'state/mini_player.dart';
 import 'ui/gate_logic.dart';
 import 'ui/screens/downloads_screen.dart';
@@ -32,6 +33,7 @@ import 'ui/widgets/mini_player.dart';
 import 'ui/widgets/popup_premium.dart';
 import 'ui/widgets/xp_popup.dart';
 import 'ui/widgets/kyora_nav_bar.dart';
+import 'ui/widgets/kyroom_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +53,7 @@ Future<void> main() async {
   // Unduh komik mengambil isi chapter segar dari katalog saat tugasnya
   // benar-benar jalan (URL gambar bisa kedaluwarsa).
   DownloadManager.instance.pengambilChapter = state.catalog.chapter;
+  DownloadManager.instance.katalogBersama = state.catalog;
   try {
     await PushService.instance.init(preferences);
   } catch (_) {
@@ -112,7 +115,10 @@ class KyoraApp extends StatelessWidget {
                     child: ValueListenableBuilder<bool>(
                       valueListenable: englishTitles,
                       builder: (_, _, anak) => anak!,
-                      child: child,
+                      // Sesi Kyroom global di atas Navigator: room penuh
+                      // menutupi semua layar, diperkecil jadi bilah/
+                      // mini player yang tetap terlihat di route mana pun.
+                      child: KyroomOverlay(child: child!),
                     ),
                   ),
                 ),
@@ -125,8 +131,6 @@ class KyoraApp extends StatelessWidget {
     );
   }
 }
-
-final kunciNavigatorKyora = GlobalKey<NavigatorState>();
 
 enum _EntryGate { splash, onboarding, login, app }
 
@@ -388,6 +392,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
   void _ulangSplash({bool bersihkanTema = false}) {
     final app = context.read<AppState>();
     unawaited(MiniPlayerSession.instance.clear());
+    unawaited(KyroomSession.instance.keluarDanTunggu());
     _tutupPopupOffline();
     kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
     if (bersihkanTema) {
@@ -454,6 +459,9 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
         _gerbangTerakhir != keputusan) {
       _tutupPopupOffline();
       kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
+      // Overlay Kyroom di atas Navigator: gerbang keras menutup sesinya
+      // supaya room tidak menutupi layar ban/maintenance/update.
+      unawaited(KyroomSession.instance.keluarDanTunggu());
     }
     _gerbangTerakhir = diApp ? keputusan : null;
 
@@ -781,8 +789,9 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                   // bawah diteruskan lewat MediaQuery ke tiap tab.
                   MediaQuery(
                     data: MediaQuery.of(context).copyWith(
-                      padding: MediaQuery.paddingOf(context)
-                          .copyWith(top: 0, bottom: reserved),
+                      padding: MediaQuery.paddingOf(
+                        context,
+                      ).copyWith(top: 0, bottom: reserved),
                     ),
                     child: IndexedStack(
                       key: ValueKey(app.contentMode),
@@ -838,9 +847,27 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                   Positioned(
                     right: 0,
                     bottom: reserved,
-                    child: const MiniPlayerBar(),
+                    child: ListenableBuilder(
+                      listenable: KyroomSession.instance,
+                      builder: (_, _) => KyroomSession.instance.miniNobarAktif
+                          ? const SizedBox.shrink()
+                          : const MiniPlayerBar(),
+                    ),
                   ),
-                  FloatingChatButton(bottom: reserved + 80),
+                  // Clearance popup dinamis: ruang navbar + mini player
+                  // hanya bila mini benar-benar tampil (beserta
+                  // geserannya), bukan tambahan tetap.
+                  ListenableBuilder(
+                    listenable: MiniPlayerSession.instance,
+                    builder: (_, _) {
+                      final mini = MiniPlayerSession.instance;
+                      return FloatingChatButton(
+                        bottom: reserved,
+                        miniTampil: mini.visible && mini.controller != null,
+                        geserMini: mini.geser,
+                      );
+                    },
+                  ),
                   if (app.xpPopup != null)
                     XpPopupOverlay(
                       gain: app.xpPopup!,

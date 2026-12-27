@@ -167,7 +167,8 @@ const TABEL: Record<string, Tabel> = {
       created_at: "waktu",
     },
     kunci: ["user_id", "anime_slug"],
-    indeks: ["user_id, created_at DESC"],
+    // Indeks slug: kabar episode/chapter baru mencari pengikut per judul.
+    indeks: ["user_id, created_at DESC", "anime_slug"],
   },
   // Riwayat Panel Transaksi yang "dihapus" hanya disembunyikan di sini (datanya tetap utuh).
   // Sebelumnya tabel ini hanya dibuat lewat SQL mentah di index.ts, jadi tidak ikut peta.

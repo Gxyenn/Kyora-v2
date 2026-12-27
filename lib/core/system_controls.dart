@@ -102,7 +102,40 @@ abstract final class SystemControls {
   static void Function(bool inPip)? _onPipModeChanged;
   static void Function(String aksi)? _onPipAction;
   static void Function()? _onPipWillEnter;
+  static void Function(Map<String, Object?> keadaan)? _onAppVisibility;
   static bool _handlerTerpasang = false;
+
+  static void _pasangHandler() {
+    if (_handlerTerpasang) return;
+    _handlerTerpasang = true;
+    _channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'pipModeChanged':
+          _onPipModeChanged?.call(call.arguments == true);
+        case 'pipAction':
+          final aksi = call.arguments;
+          if (aksi is String) _onPipAction?.call(aksi);
+        case 'pipWillEnter':
+          _onPipWillEnter?.call();
+        case 'appVisibility':
+          final arg = call.arguments;
+          if (arg is Map) {
+            _onAppVisibility?.call(arg.map((k, v) => MapEntry('$k', v)));
+          }
+      }
+      return null;
+    });
+  }
+
+  /// Pasang penerima visibilitas aplikasi dari native (onStart/onStop
+  /// Android + layar interaktif + PiP + halaman lain dari Kyora).
+  /// Dipakai sesi Kyroom global; tidak menimpa handler PiP.
+  static void pasangHandlerVisibilitas(
+    void Function(Map<String, Object?> keadaan) onVisibility,
+  ) {
+    _onAppVisibility = onVisibility;
+    _pasangHandler();
+  }
 
   /// Pasang penerima event PiP dari native: perubahan mode masuk/keluar,
   /// aksi panel PiP (`playPause`/`next`/`prev`), dan isyarat pengguna
@@ -116,20 +149,7 @@ abstract final class SystemControls {
     _onPipModeChanged = onModeChanged;
     _onPipAction = onAction;
     _onPipWillEnter = onWillEnter;
-    if (_handlerTerpasang) return;
-    _handlerTerpasang = true;
-    _channel.setMethodCallHandler((call) async {
-      switch (call.method) {
-        case 'pipModeChanged':
-          _onPipModeChanged?.call(call.arguments == true);
-        case 'pipAction':
-          final aksi = call.arguments;
-          if (aksi is String) _onPipAction?.call(aksi);
-        case 'pipWillEnter':
-          _onPipWillEnter?.call();
-      }
-      return null;
-    });
+    _pasangHandler();
   }
 
   /// Lepas penerima event PiP (keluar dari Watch). Handler channel tetap

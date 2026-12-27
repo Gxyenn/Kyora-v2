@@ -11,17 +11,21 @@ import 'extra_models.dart';
 /// terbuka); di Kotlin popup itu hanya untuk pembelian yang disetujui,
 /// aturan gift di atas adalah perluasan owner untuk Flutter.
 ///
-/// Backend tidak diubah, jadi sumber deteksinya:
+/// Sumber deteksi utama: catatan server `premium_events` (dikirim
+/// `GET /premium` sebagai `events`) — tiap perolehan dicatat beserta
+/// status Premium SEBELUM peristiwa itu, jadi keputusannya benar
+/// lintas perangkat: claim di perangkat lain tidak memunculkan popup
+/// di sini, gift saat belum Premium memunculkan, gift saat sudah
+/// Premium tidak, beli memunculkan.
+///
+/// Bila server belum mengirim `events` (backend lama), jalur lama
+/// dipakai sebagai cadangan:
 /// - Beli: riwayat `approved` di `/premium` (persis `PremiumRayakan`
 ///   Kotlin, jendela [jendelaPopupPremiumMs]).
-/// - Gift pribadi: push `jenis=gift` (`event_id=gift:<id>`), atau —
-///   bila penerima offline/push tidak sampai — transisi status
-///   nonaktif → aktif dengan `started_at` segar yang terdeteksi saat
-///   aplikasi dibuka/kembali ke depan/pemeriksaan berkala.
-/// - Claim tidak meninggalkan jejak di `/premium` (hanya
-///   `premium_until` berubah, sama seperti gift), jadi klaim di
-///   perangkat ini ditandai eksplisit oleh pemanggil supaya transisinya
-///   tidak disalahartikan sebagai gift.
+/// - Gift pribadi: push `jenis=gift` (`event_id=gift:<id>`), atau
+///   transisi status nonaktif → aktif dengan `started_at` segar.
+/// - Claim di perangkat ini ditandai eksplisit oleh pemanggil supaya
+///   transisinya tidak disalahartikan sebagai gift.
 enum SumberPerolehanPremium { beli, gift, claim }
 
 /// Keputusan dasar empat aturan owner, tanpa melihat dedup/jendela.
@@ -144,6 +148,73 @@ HasilPutusanPopupPremium putuskanPopupPremium({
 }) {
   final tandai = <String>{};
   final sebelum = baseline?.aktifPada(sekarang) ?? premiumSebelum;
+
+  // --- Jalur utama: peristiwa yang dicatat server. ---
+  // Id peristiwa server sama dengan kunci dedup lama (`beli:<id>`,
+  // `gift:<id>`), jadi popup yang sudah tampil lewat jalur lama tidak
+  // berulang, dan sebaliknya.
+  final events = info.events.where((e) => e.id.isNotEmpty).toList();
+  if (events.isNotEmpty) {
+    // Semua peristiwa yang terlihat dicatat sekaligus: yang tidak
+    // dirayakan (claim/refund, gift saat sudah Premium, peristiwa
+    // lama) tidak dinilai ulang, dan dua perolehan berurutan hanya
+    // memunculkan satu popup (perolehan layak paling awal).
+    tandai.addAll(events.map((e) => e.id));
+    if (giftEventId.isNotEmpty) tandai.add(giftEventId);
+    final urut = [...events]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    for (final e in urut) {
+      if (sudah.contains(e.id)) continue;
+      if (e.createdAt <= 0 || sekarang - e.createdAt > jendelaPopupPremiumMs) {
+        continue;
+      }
+      final sumber = switch (e.source) {
+        'beli' => SumberPerolehanPremium.beli,
+        'gift' || 'panel' => SumberPerolehanPremium.gift,
+        _ =>
+          SumberPerolehanPremium.claim, // claim/refund/asing: tidak dirayakan
+      };
+      if (!bolehTampilPopupPremium(sumber, premiumSebelum: e.premiumBefore)) {
+        continue;
+      }
+      // Gift yang masa Premium-nya sudah habis lagi tidak dirayakan
+      // terlambat; pembelian tetap (persis jalur lama).
+      if (sumber == SumberPerolehanPremium.gift && !info.active) continue;
+      PremiumPackage? paket;
+      for (final p in info.packages) {
+        if (p.name == e.packageName) paket = p;
+      }
+      return HasilPutusanPopupPremium(
+        popup: PopupPremiumData(
+          kunci: e.id,
+          sumber: sumber,
+          berlakuSampai: info.until > 0 ? info.until : e.until,
+          labelChip: switch (sumber) {
+            SumberPerolehanPremium.beli =>
+              e.packageName.isEmpty ? '' : 'Paket ${e.packageName}',
+            SumberPerolehanPremium.gift =>
+              e.source == 'panel'
+                  ? 'Premium dari Kyora'
+                  : (e.fromName.trim().isEmpty
+                        ? (dariNama.trim().isEmpty
+                              ? ''
+                              : 'Gift dari ${dariNama.trim()}')
+                        : 'Gift dari ${e.fromName.trim()}'),
+            SumberPerolehanPremium.claim => '',
+          },
+          bonusKyrstal: sumber == SumberPerolehanPremium.beli
+              ? (paket == null
+                    ? bonusKyrstalPaket(e.durationDays)
+                    : (paket.bonusKyrstal >= 0
+                          ? paket.bonusKyrstal
+                          : bonusKyrstalPaket(paket.durationDays)))
+              : 0,
+        ),
+        tandai: tandai,
+      );
+    }
+    return HasilPutusanPopupPremium(tandai: tandai);
+  }
 
   // --- Beli: transaksi approved terbaru yang belum dirayakan. ---
   final disetujui = info.history.where((h) => h.status == 'approved');

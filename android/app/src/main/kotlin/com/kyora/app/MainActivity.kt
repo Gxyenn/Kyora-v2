@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.graphics.drawable.Icon
 import android.media.AudioManager
@@ -20,6 +21,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
+import com.kyora.app.catur.SuaraCaturPlugin
 import com.kyora.app.gacha.SuaraGachaPlugin
 import com.kyora.app.suara.SuaraPlugin
 import com.kyora.app.update.ApkUpdater
@@ -72,6 +74,10 @@ class MainActivity : FlutterActivity() {
     private var pipReceiverRegistered = false
     private var suaraPlugin: SuaraPlugin? = null
 
+    // True selagi Kyora sendiri membuka halaman lain (pemilih foto,
+    // bagikan, tautan): bukan "keluar aplikasi" untuk sesi Kyroom.
+    private var bukaHalamanLain = false
+
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val aksi = when (intent?.action) {
@@ -99,6 +105,8 @@ class MainActivity : FlutterActivity() {
         ApkUpdater.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // Efek suara gacha (SoundPool, cermin SuaraGacha Kotlin).
         SuaraGachaPlugin.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        // Suara papan catur (SoundPool, cermin SuaraCatur Kotlin).
+        SuaraCaturPlugin.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // Suara PCM Kyroom/catur: capture/playback/efek/FGS mikrofon native.
         suaraPlugin = SuaraPlugin(this).also { it.daftar(flutterEngine) }
         // Kanal unduhan: Dart -> FGS notifikasi progres; tombol
@@ -274,6 +282,41 @@ class MainActivity : FlutterActivity() {
                 result.error("SYSTEM", e.message, null)
             }
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: android.os.Bundle?) {
+        bukaHalamanLain = true
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    private fun kirimVisibilitas(terlihat: Boolean) {
+        val layarHidup = getSystemService(PowerManager::class.java)?.isInteractive == true
+        channel?.invokeMethod(
+            "appVisibility",
+            mapOf(
+                "visible" to terlihat,
+                "screenInteractive" to layarHidup,
+                "inPip" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode),
+                "ownPage" to bukaHalamanLain,
+                "changingConfigurations" to isChangingConfigurations,
+            ),
+        )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        kirimVisibilitas(true)
+        bukaHalamanLain = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Di PiP jendela video masih terlihat; Dart memutuskan dari
+        // screenInteractive/ownPage apakah ini keluar aplikasi,
+        // layar mati, atau halaman lain dari Kyora sendiri.
+        kirimVisibilitas(false)
     }
 
     override fun onDestroy() {

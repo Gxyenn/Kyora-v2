@@ -143,6 +143,16 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
   /// Pratinjau GIF sebelum dikirim: animasi penuh, judul, simpan, kirim.
   /// Ketuk grid tidak langsung mengirim supaya tidak salah kirim.
   Future<void> _pratinjauGif(AppState app, GifItem g) async {
+    if (g.melebihiBatasDurasi) {
+      message(
+        context,
+        AppFailure(
+          'Durasi GIF ${g.durasi!.inSeconds} detik melebihi batas '
+          '${maksDurasiGif.inSeconds} detik.',
+        ),
+      );
+      return;
+    }
     final kirim = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: K.sheetSurface,
@@ -645,6 +655,78 @@ class LencanaGif extends StatelessWidget {
   );
 }
 
+/// Popup kecil saat stiker terkirim diketuk (global/DM/pengumuman/clan):
+/// thumbnail + simpan ke koleksi stiker akun lewat `POST /stiker`
+/// (idempoten di server, jadi stiker sendiri pun aman disimpan ulang).
+/// Bukan preview fullscreen — itu tetap untuk foto.
+Future<void> tampilkanPopupStiker(BuildContext context, String url) async {
+  if (url.trim().isEmpty) return;
+  final cloud = context.read<AppState>().cloud;
+  var menyimpan = false;
+  final tersimpan = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (dialog, setState) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(
+                resolveMediaUrl(url),
+                width: 160,
+                height: 160,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox(
+                  width: 160,
+                  height: 160,
+                  child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: menyimpan
+                  ? null
+                  : () async {
+                      setState(() => menyimpan = true);
+                      try {
+                        await cloud.stikerTambah(url);
+                        if (dialog.mounted) Navigator.pop(dialog, true);
+                      } catch (e) {
+                        if (dialog.mounted) {
+                          setState(() => menyimpan = false);
+                          message(dialog, e);
+                        }
+                      }
+                    },
+              icon: menyimpan
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(KyoraIcons.sticker, size: 17),
+              label: const Text('Simpan ke koleksi stiker'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: menyimpan ? null : () => Navigator.pop(dialog, false),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (tersimpan == true && context.mounted) {
+    message(context, const AppFailure('Stiker disimpan ke koleksi.'));
+  }
+}
+
 /// Kartu polling dengan bilah persentase setelah memilih.
 class PollCard extends StatelessWidget {
   const PollCard({
@@ -763,70 +845,6 @@ class PollCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Baris reaksi pengumuman/chat global (6 reaksi vektor — tanpa emoji OS, DESIGN.md §6).
-class ReactionBar extends StatelessWidget {
-  const ReactionBar({super.key, required this.hasil, required this.onReact});
-  final HasilPoll? hasil;
-  final ValueChanged<int> onReact;
-  static const _icons = <(IconData, Color)>[
-    (Icons.thumb_up_rounded, Color(0xFF60A5FA)),
-    (KyoraIcons.favorite, Color(0xFFF43F5E)),
-    (KyoraIcons.whatshot, Color(0xFFFB923C)),
-    (Icons.sentiment_very_satisfied_rounded, Color(0xFFFACC15)),
-    (Icons.bolt_rounded, Color(0xFFA78BFA)),
-    (Icons.sentiment_dissatisfied_rounded, Color(0xFF94A3B8)),
-  ];
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        for (var i = 0; i < _icons.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onReact(i),
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: hasil?.mine == i
-                      ? K.accent.withValues(alpha: .24)
-                      : Colors.white.withValues(alpha: .06),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_icons[i].$1, size: 16, color: _icons[i].$2),
-                    if ((hasil?.counts.length ?? 0) > i &&
-                        hasil!.counts[i] > 0) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        '${hasil!.counts[i]}',
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// Dialog membuat polling (2–6 pilihan).

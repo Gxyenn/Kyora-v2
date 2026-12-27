@@ -283,6 +283,39 @@ const sedangOnline = (value: string | null | undefined): boolean => {
   return t > 0 && Date.now() - t < 75_000;
 };
 
+/** Cache jumlah online ±10 detik: berapa pun banyaknya peminta, hitungan DB paling sering segini. */
+let cacheOnline: { nilai: number; pada: number } | null = null;
+let hitungOnlineAktif: Promise<number> | null = null;
+
+/** Jumlah pengguna online (last_seen_at < 75 detik), di-cache server ±10 detik. */
+function jumlahOnline(): Promise<number> {
+  if (cacheOnline && Date.now() - cacheOnline.pada < 10_000) {
+    return Promise.resolve(cacheOnline.nilai);
+  }
+  hitungOnlineAktif ??= (async () => {
+    const sejak = enc(new Date(Date.now() - 75_000).toISOString());
+    let nilai: number | null = null;
+    try {
+      // HEAD + count=exact: PostgREST menghitung tanpa mengirim barisnya.
+      const res = await rest(`users?select=id&last_seen_at=gt.${sejak}`, {
+        method: "HEAD",
+        headers: { Prefer: "count=exact", Range: "0-0" },
+      });
+      const total = Number((res.headers.get("content-range") ?? "").split("/")[1]);
+      if (res.ok && Number.isFinite(total)) nilai = total;
+    } catch { /* jatuh ke hitung baris di bawah */ }
+    if (nilai === null) {
+      const baris = await rows(`users?select=id&last_seen_at=gt.${sejak}&limit=5000`);
+      nilai = baris.length;
+    }
+    cacheOnline = { nilai, pada: Date.now() };
+    return nilai;
+  })().finally(() => {
+    hitungOnlineAktif = null;
+  });
+  return hitungOnlineAktif;
+}
+
 const resolveRole = (email: string | undefined, serverRole: string | undefined): "admin" | "member" =>
   email && ADMIN_EMAILS.has(email.trim().toLowerCase())
     ? "admin"
@@ -1346,6 +1379,62 @@ function mimeDariMagic(b: Uint8Array): string | null {
     if (brandMp4 && (boxSize === 0 || (boxSize >= 8 && boxSize <= b.length))) return "video/mp4";
   }
   return null;
+}
+
+/** Batas GIF chat (keputusan owner): bebas semua user, di bawah 5 MB, durasi maks 30 detik. */
+const GIF_CHAT_MAKS_BYTE = 5 * 1024 * 1024;
+const GIF_CHAT_MAKS_MS = 30_000;
+const JENIS_GIF_CHAT = new Set(["chat_global", "chat_pb", "chat_clan", "stiker"]);
+
+/**
+ * Durasi total GIF (ms) dari delay Graphic Control Extension tiap frame; `null` bila struktur
+ * tidak bisa diurai (berkas rusak — penolakan format tetap urusan magic bytes/pemutar).
+ * Delay 0 dihitung 0: GIF satu frame diam tidak dianggap berdurasi.
+ */
+function durasiGifMs(b: Uint8Array): number | null {
+  try {
+    if (b.length < 14) return null;
+    let i = 13; // header 6 + logical screen descriptor 7
+    const packed = b[10];
+    if (packed & 0x80) i += 3 * (1 << ((packed & 0x07) + 1)); // global color table
+    const lewatiSubBlok = (): boolean => {
+      while (i < b.length) {
+        const n = b[i++];
+        if (n === 0) return true;
+        i += n;
+      }
+      return false;
+    };
+    let totalMs = 0;
+    let blok = 0;
+    while (i < b.length && blok++ < 100_000) {
+      const penanda = b[i++];
+      if (penanda === 0x3b) break; // trailer
+      if (penanda === 0x21) { // extension
+        const label = b[i++];
+        if (label === 0xf9) { // graphic control: ukuran blok 4, delay di byte 2..3 (1/100 dtk)
+          const n = b[i];
+          if (n >= 4 && i + 1 + n <= b.length) {
+            totalMs += (b[i + 2] | (b[i + 3] << 8)) * 10;
+          }
+        }
+        if (!lewatiSubBlok()) return null;
+      } else if (penanda === 0x2c) { // image descriptor
+        if (i + 9 > b.length) return null;
+        const packedImg = b[i + 8];
+        i += 9;
+        if (packedImg & 0x80) i += 3 * (1 << ((packedImg & 0x07) + 1)); // local color table
+        i += 1; // LZW minimum code size
+        if (!lewatiSubBlok()) return null;
+      } else {
+        return null;
+      }
+      if (totalMs > GIF_CHAT_MAKS_MS) return totalMs; // cukup untuk menolak, tidak perlu urai sisanya
+    }
+    return totalMs;
+  } catch {
+    return null;
+  }
 }
 
 /** Lebar × tinggi dari header gambar; `null` bila tidak bisa dibaca (termasuk MP4). */
@@ -2490,8 +2579,62 @@ SELECT pg_advisory_xact_lock(20261211);
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS premium_until TIMESTAMPTZ;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS premium_started_at TIMESTAMPTZ;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS premium_package TEXT NOT NULL DEFAULT '';
+-- Sumber perolehan Premium per peristiwa (beli/gift/claim/panel/refund) + status Premium
+-- SEBELUM peristiwa itu. Popup Unlock Premium di aplikasi membaca catatan ini (GET /premium
+-- -> events) supaya keputusannya benar lintas perangkat: klaim di perangkat lain tidak
+-- dirayakan di sini, gift ke yang belum Premium dirayakan, gift ke yang sudah Premium tidak.
+CREATE TABLE IF NOT EXISTS public.premium_events (
+  id             TEXT PRIMARY KEY,
+  user_id        TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  source         TEXT NOT NULL CHECK (source IN ('beli', 'gift', 'claim', 'panel', 'refund')),
+  premium_before BOOLEAN NOT NULL DEFAULT false,
+  premium_until  TIMESTAMPTZ,
+  package_name   TEXT NOT NULL DEFAULT '',
+  duration_days  INTEGER NOT NULL DEFAULT 0,
+  from_id        TEXT NOT NULL DEFAULT '',
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS premium_events_user_idx
+  ON public.premium_events (user_id, created_at DESC);
+ALTER TABLE public.premium_events ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS kyora_public_all ON public.premium_events;
+REVOKE ALL ON public.premium_events FROM anon, authenticated;
 NOTIFY pgrst, 'reload schema';
 `;
+
+/** Sumber perolehan Premium yang dicatat di `premium_events`. */
+type SumberEventPremium = "beli" | "gift" | "claim" | "panel" | "refund";
+
+/**
+ * Catatan satu perolehan Premium. `id` deterministik per peristiwa (`beli:<id transaksi>`,
+ * `gift:<id gift>`, `claim:<id gift>:<user>`, …) supaya pencatatan ulang tidak menggandakan
+ * dan kunci dedup popup di aplikasi sama dengan kunci lama (`beli:…` / `gift:…`).
+ */
+interface EventPremium {
+  id: string;
+  sumber: SumberEventPremium;
+  dariId?: string;
+  paket?: string;
+  hari?: number;
+}
+
+/** Tulis event Premium di transaksi yang sama dengan penambahan masa aktifnya. */
+async function catatEventPremium(
+  // deno-lint-ignore no-explicit-any
+  tx: any,
+  userId: string,
+  event: EventPremium,
+  premiumSebelum: boolean,
+  premiumUntil: string | null,
+): Promise<void> {
+  await tx`
+    INSERT INTO public.premium_events
+      (id, user_id, source, premium_before, premium_until, package_name, duration_days, from_id)
+    VALUES (${event.id}, ${userId}, ${event.sumber}, ${premiumSebelum},
+            ${premiumUntil}::timestamptz, ${event.paket ?? ""},
+            ${Math.max(0, Math.floor(event.hari ?? 0))}, ${event.dariId ?? ""})
+    ON CONFLICT (id) DO NOTHING`;
+}
 
 let skemaPremiumSiap: Promise<void> | null = null;
 function siapkanSkemaPremium(): Promise<void> {
@@ -2535,11 +2678,15 @@ async function putuskanPremium(
     return ada.length ? "sudah" : "tidak-ada";
   }
   if (!setuju) return "ok";
+  await siapkanSkemaPremium();
   const hari = Math.max(1, Number(r.duration_days) || 30);
   try {
     // Tag peran yang sudah ada (mis. MODERATOR) tidak ditimpa.
-    const diubah = await dbGift((tx) =>
-      tx`
+    const diubah = await dbGift(async (tx) => {
+      const [sebelum] = await tx`
+        SELECT premium_until FROM public.users WHERE id::text = ${r.user_id} FOR UPDATE`;
+      if (!sebelum) return [];
+      const hasil = await tx`
         UPDATE public.users
            SET premium_started_at = CASE
                  WHEN premium_until > now() AND premium_started_at IS NOT NULL THEN premium_started_at
@@ -2556,8 +2703,19 @@ async function putuskanPremium(
                       AND btrim(COALESCE(admin_tag_style, '')) = ''
                  THEN 'amber.kapsul.none' ELSE admin_tag_style END
          WHERE id::text = ${r.user_id}
-         RETURNING id`
-    );
+         RETURNING id, premium_until`;
+      // Catat sumbernya (beli) di transaksi yang sama untuk popup Unlock Premium.
+      if (hasil.length) {
+        await catatEventPremium(
+          tx,
+          String(r.user_id),
+          { id: `beli:${id}`, sumber: "beli", paket: String(r.package_name || "1 Bulan"), hari },
+          !!sebelum.premium_until && ms(String(sebelum.premium_until)) > Date.now(),
+          hasil[0].premium_until ? new Date(hasil[0].premium_until).toISOString() : null,
+        );
+      }
+      return hasil;
+    });
     if (!diubah.length) throw new Error("Akun pembeli tidak ditemukan");
     // Bonus Kyrstal pembelian Premium (gagal tidak membatalkan aktivasi).
     await beriBonusPremium(id, String(r.user_id), await bonusKyrstalPremiumKini(hari, String(r.package_id ?? "")), "beli").catch((e) =>
@@ -2920,9 +3078,16 @@ async function cekMutePengguna(userId: string): Promise<Response | null> {
   return fail(403, `Akunmu sedang di-mute (${sisa} lagi). Kamu tidak bisa berkomentar atau mengirim chat.${alasan}`);
 }
 
-/** Tambah masa aktif di atas sisa yang ada; tag peran (admin/moderator/developer) tidak ditimpa. */
+/**
+ * Tambah masa aktif di atas sisa yang ada; tag peran (admin/moderator/developer) tidak ditimpa.
+ * Bila [event] diisi, sumber perolehan + status Premium SEBELUM penambahan dicatat atomik di
+ * transaksi yang sama (`premium_events`) untuk keputusan popup Unlock Premium lintas perangkat.
+ */
 // deno-lint-ignore no-explicit-any
-async function tambahJamPremium(tx: any, userId: string, menit: number): Promise<void> {
+async function tambahJamPremium(tx: any, userId: string, menit: number, event?: EventPremium): Promise<void> {
+  const [sebelum] = await tx`
+    SELECT premium_until FROM public.users WHERE id::text = ${userId} FOR UPDATE`;
+  if (!sebelum) throw new Error("Akun penerima tidak ditemukan");
   const diubah = await tx`
     UPDATE public.users
        SET premium_started_at = CASE
@@ -2940,8 +3105,17 @@ async function tambahJamPremium(tx: any, userId: string, menit: number): Promise
                   AND btrim(COALESCE(admin_tag_style, '')) = ''
              THEN 'amber.kapsul.none' ELSE admin_tag_style END
      WHERE id::text = ${userId}
-     RETURNING id`;
+     RETURNING id, premium_until`;
   if (!diubah.length) throw new Error("Akun penerima tidak ditemukan");
+  if (event) {
+    await catatEventPremium(
+      tx,
+      userId,
+      { ...event, hari: event.hari ?? Math.floor(menit / MENIT_PER_HARI) },
+      !!sebelum.premium_until && ms(String(sebelum.premium_until)) > Date.now(),
+      diubah[0].premium_until ? new Date(diubah[0].premium_until).toISOString() : null,
+    );
+  }
 }
 
 /**
@@ -3587,9 +3761,10 @@ function sqldWajib() {
 
 const sekarangIso = () => new Date().toISOString();
 
-/** Tambah masa Premium sebanyak [menit] menit. */
-async function tambahPremium(userId: string, menit: number): Promise<void> {
-  await dbGift((tx) => tambahJamPremium(tx, userId, menit));
+/** Tambah masa Premium sebanyak [menit] menit; [event] mencatat sumber perolehannya. */
+async function tambahPremium(userId: string, menit: number, event?: EventPremium): Promise<void> {
+  if (event) await siapkanSkemaPremium();
+  await dbGift((tx) => tambahJamPremium(tx, userId, menit, event));
 }
 
 /**
@@ -3597,7 +3772,13 @@ async function tambahPremium(userId: string, menit: number): Promise<void> {
  * melewati [maksHari] hari (0 = tanpa batas). Baris user dikunci supaya dua klaim yang bersamaan
  * tidak sama-sama menghitung ruang yang sama. Mengembalikan menit yang benar-benar ditambahkan.
  */
-async function tambahPremiumKlaim(userId: string, menit: number, maksHari: number): Promise<number> {
+async function tambahPremiumKlaim(
+  userId: string,
+  menit: number,
+  maksHari: number,
+  event?: EventPremium,
+): Promise<number> {
+  if (event) await siapkanSkemaPremium();
   return await dbGift(async (tx) => {
     let masuk = menit;
     if (maksHari > 0) {
@@ -3608,7 +3789,7 @@ async function tambahPremiumKlaim(userId: string, menit: number, maksHari: numbe
       masuk = Math.min(menit, Math.floor((maksHari * 86400 - Number(u.detik)) / 60));
     }
     if (masuk <= 0) return 0;
-    await tambahJamPremium(tx, userId, masuk);
+    await tambahJamPremium(tx, userId, masuk, event);
     return masuk;
   });
 }
@@ -3658,6 +3839,8 @@ async function kembalikanGift(idBatal = ""): Promise<void> {
       await tambahPremium(
         String(g.from_id),
         belum * Number(g.days) * MENIT_PER_HARI + Math.floor((potonganMenit * belum) / Number(g.slots)),
+        // Pengembalian saldo sendiri bukan perolehan baru: tidak dirayakan popup.
+        { id: `refund:${g.id}`, sumber: "refund" },
       );
     } catch (err) {
       // Saldo belum kembali: buka lagi supaya dicoba pada permintaan berikutnya.
@@ -3752,11 +3935,19 @@ async function buatGift(
         pesan, new Date(Date.now() + jedaDetik * 1000).toISOString(), konteks,
       ],
     }]);
-    if (ke) await tambahPremium(ke, hariPakai * MENIT_PER_HARI);
+    if (ke) {
+      await tambahPremium(ke, hariPakai * MENIT_PER_HARI, {
+        id: `gift:${id}`,
+        sumber: "gift",
+        dariId: dari,
+        hari: hariPakai,
+      });
+    }
   } catch (err) {
     // Gagal di tengah jalan: catatan gift dibuang dan saldo pemberi dikembalikan utuh.
     await sqldWajib().sql([{ sql: "DELETE FROM premium_gifts WHERE id = ?", args: [id] }]).catch(() => {});
-    await tambahPremium(dari, menit).catch((e) => console.error("[kyora] refund gift gagal:", (e as Error).message));
+    await tambahPremium(dari, menit, { id: `refund:${id}`, sumber: "refund" })
+      .catch((e) => console.error("[kyora] refund gift gagal:", (e as Error).message));
     throw err;
   }
   // Gift pribadi tidak memberi level maupun Kyrstal ke pemberi (bonus hanya dari klaim giveaway komentar/Chat Global).
@@ -3857,7 +4048,12 @@ async function klaimGift(id: string, userId: string): Promise<{ jam: number; har
     ]).catch(() => {});
   let menit = 0;
   try {
-    menit = await tambahPremiumKlaim(userId, Number(g.days) * MENIT_PER_HARI, batas.premiumMaksHari);
+    menit = await tambahPremiumKlaim(userId, Number(g.days) * MENIT_PER_HARI, batas.premiumMaksHari, {
+      id: `claim:${id}:${userId}`,
+      sumber: "claim",
+      dariId: String(g.from_id),
+      hari: Number(g.days),
+    });
   } catch (err) {
     // Saldo gagal bertambah: klaim dan slotnya dikembalikan supaya bisa dicoba lagi.
     await batalkanKlaim();
@@ -4805,9 +5001,12 @@ async function pushKeUser(
   judul: string,
   isi: string,
   data: Record<string, string> = {},
+  opsi: { dataOnly?: boolean; image?: string; klaimKey?: string } = {},
 ): Promise<{ perangkat: number; terkirim: number; dibersihkan: number; dilewati?: boolean }> {
   if (!FCM_SIAP || !userId) return { perangkat: 0, terkirim: 0, dibersihkan: 0 };
-  const eventKey = String(data?.event_id ?? "").trim();
+  // Klaim idempotensi bisa lebih spesifik dari event_id yang dilihat klien (mis. per user),
+  // supaya dedup di perangkat tetap per peristiwa, bukan per penerima.
+  const eventKey = String(opsi.klaimKey ?? data?.event_id ?? "").trim();
   if (eventKey && !(await klaimEventPush(eventKey))) {
     return { perangkat: 0, terkirim: 0, dibersihkan: 0, dilewati: true };
   }
@@ -4823,9 +5022,13 @@ async function pushKeUser(
     let terkirim = 0;
     let dibersihkan = 0;
     for (const token of tokenUnik) {
-      // `dataOnly`: aplikasi yang menggambar notifikasi ini, supaya ikonnya sesuai
-      // (balasan/chat) dan notifikasi chat bisa memuat tombol Balas.
-      const hasil = await kirimFcm(token, judul, isi, data, { dataOnly: true });
+      // Bawaan `dataOnly`: aplikasi yang menggambar notifikasi ini, supaya ikonnya sesuai
+      // (balasan/chat) dan notifikasi chat bisa memuat tombol Balas. Kabar update judul
+      // memakai pesan ber-notifikasi + poster (sistem yang menggambar saat app di latar).
+      const hasil = await kirimFcm(token, judul, isi, data, {
+        dataOnly: opsi.dataOnly ?? true,
+        image: opsi.image ?? "",
+      });
       if (hasil === "ok") terkirim++;
       if (hasil === "stale") {
         await rows(`device_tokens?token=eq.${enc(token)}`, { method: "DELETE" });
@@ -5030,104 +5233,175 @@ async function kirimPushTag(opsi: OpsiPushTag): Promise<void> {
 }
 
 /**
- * Pemindaian berkala: cek episode baru dari katalog, lalu rilis aplikasi baru.
+ * Mode katalog yang dipindai kabar update-nya, beserta awalan slug bookmark-nya.
+ * Slug bookmark non-anime memang disimpan bertanda mode oleh klien (`dh--`, `mg--`,
+ * `mw--`, `mh--`), jadi pencocokan bookmark cukup memakai slug bertanda itu.
+ */
+const MODE_UPDATE: Array<{ mode: string; akar: string; prefix: string; label: string; komik: boolean }> = [
+  { mode: "anime", akar: CATALOG_PATH, prefix: "", label: "Anime", komik: false },
+  { mode: "donghua", akar: DONGHUA_PATH, prefix: "dh--", label: "Donghua", komik: false },
+  { mode: "manga", akar: `${KOMIK_PATH}/manga`, prefix: "mg--", label: "Manga", komik: true },
+  { mode: "manhwa", akar: `${KOMIK_PATH}/manhwa`, prefix: "mw--", label: "Manhwa", komik: true },
+  { mode: "manhua", akar: `${KOMIK_PATH}/manhua`, prefix: "mh--", label: "Manhua", komik: true },
+];
+
+/**
+ * Pemindaian berkala: cek episode/chapter baru semua mode katalog, lalu rilis aplikasi baru.
  *
- * Sumber episode baru adalah daftar `ongoing` penyedia katalog (endpoint `recent-updates` sudah
- * dihapus dari API). Penanda unik tiap episode adalah `episode_slug` — atau `<slug>#<episode>`
- * bila kosong. Penanda yang belum pernah terlihat itulah yang dikirim sebagai notifikasi
- * (maksimal 5 per pemindaian supaya tidak membanjiri).
+ * Sumber update adalah daftar `ongoing` penyedia katalog per mode. Penanda unik tiap
+ * episode/chapter adalah `episode_slug`/`latest_chapter_slug` — atau `<slug>#<label>`
+ * bila kosong. Penanda yang belum pernah terlihat dikirim **hanya ke user yang
+ * mem-bookmark judul itu** (dulu broadcast anime ke semua perangkat), menghormati sakelar
+ * notifikasi per perangkat (`device_tokens.enabled`, lewat `pushKeUser`), dan diklaim
+ * per user di `push_event_log` supaya episode/chapter yang sama tidak pernah spam.
+ * Payload membawa `mode` + `slug` bertanda mode supaya ketukan membuka detail mode itu
+ * dan kabarnya masuk lonceng aplikasi.
+ *
+ * Baseline per mode disimpan di `push_state.last_updates_by_mode`. Mode yang belum punya
+ * baseline (pertama kali setelah fitur ini) hanya dicatat tanpa notifikasi, supaya tidak
+ * memunculkan rentetan kabar lama. Anime memakai `last_episodes` lama sebagai baseline
+ * awal dan tetap menuliskannya untuk kompatibilitas rollback.
  */
 async function pushScan() {
   if (!FCM_SIAP) return { error: "fcm_belum_dikonfigurasi" };
   await siapkanSkemaPush().catch(() => {});
 
   const stateRows = await rows("app_settings?select=value&key=eq.push_state");
-  const state: any = stateRows[0]?.value ?? {};
-  // `last_episodes` adalah nama baru; `last_updates` dibaca sebagai fallback supaya isi state
-  // lama tidak hilang saat pemindaian pertama setelah perubahan ini.
-  const punyaEpisodes = Array.isArray(state.last_episodes);
-  const sebelumnya: string[] = punyaEpisodes
-    ? state.last_episodes
-    : (Array.isArray(state.last_updates) ? state.last_updates : []);
-  // State lama berisi id update (bukan penanda episode), jadi isinya tidak akan cocok dengan
-  // penanda mana pun. Pemindaian pertama setelah perubahan ini hanya dipakai sebagai baseline,
-  // supaya tidak memunculkan rentetan notifikasi palsu.
-  const migrasiState = !punyaEpisodes && sebelumnya.length > 0;
-
-  /** Penanda unik satu episode: `episode_slug`, atau `<slug>#<episode>` bila kosong. */
   // deno-lint-ignore no-explicit-any
-  const penanda = (x: any): string => {
-    const eps = String(x?.episode_slug ?? "").trim();
+  const state: any = stateRows[0]?.value ?? {};
+  const baselinePerMode: Record<string, string[]> =
+    state.last_updates_by_mode && typeof state.last_updates_by_mode === "object"
+      ? state.last_updates_by_mode
+      : {};
+  // `last_episodes` adalah baseline anime warisan; `last_updates` yang lebih lama lagi
+  // berisi id update (bukan penanda episode) sehingga tidak bisa dipakai sebagai baseline.
+  const baselineAnimeLama: string[] = Array.isArray(state.last_episodes) ? state.last_episodes : [];
+
+  /** Penanda unik satu episode/chapter. */
+  // deno-lint-ignore no-explicit-any
+  const penanda = (x: any, komik: boolean): string => {
+    const eps = String((komik ? x?.latest_chapter_slug : x?.episode_slug) ?? "").trim();
     if (eps) return eps;
     const slug = String(x?.slug ?? "").trim();
-    return slug ? `${slug}#${String(x?.episode ?? "").trim()}` : "";
+    const label = String((komik ? x?.latest_chapter : x?.episode) ?? "").trim();
+    return slug ? `${slug}#${label}` : "";
   };
 
-  // 1) Episode baru dari katalog.
-  let terbaru: any[] = [];
-  try {
-    // Tanpa `source` (penyebab 404 sejak API privat) dan tanpa `key` di query: kunci dikirim
-    // lewat header `X-API-Key`.
-    // `recent-updates` sudah tidak ada di API; daftar `ongoing` memuat episode terbaru.
-    const url = new URL(`${CATALOG_BASE}${CATALOG_PATH}/ongoing`);
-    url.searchParams.set("page", "1");
-    const res = await fetch(url, {
-      headers: {
-        accept: "application/json",
-        "user-agent": "Kyora/1.0 (Android)",
-        ...(CATALOG_KEY ? { "X-API-Key": CATALOG_KEY } : {}),
-      },
-    });
-    const data = await res.json();
-    terbaru = Array.isArray(data?.data) ? data.data : [];
-  } catch (err) {
-    console.error("[kyora] scan katalog gagal:", (err as Error).message);
-  }
-
-  // Kumpulkan penanda sekali jalan: penanda yang sudah pernah dilihat dilewati, dan penanda
-  // ganda di dalam satu halaman tidak dikirim dua kali.
-  const dilihat = new Set(sebelumnya);
-  const ids: string[] = [];
-  const baru: any[] = [];
-  for (const item of terbaru) {
-    const p = penanda(item);
-    if (!p) continue;
-    ids.push(p);
-    if (dilihat.has(p)) continue;
-    dilihat.add(p);
-    baru.push(item);
-  }
-
-  let animeBaru = 0;
-  if (sebelumnya.length && baru.length && !migrasiState) {
-    // Maksimal 5 notifikasi episode baru per pemindaian supaya tidak membanjiri.
-    for (const item of baru.slice(0, 5)) {
-      const judul = `Episode baru · ${String(item?.title ?? "Anime")}`;
-      const isi = item?.episode
-        ? `${String(item.episode)} sudah bisa ditonton di Kyora`
-        : "Episode terbaru sudah bisa ditonton di Kyora";
-      const poster = String(item?.poster ?? "");
-      const p = penanda(item);
-      const hasil = await kirimKeSemua(
-        judul,
-        isi,
-        {
-          jenis: "anime",
-          slug: String(item?.slug ?? ""),
-          episode: String(item?.episode ?? ""),
-          // Kunci stabil per episode: dipakai untuk idempotensi kirim & id notifikasi app.
-          event_id: `anime:${p}`,
-          // Poster ikut di data supaya notifikasi yang digambar aplikasi (saat app di depan)
-          // juga menampilkan poster yang sama.
-          image: poster,
+  // 1) Ambil daftar ongoing semua mode sejajar; kegagalan satu mode tidak menjatuhkan mode lain
+  //    dan baseline mode itu dipertahankan apa adanya.
+  const hasilMode = await Promise.all(MODE_UPDATE.map(async (m) => {
+    // deno-lint-ignore no-explicit-any
+    let terbaru: any[] | null = null;
+    try {
+      // Tanpa `source` (penyebab 404 sejak API privat) dan tanpa `key` di query: kunci
+      // dikirim lewat header `X-API-Key`, sama seperti proksi katalog.
+      const url = new URL(`${CATALOG_BASE}${m.akar}/ongoing`);
+      url.searchParams.set("page", "1");
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          accept: "application/json",
+          "user-agent": "Kyora/1.0 (Android)",
+          ...(CATALOG_KEY ? { "X-API-Key": CATALOG_KEY } : {}),
         },
-        poster,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      terbaru = Array.isArray(data?.data) ? data.data : [];
+    } catch (err) {
+      console.error(`[kyora] scan katalog ${m.mode} gagal:`, (err as Error).message);
+    }
+    const punyaBaseline = Array.isArray(baselinePerMode[m.mode]) ||
+      (m.mode === "anime" && baselineAnimeLama.length > 0);
+    const sebelumnya: string[] = Array.isArray(baselinePerMode[m.mode])
+      ? baselinePerMode[m.mode]
+      : (m.mode === "anime" ? baselineAnimeLama : []);
+    const dilihat = new Set(sebelumnya);
+    const ids: string[] = [];
+    // deno-lint-ignore no-explicit-any
+    const baru: any[] = [];
+    for (const item of terbaru ?? []) {
+      const p = penanda(item, m.komik);
+      if (!p || !String(item?.slug ?? "").trim()) continue;
+      ids.push(p);
+      if (dilihat.has(p)) continue;
+      dilihat.add(p);
+      baru.push(item);
+    }
+    return { ...m, terbaru, punyaBaseline, sebelumnya, ids, baru };
+  }));
+
+  // 2) Kumpulkan update yang akan dikabarkan (maks 5 per mode per pemindaian) lalu cari
+  //    siapa saja yang mem-bookmark judul-judul itu dalam satu query.
+  const dikabarkan = hasilMode.flatMap((m) =>
+    m.punyaBaseline && m.terbaru !== null
+      ? m.baru.slice(0, 5).map((item) => ({ m, item, slugTanda: `${m.prefix}${String(item.slug).trim()}` }))
+      : []
+  );
+  const pengikut = new Map<string, string[]>();
+  if (dikabarkan.length) {
+    const slugs = [...new Set(dikabarkan.map((d) => d.slugTanda))];
+    try {
+      const baris = await rows(
+        `bookmarks?select=user_id,anime_slug&anime_slug=in.(${slugs.map(enc).join(",")})&limit=10000`,
       );
-      if (!hasil.dilewati) animeBaru++;
+      for (const r of baris) {
+        const slug = String(r?.anime_slug ?? "");
+        const uid = String(r?.user_id ?? "");
+        if (!slug || !uid) continue;
+        const daftar = pengikut.get(slug) ?? [];
+        if (!daftar.includes(uid)) daftar.push(uid);
+        pengikut.set(slug, daftar);
+      }
+    } catch (err) {
+      // Bookmark tidak terbaca: jangan broadcast sebagai cadangan — kabar dilewati
+      // pemindaian ini, baseline tetap maju supaya tidak menumpuk.
+      console.error("[kyora] baca bookmark untuk kabar update gagal:", (err as Error).message);
     }
   }
 
-  // 2) Rilis aplikasi baru.
+  let updateBaru = 0;
+  let penerima = 0;
+  for (const { m, item, slugTanda } of dikabarkan) {
+    const tujuan = pengikut.get(slugTanda) ?? [];
+    if (!tujuan.length) continue;
+    const label = String((m.komik ? item?.latest_chapter : item?.episode) ?? "").trim();
+    const judulJudul = String(item?.title ?? m.label);
+    const judul = m.komik ? `Chapter baru · ${judulJudul}` : `Episode baru · ${judulJudul}`;
+    const isi = label
+      ? `${label} sudah bisa ${m.komik ? "dibaca" : "ditonton"} di Kyora`
+      : `${m.komik ? "Chapter" : "Episode"} terbaru sudah bisa ${m.komik ? "dibaca" : "ditonton"} di Kyora`;
+    const poster = String(item?.poster ?? "");
+    const p = penanda(item, m.komik);
+    let adaTerkirim = false;
+    for (const uid of tujuan) {
+      const hasil = await pushKeUser(
+        uid,
+        judul,
+        isi,
+        {
+          jenis: "update",
+          mode: m.mode,
+          // Slug bertanda mode: klien membuka detail katalog yang benar dari slug ini.
+          slug: slugTanda,
+          episode: label,
+          episode_slug: `${m.prefix}${p}`,
+          // Event kanonik per episode/chapter (dedup di perangkat + lonceng);
+          // klaim server per user supaya pengiriman ulang tidak spam penerima yang sama.
+          event_id: `update:${m.mode}:${p}`,
+          image: poster,
+        },
+        { dataOnly: false, image: poster, klaimKey: `update:${m.mode}:${p}:${uid}` },
+      );
+      if (!hasil.dilewati && hasil.terkirim > 0) {
+        penerima++;
+        adaTerkirim = true;
+      }
+    }
+    if (adaTerkirim) updateBaru++;
+  }
+
+  // 3) Rilis aplikasi baru (tetap broadcast: berlaku untuk semua perangkat).
   let versiTerbaru = "";
   try {
     await refreshReleaseIfStale();
@@ -5146,10 +5420,18 @@ async function pushScan() {
     if (!hasil.dilewati) rilisBaru = true;
   }
 
+  // Simpan baseline per mode (maks 500 penanda terakhir per mode: gabungan lama + halaman
+  // sekarang, supaya item yang sempat keluar halaman 1 tidak dianggap baru saat muncul lagi).
+  const baselineBaru: Record<string, string[]> = {};
+  for (const m of hasilMode) {
+    baselineBaru[m.mode] = m.terbaru === null
+      ? m.sebelumnya.slice(0, 500)
+      : [...new Set([...m.ids, ...m.sebelumnya])].slice(0, 500);
+  }
   const stateBaru = {
-    // Simpan maksimal 500 penanda terakhir (gabungan state lama + halaman sekarang) supaya
-    // item yang sempat keluar dari halaman 1 tidak dianggap baru lagi saat muncul kembali.
-    last_episodes: [...new Set([...ids, ...sebelumnya])].slice(0, 500),
+    last_updates_by_mode: baselineBaru,
+    // Cermin baseline anime untuk rollback ke backend lama.
+    last_episodes: baselineBaru.anime ?? [],
     last_version: versiTerbaru || versiLama,
     updated_at: new Date().toISOString(),
   };
@@ -5162,8 +5444,11 @@ async function pushScan() {
   const mediaBersih = await sapuMediaYatim(true).catch(() => ({ global: 0, clan: 0, yatim: 0 }));
 
   return {
-    id_dilihat: ids.length,
-    anime_baru: animeBaru,
+    id_dilihat: hasilMode.reduce((n, m) => n + m.ids.length, 0),
+    update_baru: updateBaru,
+    penerima,
+    // Nama lama dipertahankan untuk pemantau/cron yang membaca balasan ini.
+    anime_baru: updateBaru,
     rilis_baru: rilisBaru,
     versi: versiTerbaru,
     media_dibersihkan: mediaBersih,
@@ -7621,8 +7906,15 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       const daftar: any[] = semua
         ? await dbGift((tx) => tx`SELECT id::text AS id FROM public.users`)
         : [{ id: userId }];
+      const batchPanel = crypto.randomUUID();
       await dbGift(async (tx) => {
-        for (const u of daftar) await tambahJamPremium(tx, String(u.id), hari * 24 * 60);
+        for (const u of daftar) {
+          await tambahJamPremium(tx, String(u.id), hari * 24 * 60, {
+            id: `panel:${batchPanel}:${u.id}`,
+            sumber: "panel",
+            hari,
+          });
+        }
       });
       return ok({ ok: true, jumlah: daftar.length, days: hari });
     }
@@ -7739,6 +8031,18 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       }
 
       const { lebar, tinggi } = dimensiGambar(buf, mime);
+
+      // GIF chat bebas untuk semua user (tanpa gate Premium), tetapi unggahannya wajib
+      // di bawah 5 MB dan durasinya maksimal 30 detik (keputusan owner).
+      if (mime === "image/gif" && JENIS_GIF_CHAT.has(jenis)) {
+        if (buf.length >= GIF_CHAT_MAKS_BYTE) {
+          return fail(413, "GIF chat harus di bawah 5 MB");
+        }
+        const durasi = durasiGifMs(buf);
+        if (durasi !== null && durasi > GIF_CHAT_MAKS_MS) {
+          return fail(400, "Durasi GIF chat maksimal 30 detik");
+        }
+      }
 
       // Kuota foto harian (foto chat): maks FOTO_MAKS_HARIAN per akun per hari WIB, reset 00:00 WIB.
       // Slot diambil sebelum menyimpan dan dikembalikan bila penyimpanan gagal.
@@ -10651,6 +10955,13 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       return ok({ ok: true, hidden: sembunyikan });
     }
 
+    /** Jumlah pengguna yang sedang online (last_seen < 75 detik; cache server ±10 detik). */
+    if (path === "/presence/online" && method === "GET") {
+      const me = await identify(req, q.get("sub") ?? undefined);
+      if (!me) return fail(401, "Login Google diperlukan");
+      return ok({ online: await jumlahOnline() });
+    }
+
     if (path === "/presence/ping" && method === "POST") {
       const payload = await readBody();
       const me = await identify(req, payload.sub, payload.email);
@@ -12367,7 +12678,39 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       ].sort((a: any, b: any) => Number(b.created_at) - Number(a.created_at)).slice(0, 20);
       const mode = await modeBayar();
       const daftarPaket = await paketPremiumAktif();
+      // Peristiwa perolehan Premium terbaru (sumber + status sebelum) untuk popup Unlock
+      // Premium lintas perangkat. Gagal baca (tabel belum ada) tidak boleh menjatuhkan layar.
+      // deno-lint-ignore no-explicit-any
+      let eventPremium: any[] = [];
+      try {
+        const barisEvent = await rows(
+          `premium_events?select=id,source,premium_before,premium_until,package_name,duration_days,from_id,created_at` +
+            `&user_id=eq.${enc(who.sub)}&order=created_at.desc&limit=20`,
+        );
+        const dariIds = [...new Set(barisEvent.map((r) => String(r.from_id ?? "")).filter(Boolean))];
+        const namaDari = new Map<string, string>();
+        if (dariIds.length) {
+          const pengirim = await rows(
+            `users?select=id,name,username&id=in.(${dariIds.map(enc).join(",")})&limit=${dariIds.length}`,
+          );
+          for (const u of pengirim) namaDari.set(String(u.id), namaTampil(u));
+        }
+        eventPremium = barisEvent.map((r) => ({
+          id: String(r.id),
+          source: String(r.source),
+          premium_before: r.premium_before === true,
+          until: r.premium_until ? ms(r.premium_until) : 0,
+          package_name: String(r.package_name ?? ""),
+          duration_days: Number(r.duration_days) || 0,
+          from_id: String(r.from_id ?? ""),
+          from_name: namaDari.get(String(r.from_id ?? "")) ?? "",
+          created_at: ms(r.created_at),
+        }));
+      } catch (e) {
+        console.error("[kyora] event Premium gagal dibaca:", (e as Error).message);
+      }
       return ok({
+        events: eventPremium,
         payment_mode: mode,
         history: riwayatGabung,
         midtrans_siap: midtransSiap(),

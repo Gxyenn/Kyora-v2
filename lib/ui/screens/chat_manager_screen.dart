@@ -46,6 +46,12 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   @override
   void initState() {
     super.initState();
+    // Cache-first: daftar room/percakapan terakhir langsung tampil,
+    // _load menyegarkannya di latar dengan merge per-id.
+    final cloud = context.read<AppState>().cloud;
+    _rooms = cloud.cacheDaftarRoom() ?? [];
+    _threads = cloud.cacheDaftarChat() ?? [];
+    _loading = _rooms.isEmpty && _threads.isEmpty;
     _load();
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       final state = WidgetsBinding.instance.lifecycleState;
@@ -66,6 +72,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
 
   Future<void> _load() async {
     final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
     String? error;
     Future<void> part(Future<void> Function() run) async {
       try {
@@ -99,9 +107,10 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
               found.firstOrNull;
         }),
     ]);
-    if (!mounted) return;
+    if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
     setState(() {
-      _error = error;
+      // Galat latar tidak menimpa daftar cache yang sedang tampil.
+      _error = (_rooms.isEmpty && _threads.isEmpty) ? error : null;
       _loading = false;
     });
   }
@@ -374,6 +383,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       if (_rooms.isEmpty) _empty('Belum ada room'),
       for (final room in _rooms)
         _row(
+          key: ValueKey('room-${room.id}'),
           icon: room.isAnnouncement
               ? KyoraIcons.campaign
               : KyoraIcons.chatBubble,
@@ -388,6 +398,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       if (dev != null && !sudahAdaDev)
         _personRow(
           dev,
+          seksi: 'dev',
           subtitle: dev.isFriend ? 'Ketuk untuk chat' : 'Developer Utama',
           onTap: dev.isFriend ? () => _open(peer: dev) : () => _bukaProfil(dev),
         ),
@@ -395,6 +406,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       for (final person in _threads)
         _personRow(
           person,
+          seksi: 'thread',
           subtitle: _summary(person.last),
           unread: person.unread,
           onTap: () => _open(peer: person),
@@ -413,11 +425,13 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
 
   Widget _personRow(
     ChatPerson p, {
+    String seksi = 'orang',
     String? subtitle,
     int unread = 0,
     VoidCallback? onTap,
     List<Widget> actions = const [],
   }) => _row(
+    key: ValueKey('$seksi-${p.id}'),
     avatar: p.avatar,
     frame: p.avatarFrame,
     userId: p.id,
@@ -465,6 +479,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       for (final p in _friends.incoming)
         _personRow(
           p,
+          seksi: 'masuk',
           subtitle: 'Ingin berteman',
           onTap: () => _bukaProfil(p),
           actions: [
@@ -482,6 +497,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       for (final p in _friends.outgoing)
         _personRow(
           p,
+          seksi: 'keluar',
           subtitle: 'Menunggu',
           onTap: () => _bukaProfil(p),
           actions: [
@@ -493,6 +509,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       for (final p in _friends.friends)
         _personRow(
           p,
+          seksi: 'teman',
           subtitle: 'Ketuk untuk chat',
           onTap: () => _open(peer: p),
           actions: [_button('Hapus', () => _remove(p))],
@@ -516,6 +533,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     final keluar = _friends.outgoing.where((f) => f.id == p.id).firstOrNull;
     return _personRow(
       p,
+      seksi: 'cari',
       subtitle: p.publicId.isEmpty ? null : 'ID ${p.publicId}',
       onTap: () {
         if (friend) {
@@ -573,6 +591,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       TextButton(onPressed: _busy ? null : onTap, child: Text(label));
 
   Widget _row({
+    Key? key,
     required String title,
     String? subtitle,
     String? avatar,
@@ -586,6 +605,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     VoidCallback? onTap,
     List<Widget> actions = const [],
   }) => Padding(
+    key: key,
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Material(
       color: K.surface,

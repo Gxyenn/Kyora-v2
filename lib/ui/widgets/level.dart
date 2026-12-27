@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../data/cache_swr.dart';
 import '../../data/cloud_api.dart';
 import '../theme.dart';
 import 'clan_badge.dart';
@@ -64,15 +65,37 @@ class XpStore {
   static final Map<String, DateTime> _diambil = {};
   static final Set<String> _antrean = {};
   static bool _jalan = false;
+  static int _generasi = 0;
+
+  /// Batas entri cache XP (paling lama dibuang lebih dulu).
+  static const maksEntri = 500;
+
+  /// Buang cache XP saat logout/ganti akun; hasil permintaan yang
+  /// sedang berjalan dari ruang lama dibuang lewat [_generasi].
+  static void bersihkanCache() {
+    _generasi++;
+    _diambil.clear();
+    _antrean.clear();
+    if (data.value.isNotEmpty) data.value = {};
+  }
 
   static void minta(CloudApi cloud, String userId) {
+    CacheStatisAkun.daftarkan(bersihkanCache);
     if (userId.isEmpty) return;
     final waktu = _diambil[userId];
     if (waktu != null &&
         DateTime.now().difference(waktu) < const Duration(minutes: 5)) {
       return;
     }
+    _diambil.remove(userId);
     _diambil[userId] = DateTime.now();
+    while (_diambil.length > maksEntri) {
+      final lama = _diambil.keys.first;
+      _diambil.remove(lama);
+      if (data.value.containsKey(lama)) {
+        data.value = {...data.value}..remove(lama);
+      }
+    }
     _antrean.add(userId);
     if (_jalan) return;
     _jalan = true;
@@ -80,13 +103,19 @@ class XpStore {
   }
 
   static Future<void> _kuras(CloudApi cloud) async {
+    final generasi = _generasi;
     try {
       while (_antrean.isNotEmpty) {
         final ids = _antrean.take(50).toList();
         _antrean.removeAll(ids);
         try {
           final hasil = await cloud.fetchXpBanyak(ids);
-          data.value = {...data.value, ...hasil};
+          if (generasi != _generasi) return;
+          final baru = {...data.value, ...hasil};
+          while (baru.length > maksEntri) {
+            baru.remove(baru.keys.first);
+          }
+          data.value = baru;
         } catch (_) {
           // Badge hanya pelengkap; dicoba lagi pada permintaan berikutnya.
           ids.forEach(_diambil.remove);
@@ -94,6 +123,12 @@ class XpStore {
       }
     } finally {
       _jalan = false;
+      // Permintaan yang masuk sesudah cache dibersihkan (generasi baru)
+      // tetap harus dikuras, bukan menunggu permintaan berikutnya.
+      if (_antrean.isNotEmpty) {
+        _jalan = true;
+        scheduleMicrotask(() => _kuras(cloud));
+      }
     }
   }
 }

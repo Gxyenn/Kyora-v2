@@ -470,6 +470,26 @@ class MidtransOrder {
   final bool premiumActive;
 }
 
+/// Satu perolehan Premium yang dicatat server (`premium_events`):
+/// sumbernya (beli/gift/claim/panel/refund) + apakah penerima sudah
+/// Premium sebelum peristiwa itu. Popup Unlock Premium memutuskan dari
+/// catatan ini supaya benar lintas perangkat.
+class PremiumEvent {
+  PremiumEvent.fromJson(Json j)
+    : id = textOf(j['id']),
+      source = textOf(j['source']),
+      premiumBefore = j['premium_before'] == true,
+      until = intOf(j['until']),
+      packageName = textOf(j['package_name']),
+      durationDays = intOf(j['duration_days']),
+      fromId = textOf(j['from_id']),
+      fromName = textOf(j['from_name']),
+      createdAt = intOf(j['created_at']);
+  final String id, source, packageName, fromId, fromName;
+  final bool premiumBefore;
+  final int until, durationDays, createdAt;
+}
+
 class PremiumInfo {
   PremiumInfo.fromJson(Json j)
     : price = intOf(j['price'], 12000),
@@ -489,6 +509,7 @@ class PremiumInfo {
           ? PremiumRejected.fromJson(objectOf(j['last_rejected']))
           : null,
       history = objectsOf(j['history']).map(PremiumHistory.fromJson).toList(),
+      events = objectsOf(j['events']).map(PremiumEvent.fromJson).toList(),
       midtransSiap = j['midtrans_siap'] == true,
       modeManual = textOf(j['payment_mode']) == 'manual',
       midtransPending = j['midtrans_pending'] is Map
@@ -503,6 +524,10 @@ class PremiumInfo {
   final PremiumPending? pendingRequest;
   final PremiumRejected? lastRejected;
   final List<PremiumHistory> history;
+
+  /// Peristiwa perolehan Premium terbaru dari server (terbaru dulu);
+  /// kosong pada server lama yang belum mencatatnya.
+  final List<PremiumEvent> events;
   final MidtransOrder? midtransPending;
 }
 
@@ -790,6 +815,16 @@ class MuteInfo {
 /* ------------------------------------------------------------------ Kyroom ---- */
 
 class KyroomMember {
+  const KyroomMember({
+    required this.id,
+    required this.saya,
+    required this.nama,
+    this.avatarUrl = '',
+    this.bingkai = '',
+    this.bisu = true,
+    this.dibisukan = false,
+  });
+
   KyroomMember.fromJson(Json j)
     : id = textOf(j['id']),
       saya = j['saya'] == true,
@@ -803,6 +838,16 @@ class KyroomMember {
 }
 
 class KyroomNobar {
+  const KyroomNobar({
+    required this.eps,
+    required this.judul,
+    required this.animeSlug,
+    required this.posisi,
+    required this.main,
+    required this.speed,
+    required this.rev,
+  });
+
   KyroomNobar.fromJson(Json? j)
     : eps = textOf(j?['eps']),
       judul = textOf(j?['judul']),
@@ -815,9 +860,38 @@ class KyroomNobar {
   final double posisi, speed;
   final bool main;
   final int rev;
+
+  KyroomNobar copyWith({
+    String? eps,
+    String? judul,
+    String? animeSlug,
+    double? posisi,
+    bool? main,
+    double? speed,
+    int? rev,
+  }) => KyroomNobar(
+    eps: eps ?? this.eps,
+    judul: judul ?? this.judul,
+    animeSlug: animeSlug ?? this.animeSlug,
+    posisi: posisi ?? this.posisi,
+    main: main ?? this.main,
+    speed: speed ?? this.speed,
+    rev: rev ?? this.rev,
+  );
 }
 
 class KyroomMessage {
+  const KyroomMessage({
+    required this.n,
+    required this.dari,
+    required this.saya,
+    required this.nama,
+    this.avatarUrl = '',
+    this.bingkai = '',
+    required this.teks,
+    this.waktu = 0,
+  });
+
   KyroomMessage.fromJson(Json j)
     : n = intOf(j['n']),
       dari = textOf(j['dari']),
@@ -834,16 +908,40 @@ class KyroomMessage {
 }
 
 class KyroomEmote {
+  const KyroomEmote({
+    required this.n,
+    required this.dari,
+    required this.ke,
+    required this.kode,
+    this.waktu = 0,
+  });
+
   KyroomEmote.fromJson(Json j)
     : n = intOf(j['n']),
       dari = textOf(j['dari']),
       ke = textOf(j['ke']),
-      kode = textOf(j['kode']);
+      kode = textOf(j['kode']),
+      waktu = intOf(j['waktu']);
   final int n;
   final String dari, ke, kode;
+  final int waktu;
 }
 
 class KyroomRoom {
+  const KyroomRoom({
+    required this.id,
+    required this.nama,
+    required this.host,
+    required this.maks,
+    required this.anggota,
+    required this.nobar,
+    required this.nobarRev,
+    required this.pengendali,
+    required this.emoteN,
+    required this.chatN,
+    required this.chat,
+  });
+
   KyroomRoom.fromJson(Json j)
     : id = textOf(j['id']),
       nama = textOf(j['nama'], 'Kyroom'),
@@ -864,6 +962,34 @@ class KyroomRoom {
   final KyroomNobar? nobar;
   final List<KyroomMessage> chat;
   bool get sayaHost => anggota.any((a) => a.saya && a.id == host);
+  String? get sayaId => anggota.where((a) => a.saya).firstOrNull?.id;
+  bool get sayaPengendali => sayaId != null && sayaId == pengendali;
+  bool get dibisukan => anggota.any((a) => a.saya && a.dibisukan);
+
+  KyroomRoom copyWith({
+    String? nama,
+    String? host,
+    List<KyroomMember>? anggota,
+    KyroomNobar? nobar,
+    bool hapusNobar = false,
+    int? nobarRev,
+    String? pengendali,
+    int? emoteN,
+    int? chatN,
+    List<KyroomMessage>? chat,
+  }) => KyroomRoom(
+    id: id,
+    nama: nama ?? this.nama,
+    host: host ?? this.host,
+    maks: maks,
+    anggota: anggota ?? this.anggota,
+    nobar: hapusNobar ? null : (nobar ?? this.nobar),
+    nobarRev: nobarRev ?? this.nobarRev,
+    pengendali: pengendali ?? this.pengendali,
+    emoteN: emoteN ?? this.emoteN,
+    chatN: chatN ?? this.chatN,
+    chat: chat ?? this.chat,
+  );
 }
 
 class KyroomSuara {

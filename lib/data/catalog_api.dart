@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config.dart';
+import 'cache_swr.dart';
 import 'extra_models.dart';
 import 'models.dart';
 
@@ -12,17 +13,58 @@ class CatalogApi {
     http.Client? client,
     String? baseUrl,
     String appToken = AppConfig.cloudToken,
+    DateTime Function()? sekarang,
   }) : _client = client ?? http.Client(),
        _baseUrl = baseUrl,
-       _appToken = appToken;
+       _appToken = appToken,
+       _sekarang = sekarang ?? DateTime.now {
+    _memory = CacheLru(maksEntri: 120, sekarang: _sekarang);
+    _episodeCache = CacheLru(
+      maksEntri: 24,
+      ttl: ttlStream,
+      sekarang: _sekarang,
+    );
+  }
   final SharedPreferences preferences;
   final http.Client _client;
   final String? _baseUrl;
   final String _appToken;
-  final Map<String, Json> _memory = {};
+  final DateTime Function() _sekarang;
+
+  /// TTL katalog yang dipertahankan/diselaraskan: daftar 10 menit,
+  /// detail 3 menit, chapter 30 menit, URL stream maks 30 menit
+  /// (token stream kedaluwarsa ±1 jam, jadi 30 menit memberi margin).
+  static const ttlDaftar = Duration(minutes: 10);
+  static const ttlDetail = Duration(minutes: 3);
+  static const ttlChapter = Duration(minutes: 30);
+  static const ttlStream = Duration(minutes: 30);
+
+  // Memori dibatasi 120 entri (cermin LruCache Kotlin); disk 160 entri.
+  late final CacheLru<String, Json> _memory;
   final Map<String, Future<Json>> _pending = {};
   final Map<String, Future<AnimeDetail>> _details = {};
+
+  /// URL stream hanya di memori (maks 24 episode, [ttlStream]) — tidak
+  /// pernah ditulis ke disk karena membawa token yang bisa kedaluwarsa.
+  late final CacheLru<String, EpisodeVideo> _episodeCache;
+  final Map<String, Future<EpisodeVideo>> _episodePending = {};
   String _mode = 'anime';
+
+  // Ruang akun (uid+generasi) dari AppState: ganti ruang membuang cache
+  // memori + stream. Cache disk katalog bersifat publik (tanpa data
+  // akun) dan tetap dibersihkan penuh saat logout lewat [clearCache].
+  String? _cacheUid;
+  int _cacheGenerasi = -1;
+  void aturRuangCache(String? uid, int generasi) {
+    if (uid == _cacheUid && generasi == _cacheGenerasi) return;
+    _cacheUid = uid;
+    _cacheGenerasi = generasi;
+    _memory.bersihkan();
+    _episodeCache.bersihkan();
+  }
+
+  bool _ruangSama(String? uid, int generasi) =>
+      uid == _cacheUid && generasi == _cacheGenerasi;
 
   /// Mode katalog yang didukung UI + proksi backend. `music` VelyDocs
   /// belum punya mode UI maupun rute proksi, jadi tidak diterima di sini
@@ -44,7 +86,7 @@ class CatalogApi {
     final m = normalisasiMode(value);
     if (_mode == m) return;
     _mode = m;
-    _memory.clear();
+    _memory.bersihkan();
     _details.clear();
   }
 
@@ -125,7 +167,7 @@ class CatalogApi {
     Map<String, String> query = const {},
     bool fresh = false,
     bool cache = true,
-    Duration ttl = const Duration(minutes: 10),
+    Duration ttl = ttlDaftar,
     String? mode,
   }) async {
     final m = normalisasiMode(mode ?? _mode);
@@ -135,9 +177,9 @@ class CatalogApi {
     final keyQuery = Map<String, String>.of(query)..remove('refresh');
     final key = 'catalog:$m:$path:${Uri(queryParameters: keyQuery).query}';
     if (!fresh && cache) {
-      final local = _memory[key] ?? _read(key);
+      final local = _memory.ambil(key) ?? _read(key);
       if (local != null &&
-          DateTime.now().millisecondsSinceEpoch - intOf(local['at']) <
+          _sekarang().millisecondsSinceEpoch - intOf(local['at']) <
               ttl.inMilliseconds) {
         return objectOf(local['body']);
       }
@@ -208,10 +250,10 @@ class CatalogApi {
       }
       if (cache) {
         final entry = <String, dynamic>{
-          'at': DateTime.now().millisecondsSinceEpoch,
+          'at': _sekarang().millisecondsSinceEpoch,
           'body': result,
         };
-        _memory[key] = entry;
+        _memory.simpan(key, entry);
         await preferences.setString(key, jsonEncode(entry));
         // Bound persistent catalogue storage, unlike an unlimited URL cache.
         final keys = preferences
@@ -229,7 +271,7 @@ class CatalogApi {
       }
       return result;
     } catch (error) {
-      final old = cache ? _memory[key] ?? _read(key) : null;
+      final old = cache ? _memory.intip(key) ?? _read(key) : null;
       if (old != null) return objectOf(old['body']);
       if (error is AppFailure) rethrow;
       throw const AppFailure(
@@ -372,9 +414,21 @@ class CatalogApi {
           .toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-  Future<AnimeDetail> _detail(String slug, {bool fresh = false}) {
+  /// Detail cache-first [ttlDetail]: salinan yang umurnya di bawah 3
+  /// menit langsung dipakai tanpa jaringan (bolak-balik halaman tidak
+  /// membakar kuota); lewat dari itu diambil segar dengan
+  /// `refresh=true` menembus cache upstream, dan kegagalan jaringan
+  /// jatuh ke salinan basi yang ada (cermin `detailTerbaru` Kotlin).
+  Future<AnimeDetail> _detail(String slug) {
     if (_details.containsKey(slug)) return _details[slug]!;
     final m = modeSlug(slug);
+    final kunci = 'catalog:$m:detail/${Uri.encodeComponent(_polos(slug))}:';
+    final tersimpan = _memory.intip(kunci) ?? _read(kunci);
+    final segar =
+        tersimpan != null &&
+        _sekarang().millisecondsSinceEpoch - intOf(tersimpan['at']) <
+            ttlDetail.inMilliseconds;
+    final fresh = !segar;
     final work = () async {
       try {
         final raw = AnimeDetail.fromJson(
@@ -383,7 +437,7 @@ class CatalogApi {
               'detail/${Uri.encodeComponent(_polos(slug))}',
               fresh: fresh,
               query: fresh ? {'refresh': 'true'} : {},
-              ttl: const Duration(minutes: 3),
+              ttl: ttlDetail,
               mode: m,
             ))['data'],
           ),
@@ -440,7 +494,7 @@ class CatalogApi {
   }
 
   Future<AnimeDetail> detail(String slug) async {
-    final value = await _detail(slug, fresh: true);
+    final value = await _detail(slug);
     if (value.isExplicit) {
       throw const AppFailure('Judul ini tidak tersedia di Kyora.');
     }
@@ -451,7 +505,43 @@ class CatalogApi {
   /// (1/2/3) bila pemanggil memang memilih server yang stream-nya belum
   /// ikut di response awal; tanpa itu server bawaan upstream dipakai dan
   /// seluruh `servers[]` tetap dibaca.
-  Future<EpisodeVideo> episode(String slug, {int? server}) async {
+  ///
+  /// Hasilnya di-cache **memori saja** maks [ttlStream] (URL stream
+  /// membawa token kedaluwarsa ±1 jam; tidak pernah ke disk).
+  /// [paksaSegar] melewati cache — dipakai pemulihan error HTTP/Coba
+  /// Lagi supaya URL mati tidak disajikan lagi selama 30 menit.
+  /// Permintaan bersamaan untuk episode+server yang sama digabung.
+  Future<EpisodeVideo> episode(
+    String slug, {
+    int? server,
+    bool paksaSegar = false,
+  }) {
+    final kunci = '$slug|${server ?? 0}';
+    if (!paksaSegar) {
+      final tersimpan = _episodeCache.ambil(kunci);
+      if (tersimpan != null) return Future.value(tersimpan);
+    }
+    final kunciPending = paksaSegar ? '$kunci#segar' : kunci;
+    final berjalan = _episodePending[kunciPending];
+    if (berjalan != null) return berjalan;
+    final uid = _cacheUid;
+    final generasi = _cacheGenerasi;
+    final work = () async {
+      try {
+        final hasil = await _ambilEpisode(slug, server: server);
+        if (hasil.streams.isNotEmpty && _ruangSama(uid, generasi)) {
+          _episodeCache.simpan(kunci, hasil);
+        }
+        return hasil;
+      } finally {
+        _episodePending.remove(kunciPending);
+      }
+    }();
+    _episodePending[kunciPending] = work;
+    return work;
+  }
+
+  Future<EpisodeVideo> _ambilEpisode(String slug, {int? server}) async {
     final m = modeSlug(slug);
     final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
     final serverQuery = (server != null && server >= 1 && server <= 3)
@@ -501,7 +591,7 @@ class CatalogApi {
     final raw = await request(
       'chapter/${Uri.encodeComponent(_polos(slug))}',
       cache: true,
-      ttl: const Duration(minutes: 30),
+      ttl: ttlChapter,
       mode: modeSlug(slug),
     );
     final data = objectOf(raw['data']);
@@ -612,7 +702,8 @@ class CatalogApi {
   }
 
   Future<void> clearCache() async {
-    _memory.clear();
+    _memory.bersihkan();
+    _episodeCache.bersihkan();
     for (final key in preferences.getKeys().where(
       (k) => k.startsWith('catalog:'),
     )) {

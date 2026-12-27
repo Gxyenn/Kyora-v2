@@ -51,6 +51,51 @@ class PushPayload {
   String get lokasi => data['lokasi'] ?? '';
   String get kind => data['kind'] ?? '';
   String get slug => data['slug'] ?? '';
+
+  /// Mode katalog kabar update (anime/donghua/manga/manhwa/manhua).
+  String get mode => data['mode'] ?? '';
+
+  /// Kabar episode/chapter baru judul yang di-bookmark. Payload lama
+  /// broadcast memakai `jenis=anime` tanpa mode; diperlakukan sama.
+  bool get isUpdate =>
+      jenis == 'update' || (jenis == 'anime' && slug.isNotEmpty);
+
+  /// Slug detail bertanda mode (`dh--…`/`mg--…`/…; anime polos).
+  /// Payload baru sudah bertanda; payload lama anime polos apa adanya.
+  String get slugDetail {
+    if (slug.isEmpty) return '';
+    const prefix = {
+      'donghua': 'dh--',
+      'manga': 'mg--',
+      'manhwa': 'mw--',
+      'manhua': 'mh--',
+    };
+    final p = prefix[mode] ?? '';
+    if (p.isEmpty || slug.startsWith(p)) return slug;
+    // Slug sudah bertanda mode lain: jangan ditandai dua kali.
+    if (prefix.values.any(slug.startsWith)) return slug;
+    return '$p$slug';
+  }
+
+  /// Kunci dedup kanonik per peristiwa: kabar update lama
+  /// (`anime:<penanda>`) dan baru (`update:anime:<penanda>`) untuk
+  /// episode yang sama dianggap satu, jadi masa transisi backend
+  /// tidak menggandakan notifikasi/lonceng.
+  String get kunciDedup {
+    if (isUpdate) {
+      final penanda = eventId
+          .replaceFirst(
+            RegExp(r'^update:(anime|donghua|manga|manhwa|manhua):'),
+            '',
+          )
+          .replaceFirst(RegExp(r'^anime:'), '');
+      final m = mode.isNotEmpty ? mode : 'anime';
+      if (penanda.isNotEmpty) return 'update:$m:$penanda';
+      return 'update:$m:$slugDetail#$episode';
+    }
+    return eventId;
+  }
+
   String get image => data['image'] ?? '';
   String get eventId => data['event_id'] ?? '';
 
@@ -85,6 +130,7 @@ class PushPayload {
     'feedback' => 'Masukan pengguna',
     'staff_request' => 'Persetujuan admin',
     'premium_trx' => 'Panel Transaksi',
+    'update' || 'anime' => 'Update bookmark',
     'clan_leader_transfer' => 'Clan',
     _ =>
       peran == 'developer'
@@ -170,6 +216,7 @@ int javaHashCode(String s) {
 
 /// Tujuan navigasi hasil ketukan notifikasi.
 enum PushTujuan {
+  detailJudul,
   episodeKomentar,
   afinitas,
   chatManager,
@@ -187,6 +234,9 @@ enum PushTujuan {
 /// perbaikan yang disepakati: `premium_trx` non-owner ke layar Premium
 /// (Kotlin selalu ke Panel Transaksi), dan `clan_leader_transfer` ke Clan.
 PushTujuan tujuanUntuk(PushPayload p, {required bool isOwner}) {
+  if (p.isUpdate) {
+    return p.slugDetail.isEmpty ? PushTujuan.tidakAda : PushTujuan.detailJudul;
+  }
   return switch (p.jenis) {
     'komentar' =>
       p.episode.isEmpty ? PushTujuan.tidakAda : PushTujuan.episodeKomentar,

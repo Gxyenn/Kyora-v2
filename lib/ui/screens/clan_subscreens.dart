@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cache_swr.dart';
 import '../../data/clan.dart';
 import '../../data/suara_gacha.dart';
 import '../../data/lencana_pengguna.dart';
@@ -134,9 +135,32 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   @override
   void initState() {
     super.initState();
+    // Cache-first: pesan clan terakhir langsung tampil, refresh latar
+    // menggabungkannya per-id.
+    final cache = context.read<AppState>().cloud.cacheClanChatPage(
+      widget.clanId,
+    );
+    if (cache != null) {
+      _messages.addAll(cache.items.reversed);
+      _online = cache.onlineCount;
+      _loading = _messages.isEmpty;
+      if (_messages.isNotEmpty) _scrollBottom();
+    }
     _load();
     _timer = Timer.periodic(const Duration(milliseconds: 3500), (_) => _poll());
   }
+
+  bool get _dekatBawah =>
+      !_scroll.hasClients ||
+      _scroll.offset >= _scroll.position.maxScrollExtent - 240;
+
+  List<ClanChatMessage> _gabung(List<ClanChatMessage> segarTerbalik) =>
+      gabungPerId(
+        _messages,
+        segarTerbalik,
+        id: (m) => m.id,
+        sama: pesanClanSama,
+      );
 
   @override
   void dispose() {
@@ -149,25 +173,31 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   }
 
   Future<void> _load() async {
+    final wasEmpty = _messages.isEmpty;
     setState(() {
-      _loading = true;
+      _loading = wasEmpty;
       _error = null;
     });
+    final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
     try {
-      final page = await context.read<AppState>().cloud.clanChat(widget.clanId);
-      if (!mounted) return;
+      final page = await cloud.clanChat(widget.clanId);
+      if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
+      final gabung = _gabung(page.items.reversed.toList());
+      final dekatBawah = _dekatBawah;
       setState(() {
         _messages
           ..clear()
-          ..addAll(page.items.reversed);
+          ..addAll(gabung);
         _online = page.onlineCount;
         _loading = false;
       });
-      _scrollBottom();
+      if (wasEmpty || dekatBawah) _scrollBottom();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = _err(e);
+        if (_messages.isEmpty) _error = _err(e);
         _loading = false;
       });
     }
@@ -175,35 +205,38 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
 
   Future<void> _poll() async {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final cloud = context.read<AppState>().cloud;
+    final uid = cloud.cacheUid;
+    final generasi = cloud.cacheGenerasi;
     try {
       // Muat ulang penuh seperti Kotlin: edit/hapus pesan orang lain ikut
-      // terlihat, bukan hanya pesan baru.
-      final page = await context.read<AppState>().cloud.clanChat(widget.clanId);
-      if (!mounted) return;
-      final fresh = page.items.reversed.toList();
-      final same =
-          fresh.length == _messages.length &&
-          List.generate(fresh.length, (i) => i).every(
-            (i) =>
-                fresh[i].id == _messages[i].id &&
-                fresh[i].body == _messages[i].body &&
-                fresh[i].edited == _messages[i].edited,
-          );
+      // terlihat, bukan hanya pesan baru. Merge per-id: baris tak berubah
+      // tidak dibangun ulang, pesan baru muncul otomatis.
+      final page = await cloud.clanChat(widget.clanId);
+      if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
+      final fresh = _gabung(page.items.reversed.toList());
       final lastChanged =
           fresh.isNotEmpty &&
           (_messages.isEmpty || fresh.last.id != _messages.last.id);
-      if (same && page.onlineCount == _online) return;
+      if (daftarIdentik(_messages, fresh) && page.onlineCount == _online) {
+        return;
+      }
+      final dekatBawah = _dekatBawah;
       setState(() {
         _messages
           ..clear()
           ..addAll(fresh);
         _online = page.onlineCount;
+        _loading = false;
+        _error = null;
         if (_edit != null && fresh.every((m) => m.id != _edit!.id)) {
           _edit = null;
           _input.clear();
         }
       });
-      if (lastChanged) _scrollBottom();
+      // Hanya ikut turun bila memang sedang di dekat bawah; membaca
+      // pesan lama tidak ditarik paksa.
+      if (lastChanged && dekatBawah) _scrollBottom();
     } catch (_) {
       // Polling gagal sesaat tidak menutup layar.
     }
@@ -333,7 +366,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   Future<void> _photo() async {
     final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pick == null || !mounted) return;
-    if (await pick.length() > 5 * 1024 * 1024) {
+    if (await pick.length() >= 5 * 1024 * 1024) {
       if (mounted) {
         message(
           context,
@@ -550,13 +583,19 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    // Kosmetik warna nama pengirim asal, seperti gelembung
+                    // utama; pesan asal tak ada di daftar -> aksen polos.
+                    NamaWarna(
                       m.replyName.isEmpty ? 'Balasan' : m.replyName,
-                      style: TextStyle(
-                        color: K.accent,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                      id: idWarnaNama(
+                        _messages
+                                .where((x) => x.id == m.replyId)
+                                .firstOrNull
+                                ?.avatarFrame ??
+                            '',
                       ),
+                      cadangan: K.accent,
+                      ukuran: 10.5,
                     ),
                     Text(
                       _pratinjauKutipan(m),
@@ -578,7 +617,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     child: NamaWarna(
                       m.name,
                       id: idWarnaNama(m.avatarFrame),
-                      cadangan: m.userRole == 'admin' ? K.admin : K.text,
+                      cadangan: K.text,
                     ),
                   ),
                   if (centang != null) ...[
@@ -627,12 +666,17 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             const SizedBox(height: 7),
           ],
           if (isSticker)
-            Stack(
-              children: [
-                gambar(m.body.substring(5).trim(), 128, BoxFit.contain),
-                if (urlGif(m.body.substring(5).trim()))
-                  const Positioned(left: 6, bottom: 6, child: LencanaGif()),
-              ],
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () =>
+                  tampilkanPopupStiker(context, m.body.substring(5).trim()),
+              child: Stack(
+                children: [
+                  gambar(m.body.substring(5).trim(), 128, BoxFit.contain),
+                  if (urlGif(m.body.substring(5).trim()))
+                    const Positioned(left: 6, bottom: 6, child: LencanaGif()),
+                ],
+              ),
             )
           else ...[
             if (isPhoto)
@@ -749,8 +793,10 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   controller: _scroll,
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
                   itemCount: _messages.length,
-                  itemBuilder: (_, i) =>
-                      AnimasiHemat(child: _bubble(_messages[i])),
+                  itemBuilder: (_, i) => AnimasiHemat(
+                    key: ValueKey('clan-${_messages[i].id}'),
+                    child: _bubble(_messages[i]),
+                  ),
                 ),
         ),
         SafeArea(

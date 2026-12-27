@@ -76,7 +76,7 @@ void main() {
     },
   );
   test(
-    'episode URLs always refresh and never enter persistent or memory cache',
+    'episode URLs cached in memory only (maks 30 menit), never on disk',
     () async {
       final requests = <http.Request>[];
       final api = CatalogApi(
@@ -92,15 +92,14 @@ void main() {
       );
       await api.episode('a__episode-1');
       await api.episode('a__episode-1');
+      // Panggilan kedua dari cache memori 30 menit.
+      expect(requests.length, 1);
+      expect(requests.single.url.queryParameters['refresh'], 'true');
+      expect(requests.single.headers['Cache-Control'], 'no-cache');
+      expect(prefs.getKeys().where((k) => k.contains('episode/')), isEmpty);
+      // Paksa segar (pemulihan error) melewati cache memori.
+      await api.episode('a__episode-1', paksaSegar: true);
       expect(requests.length, 2);
-      expect(
-        requests.every((r) => r.url.queryParameters['refresh'] == 'true'),
-        true,
-      );
-      expect(
-        requests.every((r) => r.headers['Cache-Control'] == 'no-cache'),
-        true,
-      );
       expect(prefs.getKeys().where((k) => k.contains('episode/')), isEmpty);
       api.dispose();
     },
