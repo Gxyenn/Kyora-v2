@@ -488,9 +488,8 @@ class Tag extends StatelessWidget {
   );
 }
 
-/// Port `KartuUpdate` Kotlin, skala pilot C Home: kartu radius poster 16,
-/// poster penuh setinggi 174, lencana episode di kiri bawah, judul body
-/// 14/600 maks dua baris di dalam kartu. Hanya dipakai rail Beranda.
+/// Port `KartuUpdate` Kotlin: kartu radius 22, poster penuh setinggi 174,
+/// lencana episode di kiri bawah, judul dua baris di dalam kartu.
 class KartuUpdate extends StatelessWidget {
   const KartuUpdate(this.anime, {super.key, required this.onTap});
   final Anime anime;
@@ -506,7 +505,7 @@ class KartuUpdate extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           child: ColoredBox(
             color: K.kartuTipis,
             child: Column(
@@ -520,16 +519,16 @@ class KartuUpdate extends StatelessWidget {
                       Poster(anime.poster, label: judul(anime)),
                       if (ep != null)
                         Positioned(
-                          left: 8,
-                          bottom: 8,
+                          left: 9,
+                          bottom: 9,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                              horizontal: 10,
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .65),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
@@ -546,16 +545,16 @@ class KartuUpdate extends StatelessWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
                     child: Text(
                       judul(anime),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 14,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                        height: 15.5 / 12,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -576,15 +575,10 @@ class AnimeRail extends StatelessWidget {
     required this.onOpen,
     this.ranked = false,
     this.berkartu = false,
-    this.padHorizontal,
   });
   final List<Anime> items;
   final ValueChanged<Anime> onOpen;
   final bool ranked;
-
-  /// Padding tepi rail; null = padding adaptif dimens (perilaku lama).
-  /// Home pilot C mengisi 16 supaya sejajar padding layarnya.
-  final double? padHorizontal;
 
   /// Pakai [KartuUpdate] (rail Update Terbaru di Beranda).
   final bool berkartu;
@@ -594,7 +588,7 @@ class AnimeRail extends StatelessWidget {
     height: berkartu ? 232 : 259,
     child: ListView.separated(
       padding: EdgeInsets.symmetric(
-        horizontal: padHorizontal ?? KyoraDimensScope.of(context).paddingLayar,
+        horizontal: KyoraDimensScope.of(context).paddingLayar,
       ),
       scrollDirection: Axis.horizontal,
       itemCount: items.length,

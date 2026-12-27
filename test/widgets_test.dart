@@ -15,7 +15,6 @@ import 'package:kyora/ui/screens/profile_screen.dart';
 import 'package:kyora/ui/screens/search_screen.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
-import 'package:kyora/ui/widgets/chat_ticker.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
 import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
 import 'package:provider/provider.dart';
@@ -243,40 +242,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Selesai Tayang'), findsOneWidget);
-    expect(tester.takeException(), null);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
-
-  testWidgets('home pilot C: skala seksi/chip, hero di atas chat, premium '
-      'tenang', (tester) async {
-    app.user = UserProfile.fromJson({'id': 'test-user', 'name': 'Nakama Uji'});
-    await mount(
-      tester,
-      Scaffold(
-        body: HomeScreen(onSearch: () {}, onProfile: () {}),
-      ),
-    );
-    // Judul seksi satu skala: 16 ExtraBold.
-    final gayaGenre = tester.widget<Text>(find.text('Genre')).style!;
-    expect(gayaGenre.fontSize, 16);
-    expect(gayaGenre.fontWeight, FontWeight.w800);
-    // Chip genre satu tinggi tetap 34.
-    final chip = find.ancestor(
-      of: find.text('All Genres'),
-      matching: find.byType(SizedBox),
-    );
-    expect(tester.getSize(chip.first).height, 34);
-    // Hierarki: hero anime di atas kartu chat terakhir yang ringkas (60).
-    expect(
-      tester.getTopLeft(find.text('Anime untuk pengujian').first).dy,
-      lessThan(tester.getTopLeft(find.byType(ChatTicker)).dy),
-    );
-    expect(tester.getSize(find.byType(ChatTicker)).height, 60);
-    // Banner Premium satu pesan satu aksi, tanpa deretan chip benefit.
-    expect(find.text('Kyora Premium'), findsOneWidget);
-    expect(find.text('Beli'), findsOneWidget);
-    expect(find.text('3x XP'), findsNothing);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

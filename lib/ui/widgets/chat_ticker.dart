@@ -7,15 +7,12 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
-import 'tag_user.dart';
+import 'level.dart';
 import '../kyora_icons.dart';
+import 'tag_user.dart';
 import 'verified_badge.dart';
 
 /// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
-///
-/// Pilot C: baris ringkas setinggi 60 radius baris (18) di bawah hero,
-/// bukan kartu besar di atasnya; hanya nama + cuplikan pesan (lencana
-/// level/peran tidak diulang di sini, tetap ada di layar chat).
 class ChatTicker extends StatefulWidget {
   const ChatTicker({super.key, required this.onOpen});
   final VoidCallback onOpen;
@@ -27,6 +24,7 @@ class ChatTicker extends StatefulWidget {
 class _ChatTickerState extends State<ChatTicker> {
   GlobalMessage? _latest;
   String? _roomId;
+  int? _xp;
   Timer? _timer;
   bool _busy = false;
 
@@ -68,8 +66,18 @@ class _ChatTickerState extends State<ChatTicker> {
       if (!mounted || list.isEmpty) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
+        final latest = list.last;
+        int? xp;
+        try {
+          xp = await cloud.fetchXp(latest.userId);
+        } catch (_) {
+          // Tanpa XP, banner tetap tampil tanpa level.
+        }
         if (!mounted) return;
-        setState(() => _latest = list.last);
+        setState(() {
+          _latest = latest;
+          _xp = latest.authorDeveloper ? xpEternal : xp;
+        });
       }
     } catch (_) {
       // Ticker hanya pelengkap; dicoba lagi pada putaran berikutnya.
@@ -88,7 +96,7 @@ class _ChatTickerState extends State<ChatTicker> {
       child: InkWell(
         onTap: widget.onOpen,
         child: SizedBox(
-          height: 60,
+          height: 84,
           child: chat == null
               ? const Center(
                   child: Text(
@@ -112,12 +120,12 @@ class _ChatTickerState extends State<ChatTicker> {
                   ),
                   child: Padding(
                     key: ValueKey(chat.id),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
                       children: [
                         FramedAvatar(
                           url: chat.authorAvatar,
-                          size: 32,
+                          size: 36,
                           frameId: chat.authorAvatarFrame,
                           userId: chat.userId,
                         ),
@@ -148,20 +156,41 @@ class _ChatTickerState extends State<ChatTicker> {
                                       ),
                                       avatarFrame: chat.authorAvatarFrame,
                                       warna: K.text,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 2),
+                              if (_xp != null || chat.authorTag.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Row(
+                                    children: [
+                                      if (_xp != null) ...[
+                                        LencanaLevel(xp: _xp!),
+                                        const SizedBox(width: 5),
+                                      ],
+                                      LencanaPeranUser(
+                                        developer: chat.authorDeveloper,
+                                        admin: chat.authorAdmin,
+                                        tag: chat.authorTag,
+                                        devTagStyle: chat.authorDevTagStyle,
+                                        adminTagStyle: chat.authorAdminTagStyle,
+                                        fontSize: 8.5,
+                                        tampilkanSemua: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const SizedBox(height: 3),
                               Text(
                                 chat.preview,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.muted,
-                                  fontSize: 12,
+                                  fontSize: 11,
                                 ),
                               ),
                             ],

@@ -368,63 +368,6 @@ abstract final class K {
   static const double radiusPopup = 28;
   static const double radiusSheet = 30;
 
-  // --- Skala pilot arah C ("Sekarang Dirapikan") ---
-  // Hanya dipakai Home + Profile selama pilot; layar lain tetap token lama
-  // di atas (nilainya sengaja tidak diubah). Warna/palet tidak berubah.
-  /// Radius permukaan baris/kartu list pilot C (kartu menu & identitas).
-  static const double radiusBarisC = 18;
-
-  /// Radius kartu besar pilot C (mis. hero/kartu level).
-  static const double radiusKartuC = 22;
-
-  /// Radius poster pilot C.
-  static const double radiusPosterC = 16;
-
-  /// Padding tepi layar pilot C.
-  static const double paddingLayarC = 16;
-
-  /// Tinggi minimum baris menu pilot C (padding baris 16×12, ikon 20).
-  static const double tinggiBarisMenu = 56;
-
-  /// Teks isi pilot C: 14 SemiBold.
-  static const TextStyle bodyC = TextStyle(
-    color: text,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    height: 20 / 14,
-  );
-
-  /// Judul baris list pilot C: 14 SemiBold, satu baris ellipsis.
-  static const TextStyle judulBarisC = TextStyle(
-    color: text,
-    fontSize: 14,
-    fontWeight: FontWeight.w600,
-    height: 18 / 14,
-  );
-
-  /// Judul seksi pilot C: 16 ExtraBold (satu-satunya bobot terberat).
-  static const TextStyle sectionC = TextStyle(
-    color: text,
-    fontSize: 16,
-    fontWeight: FontWeight.w800,
-    height: 20 / 16,
-  );
-
-  /// Teks pendukung pilot C: 12 muted (subtitle baris, meta).
-  static const TextStyle captionC = TextStyle(
-    color: muted,
-    fontSize: 12,
-    height: 15 / 12,
-  );
-
-  /// Label grup list pilot C: 11,5 SemiBold muted.
-  static const TextStyle labelGrupC = TextStyle(
-    color: muted,
-    fontSize: 11.5,
-    fontWeight: FontWeight.w600,
-    height: 15 / 11.5,
-  );
-
   /// Alias lama; pakai token radius bernama di kode baru.
   static const double space = space24;
   static const double radius = 18.0;
