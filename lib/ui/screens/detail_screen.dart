@@ -14,6 +14,8 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/series_terkait.dart';
+import '../widgets/warna_poster.dart';
 import 'browse_screen.dart';
 import 'reader_screen.dart';
 import 'watch_screen.dart';
@@ -27,11 +29,11 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late Future<AnimeDetail> _future;
-  List<Anime> _related = [], _recommendations = [];
+  List<Anime> _related = [];
+  WarnaPoster _warna = WarnaPoster.bawaan;
   String _episodeQuery = '';
   bool _expanded = false, _newest = false, _bookmarkBusy = false;
   bool _kisi = false, _semuaEpisode = false, _semuaGenre = false;
-  bool _relatedBuka = true, _rekomendasiBuka = true;
 
   /// 0 = hero utuh, 1 = bilah atas sudah solid.
   final ValueNotifier<double> _gulir = ValueNotifier(0);
@@ -73,11 +75,16 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<AnimeDetail> _load() async {
     final api = context.read<AppState>().catalog;
     final detail = await api.detail(widget.slug);
-    // Relasi/rekomendasi lewat saringan payload yang sama dengan daftar
+    // Relasi lewat saringan payload yang sama dengan daftar
     // katalog (tanpa fetch detail per judul).
     _related = api.filter(detail.related);
-    _recommendations = api.filter(detail.recommendations);
+    unawaited(_muatWarna(detail.anime.poster));
     return detail;
+  }
+
+  Future<void> _muatWarna(String poster) async {
+    final warna = await muatWarnaPoster(poster);
+    if (warna != null && mounted) setState(() => _warna = warna);
   }
 
   void _watch(AnimeDetail detail, Episode episode) {
@@ -156,6 +163,9 @@ class _DetailScreenState extends State<DetailScreen> {
 
     return Stack(
       children: [
+        Positioned.fill(
+          child: LatarPoster(poster: anime.poster, warna: _warna),
+        ),
         NotificationListener<ScrollUpdateNotification>(
           onNotification: (n) {
             if (n.depth == 0) {
@@ -175,9 +185,13 @@ class _DetailScreenState extends State<DetailScreen> {
                             poster: anime.poster,
                             episode: '$unit ${lanjut.label}',
                             progres: app.entryFor(lanjut.slug)?.progress,
+                            warna: _warna.aksen,
                             onTap: () => _watch(detail, lanjut),
                           )
-                        : _TombolTonton(onTap: () => _watch(detail, start)),
+                        : _TombolTonton(
+                            warna: _warna.aksen,
+                            onTap: () => _watch(detail, start),
+                          ),
                   ),
                 ),
               if (sinopsis.isNotEmpty)
@@ -188,21 +202,16 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               if (_related.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _seksiRail(
-                    'Anime terkait',
-                    _related,
-                    _relatedBuka,
-                    () => setState(() => _relatedBuka = !_relatedBuka),
-                  ),
-                ),
-              if (_recommendations.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: _seksiRail(
-                    'Rekomendasi',
-                    _recommendations,
-                    _rekomendasiBuka,
-                    () => setState(() => _rekomendasiBuka = !_rekomendasiBuka),
+                isian(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 22),
+                    child: SeriesTerkait(
+                      sekarang: anime,
+                      terkait: _related,
+                      aksen: _warna.aksen,
+                      onOpen: (a) =>
+                          openPage(context, DetailScreen(slug: a.slug)),
+                    ),
                   ),
                 ),
               isian(
@@ -302,7 +311,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return ValueListenableBuilder<double>(
       valueListenable: _gulir,
       builder: (context, p, _) => ColoredBox(
-        color: K.latarAtas.withValues(alpha: p),
+        color: _warna.dasar.withValues(alpha: p),
         child: SafeArea(
           bottom: false,
           child: Padding(
@@ -436,7 +445,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       TextSpan(
                         text: studio,
                         style: TextStyle(
-                          color: K.tagTeks,
+                          color: _warna.aksen,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -509,7 +518,7 @@ class _DetailScreenState extends State<DetailScreen> {
       );
     }
     return Material(
-      color: K.surface,
+      color: const Color(0x14FFFFFF),
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -536,7 +545,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   Text(
                     _expanded ? 'Sembunyikan' : 'Lihat selengkapnya',
                     style: TextStyle(
-                      color: K.tagTeks,
+                      color: _warna.aksen,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -549,61 +558,6 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
-
-  Widget _seksiRail(
-    String judul,
-    List<Anime> daftar,
-    bool buka,
-    VoidCallback onToggle,
-  ) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      children: [
-        InkWell(
-          onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  width: 5,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    gradient: K.primaryBrush,
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  judul,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(width: 8),
-                _Pil('${daftar.length}', aksen: true),
-                Spacer(),
-                Icon(
-                  buka ? KyoraIcons.keyboardArrowDown : KyoraIcons.chevronRight,
-                  color: K.accent,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (buka)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: AnimeRail(
-              daftar,
-              onOpen: (a) => openPage(context, DetailScreen(slug: a.slug)),
-            ),
-          ),
-      ],
-    ),
-  );
 
   Widget _kepalaEpisode(
     AnimeDetail detail,
@@ -727,151 +681,59 @@ class _DetailScreenState extends State<DetailScreen> {
     if (pesan != null && mounted) message(context, AppFailure(pesan));
   }
 
-  /// Lembar info — port `AnimeInfoSheet` Kotlin: chip ringkas
-  /// Tipe/Status/Skor/Kualitas, lalu daftar Detail bergaris kiri dengan
-  /// urutan Studio, Season, Rilis, Total Episode, Durasi, Negara, Adaptasi,
-  /// Demographic, Theme, Rating Usia, Fans, Credit. Kosong disembunyikan.
+  /// Lembar info ringkas: satu daftar label dan nilai.
   void _showInfo(AnimeDetail detail) {
     final rows = barisInfoDetail(detail);
-    const ringkasLabel = {'Tipe', 'Status', 'Skor', 'Kualitas'};
-    final ringkas = rows.where((r) => ringkasLabel.contains(r.$1)).toList();
-    const urutan = [
-      'Studio',
-      'Season',
-      'Rilis',
-      'Total Episode',
-      'Durasi',
-      'Negara',
-      'Adaptasi',
-      'Demographic',
-      'Theme',
-      'Rating Usia',
-      'Fans',
-      'Credit',
+    // Ringkasan (tipe, status, skor) dibaca lebih dulu.
+    const depan = ['Tipe', 'Status', 'Skor'];
+    final urut = [
+      ...rows.where((r) => depan.contains(r.$1)),
+      ...rows.where((r) => !depan.contains(r.$1)),
     ];
-    final sisa = rows.where((r) => !ringkasLabel.contains(r.$1)).toList()
-      ..sort((a, b) {
-        int idx(String label) {
-          final i = urutan.indexOf(label);
-          return i < 0 ? 99 : i;
-        }
-
-        return idx(a.$1).compareTo(idx(b.$1));
-      });
     showKyoraSheet<void>(
       context,
-      tinggiMaks: 0.92,
+      tinggiMaks: 0.8,
       builder: (_) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _KepalaSheet(
-            judul: 'Informasi',
-            subjudul: judul(detail.anime),
-            ikon: KyoraIcons.info,
+          const Text(
+            'Informasi',
+            style: TextStyle(
+              color: K.text,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          if (rows.isEmpty)
+          const SizedBox(height: 14),
+          if (urut.isEmpty)
             const Text(
               'Data informasi belum tersedia.',
-              style: TextStyle(color: K.muted, fontSize: 12),
-            )
-          else ...[
-            if (ringkas.isNotEmpty) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              style: TextStyle(color: K.muted, fontSize: 13),
+            ),
+          for (final (label, nilai) in urut)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final (label, nilai) in ringkas)
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: K.elevated,
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            label,
-                            style: const TextStyle(
-                              color: Color(0x8CFFFFFF),
-                              fontSize: 11.5,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            nilai,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                  SizedBox(
+                    width: 112,
+                    child: Text(
+                      label,
+                      style: const TextStyle(color: K.muted, fontSize: 13),
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      nilai,
+                      style: const TextStyle(color: K.text, fontSize: 13),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
-            ],
-            if (sisa.isNotEmpty) ...[
-              const Text(
-                'Detail',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (var i = 0; i < sisa.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        width: 2,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .22),
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              sisa[i].$1,
-                              style: const TextStyle(
-                                color: Color(0x80FFFFFF),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              sisa[i].$2,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                height: 19 / 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ],
+            ),
         ],
       ),
     );
@@ -906,7 +768,8 @@ class _Pil extends StatelessWidget {
 }
 
 class _TombolTonton extends StatelessWidget {
-  const _TombolTonton({required this.onTap});
+  const _TombolTonton({required this.warna, required this.onTap});
+  final Color warna;
   final VoidCallback onTap;
 
   @override
@@ -915,7 +778,7 @@ class _TombolTonton extends StatelessWidget {
     child: Ink(
       height: 56,
       decoration: BoxDecoration(
-        gradient: K.primaryBrush,
+        color: warna,
         borderRadius: BorderRadius.circular(22),
       ),
       child: InkWell(
@@ -924,12 +787,12 @@ class _TombolTonton extends StatelessWidget {
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(KyoraIcons.playArrow, color: Colors.white),
+            Icon(KyoraIcons.playArrow, color: Color(0xE6000000)),
             SizedBox(width: 8),
             Text(
               'Tonton Sekarang',
               style: TextStyle(
-                color: Colors.white,
+                color: Color(0xE6000000),
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -992,8 +855,10 @@ class _KartuLanjut extends StatelessWidget {
     required this.poster,
     required this.episode,
     required this.progres,
+    required this.warna,
     required this.onTap,
   });
+  final Color warna;
   final String poster, episode;
   final double? progres;
   final VoidCallback onTap;
@@ -1040,11 +905,11 @@ class _KartuLanjut extends StatelessWidget {
             Container(
               width: 42,
               height: 42,
-              decoration: BoxDecoration(
-                gradient: K.primaryBrush,
-                shape: BoxShape.circle,
+              decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
+              child: const Icon(
+                KyoraIcons.playArrow,
+                color: Color(0xE6000000),
               ),
-              child: const Icon(KyoraIcons.playArrow, color: Colors.white),
             ),
           ],
         ),
