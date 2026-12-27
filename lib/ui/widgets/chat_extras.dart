@@ -23,9 +23,11 @@ class StickerGifSheet extends StatefulWidget {
     super.key,
     required this.onSend,
     required this.jenisUpload,
+    this.tanpaGif = false,
   });
   final ValueChanged<String> onSend;
   final String jenisUpload;
+  final bool tanpaGif;
 
   @override
   State<StickerGifSheet> createState() => _StickerGifSheetState();
@@ -47,7 +49,7 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
   void initState() {
     super.initState();
     _loadStiker();
-    _loadGif('');
+    if (!widget.tanpaGif) _loadGif('');
   }
 
   @override
@@ -123,6 +125,11 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
       jenis: 'stiker',
       nama: pick.name,
     );
+    if (widget.tanpaGif &&
+        adalahGif(mime: pick.mimeType, nama: pick.name, bytes: bytes)) {
+      message(context, const AppFailure('GIF tidak didukung di chat clan.'));
+      return;
+    }
     if (galat != null) {
       message(context, AppFailure(galat));
       return;
@@ -190,7 +197,7 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                       ),
                       child: Row(
                         children: [
-                          for (var i = 0; i < 2; i++)
+                          for (var i = 0; i < (widget.tanpaGif ? 1 : 2); i++)
                             Expanded(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,

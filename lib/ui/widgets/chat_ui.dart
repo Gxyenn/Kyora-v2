@@ -31,16 +31,10 @@ BoxDecoration dekorasiGelembung({required bool dariAku, bool sorot = false}) =>
         colors: sorot
             ? [K.tagIsi, K.tagIsi]
             : dariAku
-            ? [
-                K.action.withValues(alpha: .46),
-                K.action.withValues(alpha: .20),
-              ]
+            ? [K.action.withValues(alpha: .46), K.action.withValues(alpha: .20)]
             : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
       ),
       borderRadius: sudutGelembung(dariAku),
-      boxShadow: const [
-        BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4)),
-      ],
     );
 
 /// Kapsul melayang tempat lampiran, kutipan, dan kolom tulis.

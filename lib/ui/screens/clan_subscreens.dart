@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/media_upload.dart';
 import '../../data/clan.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -79,9 +80,13 @@ class ClanChatScreen extends StatefulWidget {
     required this.clanId,
     required this.clanName,
     this.canModerate = false,
+    this.tertanam = false,
   });
   final String clanId, clanName;
   final bool canModerate;
+
+  /// true = tanpa Scaffold/AppBar, dipasang di dalam chat global.
+  final bool tertanam;
 
   @override
   State<ClanChatScreen> createState() => _ClanChatScreenState();
@@ -150,7 +155,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   }
 
   Future<void> _poll() async {
-    if (!mounted) return;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     try {
       // Muat ulang penuh seperti Kotlin: edit/hapus pesan orang lain ikut
       // terlihat, bukan hanya pesan baru.
@@ -262,6 +267,12 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     // GIF jadi gambar diam. Kompresi statis dilakukan saat unggah.
     final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pick == null || !mounted) return;
+    final bytes = await pick.readAsBytes();
+    if (!mounted) return;
+    if (adalahGif(mime: pick.mimeType, nama: pick.name, bytes: bytes)) {
+      message(context, const AppFailure('GIF tidak didukung di chat clan.'));
+      return;
+    }
     final cloud = context.read<AppState>().cloud;
     String? fotoTerunggah;
     try {
@@ -438,8 +449,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     );
     final i = _messages.indexOf(m);
     final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
-    void profil() =>
-        openPage(context, PublicProfileScreen(userId: m.userId));
+    void profil() => openPage(context, PublicProfileScreen(userId: m.userId));
     Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Image.network(
@@ -624,10 +634,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           children: [
             if (!mine) ...[avatar, const SizedBox(width: 6)],
             Flexible(
-              child: GestureDetector(
-                onLongPress: () => _menu(m),
-                child: card,
-              ),
+              child: GestureDetector(onLongPress: () => _menu(m), child: card),
             ),
             if (mine) ...[const SizedBox(width: 6), avatar],
           ],
@@ -640,6 +647,89 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     // Latar = latar Home (KyoraBackdrop di main); tanpa tema obrolan.
+    final isi = Column(
+      children: [
+        Expanded(
+          child: _loading
+              ? const LoadingPage()
+              : _error != null
+              ? StatusPanel(title: _error!, onRetry: _load)
+              : _messages.isEmpty
+              ? const StatusPanel(
+                  title: 'Belum ada pesan',
+                  subtitle: 'Mulai percakapan dengan anggota clan.',
+                )
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
+                  itemCount: _messages.length,
+                  itemBuilder: (_, i) =>
+                      RepaintBoundary(child: _bubble(_messages[i])),
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
+            child: BarInputChat(
+              controller: _input,
+              focusNode: _focus,
+              petunjuk: 'Tulis pesan clan…',
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              onKirim: _send,
+              mengirim: _sending,
+              atas: [
+                if (_edit != null)
+                  ChatBalasBar(
+                    ikon: KyoraIcons.edit,
+                    judul: 'Edit pesan',
+                    cuplikan: _edit!.caption.isEmpty ? 'Foto' : _edit!.caption,
+                    onBatal: () => setState(() {
+                      _edit = null;
+                      _input.clear();
+                    }),
+                  ),
+                if (_reply != null)
+                  ChatBalasBar(
+                    judul: 'Membalas ${_reply!.name}',
+                    cuplikan: _reply!.isSticker
+                        ? 'Stiker'
+                        : _reply!.caption.isEmpty
+                        ? 'Foto'
+                        : _reply!.caption,
+                    onBatal: () => setState(() => _reply = null),
+                  ),
+              ],
+              kiri: [
+                if (_edit == null)
+                  TombolTambahChat(
+                    aktif: !_sending,
+                    aksi: [
+                      (
+                        ikon: KyoraIcons.sticker,
+                        label: 'Stiker',
+                        onTap: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: K.sheetSurface,
+                          builder: (_) => StickerGifSheet(
+                            jenisUpload: 'chat_clan',
+                            tanpaGif: true,
+                            onSend: _sendSticker,
+                          ),
+                        ),
+                      ),
+                      (ikon: KyoraIcons.image, label: 'Foto', onTap: _photo),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    if (widget.tertanam) return isi;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -676,88 +766,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _loading
-                ? const LoadingPage()
-                : _error != null
-                ? StatusPanel(title: _error!, onRetry: _load)
-                : _messages.isEmpty
-                ? const StatusPanel(
-                    title: 'Belum ada pesan',
-                    subtitle: 'Mulai percakapan dengan anggota clan.',
-                  )
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) => _bubble(_messages[i]),
-                  ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
-              child: BarInputChat(
-                controller: _input,
-                focusNode: _focus,
-                petunjuk: 'Tulis pesan clan…',
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                onKirim: _send,
-                mengirim: _sending,
-                atas: [
-                  if (_edit != null)
-                    ChatBalasBar(
-                      ikon: KyoraIcons.edit,
-                      judul: 'Edit pesan',
-                      cuplikan: _edit!.caption.isEmpty
-                          ? 'Foto'
-                          : _edit!.caption,
-                      onBatal: () => setState(() {
-                        _edit = null;
-                        _input.clear();
-                      }),
-                    ),
-                  if (_reply != null)
-                    ChatBalasBar(
-                      judul: 'Membalas ${_reply!.name}',
-                      cuplikan: _reply!.isSticker
-                          ? 'Stiker'
-                          : _reply!.caption.isEmpty
-                          ? 'Foto'
-                          : _reply!.caption,
-                      onBatal: () => setState(() => _reply = null),
-                    ),
-                ],
-                kiri: [
-                  if (_edit == null)
-                    TombolTambahChat(
-                      aktif: !_sending,
-                      aksi: [
-                        (
-                          ikon: KyoraIcons.sticker,
-                          label: 'Stiker & GIF',
-                          onTap: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: K.sheetSurface,
-                            builder: (_) => StickerGifSheet(
-                              jenisUpload: 'chat_clan',
-                              onSend: _sendSticker,
-                            ),
-                          ),
-                        ),
-                        (ikon: KyoraIcons.image, label: 'Foto', onTap: _photo),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      body: isi,
     );
   }
 }
