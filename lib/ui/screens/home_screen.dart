@@ -614,24 +614,49 @@ class _PremiumBanner extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onOpen,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: K.card,
-          borderRadius: BorderRadius.circular(K.radiusKartu),
-          border: Border.all(color: K.hairlineSoft),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              K.action.withValues(alpha: .46),
+              K.action.withValues(alpha: .12),
+              K.gold.withValues(alpha: .18),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: K.action.withValues(alpha: .22),
+              blurRadius: 18,
+              blurStyle: BlurStyle.outer,
+            ),
+          ],
         ),
         child: Column(
           children: [
             Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .16),
-                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        K.gold.withValues(alpha: .42),
+                        K.gold.withValues(alpha: .08),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(KyoraIcons.verified, color: K.accent, size: 22),
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    color: K.gold,
+                    size: 28,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -644,7 +669,7 @@ class _PremiumBanner extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 14.5,
+                          fontSize: 17,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -666,7 +691,7 @@ class _PremiumBanner extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.fromLTRB(14, 8, 9, 8),
                   decoration: BoxDecoration(
-                    color: K.action,
+                    color: K.gold,
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Row(
@@ -675,14 +700,14 @@ class _PremiumBanner extends StatelessWidget {
                       Text(
                         aktif ? 'Tambah' : 'Beli',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: const Color(0xFF211A08),
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const Icon(
                         KyoraIcons.chevronRight,
-                        color: Colors.white,
+                        color: const Color(0xFF211A08),
                         size: 15,
                       ),
                     ],
@@ -711,12 +736,12 @@ class _PremiumBanner extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: K.secondary,
+                          color: const Color(0x14FFFFFF),
                           borderRadius: BorderRadius.circular(50),
                         ),
                         child: Row(
                           children: [
-                            Icon(ikon, color: K.accent, size: 13),
+                            Icon(ikon, color: K.gold, size: 13),
                             const SizedBox(width: 5),
                             Text(
                               label,

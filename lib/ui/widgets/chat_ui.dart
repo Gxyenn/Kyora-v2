@@ -21,15 +21,26 @@ BorderRadius sudutGelembung(bool dariAku) => BorderRadius.only(
   bottomRight: Radius.circular(dariAku ? 6 : 22),
 );
 
-/// Dekorasi gelembung chat standar (global/DM/clan/Kyroom/catur).
+/// Dekorasi gelembung chat standar (global/DM/clan/Kyroom/catur): kaca
+/// bergradasi dengan bayangan lembut, tanpa garis tepi.
 BoxDecoration dekorasiGelembung({required bool dariAku, bool sorot = false}) =>
     BoxDecoration(
-      color: sorot
-          ? K.tagIsi
-          : dariAku
-          ? K.chatBubbleSendiri
-          : K.chatBubbleLain,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: sorot
+            ? [K.tagIsi, K.tagIsi]
+            : dariAku
+            ? [
+                K.action.withValues(alpha: .46),
+                K.action.withValues(alpha: .20),
+              ]
+            : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
+      ),
       borderRadius: sudutGelembung(dariAku),
+      boxShadow: const [
+        BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4)),
+      ],
     );
 
 /// Kapsul melayang tempat lampiran, kutipan, dan kolom tulis.
@@ -41,7 +52,12 @@ class ChatDock extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(6),
     decoration: BoxDecoration(
-      color: K.chatBar,
+      gradient: LinearGradient(
+        colors: [
+          Color.alphaBlend(K.action.withValues(alpha: .14), K.chatBar),
+          K.chatBar,
+        ],
+      ),
       borderRadius: BorderRadius.circular(28),
       boxShadow: const [
         BoxShadow(color: Colors.black54, blurRadius: 14, offset: Offset(0, 4)),

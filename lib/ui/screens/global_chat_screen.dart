@@ -674,9 +674,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         else
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: K.surface,
+                gradient: LinearGradient(
+                  colors: [
+                    K.action.withValues(alpha: .24),
+                    K.gold.withValues(alpha: .10),
+                  ],
+                ),
                 borderRadius: BorderRadius.circular(50),
               ),
               child: Row(

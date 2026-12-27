@@ -72,10 +72,9 @@ void main() {
       expect(K.chatBubbleLain, K.kartuTipis);
       expect(K.chatBubbleSendiri, K.action.withValues(alpha: 0.20));
       expect(K.chatBar, K.sheetSurface);
-      expect(dekorasiGelembung(dariAku: true).color, K.chatBubbleSendiri);
-      expect(dekorasiGelembung(dariAku: false).color, K.chatBubbleLain);
-      expect(dekorasiGelembung(dariAku: true).gradient, isNull);
-      expect(dekorasiGelembung(dariAku: false).gradient, isNull);
+      expect(dekorasiGelembung(dariAku: true).gradient, isNotNull);
+      expect(dekorasiGelembung(dariAku: false).gradient, isNotNull);
+      expect(dekorasiGelembung(dariAku: false).border, isNull);
     });
 
     testWidgets(
@@ -130,7 +129,7 @@ void main() {
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
             .whereType<BoxDecoration>()
-            .where((d) => d.color == K.chatBubbleLain);
+            .where((d) => d.gradient != null && d.borderRadius == sudutGelembung(false));
         expect(gelembung, isNotEmpty);
         expect(gelembung.every((d) => d.gradient == null), isTrue);
 

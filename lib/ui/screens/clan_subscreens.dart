@@ -9,6 +9,8 @@ import '../../data/clan.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/level.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_extras.dart';
@@ -427,215 +429,207 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
         ? m.body.trim().split('\n').first.substring(6).split('|').first.trim()
         : '';
     final caption = m.caption;
-    final frameId = m.avatarFrame;
-    return GestureDetector(
-      onLongPress: () => _menu(m),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          textDirection: mine ? TextDirection.rtl : TextDirection.ltr,
-          children: [
-            GestureDetector(
-              onTap: () =>
-                  openPage(context, PublicProfileScreen(userId: m.userId)),
-              child: FramedAvatar(
-                url: m.avatarUrl,
-                size: 34,
-                frameId: frameId,
-                userId: m.userId,
+    final centang = warnaCentang(
+      developer: m.isDeveloper,
+      admin: m.userRole == 'admin',
+      tag: m.userTag,
+      devTagStyle: m.devTagStyle,
+      adminTagStyle: m.adminTagStyle,
+    );
+    final i = _messages.indexOf(m);
+    final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
+    void profil() =>
+        openPage(context, PublicProfileScreen(userId: m.userId));
+    Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        resolveMediaUrl(url),
+        width: sisi,
+        height: sisi,
+        fit: fit,
+        errorBuilder: (_, _, _) => SizedBox(
+          width: sisi,
+          height: sisi,
+          child: const Icon(KyoraIcons.brokenImage, color: K.muted),
+        ),
+      ),
+    );
+
+    final card = Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * .72,
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: dekorasiGelembung(dariAku: mine),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (m.replyId.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: K.panelIsi,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.replyName.isEmpty ? 'Balasan' : m.replyName,
+                    style: TextStyle(
+                      color: K.accent,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    m.replyPreview.isEmpty ? 'Pesan' : m.replyPreview,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: K.muted, fontSize: 11),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: mine
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
+          if (showAuthor) ...[
+            GestureDetector(
+              onTap: profil,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    textDirection: TextDirection.ltr,
-                    children: [
-                      Flexible(
-                        child: NamaBercentangUser(
-                          nama: m.name,
-                          centang: warnaCentang(
-                            developer: m.isDeveloper,
-                            admin: m.userRole == 'admin',
-                            tag: m.userTag,
-                            devTagStyle: m.devTagStyle,
-                            adminTagStyle: m.adminTagStyle,
-                          ),
-                          bingkai: bingkaiCentangUntuk(
-                            developer: m.isDeveloper,
-                            admin: m.userRole == 'admin',
-                            tag: m.userTag,
-                            devTagStyle: m.devTagStyle,
-                            adminTagStyle: m.adminTagStyle,
-                          ),
-                          avatarFrame: m.avatarFrame,
-                          warna: K.muted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      LencanaPeranUser(
+                  Flexible(
+                    child: NamaWarna(
+                      m.name,
+                      id: idWarnaNama(m.avatarFrame),
+                      cadangan: m.userRole == 'admin' ? K.admin : K.text,
+                    ),
+                  ),
+                  if (centang != null) ...[
+                    const SizedBox(width: 3),
+                    CentangUser(
+                      warna: centang,
+                      ukuran: 16.5,
+                      bingkai: bingkaiCentangUntuk(
                         developer: m.isDeveloper,
                         admin: m.userRole == 'admin',
                         tag: m.userTag,
                         devTagStyle: m.devTagStyle,
                         adminTagStyle: m.adminTagStyle,
-                        fontSize: 8.5,
-                      ),
-                      if (_clanRoleChip(m.role) != null) ...[
-                        const SizedBox(width: 5),
-                        _clanRoleChip(m.role)!,
-                      ],
-                      if (m.online)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: K.success,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      if (_isMuted(m.userId))
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Icon(
-                            KyoraIcons.volumeOff,
-                            size: 11,
-                            color: K.rose,
-                            semanticLabel: 'Dibisukan',
-                          ),
-                        ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _clock(m.createdAt),
-                        style: const TextStyle(color: K.muted, fontSize: 9.5),
-                      ),
-                      if (m.edited)
-                        const Text(
-                          ' · diedit',
-                          style: TextStyle(color: K.muted, fontSize: 9.5),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  if (m.replyId.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: K.panelIsi,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            m.replyName.isEmpty ? 'Balasan' : m.replyName,
-                            style: TextStyle(
-                              color: K.accent,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            m.replyPreview.isEmpty ? 'Pesan' : m.replyPreview,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
-                  if (isSticker)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
-                        resolveMediaUrl(m.body.substring(5).trim()),
-                        width: 110,
-                        height: 110,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox(
-                          width: 90,
-                          height: 60,
-                          child: Center(
-                            child: Icon(KyoraIcons.brokenImage, color: K.muted),
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (isPhoto)
-                    Column(
-                      crossAxisAlignment: mine
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            resolveMediaUrl(photoUrl),
-                            width: 190,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const SizedBox(
-                              width: 160,
-                              height: 110,
-                              child: Center(
-                                child: Icon(
-                                  KyoraIcons.brokenImage,
-                                  color: K.muted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (caption.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              caption,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 13,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                      ],
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: dekorasiGelembung(dariAku: mine),
-                      child: Text(
-                        m.body,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 13,
-                          height: 1.35,
-                        ),
-                      ),
+                  ],
+                  if (m.online) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.circle, size: 7, color: K.success),
+                  ],
+                  if (_isMuted(m.userId)) ...[
+                    const SizedBox(width: 6),
+                    const Icon(
+                      KyoraIcons.volumeOff,
+                      size: 12,
+                      color: K.rose,
+                      semanticLabel: 'Dibisukan',
                     ),
+                  ],
                 ],
               ),
             ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                LencanaPeranUser(
+                  developer: m.isDeveloper,
+                  admin: m.userRole == 'admin',
+                  tag: m.userTag,
+                  devTagStyle: m.devTagStyle,
+                  adminTagStyle: m.adminTagStyle,
+                  fontSize: 10.5,
+                ),
+                ?_clanRoleChip(m.role),
+                LencanaLevelUser(
+                  cloud: context.read<AppState>().cloud,
+                  userId: m.userId,
+                  developer: m.isDeveloper,
+                ),
+              ],
+            ),
+            const SizedBox(height: 7),
+          ],
+          if (isSticker)
+            gambar(m.body.substring(5).trim(), 128, BoxFit.contain)
+          else ...[
+            if (isPhoto) gambar(photoUrl, 220, BoxFit.cover),
+            if (caption.isNotEmpty || !isPhoto)
+              Padding(
+                padding: EdgeInsets.only(top: isPhoto ? 6 : 0),
+                child: Text(
+                  isPhoto ? caption : m.body,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 13.5,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: Text(
+              '${m.edited ? 'diedit · ' : ''}${_clock(m.createdAt)}',
+              style: const TextStyle(color: K.muted, fontSize: 10.5),
+            ),
+          ),
+        ],
+      ),
+    );
+    final avatar = SizedBox(
+      width: 52,
+      child: showAuthor
+          ? GestureDetector(
+              onTap: profil,
+              child: FramedAvatar(
+                url: m.avatarUrl,
+                size: 52,
+                frameId: m.avatarFrame,
+                userId: m.userId,
+              ),
+            )
+          : null,
+    );
+    // Geser ke kanan untuk membalas, sama seperti chat global.
+    return Dismissible(
+      key: ValueKey(m.id),
+      direction: DismissDirection.startToEnd,
+      dismissThresholds: const {DismissDirection.startToEnd: .25},
+      confirmDismiss: (_) async {
+        setState(() {
+          _reply = m;
+          _edit = null;
+        });
+        return false;
+      },
+      child: Padding(
+        padding: EdgeInsets.only(top: showAuthor ? 10 : 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: mine
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
+          children: [
+            if (!mine) ...[avatar, const SizedBox(width: 6)],
+            Flexible(
+              child: GestureDetector(
+                onLongPress: () => _menu(m),
+                child: card,
+              ),
+            ),
+            if (mine) ...[const SizedBox(width: 6), avatar],
           ],
         ),
       ),
@@ -649,16 +643,37 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Chat ${widget.clanName}'),
-            if (_online > 0)
+        title: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                K.action.withValues(alpha: .24),
+                K.gold.withValues(alpha: .10),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                '$_online online',
-                style: const TextStyle(color: K.muted, fontSize: 11),
+                'Chat ${widget.clanName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-          ],
+              if (_online > 0)
+                Text(
+                  '$_online online',
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+            ],
+          ),
         ),
       ),
       body: Column(
@@ -717,12 +732,14 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     ),
                 ],
                 kiri: [
-                  TombolChat(
-                    KyoraIcons.sticker,
-                    'Stiker & GIF',
-                    _edit != null
-                        ? null
-                        : () => showModalBottomSheet<void>(
+                  if (_edit == null)
+                    TombolTambahChat(
+                      aktif: !_sending,
+                      aksi: [
+                        (
+                          ikon: KyoraIcons.sticker,
+                          label: 'Stiker & GIF',
+                          onTap: () => showModalBottomSheet<void>(
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: K.sheetSurface,
@@ -731,12 +748,10 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                               onSend: _sendSticker,
                             ),
                           ),
-                  ),
-                  TombolChat(
-                    KyoraIcons.image,
-                    'Foto',
-                    _sending || _edit != null ? null : _photo,
-                  ),
+                        ),
+                        (ikon: KyoraIcons.image, label: 'Foto', onTap: _photo),
+                      ],
+                    ),
                 ],
               ),
             ),

@@ -801,7 +801,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
               hintText: 'Nama tampilan',
-              prefixIcon: Icon(Icons.person_rounded, size: 19, color: K.accent),
               counterText: '',
             ),
           ),
@@ -825,7 +824,6 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
               hintText: 'Bio singkat',
-              prefixIcon: Icon(Icons.notes_rounded, size: 19, color: K.accent),
               counterText: '',
             ),
           ),
@@ -849,7 +847,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
               hintText: 'username',
-              prefixIcon: Icon(Icons.alternate_email_rounded, size: 19, color: K.accent),
+              prefixIcon: const Icon(
+                Icons.alternate_email_rounded,
+                size: 19,
+                color: K.muted,
+              ),
               counterText: '',
             ),
           ),
@@ -966,31 +968,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  /// Ikon kaca: isian gradasi transparan sewarna ikon dengan glow lembut.
-  Widget _ikonKaca(IconData icon, Color warna, {double ukuran = 40}) =>
-      Container(
-        width: ukuran,
-        height: ukuran,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(ukuran * .36),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              warna.withValues(alpha: .32),
-              warna.withValues(alpha: .08),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: warna.withValues(alpha: .22),
-              blurRadius: 14,
-              blurStyle: BlurStyle.outer,
-            ),
-          ],
-        ),
-        child: Icon(icon, color: warna, size: ukuran * .52),
-      );
+  /// Ikon kecil polos untuk baris pengaturan.
+  Widget _ikonBaris(IconData icon) =>
+      Icon(icon, color: K.secondaryText, size: 22);
 
   Widget _kartu(
     IconData icon,
@@ -1007,36 +987,24 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            _ikonKaca(icon, warna ?? K.accent),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    judul,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (keterangan.isNotEmpty)
-                    Text(
-                      keterangan,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        Text(
+          judul,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
         ),
+        if (keterangan.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(
+              keterangan,
+              style: const TextStyle(color: K.muted, fontSize: 12),
+            ),
+          ),
         const SizedBox(height: 16),
         child,
       ],
@@ -1373,11 +1341,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               ),
               child: SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                secondary: _ikonKaca(
-                  Icons.blur_on_rounded,
-                  const Color(0xFF38BDF8),
-                  ukuran: 36,
-                ),
+                secondary: _ikonBaris(Icons.blur_on_rounded),
                 title: const Text(
                   'Buramkan banner',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -2005,13 +1969,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
           child: SwitchListTile.adaptive(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            secondary: _ikonKaca(
-              (_activityPublic ?? true)
+            secondary: _ikonBaris((_activityPublic ?? true)
                   ? Icons.public_rounded
-                  : Icons.lock_rounded,
-              const Color(0xFFF472B6),
-              ukuran: 36,
-            ),
+                  : Icons.lock_rounded),
             title: const Text(
               'Aktivitas publik',
               style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),

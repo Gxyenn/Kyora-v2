@@ -254,8 +254,9 @@ class CloudApi {
           _ => 'Berkas belum bisa diunggah. Coba lagi.',
         }, status: response.statusCode);
       }
-      final data = objectOf(result['data']);
-      var url = textOf(data['url']);
+      // Server membalas `url` di level atas (sama seperti dibaca Kotlin).
+      var url = textOf(result['url']);
+      if (url.isEmpty) url = textOf(objectOf(result['data'])['url']);
       if (url.startsWith('/')) {
         final origin = Uri.parse(_base);
         url = '${origin.scheme}://${origin.authority}$url';
