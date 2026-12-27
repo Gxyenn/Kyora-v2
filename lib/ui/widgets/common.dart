@@ -494,10 +494,14 @@ class AnimeRail extends StatelessWidget {
     super.key,
     required this.onOpen,
     this.ranked = false,
+    this.berkartu = false,
   });
   final List<Anime> items;
   final ValueChanged<Anime> onOpen;
   final bool ranked;
+
+  /// Bungkus tiap ubin dengan kartu membulat (dipakai Beranda).
+  final bool berkartu;
   @override
   Widget build(BuildContext context) => SizedBox(
     // Lebar 130: poster 2:3 = 195, judul 2 baris + subjudul di bawahnya.
@@ -509,8 +513,15 @@ class AnimeRail extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(width: 12),
-      itemBuilder: (_, i) => SizedBox(
+      itemBuilder: (_, i) => Container(
         width: 130,
+        padding: berkartu ? const EdgeInsets.all(4) : EdgeInsets.zero,
+        decoration: berkartu
+            ? BoxDecoration(
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(18),
+              )
+            : null,
         child: AnimeTile(
           items[i],
           onTap: () => onOpen(items[i]),

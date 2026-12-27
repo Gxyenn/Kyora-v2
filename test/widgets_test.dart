@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +24,9 @@ import 'package:kyora/ui/kyora_icons.dart';
 class FixtureCatalog extends CatalogApi {
   FixtureCatalog(super.preferences);
   @override
-  Future<List<Genre>> genres({String? mode}) async => [const Genre('Action', 'action')];
+  Future<List<Genre>> genres({String? mode}) async => [
+    const Genre('Action', 'action'),
+  ];
   @override
   Future<CatalogPage> list(
     String actionIn, {
@@ -86,9 +89,8 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
               child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
@@ -113,36 +115,35 @@ void main() {
     image.dispose();
   }
 
-  testWidgets(
-    'splash shows monogram and completes fade-out gate cleanly',
-    (tester) async {
-      var finished = false;
-      var selesai = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: K.theme,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
-          ),
-          home: SplashScreen(
-            healthCheck: () async => true,
-            onFinished: () => finished = true,
-            onSelesai: () => selesai = true,
-          ),
+  testWidgets('splash shows monogram and completes fade-out gate cleanly', (
+    tester,
+  ) async {
+    var finished = false;
+    var selesai = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: K.theme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
         ),
-      );
-      expect(find.byType(KyoraMark), findsOneWidget);
-      expect(find.text('Kyora'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 3500));
-      expect(finished, true);
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(selesai, true);
-      expect(tester.takeException(), null);
-    },
-  );
+        home: SplashScreen(
+          healthCheck: () async => true,
+          onFinished: () => finished = true,
+          onSelesai: () => selesai = true,
+        ),
+      ),
+    );
+    expect(find.byType(KyoraMark), findsOneWidget);
+    expect(find.text('Kyora'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3500));
+    expect(finished, true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selesai, true);
+    expect(tester.takeException(), null);
+  });
 
   testWidgets(
     'onboarding policy acceptance transitions through 3-step intro pager',
@@ -286,7 +287,7 @@ void main() {
     await tester.runAsync(() => screenshot('profile-mobile-test-account'));
   });
 
-  testWidgets('floating navbar has no border and expands only the active tab', (
+  testWidgets('floating navbar has no border and marks only the active tab', (
     tester,
   ) async {
     const size = Size(320, 720);
@@ -320,8 +321,8 @@ void main() {
     final dock = tester.widget<Material>(dockFinder);
     final rect = tester.getRect(dockFinder);
     expect(dock.shape, isNull);
-    expect(dock.color, K.sheetSurface);
-    expect(dock.borderRadius, BorderRadius.circular(dimens.navBarTinggi / 2));
+    expect(dock.color, const Color(0xFF211E31));
+    expect(dock.borderRadius, BorderRadius.circular(26));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
@@ -341,7 +342,7 @@ void main() {
       expect(selected, i);
       for (var j = 0; j < tabs.length; j++) {
         final (label, icon) = tabs[j];
-        expect(find.text(label), i == j ? findsOneWidget : findsNothing);
+        expect(find.text(label), findsNothing);
         expect(find.byIcon(icon), findsOneWidget);
       }
     }

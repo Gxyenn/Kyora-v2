@@ -129,10 +129,12 @@ void main() {
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
             .whereType<BoxDecoration>()
-            .where((d) =>
-                d.gradient != null &&
-                (d.borderRadius == sudutGelembung(false) ||
-                    d.borderRadius == sudutGelembung(true)));
+            .where(
+              (d) =>
+                  d.gradient != null &&
+                  (d.borderRadius == sudutGelembung(false) ||
+                      d.borderRadius == sudutGelembung(true)),
+            );
         expect(gelembung, isNotEmpty);
 
         // Data tema lama utuh (diabaikan, bukan dirusak).
@@ -270,7 +272,7 @@ void main() {
       expect(gaya.iconSize!.resolve({}), K.ikonAksi);
     });
 
-    testWidgets('navbar 320dp: ikon Kyora satu ukuran, label aktif tampil', (
+    testWidgets('navbar 320dp: ikon Kyora satu ukuran, tanpa label', (
       tester,
     ) async {
       var terpilih = 0;
@@ -314,12 +316,11 @@ void main() {
         ikon.every((i) => i.size == KyoraDimens.hitung(320).navBarIkon),
         isTrue,
       );
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
 
       await tester.tap(find.byIcon(KyoraIcons.person));
       await tester.pump();
       expect(terpilih, 4);
-      expect(find.text('Profile'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

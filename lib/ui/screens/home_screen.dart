@@ -22,6 +22,14 @@ import 'search_screen.dart';
 import '../kyora_icons.dart';
 
 const int _heroSlides = 3;
+
+/// Pasangan gradien pil genre, dipakai bergiliran.
+const List<List<Color>> _warnaGenre = [
+  [Color(0xFF7B3FB5), Color(0xFFC0498F)],
+  [Color(0xFF2876B5), Color(0xFF2F9E9A)],
+  [Color(0xFF5B4BD6), Color(0xFF8B5CF6)],
+  [Color(0xFFB4532A), Color(0xFFC98A1E)],
+];
 const Duration _heroInterval = Duration(milliseconds: 5200);
 
 /// Beranda Kyora — port `HomeScreen.kt`.
@@ -298,9 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final heroItems = _ongoing.take(_heroSlides).toList();
     final ongoingUnik = {for (final a in _ongoing) a.slug: a}.values.toList();
-    final selesaiUnik = {
-      for (final a in _completed) a.slug: a,
-    }.values.take(10).toList();
+    final selesaiUnik = {for (final a in _completed) a.slug: a}.values
+        .take(10)
+        .toList();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -380,8 +388,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   unggulan: true,
                   onTap: _showAllGenres,
                 ),
-                for (final g in _genres.take(8))
-                  _GenrePill(label: g.name, onTap: () => _openGenre(g)),
+                for (final (i, g) in _genres.take(8).indexed)
+                  _GenrePill(
+                    label: g.name,
+                    warna: _warnaGenre[i % _warnaGenre.length],
+                    onTap: () => _openGenre(g),
+                  ),
               ],
             ),
           ),
@@ -408,7 +420,11 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: KyoraIcons.movieCreation,
             )
           else
-            AnimeRail(ongoingUnik.take(18).toList(), onOpen: _open),
+            AnimeRail(
+              ongoingUnik.take(18).toList(),
+              onOpen: _open,
+              berkartu: true,
+            ),
           const SizedBox(height: K.space24),
           _JudulSeksi(
             'Selesai Tayang',
@@ -473,9 +489,9 @@ class _JudulSeksi extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 16,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.2,
+              letterSpacing: -0.4,
             ),
           ),
         ),
@@ -491,12 +507,16 @@ class _JudulSeksi extends StatelessWidget {
                   Text(
                     'Lihat Semua',
                     style: TextStyle(
-                      color: K.accent,
-                      fontSize: 12,
+                      color: K.secondaryText,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Icon(KyoraIcons.chevronRight, size: 14, color: K.accent),
+                  Icon(
+                    KyoraIcons.chevronRight,
+                    size: 18,
+                    color: K.secondaryText,
+                  ),
                 ],
               ),
             ),
@@ -620,17 +640,16 @@ class _PremiumBanner extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              K.action.withValues(alpha: .46),
-              K.action.withValues(alpha: .12),
-              K.gold.withValues(alpha: .18),
+              Color.lerp(K.latarAtas, K.action, .55)!,
+              Color.lerp(K.latarAtas, K.action, .18)!,
             ],
           ),
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: K.action.withValues(alpha: .22),
+              color: K.action.withValues(alpha: .24),
               blurRadius: 18,
-              blurStyle: BlurStyle.outer,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
@@ -691,8 +710,11 @@ class _PremiumBanner extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.fromLTRB(14, 8, 9, 8),
                   decoration: BoxDecoration(
-                    color: K.gold,
-                    borderRadius: BorderRadius.circular(50),
+                    color: const Color(0xFFFFC93C),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0xFFB7860B), offset: Offset(0, 3)),
+                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -764,6 +786,11 @@ class _PremiumBanner extends StatelessWidget {
     );
   }
 }
+
+final ButtonStyle _gayaTombolHeader = IconButton.styleFrom(
+  backgroundColor: K.kartuTipis,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+);
 
 /// Header beranda — port `HomeHeader` di `HomeScreen.kt`.
 class _HomeHeader extends StatelessWidget {
@@ -847,12 +874,14 @@ class _HomeHeader extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 6),
         IconButton(
           constraints: const BoxConstraints.tightFor(
             width: K.sentuhMin,
             height: K.sentuhMin,
           ),
           padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
           tooltip: 'Ganti mode',
           onPressed: () async {
             final app = context.read<AppState>();
@@ -861,12 +890,14 @@ class _HomeHeader extends StatelessWidget {
           },
           icon: const Icon(KyoraIcons.tukar, size: K.ikonAksi, color: K.text),
         ),
+        const SizedBox(width: 6),
         IconButton(
           constraints: const BoxConstraints.tightFor(
             width: K.sentuhMin,
             height: K.sentuhMin,
           ),
           padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
           tooltip: 'Notifikasi',
           onPressed: onNotifications,
           icon: Badge(
@@ -880,12 +911,14 @@ class _HomeHeader extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 6),
         IconButton(
           constraints: const BoxConstraints.tightFor(
             width: K.sentuhMin,
             height: K.sentuhMin,
           ),
           padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
           tooltip: 'Chat',
           onPressed: onChat,
           icon: Badge(
@@ -938,9 +971,9 @@ class _KyoraSearchBar extends StatelessWidget {
     label: 'Cari anime, genre, atau judul',
     child: Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(50),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 50),
@@ -963,8 +996,8 @@ class _KyoraSearchBar extends StatelessWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: K.action,
-                  borderRadius: BorderRadius.circular(50),
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Text(
                   'Cari',
@@ -983,50 +1016,58 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre: padding 12/8, teks 12.5 SemiBold. Pil unggulan
-/// "All Genres" berikon petak + isian aksen 16%; pil biasa permukaan
-/// kartu tanpa panah (chip bukan baris navigasi).
+/// Satu pil genre bergradien. Pil "All Genres" memakai gradien aksen.
 class _GenrePill extends StatelessWidget {
   const _GenrePill({
     required this.label,
     required this.onTap,
+    this.warna,
     this.unggulan = false,
   });
 
   final String label;
   final VoidCallback onTap;
+  final List<Color>? warna;
   final bool unggulan;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: unggulan ? K.accent.withValues(alpha: .16) : K.surface,
-    borderRadius: BorderRadius.circular(50),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(50),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (unggulan) ...[
-              Icon(KyoraIcons.apps, size: 13, color: K.accent),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                color: unggulan ? K.accent : K.secondaryText,
-                fontSize: 12.5,
-                fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
-              ),
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: warna == null ? K.primaryBrush : K.kilapBrush(warna!),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (unggulan) ...[
+                  const Icon(KyoraIcons.apps, size: 13, color: Colors.white),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.

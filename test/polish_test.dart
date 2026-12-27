@@ -43,9 +43,7 @@ void main() {
   });
 
   group('navbar Kyora', () {
-    testWidgets('tab aktif melebar pegas + label, glow di pil aktif', (
-      tester,
-    ) async {
+    testWidgets('ikon saja, ketuk tab memanggil onSelect', (tester) async {
       var terpilih = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -64,20 +62,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Explore'), findsNothing);
-      // Cahaya pil aktif digambar CustomPaint di belakang item terpilih.
-      expect(find.byType(CustomPaint), findsWidgets);
+      expect(find.text('Home'), findsNothing);
 
       await tester.tap(find.byIcon(KyoraIcons.apps));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(terpilih, 1);
-      expect(find.text('Explore'), findsOneWidget);
-      // Pegas bobot menetap tanpa overflow.
-      await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
-      final lebarExplore = tester.getSize(find.text('Explore')).width;
-      expect(lebarExplore, greaterThan(0));
     });
   });
 
