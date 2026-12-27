@@ -305,7 +305,6 @@ class _NamaWarnaState extends State<NamaWarna>
     if (warna == null) return _teks(widget.cadangan);
     final polos = warna.length < 2;
     final timing = timingWarnaNama(widget.id);
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
     Widget lapis(double faseAlir, double faseKilap) {
       final dasar = ShaderMask(
         blendMode: BlendMode.srcIn,
@@ -350,10 +349,14 @@ class _NamaWarnaState extends State<NamaWarna>
     if (!_bergerak) return lapis(.08, .08);
     return AnimatedBuilder(
       animation: _c,
-      builder: (context, _) => lapis(
-        (sekarang % timing.alirMs) / timing.alirMs,
-        (sekarang % timing.kilapMs) / timing.kilapMs,
-      ),
+      // Jam dibaca tiap frame; kalau di luar builder, fasenya membeku.
+      builder: (context, _) {
+        final sekarang = DateTime.now().millisecondsSinceEpoch;
+        return lapis(
+          (sekarang % timing.alirMs) / timing.alirMs,
+          (sekarang % timing.kilapMs) / timing.kilapMs,
+        );
+      },
     );
   }
 }
