@@ -10,9 +10,8 @@ import '../widgets/kyora_logo.dart';
 
 /// Splash Kyora.
 ///
-/// Satu gerakan masuk yang tenang: monogram muncul memudar sambil membesar
-/// tipis (0,96 → 1,0, easeOutCubic), nama "Kyora" menyusul memudar naik
-/// halus, lalu status + versi di bawah ikut memudar. Total masuk ±1,05 dtk.
+/// Animasi logo penuh: kedua bilah digambar garisnya, terisi warna, menyatu
+/// dengan hentakan dan kilau, lalu nama "Kyora" terbuka. Total ±2,2 dtk.
 /// Keluar: seluruh splash memudar (420 ms) sambil kelompok logo membesar
 /// sangat tipis (1,0 → 1,02) ke layar tujuan yang sudah tersusun di bawahnya.
 ///
@@ -50,8 +49,8 @@ class SplashScreen extends StatefulWidget {
 }
 
 /// Lama tampil minimum sejak pemeriksaan server mulai, supaya animasi masuk
-/// (±1,05 dtk) sempat selesai sebelum splash keluar.
-const _splashHold = Duration(milliseconds: 1150);
+/// (±2,2 dtk) sempat selesai sebelum splash keluar.
+const _splashHold = Duration(milliseconds: 2300);
 
 Future<bool> serverSiap() async {
   if (!AppConfig.backendConfigured) return true;
@@ -83,7 +82,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _masuk = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: const Duration(milliseconds: 2200),
     );
     _keluar = AnimationController(
       vsync: this,
@@ -184,10 +183,9 @@ class _SplashScreenState extends State<SplashScreen>
     return AnimatedBuilder(
       animation: Listenable.merge([_masuk, _keluar, _indikator]),
       builder: (context, _) {
-        final logoPudar = _interval(0, 0.55);
-        final logoSkala = 0.96 + 0.04 * _interval(0, 0.85);
-        final nama = _interval(0.30, 0.92);
-        final bawah = _interval(0.55, 1);
+        final logoPudar = _interval(0, 0.25);
+        final nama = _interval(0.66, 0.94);
+        final bawah = _interval(0.2, 0.5);
         final keluar = Curves.easeOutCubic.transform(_keluar.value);
         // Splash berada di atas Navigator: tanpa Material, teks mendapat
         // garis bawah kuning ganda bawaan Flutter.
@@ -212,23 +210,28 @@ class _SplashScreenState extends State<SplashScreen>
                           children: [
                             Opacity(
                               opacity: logoPudar,
-                              child: Transform.scale(
-                                scale: logoSkala,
-                                child: const KyoraMark(size: 120),
+                              child: KyoraMark(
+                                size: 150,
+                                gambar: _masuk.value,
                               ),
                             ),
                             const SizedBox(height: 28),
                             Opacity(
                               opacity: nama,
-                              child: Transform.translate(
-                                offset: Offset(0, (1 - nama) * 10),
-                                child: const Text(
-                                  'Kyora',
-                                  style: TextStyle(
-                                    color: K.text,
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 1,
+                              // Nama terbuka dari tengah, huruf merapat.
+                              child: ClipRect(
+                                child: Align(
+                                  widthFactor: nama,
+                                  child: Text(
+                                    'Kyora',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: K.text,
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1 + 7 * (1 - nama),
+                                    ),
                                   ),
                                 ),
                               ),

@@ -95,7 +95,7 @@ void main() {
       final tengah = opacityLogo(tester);
       expect(tengah, greaterThan(0.05));
       expect(tengah, lessThan(1));
-      // Masuk selesai ±1,05 dtk: logo utuh, gerbang masih menunggu health.
+      // Logo sudah penuh terlihat: logo utuh, gerbang masih menunggu health.
       await tester.pump(const Duration(milliseconds: 900));
       expect(opacityLogo(tester), 1);
       expect(finished, isFalse);
