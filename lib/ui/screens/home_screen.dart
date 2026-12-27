@@ -700,14 +700,14 @@ class _PremiumBanner extends StatelessWidget {
                       Text(
                         aktif ? 'Tambah' : 'Beli',
                         style: const TextStyle(
-                          color: const Color(0xFF211A08),
+                          color: Color(0xFF211A08),
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const Icon(
                         KyoraIcons.chevronRight,
-                        color: const Color(0xFF211A08),
+                        color: Color(0xFF211A08),
                         size: 15,
                       ),
                     ],
