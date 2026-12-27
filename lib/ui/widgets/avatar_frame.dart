@@ -408,12 +408,14 @@ class _FramedAvatarState extends State<FramedAvatar>
       height: size,
       child: RepaintBoundary(
         child: CustomPaint(
-          painter: style.id.startsWith('mh')
-              ? _FramePainter(style, colors, _clock, wings: !noWing)
-              : _FullPainter(style, colors, pad, _clock, !noWing),
-          foregroundPainter: style.id.startsWith('mh')
-              ? _FramePainter(style, colors, _clock, front: true)
-              : null,
+          painter: _FullPainter(
+            style,
+            colors,
+            pad,
+            _clock,
+            !noWing,
+            MediaQuery.devicePixelRatioOf(context),
+          ),
           child: Center(child: avatar),
         ),
       ),
@@ -423,11 +425,11 @@ class _FramedAvatarState extends State<FramedAvatar>
 
 /// Semua lapisan digambar di belakang foto, seperti di Kotlin.
 class _FullPainter extends CustomPainter {
-  _FullPainter(this.style, this.colors, this.pad, this.clock, this.wings)
+  _FullPainter(this.style, this.colors, this.pad, this.clock, this.wings, this.dpr)
     : super(repaint: clock);
   final AvatarFrameStyle style;
   final List<Color> colors;
-  final double pad;
+  final double pad, dpr;
   final Animation<double> clock;
   final bool wings;
 
@@ -447,6 +449,7 @@ class _FullPainter extends CustomPainter {
         r,
         t,
         (idx >= 11 ? idx - 11 : idx - 1).clamp(0, 9),
+        dpr,
       );
     } else {
       _Pelukis(canvas, style, colors, c, r, t, wings).gambar();
@@ -455,249 +458,7 @@ class _FullPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FullPainter old) =>
-      old.style != style || old.pad != pad || old.wings != wings;
-}
-
-/// [front] = lapisan di atas foto (hiasan puncak dan partikel).
-class _FramePainter extends CustomPainter {
-  _FramePainter(
-    this.style,
-    this.colors,
-    this.clock, {
-    this.front = false,
-    this.wings = true,
-  }) : super(repaint: clock);
-  final AvatarFrameStyle style;
-  final List<Color> colors;
-  final Animation<double> clock;
-  final bool front, wings;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    Offset at(double turn, double d) =>
-        c +
-        Offset(math.cos(turn * 2 * math.pi), math.sin(turn * 2 * math.pi)) *
-            (r * d);
-    final t = clock.value;
-    final a = colors[0], b = colors[1], e = colors[2];
-    Paint line(Color color, double w) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = w
-      ..color = color;
-    if (front) {
-      _top(canvas, c, r, a, b);
-      _particles(canvas, r, t, a, at);
-      return;
-    }
-    if (wings && style.wing.isNotEmpty) _wings(canvas, c, r, t, a, b, e);
-    final ringPaint = line(a, r * .14)
-      ..shader = SweepGradient(
-        colors: [...colors, colors.first],
-        transform: GradientRotation(t * 2 * math.pi),
-      ).createShader(Rect.fromCircle(center: c, radius: r));
-    if (style.ring == 'segmen') {
-      for (var i = 0; i < 8; i++) {
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: r * .9),
-          (i / 8 + t) * 2 * math.pi,
-          .55,
-          false,
-          ringPaint..strokeCap = StrokeCap.butt,
-        );
-      }
-    } else {
-      canvas.drawCircle(c, r * .9, ringPaint);
-    }
-    switch (style.ring) {
-      case 'ganda':
-        canvas.drawCircle(c, r * 1.04, line(b, r * .03));
-      case 'gelombang':
-        final wave = Path();
-        for (var i = 0; i <= 96; i++) {
-          final p = at(
-            i / 96,
-            1.04 + .04 * math.sin((i / 8 + t * 4) * 2 * math.pi),
-          );
-          i == 0 ? wave.moveTo(p.dx, p.dy) : wave.lineTo(p.dx, p.dy);
-        }
-        canvas.drawPath(wave, line(b, r * .03));
-      case 'api' || 'duri':
-        for (var i = 0; i < 16; i++) {
-          final flick = style.ring == 'api'
-              ? .06 * math.sin((t * 6 + i / 5) * 2 * math.pi)
-              : 0.0;
-          canvas.drawLine(
-            at(i / 16, .96),
-            at(i / 16 + (style.ring == 'api' ? .02 : 0), 1.1 + flick),
-            line(i.isEven ? b : e, r * .05),
-          );
-        }
-      case 'bunga' || 'laurel':
-        for (var i = 0; i < 12; i++) {
-          final turn = i / 12 + .04;
-          if (style.ring == 'bunga') {
-            canvas.drawCircle(at(turn, 1), r * .07, Paint()..color = b);
-          } else {
-            canvas.drawLine(
-              at(turn, .96),
-              at(turn + .03, 1.08),
-              line(b, r * .07),
-            );
-          }
-        }
-    }
-  }
-
-  void _wings(
-    Canvas canvas,
-    Offset c,
-    double r,
-    double t,
-    Color a,
-    Color b,
-    Color e,
-  ) {
-    final flap = math.sin(t * 4 * math.pi) * .09;
-    for (final side in [-1.0, 1.0]) {
-      for (var i = 0; i < 4; i++) {
-        final angle = -.55 + i * .3 + flap * (1 - i * .2);
-        final length = r * (1.75 - i * .18);
-        final root = c + Offset(side * r * .7, r * .05);
-        final tip =
-            root +
-            Offset(side * math.cos(angle), math.sin(angle)) * (length * .7);
-        final width = r * (style.wing == 'bilah' ? .09 : .18);
-        final path = Path()..moveTo(root.dx, root.dy);
-        path.quadraticBezierTo(
-          (root.dx + tip.dx) / 2,
-          (root.dy + tip.dy) / 2 - width * 1.6,
-          tip.dx,
-          tip.dy,
-        );
-        if (style.wing == 'naga') {
-          path.lineTo(tip.dx - side * r * .2, tip.dy + r * .32);
-        }
-        path.quadraticBezierTo(
-          (root.dx + tip.dx) / 2,
-          (root.dy + tip.dy) / 2 + width,
-          root.dx,
-          root.dy,
-        );
-        canvas.drawPath(
-          path,
-          Paint()..color = [a, b, e, b][i].withValues(alpha: .9),
-        );
-      }
-    }
-  }
-
-  void _top(Canvas canvas, Offset c, double r, Color a, Color b) {
-    Offset p(double x, double y) => c + Offset(x * r, y * r);
-    void shape(List<Offset> points, Color color) => canvas.drawPath(
-      Path()..addPolygon(points, true),
-      Paint()..color = color,
-    );
-    switch (style.top) {
-      case 'halo':
-        canvas.drawOval(
-          Rect.fromCenter(center: p(0, -1.22), width: r, height: r * .26),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = r * .08
-            ..color = a,
-        );
-      case 'mahkota':
-        shape([
-          p(-.38, -.86),
-          p(-.44, -1.3),
-          p(-.18, -1.08),
-          p(0, -1.4),
-          p(.18, -1.08),
-          p(.44, -1.3),
-          p(.38, -.86),
-        ], a);
-      case 'tanduk':
-        for (final s in [-1.0, 1.0]) {
-          shape([p(s * .3, -.88), p(s * .82, -1.32), p(s * .62, -.68)], b);
-        }
-      case 'kucing':
-        for (final s in [-1.0, 1.0]) {
-          shape([p(s * .24, -.9), p(s * .76, -1.22), p(s * .76, -.58)], b);
-          shape([p(s * .42, -.88), p(s * .66, -1.04), p(s * .66, -.74)], a);
-        }
-    }
-  }
-
-  void _particles(
-    Canvas canvas,
-    double r,
-    double t,
-    Color color,
-    Offset Function(double, double) at,
-  ) {
-    final kind = style.particle;
-    for (var i = 0; i < 5; i++) {
-      final turn = i / 5 + t * (kind == 'komet' ? 2 : 1);
-      final pulse = .5 + .5 * math.sin((t * 3 + i / 5) * 2 * math.pi);
-      final p = at(turn, 1.14);
-      final s = r * .05 * (.6 + pulse);
-      final fill = Paint()..color = color.withValues(alpha: .45 + .55 * pulse);
-      final stroke = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = r * .03
-        ..color = fill.color;
-      switch (kind) {
-        case 'komet':
-          canvas.drawLine(at(turn - .05, 1.14), p, stroke);
-          canvas.drawCircle(p, s * .8, fill);
-        case 'gelembung':
-          canvas.drawCircle(p, s * 1.3, stroke);
-        case 'petir':
-          canvas.drawPoints(ui.PointMode.polygon, [
-            at(turn, 1.02),
-            at(turn + .03, 1.12),
-            at(turn - .01, 1.16),
-            p,
-          ], stroke);
-        case 'kelopak' || 'daun':
-          canvas.drawOval(
-            Rect.fromCenter(center: p, width: s * 2.6, height: s * 1.4),
-            fill,
-          );
-        case 'hati':
-          canvas.drawCircle(p + Offset(-s * .6, 0), s * .8, fill);
-          canvas.drawCircle(p + Offset(s * .6, 0), s * .8, fill);
-          canvas.drawPath(
-            Path()..addPolygon([
-              p + Offset(-s * 1.4, s * .2),
-              p + Offset(s * 1.4, s * .2),
-              p + Offset(0, s * 1.7),
-            ], true),
-            fill,
-          );
-        case 'bara':
-          canvas.drawCircle(p, s * .9, fill);
-        default:
-          canvas.drawPath(
-            Path()..addPolygon([
-              p + Offset(0, -s * 1.8),
-              p + Offset(s * .6, 0),
-              p + Offset(0, s * 1.8),
-              p + Offset(-s * .6, 0),
-            ], true),
-            fill,
-          );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FramePainter old) =>
-      old.style != style || old.wings != wings || old.colors != colors;
+      old.style != style || old.pad != pad || old.wings != wings || old.dpr != dpr;
 }
 
 /// Pita label role (DEVELOPER/ADMIN) mengikuti kode gaya dari server.

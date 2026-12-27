@@ -20,19 +20,53 @@ const List<_TemaMythic> _temaMythic = [
   _TemaMythic(Color(0xFF0A1238), Color(0xFF3B6BFF), Color(0xFFE4ECFF), Color(0xFFFFC857)), // 9: Orbit Kosmos
 ];
 
-void _paintMythic(Canvas canvas, Offset pusat, double r, double t, int jenis) {
+/// Tiap lapis statis digambar sekali ke gambar tersimpan (seperti `SimpananMythic`
+/// Kotlin); tiap frame hanya memutar, menskalakan, atau memudarkannya.
+class _SimpananMythic {
+  static const int _batasByte = 48 * 1024 * 1024;
+  static final Map<int, ui.Image> _isi = <int, ui.Image>{};
+  static int _byte = 0;
+
+  static ui.Image ambil(int kunci, double jari, double skala, void Function(Canvas) gambar) {
+    final lama = _isi.remove(kunci);
+    if (lama != null) return _isi[kunci] = lama; // pindah ke urutan terbaru
+    final sisi = math.max(1, (jari * 2 * skala).ceil());
+    final perekam = ui.PictureRecorder();
+    final c = Canvas(perekam)
+      ..scale(skala, skala)
+      ..translate(jari, jari);
+    gambar(c);
+    final rekaman = perekam.endRecording();
+    final hasil = rekaman.toImageSync(sisi, sisi);
+    rekaman.dispose();
+    _isi[kunci] = hasil;
+    _byte += sisi * sisi * 4;
+    while (_byte > _batasByte && _isi.length > 1) {
+      final tua = _isi.remove(_isi.keys.first)!;
+      _byte -= tua.width * tua.height * 4;
+      tua.dispose();
+    }
+    return hasil;
+  }
+}
+
+void _paintMythic(Canvas canvas, Offset pusat, double r, double t, int jenis, double dpr) {
   if (r <= 0) return;
   final h = _temaMythic[jenis.clamp(0, _temaMythic.length - 1)];
   canvas.save();
   canvas.translate(pusat.dx, pusat.dy);
   canvas.scale(r / 100.0, r / 100.0);
-  _PelukisMythic(canvas, h, t).gambar(jenis);
+  // Ukuran dibulatkan per 4 px fisik supaya tidak membuat gambar baru terus.
+  final tingkat = (r * dpr / 4).ceil().clamp(2, 75);
+  _PelukisMythic(canvas, h, t, jenis, tingkat).gambar(jenis);
   canvas.restore();
 }
 
 class _PelukisMythic {
-  _PelukisMythic(this.canvas, this.h, this.t);
-  final Canvas canvas;
+  _PelukisMythic(this.canvas, this.h, this.t, this.jenis, this.tingkat);
+  Canvas canvas;
+  final int jenis, tingkat;
+  int _nomor = 0;
   final _TemaMythic h;
   final double t;
 
@@ -48,21 +82,34 @@ class _PelukisMythic {
 
   Color _alfa(Color c, double a) => c.withValues(alpha: a.clamp(0.0, 1.0));
 
-  void _pose(double putarDeg, double skala, double alfa, VoidCallback body) {
+  void _pose(double putarDeg, double skala, double alfa, VoidCallback body, [double jari = 240]) {
+    // Nomor naik walau lapis tidak tampak, supaya kunci tiap lapis tetap.
+    final nomor = _nomor++;
     if (alfa <= 0.02) return;
+    final skalaGambar = tingkat * 4 / 100;
+    final gambar = _SimpananMythic.ambil(
+      jenis * 10000 + nomor * 100 + tingkat,
+      jari,
+      skalaGambar,
+      (c) {
+        final asli = canvas;
+        canvas = c;
+        body();
+        canvas = asli;
+      },
+    );
     canvas.save();
     if (putarDeg != 0) canvas.rotate(putarDeg * math.pi / 180.0);
     if (skala != 1.0) canvas.scale(skala, skala);
-    if (alfa < 0.999) {
-      canvas.saveLayer(
-        const Rect.fromLTRB(-260, -260, 260, 260),
-        Paint()..color = Color.fromRGBO(255, 255, 255, alfa.clamp(0.0, 1.0)),
-      );
-      body();
-      canvas.restore();
-    } else {
-      body();
-    }
+    canvas.translate(-jari, -jari);
+    canvas.scale(1 / skalaGambar, 1 / skalaGambar);
+    canvas.drawImage(
+      gambar,
+      Offset.zero,
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(255, 255, 255, alfa.clamp(0.0, 1.0)),
+    );
     canvas.restore();
   }
 
@@ -273,7 +320,9 @@ class _PelukisMythic {
     });
   }
 
-  void _cincin() {
+  void _cincin() => _pose(0, 1, 1, _gambarCincin, 125);
+
+  void _gambarCincin() {
     _lingkar(Colors.black, 108, 17);
     for (var i = 0; i < 72; i++) {
       final k = 0.5 + 0.5 * math.cos(_duaPi * (i / 36.0) - 1.0);
@@ -293,7 +342,7 @@ class _PelukisMythic {
           final f = j / 24.0;
           _busur(_alfa(Colors.white, 0.75 * f * f), 108, j * 3.0, 3.4, 4);
         }
-      });
+      }, 125);
     }
   }
 
@@ -372,6 +421,7 @@ class _PelukisMythic {
       }
     });
     _cincin();
+    _pose(0, 1, 1, () {
     canvas.drawCircle(const Offset(0, -138), 30, Paint()..color = Colors.black);
     canvas.drawCircle(
       const Offset(0, -138),
@@ -383,6 +433,7 @@ class _PelukisMythic {
     );
     _permata(const Offset(22, -160), 9, h.aksen, Colors.white);
     _bintang(const Offset(22, -160), 34, _alfa(Colors.white, 0.85));
+    });
     _sapuan();
     _debu(175, 1);
   }
@@ -412,6 +463,7 @@ class _PelukisMythic {
       }
     });
     _cincin();
+    _pose(0, 1, 1, () {
     const halo = Rect.fromLTWH(-62, -232, 124, 34);
     canvas.drawOval(
       halo,
@@ -438,6 +490,7 @@ class _PelukisMythic {
     }
     _permata(const Offset(0, -127), 10, h.aksen, Colors.white);
     _permata(const Offset(0, 112), 9, h.aksen, Colors.white);
+    });
     _sapuan();
     _debu(170, 1);
   }
@@ -495,6 +548,7 @@ class _PelukisMythic {
       }
     });
     _cincin();
+    _pose(0, 1, 1, () {
     for (final (s, l) in [(-122.0, 190.0), (-58.0, 190.0), (-106.0, 212.0), (-74.0, 212.0), (-90.0, 240.0)]) {
       _faset(s, 110, l, 16, h.terang, h.utama, Colors.white, 0.55);
     }
@@ -502,6 +556,7 @@ class _PelukisMythic {
       _faset(s, 110, l, 13, h.aksen, h.gelap, h.terang, 0.55);
     }
     _permata(const Offset(0, -112), 12, h.utama, h.terang);
+    });
     _sapuan();
     for (var i = 0; i < 2; i++) {
       _pose(
@@ -613,9 +668,11 @@ class _PelukisMythic {
     _pose(_gelombang(1) * 12.0, 0.96 + 0.05 * _gelombang(2), 1.0, () => mahkota(12, 15, 200, 12, true));
     _pose(-_gelombang(1) * 9.0, 1.0 - 0.04 * _gelombang(2), 1.0, () => mahkota(12, 0, 164, 12, false));
     _cincin();
+    _pose(0, 1, 1, () {
     for (var i = 0; i < 12; i++) {
       _permata(_polar(i * 30.0 + 15.0, 115), 4, h.aksen, Colors.white);
     }
+    });
     _sapuan();
     _debu(180, 1);
   }
