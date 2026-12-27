@@ -1537,7 +1537,10 @@ class PublicProfile {
       comments = intOf(j['comments']),
       friends = j.containsKey('friends') ? intOf(j['friends']) : -1,
       devTagStyle = textOf(j['dev_tag_style']),
-      adminTagStyle = textOf(j['admin_tag_style']);
+      adminTagStyle = textOf(j['admin_tag_style']),
+      levelRank = intOf(j['leader_level_rank']),
+      donorRank = intOf(j['leader_donor_rank']),
+      giveawayRank = intOf(j['leader_giveaway_rank']);
   final Json data;
   final String id, name, username, handle, avatarUrl, email, role, tag;
   final String avatarFrame, backgroundUrl, backgroundType, bio, publicId;
@@ -1545,6 +1548,10 @@ class PublicProfile {
   final bool isDeveloper, isOwner, backgroundBlur, online;
   final double backgroundScale, backgroundShiftX, backgroundShiftY;
   final int createdAt, lastSeenAt, comments, friends;
+
+  /// Peringkat papan Leaderboard dari server (`leader_*_rank`, Inbox.kt);
+  /// 1..3 = pemegang tag TOP, di luar itu tidak ada tag peringkat.
+  final int levelRank, donorRank, giveawayRank;
 
   String get displayName => username.isNotEmpty ? username : name;
   bool get isAdmin => role == 'admin';

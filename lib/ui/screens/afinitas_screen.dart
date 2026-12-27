@@ -68,92 +68,54 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     }
   }
 
+  /// Tambah afinitas: pencarian khusus teman — disaring dari daftar
+  /// teman sendiri (Kotlin AfinitasScreen.kt:322-326), bukan pencarian
+  /// semua akun, karena server mensyaratkan berteman.
   Future<void> _tambah([AffinityKind? awal]) async {
     final cloud = context.read<AppState>().cloud;
-    final cari = TextEditingController();
-    var kind = awal ?? AffinityKind.friend;
-    List<ChatPerson> hasil = [];
+    List<ChatPerson> teman = [];
+    try {
+      teman = (await cloud.friends()).friends;
+    } catch (_) {}
+    if (!mounted) return;
     final pilihan =
         await showModalBottomSheet<({ChatPerson user, AffinityKind kind})>(
           context: context,
           isScrollControlled: true,
           backgroundColor: K.sheetSurface,
-          builder: (sheet) => StatefulBuilder(
-            builder: (context, atur) => Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.viewInsetsOf(context).bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Tambah afinitas',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final k in AffinityKind.semua)
-                        ChoiceChip(
-                          label: Text(k.label),
-                          selected: kind == k,
-                          onSelected: (_) => atur(() => kind = k),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: cari,
-                    onChanged: (v) async {
-                      if (v.trim().length < 2) return;
-                      try {
-                        final list = await cloud.searchPeople(v.trim());
-                        if (sheet.mounted) {
-                          atur(() => hasil = list.take(8).toList());
-                        }
-                      } catch (_) {}
-                    },
-                    decoration: const InputDecoration(
-                      hintText: 'Cari nama atau username',
-                      prefixIcon: Icon(KyoraIcons.search, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  for (final p in hasil)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: FramedAvatar(
-                        url: p.avatar,
-                        size: 36,
-                        userId: p.id,
-                      ),
-                      title: Text(p.name),
-                      subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
-                      trailing: Icon(
-                        KyoraIcons.chevronRight,
-                        size: 16,
-                        color: K.muted,
-                      ),
-                      onTap: () => Navigator.pop(sheet, (user: p, kind: kind)),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          builder: (_) => _SheetTambahAfinitas(teman: teman, awal: awal),
         );
-    cari.dispose();
     if (pilihan == null || !mounted) return;
     await _run(() => cloud.requestAffinity(pilihan.user.id, pilihan.kind));
+  }
+
+  /// Akhiri hubungan aktif selalu lewat dialog konfirmasi + jeda 24 jam
+  /// (Kotlin AfinitasScreen.kt:158-172).
+  Future<void> _akhiri(AffinityEntry e) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Akhiri hubungan?'),
+        content: Text(
+          'Afinitas ${e.kind.label.toLowerCase()} dengan ${e.name} akan '
+          'berakhir. Permintaan baru bisa dikirim setelah 24 jam.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Akhiri', style: TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _run(() => context.read<AppState>().cloud.endAffinity(e.id));
   }
 
   Widget _entry(AffinityEntry e, String mode) => Container(
@@ -221,9 +183,23 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                '${e.kind.label} · ${e.active ? 'aktif' : (e.fromMe ? 'menunggu jawaban' : 'mengirim permintaan')}',
-                style: const TextStyle(color: K.muted, fontSize: 11),
+              Row(
+                children: [
+                  IkonRelasiAfinitas(e.kind, ukuran: 13),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      '${e.kind.label} · ${e.active ? 'aktif' : (e.fromMe ? 'menunggu jawaban' : 'mengirim permintaan')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: gayaAfinitas(e.kind).$1,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -260,11 +236,13 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
             tooltip: mode == 'outgoing' ? 'Batalkan' : 'Akhiri afinitas',
             onPressed: _busy
                 ? null
-                : () => _run(
-                    () => mode == 'outgoing'
-                        ? context.read<AppState>().cloud.cancelAffinity(e.id)
-                        : context.read<AppState>().cloud.endAffinity(e.id),
-                  ),
+                : () => mode == 'outgoing'
+                      ? _run(
+                          () => context.read<AppState>().cloud.cancelAffinity(
+                            e.id,
+                          ),
+                        )
+                      : _akhiri(e),
             icon: Icon(KyoraIcons.close, size: 19, color: K.muted),
           ),
       ],
@@ -436,6 +414,123 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Isi sheet tambah afinitas: pilih jenis + saring teman lokal.
+class _SheetTambahAfinitas extends StatefulWidget {
+  const _SheetTambahAfinitas({required this.teman, this.awal});
+  final List<ChatPerson> teman;
+  final AffinityKind? awal;
+  @override
+  State<_SheetTambahAfinitas> createState() => _SheetTambahAfinitasState();
+}
+
+class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
+  final _cari = TextEditingController();
+  late AffinityKind _kind = widget.awal ?? AffinityKind.friend;
+  String _kata = '';
+
+  @override
+  void dispose() {
+    _cari.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasil = saringTemanAfinitas(widget.teman, _kata);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.viewInsetsOf(context).bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Tambah afinitas',
+            style: TextStyle(
+              color: K.text,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const Text(
+            'Hanya teman yang bisa diajak',
+            style: TextStyle(color: K.muted, fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final k in AffinityKind.semua)
+                ChoiceChip(
+                  avatar: IkonRelasiAfinitas(k, ukuran: 15),
+                  label: Text(k.label),
+                  selected: _kind == k,
+                  selectedColor: gayaAfinitas(k).$1.withValues(alpha: .22),
+                  onSelected: (_) => setState(() => _kind = k),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _cari,
+            onChanged: (v) => setState(() => _kata = v),
+            decoration: const InputDecoration(
+              hintText: 'Cari nama teman atau ID',
+              prefixIcon: Icon(KyoraIcons.search, size: 18),
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (hasil.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                widget.teman.isEmpty
+                    ? 'Belum ada teman. Tambah teman di Chat.'
+                    : 'Tidak ada teman yang cocok.',
+                style: const TextStyle(color: K.muted, fontSize: 12),
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final p in hasil)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: FramedAvatar(
+                        url: p.avatar,
+                        size: 36,
+                        frameId: p.avatarFrame,
+                        userId: p.id,
+                      ),
+                      title: Text(p.name),
+                      subtitle: p.publicId.isEmpty
+                          ? null
+                          : Text('#${p.publicId}'),
+                      trailing: Icon(
+                        KyoraIcons.chevronRight,
+                        size: 16,
+                        color: K.muted,
+                      ),
+                      onTap: () =>
+                          Navigator.pop(context, (user: p, kind: _kind)),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

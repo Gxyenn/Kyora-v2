@@ -3,25 +3,125 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/extra_models.dart';
-import '../../data/moderasi.dart';
 import '../../data/models.dart';
+import '../../data/moderasi.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
-import 'clan_screen.dart';
 import '../theme.dart';
+import '../widgets/afinitas_orbit.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
+import '../widgets/clan_ui.dart' show warnaHexClan;
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
+import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
-import 'episode_open.dart';
-import 'global_chat_screen.dart';
-import 'profile_screen.dart' show ProfilSkeleton;
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
+import 'episode_open.dart';
+import 'global_chat_screen.dart';
+import 'profile_screen.dart' show ProfilSkeleton;
+import 'profile_settings_screen.dart';
+import 'settings_screen.dart';
 
-/// Profil publik pengguna lain — port `UserProfileScreen.kt` + aktivitas publik.
+/* ---------------------------------------------------------- util profil ---- */
+
+/// Waktu ringkas Kotlin `waktuRingkas`: "baru saja" / "5 mnt" / "3 jam" /
+/// "2 hr"; kosong bila tidak diketahui.
+String waktuRingkasProfil(int epochMs, {int? sekarangMs}) {
+  if (epochMs <= 0) return '';
+  final selisih =
+      ((sekarangMs ?? DateTime.now().millisecondsSinceEpoch) - epochMs) ~/ 1000;
+  if (selisih < 60) return 'baru saja';
+  if (selisih < 3600) return '${selisih ~/ 60} mnt';
+  if (selisih < 86400) return '${selisih ~/ 3600} jam';
+  return '${selisih ~/ 86400} hr';
+}
+
+/// "5 mnt lalu" (tanpa "lalu" untuk "baru saja"), cermin `lalu` Kotlin.
+String laluProfil(int epochMs, {int? sekarangMs}) {
+  final t = waktuRingkasProfil(epochMs, sekarangMs: sekarangMs);
+  return t.isEmpty || t == 'baru saja' ? t : '$t lalu';
+}
+
+/// Hari berjalan sejak [sejakMs] menurut pergantian hari kalender lokal
+/// (hari pertama = 1), cermin `hitungHariSejak` Kotlin.
+int hitungHariSejakProfil(int sejakMs, {int? sekarangMs}) {
+  final kini = sekarangMs ?? DateTime.now().millisecondsSinceEpoch;
+  if (sejakMs <= 0 || kini <= sejakMs) return 1;
+  final a = DateTime.fromMillisecondsSinceEpoch(sejakMs);
+  final b = DateTime.fromMillisecondsSinceEpoch(kini);
+  final awal = DateTime(a.year, a.month, a.day);
+  final akhir = DateTime(b.year, b.month, b.day);
+  final selisih =
+      (akhir.difference(awal).inMilliseconds + 43200000) ~/ 86400000;
+  return selisih + 1 < 1 ? 1 : selisih + 1;
+}
+
+const _bulanId = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// Tanggal singkat `d Mmm yyyy` (cermin `tanggalRingkas` Kotlin).
+String tanggalRingkasProfil(int epochMs) {
+  if (epochMs <= 0) return 'tidak diketahui';
+  final d = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  return '${d.day} ${_bulanId[d.month - 1]} ${d.year}';
+}
+
+/// Teks tag peringkat top-3 (cermin `TagPeringkatSemua` Kotlin): satu
+/// pita; dua papan sekaligus digabung `TOP LV1/GV2`. Kosong di luar 1..3.
+String teksTagPeringkatProfil(int levelRank, int giveawayRank) {
+  final l = levelRank >= 1 && levelRank <= 3;
+  final g = giveawayRank >= 1 && giveawayRank <= 3;
+  if (l && g) return 'TOP LV$levelRank/GV$giveawayRank';
+  if (l) return 'TOP LEVEL $levelRank';
+  if (g) return 'TOP GIVEAWAY $giveawayRank';
+  return '';
+}
+
+/// Isi komentar untuk kartu aktivitas: gift jadi teks gift, URL jadi
+/// penanda `[gambar]` (cermin `KartuKomentar` Kotlin).
+String isiKomentarProfil(String body) {
+  if (body.trim().startsWith('#gift ')) return '🎁 Gift Premium';
+  return body.replaceAll(RegExp(r'https?://\S+'), '[gambar]').trim();
+}
+
+/// "Episode 4" dari slug episode (cermin `labelEpisode` Kotlin).
+String labelEpisodeProfil(String episodeSlug) {
+  final m = RegExp(r'episode-(\d+)').firstMatch(episodeSlug);
+  return m == null ? '' : 'Episode ${m.group(1)}';
+}
+
+/// Judul anime komentar; kosong dibuat dari slug (cermin `judulTampil`).
+String judulKomentarProfil(ProfileComment c) {
+  if (c.animeTitle.isNotEmpty) return c.animeTitle;
+  var slug = c.animeSlug;
+  if (slug.isEmpty) {
+    final bagian = c.episodeSlug.split('__');
+    slug = bagian.length >= 2 ? bagian[1] : bagian[0];
+  }
+  slug = slug.replaceAll(RegExp(r'-episode-\d+.*$'), '');
+  return slug
+      .split('-')
+      .where((e) => e.isNotEmpty)
+      .map((e) => '${e[0].toUpperCase()}${e.substring(1)}')
+      .join(' ');
+}
+
+/// Profil publik pengguna — port `UserProfileScreen.kt` + aktivitas publik.
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({super.key, required this.userId});
   final String userId;
@@ -32,10 +132,12 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   PublicProfile? _profile;
   ProfileActivity? _activity;
-  FriendState _friends = const FriendState();
+  FriendProfile? _friend;
   AffinityProfile? _affinity;
   bool _loading = true, _busy = false;
   String? _error;
+  int _tab = 0;
+  int _jumlah = 8;
 
   @override
   void initState() {
@@ -48,19 +150,23 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       _loading = true;
       _error = null;
     });
-    final cloud = context.read<AppState>().cloud;
+    final app = context.read<AppState>();
+    final cloud = app.cloud;
     try {
       final profile = await cloud.publicProfile(widget.userId);
+      XpStore.minta(cloud, profile.id);
       ProfileActivity? activity;
       try {
-        activity = await cloud.profileActivity(profile.id);
+        activity = await cloud.profileActivity(profile.id, limit: 100);
       } catch (_) {
         activity = null;
       }
-      FriendState friends = const FriendState();
-      try {
-        friends = await cloud.friends();
-      } catch (_) {}
+      FriendProfile? friend;
+      if (app.user?.id != profile.id) {
+        try {
+          friend = await cloud.friendProfile(profile.id);
+        } catch (_) {}
+      }
       AffinityProfile? affinity;
       try {
         affinity = await cloud.affinityProfile(widget.userId);
@@ -69,7 +175,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       setState(() {
         _profile = profile;
         _activity = activity;
-        _friends = friends;
+        _friend = friend;
         _affinity = affinity;
         _loading = false;
       });
@@ -95,80 +201,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     }
   }
 
-  Future<void> _openChat(PublicProfile p) async {
-    await openPage(
-      context,
-      GlobalChatScreen(
-        peer: ChatPerson(
-          id: p.id,
-          name: p.displayName,
-          avatar: p.avatarUrl,
-          publicId: p.publicId,
-        ),
+  Future<void> _openChat(PublicProfile p) => openPage(
+    context,
+    GlobalChatScreen(
+      peer: ChatPerson(
+        id: p.id,
+        name: p.displayName,
+        avatar: p.avatarUrl,
+        publicId: p.publicId,
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _kartuClanPublik(PublicProfile p) {
-    final clanId = textOf(p.data['clan_id']);
-    final clanName = textOf(p.data['clan_name']);
-    final clanTag = textOf(p.data['clan_tag']);
-    if (clanId.isEmpty || (clanName.isEmpty && clanTag.isEmpty)) {
-      return const SizedBox.shrink();
+  void _bukaProfil(String userId) {
+    if (userId.isNotEmpty) {
+      openPage(context, PublicProfileScreen(userId: userId));
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-      child: Material(
-        color: K.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openPage(context, ClanDetailScreen(clanId: clanId)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Icon(KyoraIcons.groups, size: 18, color: K.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    clanName.isNotEmpty ? clanName : 'Clan [$clanTag]',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
-                      color: K.text,
-                    ),
-                  ),
-                ),
-                if (clanTag.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: K.tagIsi,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Text(
-                      clanTag,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: K.tagTeks,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                const Icon(KyoraIcons.chevronRight, size: 16, color: K.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -220,420 +268,623 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (_loading) return const ProfilSkeleton();
     if (_error != null) return StatusPanel(title: _error!, onRetry: _load);
     final p = _profile;
-    if (p == null) {
-      return const StatusPanel(title: 'Profil tidak ditemukan');
-    }
+    if (p == null) return const StatusPanel(title: 'Profil tidak ditemukan');
     final app = context.read<AppState>();
     final self = app.user?.id == p.id;
-    final friend = _friends.friends.any((f) => f.id == p.id);
-    final incoming = _friends.incoming.where((f) => f.id == p.id).firstOrNull;
-    final outgoing = _friends.outgoing.where((f) => f.id == p.id).firstOrNull;
-    final activity = _activity;
+    final hubungan = (_affinity?.visible ?? false)
+        ? _affinity!.relationships
+        : const <AffinityEntry>[];
+    final pasangan = hubungan
+        .where((e) => e.kind.wire == 'partner')
+        .firstOrNull;
+    final terakhir = (_activity?.visible ?? false)
+        ? _activity!.history.firstOrNull
+        : null;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
         children: [
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
+          _kartuUtama(p, self: self, pasangan: pasangan, hubungan: hubungan),
+          if (terakhir != null) ...[
+            const SizedBox(height: 12),
+            _kartuTerakhir(terakhir),
+          ],
+          const SizedBox(height: 12),
+          _barisTab(),
+          const SizedBox(height: 12),
+          if (_tab == 0) ...[
+            _seksiAfinitas(p, self: self, hubungan: hubungan),
+            if (self && p.email.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Icon(KyoraIcons.notif, size: 14, color: K.muted),
+                    const SizedBox(width: 9),
+                    const SizedBox(
+                      width: 104,
+                      child: Text(
+                        'Email',
+                        style: TextStyle(color: K.muted, fontSize: 11),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        p.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ] else
+            _seksiAktivitas(p),
+        ],
+      ),
+    );
+  }
+
+  /* ---------------------------------------------------------- kartu utama ---- */
+
+  Widget _kartuUtama(
+    PublicProfile p, {
+    required bool self,
+    required AffinityEntry? pasangan,
+    required List<AffinityEntry> hubungan,
+  }) {
+    final app = context.read<AppState>();
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: K.surface,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 230,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                SizedBox(
-                  height: 176,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ProfileBackdrop(
-                        url: p.backgroundUrl,
-                        blur: p.backgroundBlur,
-                        type: p.backgroundType,
-                        scale: p.backgroundScale,
-                        shiftX: p.backgroundShiftX,
-                        shiftY: p.backgroundShiftY,
-                        radius: 0,
-                        pudarBawah: 110,
-                      ),
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: FramedAvatar(
-                            url: p.avatarUrl,
-                            size: 96,
-                            frameId: p.avatarFrame,
-                            userId: p.id,
-                            badgeColor: p.isAdmin || p.isDeveloper
-                                ? K.gold
-                                : null,
-                          ),
-                        ),
-                      ),
-                      if (p.online)
-                        Positioned(
-                          right: 12,
-                          top: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .45),
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.circle, color: K.success, size: 8),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Online',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                ProfileBackdrop(
+                  url: p.backgroundUrl,
+                  blur: p.backgroundBlur,
+                  type: p.backgroundType,
+                  scale: p.backgroundScale,
+                  shiftX: p.backgroundShiftX,
+                  shiftY: p.backgroundShiftY,
+                  radius: 0,
+                  pudarBawah: 110,
                 ),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: NamaWarna(
-                          p.displayName,
-                          id: idWarnaNama(p.avatarFrame),
-                          cadangan: K.text,
-                          ukuran: 22,
-                          fontWeight: FontWeight.w800,
-                          textAlign: TextAlign.center,
-                        ),
+                // Online tidak ditampilkan apa-apa; offline pil terakhir
+                // dilihat (persis Kotlin).
+                if (!p.online && waktuRingkasProfil(p.lastSeenAt).isNotEmpty)
+                  Positioned(
+                    right: 14,
+                    top: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
                       ),
-                      if (warnaCentang(
-                            developer: p.isDeveloper,
-                            admin: p.isAdmin,
-                            premium: p.isPremium,
-                            tag: p.tag,
-                            devTagStyle: p.devTagStyle,
-                            adminTagStyle: p.adminTagStyle,
-                          )
-                          case final centang?) ...[
-                        const SizedBox(width: 6),
-                        CentangUser(
-                          warna: centang,
-                          ukuran: 19,
-                          bingkai: bingkaiCentangUntuk(
-                            developer: p.isDeveloper,
-                            admin: p.isAdmin,
-                            tag: p.tag,
-                            devTagStyle: p.devTagStyle,
-                            adminTagStyle: p.adminTagStyle,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .45),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.circle, color: K.muted, size: 8),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Terakhir dilihat ${laluProfil(p.lastSeenAt)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (p.handle.isNotEmpty || p.publicId.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                    child: Text(
-                      [
-                        if (p.handle.isNotEmpty) '@${p.handle}',
-                        if (p.publicId.isNotEmpty) '#${p.publicId}',
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 12.5),
+                        ],
+                      ),
                     ),
                   ),
-                const SizedBox(height: 8),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    LencanaPeranUser(
-                      developer: p.isDeveloper,
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FramedAvatar(
+                      url: p.avatarUrl,
+                      size: 94,
+                      frameId: p.avatarFrame,
+                      userId: p.id,
+                      badgeColor: p.isAdmin || p.isDeveloper ? K.gold : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: NamaWarna(
+                    p.displayName,
+                    id: idWarnaNama(p.avatarFrame),
+                    cadangan: K.text,
+                    ukuran: 22,
+                    fontWeight: FontWeight.w800,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                if (warnaCentang(
+                      developer: p.isDeveloper || p.isOwner,
+                      admin: p.isAdmin,
+                      premium: p.isPremium,
+                      tag: p.tag,
+                      devTagStyle: p.devTagStyle,
+                      adminTagStyle: p.adminTagStyle,
+                    )
+                    case final centang?) ...[
+                  const SizedBox(width: 6),
+                  CentangUser(
+                    warna: centang,
+                    ukuran: 19,
+                    bingkai: bingkaiCentangUntuk(
+                      developer: p.isDeveloper || p.isOwner,
                       admin: p.isAdmin,
                       tag: p.tag,
                       devTagStyle: p.devTagStyle,
                       adminTagStyle: p.adminTagStyle,
-                      fontSize: 11,
-                      tampilkanSemua: true,
-                    ),
-                    // Badge clan: diketuk masuk clan-nya.
-                    LencanaClanUser(p.id),
-                  ],
-                ),
-                _kartuClanPublik(p),
-                if (p.bio.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                    child: Text(
-                      p.bio,
-                      textAlign: TextAlign.center,
-                      maxLines: 6,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        height: 18 / 13,
-                      ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: const Color(0x0AFFFFFF),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
-                        Container(width: 1, height: 30, color: K.hairlineSoft),
-                        Expanded(
-                          child: _stat(
-                            p.friends < 0 ? '-' : '${p.friends}',
-                            'TEMAN',
-                          ),
-                        ),
-                        Container(width: 1, height: 30, color: K.hairlineSoft),
-                        Expanded(
-                          child: _stat(
-                            p.createdAt > 0
-                                ? '${DateTime.fromMillisecondsSinceEpoch(p.createdAt).year}'
-                                : '-',
-                            'BERGABUNG',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (!self)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: _aksi(
-                      p,
-                      friend: friend,
-                      incoming: incoming,
-                      outgoing: outgoing,
-                    ),
-                  ),
-                // Moderasi mute persis Kotlin (UserProfileScreen): baris
-                // sebaris di kartu profil, bukan sheet. Ban tidak ada UI
-                // in-app di Kotlin — lewat panel VPS.
-                if (!self &&
-                    bolehMutePengguna(
-                      akuAdmin: app.user?.isAdmin ?? false,
-                      akuDeveloper: app.user?.isDeveloper ?? false,
-                      akuPemilik: AppConfig.isOwner(app.user?.email ?? ''),
-                      targetAdmin: p.isAdmin,
-                      targetDeveloper: p.isDeveloper,
-                      targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
-                    ))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: _BarisMute(profile: p),
-                  ),
+                ],
               ],
             ),
           ),
-          if (!self) ...[const SizedBox(height: 14), _kartuAfinitas(p)],
-          const SizedBox(height: 14),
-          if (activity == null)
-            const Padding(
-              padding: EdgeInsets.all(16),
+          if (p.handle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Text(
-                'Aktivitas belum bisa dimuat.',
-                style: TextStyle(color: K.muted, fontSize: 12),
+                '@${p.handle}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: K.muted, fontSize: 12),
               ),
-            )
-          else if (!activity.visible || (!activity.isPublic && !self))
-            const StatusPanel(
-              title: 'Aktivitas disembunyikan',
-              subtitle:
-                  'Pengguna ini memilih menyembunyikan komentar dan riwayat tontonnya.',
-              icon: KyoraIcons.lock,
-            )
-          else ...[
-            const _Judul('Komentar terbaru'),
-            if (activity.comments.isEmpty)
-              const _Kosong('Belum ada komentar publik.')
-            else
-              for (final c in activity.comments.take(10)) _kartuKomentar(c),
-            const SizedBox(height: 10),
-            const _Judul('Riwayat tonton'),
-            if (activity.history.isEmpty)
-              const _Kosong('Belum ada riwayat tonton publik.')
-            else
-              for (final h in activity.history.take(10)) _kartuRiwayat(h),
+            ),
+          const SizedBox(height: 8),
+          _barisBadge(p),
+          if (p.publicId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: K.tagIsi,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Text(
+                '#${p.publicId}',
+                style: TextStyle(
+                  color: K.tagTeks,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _kartuAfinitas(PublicProfile p) {
-    final a = _affinity;
-    if (a == null) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: K.surface,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(KyoraIcons.favorite, color: K.rose, size: 17),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Afinitas',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+          if (p.bio.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: _bioSorot(p.bio),
+            )
+          else if (self)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: GestureDetector(
+                onTap: () => openPage(context, const ProfileSettingsScreen()),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                  child: Text(
+                    'Belum ada bio — ketuk untuk menambahkan',
+                    style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ),
               ),
-              if (context.read<AppState>().user?.isPremium ?? false)
-                IconButton(
-                  tooltip: 'Kirim gift Premium',
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        final sent = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => GiftDialog(
-                            contextKind: 'profil',
-                            fixedTarget: p.id,
-                          ),
-                        );
-                        if (sent == true && mounted) {
-                          message(context, 'Gift Premium terkirim.');
-                        }
-                      },
-                icon: Icon(KyoraIcons.gift, color: K.accent, size: 20),
-              ),
-            ],
-          ),
-          if (!a.visible)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                'Pengguna ini menyembunyikan daftar afinitasnya.',
-                style: TextStyle(color: K.muted, fontSize: 11.5),
-              ),
-            )
-          else if (a.relationships.isEmpty && a.pair == null)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                'Belum ada hubungan afinitas.',
-                style: TextStyle(color: K.muted, fontSize: 11.5),
-              ),
-            )
-          else
+            ),
+          if (p.createdAt > 0)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final r in [
-                    if (a.pair != null) a.pair!,
-                    ...a.relationships,
-                  ])
-                    GestureDetector(
-                      onTap: () => openPage(
-                        context,
-                        PublicProfileScreen(userId: r.userId),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: K.elevated,
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Text(
-                          '${r.kind.label} · ${r.name}',
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
+                  const Icon(
+                    KyoraIcons.calendarMonth,
+                    size: 13,
+                    color: K.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Bergabung ${tanggalRingkasProfil(p.createdAt)} · '
+                    '${hitungHariSejakProfil(p.createdAt)} hari',
+                    style: const TextStyle(color: K.muted, fontSize: 11),
+                  ),
                 ],
               ),
             ),
-          if (a.canRequest && a.requestEnabled && !a.isFriend && a.pair == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton.icon(
-                onPressed: _busy ? null : () => _kirimAfinitas(p),
-                icon: const Icon(KyoraIcons.favoriteBorder, size: 17),
-                label: const Text('Ajukan afinitas'),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+            child: Column(
+              children: [
+                if (pasangan != null) ...[
+                  _kartuPasangan(p, pasangan),
+                  const SizedBox(height: 10),
+                ],
+                _panelStat(p, hubungan),
+                const SizedBox(height: 10),
+                if (self)
+                  _tombolPenuh(
+                    'Pengaturan',
+                    KyoraIcons.settings,
+                    () => openPage(context, const SettingsScreen()),
+                  )
+                else ...[
+                  _aksiTeman(p),
+                  if (app.user?.isPremium ?? false) ...[
+                    const SizedBox(height: 8),
+                    _tombolGift(p),
+                  ],
+                  if (bolehMutePengguna(
+                    akuAdmin: app.user?.isAdmin ?? false,
+                    akuDeveloper: app.user?.isDeveloper ?? false,
+                    akuPemilik: AppConfig.isOwner(app.user?.email ?? ''),
+                    targetAdmin: p.isAdmin,
+                    targetDeveloper: p.isDeveloper,
+                    targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
+                  )) ...[
+                    const SizedBox(height: 8),
+                    _BarisMute(profile: p),
+                  ],
+                ],
+              ],
             ),
+          ),
         ],
       ),
     );
   }
 
-  Future<void> _kirimAfinitas(PublicProfile p) async {
-    final kind = await showKyoraSheet<AffinityKind>(
-      context,
-      builder: (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const ListTile(
-            title: Text(
-              'Pilih jenis afinitas',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          for (final k in AffinityKind.semua)
-            ListTile(
-              leading: const Icon(KyoraIcons.favorite, color: K.rose),
-              title: Text(k.label),
-              subtitle: Text('Maksimal ${k.limit} orang'),
-              onTap: () => Navigator.pop(sheet, k),
-            ),
-        ],
-      ),
-    );
-    if (kind == null || !mounted) return;
-    await _act(
-      () => context.read<AppState>().cloud.requestAffinity(p.id, kind),
+  /// Bio dengan mention `@handle` disorot aksen (cermin `TagMention.sorot`).
+  Widget _bioSorot(String bio) {
+    final spans = <TextSpan>[];
+    var sisa = bio;
+    final pola = RegExp(r'@[a-zA-Z0-9_]{2,30}');
+    while (true) {
+      final m = pola.firstMatch(sisa);
+      if (m == null) {
+        spans.add(TextSpan(text: sisa));
+        break;
+      }
+      if (m.start > 0) spans.add(TextSpan(text: sisa.substring(0, m.start)));
+      spans.add(
+        TextSpan(
+          text: m.group(0),
+          style: TextStyle(color: K.chatAccent, fontWeight: FontWeight.w700),
+        ),
+      );
+      sisa = sisa.substring(m.end);
+    }
+    return Text.rich(
+      TextSpan(children: spans),
+      textAlign: TextAlign.center,
+      maxLines: 6,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: K.text, fontSize: 13, height: 18 / 13),
     );
   }
+
+  /// Baris badge: peran/clan/level, lalu tag peringkat; MEMBER fallback
+  /// (cermin `RoleChips` Kotlin).
+  Widget _barisBadge(PublicProfile p) {
+    final peran = LencanaPeranUser(
+      developer: p.isDeveloper || p.isOwner,
+      admin: p.isAdmin,
+      tag: p.tag,
+      devTagStyle: p.devTagStyle,
+      adminTagStyle: p.adminTagStyle,
+      fontSize: 11,
+      tampilkanSemua: true,
+    );
+    final punyaPeran =
+        lencanaPeranUntuk(
+          developer: p.isDeveloper || p.isOwner,
+          admin: p.isAdmin,
+          tag: p.tag,
+          devTagStyle: p.devTagStyle,
+          adminTagStyle: p.adminTagStyle,
+          tampilkanSemua: true,
+        ) !=
+        null;
+    final clanTag = textOf(p.data['clan_tag']);
+    final tagPeringkat = teksTagPeringkatProfil(p.levelRank, p.giveawayRank);
+    final levelChip = (p.isDeveloper || p.isOwner)
+        ? const LencanaLevel(xp: xpEternal)
+        : ValueListenableBuilder<Map<String, int>>(
+            valueListenable: XpStore.data,
+            builder: (_, peta, _) {
+              final xp = peta[p.id];
+              return xp == null
+                  ? const SizedBox.shrink()
+                  : LencanaLevel(xp: xp);
+            },
+          );
+    return Column(
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            if (punyaPeran)
+              peran
+            else if (clanTag.isEmpty && tagPeringkat.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: K.muted.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: const Text(
+                  'MEMBER',
+                  style: TextStyle(
+                    color: K.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            // Plat clan dari data profil (server tidak mengirim clan_name;
+            // yang dikirim clan_id/tag/tier/color/emblem).
+            if (clanTag.isNotEmpty)
+              PlatClanKetuk(
+                tag: clanTag,
+                emblem: textOf(
+                  p.data['clan_emblem'],
+                  textOf(p.data['clan_tier']),
+                ),
+                warna: warnaHexClan(
+                  textOf(p.data['clan_color']),
+                  const Color(0xFF64748B),
+                ),
+                level: intOf(p.data['clan_tier']) < 1
+                    ? 1
+                    : intOf(p.data['clan_tier']),
+                tinggi: 26,
+                clanId: textOf(p.data['clan_id']),
+                userId: p.id,
+              )
+            else
+              LencanaClanUser(p.id, tinggi: 26),
+            levelChip,
+          ],
+        ),
+        if (tagPeringkat.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _chipPeringkat(p, tagPeringkat),
+        ],
+      ],
+    );
+  }
+
+  Widget _chipPeringkat(PublicProfile p, String teks) {
+    final terbaik = [
+      if (p.levelRank >= 1 && p.levelRank <= 3) p.levelRank,
+      if (p.giveawayRank >= 1 && p.giveawayRank <= 3) p.giveawayRank,
+    ].reduce((a, b) => a < b ? a : b);
+    final warna = switch (terbaik) {
+      1 => K.accent,
+      2 => const Color(0xFF3B82F6),
+      _ => const Color(0xFF94A3B8),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color.lerp(warna, Colors.black, .3)!,
+            Color.lerp(warna, Colors.white, .1)!,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: warna.withValues(alpha: .8)),
+      ),
+      child: Text(
+        teks,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .3,
+        ),
+      ),
+    );
+  }
+
+  Widget _kartuPasangan(PublicProfile p, AffinityEntry pasangan) {
+    final pink = gayaAfinitas(AffinityKind.partner).$1;
+    final sejak = pasangan.updatedAt > 0
+        ? pasangan.updatedAt
+        : pasangan.createdAt;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => _bukaProfil(pasangan.userId),
+        child: Ink(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                pink.withValues(alpha: .14),
+                pink.withValues(alpha: .05),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 82,
+                height: 50,
+                child: Stack(
+                  children: [
+                    FramedAvatar(url: p.avatarUrl, size: 48, userId: p.id),
+                    Positioned(
+                      left: 32,
+                      child: FramedAvatar(
+                        url: pasangan.avatarUrl,
+                        size: 48,
+                        frameId: pasangan.avatarFrame,
+                        userId: pasangan.userId,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PASANGAN',
+                      style: TextStyle(
+                        color: pink,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    Text(
+                      pasangan.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (sejak > 0)
+                      Text(
+                        'Sejak ${tanggalRingkasProfil(sejak)}',
+                        style: const TextStyle(color: K.muted, fontSize: 11),
+                      ),
+                  ],
+                ),
+              ),
+              if (sejak > 0)
+                Column(
+                  children: [
+                    Text(
+                      '${hitungHariSejakProfil(sejak)}',
+                      style: TextStyle(
+                        color: pink,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'HARI',
+                      style: TextStyle(
+                        color: pink,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Panel stat dua baris Kotlin: TEMAN/HUBUNGAN/KOMENTAR + LEVEL/EXP.
+  Widget _panelStat(PublicProfile p, List<AffinityEntry> hubungan) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    decoration: BoxDecoration(
+      color: const Color(0x0AFFFFFF),
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: ValueListenableBuilder<Map<String, int>>(
+      valueListenable: XpStore.data,
+      builder: (_, peta, _) {
+        final xp = (p.isDeveloper || p.isOwner) ? xpEternal : peta[p.id];
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _stat(p.friends < 0 ? '-' : '${p.friends}', 'TEMAN'),
+                ),
+                Expanded(
+                  child: _stat(
+                    (_affinity?.visible ?? false) ? '${hubungan.length}' : '-',
+                    'HUBUNGAN',
+                  ),
+                ),
+                Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              color: const Color(0x0AFFFFFF),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _stat(
+                    xp == null ? '-' : '${levelDariXp(xp)}',
+                    'LEVEL',
+                  ),
+                ),
+                Expanded(child: _stat(xp?.toString() ?? '-', 'EXP')),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
   Widget _stat(String nilai, String label) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -645,266 +896,166 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 19,
+            fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 3),
         Text(
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
-          ),
+          style: const TextStyle(color: K.muted, fontSize: 11),
         ),
       ],
     ),
   );
 
-  Widget _aksi(
-    PublicProfile p, {
-    required bool friend,
-    required ChatPerson? incoming,
-    required ChatPerson? outgoing,
-  }) {
-    if (friend) {
+  /* ------------------------------------------------------------- aksi teman ---- */
+
+  /// Aksi teman dari `GET /friends/profile` (cermin `FriendProfileActions`).
+  Widget _aksiTeman(PublicProfile p) {
+    final f = _friend;
+    if (f == null) {
+      return Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: K.elevated,
+          borderRadius: BorderRadius.circular(50),
+        ),
+      );
+    }
+    if (f.isFriend) {
       return _tombolPenuh(
-        'Chat',
-        KyoraIcons.chatBubble,
+        'Chat dengan ${p.displayName}',
+        KyoraIcons.send,
         _busy ? null : () => _openChat(p),
       );
     }
-    if (incoming != null) {
-      return Row(
-        children: [
-          Expanded(
-            child: _tombolPenuh(
-              'Terima',
-              KyoraIcons.checkCircle,
-              _busy
-                  ? null
-                  : () => _act(
-                      () => context.read<AppState>().cloud.decideFriend(
-                        incoming.requestId,
-                        true,
-                      ),
+    if (f.pendingKeluar && f.pair != null) {
+      return _barisStatus(
+        'Permintaan teman sudah dikirim.',
+        K.muted,
+        AffinityKind.friend,
+        [
+          _pilAksi(
+            'Batalkan',
+            K.muted.withValues(alpha: .14),
+            K.text,
+            _busy
+                ? null
+                : () => _act(
+                    () => context.read<AppState>().cloud.cancelFriend(
+                      f.pair!.requestId,
                     ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _tombolPenuh(
-              'Tolak',
-              KyoraIcons.close,
-              _busy
-                  ? null
-                  : () => _act(
-                      () => context.read<AppState>().cloud.decideFriend(
-                        incoming.requestId,
-                        false,
-                      ),
-                    ),
-              sekunder: true,
-            ),
+                  ),
           ),
         ],
       );
     }
-    if (outgoing != null) {
+    if (f.pendingMasuk && f.pair != null) {
+      return _barisStatus(
+        '${p.displayName} mengajak berteman.',
+        K.muted,
+        AffinityKind.friend,
+        [
+          _pilAksi(
+            'Terima',
+            K.accent,
+            Colors.white,
+            _busy
+                ? null
+                : () => _act(
+                    () => context.read<AppState>().cloud.decideFriend(
+                      f.pair!.requestId,
+                      true,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 6),
+          _pilAksi(
+            'Tolak',
+            K.muted.withValues(alpha: .14),
+            K.text,
+            _busy
+                ? null
+                : () => _act(
+                    () => context.read<AppState>().cloud.decideFriend(
+                      f.pair!.requestId,
+                      false,
+                    ),
+                  ),
+          ),
+        ],
+      );
+    }
+    if (f.canRequest) {
       return _tombolPenuh(
-        'Batalkan permintaan',
-        KyoraIcons.close,
+        'Tambah Teman',
+        KyoraIcons.person,
         _busy
             ? null
             : () => _act(
-                () => context.read<AppState>().cloud.cancelFriend(
-                  outgoing.requestId,
-                ),
+                () => context.read<AppState>().cloud.requestFriend(p.id),
               ),
-        sekunder: true,
       );
     }
-    return _tombolPenuh(
-      'Tambah teman',
-      KyoraIcons.person,
-      _busy
-          ? null
-          : () =>
-                _act(() => context.read<AppState>().cloud.requestFriend(p.id)),
+    return const Text(
+      'Kalian harus berteman untuk memulai chat pribadi.',
+      style: TextStyle(color: K.muted, fontSize: 11),
     );
   }
 
-  Widget _tombolPenuh(
-    String label,
-    IconData icon,
-    VoidCallback? onTap, {
-    bool sekunder = false,
-  }) => SizedBox(
+  Widget _tombolGift(PublicProfile p) => SizedBox(
     width: double.infinity,
-    height: 46,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: sekunder ? null : K.primaryBrush,
-        color: sekunder ? K.elevated : null,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(50),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(50),
-          onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: sekunder ? K.text : Colors.white),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: sekunder ? K.text : Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _kartuKomentar(ProfileComment c) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => openEpisodeSlug(
-          context,
-          c.episodeSlug,
-          animeSlug: c.animeSlug,
-          animeTitle: c.animeTitle,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (c.poster.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Poster(
-                    c.poster,
-                    width: 46,
-                    height: 64,
-                    label: c.animeTitle,
-                  ),
-                ),
-                const SizedBox(width: 10),
+        onTap: _busy
+            ? null
+            : () async {
+                final sent = await showDialog<bool>(
+                  context: context,
+                  builder: (_) =>
+                      GiftDialog(contextKind: 'profil', fixedTarget: p.id),
+                );
+                if (sent == true && mounted) {
+                  message(context, 'Gift Premium terkirim.');
+                }
+              },
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                K.accent.withValues(alpha: .30),
+                K.accent.withValues(alpha: .08),
               ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.animeTitle.isEmpty ? 'Komentar' : c.animeTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (c.isReply)
-                      const Text(
-                        'Balasan',
-                        style: TextStyle(color: K.muted, fontSize: 10),
-                      ),
-                    const SizedBox(height: 4),
-                    Text(
-                      c.body,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.secondaryText,
-                        fontSize: 12.5,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
+            borderRadius: BorderRadius.circular(50),
           ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _kartuRiwayat(WatchEntry h) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => openEpisodeSlug(
-          context,
-          h.episodeSlug,
-          animeSlug: h.animeSlug,
-          animeTitle: h.animeTitle,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Poster(
-                  h.poster,
-                  width: 46,
-                  height: 64,
-                  label: h.animeTitle,
-                ),
-              ),
+              Icon(KyoraIcons.gift, color: K.accent, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      h.animeTitle.isEmpty ? 'Tanpa judul' : h.animeTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                    const Text(
+                      'Gift Premium',
+                      style: TextStyle(
                         color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 3),
                     Text(
-                      h.episodeTitle.isEmpty ? 'Episode' : h.episodeTitle,
+                      'Hadiahkan hari Premium-mu ke ${p.displayName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(50),
-                      child: LinearProgressIndicator(
-                        value: h.progress,
-                        minHeight: 4,
-                        backgroundColor: K.elevated,
-                        color: K.accent,
-                      ),
+                      style: const TextStyle(color: K.muted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -915,33 +1066,812 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       ),
     ),
   );
-}
 
-class _Judul extends StatelessWidget {
-  const _Judul(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: K.text,
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
+  Widget _tombolPenuh(String label, IconData icon, VoidCallback? onTap) =>
+      SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: K.primaryBrush,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(50),
+              onTap: onTap,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: Colors.white),
+                  const SizedBox(width: 9),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /* ------------------------------------------------------ terakhir + tab ---- */
+
+  Widget _kartuTerakhir(WatchEntry r) {
+    final judul = r.animeTitle.isNotEmpty
+        ? r.animeTitle
+        : r.animeSlug.replaceAll('-', ' ');
+    final episode = RegExp(
+      r'(?:episode|chapter)-(\d+)',
+    ).firstMatch(r.episodeSlug)?.group(1);
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openEpisodeSlug(
+          context,
+          r.episodeSlug,
+          animeSlug: r.animeSlug,
+          animeTitle: r.animeTitle,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Poster(r.poster, width: 66, height: 92, label: judul),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.read<AppState>().catalog.mode == 'anime' ||
+                              context.read<AppState>().catalog.mode == 'donghua'
+                          ? 'TERAKHIR DITONTON'
+                          : 'TERAKHIR DIBACA',
+                      style: TextStyle(
+                        color: K.accent,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (episode != null) ...[
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: K.primaryBrush,
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          'Episode $episode',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(KyoraIcons.chevronRight, size: 20, color: K.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barisTab() {
+    final dimens = KyoraDimensScope.of(context);
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: K.surface,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < 3; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  constraints: BoxConstraints(minHeight: dimens.tabTinggiMin),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: _tab == i ? K.primaryBrush : null,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Text(
+                    const ['Overview', 'Komentar', 'Riwayat'][i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _tab == i ? Colors.white : K.muted,
+                      fontSize: dimens.tabFontSp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /* ------------------------------------------------------------ afinitas ---- */
+
+  Widget _seksiAfinitas(
+    PublicProfile p, {
+    required bool self,
+    required List<AffinityEntry> hubungan,
+  }) {
+    final a = _affinity;
+    final pink = gayaAfinitas(AffinityKind.partner).$1;
+    final keterangan = switch (a) {
+      null => 'Memuat hubungan…',
+      _ when !a.visible => 'Afinitas disembunyikan oleh pemilik profil.',
+      _ when hubungan.isEmpty =>
+        self
+            ? 'Ajak pasangan, sahabat, dan lainnya lewat tab Explore'
+            : 'Belum ada hubungan yang ditampilkan.',
+      _ => null,
+    };
+    // Orbit penuh bila ada hubungan, atau profil sendiri yang terlihat
+    // (simpul kosong jadi ajakan). Selain itu cukup pusat + keterangan,
+    // seperti Kotlin saat nodes kosong.
+    final tampilOrbit = hubungan.isNotEmpty || (self && a != null && a.visible);
+    return Container(
+      padding: const EdgeInsets.only(top: 13, bottom: 12),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(KyoraIcons.favorite, color: pink, size: 17),
+                const SizedBox(width: 8),
+                const Text(
+                  'AFINITAS',
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .8,
+                  ),
+                ),
+                if (hubungan.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pink.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Text(
+                      '${hubungan.length} HUBUNGAN',
+                      style: TextStyle(
+                        color: pink,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          BarisChipJenisAfinitas(hubungan),
+          if (tampilOrbit)
+            AfinitasOrbit(
+              avatarUrl: p.avatarUrl,
+              avatarFrame: p.avatarFrame,
+              userId: p.id,
+              aktif: hubungan,
+              hanyaTerisi: true,
+              namaPusat: p.displayName,
+              keterangan: keterangan,
+              onBuka: (e) => _bukaProfil(e.userId),
+              onTambah: (_) {},
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                children: [
+                  Center(
+                    child: FramedAvatar(
+                      url: p.avatarUrl,
+                      size: 62,
+                      frameId: p.avatarFrame,
+                      userId: p.id,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    p.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (keterangan != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                      child: Text(
+                        keterangan,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (!self && a != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: _aksiAfinitas(p, a),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Aksi pair afinitas — semua keadaan Kotlin UserProfileScreen:900-947.
+  Widget _aksiAfinitas(PublicProfile p, AffinityProfile a) {
+    final pair = a.pair;
+    final cloud = context.read<AppState>().cloud;
+    switch (aksiAfinitasPair(a, isSelf: false)) {
+      case AksiAfinitasPair.terhubung:
+        return _barisStatus(
+          'Kalian terhubung sebagai ${pair!.kind.label.toLowerCase()}.',
+          gayaAfinitas(pair.kind).$1,
+          pair.kind,
+          [
+            _pilAksi(
+              'Akhiri',
+              K.rose.withValues(alpha: .14),
+              K.rose,
+              _busy ? null : () => _konfirmasiAkhiri(p, pair),
+            ),
+          ],
+        );
+      case AksiAfinitasPair.pendingBukanTeman:
+        return _barisStatus(
+          'Berteman dulu untuk melanjutkan permintaan Afinitas.',
+          K.muted,
+          pair!.kind,
+          [
+            if (pair.fromMe)
+              _pilAksi(
+                'Batalkan',
+                K.muted.withValues(alpha: .16),
+                K.text,
+                _busy ? null : () => _act(() => cloud.cancelAffinity(pair.id)),
+              )
+            else
+              _pilAksi(
+                'Tolak',
+                K.rose.withValues(alpha: .14),
+                K.rose,
+                _busy
+                    ? null
+                    : () => _act(
+                        () => cloud.decideAffinity(pair.id, pair.kind, false),
+                      ),
+              ),
+          ],
+        );
+      case AksiAfinitasPair.pendingKeluar:
+        return _barisStatus(
+          'Permintaan ${pair!.kind.label.toLowerCase()} sudah dikirim.',
+          K.muted,
+          pair.kind,
+          [
+            _pilAksi(
+              'Batalkan',
+              K.muted.withValues(alpha: .16),
+              K.text,
+              _busy ? null : () => _act(() => cloud.cancelAffinity(pair.id)),
+            ),
+          ],
+        );
+      case AksiAfinitasPair.pendingMasuk:
+        return _barisStatus(
+          '${p.displayName} mengajak ${pair!.kind.label.toLowerCase()}.',
+          K.muted,
+          pair.kind,
+          [
+            _pilAksi(
+              'Terima',
+              K.accent,
+              Colors.white,
+              _busy
+                  ? null
+                  : () => _act(
+                      () => cloud.decideAffinity(pair.id, pair.kind, true),
+                    ),
+            ),
+            const SizedBox(width: 6),
+            _pilAksi(
+              'Tolak',
+              K.rose.withValues(alpha: .14),
+              K.rose,
+              _busy
+                  ? null
+                  : () => _act(
+                      () => cloud.decideAffinity(pair.id, pair.kind, false),
+                    ),
+            ),
+          ],
+        );
+      case AksiAfinitasPair.jeda:
+        return const Text(
+          'Permintaan baru ke orang ini tersedia setelah jeda 24 jam.',
+          style: TextStyle(color: K.muted, fontSize: 10.5),
+        );
+      case AksiAfinitasPair.bisaMinta:
+        return SizedBox(
+          width: double.infinity,
+          height: 42,
+          child: FilledButton(
+            onPressed: _busy ? null : () => _mintaAfinitas(p),
+            child: Text(
+              'Minta afinitas dengan ${p.displayName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        );
+      case AksiAfinitasPair.permintaanDimatikan:
+        return const Text(
+          'Pengguna ini sedang tidak menerima permintaan afinitas.',
+          style: TextStyle(color: K.muted, fontSize: 10.5),
+        );
+      case AksiAfinitasPair.belumTeman:
+        return const Text(
+          'Berteman dulu untuk meminta Afinitas.',
+          style: TextStyle(color: K.muted, fontSize: 10.5),
+        );
+      case AksiAfinitasPair.sembunyi:
+      case AksiAfinitasPair.tidakAda:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Future<void> _mintaAfinitas(PublicProfile p) async {
+    final kind = await showDialog<AffinityKind>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Minta afinitas'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Pilih jenis hubungan. ${p.displayName} harus menyetujui '
+              'permintaanmu.',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < AffinityKind.semua.length; i += 2) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: PilihJenisAfinitas(
+                      kind: AffinityKind.semua[i],
+                      onTap: () => Navigator.pop(dialog, AffinityKind.semua[i]),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < AffinityKind.semua.length
+                        ? PilihJenisAfinitas(
+                            kind: AffinityKind.semua[i + 1],
+                            onTap: () => Navigator.pop(
+                              dialog,
+                              AffinityKind.semua[i + 1],
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              if (i + 2 < AffinityKind.semua.length) const SizedBox(height: 8),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    );
+    if (kind == null || !mounted) return;
+    await _act(
+      () => context.read<AppState>().cloud.requestAffinity(p.id, kind),
+    );
+  }
+
+  Future<void> _konfirmasiAkhiri(PublicProfile p, AffinityEntry pair) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Akhiri hubungan?'),
+        content: Text(
+          'Afinitas ${pair.kind.label.toLowerCase()} dengan '
+          '${p.displayName} akan berakhir. Permintaan baru bisa dikirim '
+          'setelah 24 jam.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Akhiri', style: TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    await _act(() => context.read<AppState>().cloud.endAffinity(pair.id));
+  }
+
+  Widget _barisStatus(
+    String teks,
+    Color warnaTeks,
+    AffinityKind kind,
+    List<Widget> aksi,
+  ) => Row(
+    children: [
+      IkonRelasiAfinitas(kind),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          teks,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: warnaTeks,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      ...aksi,
+    ],
+  );
+
+  Widget _pilAksi(String label, Color latar, Color teks, VoidCallback? onTap) =>
+      Material(
+        color: latar,
+        borderRadius: BorderRadius.circular(50),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: teks,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /* ------------------------------------------------------------ aktivitas ---- */
+
+  Widget _seksiAktivitas(PublicProfile p) {
+    final activity = _activity;
+    if (activity == null) {
+      return _kosongAktivitas(
+        KyoraIcons.history,
+        'Aktivitas belum bisa dimuat',
+      );
+    }
+    if (!activity.visible) {
+      return _kosongAktivitas(
+        KyoraIcons.lock,
+        '${p.displayName} menyembunyikan aktivitasnya',
+      );
+    }
+    final komentar = _tab == 1;
+    final total = komentar ? activity.comments.length : activity.history.length;
+    if (total == 0) {
+      return _kosongAktivitas(
+        komentar ? KyoraIcons.chatBubble : KyoraIcons.history,
+        komentar ? 'Belum ada komentar' : 'Belum ada riwayat tontonan',
+      );
+    }
+    return Column(
+      children: [
+        if (komentar)
+          for (final c in activity.comments.take(_jumlah)) _kartuKomentar(c)
+        else
+          for (final h in activity.history.take(_jumlah)) _kartuRiwayat(h),
+        if (total > _jumlah)
+          Material(
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(50),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _jumlah += 10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Text(
+                    'Tampilkan lebih banyak',
+                    style: TextStyle(
+                      color: K.accent,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _kosongAktivitas(IconData ikon, String teks) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Column(
+      children: [
+        Icon(ikon, size: 24, color: K.muted),
+        const SizedBox(height: 8),
+        Text(
+          teks,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  Widget _kartuPoster({
+    required String poster,
+    required String judul,
+    required String lencana,
+    required VoidCallback onTap,
+    required List<Widget> isi,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Material(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 84,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Poster(poster, label: judul),
+                    if (lencana.isNotEmpty)
+                      Positioned(
+                        left: 5,
+                        bottom: 5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .62),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            lencana,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 19 / 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      ...isi,
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );
-}
 
-class _Kosong extends StatelessWidget {
-  const _Kosong(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-    child: Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
-  );
+  Widget _kartuKomentar(ProfileComment c) {
+    final meta = [
+      if (c.isReply) 'Membalas',
+      if (labelEpisodeProfil(c.episodeSlug).isNotEmpty)
+        labelEpisodeProfil(c.episodeSlug),
+      if (laluProfil(c.createdAt).isNotEmpty) laluProfil(c.createdAt),
+    ].join(' • ');
+    return _kartuPoster(
+      poster: c.poster,
+      judul: judulKomentarProfil(c),
+      lencana: '',
+      onTap: () => openEpisodeSlug(
+        context,
+        c.episodeSlug,
+        animeSlug: c.animeSlug,
+        animeTitle: c.animeTitle,
+        komentarId: c.id.isEmpty ? null : c.id,
+      ),
+      isi: [
+        Text(
+          meta,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: K.muted, fontSize: 12.5),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isiKomentarProfil(c.body),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: K.text.withValues(alpha: .9),
+            fontSize: 13,
+            height: 17 / 13,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _kartuRiwayat(WatchEntry h) {
+    final judul = h.animeTitle.isNotEmpty
+        ? h.animeTitle
+        : h.animeSlug.replaceAll('-', ' ').isNotEmpty
+        ? h.animeSlug.replaceAll('-', ' ')
+        : h.episodeSlug;
+    final persen = '${(h.progress * 100).toInt()}%';
+    final episode = h.episodeTitle.isNotEmpty
+        ? h.episodeTitle
+        : labelEpisodeProfil(h.episodeSlug);
+    final meta = [
+      if (episode.isNotEmpty) episode,
+      if (laluProfil(h.updatedAt).isNotEmpty) laluProfil(h.updatedAt),
+    ].join(' • ');
+    return _kartuPoster(
+      poster: h.poster,
+      judul: judul,
+      lencana: h.durationMs > 0 ? persen : '',
+      onTap: () => openEpisodeSlug(
+        context,
+        h.episodeSlug,
+        animeSlug: h.animeSlug,
+        animeTitle: h.animeTitle,
+      ),
+      isi: [
+        Text(
+          meta,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: K.muted, fontSize: 12.5),
+        ),
+        if (h.durationMs > 0) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(50),
+            child: LinearProgressIndicator(
+              value: h.progress,
+              minHeight: 4,
+              backgroundColor: K.hairline,
+              color: K.accent,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '$persen ditonton',
+            style: const TextStyle(color: K.muted, fontSize: 11),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// Baris moderasi mute di profil publik — port blok mute

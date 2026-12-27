@@ -68,11 +68,87 @@ class AffinityProfile {
           ? AffinityEntry.fromJson(objectOf(j['pair']))
           : null,
       canRequest = j['can_request'] == true,
-      requestEnabled = j['requests_enabled'] != false,
+      // Server mengirim `request_enabled` (tunggal) di /affinity/profile;
+      // `requests_enabled` hanya bentuk preferensi /affinity.
+      requestEnabled = j['request_enabled'] != false,
       isFriend = j['is_friend'] == true;
   final bool visible, canRequest, requestEnabled, isFriend;
   final List<AffinityEntry> relationships;
   final AffinityEntry? pair;
+}
+
+/// Keadaan pertemanan dengan satu profil — `GET /friends/profile`
+/// (cermin `FriendProfile`/`parseFriendProfile` Kotlin Inbox.kt).
+class FriendProfile {
+  FriendProfile.fromJson(Json j)
+    : pair = j['pair'] is Map ? ChatPerson.friend(objectOf(j['pair'])) : null,
+      pairStatus = textOf(objectOf(j['pair'])['status']),
+      pairFromMe = objectOf(j['pair'])['from_me'] == true,
+      canRequest = j['can_request'] == true,
+      isFriend = j['is_friend'] == true;
+  const FriendProfile.kosong()
+    : pair = null,
+      pairStatus = '',
+      pairFromMe = false,
+      canRequest = false,
+      isFriend = false;
+  final ChatPerson? pair;
+  final String pairStatus;
+  final bool pairFromMe, canRequest, isFriend;
+  bool get pendingKeluar => pairStatus == 'pending' && pairFromMe;
+  bool get pendingMasuk => pairStatus == 'pending' && !pairFromMe;
+}
+
+/// Aksi afinitas yang berlaku terhadap profil yang dibuka — urutan
+/// pemeriksaan persis blok `when` Kotlin UserProfileScreen.kt:900-947.
+/// Server: `can_request` hanya true bila sudah berteman, tidak ada pair
+/// aktif, tidak dalam jeda 24 jam, dan permintaan tidak dimatikan.
+enum AksiAfinitasPair {
+  sembunyi,
+  terhubung,
+  pendingBukanTeman,
+  pendingKeluar,
+  pendingMasuk,
+  jeda,
+  bisaMinta,
+  permintaanDimatikan,
+  belumTeman,
+  tidakAda,
+}
+
+AksiAfinitasPair aksiAfinitasPair(AffinityProfile? a, {required bool isSelf}) {
+  if (isSelf || a == null) return AksiAfinitasPair.sembunyi;
+  final pair = a.pair;
+  if (pair?.status == 'accepted') return AksiAfinitasPair.terhubung;
+  if (pair?.status == 'pending' && !a.isFriend) {
+    return AksiAfinitasPair.pendingBukanTeman;
+  }
+  if (pair?.status == 'pending' && pair!.fromMe) {
+    return AksiAfinitasPair.pendingKeluar;
+  }
+  if (pair?.status == 'pending') return AksiAfinitasPair.pendingMasuk;
+  if (pair?.status == 'ended' || pair?.status == 'declined') {
+    return AksiAfinitasPair.jeda;
+  }
+  if (a.canRequest) return AksiAfinitasPair.bisaMinta;
+  if (!a.requestEnabled) return AksiAfinitasPair.permintaanDimatikan;
+  if (!a.isFriend) return AksiAfinitasPair.belumTeman;
+  return AksiAfinitasPair.tidakAda;
+}
+
+/// Saringan tambah-afinitas: hanya dari daftar teman sendiri, cocok nama
+/// atau ID publik (persis Kotlin AfinitasScreen.kt:322-326), bukan
+/// pencarian semua akun.
+List<ChatPerson> saringTemanAfinitas(List<ChatPerson> teman, String kata) {
+  final q = kata.trim().toLowerCase();
+  if (q.isEmpty) return List.of(teman);
+  return teman
+      .where(
+        (f) =>
+            f.name.toLowerCase().contains(q) ||
+            f.publicId.toLowerCase().contains(q),
+      )
+      .toList();
 }
 
 /* ------------------------------------------------------------------ Kyrstal ---- */

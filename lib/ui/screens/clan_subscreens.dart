@@ -7,11 +7,13 @@ import 'package:provider/provider.dart';
 import '../../core/config.dart';
 import '../../data/media_upload.dart';
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/level.dart';
 import '../widgets/warna_nama.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_extras.dart';
@@ -576,13 +578,14 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             if (caption.isNotEmpty || !isPhoto)
               Padding(
                 padding: EdgeInsets.only(top: isPhoto ? 6 : 0),
-                child: Text(
+                child: TeksMention(
                   isPhoto ? caption : m.body,
                   style: const TextStyle(
                     color: K.text,
                     fontSize: 13.5,
                     height: 1.4,
                   ),
+                  onMention: (h) => bukaProfilMention(context, h),
                 ),
               ),
           ],
@@ -2125,6 +2128,8 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                     tag: widget.tagClan,
                     emblem: emblemPreview,
                     warna: warnaHexClan(hexPreview, w),
+                    warnaHex: hexPreview,
+                    tier: kodeTierClanDariLevel(widget.levelClan),
                     level: widget.levelClan,
                     tinggi: 44,
                   ),

@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
@@ -1311,13 +1312,14 @@ class _CommentTile extends StatelessWidget {
                     onDelete: canDelete ? onDelete : null,
                   )
                 else
-                  Text(
+                  TeksMention(
                     comment.body,
                     style: TextStyle(
                       color: K.text,
                       fontSize: compact ? 14 : 15,
                       height: 21 / 15,
                     ),
+                    onMention: (h) => bukaProfilMention(context, h),
                   ),
                 const SizedBox(height: 4),
                 Wrap(

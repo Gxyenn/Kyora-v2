@@ -13,6 +13,15 @@ import 'public_profile_screen.dart';
 import '../widgets/common.dart';
 import '../kyora_icons.dart';
 
+/// Teks hadiah harian clan dari payload `daily-reward`:
+/// `+X Kyrstal · +Y XP` (Kotlin `ClanBeranda`). XP disembunyikan bila
+/// server lama tidak mengirim `reward_xp`.
+String teksHadiahHarianClan(Json h) {
+  final xp = intOf(h['reward_xp']);
+  return 'Klaim harian +${ribuan(intOf(h['reward_kyrstal']))} Kyrstal'
+      '${xp > 0 ? ' · +${ribuan(xp)} XP' : ''}';
+}
+
 /// Kepala halaman clan: plat, level, statistik, donasi, menu, pengumuman.
 class ClanHome extends StatefulWidget {
   const ClanHome({
@@ -172,7 +181,7 @@ class _ClanHomeState extends State<ClanHome> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Klaim harian ${ribuan(intOf(h['reward_kyrstal']))} Kyr\nGrade ${intOf(h['grade'])}, bonus ${intOf(h['grade_bonus_pct'])}%',
+                  '${teksHadiahHarianClan(h)}\nGrade ${intOf(h['grade'])}, bonus ${intOf(h['grade_bonus_pct'])}%',
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
@@ -214,7 +223,17 @@ class _ClanHomeState extends State<ClanHome> {
       children: [
         HeroClan(
           profil: profil,
-          onTap: () => openPage(context, ClanBadgeScreen(level: profil.level)),
+          onTap: () => openPage(
+            context,
+            ClanBadgeScreen(
+              level: profil.clan.unlockAll
+                  ? profil.clan.levelBadge
+                  : profil.level,
+              tag: profil.clan.tag,
+              emblem: profil.clan.emblem,
+              warnaHex: profil.clan.warnaHex,
+            ),
+          ),
         ),
         if (profil.topContributors.isNotEmpty) ...[
           const Text(
@@ -230,6 +249,10 @@ class _ClanHomeState extends State<ClanHome> {
             BarisKontributorClan(
               peringkat: i + 1,
               kontributor: profil.topContributors[i],
+              clan: profil.clan,
+              levelClan: profil.clan.unlockAll
+                  ? profil.clan.levelBadge
+                  : profil.level,
               onTap: () => openPage(
                 context,
                 PublicProfileScreen(userId: profil.topContributors[i].userId),

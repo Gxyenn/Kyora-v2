@@ -10,7 +10,21 @@ import 'clan_ui.dart';
 import 'common.dart';
 
 export '../../data/lencana_pengguna.dart'
-    show LencanaClan, aksesGifAvatar, catatLencanaPengguna, lencanaClan;
+    show
+        LencanaClan,
+        aksesGifAvatar,
+        catatLencanaClanManual,
+        catatLencanaPengguna,
+        indeksStyleClanDariKode,
+        indeksStyleClanDariLevel,
+        kodeTierClan,
+        kodeTierClanDariLevel,
+        lencanaClan,
+        levelAwalStyleClan,
+        namaTierClan,
+        peringkatBadgeClanDariLevel,
+        romawiPeringkatClan,
+        warnaTierClanHex;
 
 /// Buka clan dari badge/plat yang diketuk.
 ///
@@ -43,6 +57,7 @@ Future<void> bukaClanDariBadge(
             ...lencanaClan.value,
             userId: (
               tag: lama.tag,
+              tier: lama.tier,
               warna: lama.warna,
               emblem: lama.emblem,
               clanId: id,
@@ -73,14 +88,22 @@ class PlatClanKetuk extends StatelessWidget {
     required this.emblem,
     required this.warna,
     required this.level,
-    this.tinggi = 28,
+    this.tinggi = 30,
     this.clanId = '',
     this.userId = '',
+    this.tier = '',
+    this.warnaHex,
+    this.sentuhMin = 40,
   });
-  final String tag, emblem, clanId, userId;
+  final String tag, emblem, clanId, userId, tier;
   final Color warna;
+  final String? warnaHex;
   final int level;
   final double tinggi;
+
+  /// Area sentuh minimal; permukaan ber tinggi tetap (ticker) boleh
+  /// menyamakannya dengan tinggi visual supaya baris tidak melar.
+  final double sentuhMin;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -90,7 +113,7 @@ class PlatClanKetuk extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => bukaClanDariBadge(context, clanId: clanId, userId: userId),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        constraints: BoxConstraints(minWidth: sentuhMin, minHeight: sentuhMin),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
@@ -98,6 +121,8 @@ class PlatClanKetuk extends StatelessWidget {
             tag: tag,
             emblem: emblem,
             warna: warna,
+            warnaHex: warnaHex,
+            tier: tier,
             level: level,
             tinggi: tinggi,
           ),
@@ -109,10 +134,20 @@ class PlatClanKetuk extends StatelessWidget {
 
 /// Plat clan (emblem + tag) milik [userId], dipasang di samping badge
 /// level. Diketuk membuka clan pemiliknya. Kosong selama datanya belum ada.
+///
+/// Persis chip Kotlin (`LencanaClanChip`): tinggi bawaan 30 dan ornamen
+/// memakai awal tier-nya (level persis clan tidak ikut payload per-user),
+/// warna/emblem gacha menang atas warna/emblem tier.
 class LencanaClanUser extends StatelessWidget {
-  const LencanaClanUser(this.userId, {super.key, this.tinggi = 28});
+  const LencanaClanUser(
+    this.userId, {
+    super.key,
+    this.tinggi = 30,
+    this.sentuhMin = 40,
+  });
   final String userId;
   final double tinggi;
+  final double sentuhMin;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -120,14 +155,18 @@ class LencanaClanUser extends StatelessWidget {
     builder: (_, peta, _) {
       final l = peta[userId];
       if (l == null) return const SizedBox.shrink();
+      final indeks = indeksStyleClanDariKode(l.tier);
       return PlatClanKetuk(
         tag: l.tag,
         emblem: l.emblem,
-        warna: warnaHexClan(l.warna, const Color(0xFF64748B)),
-        level: 1,
+        warna: warnaTierClan(indeks),
+        warnaHex: l.warna,
+        tier: l.tier,
+        level: levelAwalStyleClan(indeks),
         tinggi: tinggi,
         clanId: l.clanId,
         userId: userId,
+        sentuhMin: sentuhMin,
       );
     },
   );

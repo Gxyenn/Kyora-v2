@@ -21,6 +21,23 @@ import 'background_adjust_screen.dart';
 import 'image_crop_screen.dart';
 import 'premium_screen.dart';
 
+/// Sisa jeda ganti nama/username dari `*_change_available_at` (epoch ms):
+/// `Bisa diganti lagi dalam X hari Y jam`, kosong bila sudah boleh diganti
+/// (cerminan `teksSisaHari` + `handleCooldownLeft` Kotlin).
+String teksSisaJedaProfil(int availableAt, {int? sekarang}) {
+  final sisa =
+      availableAt - (sekarang ?? DateTime.now().millisecondsSinceEpoch);
+  if (availableAt <= 0 || sisa <= 0) return '';
+  final hari = sisa ~/ 86400000;
+  final jam = (sisa % 86400000) ~/ 3600000;
+  final teks = hari > 0
+      ? '$hari hari $jam jam'
+      : jam > 0
+      ? '$jam jam'
+      : '${(sisa ~/ 60000).clamp(1, 59)} menit';
+  return 'Bisa diganti lagi dalam $teks';
+}
+
 /// Edit Profil — port `ProfileSettingsScreen.kt`: foto/avatar (potong + ikon),
 /// banner/background (blur, zoom, geser), nama/bio/username, lencana & bingkai,
 /// serta privasi aktivitas publik.
@@ -649,7 +666,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                               IgnorePointer(
                                 ignoring: _busy,
                                 child: switch (_tab) {
-                                  0 => _identitas(),
+                                  0 => _identitas(user),
                                   1 => _badge(user),
                                   2 => _bingkai(user),
                                   _ => _privasiCard(context),
@@ -686,41 +703,59 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ),
       );
 
-  Widget _identitas() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _labelField('Nama tampilan', '${_nama.text.length}/24'),
-      TextField(
-        controller: _nama,
-        maxLength: 24,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(counterText: ''),
-      ),
-      const SizedBox(height: 16),
-      _labelField('Username', '${_handle.text.length}/20'),
-      TextField(
-        controller: _handle,
-        maxLength: 20,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: const InputDecoration(
-          prefixText: '@',
-          counterText: '',
-          helperText: 'Bisa diganti 1× per 7 hari',
+  Widget _identitas(UserProfile user) {
+    // Sisa jeda dari `/me` (`name/handle_change_available_at`, epoch ms)
+    // yang ikut tersimpan mentah di `user.data`; pemilik bebas jeda.
+    final bebasJeda = AppConfig.isOwner(user.email) || user.isOwner;
+    final sisaNama = bebasJeda
+        ? ''
+        : teksSisaJedaProfil(intOf(user.data['name_change_available_at']));
+    final sisaHandle = bebasJeda
+        ? ''
+        : teksSisaJedaProfil(intOf(user.data['handle_change_available_at']));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _labelField('Nama tampilan', '${_nama.text.length}/24'),
+        TextField(
+          controller: _nama,
+          maxLength: 24,
+          enabled: sisaNama.isEmpty,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            counterText: '',
+            helperText: sisaNama.isEmpty ? null : sisaNama,
+          ),
         ),
-      ),
-      const SizedBox(height: 16),
-      _labelField('Bio', '${_bio.text.length}/160'),
-      TextField(
-        controller: _bio,
-        maxLength: 160,
-        minLines: 2,
-        maxLines: 4,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(counterText: ''),
-      ),
-    ],
-  );
+        const SizedBox(height: 16),
+        _labelField('Username', '${_handle.text.length}/20'),
+        TextField(
+          controller: _handle,
+          maxLength: 20,
+          enabled: sisaHandle.isEmpty,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            prefixText: '@',
+            counterText: '',
+            helperText: sisaHandle.isEmpty
+                ? 'Bisa diganti 1× per 7 hari'
+                : sisaHandle,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _labelField('Bio', '${_bio.text.length}/160'),
+        TextField(
+          controller: _bio,
+          maxLength: 160,
+          minLines: 2,
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(counterText: ''),
+        ),
+      ],
+    );
+  }
 
   Widget _labelField(String teks, String hitungan) => Padding(
     padding: const EdgeInsets.only(bottom: 8),

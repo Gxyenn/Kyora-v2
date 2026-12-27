@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
+import 'clan_badge.dart';
 import 'level.dart';
 import '../kyora_icons.dart';
 import 'tag_user.dart';
@@ -162,27 +163,51 @@ class _ChatTickerState extends State<ChatTicker> {
                                   ),
                                 ],
                               ),
-                              if (_xp != null || chat.authorTag.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  child: Row(
-                                    children: [
-                                      if (_xp != null) ...[
-                                        LencanaLevel(xp: _xp!),
-                                        const SizedBox(width: 5),
+                              // Level + badge clan (tinggi 22, persis ticker
+                              // Kotlin) + peran; badge dari store karena
+                              // payload ticker tidak membawa field clan.
+                              ValueListenableBuilder(
+                                valueListenable: lencanaClan,
+                                builder: (_, peta, _) {
+                                  final adaClan = peta.containsKey(chat.userId);
+                                  if (_xp == null &&
+                                      chat.authorTag.isEmpty &&
+                                      !adaClan) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Row(
+                                      children: [
+                                        if (_xp != null) ...[
+                                          LencanaLevel(xp: _xp!),
+                                          const SizedBox(width: 5),
+                                        ],
+                                        if (adaClan) ...[
+                                          LencanaClanUser(
+                                            chat.userId,
+                                            tinggi: 22,
+                                            sentuhMin: 22,
+                                          ),
+                                          const SizedBox(width: 5),
+                                        ],
+                                        Flexible(
+                                          child: LencanaPeranUser(
+                                            developer: chat.authorDeveloper,
+                                            admin: chat.authorAdmin,
+                                            tag: chat.authorTag,
+                                            devTagStyle: chat.authorDevTagStyle,
+                                            adminTagStyle:
+                                                chat.authorAdminTagStyle,
+                                            fontSize: 8.5,
+                                            tampilkanSemua: true,
+                                          ),
+                                        ),
                                       ],
-                                      LencanaPeranUser(
-                                        developer: chat.authorDeveloper,
-                                        admin: chat.authorAdmin,
-                                        tag: chat.authorTag,
-                                        devTagStyle: chat.authorDevTagStyle,
-                                        adminTagStyle: chat.authorAdminTagStyle,
-                                        fontSize: 8.5,
-                                        tampilkanSemua: true,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                    ),
+                                  );
+                                },
+                              ),
                               const SizedBox(height: 3),
                               Text(
                                 chat.preview,

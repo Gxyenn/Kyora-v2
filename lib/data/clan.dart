@@ -1,4 +1,5 @@
 import 'cloud_api.dart';
+import 'lencana_pengguna.dart';
 import 'models.dart';
 
 /// Kontrak rute `/clan` sama dengan `ClanApi` Kyora Kotlin.
@@ -186,6 +187,37 @@ class ClanPage<T> {
   final String nextCursor;
 }
 
+/// Clan terakhir yang dimuat per id, supaya daftar anggota (payload-nya
+/// tidak membawa tag/warna/emblem clan) tetap bisa men-seed badge anggotanya.
+final _clanTerakhir = <String, ({Clan clan, int levelTier})>{};
+
+void _ingatClan(Clan clan, {int? levelTier}) {
+  if (clan.id.isEmpty) return;
+  _clanTerakhir[clan.id] = (
+    clan: clan,
+    levelTier: levelTier ?? clan.levelBadge,
+  );
+}
+
+/// Seed badge clan untuk [userIds] dari data clan yang sudah dimuat
+/// (seeding manual Kotlin di ClanBeranda/ClanScreens): tag, tier dari
+/// [level] (bawaan `levelBadge` clan), warna/emblem gacha terpasang, dan
+/// clanId supaya badge bisa diketuk. Tanpa ini badge di chat clan kosong
+/// selama payload chat tidak membawa field clan anggota lain.
+void seedLencanaAnggotaClan(Clan clan, Iterable<String> userIds, {int? level}) {
+  if (clan.tag.trim().isEmpty) return;
+  final lencana = (
+    tag: clan.tag.trim(),
+    tier: kodeTierClanDariLevel(level ?? clan.levelBadge),
+    warna: clan.warnaHex,
+    emblem: clan.emblem,
+    clanId: clan.id,
+  );
+  for (final userId in userIds) {
+    catatLencanaClanManual(userId, lencana);
+  }
+}
+
 extension ClanApi on CloudApi {
   Future<Json> _clan(
     String method,
@@ -197,8 +229,20 @@ extension ClanApi on CloudApi {
 
   /// `null` bila pengguna belum punya clan.
   Future<Clan?> myClan() async {
-    final clan = objectOf((await _clan('GET', '/clan/me'))['clan']);
-    return clan.isEmpty ? null : Clan.fromJson(clan);
+    final data = await _clan('GET', '/clan/me');
+    final clanJson = objectOf(data['clan']);
+    final clan = clanJson.isEmpty ? null : Clan.fromJson(clanJson);
+    // Seed badge diri sendiri (persis `getMyClan` Kotlin) dari
+    // membership.user_id, supaya badge chat tidak kosong sebelum payload
+    // lain menyebut field clan pengguna.
+    final userId = textOf(objectOf(data['membership'])['user_id']);
+    if (clan == null) {
+      if (userId.isNotEmpty) catatLencanaClanManual(userId, null);
+    } else {
+      _ingatClan(clan);
+      if (userId.isNotEmpty) seedLencanaAnggotaClan(clan, [userId]);
+    }
+    return clan;
   }
 
   Future<ClanPage<Clan>> clans({
@@ -217,17 +261,18 @@ extension ClanApi on CloudApi {
         if (cursor.isNotEmpty) 'cursor': cursor,
       },
     );
-    return ClanPage(
-      objectsOf(data['items']).map(Clan.fromJson).toList(),
-      textOf(data['next_cursor']),
-    );
+    final items = objectsOf(data['items']).map(Clan.fromJson).toList();
+    items.forEach(_ingatClan);
+    return ClanPage(items, textOf(data['next_cursor']));
   }
 
   Future<ClanView> clanDetail(String id) async {
     final data = await _clan('GET', '/clan/$id');
     final viewer = objectOf(data['viewer']);
+    final clan = Clan.fromJson(objectOf(data['clan']));
+    _ingatClan(clan);
     return ClanView(
-      Clan.fromJson(objectOf(data['clan'])),
+      clan,
       isMember: viewer['is_member'] == true,
       pendingRequestId: textOf(viewer['pending_request_id']),
       pendingInviteId: textOf(viewer['pending_invite_id']),
@@ -251,10 +296,18 @@ extension ClanApi on CloudApi {
         if (cursor.isNotEmpty) 'cursor': cursor,
       },
     );
-    return ClanPage(
-      objectsOf(data['items']).map(ClanMember.fromJson).toList(),
-      textOf(data['next_cursor']),
-    );
+    final items = objectsOf(data['items']).map(ClanMember.fromJson).toList();
+    // Seed badge semua anggota dari clan yang sudah dimuat (detail/profil/
+    // clan sendiri biasanya dimuat sebelum daftar anggota).
+    final dikenal = _clanTerakhir[id];
+    if (dikenal != null) {
+      seedLencanaAnggotaClan(
+        dikenal.clan,
+        items.map((m) => m.userId),
+        level: dikenal.levelTier,
+      );
+    }
+    return ClanPage(items, textOf(data['next_cursor']));
   }
 
   /// Biaya (Kyrstal) dan level minimal untuk membuat clan.
@@ -284,7 +337,9 @@ extension ClanApi on CloudApi {
         'membership_type': membershipType,
       },
     );
-    return Clan.fromJson(objectOf(data['clan']));
+    final clan = Clan.fromJson(objectOf(data['clan']));
+    _ingatClan(clan);
+    return clan;
   }
 
   Future<void> joinClan(String id) => _clan('POST', '/clan/$id/join');
@@ -1086,8 +1141,23 @@ class ClanDonationReport {
 }
 
 extension ClanBerandaApi on CloudApi {
-  Future<ClanProfile> clanProfile(String id) async =>
-      ClanProfile.fromJson(await _clan('GET', '/clan/$id/profile'));
+  Future<ClanProfile> clanProfile(String id) async {
+    final profil = ClanProfile.fromJson(
+      await _clan('GET', '/clan/$id/profile'),
+    );
+    // Tier dari level progresi, kecuali clan terbuka-semua yang memilih
+    // tampilan badge sendiri (persis seeding ClanBeranda Kotlin).
+    final levelTier = profil.clan.unlockAll
+        ? profil.clan.levelBadge
+        : profil.level;
+    _ingatClan(profil.clan, levelTier: levelTier);
+    seedLencanaAnggotaClan(
+      profil.clan,
+      profil.topContributors.map((k) => k.userId),
+      level: levelTier,
+    );
+    return profil;
+  }
 
   /// Kontribusi XP per anggota: userId → info (`getContributionsInfo`).
   Future<Map<String, ClanContribution>> clanKontribusiAnggota(String id) async {

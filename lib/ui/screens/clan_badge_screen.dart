@@ -1,59 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../../data/lencana_pengguna.dart';
 import '../kyora_icons.dart';
+import '../theme.dart';
+import '../widgets/clan_ui.dart';
 
-// Urutan, nama, dan warna sama dengan ClanBanner.kt (satu style tiap 50 level).
-const namaTingkatClan = [
-  'Dasar',
-  'Perisai',
-  'Bintang',
-  'Kristal',
-  'Imperial',
-  'Safir',
-  'Zamrud',
-  'Rubi',
-  'Topaz',
-  'Opal',
-  'Kobalt',
-  'Giok',
-  'Amber',
-  'Obsidian',
-  'Aurora',
-  'Nova',
-  'Galaksi',
-  'Petir',
-  'Fajar',
-  'Abadi',
-];
-const _warna = [
-  0xFF64748B,
-  0xFF38BDF8,
-  0xFF7052E8,
-  0xFFF59E0B,
-  0xFFF43F5E,
-  0xFF2563EB,
-  0xFF10B981,
-  0xFFE11D48,
-  0xFFFB923C,
-  0xFFA5B4FC,
-  0xFF1D4ED8,
-  0xFF34D399,
-  0xFFD97706,
-  0xFF64748B,
-  0xFF2DD4BF,
-  0xFFE879F9,
-  0xFF8B5CF6,
-  0xFFFACC15,
-  0xFFFB7185,
-  0xFFFDE68A,
-];
-const _romawi = ['I', 'II', 'III', 'IV', 'V'];
+/// Nama 20 style badge clan (satu style tiap 50 level), sama dengan
+/// `NAMA_TINGKAT_CLAN` ClanBanner.kt.
+const namaTingkatClan = namaTierClan;
 
-int _indeks(int level) => (level ~/ 50).clamp(0, 19);
-int _awal(int i) => i == 0 ? 1 : i * 50;
-
-/// Medali perisai: makin tinggi style, makin banyak ornamennya.
+/// Medali perisai ringkas per style; preview utama memakai [PlatClan].
 class MedaliClan extends StatelessWidget {
   const MedaliClan({super.key, required this.indeks, this.ukuran = 56});
   final int indeks;
@@ -71,7 +27,9 @@ class _Medali extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final warna = Color(_warna[i]);
+    final warna = warnaTierClan(i);
+    // Tingkat ornamen mentok di 4 (Imperial), persis badge Kotlin.
+    final tingkat = i.clamp(0, 4);
     Path poli(List<double> t) {
       final p = Path()..moveTo(t[0] * s, t[1] * s);
       for (var n = 2; n < t.length; n += 2) {
@@ -80,9 +38,9 @@ class _Medali extends CustomPainter {
       return p..close();
     }
 
-    // Sayap mulai style Imperial, mahkota mulai Bintang.
-    if (i >= 4) {
-      final sayap = Paint()..color = Color.lerp(warna, Colors.white, .45)!;
+    // Sayap emas mulai tingkat 4, mahkota mulai tingkat 2.
+    if (tingkat >= 4) {
+      final sayap = Paint()..color = const Color(0xFFF5B301);
       canvas.drawPath(poli([.24, .34, 0, .24, .1, .52, .26, .62]), sayap);
       canvas.drawPath(poli([.76, .34, 1, .24, .9, .52, .74, .62]), sayap);
     }
@@ -99,7 +57,7 @@ class _Medali extends CustomPainter {
           ],
         ).createShader(Offset.zero & size),
     );
-    if (i >= 1) {
+    if (tingkat >= 1) {
       canvas.drawPath(
         poli([.3, .32, .7, .32, .67, .64, .5, .81, .33, .64]),
         Paint()
@@ -112,7 +70,7 @@ class _Medali extends CustomPainter {
       poli([.5, .38, .62, .52, .5, .7, .38, .52]),
       Paint()..color = Colors.white,
     );
-    if (i >= 2) {
+    if (tingkat >= 2) {
       canvas.drawPath(
         poli([.3, .2, .28, .02, .41, .12, .5, 0, .59, .12, .72, .02, .7, .2]),
         Paint()..color = const Color(0xFFF5B301),
@@ -124,17 +82,26 @@ class _Medali extends CustomPainter {
   bool shouldRepaint(_Medali old) => old.i != i;
 }
 
-/// Kartu badge aktif beserta progres ke style berikutnya.
+/// Kartu badge aktif beserta progres ke style berikutnya. [tag], [emblem],
+/// dan [warnaHex] adalah identitas clan terpasang untuk preview persis;
+/// kosong berarti preview memakai tag `CLAN` + emblem/warna tier.
 class KartuBadgeClan extends StatelessWidget {
-  const KartuBadgeClan({super.key, required this.level});
+  const KartuBadgeClan({
+    super.key,
+    required this.level,
+    this.tag = '',
+    this.emblem = '',
+    this.warnaHex = '',
+  });
   final int level;
+  final String tag, emblem, warnaHex;
 
   @override
   Widget build(BuildContext context) {
-    final i = _indeks(level);
-    final warna = Color(_warna[i]);
-    final berikut = i < 19 ? _awal(i + 1) : null;
-    final peringkat = ((level - i * 50) ~/ 10).clamp(0, 4);
+    final i = indeksStyleClanDariLevel(level);
+    final warna = warnaHexClan(warnaHex, warnaTierClan(i));
+    final berikut = i < 19 ? levelAwalStyleClan(i + 1) : null;
+    final peringkat = peringkatBadgeClanDariLevel(level);
     return Material(
       color: warna.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(22),
@@ -142,21 +109,34 @@ class KartuBadgeClan extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => ClanBadgeScreen(level: level),
+            builder: (_) => ClanBadgeScreen(
+              level: level,
+              tag: tag,
+              emblem: emblem,
+              warnaHex: warnaHex,
+            ),
           ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              MedaliClan(indeks: i, ukuran: 64),
+              PlatClan(
+                tag: tag,
+                emblem: emblem,
+                warna: warna,
+                warnaHex: warnaHex,
+                tier: kodeTierClan[i],
+                level: level,
+                tinggi: 48,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${namaTingkatClan[i]} ${_romawi[peringkat]}',
+                      '${namaTingkatClan[i]} ${romawiPeringkatClan(peringkat)}',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -190,30 +170,85 @@ class KartuBadgeClan extends StatelessWidget {
   }
 }
 
-/// Daftar semua style badge dan level pembukanya.
+/// Daftar semua style badge dan level pembukanya, dengan preview plat
+/// memakai tag asli clan per style (tinggi 36) dan per peringkat I–V
+/// (tinggi 34), persis `KelolaBadge` ClanKelola.kt. [emblem]/[warnaHex]
+/// terpasang hanya dipakai preview badge aktif di kepala layar; preview
+/// style/peringkat memakai emblem + warna tier-nya sendiri.
 class ClanBadgeScreen extends StatelessWidget {
-  const ClanBadgeScreen({super.key, required this.level});
+  const ClanBadgeScreen({
+    super.key,
+    required this.level,
+    this.tag = '',
+    this.emblem = '',
+    this.warnaHex = '',
+  });
   final int level;
+  final String tag, emblem, warnaHex;
 
   @override
   Widget build(BuildContext context) {
-    final aktif = _indeks(level);
+    final aktif = indeksStyleClanDariLevel(level);
+    final warnaAktif = warnaHexClan(warnaHex, warnaTierClan(aktif));
     return Scaffold(
       backgroundColor: K.background,
       appBar: AppBar(title: const Text('Badge clan')),
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        itemCount: 20,
-        itemBuilder: (_, i) {
-          final terbuka = level >= _awal(i);
+        itemCount: 21,
+        itemBuilder: (_, n) {
+          if (n == 0) {
+            // Badge aktif terpasang (Kotlin: tinggi 62 di kartu Kelola).
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+              decoration: BoxDecoration(
+                color: warnaAktif.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  PlatClan(
+                    tag: tag,
+                    emblem: emblem,
+                    warna: warnaAktif,
+                    warnaHex: warnaHex,
+                    tier: kodeTierClan[aktif],
+                    level: level,
+                    tinggi: 62,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${namaTingkatClan[aktif]} '
+                    '${romawiPeringkatClan(peringkatBadgeClanDariLevel(level))}'
+                    ' · Clan Lv.$level/1000',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          final i = n - 1;
+          final terbuka = level >= levelAwalStyleClan(i);
           return Card(
-            color: i == aktif ? Color(_warna[i]).withValues(alpha: .18) : null,
+            color: i == aktif ? warnaTierClan(i).withValues(alpha: .18) : null,
             child: ExpansionTile(
               shape: const Border(),
               initiallyExpanded: i == aktif,
               leading: Opacity(
                 opacity: terbuka ? 1 : .4,
-                child: MedaliClan(indeks: i, ukuran: 46),
+                child: PlatClan(
+                  tag: tag,
+                  emblem: kodeTierClan[i],
+                  warna: warnaTierClan(i),
+                  warnaHex: warnaTierClanHex[i],
+                  tier: kodeTierClan[i],
+                  level: levelAwalStyleClan(i),
+                  tinggi: 36,
+                ),
               ),
               title: Text(namaTingkatClan[i]),
               subtitle: Text(
@@ -221,28 +256,61 @@ class ClanBadgeScreen extends StatelessWidget {
                     ? 'Aktif'
                     : terbuka
                     ? 'Terbuka'
-                    : 'Terbuka di Lv.${_awal(i)}',
+                    : 'Terbuka di Lv.${levelAwalStyleClan(i)}',
               ),
-              children: [
-                for (var r = 0; r < 5; r++)
-                  ListTile(
-                    dense: true,
-                    title: Text('${namaTingkatClan[i]} ${_romawi[r]}'),
-                    subtitle: Text(
-                      'Mulai Lv.${(i * 50 + r * 10).clamp(1, 1000)}',
-                    ),
-                    trailing: Icon(
-                      level >= i * 50 + r * 10
-                          ? KyoraIcons.checkCircle
-                          : KyoraIcons.lock,
-                      size: 18,
-                      color: level >= i * 50 + r * 10 ? K.success : K.muted,
-                    ),
-                  ),
-              ],
+              children: [for (var r = 0; r < 5; r++) _barisPeringkat(i, r)],
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _barisPeringkat(int i, int r) {
+    // Awal peringkat persis Kotlin: Dasar I di Lv.1 lalu tiap 10 level.
+    final awalStyle = i == 0 ? 0 : levelAwalStyleClan(i);
+    final lvMulai = levelAwalStyleClan(i) > awalStyle + r * 10
+        ? levelAwalStyleClan(i)
+        : awalStyle + r * 10;
+    final terbuka = level >= lvMulai;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        children: [
+          Opacity(
+            opacity: terbuka ? 1 : .4,
+            child: PlatClan(
+              tag: tag,
+              emblem: kodeTierClan[i],
+              warna: warnaTierClan(i),
+              warnaHex: warnaTierClanHex[i],
+              tier: kodeTierClan[i],
+              level: lvMulai,
+              tinggi: 34,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${namaTingkatClan[i]} ${romawiPeringkatClan(r + 1)}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'Mulai Clan Lv.$lvMulai',
+                  style: const TextStyle(color: K.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            terbuka ? KyoraIcons.checkCircle : KyoraIcons.lock,
+            size: 18,
+            color: terbuka ? K.success : K.muted,
+          ),
+        ],
       ),
     );
   }

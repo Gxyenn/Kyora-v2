@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -552,6 +553,11 @@ class _ClanKelolaState extends State<ClanKelola> {
               warna: warnaHexClan(
                 textOf(_clan['equipped_color_hex'], widget.view.clan.warnaHex),
               ),
+              warnaHex: textOf(
+                _clan['equipped_color_hex'],
+                widget.view.clan.warnaHex,
+              ),
+              tier: kodeTierClanDariLevel(widget.view.clan.levelBadge),
               level: intOf(_clan['level'], widget.view.clan.level),
               tinggi: 60,
             ),
@@ -907,76 +913,95 @@ class _ClanKelolaState extends State<ClanKelola> {
           const Text('Kamu belum punya izin upgrade clan.'),
         // Badge & Aktivitas tampil ke semua anggota (tab Kotlin Badge/Aktivitas).
         if (widget.tab == 0)
-          _seksi('Badge', 'Style badge clan saat ini', Icons.workspace_premium_rounded, [
-            Row(
-              children: [
-                PlatClan(
-                  tag: _tagClan,
-                  emblem: textOf(
-                    _clan['equipped_emblem_icon'],
-                    widget.view.clan.emblem,
-                  ),
-                  warna: warnaHexClan(
-                    textOf(
+          _seksi(
+            'Badge',
+            'Style badge clan saat ini',
+            Icons.workspace_premium_rounded,
+            [
+              Row(
+                children: [
+                  PlatClan(
+                    tag: _tagClan,
+                    emblem: textOf(
+                      _clan['equipped_emblem_icon'],
+                      widget.view.clan.emblem,
+                    ),
+                    warna: warnaHexClan(
+                      textOf(
+                        _clan['equipped_color_hex'],
+                        widget.view.clan.warnaHex,
+                      ),
+                    ),
+                    warnaHex: textOf(
                       _clan['equipped_color_hex'],
                       widget.view.clan.warnaHex,
                     ),
-                  ),
-                  level: intOf(_clan['level'], widget.view.clan.level),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Clan Lv.${intOf(_clan['level'], widget.view.clan.level)}',
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            _baris(
-              'Lihat semua style badge',
-              'Baru tiap 50 level',
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ClanBadgeScreen(
+                    tier: kodeTierClanDariLevel(widget.view.clan.levelBadge),
                     level: intOf(_clan['level'], widget.view.clan.level),
                   ),
-                ),
-              ),
-              Icons.style_rounded,
-            ),
-            if (_clan['unlock_all'] == true &&
-                const ['leader', 'vice'].contains(role)) ...[
-              const Text(
-                'Pilih tampilan badge',
-                style: TextStyle(color: K.muted, fontSize: 12.5),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (var lv = 0; lv < 1000; lv += 50)
-                    ActionChip(
-                      label: Text('Lv.${lv == 0 ? 1 : lv}'),
-                      onPressed: _sibuk
-                          ? null
-                          : () => _aksi('badge-display', {
-                              'level': lv == 0 ? 1 : lv,
-                            }),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Clan Lv.${intOf(_clan['level'], widget.view.clan.level)}',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ActionChip(
-                    label: const Text('Level asli'),
-                    onPressed: _sibuk
-                        ? null
-                        : () => _aksi('badge-display', {'level': null}),
                   ),
                 ],
               ),
+              _baris(
+                'Lihat semua style badge',
+                'Baru tiap 50 level',
+                () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ClanBadgeScreen(
+                      level: widget.view.clan.levelBadge,
+                      tag: _tagClan,
+                      emblem: textOf(
+                        _clan['equipped_emblem_icon'],
+                        widget.view.clan.emblem,
+                      ),
+                      warnaHex: textOf(
+                        _clan['equipped_color_hex'],
+                        widget.view.clan.warnaHex,
+                      ),
+                    ),
+                  ),
+                ),
+                Icons.style_rounded,
+              ),
+              if (_clan['unlock_all'] == true &&
+                  const ['leader', 'vice'].contains(role)) ...[
+                const Text(
+                  'Pilih tampilan badge',
+                  style: TextStyle(color: K.muted, fontSize: 12.5),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (var lv = 0; lv < 1000; lv += 50)
+                      ActionChip(
+                        label: Text('Lv.${lv == 0 ? 1 : lv}'),
+                        onPressed: _sibuk
+                            ? null
+                            : () => _aksi('badge-display', {
+                                'level': lv == 0 ? 1 : lv,
+                              }),
+                      ),
+                    ActionChip(
+                      label: const Text('Level asli'),
+                      onPressed: _sibuk
+                          ? null
+                          : () => _aksi('badge-display', {'level': null}),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ]),
+          ),
         if (widget.tab == 0)
           _seksi('Aktivitas', 'Riwayat aktivitas clan', KyoraIcons.history, [
             if (_aktivitas.isEmpty)
@@ -1093,28 +1118,33 @@ class _ClanKelolaState extends State<ClanKelola> {
             [_beliSlot()],
           ),
         if (widget.tab == 1 && _boleh('change_role'))
-          _seksi('Role anggota', 'Atur jabatan anggota', Icons.workspace_premium_rounded, [
-            if (diatur.isEmpty)
-              const Text('Belum ada anggota yang bisa diatur.'),
-            for (final m in diatur)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(m.name),
-                subtitle: Text(_labelRole[m.role] ?? 'Member'),
-                trailing: PopupMenuButton<String>(
-                  tooltip: 'Ganti role',
-                  enabled: !_sibuk,
-                  onSelected: (r) => _aksi(
-                    'members/${Uri.encodeComponent(m.userId)}/role',
-                    {'role': r},
+          _seksi(
+            'Role anggota',
+            'Atur jabatan anggota',
+            Icons.workspace_premium_rounded,
+            [
+              if (diatur.isEmpty)
+                const Text('Belum ada anggota yang bisa diatur.'),
+              for (final m in diatur)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.name),
+                  subtitle: Text(_labelRole[m.role] ?? 'Member'),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Ganti role',
+                    enabled: !_sibuk,
+                    onSelected: (r) => _aksi(
+                      'members/${Uri.encodeComponent(m.userId)}/role',
+                      {'role': r},
+                    ),
+                    itemBuilder: (_) => [
+                      for (final r in bisaDiberi)
+                        PopupMenuItem(value: r, child: Text(_labelRole[r]!)),
+                    ],
                   ),
-                  itemBuilder: (_) => [
-                    for (final r in bisaDiberi)
-                      PopupMenuItem(value: r, child: Text(_labelRole[r]!)),
-                  ],
                 ),
-              ),
-          ]),
+            ],
+          ),
         if (widget.tab == 1 && _boleh('kick_member'))
           _seksi(
             'Blacklist',

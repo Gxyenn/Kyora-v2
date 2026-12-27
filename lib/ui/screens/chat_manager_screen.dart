@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -428,13 +429,27 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       devTagStyle: p.devTagStyle,
       adminTagStyle: p.adminTagStyle,
     ),
-    lencana: LencanaPeranUser(
-      developer: p.isDeveloper || p.isOwner,
-      admin: p.role == 'admin',
-      tag: p.tag,
-      devTagStyle: p.devTagStyle,
-      adminTagStyle: p.adminTagStyle,
-      fontSize: 9.5,
+    // Peran + badge clan dari store (payload daftar chat/teman tidak
+    // membawa field clan, persis Kotlin yang membaca LencanaClanStore).
+    lencana: ValueListenableBuilder(
+      valueListenable: lencanaClan,
+      builder: (_, peta, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LencanaPeranUser(
+            developer: p.isDeveloper || p.isOwner,
+            admin: p.role == 'admin',
+            tag: p.tag,
+            devTagStyle: p.devTagStyle,
+            adminTagStyle: p.adminTagStyle,
+            fontSize: 9.5,
+          ),
+          if (peta.containsKey(p.id)) ...[
+            const SizedBox(width: 5),
+            LencanaClanUser(p.id, tinggi: 30, sentuhMin: 30),
+          ],
+        ],
+      ),
     ),
     title: p.name,
     subtitle: subtitle,

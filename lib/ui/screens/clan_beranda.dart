@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
@@ -134,6 +135,32 @@ class HeroClan extends StatefulWidget {
 class _HeroClanState extends State<HeroClan> {
   bool _penuh = false, _terpotong = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _seedKontributor();
+  }
+
+  @override
+  void didUpdateWidget(HeroClan old) {
+    super.didUpdateWidget(old);
+    if (old.profil != widget.profil) _seedKontributor();
+  }
+
+  /// Seed badge kontributor teratas dari data hero yang sudah ada, supaya
+  /// badge mereka di chat clan tidak kosong. Dijadwalkan sesudah frame
+  /// karena store memberi tahu pendengar di pohon widget.
+  void _seedKontributor() {
+    final p = widget.profil;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      seedLencanaAnggotaClan(
+        p.clan,
+        p.topContributors.map((k) => k.userId),
+        level: p.clan.unlockAll ? p.clan.levelBadge : p.level,
+      );
+    });
+  }
+
   Widget _stat(String nilai, String label) => Expanded(
     child: Column(
       children: [
@@ -162,7 +189,11 @@ class _HeroClanState extends State<HeroClan> {
     final clan = p.clan;
     final level = p.level;
     final levelTampil = clan.unlockAll ? clan.levelBadge : level;
-    final aksen = warnaHexClan(clan.warnaHex, K.accent);
+    // Warna gacha menang; cadangannya warna tier level, bukan aksen tema.
+    final aksen = warnaHexClan(
+      clan.warnaHex,
+      warnaTierClan(indeksStyleClanDariLevel(levelTampil)),
+    );
     final policy = switch (clan.joinPolicy) {
       'invite' => 'Undangan',
       'approval' => 'Persetujuan',
@@ -228,6 +259,8 @@ class _HeroClanState extends State<HeroClan> {
                         tag: clan.tag,
                         emblem: clan.emblem,
                         warna: aksen,
+                        warnaHex: clan.warnaHex,
+                        tier: kodeTierClanDariLevel(levelTampil),
                         level: levelTampil,
                         tinggi: 41,
                       ),
@@ -402,6 +435,28 @@ class _HeroClanState extends State<HeroClan> {
   }
 }
 
+/// Badge clan di baris anggota/kontributor: render langsung dari data clan
+/// hero bila pemanggil meneruskannya (level persis), selain itu dari store
+/// hasil seeding. Diketuk membuka clan-nya.
+Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
+  if (clan == null) {
+    return LencanaClanUser(userId, tinggi: 30, sentuhMin: 30);
+  }
+  final level = levelClan ?? clan.levelBadge;
+  return PlatClanKetuk(
+    tag: clan.tag,
+    emblem: clan.emblem,
+    warna: warnaTierClan(indeksStyleClanDariLevel(level)),
+    warnaHex: clan.warnaHex,
+    tier: kodeTierClanDariLevel(level),
+    level: level,
+    tinggi: 30,
+    sentuhMin: 30,
+    clanId: clan.id,
+    userId: userId,
+  );
+}
+
 /// Baris kontributor teratas (`BarisKontributorClan` Kotlin).
 class BarisKontributorClan extends StatelessWidget {
   const BarisKontributorClan({
@@ -409,10 +464,16 @@ class BarisKontributorClan extends StatelessWidget {
     required this.peringkat,
     required this.kontributor,
     required this.onTap,
+    this.clan,
+    this.levelClan,
   });
   final int peringkat;
   final ClanContributor kontributor;
   final VoidCallback onTap;
+
+  /// Clan pemilik baris ini + level tampilnya, untuk badge clan langsung.
+  final Clan? clan;
+  final int? levelClan;
 
   @override
   Widget build(BuildContext context) {
@@ -464,13 +525,21 @@ class BarisKontributorClan extends StatelessWidget {
                       premium: k.premium,
                       fontSize: 13.5,
                     ),
-                    _tagUser(
-                      developer: k.isDeveloper,
-                      userRole: k.userRole,
-                      tag: k.tag,
-                      devTagStyle: k.devTagStyle,
-                      adminTagStyle: k.adminTagStyle,
-                      fontSize: 9.5,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _tagUser(
+                          developer: k.isDeveloper,
+                          userRole: k.userRole,
+                          tag: k.tag,
+                          devTagStyle: k.devTagStyle,
+                          adminTagStyle: k.adminTagStyle,
+                          fontSize: 9.5,
+                        ),
+                        _badgeBarisClan(k.userId, clan, levelClan),
+                      ],
                     ),
                   ],
                 ),
@@ -502,11 +571,17 @@ class BarisAnggotaClan extends StatelessWidget {
     required this.totalXp,
     required this.onTap,
     this.trailing,
+    this.clan,
+    this.levelClan,
   });
   final ClanMember member;
   final int weeklyXp, totalXp;
   final VoidCallback onTap;
   final Widget? trailing;
+
+  /// Clan pemilik baris ini + level tampilnya, untuk badge clan langsung.
+  final Clan? clan;
+  final int? levelClan;
 
   @override
   Widget build(BuildContext context) {
@@ -587,6 +662,7 @@ class BarisAnggotaClan extends StatelessWidget {
                           adminTagStyle: m.adminTagStyle,
                           fontSize: 10.5,
                         ),
+                        _badgeBarisClan(m.userId, clan, levelClan),
                       ],
                     ),
                     if (m.bio.isNotEmpty)

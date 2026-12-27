@@ -9,10 +9,12 @@ import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../data/clan.dart';
+import '../../data/cloud_api.dart';
 import '../../data/kata_kasar.dart';
 import '../../data/push_service.dart';
 import '../theme.dart';
 import 'clan_subscreens.dart';
+import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/clan_badge.dart';
@@ -68,7 +70,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   int _cooldown = 0;
   int _quiet = 0;
   XFile? _photo;
-  List<String> _mentions = [];
+  List<SaranTag> _mentions = [];
+  ChatPeerInfo? _peerSegar;
+  bool? _peerOnline;
+  Timer? _peerPoll;
   Timer? _mentionDebounce;
 
   GlobalRoom? get _room => _rooms.where((r) => r.id == _roomId).firstOrNull;
@@ -76,7 +81,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.peer != null) ChatAktif.peer = widget.peer!.id;
+    if (widget.peer != null) {
+      ChatAktif.peer = widget.peer!.id;
+      _muatPeer();
+      _muatOnline();
+      // Status online lawan DM disegarkan tiap 15 detik (Kotlin ChatScreen).
+      _peerPoll = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _muatOnline(),
+      );
+    }
     ChatAktif.sinyal.addListener(_sinyalPush);
     _loadRooms();
   }
@@ -95,6 +109,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     _poll?.cancel();
     _tick?.cancel();
     _mentionDebounce?.cancel();
+    _peerPoll?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -297,6 +312,80 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       selection: TextSelection.collapsed(offset: next.length),
     );
     setState(() => _mentions = []);
+  }
+
+  /// Segarkan header DM dari server (`GET /inbox/peer`): nama, avatar,
+  /// frame, tag, rank, dan premium lawan bicara selalu yang terbaru.
+  Future<void> _muatPeer() async {
+    final peer = widget.peer;
+    if (peer == null) return;
+    try {
+      final segar = await context.read<AppState>().cloud.chatPeer(peer.id);
+      if (mounted && segar != null) setState(() => _peerSegar = segar);
+    } catch (_) {
+      // Header tetap memakai data lawan yang dibawa layar sebelumnya.
+    }
+  }
+
+  /// Status online lawan DM lewat `GET /people` (endpoint yang sama dengan
+  /// poll 15 detik Kotlin); gagal diam-diam, status lama dipertahankan.
+  Future<void> _muatOnline() async {
+    final peer = widget.peer;
+    if (peer == null || !mounted) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    try {
+      final profil = await context.read<AppState>().cloud.publicProfile(
+        peer.id,
+      );
+      if (mounted) setState(() => _peerOnline = profil.online);
+    } catch (_) {}
+  }
+
+  /// Ketuk `@nama` di gelembung → profil pemilik handle (`GET /handle/id`,
+  /// cadangan saran persis seperti Kotlin). Tak ditemukan: snackbar ringan.
+  Future<void> _bukaMention(String handle) async {
+    final cloud = context.read<AppState>().cloud;
+    String? id;
+    try {
+      id =
+          await cloud.handleId(handle) ??
+          (await cloud.mentionSuggestions(handle))
+              .where((s) => s.handle.toLowerCase() == handle.toLowerCase())
+              .firstOrNull
+              ?.id;
+    } catch (_) {
+      id = null;
+    }
+    if (!mounted) return;
+    if (id == null || id.isEmpty) {
+      message(context, 'Pengguna @$handle tidak ditemukan.');
+      return;
+    }
+    openPage(context, PublicProfileScreen(userId: id));
+  }
+
+  /// Hapus seluruh percakapan DM (dialog + `DELETE /inbox/thread` Kotlin),
+  /// lalu kembali ke daftar percakapan.
+  Future<void> _hapusPercakapan() async {
+    final peer = _peerSegar?.person ?? widget.peer;
+    if (peer == null) return;
+    if (!await _confirm(
+      'Delete the whole chat?',
+      'Delete all',
+      isi:
+          'All messages with ${peer.name} will be deleted for both of you, '
+          'including from notifications. You cannot undo this.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    try {
+      await context.read<AppState>().cloud.deleteChatThread(peer.id);
+      if (mounted) Navigator.of(context).maybePop();
+    } catch (e) {
+      if (mounted) message(context, e);
+    }
   }
 
   void _selectRoom(GlobalRoom room) {
@@ -625,6 +714,118 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
   }
 
+  /// Identitas lawan DM di header: avatar + nama segar dari `/inbox/peer`,
+  /// subjudul online/premium/rank, ketuk → profil orangnya (Kotlin).
+  Widget _identitasDm() {
+    final segar = _peerSegar;
+    final peer = segar?.person ?? widget.peer!;
+    final rank = segar == null
+        ? ''
+        : segar.levelRank > 0
+        ? '#${segar.levelRank} Level'
+        : segar.donorRank > 0
+        ? '#${segar.donorRank} Donatur'
+        : segar.giveawayRank > 0
+        ? '#${segar.giveawayRank} Giveaway'
+        : '';
+    final subjudul = [
+      if (_peerOnline == true) 'Online',
+      if (peer.role == 'admin') 'Admin Kyora',
+      if (peer.premium) 'Premium',
+      if (rank.isNotEmpty) rank,
+    ].join(' · ');
+    return Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () =>
+                openPage(context, PublicProfileScreen(userId: peer.id)),
+            child: Row(
+              children: [
+                FramedAvatar(
+                  url: peer.avatar,
+                  size: 36,
+                  frameId: peer.avatarFrame,
+                  userId: peer.id,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: peer.name,
+                              centang: warnaCentang(
+                                developer: peer.isDeveloper || peer.isOwner,
+                                admin: peer.role == 'admin',
+                                premium: peer.premium,
+                                tag: peer.tag,
+                                devTagStyle: peer.devTagStyle,
+                                adminTagStyle: peer.adminTagStyle,
+                              ),
+                              bingkai: bingkaiCentangUntuk(
+                                developer: peer.isDeveloper || peer.isOwner,
+                                admin: peer.role == 'admin',
+                                tag: peer.tag,
+                                devTagStyle: peer.devTagStyle,
+                                adminTagStyle: peer.adminTagStyle,
+                              ),
+                              avatarFrame: peer.avatarFrame,
+                              warna: K.text,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          LencanaPeranUser(
+                            developer: peer.isDeveloper || peer.isOwner,
+                            admin: peer.role == 'admin',
+                            tag: peer.tag,
+                            devTagStyle: peer.devTagStyle,
+                            adminTagStyle: peer.adminTagStyle,
+                            fontSize: 10.5,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          if (_peerOnline == true) ...[
+                            const Icon(Icons.circle, size: 7, color: K.success),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              subjudul.isEmpty
+                                  ? 'Percakapan pribadi'
+                                  : subjudul,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // Badge clan lawan DM: diketuk masuk clan-nya.
+        LencanaClanUser(peer.id, tinggi: 22),
+      ],
+    );
+  }
+
   /// Tombol kembali dan tab room dalam satu kapsul, seperti di Kotlin.
   Widget _header(double pad, bool owner) => Padding(
     padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
@@ -640,48 +841,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               color: K.text,
             ),
           ),
-        if (widget.peer case final peer?)
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: NamaBercentangUser(
-                    nama: peer.name,
-                    centang: warnaCentang(
-                      developer: peer.isDeveloper || peer.isOwner,
-                      admin: peer.role == 'admin',
-                      premium: peer.premium,
-                      tag: peer.tag,
-                      devTagStyle: peer.devTagStyle,
-                      adminTagStyle: peer.adminTagStyle,
-                    ),
-                    bingkai: bingkaiCentangUntuk(
-                      developer: peer.isDeveloper || peer.isOwner,
-                      admin: peer.role == 'admin',
-                      tag: peer.tag,
-                      devTagStyle: peer.devTagStyle,
-                      adminTagStyle: peer.adminTagStyle,
-                    ),
-                    avatarFrame: peer.avatarFrame,
-                    warna: K.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                LencanaPeranUser(
-                  developer: peer.isDeveloper || peer.isOwner,
-                  admin: peer.role == 'admin',
-                  tag: peer.tag,
-                  devTagStyle: peer.devTagStyle,
-                  adminTagStyle: peer.adminTagStyle,
-                  fontSize: 10.5,
-                ),
-                // Badge clan lawan DM: diketuk masuk clan-nya.
-                LencanaClanUser(peer.id, tinggi: 22),
-              ],
-            ),
-          )
+        if (widget.peer != null)
+          Expanded(child: _identitasDm())
         else
           Expanded(
             child: Container(
@@ -713,6 +874,30 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ],
               ),
             ),
+          ),
+        if (widget.peer != null)
+          PopupMenuButton<String>(
+            tooltip: 'Menu percakapan',
+            icon: const Icon(
+              KyoraIcons.moreVert,
+              size: K.ikonAksi,
+              color: K.text,
+            ),
+            onSelected: (v) {
+              if (v == 'hapus') _hapusPercakapan();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'hapus',
+                child: Row(
+                  children: [
+                    Icon(KyoraIcons.deleteSweep, size: 18, color: K.rose),
+                    SizedBox(width: 10),
+                    Text('Hapus percakapan'),
+                  ],
+                ),
+              ),
+            ],
           ),
         if (owner && !_modeClan && _messages.isNotEmpty)
           IconButton(
@@ -1019,13 +1204,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           if (msg.giftId.isNotEmpty)
             GiftCard(giftId: msg.giftId, compact: true),
           if (msg.caption.isNotEmpty && !msg.poll.valid && msg.giftId.isEmpty)
-            Text(
+            TeksMention(
               msg.caption,
               style: const TextStyle(
                 color: K.text,
                 fontSize: 13.5,
                 height: 1.4,
               ),
+              onMention: _bukaMention,
             ),
           if (widget.peer == null &&
               (_reaksi[msg.id]?.counts.any((n) => n > 0) ?? false))
@@ -1222,10 +1408,22 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 itemCount: _mentions.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (_, i) => ActionChip(
-                  label: Text('@${_mentions[i]}'),
-                  onPressed: () => _insertMention(_mentions[i]),
-                ),
+                itemBuilder: (_, i) {
+                  final saran = _mentions[i];
+                  return ActionChip(
+                    avatar: saran.avatarUrl.isEmpty
+                        ? null
+                        : CircleAvatar(
+                            backgroundImage: NetworkImage(saran.avatarUrl),
+                          ),
+                    label: Text(
+                      saran.nama.isEmpty
+                          ? '@${saran.handle}'
+                          : '@${saran.handle} · ${saran.nama}',
+                    ),
+                    onPressed: () => _insertMention(saran.handle),
+                  );
+                },
               ),
             ),
           if (_photo != null && _edit == null)

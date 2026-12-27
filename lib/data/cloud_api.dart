@@ -327,10 +327,17 @@ class CloudApi {
         objectOf((await call('GET', '/people', query: {'id': id}))['data']),
       );
 
-  Future<ProfileActivity> profileActivity(String id) async =>
+  /// [limit] diteruskan ke server (maks 100 di server); profil publik
+  /// meminta 100 seperti Kotlin KyoraCloud.kt, pemanggil lama tanpa
+  /// limit tetap memakai bawaan server.
+  Future<ProfileActivity> profileActivity(String id, {int? limit}) async =>
       ProfileActivity.fromJson(
         objectOf(
-          (await call('GET', '/people/activity', query: {'id': id}))['data'],
+          (await call(
+            'GET',
+            '/people/activity',
+            query: {'id': id, if (limit != null) 'limit': '$limit'},
+          ))['data'],
         ),
       );
 
@@ -639,6 +646,15 @@ class CloudApi {
   Future<FriendState> friends() async =>
       FriendState.fromJson(objectOf((await call('GET', '/friends'))['data']));
 
+  /// Keadaan pertemanan dengan satu profil (`can_request` dari server),
+  /// cermin `friendProfile` Kotlin.
+  Future<FriendProfile> friendProfile(String id) async =>
+      FriendProfile.fromJson(
+        objectOf(
+          (await call('GET', '/friends/profile', query: {'id': id}))['data'],
+        ),
+      );
+
   Future<void> requestFriend(String userId) async {
     await call('POST', '/friends/request', body: {'target_id': userId});
   }
@@ -842,25 +858,46 @@ class CloudApi {
     body: {'message_id': messageId, 'reaction': reaction},
   );
 
-  Future<List<String>> mentionSuggestions(
+  /// Saran @mention (`GET /handle/cari`): `data` berupa **array** baris
+  /// `{id, handle, nama, avatar_url}` (backend `index.ts`), sama seperti
+  /// `cariHandle`/`SaranTag` Kotlin. [clanId] membatasi ke anggota clan itu.
+  Future<List<SaranTag>> mentionSuggestions(
     String query, {
     String? clanId,
-  }) async {
-    final data = objectOf(
-      (await call(
-        'GET',
-        '/handle/cari',
-        query: {
-          'q': query,
-          if (clanId != null && clanId.isNotEmpty) 'clan': clanId,
-        },
-      ))['data'],
+  }) async => parseSaranTag(
+    (await call(
+      'GET',
+      '/handle/cari',
+      query: {
+        'q': query,
+        if (clanId != null && clanId.isNotEmpty) 'clan': clanId,
+      },
+    ))['data'],
+  );
+
+  /// Id akun pemilik nama tag [handle] persis (`GET /handle/id?h=`), untuk
+  /// mengetuk `@nama` di chat → profil. `null` bila tidak ditemukan.
+  Future<String?> handleId(String handle) async {
+    final h = handle.trim().replaceFirst(RegExp(r'^@+'), '').toLowerCase();
+    if (h.isEmpty) return null;
+    return parseIdHandle(
+      (await call('GET', '/handle/id', query: {'h': h}))['data'],
     );
-    return objectsOf(data['saran'])
-        .map((e) => textOf(e['handle'], textOf(e['username'])))
-        .where((e) => e.isNotEmpty)
-        .toList();
   }
+
+  /// Profil segar lawan DM (`GET /inbox/peer?id=`) untuk header percakapan:
+  /// nama/avatar/frame/tag/rank/premium. `null` bila balasan kosong.
+  Future<ChatPeerInfo?> chatPeer(String id) async {
+    if (id.isEmpty) return null;
+    return parseChatPeer(
+      objectOf((await call('GET', '/inbox/peer', query: {'id': id}))['data']),
+    );
+  }
+
+  /// Hapus **seluruh percakapan** DM dengan [withId]
+  /// (`DELETE /inbox/thread`); pesannya hilang di kedua sisi.
+  Future<void> deleteChatThread(String withId) =>
+      call('DELETE', '/inbox/thread', body: {'with': withId});
 
   /* ------------------------------------------------------------------ Afinitas ---- */
 
@@ -1432,6 +1469,75 @@ class CloudApi {
         body: {'teks': teks, 'emote': emote},
       ))['data'],
     ),
+  );
+}
+
+/// Satu saran @mention di kolom tulis chat (cerminan `SaranTag` Kotlin).
+class SaranTag {
+  const SaranTag({
+    required this.id,
+    required this.handle,
+    this.nama = '',
+    this.avatarUrl = '',
+  });
+  final String id;
+
+  /// Nama tag tanpa `@`.
+  final String handle;
+
+  /// Nama tampilan orangnya.
+  final String nama;
+  final String avatarUrl;
+}
+
+/// Baca balasan `GET /handle/cari`: `data` adalah array. Bentuk lama
+/// `{saran: [...]}` tetap diterima supaya server lama tidak mematahkan UI.
+List<SaranTag> parseSaranTag(Object? data) => [
+  for (final e in objectsOf(data is Map ? data['saran'] : data))
+    if (textOf(e['handle'], textOf(e['username'])).isNotEmpty)
+      SaranTag(
+        id: textOf(e['id']),
+        handle: textOf(e['handle'], textOf(e['username'])),
+        nama: textOf(e['nama'], textOf(e['name'])),
+        avatarUrl: textOf(e['avatar_url']),
+      ),
+];
+
+/// Baca balasan `GET /handle/id`: `{id, handle}` atau `null`.
+String? parseIdHandle(Object? data) {
+  final id = textOf(objectOf(data)['id']);
+  return id.isEmpty ? null : id;
+}
+
+/// Lawan DM yang disegarkan dari `GET /inbox/peer`: [person] membawa
+/// nama/avatar/frame/tag/premium; rank leaderboard tidak ada di
+/// [ChatPerson] jadi disimpan di sini.
+class ChatPeerInfo {
+  const ChatPeerInfo({
+    required this.person,
+    this.levelRank = 0,
+    this.donorRank = 0,
+    this.giveawayRank = 0,
+    this.premiumTagStyle = '',
+  });
+  final ChatPerson person;
+
+  /// Peringkat Leaderboard (1..3, 0 = bukan top 3).
+  final int levelRank, donorRank, giveawayRank;
+  final String premiumTagStyle;
+  bool get premium => person.premium;
+}
+
+/// Baca baris `GET /inbox/peer`; `null` bila id kosong.
+ChatPeerInfo? parseChatPeer(Json j) {
+  final person = ChatPerson.fromJson(j);
+  if (person.id.isEmpty) return null;
+  return ChatPeerInfo(
+    person: person,
+    levelRank: intOf(j['leader_level_rank']),
+    donorRank: intOf(j['leader_donor_rank']),
+    giveawayRank: intOf(j['leader_giveaway_rank']),
+    premiumTagStyle: textOf(j['premium_tag_style']),
   );
 }
 

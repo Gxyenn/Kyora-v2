@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
 import '../widgets/clan_ui.dart';
 
@@ -15,7 +16,8 @@ Widget _medali(Clan c, double ukuran) => MedaliEmblem(
   emblem: c.emblem,
   warna: warnaHexClan(c.warnaHex),
   ukuran: ukuran,
-  mahkota: true,
+  tier: kodeTierClanDariLevel(c.levelBadge),
+  level: c.level,
 );
 
 /// Podium tiga clan teratas.
@@ -154,6 +156,8 @@ class BarisClan extends StatelessWidget {
                   tag: clan.tag,
                   emblem: clan.emblem,
                   warna: warnaHexClan(clan.warnaHex),
+                  warnaHex: clan.warnaHex,
+                  tier: kodeTierClanDariLevel(clan.levelBadge),
                   level: clan.level,
                 ),
               ),

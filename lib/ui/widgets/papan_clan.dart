@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -138,6 +139,8 @@ Widget _badgeClan({
       tag: tag.trim().isEmpty ? 'CLAN' : tag,
       emblem: emblem.isEmpty ? tierDariLevelClan(level) : emblem,
       warna: warnaBadgeClan(warnaHex, level),
+      warnaHex: warnaHex,
+      tier: kodeTierClanDariLevel(level),
       level: level,
       tinggi: tinggi,
     ),

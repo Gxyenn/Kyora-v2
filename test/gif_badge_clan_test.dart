@@ -287,7 +287,7 @@ void main() {
     testWidgets('ketuk badge membuka detail clan-nya', (tester) async {
       app.user = UserProfile.fromJson({'id': 'saya', 'name': 'Saya'});
       lencanaClan.value = {
-        'u1': (tag: 'KYR', warna: '', emblem: '', clanId: 'clan-1'),
+        'u1': (tag: 'KYR', tier: '', warna: '', emblem: '', clanId: 'clan-1'),
       };
       await pumpBadge(tester);
       expect(find.text('KYR'), findsOneWidget);
@@ -304,7 +304,7 @@ void main() {
     ) async {
       app.user = UserProfile.fromJson({'id': 'saya', 'name': 'Saya'});
       lencanaClan.value = {
-        'u1': (tag: 'KYR', warna: '', emblem: '', clanId: ''),
+        'u1': (tag: 'KYR', tier: '', warna: '', emblem: '', clanId: ''),
       };
       await pumpBadge(tester);
       await tester.tap(find.byType(LencanaClanUser));
@@ -322,7 +322,7 @@ void main() {
       tester,
     ) async {
       lencanaClan.value = {
-        'u1': (tag: 'KYR', warna: '', emblem: '', clanId: 'clan-1'),
+        'u1': (tag: 'KYR', tier: '', warna: '', emblem: '', clanId: 'clan-1'),
       };
       await pumpBadge(tester);
       await tester.tap(find.byType(LencanaClanUser));

@@ -48,6 +48,48 @@ bool canManage(ClanView v, String target) =>
         v.permissions.contains('kick_member')) &&
     (v.role == 'leader' || (_ranks[v.role] ?? 0) > (_ranks[target] ?? 0));
 
+/// State tombol utama detail clan (urutan sama dengan `ClanDetailView`
+/// Kotlin): anggota/pemilik, sudah di clan lain, undangan, clan penuh,
+/// lalu kebijakan gabung.
+enum AksiGabungClan {
+  keluar,
+  hapus,
+  terimaUndangan,
+  batalkanPermintaan,
+  clanLain,
+  penuh,
+  hanyaUndangan,
+  mintaGabung,
+  gabung,
+}
+
+AksiGabungClan aksiGabungClan({
+  required bool isMember,
+  required bool isOwner,
+  required bool diClanLain,
+  required bool penuh,
+  required String pendingInviteId,
+  required String pendingRequestId,
+  required String membershipType,
+}) {
+  if (isMember) return isOwner ? AksiGabungClan.hapus : AksiGabungClan.keluar;
+  if (diClanLain) return AksiGabungClan.clanLain;
+  if (pendingInviteId.isNotEmpty) return AksiGabungClan.terimaUndangan;
+  if (penuh) return AksiGabungClan.penuh;
+  return switch (membershipType) {
+    'invite_only' => AksiGabungClan.hanyaUndangan,
+    'approval' =>
+      pendingRequestId.isNotEmpty
+          ? AksiGabungClan.batalkanPermintaan
+          : AksiGabungClan.mintaGabung,
+    _ => AksiGabungClan.gabung,
+  };
+}
+
+/// Clan penuh hanya bila batas anggota diketahui server (> 0).
+bool clanPenuh(Clan clan) =>
+    clan.maxMembers > 0 && clan.memberCount >= clan.maxMembers;
+
 /// Clan saya (bila ada) dan daftar clan.
 class ClanScreen extends StatefulWidget {
   const ClanScreen({super.key});
@@ -242,6 +284,8 @@ class ClanDetailScreen extends StatefulWidget {
 
 class _ClanDetailScreenState extends State<ClanDetailScreen> {
   ClanView? _view;
+  String _mineClanId = '';
+  bool _isOwnerClan = false;
   List<ClanMember> _members = [];
   Map<String, ClanContribution> _kontribusi = const {};
   String? _failure;
@@ -266,6 +310,19 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         semua.addAll(page.items);
         cursor = page.nextCursor;
       } while (cursor.isNotEmpty);
+      // Clan saya + status pemilik (`/clan/me`, sama seperti Kelola) untuk
+      // state "sudah di clan lain" dan tombol Hapus Clan pemilik.
+      var mineClanId = '';
+      var isOwnerClan = false;
+      try {
+        final me = objectOf((await cloud.call('GET', '/clan/me'))['data']);
+        mineClanId = textOf(objectOf(me['clan'])['id']);
+        isOwnerClan =
+            mineClanId == widget.clanId &&
+            objectOf(me['membership'])['is_owner'] == true;
+      } catch (_) {
+        // Gagal: state gabung jatuh ke data detail saja.
+      }
       var kontribusi = <String, ClanContribution>{};
       try {
         kontribusi = await cloud.clanKontribusiAnggota(widget.clanId);
@@ -275,6 +332,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
       if (!mounted) return;
       final terlihat = <String>{};
       setState(() {
+        _mineClanId = mineClanId;
+        _isOwnerClan = isOwnerClan;
         _view = view;
         _members = [
           for (final m in semua)
@@ -314,6 +373,31 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     );
     if (yes == true && mounted) {
       await _act(() => cloud.leaveClan(widget.clanId));
+    }
+  }
+
+  /// Pemilik menghapus clan dari detail (Kotlin `disbandClan`); alur yang
+  /// sama dengan Kelola > Lainnya (`POST /clan/:id/disband`).
+  Future<void> _disband() async {
+    final yes = await showKyoraDialog<bool>(
+      context,
+      judul: 'Hapus clan ini secara permanen?',
+      isi: 'Tindakan ini tidak bisa dibatalkan.',
+      labelKonfirmasi: 'Hapus Clan',
+      bahaya: true,
+    );
+    if (yes != true || !mounted || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppState>().cloud.call(
+        'POST',
+        '/clan/${widget.clanId}/disband',
+      );
+      if (mounted) Navigator.of(context).maybePop();
+    } catch (e) {
+      if (mounted) _say(_error(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -434,11 +518,12 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
         );
         if (!mounted) return;
         final kyr = intOf(res['reward_kyrstal']);
+        final xp = intOf(res['reward_xp']);
         message(
           context,
           AppFailure(
             kyr > 0
-                ? 'Hadiah harian +$kyr Kyrstal diklaim!'
+                ? 'Hadiah harian +$kyr Kyrstal${xp > 0 ? ' · +$xp XP' : ''} diklaim!'
                 : 'Hadiah harian diklaim.',
           ),
         );
@@ -448,27 +533,48 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
 
   Widget _action(ClanView v) {
     final cloud = context.read<AppState>().cloud;
-    final (String label, VoidCallback? tap) = v.isMember
-        ? ('Keluar dari clan', _leave)
-        : v.pendingInviteId.isNotEmpty
-        ? (
-            'Terima undangan',
-            () => _act(() => cloud.respondClanInvite(v.pendingInviteId, true)),
-          )
-        : v.pendingRequestId.isNotEmpty
-        ? (
-            'Batalkan permintaan',
-            () => _act(() => cloud.cancelClanRequest(v.pendingRequestId)),
-          )
-        : switch (v.clan.membershipType) {
-            'invite_only' => ('Hanya lewat undangan', null),
-            'approval' => (
-              'Minta gabung',
-              () => _act(() => cloud.requestClan(widget.clanId)),
-            ),
-            _ => ('Gabung', () => _act(() => cloud.joinClan(widget.clanId))),
-          };
-    return FilledButton(onPressed: _busy ? null : tap, child: Text(label));
+    final aksi = aksiGabungClan(
+      isMember: v.isMember,
+      isOwner: _isOwnerClan,
+      diClanLain: _mineClanId.isNotEmpty && _mineClanId != widget.clanId,
+      penuh: clanPenuh(v.clan),
+      pendingInviteId: v.pendingInviteId,
+      pendingRequestId: v.pendingRequestId,
+      membershipType: v.clan.membershipType,
+    );
+    final (String label, VoidCallback? tap) = switch (aksi) {
+      AksiGabungClan.hapus => ('Hapus Clan', _disband),
+      AksiGabungClan.keluar => ('Keluar dari clan', _leave),
+      AksiGabungClan.clanLain => ('Kamu sudah tergabung di clan lain', null),
+      AksiGabungClan.terimaUndangan => (
+        'Terima undangan',
+        () => _act(() => cloud.respondClanInvite(v.pendingInviteId, true)),
+      ),
+      AksiGabungClan.penuh => ('Clan penuh', null),
+      AksiGabungClan.batalkanPermintaan => (
+        'Batalkan permintaan',
+        () => _act(() => cloud.cancelClanRequest(v.pendingRequestId)),
+      ),
+      AksiGabungClan.hanyaUndangan => ('Hanya lewat undangan', null),
+      AksiGabungClan.mintaGabung => (
+        'Minta gabung',
+        () => _act(() => cloud.requestClan(widget.clanId)),
+      ),
+      AksiGabungClan.gabung => (
+        'Gabung',
+        () => _act(() => cloud.joinClan(widget.clanId)),
+      ),
+    };
+    return FilledButton(
+      style: aksi == AksiGabungClan.hapus
+          ? FilledButton.styleFrom(
+              backgroundColor: K.destructive,
+              foregroundColor: Colors.white,
+            )
+          : null,
+      onPressed: _busy ? null : tap,
+      child: Text(label),
+    );
   }
 
   @override
@@ -499,6 +605,14 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       child: Text(v.clan.description),
                     ),
                   _action(v),
+                  if (!v.isMember && _mineClanId.isEmpty && clanPenuh(v.clan))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Clan ini sudah penuh.',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      ),
+                    ),
                   if (!v.isMember && v.pendingInviteId.isNotEmpty)
                     TextButton(
                       onPressed: _busy
@@ -562,6 +676,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     for (final m in urutAnggotaClan(_members, _kontribusi))
                       BarisAnggotaClan(
                         member: m,
+                        clan: v.clan,
                         weeklyXp: _kontribusi[m.userId]?.weeklyXp ?? 0,
                         totalXp: _kontribusi[m.userId]?.totalXp ?? 0,
                         onTap: () => tampilSheetAnggotaClan(
