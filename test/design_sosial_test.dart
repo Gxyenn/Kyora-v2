@@ -11,9 +11,10 @@ import 'package:kyora/ui/widgets/podium_papan.dart';
 import 'package:kyora/ui/widgets/profile_backdrop.dart';
 import 'package:kyora/ui/widgets/verified_badge.dart';
 
-/// Gerbang DESIGN.md area sosial/chat/profil: bubble kaca datar, glow
-/// chat ≤10%, ikon chat aksen (kirim nonaktif 55%), dock solid, scrim
-/// profil ≥60%, popup lewat komponen bersama, tanpa emoji Unicode.
+/// Gerbang DESIGN.md area sosial/chat/profil: bubble §11 (sendiri accent
+/// solid, lain surface1), glow chat ≤8%, ikon chat aksen (kirim nonaktif
+/// 55%), dock permukaan bar, scrim profil ≥60%, popup lewat komponen
+/// bersama, tanpa emoji Unicode.
 Widget _bungkus(Widget anak) => MaterialApp(
   home: KyoraDimensScope(
     dimens: KyoraDimens.hitung(390),
@@ -22,15 +23,16 @@ Widget _bungkus(Widget anak) => MaterialApp(
 );
 
 void main() {
-  test('bubble datar token kaca, tanpa gradien/border', () {
+  test('bubble §11 sendiri accent, lain surface1, tanpa gradien/border', () {
     final sendiri = dekorasiGelembung(dariAku: true);
     final lain = dekorasiGelembung(dariAku: false);
     expect(sendiri.gradient, isNull);
-    expect(sendiri.color, K.chatBubbleSendiri);
+    expect(sendiri.color, K.accent);
+    expect(K.chatBubbleSendiri, K.accent);
     expect(lain.gradient, isNull);
-    expect(lain.color, K.kacaTipis);
+    expect(lain.color, K.surface1);
     expect(lain.border, isNull);
-    expect(dekorasiGelembung(dariAku: false, sorot: true).color, K.tagIsi);
+    expect(dekorasiGelembung(dariAku: false, sorot: true).color, K.accentTint);
   });
 
   test('biru hanya badge admin/premium', () {
@@ -38,15 +40,15 @@ void main() {
     expect(warnaCentang(admin: true), K.admin);
   });
 
-  testWidgets('glow chat aksen maks 10% di sepertiga atas', (tester) async {
+  testWidgets('glow chat aksen maks 8% di sepertiga atas', (tester) async {
     await tester.pumpWidget(_bungkus(const GlowChat(child: SizedBox.expand())));
     final kotak = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox));
     final gradien = kotak
         .map((k) => (k.decoration as BoxDecoration).gradient)
         .whereType<RadialGradient>()
         .single;
-    expect(gradien.colors.first.a, closeTo(K.glowChatMaks, 0.001));
-    expect(K.glowChatMaks, lessThanOrEqualTo(0.10));
+    expect(gradien.colors.first.a, closeTo(K.glowMaks, 0.001));
+    expect(K.glowMaks, lessThanOrEqualTo(0.08));
     expect(gradien.colors.last.a, 0);
   });
 
@@ -74,16 +76,10 @@ void main() {
     expect(kirim.color!.withValues(alpha: 1), K.accent.withValues(alpha: 1));
   });
 
-  testWidgets('dock chat solid sheetSurface tanpa gradien', (tester) async {
+  testWidgets('dock chat permukaan bar fondasi', (tester) async {
     await tester.pumpWidget(_bungkus(const ChatDock(children: [Text('x')])));
-    final dekorasi = tester
-        .widgetList<Container>(find.byType(Container))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .first;
-    expect(dekorasi.color, K.sheetSurface);
-    expect(dekorasi.gradient, isNull);
-    expect(dekorasi.border, isNull);
+    final permukaan = tester.widget<KyoraSurface>(find.byType(KyoraSurface));
+    expect(permukaan.level, KyoraSurfaceLevel.bar);
   });
 
   testWidgets('scrim profil mencapai ≥60% di zona teks bawah', (tester) async {
@@ -143,7 +139,7 @@ void main() {
       _bungkus(
         const BannerTiga(
           label: 'Level',
-          aksen: K.gold,
+          aksen: K.premium,
           baris: [
             BarisPapan(
               rank: 1,
@@ -162,7 +158,7 @@ void main() {
         .whereType<BoxDecoration>()
         .first;
     expect(dekorasi.border, isNull);
-    expect(dekorasi.color, K.kacaTipis);
+    expect(dekorasi.color, K.surface1);
     expect(find.text('Top 3'), findsOneWidget);
   });
 }

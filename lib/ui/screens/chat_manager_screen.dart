@@ -154,71 +154,39 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         builder: (context, atur) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!app.premiumAccess)
-              Material(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: const Icon(KyoraIcons.lock, color: K.gold, size: 20),
-                  title: const Text(
-                    'Popup chat',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+            KyoraListGroup(
+              jarakBawah: 0,
+              baris: [
+                if (!app.premiumAccess)
+                  KyoraListRow(
+                    judul: 'Popup chat',
+                    subjudul: 'Gelembung chat mengambang · khusus Premium',
+                    ikon: KyoraIcons.lock,
+                    warnaIkon: K.premiumText,
+                    jenis: KyoraJenisBaris.pilihan,
+                    nilai: 'Premium',
+                    onTap: () {
+                      Navigator.pop(context);
+                      if (mounted) {
+                        openPage(this.context, const PremiumScreen());
+                      }
+                    },
+                  )
+                else
+                  KyoraListRow(
+                    judul: 'Popup chat',
+                    subjudul: 'Gelembung chat mengambang di dalam aplikasi',
+                    ikon: KyoraIcons.chatBubble,
+                    warnaIkon: K.accent,
+                    jenis: KyoraJenisBaris.sakelar,
+                    sakelar: app.chatPopupAktif,
+                    onSakelar: (v) async {
+                      await app.setChatPopupAktif(v);
+                      atur(() {});
+                    },
                   ),
-                  subtitle: const Text(
-                    'Gelembung chat mengambang · khusus Premium',
-                    style: TextStyle(fontSize: 11, color: K.muted),
-                  ),
-                  trailing: const Text(
-                    'Premium',
-                    style: TextStyle(
-                      color: K.gold,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (mounted) {
-                      openPage(this.context, const PremiumScreen());
-                    }
-                  },
-                ),
-              )
-            else
-              Material(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(18),
-                child: SwitchListTile.adaptive(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  secondary: Icon(
-                    KyoraIcons.chatBubble,
-                    color: K.accent,
-                    size: 19,
-                  ),
-                  title: const Text(
-                    'Popup chat',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Gelembung chat mengambang di dalam aplikasi',
-                    style: TextStyle(fontSize: 11, color: K.muted),
-                  ),
-                  value: app.chatPopupAktif,
-                  onChanged: (v) async {
-                    await app.setChatPopupAktif(v);
-                    atur(() {});
-                  },
-                ),
-              ),
+              ],
+            ),
           ],
         ),
       ),
@@ -265,26 +233,15 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                       ),
                     ),
                     Expanded(
-                      child: TextField(
+                      child: KyoraKolom(
                         controller: _query,
+                        hint: 'Cari',
+                        ikonAwal: KyoraIcons.search,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _search(),
                         onChanged: (v) {
                           if (v.isEmpty) setState(() => _results = null);
                         },
-                        decoration: InputDecoration(
-                          hintText: 'Cari',
-                          isDense: true,
-                          prefixIcon: IconButton(
-                            tooltip: 'Cari',
-                            onPressed: _search,
-                            icon: Icon(
-                              KyoraIcons.search,
-                              size: 20,
-                              color: K.accent,
-                            ),
-                          ),
-                        ),
                       ),
                     ),
                     IconButton(
@@ -296,7 +253,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                       }),
                       icon: Badge(
                         isLabelVisible: _friends.incoming.isNotEmpty,
-                        backgroundColor: K.rose,
+                        backgroundColor: K.danger,
+                        textColor: K.onDanger,
                         label: Text('${_friends.incoming.length}'),
                         child: Icon(
                           _friendsTab
@@ -338,29 +296,26 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       KyoraIcons.cloudOff,
                                       size: 16,
-                                      color: K.rose,
+                                      color: K.dangerText,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
                                         _error!,
                                         style: const TextStyle(
-                                          color: K.rose,
+                                          color: K.danger,
                                           fontSize: 11.5,
                                         ),
                                       ),
                                     ),
-                                    TextButton.icon(
-                                      onPressed: _load,
-                                      icon: Icon(
-                                        KyoraIcons.refresh,
-                                        size: 15,
-                                        color: K.accent,
-                                      ),
-                                      label: const Text('Coba lagi'),
+                                    KyoraTombol(
+                                      label: 'Coba lagi',
+                                      ikon: KyoraIcons.refresh,
+                                      jenis: KyoraJenisTombol.teks,
+                                      onTap: _load,
                                     ),
                                   ],
                                 ),
@@ -475,7 +430,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
       tag: p.tag,
       devTagStyle: p.devTagStyle,
       adminTagStyle: p.adminTagStyle,
-      fontSize: 9.5,
+      fontSize: 11,
     ),
     title: p.name,
     subtitle: subtitle,
@@ -579,46 +534,48 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   Widget _label(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: K.text,
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
+    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+    child: Text(text, style: KyoraTeks.judulSeksi),
   );
 
   Widget _empty(String text) => Padding(
     padding: const EdgeInsets.all(8),
     child: Row(
       children: [
-        Icon(KyoraIcons.chatBubble, size: 16, color: K.accent),
+        Icon(KyoraIcons.chatBubble, size: 16, color: K.accentText),
         const SizedBox(width: 8),
-        Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
+        Text(text, style: KyoraTeks.caption),
       ],
     ),
   );
 
-  Widget _button(String label, VoidCallback onTap) => TextButton.icon(
-    onPressed: _busy ? null : onTap,
-    icon: Icon(
-      switch (label) {
-        'Terima' => KyoraIcons.checkCircle,
-        'Hapus' => KyoraIcons.deleteSweep,
-        'Tambah' => KyoraIcons.plus,
-        _ => KyoraIcons.close,
-      },
-      size: 15,
-      color: switch (label) {
-        'Terima' => K.success,
-        'Hapus' || 'Tolak' => K.rose,
-        _ => K.accent,
-      },
-    ),
-    label: Text(label),
-  );
+  Widget _button(String label, VoidCallback onTap) {
+    final warna = switch (label) {
+      'Terima' => K.successText,
+      'Hapus' || 'Tolak' => K.dangerText,
+      _ => K.accentText,
+    };
+    return TextButton.icon(
+      onPressed: _busy ? null : onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: warna,
+        minimumSize: const Size(48, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      icon: Icon(
+        switch (label) {
+          'Terima' => KyoraIcons.checkCircle,
+          'Hapus' => KyoraIcons.deleteSweep,
+          'Tambah' => KyoraIcons.plus,
+          _ => KyoraIcons.close,
+        },
+        size: 15,
+        color: warna,
+      ),
+      label: Text(label),
+    );
+  }
 
   Widget _row({
     required String title,
@@ -636,14 +593,15 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Material(
-      color: K.surface,
+      color: K.surface1,
       borderRadius: BorderRadius.circular(K.radiusBaris),
       // Tanpa clip: bingkai avatar boleh meluber dari baris.
       child: ListTile(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(K.radiusBaris),
         ),
-        minTileHeight: 72,
+        minTileHeight: 56,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         onTap: onTap,
         leading: icon != null
             ? Icon(icon, color: K.accent)
@@ -662,9 +620,9 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                 centang: verified,
                 bingkai: bingkai,
                 avatarFrame: frame ?? '',
-                warna: K.text,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+                warna: K.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (lencana != null) ...[const SizedBox(width: 6), lencana],
@@ -676,13 +634,14 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: K.muted, fontSize: 12),
+                style: KyoraTeks.caption,
               ),
         trailing: actions.isNotEmpty
             ? Row(mainAxisSize: MainAxisSize.min, children: actions)
             : unread > 0
             ? Badge(
-                backgroundColor: K.action,
+                backgroundColor: K.accent,
+                textColor: K.onAccent,
                 label: Text(unread > 9 ? '9+' : '$unread'),
               )
             : null,

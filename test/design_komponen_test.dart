@@ -28,7 +28,7 @@ BoxDecoration _dekorasi(WidgetTester tester, Finder f) => tester
     .first;
 
 void main() {
-  testWidgets('popup info: solid #141319, X kanan atas, tanpa tombol Close', (
+  testWidgets('popup info: permukaan modal, X kanan atas, tanpa tombol Close', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -49,15 +49,19 @@ void main() {
     await tester.pumpAndSettle();
 
     final dialog = tester.widget<Dialog>(find.byType(Dialog));
-    expect(dialog.backgroundColor, K.sheetSurface);
-    expect(
-      (dialog.shape! as RoundedRectangleBorder).borderRadius,
-      BorderRadius.circular(K.radiusPopup),
+    expect(dialog.backgroundColor, Colors.transparent);
+    final permukaan = tester.widget<KyoraSurface>(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(KyoraSurface),
+      ),
     );
+    expect(permukaan.level, KyoraSurfaceLevel.modal);
+    expect(permukaan.borderRadius, BorderRadius.circular(K.radiusPopup));
     final penghalang = tester.widget<ModalBarrier>(
       find.byType(ModalBarrier).last,
     );
-    expect(penghalang.color, Colors.black.withValues(alpha: 0.6));
+    expect(penghalang.color, K.modalScrim);
     expect(find.byType(KyoraTombolTutup), findsOneWidget);
     expect(tester.getSize(find.byType(KyoraTombolTutup)), const Size(36, 36));
     expect(find.text('Close'), findsNothing);
@@ -69,7 +73,7 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
-  testWidgets('popup keputusan bahaya: tombol #DC2626 + batal KacaSedang', (
+  testWidgets('popup keputusan bahaya: tombol danger + batal surface2', (
     tester,
   ) async {
     bool? hasil;
@@ -98,14 +102,14 @@ void main() {
         .widgetList<Container>(find.byType(Container))
         .map((c) => (c.decoration as BoxDecoration?)?.color)
         .toSet();
-    expect(warna, contains(K.destructiveDeep));
-    expect(warna, contains(K.kacaSedang));
+    expect(warna, contains(K.danger));
+    expect(warna, contains(K.surface2));
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
     expect(hasil, isTrue);
   });
 
-  testWidgets('sheet: solid, radius atas 30, drag handle, scrim 60%', (
+  testWidgets('sheet: modal, radius atas 30, drag handle, scrim modal', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -126,18 +130,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(KyoraDragHandle), findsOneWidget);
-    final bahan = tester
-        .widgetList<Material>(find.byType(Material))
-        .where((m) => m.color == K.sheetSurface);
-    expect(bahan, isNotEmpty);
-    final bentuk = tester
-        .widgetList<Material>(find.byType(Material))
-        .map((m) => m.shape)
-        .whereType<RoundedRectangleBorder>()
-        .map((s) => s.borderRadius)
-        .toSet();
+    final permukaan = tester
+        .widgetList<KyoraSurface>(find.byType(KyoraSurface))
+        .where((m) => m.level == KyoraSurfaceLevel.modal);
+    expect(permukaan, isNotEmpty);
     expect(
-      bentuk,
+      permukaan.map((m) => m.borderRadius).toSet(),
       contains(
         const BorderRadius.vertical(top: Radius.circular(K.radiusSheet)),
       ),
@@ -145,10 +143,10 @@ void main() {
     final penghalang = tester.widget<ModalBarrier>(
       find.byType(ModalBarrier).last,
     );
-    expect(penghalang.color, Colors.black.withValues(alpha: 0.6));
+    expect(penghalang.color, K.modalScrim);
   });
 
-  testWidgets('navbar: dok pil solid, aktif melebar berlabel brush', (
+  testWidgets('navbar: pil bar blur, aktif melebar accent berlabel', (
     tester,
   ) async {
     var terpilih = 0;
@@ -166,17 +164,23 @@ void main() {
         ),
       ),
     );
-    final dock = tester.widget<Material>(
+    final dock = tester.widget<KyoraSurface>(
       find
           .descendant(
             of: find.byType(KyoraNavBar),
-            matching: find.byType(Material),
+            matching: find.byType(KyoraSurface),
           )
           .first,
     );
-    expect(dock.color, K.sheetSurface);
-    expect(dock.borderRadius, BorderRadius.circular(50));
-    expect(dock.shape, isNull);
+    expect(dock.level, KyoraSurfaceLevel.bar);
+    expect(dock.borderRadius, BorderRadius.circular(K.radiusPil));
+    expect(
+      find.descendant(
+        of: find.byType(KyoraNavBar),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Explore'), findsNothing);
     // Pil aktif lebih lebar daripada slot diam.
@@ -223,11 +227,11 @@ void main() {
       tester,
       find.ancestor(of: find.text(label), matching: find.byType(KyoraTombol)),
     );
-    expect(dekor('Utama').gradient, K.primaryBrush);
-    expect(dekor('Sekunder').color, K.kacaSedang);
-    expect(dekor('Emas').color, K.gold);
-    expect(dekor('Bahaya').color, K.destructiveDeep);
-    expect(dekor('Mati').color, K.kacaSedang);
+    expect(dekor('Utama').color, K.accent);
+    expect(dekor('Sekunder').color, K.surface2);
+    expect(dekor('Emas').color, K.premium);
+    expect(dekor('Bahaya').color, K.danger);
+    expect(dekor('Mati').color, K.surface2);
     for (final label in ['Utama', 'Sekunder', 'Emas', 'Bahaya', 'Mati']) {
       expect(
         tester
@@ -313,8 +317,9 @@ void main() {
       tester,
       find.ancestor(of: find.text(label), matching: find.byType(tipe)),
     );
-    expect(dekorTeks('Diam', KyoraChip).color, K.kacaSedang);
-    expect(dekorTeks('Aktif', KyoraChip).color, K.pilihanBrush);
+    expect(dekorTeks('Diam', KyoraChip).color, K.surface2);
+    expect(dekorTeks('Aktif', KyoraChip).color, K.accentTint);
+    expect(find.byIcon(KyoraIcons.checkCircle), findsOneWidget);
     expect(
       tester
           .getSize(
@@ -327,15 +332,15 @@ void main() {
       greaterThanOrEqualTo(36),
     );
 
-    final trek = tester.widget<Container>(
+    final trek = tester.widget<KyoraSurface>(
       find
           .descendant(
             of: find.byType(KyoraTabDalam),
-            matching: find.byType(Container),
+            matching: find.byType(KyoraSurface),
           )
           .first,
     );
-    expect((trek.decoration! as BoxDecoration).color, K.kacaTipis);
+    expect(trek.level, KyoraSurfaceLevel.surface1);
     final warnaTab = tester
         .widgetList<AnimatedContainer>(
           find.descendant(
@@ -345,11 +350,11 @@ void main() {
         )
         .map((c) => (c.decoration as BoxDecoration?)?.color)
         .toSet();
-    expect(warnaTab, contains(K.kacaKuat));
+    expect(warnaTab, contains(K.surface3));
 
     final kolom = tester.widgetList<TextField>(find.byType(TextField)).toList();
-    expect(kolom[0].decoration!.fillColor, K.kacaSedang);
-    expect(kolom[1].decoration!.fillColor, K.kolomPopup);
+    expect(kolom[0].decoration!.fillColor, K.surface2);
+    expect(kolom[1].decoration!.fillColor, K.surface2);
 
     final ikonBaris = tester.widget<Icon>(
       find.descendant(
@@ -358,7 +363,7 @@ void main() {
       ),
     );
     expect(ikonBaris.size, inInclusiveRange(18, 20));
-    expect(ikonBaris.color, K.rose);
+    expect(ikonBaris.color, K.dangerText);
 
     final promo = dekorTeks('Promo', KyoraBannerPromo);
     expect(promo.border, isNull);
@@ -372,7 +377,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('banner offline ringkas solid radius 16 + X 36', (tester) async {
+  testWidgets('banner offline permukaan bar radius 18 + X', (tester) async {
     var ditutup = false;
     await tester.pumpWidget(
       _bungkus(
@@ -383,10 +388,14 @@ void main() {
         ),
       ),
     );
-    final dekor = _dekorasi(tester, find.byType(KyoraBannerRingkas));
-    expect(dekor.color, K.sheetSurface);
-    expect(dekor.borderRadius, BorderRadius.circular(16));
-    expect(dekor.border, isNull);
+    final permukaan = tester.widget<KyoraSurface>(
+      find.descendant(
+        of: find.byType(KyoraBannerRingkas),
+        matching: find.byType(KyoraSurface),
+      ),
+    );
+    expect(permukaan.level, KyoraSurfaceLevel.bar);
+    expect(permukaan.borderRadius, BorderRadius.circular(K.radiusBannerStatus));
     await tester.tap(find.byType(KyoraTombolTutup));
     expect(ditutup, isTrue);
   });
@@ -433,7 +442,8 @@ void main() {
     );
     await tester.tap(find.text('Mode'));
     await tester.pumpAndSettle();
-    expect(find.byType(KyoraBarisAksi), findsNWidgets(5));
+    expect(find.byType(KyoraListGroup), findsOneWidget);
+    expect(find.byType(KyoraListRow), findsNWidgets(5));
     await tester.tap(find.text('Manga'));
     await tester.pumpAndSettle();
     expect(mode, 'manga');

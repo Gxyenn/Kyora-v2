@@ -110,7 +110,13 @@ int hashJava(String s) {
 
 /// Warna clan cadangan dari id (`warnaClan` Kotlin).
 Color warnaClanDariId(String id) {
-  final palet = [K.accent, K.info, const Color(0xFF14B8A6), K.gold, K.rose];
+  final palet = [
+    K.accent,
+    K.info,
+    const Color(0xFF14B8A6),
+    K.premium,
+    K.danger,
+  ];
   return palet[hashJava(id) % palet.length];
 }
 
@@ -301,21 +307,20 @@ class _PapanClanState extends State<PapanClan> {
                 14,
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: Material(
+              child: KyoraSurface(
+                // Bar melayang di atas konten: permukaan bar (blur).
+                level: KyoraSurfaceLevel.bar,
                 borderRadius: BorderRadius.circular(K.radiusKartu),
-                clipBehavior: Clip.antiAlias,
-                child: Ink(
-                  // Bar melayang di atas konten: solid sheetSurface, tanpa border.
-                  decoration: BoxDecoration(
-                    color: K.sheetSurface,
-                    borderRadius: BorderRadius.circular(K.radiusKartu),
-                  ),
+                child: Material(
+                  type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => _open(myClan.id),
-                    child: Padding(
+                    borderRadius: BorderRadius.circular(K.radiusKartu),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 56),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                       child: Row(
                         children: [
@@ -325,9 +330,10 @@ class _PapanClanState extends State<PapanClan> {
                                 ? Text(
                                     '#$myRank',
                                     style: TextStyle(
-                                      color: K.accent,
+                                      color: K.accentText,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w900,
+                                      fontFeatures: KyoraTeks.fiturAngkaTabular,
                                     ),
                                   )
                                 : Icon(
@@ -353,18 +359,14 @@ class _PapanClanState extends State<PapanClan> {
                                   'Clan kamu · ${myClan.name}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: K.text,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  style: KyoraTeks.judulBaris,
                                 ),
                                 Row(
                                   children: [
                                     Text(
                                       'Lv ${myClan.level}',
                                       style: const TextStyle(
-                                        color: K.gold,
+                                        color: K.premium,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -374,8 +376,8 @@ class _PapanClanState extends State<PapanClan> {
                                         ' · ${namaTingkatLevelClan(myClan.level)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: K.muted,
+                                        style: TextStyle(
+                                          color: K.textMuted,
                                           fontSize: 11.5,
                                         ),
                                       ),
@@ -385,9 +387,9 @@ class _PapanClanState extends State<PapanClan> {
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             KyoraIcons.chevronRight,
-                            color: K.muted,
+                            color: K.textMuted,
                             size: 18,
                           ),
                         ],
@@ -421,7 +423,7 @@ class _BarisClanPeringkat extends StatelessWidget {
     return ClipPath(
       clipper: const _BentukPlatClan(),
       child: Material(
-        color: K.kacaTipis,
+        color: K.surface1,
         child: InkWell(
           onTap: onTap,
           child: Stack(
@@ -432,13 +434,19 @@ class _BarisClanPeringkat extends StatelessWidget {
                         fit: StackFit.expand,
                         children: [
                           Poster(c.bannerUrl, label: c.name),
+                          // Teks di atas banner: scrim hitam >=60%
+                          // sepanjang baris (§7.6), semburat clan tipis
+                          // hanya di ujung kanan.
                           DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  const Color(0xCC0D0B14),
-                                  const Color(0x990D0B14),
-                                  warna.withValues(alpha: 0.24),
+                                  Colors.black.withValues(alpha: .78),
+                                  Colors.black.withValues(alpha: .66),
+                                  Color.alphaBlend(
+                                    warna.withValues(alpha: .18),
+                                    Colors.black.withValues(alpha: .62),
+                                  ),
                                 ],
                               ),
                             ),
@@ -476,8 +484,9 @@ class _BarisClanPeringkat extends StatelessWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 26, 12),
+              Container(
+                constraints: const BoxConstraints(minHeight: 56),
+                padding: const EdgeInsets.fromLTRB(16, 12, 26, 12),
                 child: Row(
                   children: [
                     SizedBox(
@@ -485,10 +494,11 @@ class _BarisClanPeringkat extends StatelessWidget {
                       child: Text(
                         '${c.rank}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: K.muted,
+                        style: TextStyle(
+                          color: K.textSecondary,
                           fontSize: 14,
                           fontWeight: FontWeight.w900,
+                          fontFeatures: KyoraTeks.fiturAngkaTabular,
                         ),
                       ),
                     ),
@@ -510,18 +520,14 @@ class _BarisClanPeringkat extends StatelessWidget {
                             c.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: KyoraTeks.judulBaris,
                           ),
                           Row(
                             children: [
                               Text(
                                 'Lv ${c.level}',
                                 style: const TextStyle(
-                                  color: K.gold,
+                                  color: K.premium,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -531,8 +537,8 @@ class _BarisClanPeringkat extends StatelessWidget {
                                   ' · ${namaTingkatLevelClan(c.level)}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: K.muted,
+                                  style: TextStyle(
+                                    color: K.textMuted,
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -543,9 +549,10 @@ class _BarisClanPeringkat extends StatelessWidget {
                             '${c.memberCount} anggota · ${formatRupiah(c.totalXp)} EXP',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.muted,
+                            style: TextStyle(
+                              color: K.textSecondary,
                               fontSize: 11,
+                              fontFeatures: KyoraTeks.fiturAngkaTabular,
                             ),
                           ),
                         ],
@@ -633,10 +640,10 @@ class _SkeletonClanState extends State<_SkeletonClan>
         children: [
           for (var i = 0; i < 5; i++)
             Container(
-              height: 74,
+              height: 72,
               decoration: BoxDecoration(
-                color: K.kacaSedang.withValues(
-                  alpha: (0x1F / 255) * _denyut.value.clamp(0.6, 1.0),
+                color: K.surface2.withValues(
+                  alpha: K.surface2.a * _denyut.value.clamp(0.6, 1.0),
                 ),
                 borderRadius: BorderRadius.circular(K.radiusBaris),
               ),
@@ -668,7 +675,7 @@ class _KartuKeadaanClan extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: K.kacaTipis,
+        color: K.surface1,
         borderRadius: BorderRadius.circular(K.radiusKartu),
       ),
       child: Column(
@@ -679,62 +686,23 @@ class _KartuKeadaanClan extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: K.accent.withValues(alpha: 0.16),
+              color: K.accentTint,
             ),
             child: CustomPaint(
               size: const Size(26, 26),
-              painter: _IkonPodium(K.accent),
+              painter: _IkonPodium(K.accentText),
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text(title, textAlign: TextAlign.center, style: KyoraTeks.judulPopup),
           const SizedBox(height: 4),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: K.muted, fontSize: 12.5),
-          ),
+          Text(subtitle, textAlign: TextAlign.center, style: KyoraTeks.caption),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 14),
-            Material(
-              color: K.action,
-              borderRadius: BorderRadius.circular(50),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onAction,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        KyoraIcons.refresh,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        actionLabel!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            KyoraTombol(
+              label: actionLabel!,
+              ikon: KyoraIcons.refresh,
+              onTap: onAction,
             ),
           ],
         ],

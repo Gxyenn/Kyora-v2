@@ -112,7 +112,7 @@ class _ClanHomeState extends State<ClanHome> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(label, style: const TextStyle(color: K.muted, fontSize: 12)),
+        Text(label, style: TextStyle(color: K.textMuted, fontSize: 12)),
       ],
     ),
   );
@@ -133,9 +133,9 @@ class _ClanHomeState extends State<ClanHome> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Donasi kamu hari ini',
-                      style: TextStyle(color: K.muted, fontSize: 12),
+                      style: TextStyle(color: K.textMuted, fontSize: 12),
                     ),
                     Text(
                       '${ribuan(hari)} / ${ribuan(batas)} Kyr',
@@ -147,10 +147,10 @@ class _ClanHomeState extends State<ClanHome> {
                   ],
                 ),
               ),
-              FilledButton.icon(
-                onPressed: _sibuk ? null : _donasi,
-                icon: const Icon(KyoraIcons.gift, size: 17),
-                label: const Text('Donasi'),
+              KyoraTombol(
+                label: 'Donasi',
+                ikon: KyoraIcons.gift,
+                onTap: _sibuk ? null : _donasi,
               ),
             ],
           ),
@@ -162,32 +162,34 @@ class _ClanHomeState extends State<ClanHome> {
               hari >= target
                   ? 'Target harian tercapai'
                   : 'Target ${intOf(h['daily_target_pct'])}% (${ribuan(target)}), kurang ${ribuan(target - hari)} lagi',
-              style: const TextStyle(color: emasClan, fontSize: 12.5),
+              style: TextStyle(color: K.premiumText, fontSize: 12),
             ),
           ],
           const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(KyoraIcons.gift, color: K.muted),
+              Icon(KyoraIcons.gift, color: K.textMuted),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Klaim harian ${ribuan(intOf(h['reward_kyrstal']))} Kyr\nGrade ${intOf(h['grade'])}, bonus ${intOf(h['grade_bonus_pct'])}%',
-                  style: const TextStyle(fontSize: 12.5),
+                  style: TextStyle(
+                    color: K.textPrimary,
+                    fontSize: 13,
+                    height: 18 / 13,
+                  ),
                 ),
               ),
-              FilledButton(
-                style: tombolLembut,
-                onPressed: _sibuk || diklaim || tunggu > 0
+              KyoraTombol(
+                label: diklaim
+                    ? 'Diklaim'
+                    : tunggu > 0
+                    ? '${tunggu ~/ 3600}j ${tunggu % 3600 ~/ 60}m'
+                    : 'Klaim',
+                jenis: KyoraJenisTombol.emas,
+                onTap: _sibuk || diklaim || tunggu > 0
                     ? null
                     : () => _kirim('daily-reward/claim', {}),
-                child: Text(
-                  diklaim
-                      ? 'Diklaim'
-                      : tunggu > 0
-                      ? '${tunggu ~/ 3600}j ${tunggu % 3600 ~/ 60}m'
-                      : 'Klaim',
-                ),
               ),
             ],
           ),
@@ -209,7 +211,7 @@ class _ClanHomeState extends State<ClanHome> {
                     height: tinggi,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: K.kacaTipis,
+                      color: K.surface1,
                       borderRadius: BorderRadius.circular(K.radiusKartu),
                     ),
                   ),
@@ -226,10 +228,10 @@ class _ClanHomeState extends State<ClanHome> {
           onTap: () => openPage(context, ClanBadgeScreen(level: profil.level)),
         ),
         if (profil.topContributors.isNotEmpty) ...[
-          const Text(
+          Text(
             'Kontributor Teratas',
             style: TextStyle(
-              color: K.text,
+              color: K.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
@@ -263,54 +265,33 @@ class _ClanHomeState extends State<ClanHome> {
         ),
         if (_harian != null) _donasiKartu(_harian!),
         if (widget.menu.isNotEmpty)
-          KartuClan(
-            padding: 10,
-            child: LayoutBuilder(
-              builder: (_, c) => Wrap(
-                runSpacing: 12,
-                children: [
-                  for (final m in widget.menu)
-                    SizedBox(
-                      width: c.maxWidth / 4,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(K.radiusBaris),
-                        onTap: m.$3,
-                        child: Column(
-                          children: [
-                            IkonClan(m.$1),
-                            const SizedBox(height: 6),
-                            Text(
-                              m.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          KyoraListGroup(
+            label: 'Menu clan',
+            baris: [
+              for (final m in widget.menu)
+                KyoraListRow(
+                  judul: m.$2,
+                  ikon: m.$1,
+                  warnaIkon: K.accentText,
+                  onTap: m.$3,
+                ),
+            ],
           ),
         if (pengumuman.isNotEmpty)
           KartuClan(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Pengumuman',
                   style: TextStyle(
-                    color: emasClan,
+                    color: K.premiumText,
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(pengumuman),
+                Text(pengumuman, style: KyoraTeks.bodyKecil),
               ],
             ),
           ),

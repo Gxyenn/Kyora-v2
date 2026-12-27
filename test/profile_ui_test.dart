@@ -6,6 +6,7 @@ import 'package:kyora/state/app_state.dart';
 import 'package:kyora/ui/screens/profile_screen.dart';
 import 'package:kyora/ui/screens/profile_settings_screen.dart';
 import 'package:kyora/ui/theme.dart';
+import 'package:kyora/ui/widgets/kyora_komponen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -129,14 +130,13 @@ void main() {
     expect(find.text('Edit Profil'), findsOneWidget);
     expect(find.text('@nakama_uji_panjang'), findsWidgets);
 
-    FilledButton simpan() => tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Simpan'),
-    );
-    expect(simpan().onPressed, isNull);
+    KyoraTombol simpan() =>
+        tester.widget<KyoraTombol>(find.widgetWithText(KyoraTombol, 'Simpan'));
+    expect(simpan().onTap, isNull);
     await tester.ensureVisible(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, 'Nama Baru');
     await tester.pump();
-    expect(simpan().onPressed, isNotNull);
+    expect(simpan().onTap, isNotNull);
     expect(tester.takeException(), isNull);
   });
 

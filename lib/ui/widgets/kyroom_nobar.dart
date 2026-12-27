@@ -322,71 +322,67 @@ class _PanelNobarState extends State<PanelNobar> {
   void _pengaturan() {
     final video = _video;
     if (video == null) return;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder: (s) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Quality',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
+    showKyoraSheet<void>(
+      context,
+      tinggiMaks: 0.75,
+      builder: (s) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          KyoraSheetHeader(
+            judul: 'Quality',
+            ikon: KyoraIcons.settings,
+            onClose: () => Navigator.pop(s),
+          ),
+          KyoraListGroup(
+            label: 'Server · kualitas',
+            jarakBawah: widget.pegang ? 16 : 0,
+            baris: [
+              for (final sv in video.servers.where((x) => x.streams.isNotEmpty))
+                for (final st in sv.streams)
+                  KyoraListRow(
+                    judul: '${sv.name} · ${st.quality}',
+                    ikon: KyoraIcons.liveTv,
+                    jenis: KyoraJenisBaris.aksi,
+                    trailing: st.url == _stream?.url
+                        ? Icon(
+                            KyoraIcons.checkCircle,
+                            color: K.accentText,
+                            size: 18,
+                          )
+                        : null,
+                    onTap: () {
+                      Navigator.pop(s);
+                      // Episode+server sama = pakai sumber ter-resolve,
+                      // jangan reload.
+                      if (st.url != _stream?.url) {
+                        _muat(server: sv.nomor, pilihan: st);
+                      }
+                    },
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(s),
-                  icon: const Icon(KyoraIcons.close, size: 18, color: K.text),
-                ),
+            ],
+          ),
+          if (widget.pegang) ...[
+            Text('Kecepatan', style: KyoraTeks.labelGrup),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
+                  KyoraChip(
+                    label: '${k}x',
+                    terpilih: _nobar.speed == k,
+                    onTap: () {
+                      Navigator.pop(s);
+                      _player?.setPlaybackSpeed(k);
+                      _kirim(speed: k);
+                    },
+                  ),
               ],
             ),
-            for (final sv in video.servers.where((x) => x.streams.isNotEmpty))
-              for (final st in sv.streams)
-                ListTile(
-                  dense: true,
-                  title: Text('${sv.name} · ${st.quality}'),
-                  trailing: st.url == _stream?.url
-                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(s);
-                    // §9.2: episode+server sama = pakai sumber ter-resolve,
-                    // jangan reload.
-                    if (st.url != _stream?.url) {
-                      _muat(server: sv.nomor, pilihan: st);
-                    }
-                  },
-                ),
-            if (widget.pegang)
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
-                    ChoiceChip(
-                      label: Text('${k}x'),
-                      selected: _nobar.speed == k,
-                      onSelected: (_) {
-                        Navigator.pop(s);
-                        _player?.setPlaybackSpeed(k);
-                        _kirim(speed: k);
-                      },
-                    ),
-                ],
-              ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -410,7 +406,7 @@ class _PanelNobarState extends State<PanelNobar> {
     icon: Icon(
       ikon,
       size: ukuran,
-      color: onTap == null ? Colors.white38 : Colors.white,
+      color: onTap == null ? Colors.white54 : Colors.white,
     ),
   );
 
@@ -424,17 +420,29 @@ class _PanelNobarState extends State<PanelNobar> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    _galat!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                  TextButton(onPressed: _muat, child: const Text('Retry')),
-                  if (widget.onStop != null)
-                    TextButton(
-                      onPressed: widget.onStop,
-                      child: const Text('Close video'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      _galat!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 13),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      KyoraTombol(label: 'Retry', onTap: _muat),
+                      if (widget.onStop != null)
+                        KyoraTombol(
+                          label: 'Close video',
+                          jenis: KyoraJenisTombol.sekunder,
+                          onTap: widget.onStop,
+                        ),
+                    ],
+                  ),
                 ],
               ),
             )
@@ -447,7 +455,7 @@ class _PanelNobarState extends State<PanelNobar> {
     );
     if (widget.layarPenuh) return SizedBox.expand(child: isi);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(K.radiusMedia),
       child: AspectRatio(aspectRatio: 16 / 9, child: isi),
     );
   }
@@ -468,8 +476,9 @@ class _PanelNobarState extends State<PanelNobar> {
           left: 0,
           right: 0,
           bottom: 0,
+          // HUD di atas video: mediaScrim 60% di belakang ikon/teks putih.
           child: ColoredBox(
-            color: const Color(0x66000000),
+            color: K.mediaScrim,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -527,10 +536,11 @@ class _PanelNobarState extends State<PanelNobar> {
                         child: Text(
                           '${_jam(pos)} / ${_jam(total)}',
                           maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          style: const TextStyle(
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 10.5,
+                            fontSize: 11,
+                            fontFeatures: KyoraTeks.fiturAngkaTabular,
                           ),
                         ),
                       ),
@@ -569,6 +579,7 @@ class _CariNobarState extends State<CariNobar> {
   AnimeDetail? _detail;
   String _info = 'Type at least 2 letters.';
   String _kata = '';
+  final _ctrlCari = TextEditingController();
   late String _mode;
   int _generasi = 0;
 
@@ -583,6 +594,7 @@ class _CariNobarState extends State<CariNobar> {
   @override
   void dispose() {
     _tunda?.cancel();
+    _ctrlCari.dispose();
     super.dispose();
   }
 
@@ -642,147 +654,155 @@ class _CariNobarState extends State<CariNobar> {
   @override
   Widget build(BuildContext context) {
     final d = _detail;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        14,
-        16,
-        12 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .65,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                if (d != null)
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => setState(() {
-                      _detail = null;
-                      _info = '';
-                    }),
-                    icon: const Icon(KyoraIcons.arrowBack, size: 20),
-                  ),
-                Expanded(
-                  child: Text(
-                    d?.anime.title ?? 'Watch together',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * .65,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (d != null)
                 IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(KyoraIcons.close, size: 20),
+                  tooltip: 'Back',
+                  onPressed: () => setState(() {
+                    _detail = null;
+                    _info = '';
+                  }),
+                  icon: const Icon(KyoraIcons.arrowBack, size: 20),
                 ),
-              ],
-            ),
-            if (d == null) ...[
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final (kode, label) in const [
-                    ('anime', 'Anime'),
-                    ('donghua', 'Donghua'),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _mode == kode,
-                      onSelected: (_) {
-                        setState(() {
-                          _mode = kode;
-                          _hasil = const [];
-                        });
-                        _cari();
-                      },
-                    ),
-                ],
+              Expanded(
+                child: Text(
+                  d?.anime.title ?? 'Watch together',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KyoraTeks.judulPopup,
+                ),
               ),
-              const SizedBox(height: 8),
-              TextFormField(
-                initialValue: _kata,
-                onChanged: _ketik,
-                decoration: const InputDecoration(
-                  hintText: 'Search series',
-                  prefixIcon: Icon(KyoraIcons.search, size: 18),
-                  isDense: true,
-                ),
+              KyoraTombolTutup(
+                onTap: () => Navigator.pop(context),
+                label: 'Close',
               ),
             ],
-            if (_info.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _info,
-                  style: const TextStyle(color: K.muted, fontSize: 12),
-                ),
-              ),
+          ),
+          if (d == null) ...[
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (kode, label) in const [
+                  ('anime', 'Anime'),
+                  ('donghua', 'Donghua'),
+                ])
+                  KyoraChip(
+                    label: label,
+                    terpilih: _mode == kode,
+                    onTap: () {
+                      setState(() {
+                        _mode = kode;
+                        _hasil = const [];
+                      });
+                      _cari();
+                    },
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
-            Expanded(
-              child: d == null
-                  ? ListView.builder(
-                      itemCount: _hasil.length,
-                      itemBuilder: (_, i) {
-                        final a = _hasil[i];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Poster(a.poster, width: 40, height: 56),
-                          ),
-                          title: Text(
-                            a.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
+            KyoraKolom(
+              controller: _ctrlCari,
+              hint: 'Search series',
+              ikonAwal: KyoraIcons.search,
+              onChanged: _ketik,
+            ),
+          ],
+          if (_info.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_info, style: KyoraTeks.caption),
+            ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: d == null
+                ? ListView.builder(
+                    itemCount: _hasil.length,
+                    itemBuilder: (_, i) {
+                      final a = _hasil[i];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: KyoraClickable(
                           onTap: () => _pilih(a),
-                        );
-                      },
-                    )
-                  : GridView.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 64,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                          ),
-                      itemCount: d.episodes.length,
-                      itemBuilder: (_, i) {
-                        final e = d.episodes[i];
-                        return Material(
-                          color: K.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => Navigator.pop(context, (
-                              eps: e.slug,
-                              judul: '${d.anime.title} - Ep ${e.label}',
-                              animeSlug: d.anime.slug,
-                            )),
-                            child: Center(
-                              child: Text(
-                                e.label,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontWeight: FontWeight.w700,
+                          borderRadius: BorderRadius.circular(K.radiusBaris),
+                          child: KyoraSurface(
+                            level: KyoraSurfaceLevel.surface1,
+                            borderRadius: BorderRadius.circular(K.radiusBaris),
+                            padding: const EdgeInsets.all(10),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    K.radiusInput,
+                                  ),
+                                  child: Poster(
+                                    a.poster,
+                                    width: 40,
+                                    height: 56,
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    a.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: KyoraTeks.judulBaris,
+                                  ),
+                                ),
+                                Icon(
+                                  KyoraIcons.chevronRight,
+                                  size: 18,
+                                  color: K.textMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : GridView.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 64,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
+                    itemCount: d.episodes.length,
+                    itemBuilder: (_, i) {
+                      final e = d.episodes[i];
+                      return Material(
+                        color: K.surface2,
+                        borderRadius: BorderRadius.circular(K.radiusInput),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(K.radiusInput),
+                          onTap: () => Navigator.pop(context, (
+                            eps: e.slug,
+                            judul: '${d.anime.title} - Ep ${e.label}',
+                            animeSlug: d.anime.slug,
+                          )),
+                          child: Center(
+                            child: Text(
+                              e.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: KyoraTeks.judulBaris.copyWith(
+                                fontFeatures: KyoraTeks.fiturAngkaTabular,
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

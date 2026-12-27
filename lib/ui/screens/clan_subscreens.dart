@@ -69,11 +69,7 @@ Widget? _clanRoleChip(String role) {
       label,
       maxLines: 1,
       softWrap: false,
-      style: TextStyle(
-        color: tint,
-        fontSize: 10.5,
-        fontWeight: FontWeight.w700,
-      ),
+      style: TextStyle(color: tint, fontSize: 11, fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -303,87 +299,67 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   Future<void> _menu(ClanChatMessage m) async {
     final me = context.read<AppState>().user?.id;
     final mine = m.userId == me;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                KyoraIcons.reply,
-                size: K.ikonAksi,
-                color: K.secondaryText,
-              ),
-              title: const Text('Balas'),
-              onTap: () => Navigator.pop(sheet, 'reply'),
+    final choice = await showKyoraSheet<String>(
+      context,
+      builder: (sheet) => KyoraListGroup(
+        jarakBawah: 0,
+        baris: [
+          KyoraListRow(
+            ikon: KyoraIcons.reply,
+            warnaIkon: K.accent,
+            judul: 'Balas',
+            jenis: KyoraJenisBaris.aksi,
+            onTap: () => Navigator.pop(sheet, 'reply'),
+          ),
+          KyoraListRow(
+            ikon: KyoraIcons.person,
+            warnaIkon: K.accent,
+            judul: 'Lihat profil ${m.name}',
+            jenis: KyoraJenisBaris.aksi,
+            onTap: () => Navigator.pop(sheet, 'profile'),
+          ),
+          if (m.canEditBy(me))
+            KyoraListRow(
+              ikon: KyoraIcons.edit,
+              warnaIkon: K.accent,
+              judul: 'Edit',
+              jenis: KyoraJenisBaris.aksi,
+              onTap: () => Navigator.pop(sheet, 'edit'),
             ),
-            ListTile(
-              leading: const Icon(
-                KyoraIcons.person,
-                size: K.ikonAksi,
-                color: K.secondaryText,
-              ),
-              title: Text('Lihat profil ${m.name}'),
-              onTap: () => Navigator.pop(sheet, 'profile'),
+          if (mine)
+            KyoraListRow(
+              ikon: KyoraIcons.deleteSweep,
+              warnaIkon: K.dangerText,
+              judul: 'Hapus pesan',
+              jenis: KyoraJenisBaris.merusak,
+              onTap: () => Navigator.pop(sheet, 'delete'),
             ),
-            if (m.canEditBy(me))
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.edit,
-                  size: K.ikonAksi,
-                  color: K.secondaryText,
-                ),
-                title: const Text('Edit'),
-                onTap: () => Navigator.pop(sheet, 'edit'),
-              ),
-            if (mine)
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.deleteSweep,
-                  size: K.ikonAksi,
-                  color: K.rose,
-                ),
-                title: const Text('Hapus pesan'),
-                onTap: () => Navigator.pop(sheet, 'delete'),
-              ),
-            if (!mine && widget.canModerate) ...[
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.deleteSweep,
-                  size: K.ikonAksi,
-                  color: K.rose,
-                ),
-                title: const Text('Hapus (moderasi)'),
-                onTap: () => Navigator.pop(sheet, 'delete'),
-              ),
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.volumeOff,
-                  size: K.ikonAksi,
-                  color: K.rose,
-                ),
-                title: const Text('Bisukan 30 menit'),
-                onTap: () => Navigator.pop(sheet, 'mute'),
-              ),
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.volumeUp,
-                  size: K.ikonAksi,
-                  color: K.secondaryText,
-                ),
-                title: Text(
-                  _isMuted(m.userId)
-                      ? 'Buka bisu (sedang dibisukan)'
-                      : 'Buka bisu',
-                ),
-                onTap: () => Navigator.pop(sheet, 'unmute'),
-              ),
-            ],
+          if (!mine && widget.canModerate) ...[
+            KyoraListRow(
+              ikon: KyoraIcons.deleteSweep,
+              warnaIkon: K.dangerText,
+              judul: 'Hapus (moderasi)',
+              jenis: KyoraJenisBaris.merusak,
+              onTap: () => Navigator.pop(sheet, 'delete'),
+            ),
+            KyoraListRow(
+              ikon: KyoraIcons.volumeOff,
+              warnaIkon: K.dangerText,
+              judul: 'Bisukan 30 menit',
+              jenis: KyoraJenisBaris.merusak,
+              onTap: () => Navigator.pop(sheet, 'mute'),
+            ),
+            KyoraListRow(
+              ikon: KyoraIcons.volumeUp,
+              warnaIkon: K.accent,
+              judul: _isMuted(m.userId)
+                  ? 'Buka bisu (sedang dibisukan)'
+                  : 'Buka bisu',
+              jenis: KyoraJenisBaris.aksi,
+              onTap: () => Navigator.pop(sheet, 'unmute'),
+            ),
           ],
-        ),
+        ],
       ),
     );
     if (choice == null || !mounted) return;
@@ -455,7 +431,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
     void profil() => openPage(context, PublicProfileScreen(userId: m.userId));
     Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(K.radiusMedia),
       child: Image.network(
         resolveMediaUrl(url),
         width: sisi,
@@ -464,16 +440,23 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
         errorBuilder: (_, _, _) => SizedBox(
           width: sisi,
           height: sisi,
-          child: const Icon(KyoraIcons.brokenImage, color: K.muted),
+          child: Icon(KyoraIcons.brokenImage, color: K.textMuted),
         ),
       ),
     );
 
+    final dimens = KyoraDimensScope.of(context);
+    final warnaIsi = mine ? K.onAccent : K.textPrimary;
+    final warnaRedup = mine ? K.onAccent : K.textMuted;
     final card = Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * .72,
       ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: dimens.chatGelembungPadH,
+        vertical: dimens.chatGelembungPadV,
+      ),
+      // §11: sendiri accent/onAccent, lain surface1, tanpa blur per pesan.
       decoration: dekorasiGelembung(dariAku: mine),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,8 +466,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: K.panelIsi,
-                borderRadius: BorderRadius.circular(14),
+                color: mine ? K.onAccent.withValues(alpha: .16) : K.surface2,
+                borderRadius: BorderRadius.circular(K.radiusInput),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,8 +475,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   Text(
                     m.replyName.isEmpty ? 'Balasan' : m.replyName,
                     style: TextStyle(
-                      color: K.accent,
-                      fontSize: 10.5,
+                      color: mine ? K.onAccent : K.accentText,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -501,7 +484,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     m.replyPreview.isEmpty ? 'Pesan' : m.replyPreview,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: warnaRedup, fontSize: 12),
                   ),
                 ],
               ),
@@ -516,7 +499,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                     child: NamaWarna(
                       m.name,
                       id: idWarnaNama(m.avatarFrame),
-                      cadangan: m.userRole == 'admin' ? K.admin : K.text,
+                      cadangan: warnaIsi,
+                      ukuran: dimens.chatUsernameSp,
                     ),
                   ),
                   if (centang != null) ...[
@@ -546,10 +530,10 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   ],
                   if (_isMuted(m.userId)) ...[
                     const SizedBox(width: 6),
-                    const Icon(
+                    Icon(
                       KyoraIcons.volumeOff,
                       size: 12,
-                      color: K.rose,
+                      color: mine ? K.onAccent : K.dangerText,
                       semanticLabel: 'Dibisukan',
                     ),
                   ],
@@ -568,7 +552,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   tag: m.userTag,
                   devTagStyle: m.devTagStyle,
                   adminTagStyle: m.adminTagStyle,
-                  fontSize: 10.5,
+                  fontSize: 11,
                 ),
                 ?_clanRoleChip(m.role),
                 LencanaLevelUser(
@@ -581,18 +565,18 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             const SizedBox(height: 7),
           ],
           if (isSticker)
-            gambar(m.body.substring(5).trim(), 128, BoxFit.cover)
+            gambar(m.body.substring(5).trim(), dimens.chatStiker, BoxFit.cover)
           else ...[
-            if (isPhoto) gambar(photoUrl, 220, BoxFit.cover),
+            if (isPhoto) gambar(photoUrl, dimens.chatFotoMaks, BoxFit.cover),
             if (caption.isNotEmpty || !isPhoto)
               Padding(
                 padding: EdgeInsets.only(top: isPhoto ? 6 : 0),
                 child: Text(
                   isPhoto ? caption : m.body,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 13.5,
-                    height: 1.4,
+                  style: TextStyle(
+                    color: warnaIsi,
+                    fontSize: dimens.chatBodySp,
+                    height: dimens.chatBodyLineHeight / dimens.chatBodySp,
                   ),
                 ),
               ),
@@ -603,20 +587,20 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             widthFactor: 1,
             child: Text(
               '${m.edited ? 'diedit · ' : ''}${_clock(m.createdAt)}',
-              style: const TextStyle(color: K.muted, fontSize: 10.5),
+              style: TextStyle(color: warnaRedup, fontSize: 11),
             ),
           ),
         ],
       ),
     );
     final avatar = SizedBox(
-      width: 52,
+      width: dimens.chatAvatar,
       child: showAuthor
           ? GestureDetector(
               onTap: profil,
               child: FramedAvatar(
                 url: m.avatarUrl,
-                size: 52,
+                size: dimens.chatAvatar,
                 frameId: m.avatarFrame,
                 userId: m.userId,
               ),
@@ -720,10 +704,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       (
                         ikon: KyoraIcons.sticker,
                         label: 'Stiker',
-                        onTap: () => showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: K.sheetSurface,
+                        onTap: () => showKyoraSheet<void>(
+                          context,
                           builder: (_) => StickerGifSheet(
                             jenisUpload: 'chat_clan',
                             tanpaGif: true,
@@ -756,13 +738,13 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             if (_online > 0)
               Text(
                 '$_online online',
-                style: const TextStyle(color: K.muted, fontSize: 11),
+                style: TextStyle(color: K.textMuted, fontSize: 11),
               ),
           ],
         ),
       ),
-      // Chat clan: glow aksen maks 10% (§2 Backgrounds Chat).
-      body: LatarClan(glow: K.glowChatMaks, child: isi),
+      // Chat clan: glow aksen maks 8% (K.glowMaks).
+      body: LatarClan(child: isi),
     );
   }
 }
@@ -872,56 +854,44 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
     var play = r?.isPlaying ?? false;
     final ok = await showDialog<bool>(
       context: context,
+      barrierColor: K.modalScrim,
       builder: (d) => StatefulBuilder(
-        builder: (context, atur) => AlertDialog(
-          backgroundColor: K.sheetSurface,
-          title: const Text('Atur tayangan Hall'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: animeTitle,
-                  decoration: const InputDecoration(labelText: 'Judul anime'),
-                ),
-                TextField(
-                  controller: animeSlug,
-                  decoration: const InputDecoration(labelText: 'Slug anime'),
-                ),
-                TextField(
-                  controller: episodeTitle,
-                  decoration: const InputDecoration(labelText: 'Judul episode'),
-                ),
-                TextField(
-                  controller: episodeSlug,
-                  decoration: const InputDecoration(labelText: 'Slug episode'),
-                ),
-                TextField(
-                  controller: pos,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Posisi (detik)',
+        builder: (context, atur) => KyoraAlertDialog(
+          judul: 'Atur tayangan Hall',
+          labelKonfirmasi: 'Simpan',
+          onKonfirmasi: () => Navigator.pop(d, true),
+          anak: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  KyoraKolom(controller: animeTitle, label: 'Judul anime'),
+                  KyoraKolom(controller: animeSlug, label: 'Slug anime'),
+                  KyoraKolom(controller: episodeTitle, label: 'Judul episode'),
+                  KyoraKolom(controller: episodeSlug, label: 'Slug episode'),
+                  KyoraKolom(
+                    controller: pos,
+                    label: 'Posisi (detik)',
+                    keyboardType: TextInputType.number,
                   ),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Sedang diputar'),
-                  value: play,
-                  onChanged: (v) => atur(() => play = v),
-                ),
-              ],
+                  KyoraListGroup(
+                    jarakBawah: 0,
+                    baris: [
+                      KyoraListRow(
+                        judul: 'Sedang diputar',
+                        ikon: KyoraIcons.playArrow,
+                        jenis: KyoraJenisBaris.sakelar,
+                        sakelar: play,
+                        onSakelar: (v) => atur(() => play = v),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(d, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(d, true),
-              child: const Text('Simpan'),
-            ),
-          ],
         ),
       ),
     );
@@ -965,10 +935,10 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
             IconButton(
               tooltip: 'Atur tayangan',
               onPressed: _atur,
-              icon: const Icon(
+              icon: Icon(
                 KyoraIcons.settings,
                 size: K.ikonAksi,
-                color: K.text,
+                color: K.textPrimary,
               ),
             ),
         ],
@@ -982,9 +952,9 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                 children: [
                   Container(
                     margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: K.kacaTipis,
+                      color: K.surface1,
                       borderRadius: BorderRadius.circular(K.radiusKartu),
                     ),
                     child: Column(
@@ -992,7 +962,11 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(KyoraIcons.liveTv, color: K.accent, size: 18),
+                            Icon(
+                              KyoraIcons.liveTv,
+                              color: K.accentText,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -1001,19 +975,19 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                     : r.animeTitle,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
+                                style: TextStyle(
+                                  color: K.textPrimary,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
                             if (r != null && r.isPlaying)
-                              const Text(
+                              Text(
                                 'Live',
                                 style: TextStyle(
-                                  color: K.rose,
-                                  fontSize: 10,
+                                  color: K.dangerText,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -1024,8 +998,8 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
                               '${r.episodeTitle} · ${(r.positionSeconds).round()} dtk',
-                              style: const TextStyle(
-                                color: K.muted,
+                              style: TextStyle(
+                                color: K.textMuted,
                                 fontSize: 11.5,
                               ),
                             ),
@@ -1034,24 +1008,21 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                         Row(
                           children: [
                             if (r != null && r.episodeSlug.isNotEmpty)
-                              FilledButton.icon(
-                                onPressed: () => openEpisodeSlug(
+                              KyoraTombol(
+                                label: 'Tonton',
+                                ikon: KyoraIcons.playArrow,
+                                onTap: () => openEpisodeSlug(
                                   context,
                                   r.episodeSlug,
                                   animeSlug: r.animeSlug,
                                   animeTitle: r.animeTitle,
                                 ),
-                                icon: const Icon(
-                                  KyoraIcons.playArrow,
-                                  size: 18,
-                                ),
-                                label: const Text('Tonton'),
                               ),
                             const Spacer(),
                             Text(
                               '${d?.viewers.length ?? 0} penonton',
-                              style: const TextStyle(
-                                color: K.muted,
+                              style: TextStyle(
+                                color: K.textMuted,
                                 fontSize: 11.5,
                               ),
                             ),
@@ -1105,13 +1076,11 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    ClipOval(
-                                      child: Poster(
-                                        m.avatarUrl,
-                                        width: 28,
-                                        height: 28,
-                                        label: m.name,
-                                      ),
+                                    FramedAvatar(
+                                      url: m.avatarUrl,
+                                      size: 32,
+                                      frameId: m.avatarFrame,
+                                      userId: m.userId,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -1143,8 +1112,8 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                                         m.adminTagStyle,
                                                   ),
                                                   avatarFrame: m.avatarFrame,
-                                                  warna: K.muted,
-                                                  fontSize: 10,
+                                                  warna: K.textSecondary,
+                                                  fontSize: 11,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),
@@ -1155,24 +1124,24 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                                 tag: m.tag,
                                                 devTagStyle: m.devTagStyle,
                                                 adminTagStyle: m.adminTagStyle,
-                                                fontSize: 10.5,
+                                                fontSize: 11,
                                               ),
                                               const SizedBox(width: 5),
                                               Text(
                                                 _clock(m.createdAt),
-                                                style: const TextStyle(
-                                                  color: K.muted,
-                                                  fontSize: 10,
+                                                style: TextStyle(
+                                                  color: K.textMuted,
+                                                  fontSize: 11,
                                                 ),
                                               ),
                                             ],
                                           ),
                                           Text(
                                             m.body,
-                                            style: const TextStyle(
-                                              color: K.text,
-                                              fontSize: 12.5,
-                                              height: 1.35,
+                                            style: TextStyle(
+                                              color: K.textPrimary,
+                                              fontSize: 13,
+                                              height: 18 / 13,
                                             ),
                                           ),
                                         ],
@@ -1244,7 +1213,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   String? _error, _pesanGalat;
   bool _loading = true, _sibuk = false, _mengisi = false, _meledak = false;
   int _saldoKas = 0, _maxLeg = 50, _maxMyth = 100;
-  Color _warnaLedak = K.gold;
+  Color _warnaLedak = K.premium;
 
   @override
   void initState() {
@@ -1346,6 +1315,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
       });
       await showDialog<void>(
         context: context,
+        barrierColor: K.modalScrim,
         builder: (_) => _PopupHasilClan(hasil: hasil, warnaAksen: _warnaAktif),
       );
       await _muat();
@@ -1383,10 +1353,11 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     if (info == null) return;
     showDialog<void>(
       context: context,
+      barrierColor: K.modalScrim,
       builder: (d) => PopupGacha(
         judul: 'Riwayat Tempa',
         aksen: _warnaAktif,
-        ikon: BentukBadgeClan(tier: 'mahkota', warna: K.gold, ukuran: 44),
+        ikon: BentukBadgeClan(tier: 'mahkota', warna: K.premium, ukuran: 44),
         skalaAwal: .84,
         dampingRatio: .55,
         tinggiMaks: 430,
@@ -1396,11 +1367,11 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (info.history.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Text(
                   'Belum ada riwayat tempa di clan ini.',
-                  style: TextStyle(color: K.muted, fontSize: 12.5),
+                  style: TextStyle(color: K.textMuted, fontSize: 12.5),
                 ),
               )
             else
@@ -1418,10 +1389,11 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         : warnaR;
     final penarik = h.actorName.isEmpty ? '' : '${h.actorName} · ';
     return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 8),
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: K.kacaTipis,
+        color: K.surface1,
         borderRadius: BorderRadius.circular(K.radiusBaris),
       ),
       child: Row(
@@ -1442,18 +1414,14 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                   h.itemName.isEmpty ? h.itemId : h.itemName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: KyoraTeks.judulBaris,
                 ),
                 Text(
                   '$penarik${_relatif(h.createdAt)}'
                   '${h.isDuplicate ? ' · Kembar +${h.refundKyrstal}' : ' · Baru'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
+                  style: KyoraTeks.caption,
                 ),
               ],
             ),
@@ -1461,8 +1429,8 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           Text(
             labelRarityClan(h.rarity),
             style: TextStyle(
-              color: warnaR,
-              fontSize: 10.5,
+              color: K.teksMakna(warnaR),
+              fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1476,6 +1444,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     if (info == null) return;
     showDialog<void>(
       context: context,
+      barrierColor: K.modalScrim,
       builder: (_) => _DaftarHadiahClan(
         info: info,
         tagClan: _clan?.tag ?? '',
@@ -1559,13 +1528,13 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                       ],
                     ),
                     if (!widget.canManage)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 10),
                         child: Text(
                           'Hanya Leader & Vice Leader yang bisa tempa',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: K.muted,
+                            color: K.textMuted,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1579,7 +1548,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                           '${formatAngkaGacha(info.costSingle)}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            color: K.gold,
+                            color: K.premium,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1601,7 +1570,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                           _pesanGalat!,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            color: K.rose,
+                            color: K.danger,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1619,10 +1588,14 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   Widget _kartuKas() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     decoration: BoxDecoration(
+      // Banner kas: glow warna clan maks 8% di atas surface1.
       gradient: LinearGradient(
-        colors: [_warnaAktif.withValues(alpha: .14), K.kacaTipis],
+        colors: [
+          _warnaAktif.withValues(alpha: K.glowMaks),
+          K.surface1,
+        ],
       ),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: Row(
       children: [
@@ -1630,10 +1603,10 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Kas clan',
                 style: TextStyle(
-                  color: K.muted,
+                  color: K.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1643,12 +1616,17 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                 children: [
                   const IkonKyrstal(ukuran: 32),
                   const SizedBox(width: 8),
-                  Text(
-                    formatAngkaGacha(_saldoKas),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                  Flexible(
+                    child: Text(
+                      formatAngkaGacha(_saldoKas),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: K.textPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        fontFeatures: KyoraTeks.fiturAngkaTabular,
+                      ),
                     ),
                   ),
                 ],
@@ -1681,9 +1659,9 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           onRefresh: _muat,
         ),
         if (punya.isEmpty)
-          const Text(
+          Text(
             'Belum punya item dari gacha.',
-            style: TextStyle(color: K.muted, fontSize: 12),
+            style: TextStyle(color: K.textMuted, fontSize: 12),
           )
         else
           for (var awal = 0; awal < punya.length; awal += 3)
@@ -1716,15 +1694,16 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
+          // Blok raritas: tint warna raritas di atas surface1.
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              warnaR.withValues(alpha: item.equipped ? .14 : .10),
-              K.kacaTipis,
+              warnaR.withValues(alpha: item.equipped ? .18 : .12),
+              K.surface1,
             ],
           ),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(K.radiusBaris),
         ),
         child: Column(
           children: [
@@ -1741,8 +1720,8 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: K.text,
+              style: TextStyle(
+                color: K.textPrimary,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -1752,8 +1731,8 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               '${item.kind == 'warna' ? 'Warna' : 'Emblem'}',
               maxLines: 1,
               style: TextStyle(
-                color: warnaR,
-                fontSize: 9.5,
+                color: K.teksMakna(warnaR),
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1786,19 +1765,19 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                 ),
                 child: Text(
                   _sibuk ? '...' : 'Pasang',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
+                  style: TextStyle(
+                    color: K.onAccent,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               )
             else
-              const Text(
+              Text(
                 'Dimiliki',
                 style: TextStyle(
-                  color: K.muted,
-                  fontSize: 9.5,
+                  color: K.textMuted,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1848,7 +1827,7 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
     return PopupGacha(
       judul: 'Hasil Tempa',
       aksen: widget.warnaAksen,
-      ikon: BentukBadgeClan(tier: 'mahkota', warna: K.gold, ukuran: 44),
+      ikon: BentukBadgeClan(tier: 'mahkota', warna: K.premium, ukuran: 44),
       skalaAwal: .84,
       dampingRatio: .55,
       tinggiMaks: 430,
@@ -1882,7 +1861,7 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
                         'Kyrstal ke kas'
                   : 'Tersimpan · pasang di Kelola Clan › Badge',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: K.muted, fontSize: 11),
+              style: TextStyle(color: K.textMuted, fontSize: 11),
             ),
           ),
         ],
@@ -1917,8 +1896,8 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white,
-              fontSize: besar ? 16 : 10.5,
+              color: K.textPrimary,
+              fontSize: besar ? 16 : 11,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1927,8 +1906,8 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
             '${h.kind == 'warna' ? 'Warna' : 'Emblem'}',
             maxLines: 1,
             style: TextStyle(
-              color: warnaR,
-              fontSize: besar ? 12 : 9.5,
+              color: K.teksMakna(warnaR),
+              fontSize: besar ? 12 : 11,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1940,8 +1919,8 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
                 Text(
                   h.isDuplicate ? '+${h.refundKyrstal}' : 'BARU',
                   style: TextStyle(
-                    color: h.isDuplicate ? K.muted : K.gold,
-                    fontSize: 10.5,
+                    color: h.isDuplicate ? K.textMuted : K.premiumText,
+                    fontSize: 11,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -1992,8 +1971,8 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
         .toList();
     return LayarHadiahGacha(
       judul: 'Hadiah Gacha Clan',
-      latar: K.latarBawah,
-      warnaTutup: K.accent,
+      latar: K.backgroundBottom,
+      warnaTutup: K.accentText,
       onTutup: () => Navigator.pop(context),
       chips: [
         for (final kode in _tingkatUrut)
@@ -2042,15 +2021,15 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
+                    style: TextStyle(
+                      color: K.textPrimary,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     item.kind == 'warna' ? 'Warna' : 'Emblem',
-                    style: const TextStyle(color: K.muted, fontSize: 9.5),
+                    style: KyoraTeks.caption,
                   ),
                   if (item.owned)
                     Padding(
@@ -2058,8 +2037,8 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                       child: Text(
                         item.equipped ? 'Dipakai' : 'Dimiliki',
                         style: TextStyle(
-                          color: item.equipped ? K.success : w,
-                          fontSize: 9.5,
+                          color: item.equipped ? K.successText : K.teksMakna(w),
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -2085,21 +2064,29 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
         : widget.bentukAktif;
     showDialog<void>(
       context: context,
+      barrierColor: K.modalScrim,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(16),
+        insetPadding: const EdgeInsets.all(24),
         child: GestureDetector(
           onTap: () => Navigator.pop(d),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
-            decoration: BoxDecoration(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(28),
-            ),
+          child: KyoraSurface(
+            level: KyoraSurfaceLevel.modal,
+            borderRadius: BorderRadius.circular(K.radiusPopup),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Blok raritas solid di kepala popup (§2.3/§7.3).
+                Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: w,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(K.radiusPopup),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 VisualItemGachaClan(
                   kind: item.kind,
                   hex: item.colorHex,
@@ -2108,9 +2095,9 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                   ukuran: 92,
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Pratinjau Badge Anggota:',
-                  style: TextStyle(color: K.muted, fontSize: 11),
+                  style: TextStyle(color: K.textMuted, fontSize: 11),
                 ),
                 const SizedBox(height: 6),
                 if (widget.tagClan.isNotEmpty)
@@ -2125,8 +2112,8 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                 Text(
                   item.name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: K.textPrimary,
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
                   ),
@@ -2135,7 +2122,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                   '${labelRarityClan(item.rarity)} · '
                   '${item.kind == 'warna' ? 'Warna Badge' : 'Emblem Badge'}',
                   style: TextStyle(
-                    color: w,
+                    color: K.teksMakna(w),
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2146,14 +2133,14 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                     child: Text(
                       item.description,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                      style: TextStyle(color: K.textMuted, fontSize: 11.5),
                     ),
                   ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 14),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(18, 14, 18, 20),
                   child: Text(
                     'Ketuk untuk menutup',
-                    style: TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: K.textMuted, fontSize: 11),
                   ),
                 ),
               ],
@@ -2225,11 +2212,11 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
     final ok = await showKyoraDialog<bool>(
       context,
       judul: title,
-      anak: TextField(
+      anak: KyoraKolom(
         controller: c,
         autofocus: true,
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: label),
+        label: label,
       ),
       labelKonfirmasi: 'Lanjut',
     );
@@ -2265,12 +2252,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
     final ok = await showKyoraDialog<bool>(
       context,
       judul: 'Catatan pengeluaran',
-      anak: TextField(
-        controller: note,
-        autofocus: true,
-        maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Catatan'),
-      ),
+      anak: KyoraKolom(controller: note, autofocus: true, label: 'Catatan'),
       labelKonfirmasi: 'Simpan',
     );
     final text = note.text.trim();
@@ -2334,55 +2316,56 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: K.kacaTipis,
+                        color: K.surface1,
                         borderRadius: BorderRadius.circular(K.radiusKartu),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Saldo kas clan',
-                            style: TextStyle(color: K.muted, fontSize: 11.5),
+                            style: TextStyle(
+                              color: K.textMuted,
+                              fontSize: 11.5,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${d!.wallet.balance} Kyrstal',
-                            style: const TextStyle(
-                              color: K.text,
+                            style: TextStyle(
+                              color: K.textPrimary,
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
+                              fontFeatures: KyoraTeks.fiturAngkaTabular,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Masuk ${d.wallet.totalIn} · Keluar ${d.wallet.totalOut}',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11,
-                            ),
+                            style: TextStyle(color: K.textMuted, fontSize: 11),
                           ),
                           const SizedBox(height: 12),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              FilledButton.icon(
-                                onPressed: _busy ? null : _donate,
-                                icon: const Icon(KyoraIcons.gift, size: 17),
-                                label: const Text('Donasi'),
+                              KyoraTombol(
+                                label: 'Donasi',
+                                ikon: KyoraIcons.gift,
+                                onTap: _busy ? null : _donate,
                               ),
                               if (widget.canSpend) ...[
-                                FilledButton.icon(
-                                  style: tombolLembut,
-                                  onPressed: _busy ? null : _spend,
-                                  icon: const Icon(KyoraIcons.shop, size: 17),
-                                  label: const Text('Pengeluaran'),
+                                KyoraTombol(
+                                  label: 'Pengeluaran',
+                                  ikon: KyoraIcons.shop,
+                                  jenis: KyoraJenisTombol.sekunder,
+                                  onTap: _busy ? null : _spend,
                                 ),
-                                FilledButton.icon(
-                                  style: tombolLembut,
-                                  onPressed: _busy ? null : _slots,
-                                  icon: const Icon(KyoraIcons.groups, size: 17),
-                                  label: const Text('Beli slot'),
+                                KyoraTombol(
+                                  label: 'Beli slot',
+                                  ikon: KyoraIcons.groups,
+                                  jenis: KyoraJenisTombol.sekunder,
+                                  onTap: _busy ? null : _slots,
                                 ),
                               ],
                             ],
@@ -2391,24 +2374,31 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Riwayat transaksi',
                       style: TextStyle(
-                        color: K.muted,
+                        color: K.textMuted,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (d.items.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(20),
                         child: Column(
                           children: [
-                            Icon(KyoraIcons.history, color: K.muted, size: 32),
+                            Icon(
+                              KyoraIcons.history,
+                              color: K.textMuted,
+                              size: 32,
+                            ),
                             SizedBox(height: 8),
                             Text(
                               'Belum ada transaksi kas clan.',
-                              style: TextStyle(color: K.muted, fontSize: 12),
+                              style: TextStyle(
+                                color: K.textMuted,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
@@ -2419,7 +2409,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(
                           KyoraIcons.tukar,
-                          color: t.amount >= 0 ? K.success : K.rose,
+                          color: t.amount >= 0 ? K.success : K.danger,
                           size: 18,
                         ),
                         title: Text(
@@ -2428,10 +2418,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                         ),
                         subtitle: Text(
                           '${t.actorName.isEmpty ? 'Sistem' : t.actorName}${t.note.isEmpty ? '' : ' · ${t.note}'} · ${_relatif(t.createdAt)}',
-                          style: const TextStyle(
-                            color: K.muted,
-                            fontSize: 10.5,
-                          ),
+                          style: TextStyle(color: K.textMuted, fontSize: 10.5),
                         ),
                       ),
                   ],

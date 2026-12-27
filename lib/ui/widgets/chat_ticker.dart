@@ -89,25 +89,24 @@ class _ChatTickerState extends State<ChatTicker> {
   @override
   Widget build(BuildContext context) {
     final chat = _latest;
+    // Tanpa clip: bingkai avatar tidak terpotong. Tinggi minimum, bukan
+    // tetap, supaya font 200% tidak ter-clip.
     return Material(
-      color: K.surface,
+      color: K.surface1,
       borderRadius: BorderRadius.circular(K.radiusBaris),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onOpen,
-        child: SizedBox(
-          height: 84,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 72),
           child: chat == null
               ? Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(KyoraIcons.chatBubble, size: 18, color: K.accent),
+                      Icon(KyoraIcons.chatBubble, size: 20, color: K.accent),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Obrolan Global',
-                        style: TextStyle(color: K.muted, fontSize: 12),
-                      ),
+                      Text('Obrolan Global', style: KyoraTeks.judulBaris),
                     ],
                   ),
                 )
@@ -127,7 +126,10 @@ class _ChatTickerState extends State<ChatTicker> {
                   ),
                   child: Padding(
                     key: ValueKey(chat.id),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         FramedAvatar(
@@ -162,8 +164,8 @@ class _ChatTickerState extends State<ChatTicker> {
                                         adminTagStyle: chat.authorAdminTagStyle,
                                       ),
                                       avatarFrame: chat.authorAvatarFrame,
-                                      warna: K.text,
-                                      fontSize: 13.5,
+                                      warna: K.textPrimary,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -178,14 +180,17 @@ class _ChatTickerState extends State<ChatTicker> {
                                         LencanaLevel(xp: _xp!),
                                         const SizedBox(width: 5),
                                       ],
-                                      LencanaPeranUser(
-                                        developer: chat.authorDeveloper,
-                                        admin: chat.authorAdmin,
-                                        tag: chat.authorTag,
-                                        devTagStyle: chat.authorDevTagStyle,
-                                        adminTagStyle: chat.authorAdminTagStyle,
-                                        fontSize: 8.5,
-                                        tampilkanSemua: true,
+                                      Flexible(
+                                        child: LencanaPeranUser(
+                                          developer: chat.authorDeveloper,
+                                          admin: chat.authorAdmin,
+                                          tag: chat.authorTag,
+                                          devTagStyle: chat.authorDevTagStyle,
+                                          adminTagStyle:
+                                              chat.authorAdminTagStyle,
+                                          fontSize: 11,
+                                          tampilkanSemua: true,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -195,18 +200,15 @@ class _ChatTickerState extends State<ChatTicker> {
                                 chat.preview,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 11,
-                                ),
+                                style: KyoraTeks.caption,
                               ),
                             ],
                           ),
                         ),
                         Icon(
                           KyoraIcons.chevronRight,
-                          size: 16,
-                          color: K.accent,
+                          size: 18,
+                          color: K.textMuted,
                         ),
                       ],
                     ),

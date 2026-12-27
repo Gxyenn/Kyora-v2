@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -114,20 +113,17 @@ class _PengamatKedalaman extends NavigatorObserver {
 }
 
 class _Menu {
-  const _Menu(this.judul, this.subjudul);
+  const _Menu(this.judul, this.subjudul, this.ikon);
   final String judul, subjudul;
-
-  /// Fase awal tiap kartu supaya tidak bergerak serempak (Kotlin: jumlah
-  /// kode huruf judul % 100 / 100).
-  double get geser => (judul.codeUnits.fold(0, (a, b) => a + b) % 100) / 100;
+  final IconData ikon;
 }
 
 const _menu = [
-  _Menu('Afinitas', 'Relationship map'),
-  _Menu('Clan', 'Join a squad'),
-  _Menu('Gacha', 'Summon borders'),
-  _Menu('Game', 'Chess duels'),
-  _Menu('Kyroom', 'Voice chat'),
+  _Menu('Afinitas', 'Peta hubungan', KyoraIcons.favorite),
+  _Menu('Clan', 'Bergabung dengan clan', KyoraIcons.groups),
+  _Menu('Gacha', 'Undi bingkai avatar', KyoraIcons.gift),
+  _Menu('Game', 'Duel catur', KyoraIcons.caturKuda),
+  _Menu('Kyroom', 'Obrolan suara', KyoraIcons.forum),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -141,8 +137,6 @@ class _ExploreUtamaState extends State<_ExploreUtama> {
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    // Jarak antar item 12 seperti LazyColumn Kotlin; judul ringkas
-    // (26sp w800 ls -0.6, atas 6 bawah 10).
     return ListView(
       restorationId: 'explore',
       padding: EdgeInsets.only(
@@ -150,19 +144,9 @@ class _ExploreUtamaState extends State<_ExploreUtama> {
       ),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
-          child: const Text(
-            'Explore',
-            maxLines: 1,
-            style: TextStyle(
-              color: K.text,
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.6,
-            ),
-          ),
+          padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
+          child: Text('Explore', maxLines: 1, style: KyoraTeks.headline),
         ),
-        const SizedBox(height: 12),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pad),
           child: _BannerLeaderboard(
@@ -173,248 +157,27 @@ class _ExploreUtamaState extends State<_ExploreUtama> {
             ),
           ),
         ),
+        const SizedBox(height: 24),
         Padding(
-          padding: EdgeInsets.fromLTRB(pad + 4, 16, pad + 4, 0),
-          child: const Text(
-            'Menu',
-            style: TextStyle(
-              color: K.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+          padding: EdgeInsets.symmetric(horizontal: pad),
+          child: KyoraListGroup(
+            label: 'Menu',
+            jarakBawah: 0,
+            baris: [
+              for (final m in _menu)
+                KyoraListRow(
+                  judul: m.judul,
+                  subjudul: m.subjudul,
+                  ikon: m.ikon,
+                  warnaIkon: K.accentText,
+                  onTap: () => widget.onMenu(m.judul),
+                ),
+            ],
           ),
         ),
-        for (var i = 0; i < _menu.length; i += 2)
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: _KartuMenu(
-                    _menu[i],
-                    () => widget.onMenu(_menu[i].judul),
-                  ),
-                ),
-                Expanded(
-                  child: i + 1 < _menu.length
-                      ? _KartuMenu(
-                          _menu[i + 1],
-                          () => widget.onMenu(_menu[i + 1].judul),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
-}
-
-/// Tekan mengecil 0.96 (port `kyoraClickable`).
-class _Tekan extends StatefulWidget {
-  const _Tekan({required this.onTap, required this.child});
-  final VoidCallback onTap;
-  final Widget child;
-  @override
-  State<_Tekan> createState() => _TekanState();
-}
-
-class _TekanState extends State<_Tekan> {
-  bool _ditekan = false;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: widget.onTap,
-    onTapDown: (_) => setState(() => _ditekan = true),
-    onTapUp: (_) => setState(() => _ditekan = false),
-    onTapCancel: () => setState(() => _ditekan = false),
-    child: AnimatedScale(
-      scale: _ditekan ? .96 : 1,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutBack,
-      child: widget.child,
-    ),
-  );
-}
-
-class _KartuMenu extends StatelessWidget {
-  const _KartuMenu(this.menu, this.onTap);
-  final _Menu menu;
-  final VoidCallback onTap;
-
-  Widget _ikon() => switch (menu.judul) {
-    'Afinitas' => Icon(KyoraIcons.favorite, color: K.accent, size: 30),
-    'Gacha' => const _IkonKyrstal(30),
-    'Game' => Icon(KyoraIcons.caturKuda, color: K.accent, size: 30),
-    'Kyroom' => Icon(KyoraIcons.forum, color: K.accent, size: 30),
-    _ => Icon(KyoraIcons.adminPanelSettings, color: K.accent, size: 30),
-  };
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: menu.judul,
-    child: _Tekan(
-      onTap: onTap,
-      child: Container(
-        height: 132,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: K.kacaTipis,
-          borderRadius: BorderRadius.circular(K.radiusKartu),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .14),
-                shape: BoxShape.circle,
-              ),
-              child: _ikon(),
-            ),
-            const Spacer(),
-            Text(
-              menu.judul,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              menu.subjudul,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: K.muted, fontSize: 11.5),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Ikon Kyrstal — port canvas `IkonKyrstal.kt`.
-class _IkonKyrstal extends StatelessWidget {
-  const _IkonKyrstal(this.ukuran);
-  final double ukuran;
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(ukuran), painter: _KyrstalPainter());
-}
-
-class _KyrstalPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    Offset p(double x, double y) => Offset(x * w, y * h);
-    Path jalur(List<double> xy) {
-      final path = Path()..moveTo(xy[0] * w, xy[1] * h);
-      for (var i = 2; i < xy.length; i += 2) {
-        path.lineTo(xy[i] * w, xy[i + 1] * h);
-      }
-      return path..close();
-    }
-
-    void isi(List<double> xy, Color atas, Color bawah) {
-      canvas.drawPath(
-        jalur(xy),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [atas, bawah],
-          ).createShader(Offset.zero & size),
-      );
-    }
-
-    canvas.drawCircle(
-      p(.5, .55),
-      w * .62,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [K.accent.withValues(alpha: .6), Colors.transparent],
-        ).createShader(Rect.fromCircle(center: p(.5, .55), radius: w * .62)),
-    );
-    isi(
-      [.14, .40, .34, .58, .34, .88, .10, .68],
-      Color.lerp(K.accent, Colors.white, .45)!,
-      Color.lerp(K.action, Colors.black, .35)!,
-    );
-    isi(
-      [.88, .46, .68, .60, .66, .88, .92, .70],
-      K.accent,
-      Color.lerp(K.action, Colors.black, .35)!,
-    );
-    isi(
-      [.50, .02, .27, .30, .37, .38],
-      Colors.white,
-      Color.lerp(K.accent, Colors.white, .7)!,
-    );
-    isi(
-      [.50, .02, .37, .38, .63, .38],
-      Color.lerp(K.accent, Colors.white, .85)!,
-      Color.lerp(K.accent, Colors.white, .45)!,
-    );
-    isi(
-      [.50, .02, .73, .30, .63, .38],
-      Color.lerp(K.accent, Colors.white, .7)!,
-      Color.lerp(K.accent, Colors.white, .2)!,
-    );
-    isi(
-      [.27, .30, .37, .38, .37, .80, .27, .70],
-      Color.lerp(K.accent, Colors.white, .3)!,
-      Color.lerp(K.action, Colors.black, .25)!,
-    );
-    isi(
-      [.37, .38, .63, .38, .63, .80, .50, .98, .37, .80],
-      K.accent,
-      Color.lerp(K.action, Colors.black, .4)!,
-    );
-    isi(
-      [.63, .38, .73, .30, .73, .70, .63, .80],
-      K.action,
-      Color.lerp(K.action, Colors.black, .55)!,
-    );
-    canvas.drawPath(
-      jalur([.50, .02, .73, .30, .73, .70, .50, .98, .27, .70, .27, .30]),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(.8, w * .028)
-        ..color = Colors.white.withValues(alpha: .7),
-    );
-    canvas.drawLine(
-      p(.43, .45),
-      p(.43, .70),
-      Paint()
-        ..strokeWidth = w * .045
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: .8),
-    );
-    final c = p(.82, .18);
-    final j = w * .17;
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx, c.dy - j)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx + j, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + j)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx - j, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - j)
-        ..close(),
-      Paint()..color = Colors.white,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_KyrstalPainter old) => false;
 }
 
 /// Satu set waktu banner (Kotlin): pindah halaman 420ms, warna/label
@@ -441,7 +204,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   bool _menggulir = false;
 
   static const _label = ['Giveaway', 'Level', 'Clan'];
-  static const _ikon = [KyoraIcons.gift, KyoraIcons.star, KyoraIcons.groups];
   static const _tinggiPodium = 200.0;
 
   Color _aksen(int tab) => switch (tab) {
@@ -556,8 +318,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         _disentuh = false;
         _jadwalkan();
       },
-      child: _Tekan(
+      child: KyoraClickable(
         onTap: () => widget.onOpen(_tab),
+        borderRadius: BorderRadius.circular(K.radiusKartu),
         child: AnimatedContainer(
           duration: _durasiPindah,
           curve: Curves.easeOutCubic,
@@ -579,49 +342,37 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Text(
-                    'Leaderboard',
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
                   Expanded(
                     child: Text(
-                      'See all',
+                      'Leaderboard',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        color: K.muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: KyoraTeks.judulSeksi,
                     ),
                   ),
+                  Text(
+                    'Lihat semua',
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: K.accentText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(KyoraIcons.chevronRight, size: 18, color: K.accentText),
                 ],
               ),
               const SizedBox(height: K.space12),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: K.kacaTipis,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Expanded(child: _chipTab(i, aktif: _siap && i == _tab)),
-                  ],
-                ),
+              KyoraTabDalam(
+                label: _label,
+                terpilih: _siap ? _tab : 0,
+                onPilih: _siap ? _pilihTab : (_) {},
               ),
               const SizedBox(height: K.space8),
               if (!_siap)
-                const Skeleton(height: _tinggiPodium, radius: K.radiusKartu)
+                const Skeleton(height: _tinggiPodium, radius: K.radiusPoster)
               else ...[
                 SizedBox(
                   height: _tinggiPodium,
@@ -642,9 +393,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         if (i != _tab) setState(() => _tab = i);
                       },
                       children: [
-                        _halaman(0, _barisGiveaway, 'No giveaways yet'),
-                        _halaman(1, _barisLevel, 'No level ranking yet'),
-                        _halaman(2, _barisClan, 'No clan ranking yet'),
+                        _halaman(0, _barisGiveaway, 'Belum ada giveaway'),
+                        _halaman(1, _barisLevel, 'Belum ada peringkat level'),
+                        _halaman(2, _barisClan, 'Belum ada peringkat clan'),
                       ],
                     ),
                   ),
@@ -662,7 +413,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         decoration: BoxDecoration(
                           color: i == _tab
                               ? aksen
-                              : K.muted.withValues(alpha: .35),
+                              : K.textMuted.withValues(alpha: .35),
                           borderRadius: BorderRadius.circular(50),
                         ),
                       ),
@@ -673,44 +424,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _chipTab(int i, {required bool aktif}) {
-    final warna = _aksen(i);
-    final isi = aktif ? warna : K.muted;
-    final chip = AnimatedContainer(
-      duration: _durasiCepat,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-      decoration: BoxDecoration(
-        color: aktif ? K.kacaKuat : Colors.transparent,
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(_ikon[i], size: 13, color: isi),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              _label[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isi,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (!_siap) return chip;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _pilihTab(i),
-      child: chip,
     );
   }
 
@@ -753,7 +466,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           devTagStyle: e.devTagStyle,
           adminTagStyle: e.adminTagStyle,
         ),
-        nilai: '${ribuan(e.totalDays)} days',
+        nilai: '${ribuan(e.totalDays)} hari',
       ),
   ];
 
@@ -869,11 +582,11 @@ class _PodiumHalamanState extends State<_PodiumHalaman>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(KyoraIcons.groups, color: K.muted, size: 32),
+            Icon(KyoraIcons.groups, color: K.textMuted, size: 32),
             const SizedBox(height: 8),
             Text(
               widget.kosong,
-              style: const TextStyle(color: K.muted, fontSize: 12.5),
+              style: TextStyle(color: K.textMuted, fontSize: 12.5),
             ),
           ],
         ),
@@ -997,7 +710,7 @@ class _KolomPodium extends StatelessWidget {
                         height: ukuranAvatar,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: K.muted.withValues(alpha: .14),
+                          color: K.textMuted.withValues(alpha: .14),
                         ),
                       ),
               ),
@@ -1009,7 +722,7 @@ class _KolomPodium extends StatelessWidget {
                   child: NamaWarna(
                     b?.nama ?? '—',
                     id: idWarnaNama(b?.frame ?? ''),
-                    cadangan: K.text,
+                    cadangan: K.textPrimary,
                     ukuran: juara ? 13.5 : 12.5,
                     fontWeight: FontWeight.w700,
                     textAlign: TextAlign.center,
@@ -1032,10 +745,11 @@ class _KolomPodium extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: juara ? K.text : K.secondaryText,
+                color: juara ? K.textPrimary : K.textSecondary,
                 fontSize: juara ? 12.5 : 11.5,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
+                fontFeatures: KyoraTeks.fiturAngkaTabular,
               ),
             ),
             const SizedBox(height: K.space8),
@@ -1080,10 +794,11 @@ class _KolomPodium extends StatelessWidget {
                         child: Text(
                           '$posisi',
                           style: TextStyle(
-                            color: medali,
+                            color: K.teksMakna(medali),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             height: 1.1,
+                            fontFeatures: KyoraTeks.fiturAngkaTabular,
                           ),
                         ),
                       ),
@@ -1121,7 +836,7 @@ class _Mahkota extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.lerp(K.gold, Colors.white, .45)!, K.gold],
+          colors: [Color.lerp(K.premium, Colors.white, .45)!, K.premium],
         ).createShader(Offset.zero & size),
     );
   }

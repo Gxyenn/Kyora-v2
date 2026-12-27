@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
 
-const emasClan = K.gold;
+const emasClan = K.premium;
 
 /// Aksen halaman clan: selalu ikut tema aktif.
 Color get biruClan => K.accent;
@@ -19,15 +19,15 @@ Color warnaHexClan(String hex, [Color? cadangan]) {
 
 /// Latar area clan (DESIGN.md §2 Backgrounds): gradasi dasar
 /// LatarAtas→LatarBawah + glow aksen lembut di sepertiga atas,
-/// maks [K.glowClanMaks] (14%). Chat clan memakai [glow] 10%.
+/// maks [K.glowMaks] (8%).
 class LatarClan extends StatelessWidget {
-  const LatarClan({super.key, required this.child, this.glow = K.glowClanMaks});
+  const LatarClan({super.key, required this.child, this.glow = K.glowMaks});
   final Widget child;
   final double glow;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: K.latarGradient),
+    decoration: BoxDecoration(gradient: K.backgroundGradient),
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -38,7 +38,7 @@ class LatarClan extends StatelessWidget {
                 center: const Alignment(0, -1.15),
                 radius: 1.1,
                 colors: [
-                  K.accent.withValues(alpha: glow.clamp(0, K.glowClanMaks)),
+                  K.accent.withValues(alpha: glow.clamp(0, K.glowMaks)),
                   K.accent.withValues(alpha: 0),
                 ],
                 stops: const [0, 0.65],
@@ -225,44 +225,52 @@ class PlatClan extends StatelessWidget {
   final double tinggi;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    alignment: Alignment.bottomLeft,
-    children: [
-      Padding(
-        padding: EdgeInsets.only(left: tinggi * .55, bottom: tinggi * .08),
-        child: ClipPath(
-          clipper: _Pita(),
-          child: Container(
-            height: tinggi * .84,
-            padding: EdgeInsets.only(left: tinggi * .65, right: tinggi * .55),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color.lerp(warna, Colors.black, .55)!, warna],
+  Widget build(BuildContext context) {
+    // Pita = blok warna identitas clan (§2.3): kedua ujung gradien
+    // digelapkan sampai teks putih lolos kontras 4.5, warna clan terang
+    // sekalipun.
+    var ujung = warna;
+    for (var i = 0; i < 40 && rasioKontras(Colors.white, ujung) < 4.5; i++) {
+      ujung = Color.lerp(ujung, Colors.black, 0.10)!;
+    }
+    final pangkal = Color.lerp(ujung, Colors.black, .35)!;
+    return Stack(
+      alignment: Alignment.bottomLeft,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: tinggi * .55, bottom: tinggi * .08),
+          child: ClipPath(
+            clipper: _Pita(),
+            child: Container(
+              height: tinggi * .84,
+              padding: EdgeInsets.only(left: tinggi * .65, right: tinggi * .55),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [pangkal, ujung]),
               ),
-            ),
-            // widthFactor 1: pita selebar tag saja, tidak melar selebar layar.
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                tag.toUpperCase(),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: tinggi * .32,
-                  fontWeight: FontWeight.w900,
+              // widthFactor 1: pita selebar tag saja, tidak melar selebar layar.
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  tag.toUpperCase(),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: tinggi * .32,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-      MedaliEmblem(
-        emblem: emblem,
-        warna: warna,
-        ukuran: tinggi,
-        mahkota: level >= 200,
-      ),
-    ],
-  );
+        MedaliEmblem(
+          emblem: emblem,
+          warna: warna,
+          ukuran: tinggi,
+          mahkota: level >= 200,
+        ),
+      ],
+    );
+  }
 }
 
 class _Pita extends CustomClipper<Path> {
@@ -278,11 +286,19 @@ class _Pita extends CustomClipper<Path> {
   bool shouldReclip(_Pita oldClipper) => false;
 }
 
-/// Kartu tanpa garis tepi (DESIGN.md Kyora: pisahkan lewat jarak dan permukaan).
+/// Kartu clan: permukaan surface1, radius kartu fitur 22 (baris daftar
+/// pakai [radius] 18), tanpa clip supaya bingkai avatar/plat tidak
+/// terpotong. Jarak bawah 12 antar kartu.
 class KartuClan extends StatelessWidget {
-  const KartuClan({super.key, required this.child, this.padding = 14});
+  const KartuClan({
+    super.key,
+    required this.child,
+    this.padding = 16,
+    this.radius = K.radiusKartu,
+  });
   final Widget child;
   final double padding;
+  final double radius;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -290,8 +306,8 @@ class KartuClan extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 12),
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
-      color: K.kacaTipis,
-      borderRadius: BorderRadius.circular(K.radiusKartu),
+      color: K.surface1,
+      borderRadius: BorderRadius.circular(radius),
     ),
     child: child,
   );
@@ -306,7 +322,7 @@ class BarClan extends StatelessWidget {
   Widget build(BuildContext context) => LinearProgressIndicator(
     value: nilai.isFinite ? nilai.clamp(0.0, 1.0) : 0,
     color: warna,
-    backgroundColor: K.kacaSedang,
+    backgroundColor: K.surface2,
     minHeight: 8,
     borderRadius: BorderRadius.circular(50),
   );
@@ -314,8 +330,8 @@ class BarClan extends StatelessWidget {
 
 /// Gaya tombol sekunder: isi lembut, tanpa garis tepi.
 final tombolLembut = FilledButton.styleFrom(
-  backgroundColor: K.kacaSedang,
-  foregroundColor: K.text,
+  backgroundColor: K.surface2,
+  foregroundColor: K.textPrimary,
   shape: const StadiumBorder(),
 );
 
@@ -330,9 +346,13 @@ class IkonClan extends StatelessWidget {
     width: 38,
     height: 38,
     decoration: BoxDecoration(
-      color: (warna ?? K.accent).withValues(alpha: .18),
-      borderRadius: BorderRadius.circular(14),
+      color: warna == null ? K.accentTint : warna!.withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(K.radiusInput),
     ),
-    child: Icon(ikon, size: 19, color: warna ?? K.accent),
+    child: Icon(
+      ikon,
+      size: 20,
+      color: warna == null ? K.accentText : K.teksMakna(warna!),
+    ),
   );
 }

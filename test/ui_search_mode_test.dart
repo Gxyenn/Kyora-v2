@@ -193,11 +193,11 @@ void main() {
       await tester.enterText(find.byType(TextField), 'nar');
       await tester.pump(const Duration(milliseconds: 500));
       expect(tertahan.containsKey('anime:nar'), isTrue);
-      // Skeleton hasil setinggi baris asli (176).
+      // Skeleton hasil setinggi baris asli (180).
       expect(find.byType(AnimeListSkeleton), findsWidgets);
       expect(
         tester.getSize(find.byType(KyoraListRowSkeleton).first).height,
-        176,
+        180,
       );
 
       // Ketik lanjut lalu ganti mode sebelum debounce selesai.

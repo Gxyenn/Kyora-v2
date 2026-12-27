@@ -93,14 +93,11 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
     final ajak = await showKyoraDialog<String>(
       context,
       judul: 'Buat Room Catur',
-      anak: TextField(
+      anak: KyoraKolom(
         controller: ctrl,
         autofocus: true,
-        maxLength: 32,
-        decoration: const InputDecoration(
-          labelText: 'Username lawan (opsional, kosong = terbuka)',
-          counterText: '',
-        ),
+        label: 'Username lawan (opsional)',
+        hint: 'Kosong = terbuka',
       ),
       labelKonfirmasi: 'Buat',
       onKonfirmasi: () => Navigator.pop(context, ctrl.text.trim()),
@@ -149,17 +146,22 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
           IconButton(
             tooltip: 'Buat room',
             onPressed: _busy ? null : _buatRoom,
-            icon: Icon(KyoraIcons.plus, color: K.accent),
+            icon: Icon(KyoraIcons.plus, color: K.accentText),
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+            K.paddingLayar(MediaQuery.sizeOf(context).width),
+            4,
+            K.paddingLayar(MediaQuery.sizeOf(context).width),
+            32,
+          ),
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -167,7 +169,7 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                     K.accent.withValues(alpha: .04),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(K.radiusKartu),
               ),
               child: Row(
                 children: [
@@ -175,32 +177,25 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .22),
-                      borderRadius: BorderRadius.circular(14),
+                      color: K.accent,
+                      borderRadius: BorderRadius.circular(K.radiusInput),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       KyoraIcons.caturKuda,
-                      color: Colors.white,
+                      color: K.onAccent,
                       size: 26,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Arena Catur 2D',
-                          style: TextStyle(
-                            color: K.text,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: 2),
+                        Text('Arena Catur 2D', style: KyoraTeks.judulSeksi),
+                        const SizedBox(height: 2),
                         Text(
                           'Duel cepat 10 menit, undang teman, atau tonton pertandingan langsung.',
-                          style: TextStyle(color: K.muted, fontSize: 11.5),
+                          style: KyoraTeks.caption,
                         ),
                       ],
                     ),
@@ -209,92 +204,44 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: K.kacaTipis,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Row(
-                children: [
-                  for (final (i, label) in const [
-                    (0, 'Matching'),
-                    (1, 'Room'),
-                    (2, 'Tonton'),
-                  ])
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _tab = i),
-                        child: AnimatedContainer(
-                          duration: K.motion,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: _tab == i ? K.kacaKuat : Colors.transparent,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _tab == i ? K.text : K.muted,
-                              fontSize: 12,
-                              fontWeight: _tab == i
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+            KyoraTabDalam(
+              label: const ['Matching', 'Room', 'Tonton'],
+              terpilih: _tab,
+              onPilih: (i) => setState(() => _tab = i),
             ),
             const SizedBox(height: 14),
             if (_tab == 0) ...[
-              Container(
+              KyoraSurface(
+                level: KyoraSurfaceLevel.surface1,
+                borderRadius: BorderRadius.circular(K.radiusKartu),
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: K.kacaTipis,
-                  borderRadius: BorderRadius.circular(22),
-                ),
                 child: Column(
                   children: [
-                    const Icon(KyoraIcons.caturKuda, color: K.text, size: 38),
+                    Icon(KyoraIcons.caturKuda, color: K.textPrimary, size: 38),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Cari lawan otomatis',
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      textAlign: TextAlign.center,
+                      style: KyoraTeks.judulPopup,
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Server akan memasangkanmu dengan pemain lain secara acak (waktu 10 menit per pemain).',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: K.muted, fontSize: 11.5),
+                      style: KyoraTeks.caption,
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _busy ? null : _cariLawan,
-                        child: Text(_busy ? 'Mencari…' : 'Mulai Matching'),
-                      ),
+                    KyoraTombol(
+                      label: _busy ? 'Mencari…' : 'Mulai Matching',
+                      lebarPenuh: true,
+                      onTap: _busy ? null : _cariLawan,
                     ),
                     const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _busy ? null : _buatRoom,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: K.kacaSedang,
-                          foregroundColor: K.text,
-                        ),
-                        child: const Text('Buat Room / Undang Teman'),
-                      ),
+                    KyoraTombol(
+                      label: 'Buat Room / Undang Teman',
+                      jenis: KyoraJenisTombol.sekunder,
+                      lebarPenuh: true,
+                      onTap: _busy ? null : _buatRoom,
                     ),
                   ],
                 ),
@@ -305,13 +252,11 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
               StatusPanel(title: _error!, onRetry: _load)
             else ...[
               for (final r in (_tab == 1 ? menunggu : berlangsung))
-                Container(
+                KyoraSurface(
+                  level: KyoraSurfaceLevel.surface1,
+                  borderRadius: BorderRadius.circular(K.radiusBaris),
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: K.surface,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
                   child: Row(
                     children: [
                       FramedAvatar(
@@ -331,11 +276,7 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                                   : '${r.tuan?.nama ?? '?'} vs ${r.tamu?.nama ?? '?'}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: KyoraTeks.judulBaris,
                             ),
                             Text(
                               r.tamu == null
@@ -343,23 +284,16 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                                         ? 'Undangan untuk @${r.diajak!.handle}'
                                         : 'Room terbuka · 10 menit')
                                   : '${r.main?.riwayat.length ?? 0} langkah · ${r.penonton.length} penonton',
-                              style: const TextStyle(
-                                color: K.muted,
-                                fontSize: 11,
-                              ),
+                              style: KyoraTeks.caption,
                             ),
                           ],
                         ),
                       ),
-                      FilledButton(
-                        onPressed: _busy
+                      KyoraTombol(
+                        label: _tab == 2 ? 'Tonton' : 'Gabung',
+                        onTap: _busy
                             ? null
                             : () => _gabung(r, tonton: _tab == 2),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                        child: Text(_tab == 2 ? 'Tonton' : 'Gabung'),
                       ),
                     ],
                   ),
@@ -584,56 +518,35 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     }
   }
 
-  Future<String?> _pilihPromosi() => showModalBottomSheet<String>(
-    context: context,
-    backgroundColor: K.sheetSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-    ),
-    builder: (s) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Promosi Pion',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(s),
-                  icon: const Icon(KyoraIcons.close, size: 18, color: K.text),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (final (code, nama) in const [
-                  ('q', 'Menteri'),
-                  ('r', 'Benteng'),
-                  ('b', 'Gajah'),
-                  ('n', 'Kuda'),
-                ])
-                  FilledButton(
-                    onPressed: () => Navigator.pop(s, code),
-                    child: Text(nama),
-                  ),
-              ],
-            ),
+  Future<String?> _pilihPromosi() => showKyoraSheet<String>(
+    context,
+    builder: (s) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KyoraSheetHeader(
+          judul: 'Promosi Pion',
+          ikon: KyoraIcons.caturKuda,
+          onClose: () => Navigator.pop(s),
+        ),
+        KyoraListGroup(
+          jarakBawah: 0,
+          baris: [
+            for (final (code, nama) in const [
+              ('q', 'Menteri'),
+              ('r', 'Benteng'),
+              ('b', 'Gajah'),
+              ('n', 'Kuda'),
+            ])
+              KyoraListRow(
+                judul: nama,
+                ikon: KyoraIcons.caturKuda,
+                jenis: KyoraJenisBaris.aksi,
+                onTap: () => Navigator.pop(s, code),
+              ),
           ],
         ),
-      ),
+      ],
     ),
   );
 
@@ -652,43 +565,26 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     }
   }
 
-  void _bukaTemaSheet() => showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: K.sheetSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-    ),
-    builder: (s) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Tema Papan Catur',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(s),
-                  icon: const Icon(KyoraIcons.close, size: 18, color: K.text),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+  void _bukaTemaSheet() => showKyoraSheet<void>(
+    context,
+    builder: (s) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KyoraSheetHeader(
+          judul: 'Tema Papan Catur',
+          ikon: KyoraIcons.settings,
+          onClose: () => Navigator.pop(s),
+        ),
+        KyoraListGroup(
+          jarakBawah: 0,
+          baris: [
             for (var i = 0; i < _temaPapanList.length; i++)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Row(
+              KyoraListRow(
+                judul: _temaPapanList[i].nama,
+                ikon: KyoraIcons.caturKuda,
+                jenis: KyoraJenisBaris.aksi,
+                trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
@@ -711,15 +607,16 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                         ),
                       ),
                     ),
+                    if (i == _temaIdx) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        KyoraIcons.checkCircle,
+                        color: K.accentText,
+                        size: 18,
+                      ),
+                    ],
                   ],
                 ),
-                title: Text(
-                  _temaPapanList[i].nama,
-                  style: const TextStyle(color: K.text, fontSize: 13.5),
-                ),
-                trailing: i == _temaIdx
-                    ? Icon(KyoraIcons.checkCircle, color: K.accent, size: 20)
-                    : null,
                 onTap: () {
                   _setTema(i);
                   Navigator.pop(s);
@@ -727,7 +624,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               ),
           ],
         ),
-      ),
+      ],
     ),
   );
 
@@ -812,16 +709,16 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
           IconButton(
             tooltip: 'Tema papan',
             onPressed: _bukaTemaSheet,
-            icon: const Icon(
+            icon: Icon(
               KyoraIcons.settings,
               size: K.ikonAksi,
-              color: K.text,
+              color: K.textPrimary,
             ),
           ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: _keluar,
-            icon: const Icon(KyoraIcons.close, size: K.ikonAksi, color: K.rose),
+            icon: Icon(KyoraIcons.close, size: K.ikonAksi, color: K.dangerText),
           ),
         ],
       ),
@@ -832,19 +729,15 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: K.pilihanBrush,
-                borderRadius: BorderRadius.circular(18),
+                color: K.accentTint,
+                borderRadius: BorderRadius.circular(K.radiusBaris),
               ),
               child: Text(
                 m.pemenang.isEmpty
                     ? 'Permainan berakhir seri (${m.alasan})'
                     : 'Pemenang: ${m.pemenang == 'tuan' ? (_room.tuan?.nama ?? 'Putih') : (_room.tamu?.nama ?? 'Hitam')} (${m.alasan})',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: KyoraTeks.judulBaris,
               ),
             ),
           _playerCard(
@@ -860,7 +753,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
             child: AspectRatio(
               aspectRatio: 1,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(K.radiusMedia),
                 child: Column(
                   children: [
                     for (var r = 0; r < 8; r++)
@@ -894,9 +787,9 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                                         color: selected
                                             ? K.accent.withValues(alpha: .72)
                                             : kingCheck
-                                            ? K.rose.withValues(alpha: .75)
+                                            ? K.danger.withValues(alpha: .75)
                                             : isLast
-                                            ? K.gold.withValues(alpha: .42)
+                                            ? K.premium.withValues(alpha: .42)
                                             : isLight
                                             ? tema.terang
                                             : tema.gelap,
@@ -968,12 +861,15 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: K.kacaTipis,
-                        borderRadius: BorderRadius.circular(50),
+                        color: K.surface2,
+                        borderRadius: BorderRadius.circular(K.radiusPil),
                       ),
                       child: Text(
                         '${i.isEven ? '${i ~/ 2 + 1}. ' : ''}${m.riwayat[i]}',
-                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                        style: KyoraTeks.caption.copyWith(
+                          color: K.textSecondary,
+                          fontFeatures: KyoraTeks.fiturAngkaTabular,
+                        ),
                       ),
                     ),
                 ],
@@ -1000,17 +896,17 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                             children: [
                               TextSpan(
                                 text: '${p.nama}: ',
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  color: K.textPrimary,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               TextSpan(
                                 text: p.teks,
-                                style: const TextStyle(
-                                  color: K.secondaryText,
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  color: K.textSecondary,
+                                  fontSize: 12.5,
                                 ),
                               ),
                             ],
@@ -1035,12 +931,13 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                   child: GestureDetector(
                     onTap: _toggleSenyap,
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
                         color: _senyap
-                            ? K.rose.withValues(alpha: .18)
-                            : K.kacaSedang,
-                        borderRadius: BorderRadius.circular(18),
+                            ? K.danger.withValues(alpha: .18)
+                            : K.surface2,
+                        borderRadius: BorderRadius.circular(K.radiusBaris),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -1050,15 +947,17 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                                 ? KyoraIcons.volumeOff
                                 : KyoraIcons.volumeUp,
                             size: 16,
-                            color: _senyap ? K.rose : K.text,
+                            color: _senyap ? K.dangerText : K.textPrimary,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             'Suara',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: _senyap ? K.rose : K.text,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
+                              color: _senyap ? K.dangerText : K.textPrimary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -1099,25 +998,26 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
         ? K.success.withValues(alpha: 0.32 + _suara.levelSaya * 0.14)
         : _suara.mic
         ? K.success.withValues(alpha: 0.25)
-        : K.kacaSedang;
+        : K.surface2;
     return GestureDetector(
       onTap: _toggleMic,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           color: latar,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(K.radiusBaris),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (berbicara)
-              GelombangSuara(level: _suara.levelSaya, warna: Colors.white)
+              GelombangSuara(level: _suara.levelSaya, warna: K.textPrimary)
             else
               Icon(
                 _suara.mic ? Icons.mic : Icons.mic_off,
                 size: 16,
-                color: _suara.mic ? Colors.white : K.text,
+                color: _suara.mic ? K.successText : K.textPrimary,
               ),
             const SizedBox(height: 2),
             Text(
@@ -1125,9 +1025,9 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: _suara.mic ? Colors.white : K.text,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+                color: _suara.mic ? K.successText : K.textPrimary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -1147,9 +1047,12 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      // HUD pemain: permukaan solid/translusen tanpa blur hidup saat
+      // main (skill §11 game); aktif = accentTint.
       decoration: BoxDecoration(
-        color: active ? K.pilihanBrush : K.kacaTipis,
-        borderRadius: BorderRadius.circular(18),
+        color: active ? K.accentTint : K.surface1,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
+        border: K.edge == null ? null : Border.all(color: K.edge!),
       ),
       child: Row(
         children: [
@@ -1177,7 +1080,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                     ),
                     child: GelombangSuara(
                       level: level,
-                      warna: Colors.white,
+                      warna: K.onSuccess,
                       jumlahBar: 3,
                       tinggiMax: 10,
                       lebarBar: 2,
@@ -1195,7 +1098,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                       shape: BoxShape.circle,
                       color: K.success,
                     ),
-                    child: const Icon(Icons.mic, color: Colors.white, size: 11),
+                    child: Icon(Icons.mic, color: K.onSuccess, size: 11),
                   ),
                 ),
             ],
@@ -1229,7 +1132,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                                 adminTagStyle: p.gayaAdmin,
                               ),
                         avatarFrame: p?.bingkai ?? '',
-                        warna: K.text,
+                        warna: K.textPrimary,
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1247,25 +1150,24 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
                     ],
                   ],
                 ),
-                Text(
-                  sisi,
-                  style: const TextStyle(color: K.muted, fontSize: 10),
-                ),
+                Text(sisi, style: KyoraTeks.caption),
               ],
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: active ? K.action : K.sheetSurface,
-              borderRadius: BorderRadius.circular(50),
+              color: active ? K.accent : K.surface2,
+              borderRadius: BorderRadius.circular(K.radiusPil),
             ),
             child: Text(
               _fmtClock(ms),
+              maxLines: 1,
               style: TextStyle(
-                color: active ? Colors.white : K.text,
+                color: active ? K.onAccent : K.textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
+                fontFeatures: KyoraTeks.fiturAngkaTabular,
               ),
             ),
           ),

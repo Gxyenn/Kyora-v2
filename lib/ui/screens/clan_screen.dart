@@ -121,10 +121,9 @@ class _ClanScreenState extends State<ClanScreen> {
   }
 
   Future<void> _create() async {
-    final clan = await showModalBottomSheet<Clan>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: K.sheetSurface,
+    final clan = await showKyoraSheet<Clan>(
+      context,
+      tinggiMaks: 0.88,
       builder: (_) => const _CreateSheet(),
     );
     if (clan != null && mounted) await _open(clan);
@@ -139,6 +138,8 @@ class _ClanScreenState extends State<ClanScreen> {
       floatingActionButton: !_loading && _failure == null && mine == null
           ? FloatingActionButton.extended(
               onPressed: _create,
+              backgroundColor: K.accent,
+              foregroundColor: K.onAccent,
               label: const Text('Buat clan'),
               icon: const Icon(KyoraIcons.plus),
             )
@@ -147,26 +148,30 @@ class _ClanScreenState extends State<ClanScreen> {
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+              K.paddingLayar(MediaQuery.sizeOf(context).width),
+              8,
+              K.paddingLayar(MediaQuery.sizeOf(context).width),
+              96,
+            ),
             children: [
-              TextField(
+              KyoraKolom(
                 controller: _search,
+                hint: 'Nama clan atau ID',
+                ikonAwal: KyoraIcons.search,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _load(),
-                decoration: const InputDecoration(
-                  hintText: 'Nama clan atau ID',
-                  prefixIcon: Icon(KyoraIcons.search),
-                ),
               ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final f in filterClan)
-                    ChoiceChip(
-                      label: Text(f.$2),
-                      selected: _filter == f.$1,
-                      onSelected: (_) {
+                    KyoraChip(
+                      label: f.$2,
+                      terpilih: _filter == f.$1,
+                      onTap: () {
                         _filter = f.$1;
                         _load();
                       },
@@ -179,23 +184,29 @@ class _ClanScreenState extends State<ClanScreen> {
               else if (_failure != null)
                 StatusPanel(title: _failure!, onRetry: _load)
               else ...[
-                for (final invite in _invites)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(KyoraIcons.notif, color: K.accent),
-                    title: Text('Undangan dari ${invite.name}'),
-                    subtitle: const Text('Ketuk untuk melihat'),
-                    onTap: () async {
-                      await openPage(
-                        context,
-                        ClanDetailScreen(clanId: invite.note),
-                      );
-                      if (mounted) await _load();
-                    },
+                if (_invites.isNotEmpty)
+                  KyoraListGroup(
+                    label: 'Undangan',
+                    baris: [
+                      for (final invite in _invites)
+                        KyoraListRow(
+                          judul: 'Undangan dari ${invite.name}',
+                          subjudul: 'Ketuk untuk melihat',
+                          ikon: KyoraIcons.notif,
+                          warnaIkon: K.accentText,
+                          onTap: () async {
+                            await openPage(
+                              context,
+                              ClanDetailScreen(clanId: invite.note),
+                            );
+                            if (mounted) await _load();
+                          },
+                        ),
+                    ],
                   ),
                 if (mine != null) ...[
-                  const Text('Clan kamu', style: TextStyle(color: K.muted)),
-                  const SizedBox(height: 6),
+                  Text('Clan kamu', style: KyoraTeks.judulSeksi),
+                  const SizedBox(height: 8),
                   BarisClan(mine, onTap: () => _open(mine)),
                 ],
                 // Podium hanya untuk daftar tanpa pencarian.
@@ -214,24 +225,26 @@ class _ClanScreenState extends State<ClanScreen> {
                     onTap: () => _open(_clans[i]),
                   ),
                 if (_clans.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
+                  Padding(
+                    padding: const EdgeInsets.all(24),
                     child: Column(
                       children: [
-                        Icon(KyoraIcons.groups, color: K.muted, size: 32),
-                        SizedBox(height: 8),
+                        Icon(KyoraIcons.groups, color: K.accentText, size: 32),
+                        const SizedBox(height: 8),
                         Text(
                           'Clan tidak ditemukan.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: K.muted, fontSize: 12.5),
+                          style: KyoraTeks.caption,
                         ),
                       ],
                     ),
                   ),
                 if (_cursor.isNotEmpty)
-                  TextButton(
-                    onPressed: () => _load(more: true),
-                    child: const Text('Muat lagi'),
+                  KyoraTombol(
+                    label: 'Muat lagi',
+                    jenis: KyoraJenisTombol.sekunder,
+                    lebarPenuh: true,
+                    onTap: () => _load(more: true),
                   ),
               ],
             ],
@@ -328,32 +341,38 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
 
   Future<void> _manage(ClanView v, ClanMember m) async {
     final cloud = context.read<AppState>().cloud;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: K.sheetSurface,
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(title: Text(m.name)),
-            if (v.permissions.contains('change_role'))
-              for (final role in assignableRoles(v.role, m.role))
-                ListTile(
-                  leading: Icon(KyoraIcons.verified, color: K.accent),
-                  title: Text('Jadikan ${_roles[role]}'),
-                  onTap: () => Navigator.pop(sheet, role),
+    final choice = await showKyoraSheet<String>(
+      context,
+      builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KyoraSheetHeader(judul: m.name, subjudul: _roles[m.role]),
+          if (v.permissions.contains('change_role'))
+            KyoraListGroup(
+              baris: [
+                for (final role in assignableRoles(v.role, m.role))
+                  KyoraListRow(
+                    judul: 'Jadikan ${_roles[role]}',
+                    ikon: KyoraIcons.verified,
+                    warnaIkon: K.accentText,
+                    onTap: () => Navigator.pop(sheet, role),
+                  ),
+              ],
+            ),
+          if (v.permissions.contains('kick_member'))
+            KyoraListGroup(
+              jarakBawah: 0,
+              baris: [
+                KyoraListRow(
+                  judul: 'Keluarkan dari clan',
+                  ikon: KyoraIcons.logout,
+                  jenis: KyoraJenisBaris.merusak,
+                  onTap: () => Navigator.pop(sheet, 'kick'),
                 ),
-            if (v.permissions.contains('kick_member'))
-              ListTile(
-                leading: const Icon(KyoraIcons.logout, color: K.rose),
-                title: const Text(
-                  'Keluarkan dari clan',
-                  style: TextStyle(color: K.rose),
-                ),
-                onTap: () => Navigator.pop(sheet, 'kick'),
-              ),
-          ],
-        ),
+              ],
+            ),
+        ],
       ),
     );
     if (choice == null || !mounted) return;
@@ -480,7 +499,19 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
             ),
             _ => ('Gabung', () => _act(() => cloud.joinClan(widget.clanId))),
           };
-    return FilledButton(onPressed: _busy ? null : tap, child: Text(label));
+    // Keluar = destruktif; gabung/terima = utama; batalkan = sekunder.
+    final jenis = label.startsWith('Keluar')
+        ? KyoraJenisTombol.bahaya
+        : label.startsWith('Batalkan')
+        ? KyoraJenisTombol.sekunder
+        : KyoraJenisTombol.utama;
+    return KyoraTombol(
+      label: label,
+      jenis: jenis,
+      lebarPenuh: true,
+      memuat: _busy,
+      onTap: _busy ? null : tap,
+    );
   }
 
   @override
@@ -497,10 +528,10 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
+                    K.paddingLayar(MediaQuery.sizeOf(context).width),
                     16,
-                    16,
-                    16,
+                    K.paddingLayar(MediaQuery.sizeOf(context).width),
                     K.ruangBawahAman,
                   ),
                   children: [
@@ -514,12 +545,18 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     if (v.clan.description.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(v.clan.description),
+                        child: Text(
+                          v.clan.description,
+                          style: KyoraTeks.bodyKecil,
+                        ),
                       ),
                     _action(v),
                     if (!v.isMember && v.pendingInviteId.isNotEmpty)
-                      TextButton(
-                        onPressed: _busy
+                      KyoraTombol(
+                        label: 'Tolak undangan',
+                        jenis: KyoraJenisTombol.teks,
+                        lebarPenuh: true,
+                        onTap: _busy
                             ? null
                             : () => _act(
                                 () => context
@@ -530,14 +567,15 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                                       false,
                                     ),
                               ),
-                        child: const Text('Tolak undangan'),
                       ),
-                    if (v.isMember)
-                      FilledButton.icon(
-                        style: tombolLembut,
-                        icon: const Icon(KyoraIcons.settings),
-                        label: const Text('Kelola clan'),
-                        onPressed: () async {
+                    if (v.isMember) ...[
+                      const SizedBox(height: 8),
+                      KyoraTombol(
+                        label: 'Kelola clan',
+                        ikon: KyoraIcons.settings,
+                        jenis: KyoraJenisTombol.sekunder,
+                        lebarPenuh: true,
+                        onTap: () async {
                           await openPage(
                             context,
                             ClanManageScreen(clanId: widget.clanId, view: v),
@@ -545,42 +583,52 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                           if (mounted) await _load();
                         },
                       ),
+                    ],
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Anggota Clan',
+                            style: KyoraTeks.judulSeksi,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            '${_members.length}/${v.clan.maxMembers}'
+                            '${_members.any((m) => m.online) ? ' · ${_members.where((m) => m.online).length} online' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: K.text,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+                              color: K.textMuted,
+                              fontSize: 11,
+                              fontFeatures: KyoraTeks.fiturAngkaTabular,
                             ),
                           ),
                         ),
-                        Text(
-                          '${_members.length}/${v.clan.maxMembers}'
-                          '${_members.any((m) => m.online) ? ' · ${_members.where((m) => m.online).length} online' : ''}',
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                        IconButton(
-                          tooltip: 'Info Role',
-                          icon: const Icon(KyoraIcons.info, size: 18),
-                          onPressed: () => tampilInfoRoleClan(context, v.role),
+                        KyoraTombolIkon(
+                          ikon: KyoraIcons.info,
+                          label: 'Info Role',
+                          ukuran: 40,
+                          onTap: () => tampilInfoRoleClan(context, v.role),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
                     if (_members.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Row(
                           children: [
-                            Icon(KyoraIcons.groups, color: K.muted, size: 20),
-                            SizedBox(width: 8),
+                            Icon(
+                              KyoraIcons.groups,
+                              color: K.accentText,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
                             Text(
                               'Belum ada anggota.',
-                              style: TextStyle(color: K.muted, fontSize: 12),
+                              style: KyoraTeks.caption,
                             ),
                           ],
                         ),
@@ -601,10 +649,11 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                           trailing:
                               canManage(v, m.role) &&
                                   m.userId != context.read<AppState>().user?.id
-                              ? IconButton(
-                                  tooltip: 'Kelola ${m.name}',
-                                  icon: const Icon(KyoraIcons.moreVert),
-                                  onPressed: _busy ? null : () => _manage(v, m),
+                              ? KyoraTombolIkon(
+                                  ikon: KyoraIcons.moreVert,
+                                  label: 'Kelola ${m.name}',
+                                  ukuran: 40,
+                                  onTap: _busy ? null : () => _manage(v, m),
                                 )
                               : null,
                         ),
@@ -700,34 +749,33 @@ class _CreateSheetState extends State<_CreateSheet> {
     }
   }
 
-  InputDecoration _kolom(String label) =>
-      InputDecoration(labelText: label, counterText: '');
-
   @override
   Widget build(BuildContext context) {
     final rule = _rule;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        20,
-        16,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      // showKyoraSheet sudah memberi padding horizontal; cukup bawah
+      // untuk keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+        spacing: 12,
         children: [
-          const Text(
-            'Buat Clan Baru',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-          ),
-          TextField(
+          KyoraSheetHeader(judul: 'Buat Clan Baru'),
+          KyoraKolom(
             controller: _name,
-            maxLength: 24,
-            decoration: _kolom('Nama Clan (3–24)'),
+            label: 'Nama Clan (3–24)',
+            onChanged: (v) {
+              if (v.length > 24) {
+                _name.value = TextEditingValue(
+                  text: v.substring(0, 24),
+                  selection: const TextSelection.collapsed(offset: 24),
+                );
+              }
+            },
           ),
-          TextField(
+          KyoraKolom(
             controller: _tag,
+            label: 'Tag (2–5 huruf/angka)',
             onChanged: (v) {
               final bersih = saringTagClan(v);
               if (bersih != v) {
@@ -737,21 +785,35 @@ class _CreateSheetState extends State<_CreateSheet> {
                 );
               }
             },
-            decoration: _kolom('Tag (2–5 huruf/angka)'),
           ),
           TextField(
             controller: _description,
             maxLength: 300,
             maxLines: 3,
-            decoration: _kolom('Deskripsi'),
+            style: KyoraTeks.body,
+            decoration: InputDecoration(
+              labelText: 'Deskripsi',
+              counterText: '',
+              filled: true,
+              fillColor: K.surface2,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(K.radiusInput),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(K.radiusInput),
+                borderSide: BorderSide(color: K.accent, width: 1.5),
+              ),
+            ),
           ),
           if (rule != null)
             Text(
               'Syarat membuat clan: Level ${rule.$2} dan ${ribuan(rule.$1)} Kyrstal (dipotong saat clan dibuat). Setelah keluar atau di-kick, ada jeda 24 jam sebelum bisa bergabung lagi.',
-              style: const TextStyle(color: K.muted, fontSize: 11),
+              style: KyoraTeks.caption,
             ),
-          TextField(
+          KyoraKolom(
             controller: _minLevel,
+            label: 'Syarat Level minimal (wajib, 1 = bebas)',
             keyboardType: TextInputType.number,
             onChanged: (v) {
               final bersih = v.replaceAll(RegExp(r'\D'), '');
@@ -765,40 +827,53 @@ class _CreateSheetState extends State<_CreateSheet> {
                 );
               }
             },
-            decoration: _kolom('Syarat Level minimal (wajib, 1 = bebas)'),
           ),
           Wrap(
-            spacing: 6,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final (kode, label) in const [
                 ('public', 'Terbuka'),
                 ('approval', 'Persetujuan'),
                 ('invite_only', 'Undangan'),
               ])
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _type == kode,
-                  onSelected: (_) => setState(() => _type = kode),
+                KyoraChip(
+                  label: label,
+                  terpilih: _type == kode,
+                  onTap: () => setState(() => _type = kode),
                 ),
             ],
           ),
           if (_failure != null)
-            Text(
-              _failure!,
-              style: const TextStyle(color: K.rose, fontSize: 12),
+            Row(
+              children: [
+                Icon(KyoraIcons.info, size: 16, color: K.dangerText),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _failure!,
+                    style: TextStyle(color: K.dangerText, fontSize: 12),
+                  ),
+                ),
+              ],
             ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                onPressed: _busy ? null : () => Navigator.pop(context),
-                child: const Text('Batal'),
+              KyoraTombol(
+                label: 'Batal',
+                jenis: KyoraJenisTombol.sekunder,
+                onTap: _busy ? null : () => Navigator.pop(context),
               ),
-              TextButton(
-                onPressed: _busy || rule == null || _validasi != null
-                    ? null
-                    : _submit,
-                child: Text(_busy ? 'Membuat...' : 'Buat'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: KyoraTombol(
+                  label: _busy ? 'Membuat...' : 'Buat',
+                  lebarPenuh: true,
+                  memuat: _busy,
+                  onTap: _busy || rule == null || _validasi != null
+                      ? null
+                      : _submit,
+                ),
               ),
             ],
           ),

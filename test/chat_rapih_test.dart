@@ -69,14 +69,15 @@ void main() {
 
   group('chat tanpa tema obrolan', () {
     test('token gelembung/bar tenang dari K, bukan katalog tema', () {
-      expect(K.chatBubbleLain, K.kartuTipis);
-      expect(K.chatBubbleSendiri, K.action.withValues(alpha: 0.20));
-      expect(K.chatBar, K.sheetSurface);
+      expect(K.chatBubbleLain, K.surface1);
+      // §11: bubble sendiri accent solid, teks onAccent.
+      expect(K.chatBubbleSendiri, K.accent);
+      expect(K.chatBar, K.bar);
       // DESIGN.md §2 Glass: isian datar token, tanpa gradien kilap.
       expect(dekorasiGelembung(dariAku: true).gradient, isNull);
       expect(dekorasiGelembung(dariAku: true).color, K.chatBubbleSendiri);
       expect(dekorasiGelembung(dariAku: false).gradient, isNull);
-      expect(dekorasiGelembung(dariAku: false).color, K.kacaTipis);
+      expect(dekorasiGelembung(dariAku: false).color, K.surface1);
       expect(dekorasiGelembung(dariAku: false).border, isNull);
     });
 
@@ -127,7 +128,7 @@ void main() {
         // Tamu tanpa Premium tidak ditawari gift.
         expect(find.text('Gift Premium'), findsNothing);
 
-        // Gelembung chat: kaca datar token (DESIGN.md §2), tanpa gradien.
+        // Gelembung chat orang lain: surface1 datar (§11), tanpa gradien.
         final gelembung = tester
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
@@ -135,7 +136,7 @@ void main() {
             .where(
               (d) =>
                   d.gradient == null &&
-                  d.color == K.kacaTipis &&
+                  d.color == K.surface1 &&
                   (d.borderRadius == sudutGelembung(false) ||
                       d.borderRadius == sudutGelembung(true)),
             );

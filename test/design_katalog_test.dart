@@ -47,24 +47,44 @@ void main() {
     }
   });
 
-  test('dock solid sheetSurface di Detail & Downloads', () {
+  test('dock aksi §9.1 di Detail, permukaan bar di Downloads/Reader', () {
     expect(baca('lib/ui/screens/detail_screen.dart'), contains('_dockAksi'));
+    expect(baca('lib/ui/screens/detail_screen.dart'), contains('KyoraDokAksi'));
     expect(
       baca('lib/ui/screens/downloads_screen.dart'),
       contains('_dockUnduhan'),
     );
     expect(
       baca('lib/ui/screens/reader_screen.dart'),
-      contains('color: K.sheetSurface'),
+      contains('color: K.bar'),
     );
   });
 
-  test('glass token dipakai, bukan alias permukaan lama', () {
+  test('token permukaan skill dipakai, bukan alias lama', () {
     for (final path in area) {
       final isi = baca(path);
-      expect(isi, isNot(contains('K.surface')), reason: path);
+      // Alias lama persis; K.surface1/2/3 adalah token skill yang sah.
+      expect(isi, isNot(matches(RegExp(r'K\.surface(?![123])'))), reason: path);
       expect(isi, isNot(contains('K.elevated')), reason: path);
       expect(isi, isNot(contains('K.hairline')), reason: path);
+    }
+    // Layar katalog yang sudah dimigrasi redesign: tanpa alias kaca lama.
+    for (final path in [
+      'lib/ui/screens/home_screen.dart',
+      'lib/ui/screens/explore_screen.dart',
+      'lib/ui/screens/schedule_screen.dart',
+      'lib/ui/screens/search_screen.dart',
+      'lib/ui/screens/detail_screen.dart',
+      'lib/ui/screens/browse_screen.dart',
+      'lib/ui/screens/splash_screen.dart',
+      'lib/ui/widgets/common.dart',
+      'lib/ui/widgets/mode_sheet.dart',
+    ]) {
+      final isi = baca(path);
+      expect(isi, isNot(contains('K.kaca')), reason: path);
+      expect(isi, isNot(contains('K.kartuTipis')), reason: path);
+      expect(isi, isNot(contains('K.muted')), reason: path);
+      expect(isi, isNot(matches(RegExp(r'K\.text(?![A-Z])'))), reason: path);
     }
   });
 }

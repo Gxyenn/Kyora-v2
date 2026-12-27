@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -36,7 +35,7 @@ IconData _ikonRoleClan(String role) => switch (role.toLowerCase()) {
   _ => KyoraIcons.person,
 };
 
-/// Chip peran: pil radius 50, latar warna 16%, ikon 13, teks 10.5 tebal.
+/// Chip peran: pil, latar warna peran 16%, ikon/teks teksMakna 11.
 class ChipRoleClan extends StatelessWidget {
   const ChipRoleClan(this.role, {super.key});
   final String role;
@@ -48,21 +47,23 @@ class ChipRoleClan extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: warna.withValues(alpha: .16),
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(K.radiusPil),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_ikonRoleClan(role), size: 13, color: warna),
+          Icon(_ikonRoleClan(role), size: 13, color: K.teksMakna(warna)),
           const SizedBox(width: 4),
-          Text(
-            labelRoleClan(role),
-            maxLines: 1,
-            softWrap: false,
-            style: TextStyle(
-              color: warna,
-              fontSize: 10.5,
-              fontWeight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              labelRoleClan(role),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: K.teksMakna(warna),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -99,7 +100,7 @@ Widget _namaUser({
     adminTagStyle: adminTagStyle,
   ),
   avatarFrame: avatarFrame,
-  warna: K.text,
+  warna: K.textPrimary,
   fontSize: fontSize,
   fontWeight: FontWeight.w700,
 );
@@ -141,16 +142,17 @@ class _HeroClanState extends State<HeroClan> {
           nilai,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: K.text,
+          style: TextStyle(
+            color: K.textPrimary,
             fontSize: 14,
             fontWeight: FontWeight.w900,
+            fontFeatures: KyoraTeks.fiturAngkaTabular,
           ),
         ),
         Text(
           label,
           maxLines: 1,
-          style: const TextStyle(color: K.muted, fontSize: 10),
+          style: TextStyle(color: K.textMuted, fontSize: 11),
         ),
       ],
     ),
@@ -180,10 +182,11 @@ class _HeroClanState extends State<HeroClan> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
+          // Banner identitas clan: glow warna clan maks 8% (§7.6).
           colors: [
-            aksen.withValues(alpha: .14),
-            aksen.withValues(alpha: .05),
-            K.kartuTipis,
+            aksen.withValues(alpha: K.glowMaks),
+            aksen.withValues(alpha: .03),
+            K.surface1,
           ],
         ),
       ),
@@ -241,8 +244,8 @@ class _HeroClanState extends State<HeroClan> {
                               clan.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
+                              style: TextStyle(
+                                color: K.textPrimary,
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -251,9 +254,9 @@ class _HeroClanState extends State<HeroClan> {
                               children: [
                                 Text(
                                   'Lv $level',
-                                  style: const TextStyle(
-                                    color: K.gold,
-                                    fontSize: 11.5,
+                                  style: TextStyle(
+                                    color: K.premiumText,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -262,8 +265,8 @@ class _HeroClanState extends State<HeroClan> {
                                     ' · ${namaTingkatClanDariLevel(level)} · $policy',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.muted,
+                                    style: TextStyle(
+                                      color: K.textMuted,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -283,9 +286,9 @@ class _HeroClanState extends State<HeroClan> {
                           text: TextSpan(
                             text: clan.description,
                             style: TextStyle(
-                              color: K.text.withValues(alpha: .78),
-                              fontSize: 12,
-                              height: 17 / 12,
+                              color: K.textSecondary,
+                              fontSize: 13,
+                              height: 18 / 13,
                             ),
                           ),
                           maxLines: 2,
@@ -304,23 +307,24 @@ class _HeroClanState extends State<HeroClan> {
                               ? TextOverflow.visible
                               : TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: K.text.withValues(alpha: .78),
-                            fontSize: 12,
-                            height: 17 / 12,
+                            color: K.textSecondary,
+                            fontSize: 13,
+                            height: 18 / 13,
                           ),
                         );
                       },
                     ),
                     if (_terpotong || _penuh)
                       InkWell(
-                        borderRadius: BorderRadius.circular(50),
+                        borderRadius: BorderRadius.circular(K.radiusPil),
                         onTap: () => setState(() => _penuh = !_penuh),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          alignment: Alignment.centerLeft,
                           child: Text(
                             _penuh ? 'Sembunyikan' : 'Lihat semua',
                             style: TextStyle(
-                              color: K.accent,
+                              color: K.accentText,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
@@ -352,13 +356,13 @@ class _HeroClanState extends State<HeroClan> {
                           ),
                           const SizedBox(width: 4),
                         ],
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(left: 4),
                           child: Text(
                             'Kontributor clan',
                             style: TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
+                              color: K.textMuted,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -371,7 +375,7 @@ class _HeroClanState extends State<HeroClan> {
                       value: p.progress,
                       minHeight: 5,
                       color: K.accent,
-                      backgroundColor: K.kacaSedang,
+                      backgroundColor: K.surface2,
                     ),
                   ),
                   Row(
@@ -379,15 +383,24 @@ class _HeroClanState extends State<HeroClan> {
                       Expanded(
                         child: Text(
                           xpLabel,
-                          style: const TextStyle(color: K.muted, fontSize: 11),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KyoraTeks.caption,
                         ),
                       ),
-                      Text(
-                        '+${ribuan(p.weeklyXp)} minggu ini',
-                        style: TextStyle(
-                          color: aksen,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '+${ribuan(p.weeklyXp)} minggu ini',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            color: K.teksMakna(aksen),
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            fontFeatures: KyoraTeks.fiturAngkaTabular,
+                          ),
                         ),
                       ),
                     ],
@@ -417,17 +430,19 @@ class BarisKontributorClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = kontributor;
+    // Baris surface1 min56 tanpa clip: bingkai avatar tidak terpotong.
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: K.kartuTipis,
+        color: K.surface1,
         borderRadius: BorderRadius.circular(K.radiusBaris),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(K.radiusBaris),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               SizedBox(
@@ -435,9 +450,10 @@ class BarisKontributorClan extends StatelessWidget {
                 child: Text(
                   '#$peringkat',
                   style: TextStyle(
-                    color: peringkat <= 3 ? K.gold : K.muted,
+                    color: peringkat <= 3 ? K.premiumText : K.textMuted,
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
+                    fontFeatures: KyoraTeks.fiturAngkaTabular,
                   ),
                 ),
               ),
@@ -462,7 +478,7 @@ class BarisKontributorClan extends StatelessWidget {
                       adminTagStyle: k.adminTagStyle,
                       avatarFrame: k.avatarFrame,
                       premium: k.premium,
-                      fontSize: 13.5,
+                      fontSize: 14,
                     ),
                     _tagUser(
                       developer: k.isDeveloper,
@@ -470,18 +486,24 @@ class BarisKontributorClan extends StatelessWidget {
                       tag: k.tag,
                       devTagStyle: k.devTagStyle,
                       adminTagStyle: k.adminTagStyle,
-                      fontSize: 10.5,
+                      fontSize: 11,
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                '${ribuan(k.totalDonated)} Kyrstal',
-                style: const TextStyle(
-                  color: K.muted,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  '${ribuan(k.totalDonated)} Kyrstal',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: K.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: KyoraTeks.fiturAngkaTabular,
+                  ),
                 ),
               ),
             ],
@@ -511,17 +533,19 @@ class BarisAnggotaClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = member;
+    // Baris surface1 min56 tanpa clip: bingkai avatar tidak terpotong.
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: K.kartuTipis,
+        color: K.surface1,
         borderRadius: BorderRadius.circular(K.radiusBaris),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(K.radiusBaris),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               FramedAvatar(
@@ -561,14 +585,17 @@ class BarisAnggotaClan extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                           ),
-                        Text(
-                          'Lv.${ribuan(m.level)}',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: const TextStyle(
-                            color: K.muted,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            'Lv.${ribuan(m.level)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: K.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: KyoraTeks.fiturAngkaTabular,
+                            ),
                           ),
                         ),
                       ],
@@ -585,7 +612,7 @@ class BarisAnggotaClan extends StatelessWidget {
                           tag: m.tag,
                           devTagStyle: m.devTagStyle,
                           adminTagStyle: m.adminTagStyle,
-                          fontSize: 10.5,
+                          fontSize: 11,
                         ),
                       ],
                     ),
@@ -594,35 +621,39 @@ class BarisAnggotaClan extends StatelessWidget {
                         m.bio.replaceAll('\n', ' '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 11),
+                        style: KyoraTeks.caption,
                       ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 2,
-                children: [
-                  Text(
-                    weeklyXp > 0
-                        ? '+${ringkasAngkaClan(weeklyXp)}'
-                        : ringkasAngkaClan(totalXp),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: weeklyXp > 0 ? K.accent : K.text,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 88),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      weeklyXp > 0
+                          ? '+${ringkasAngkaClan(weeklyXp)}'
+                          : ringkasAngkaClan(totalXp),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: weeklyXp > 0 ? K.accentText : K.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: KyoraTeks.fiturAngkaTabular,
+                      ),
                     ),
-                  ),
-                  Text(
-                    weeklyXp > 0 ? 'XP minggu' : 'Total XP',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: const TextStyle(color: K.muted, fontSize: 9.5),
-                  ),
-                ],
+                    Text(
+                      weeklyXp > 0 ? 'XP minggu' : 'Total XP',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: K.textMuted, fontSize: 11),
+                    ),
+                  ],
+                ),
               ),
               ?trailing,
             ],
@@ -719,20 +750,13 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
     for (final r in _infoRoleClan)
       if (r.$1 != milik.$1) r,
   ];
-  Widget label(String teks) => Text(
-    teks,
-    style: const TextStyle(
-      color: K.muted,
-      fontSize: 11.5,
-      fontWeight: FontWeight.w800,
-    ),
-  );
+  Widget label(String teks) => Text(teks, style: KyoraTeks.labelGrup);
   Widget kartu((String, String, String, Color) info, bool utama) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: utama ? K.kacaSedang : K.kacaTipis,
-      borderRadius: BorderRadius.circular(K.radiusKartu),
+      color: utama ? K.surface2 : K.surface1,
+      borderRadius: BorderRadius.circular(K.radiusBaris),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,14 +765,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
         Row(
           children: [
             Expanded(
-              child: Text(
-                labelRoleClan(info.$1),
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              child: Text(labelRoleClan(info.$1), style: KyoraTeks.judulSeksi),
             ),
             if (info.$1 == 'leader')
               Container(
@@ -757,13 +774,14 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
+                  // Blok warna role solid, teks onColor (§2.3).
                   color: info.$4,
-                  borderRadius: BorderRadius.circular(50),
+                  borderRadius: BorderRadius.circular(K.radiusPil),
                 ),
-                child: const Text(
+                child: Text(
                   '2 slot Leader',
                   style: TextStyle(
-                    color: Color(0xFF241A00),
+                    color: onColor(info.$4),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -773,8 +791,8 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
         ),
         Text(
           info.$2,
-          style: const TextStyle(
-            color: K.text,
+          style: TextStyle(
+            color: K.textPrimary,
             fontSize: 14,
             fontWeight: FontWeight.w600,
             height: 20 / 14,
@@ -782,62 +800,31 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
         ),
         Text(
           info.$3,
-          style: const TextStyle(color: K.muted, fontSize: 13, height: 19 / 13),
+          style: TextStyle(color: K.textMuted, fontSize: 13, height: 19 / 13),
         ),
       ],
     ),
   );
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (_) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .9,
+  return showKyoraSheet<void>(
+    context,
+    tinggiMaks: .9,
+    builder: (_) => ListView(
+      shrinkWrap: true,
+      children: [
+        KyoraSheetHeader(
+          judul: 'Role Clan',
+          subjudul: 'Pembagian peran untuk bantu mengelola clan.',
         ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          children: [
-            const Row(
-              children: [
-                Icon(KyoraIcons.info, color: K.muted),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Role Clan',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'Pembagian peran untuk bantu mengelola clan.',
-                        style: TextStyle(color: K.muted, fontSize: 12.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            label('Role dipilih'),
-            const SizedBox(height: 12),
-            kartu(milik, true),
-            const SizedBox(height: 12),
-            label('Urutan role lainnya'),
-            for (final r in lainnya) ...[
-              const SizedBox(height: 12),
-              kartu(r, false),
-            ],
-          ],
-        ),
-      ),
+        label('Role dipilih'),
+        const SizedBox(height: 12),
+        kartu(milik, true),
+        const SizedBox(height: 12),
+        label('Urutan role lainnya'),
+        for (final r in lainnya) ...[
+          const SizedBox(height: 12),
+          kartu(r, false),
+        ],
+      ],
     ),
   );
 }
@@ -855,239 +842,233 @@ Future<void> tampilSheetAnggotaClan(
 }) {
   final cloud = context.read<AppState>().cloud;
   final saya = context.read<AppState>().user?.id;
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (sheet) => SafeArea(
-      child: FutureBuilder<ClanDonationReport?>(
-        future: cloud
-            .clanDonations(clanId)
-            .then<ClanDonationReport?>((r) => r, onError: (Object _) => null),
-        builder: (_, snap) {
-          final donasi = snap.data?.untuk(member.userId);
-          final totalDonasi =
-              donasi?.totalDonated ?? kontribusi?.totalDonated ?? 0;
-          Widget baris(String label, String nilai) => Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(color: K.muted, fontSize: 12.5),
-                ),
-              ),
-              Text(
+  return showKyoraSheet<void>(
+    context,
+    tinggiMaks: .9,
+    builder: (sheet) => FutureBuilder<ClanDonationReport?>(
+      future: cloud
+          .clanDonations(clanId)
+          .then<ClanDonationReport?>((r) => r, onError: (Object _) => null),
+      builder: (_, snap) {
+        final donasi = snap.data?.untuk(member.userId);
+        final totalDonasi =
+            donasi?.totalDonated ?? kontribusi?.totalDonated ?? 0;
+        Widget baris(String label, String nilai) => Row(
+          children: [
+            Expanded(child: Text(label, style: KyoraTeks.bodyKecil)),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
                 nilai,
-                style: const TextStyle(
-                  fontSize: 12.5,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: K.textPrimary,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: KyoraTeks.fiturAngkaTabular,
                 ),
               ),
-            ],
-          );
-          return ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: [
-              Text(
-                member.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
+            ),
+          ],
+        );
+        return ListView(
+          shrinkWrap: true,
+          children: [
+            KyoraSheetHeader(
+              judul: member.name,
+              subjudul: 'Kontribusi ${ribuan(totalDonasi)} Kyrstal',
+              ikon: KyoraIcons.person,
+            ),
+            Row(
+              children: [
+                FramedAvatar(
+                  url: member.avatarUrl,
+                  size: 48,
+                  frameId: member.avatarFrame,
+                  userId: member.userId,
                 ),
-              ),
-              Text(
-                'Kontribusi ${ribuan(totalDonasi)} Kyrstal',
-                style: const TextStyle(color: K.muted, fontSize: 12.5),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  FramedAvatar(
-                    url: member.avatarUrl,
-                    size: 48,
-                    frameId: member.avatarFrame,
-                    userId: member.userId,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 3,
-                      children: [
-                        _namaUser(
-                          nama: member.name,
-                          developer: member.isDeveloper,
-                          userRole: member.userRole,
-                          tag: member.tag,
-                          devTagStyle: member.devTagStyle,
-                          adminTagStyle: member.adminTagStyle,
-                          avatarFrame: member.avatarFrame,
-                          premium: member.premium,
-                          fontSize: 14,
-                        ),
-                        if (member.username.isNotEmpty)
-                          Text(
-                            '@${member.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 13,
-                            ),
-                          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      _namaUser(
+                        nama: member.name,
+                        developer: member.isDeveloper,
+                        userRole: member.userRole,
+                        tag: member.tag,
+                        devTagStyle: member.devTagStyle,
+                        adminTagStyle: member.adminTagStyle,
+                        avatarFrame: member.avatarFrame,
+                        premium: member.premium,
+                        fontSize: 14,
+                      ),
+                      if (member.username.isNotEmpty)
                         Text(
-                          member.joinedAt.isEmpty
-                              ? 'Tanggal gabung tidak diketahui'
-                              : 'Bergabung ${waktuRelatifClan(member.joinedAt)} · ${tanggalClan(member.joinedAt)}',
+                          '@${member.username}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: K.muted, fontSize: 13),
+                          style: TextStyle(color: K.textMuted, fontSize: 13),
                         ),
-                      ],
-                    ),
+                      Text(
+                        member.joinedAt.isEmpty
+                            ? 'Tanggal gabung tidak diketahui'
+                            : 'Bergabung ${waktuRelatifClan(member.joinedAt)} · ${tanggalClan(member.joinedAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: K.textMuted, fontSize: 13),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  ChipRoleClan(member.role),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'Lv.${ribuan(member.level)}',
-                    style: const TextStyle(
-                      color: K.muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (member.online)
-                    const Text(
-                      '· Online',
-                      style: TextStyle(color: K.success, fontSize: 11),
-                    ),
-                  _tagUser(
-                    developer: member.isDeveloper,
-                    userRole: member.userRole,
-                    tag: member.tag,
-                    devTagStyle: member.devTagStyle,
-                    adminTagStyle: member.adminTagStyle,
-                    fontSize: 10.5,
-                  ),
-                ],
-              ),
-              if (member.bio.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                ),
+                const SizedBox(width: 8),
+                ChipRoleClan(member.role),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 Text(
-                  member.bio,
-                  style: const TextStyle(color: K.muted, fontSize: 12),
+                  'Lv.${ribuan(member.level)}',
+                  style: TextStyle(
+                    color: K.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (member.online)
+                  Text(
+                    '· Online',
+                    style: TextStyle(color: K.successText, fontSize: 11),
+                  ),
+                _tagUser(
+                  developer: member.isDeveloper,
+                  userRole: member.userRole,
+                  tag: member.tag,
+                  devTagStyle: member.devTagStyle,
+                  adminTagStyle: member.adminTagStyle,
+                  fontSize: 11,
                 ),
               ],
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: K.kartuTipis,
-                  borderRadius: BorderRadius.circular(K.radiusBaris),
-                ),
-                child: Column(
-                  spacing: 8,
-                  children: [
-                    baris(
-                      'Kontribusi XP total',
-                      '${ribuan(kontribusi?.totalXp ?? 0)} XP',
-                    ),
-                    baris(
-                      'XP minggu ini',
-                      '${ribuan(kontribusi?.weeklyXp ?? 0)} XP',
-                    ),
-                    baris(
-                      'XP hari ini',
-                      '${ribuan(kontribusi?.dailyXp ?? 0)} XP',
-                    ),
-                    const Divider(height: 8),
-                    if (snap.connectionState != ConnectionState.done)
-                      baris('Laporan donasi', 'memuat…')
-                    else if (donasi == null)
-                      baris('Total donasi', '${ribuan(totalDonasi)} Kyrstal')
-                    else ...[
-                      baris(
-                        'Donasi hari ini',
-                        '${ribuan(donasi.todayDonated)} Kyrstal',
-                      ),
-                      baris(
-                        'Donasi minggu ini',
-                        '${ribuan(donasi.weekDonated)} Kyrstal',
-                      ),
-                      baris(
-                        'Total donasi',
-                        '${ribuan(donasi.totalDonated)} Kyrstal',
-                      ),
-                      if (donasi.grade > 0)
-                        baris('Grade donasi', '${donasi.grade}'),
-                      if (donasi.targetKyrstal > 0)
-                        baris(
-                          'Target harian',
-                          '${ribuan(donasi.targetKyrstal)} Kyrstal · ${donasi.targetMet ? 'tercapai' : 'belum tercapai'}',
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(KyoraIcons.person),
-                title: const Text('Lihat Profil'),
-                subtitle: const Text('Buka profil publik'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  openPage(context, PublicProfileScreen(userId: member.userId));
-                },
-              ),
-              if (member.userId != saya)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(KyoraIcons.plus, color: K.accent),
-                  title: const Text('Tambah Teman'),
-                  subtitle: const Text('Kirim permintaan pertemanan'),
-                  onTap: () async {
-                    final pesan = ScaffoldMessenger.of(context);
-                    Navigator.pop(sheet);
-                    try {
-                      await cloud.requestFriend(member.userId);
-                      pesan.showSnackBar(
-                        const SnackBar(
-                          content: Text('Permintaan teman dikirim'),
-                        ),
-                      );
-                    } catch (e) {
-                      pesan.showSnackBar(
-                        SnackBar(
-                          content: Text(e is AppFailure ? e.message : 'Gagal'),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(KyoraIcons.info),
-                title: const Text('Info Role'),
-                subtitle: Text(labelRoleClan(member.role)),
-                onTap: () => tampilInfoRoleClan(sheet, member.role),
+            ),
+            if (member.bio.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                member.bio,
+                style: TextStyle(color: K.textMuted, fontSize: 12),
               ),
             ],
-          );
-        },
-      ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: K.surface1,
+                borderRadius: BorderRadius.circular(K.radiusBaris),
+              ),
+              child: Column(
+                spacing: 8,
+                children: [
+                  baris(
+                    'Kontribusi XP total',
+                    '${ribuan(kontribusi?.totalXp ?? 0)} XP',
+                  ),
+                  baris(
+                    'XP minggu ini',
+                    '${ribuan(kontribusi?.weeklyXp ?? 0)} XP',
+                  ),
+                  baris(
+                    'XP hari ini',
+                    '${ribuan(kontribusi?.dailyXp ?? 0)} XP',
+                  ),
+                  const Divider(height: 8),
+                  if (snap.connectionState != ConnectionState.done)
+                    baris('Laporan donasi', 'memuat…')
+                  else if (donasi == null)
+                    baris('Total donasi', '${ribuan(totalDonasi)} Kyrstal')
+                  else ...[
+                    baris(
+                      'Donasi hari ini',
+                      '${ribuan(donasi.todayDonated)} Kyrstal',
+                    ),
+                    baris(
+                      'Donasi minggu ini',
+                      '${ribuan(donasi.weekDonated)} Kyrstal',
+                    ),
+                    baris(
+                      'Total donasi',
+                      '${ribuan(donasi.totalDonated)} Kyrstal',
+                    ),
+                    if (donasi.grade > 0)
+                      baris('Grade donasi', '${donasi.grade}'),
+                    if (donasi.targetKyrstal > 0)
+                      baris(
+                        'Target harian',
+                        '${ribuan(donasi.targetKyrstal)} Kyrstal · ${donasi.targetMet ? 'tercapai' : 'belum tercapai'}',
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            KyoraListGroup(
+              jarakBawah: 0,
+              baris: [
+                KyoraListRow(
+                  judul: 'Lihat Profil',
+                  subjudul: 'Buka profil publik',
+                  ikon: KyoraIcons.person,
+                  warnaIkon: K.accentText,
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    openPage(
+                      context,
+                      PublicProfileScreen(userId: member.userId),
+                    );
+                  },
+                ),
+                if (member.userId != saya)
+                  KyoraListRow(
+                    judul: 'Tambah Teman',
+                    subjudul: 'Kirim permintaan pertemanan',
+                    ikon: KyoraIcons.plus,
+                    warnaIkon: K.accentText,
+                    onTap: () async {
+                      final pesan = ScaffoldMessenger.of(context);
+                      Navigator.pop(sheet);
+                      try {
+                        await cloud.requestFriend(member.userId);
+                        pesan.showSnackBar(
+                          const SnackBar(
+                            content: Text('Permintaan teman dikirim'),
+                          ),
+                        );
+                      } catch (e) {
+                        pesan.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e is AppFailure ? e.message : 'Gagal',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                KyoraListRow(
+                  judul: 'Info Role',
+                  subjudul: labelRoleClan(member.role),
+                  ikon: KyoraIcons.info,
+                  warnaIkon: K.accentText,
+                  onTap: () => tampilInfoRoleClan(sheet, member.role),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -1097,16 +1078,12 @@ Future<void> tampilSheetAnggotaClan(
 // ---------------------------------------------------------------------------
 
 Future<void> tampilAktivitasClan(BuildContext context, String clanId) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      builder: (_) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .72,
-          child: _AktivitasClan(clanId: clanId),
-        ),
+    showKyoraSheet<void>(
+      context,
+      tinggiMaks: .85,
+      builder: (_) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * .72,
+        child: _AktivitasClan(clanId: clanId),
       ),
     );
 
@@ -1164,93 +1141,87 @@ class _AktivitasClanState extends State<_AktivitasClan> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Text('Aktivitas clan', style: Theme.of(context).textTheme.titleLarge),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final (kode, label) in kategoriAktivitasClan)
-              ChoiceChip(
-                label: Text(label),
-                selected: _kategori == kode,
-                onSelected: (_) {
-                  _kategori = kode;
-                  _muat();
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      KyoraSheetHeader(judul: 'Aktivitas clan', ikon: KyoraIcons.history),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (kode, label) in kategoriAktivitasClan)
+            KyoraChip(
+              label: label,
+              terpilih: _kategori == kode,
+              onTap: () {
+                _kategori = kode;
+                _muat();
+              },
+            ),
+        ],
+      ),
+      KyoraKolom(
+        hint: 'Cari pelaku atau target...',
+        ikonAwal: KyoraIcons.search,
+        onChanged: (v) {
+          _query = v;
+          _tunda?.cancel();
+          _tunda = Timer(const Duration(milliseconds: 350), _muat);
+        },
+      ),
+      Expanded(
+        child: _memuat
+            ? const Center(child: CircularProgressIndicator())
+            : _galat != null
+            ? StatusPanel(title: _galat!, onRetry: _muat)
+            : _items.isEmpty
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(KyoraIcons.history, color: K.accentText, size: 32),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Belum ada aktivitas yang cocok.',
+                    style: KyoraTeks.caption,
+                  ),
+                ],
+              )
+            : ListView.separated(
+                itemCount: _items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final a = _items[i];
+                  return Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: K.surface1,
+                      borderRadius: BorderRadius.circular(K.radiusBaris),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${labelAktivitasClan(a.actionType)} · ${a.summary}',
+                          style: KyoraTeks.judulBaris,
+                        ),
+                        Text(
+                          '${a.actorName.isEmpty ? 'Sistem' : a.actorName} · ${waktuRelatifClan(a.createdAt)}',
+                          style: KyoraTeks.caption,
+                        ),
+                      ],
+                    ),
+                  );
                 },
               ),
-          ],
-        ),
-        TextField(
-          onChanged: (v) {
-            _query = v;
-            _tunda?.cancel();
-            _tunda = Timer(const Duration(milliseconds: 350), _muat);
-          },
-          decoration: const InputDecoration(
-            hintText: 'Cari pelaku atau target...',
-            prefixIcon: Icon(KyoraIcons.search),
-          ),
-        ),
-        Expanded(
-          child: _memuat
-              ? const Center(child: CircularProgressIndicator())
-              : _galat != null
-              ? StatusPanel(title: _galat!, onRetry: _muat)
-              : _items.isEmpty
-              ? const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(KyoraIcons.history, color: K.muted, size: 32),
-                    SizedBox(height: 8),
-                    Text(
-                      'Belum ada aktivitas yang cocok.',
-                      style: TextStyle(color: K.muted, fontSize: 12.5),
-                    ),
-                  ],
-                )
-              : ListView.separated(
-                  itemCount: _items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final a = _items[i];
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: K.kacaTipis,
-                        borderRadius: BorderRadius.circular(K.radiusBaris),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${labelAktivitasClan(a.actionType)} · ${a.summary}',
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            '${a.actorName.isEmpty ? 'Sistem' : a.actorName} · ${waktuRelatifClan(a.createdAt)}',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 
@@ -1267,6 +1238,7 @@ Future<bool> tampilDialogDonasiClan(
   final cloud = context.read<AppState>().cloud;
   final hasil = await showDialog<bool>(
     context: context,
+    barrierColor: K.modalScrim,
     builder: (_) =>
         _DialogDonasi(clanId: clanId, statusHarian: statusHarian, cloud: cloud),
   );
@@ -1361,9 +1333,10 @@ class _DialogDonasiState extends State<_DialogDonasi> {
     final st = widget.statusHarian;
     final tunggu = st == null ? 0 : intOf(st['claim_wait_seconds']);
     final diklaim = st?['claimed'] == true;
-    return AlertDialog(
-      title: const Text('Donasi Kyrstal ke Clan'),
-      content: Column(
+    return KyoraAlertDialog(
+      judul: 'Donasi Kyrstal ke Clan',
+      labelBatal: null,
+      anak: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
@@ -1374,41 +1347,46 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 : info.takTerbatas
                 ? 'Tak terbatas'
                 : ribuan(info.saldo)}',
-            style: const TextStyle(
-              color: K.gold,
+            style: TextStyle(
+              color: K.premiumText,
               fontSize: 13,
               fontWeight: FontWeight.bold,
+              fontFeatures: KyoraTeks.fiturAngkaTabular,
             ),
           ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: TextField(
+                child: KyoraKolom(
                   controller: _jumlah,
+                  label: 'Jumlah Kyrstal',
                   autofocus: true,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(12),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: 'Jumlah Kyrstal',
-                    errorText: _kurang ? '' : null,
-                    filled: true,
-                    fillColor: K.kolomPopup,
-                  ),
+                  galat: _kurang ? 'Kyrstal kamu tidak cukup.' : null,
+                  onChanged: (v) {
+                    // Hanya digit, maks 12 (formatter lama).
+                    final bersih = v.replaceAll(RegExp(r'\D'), '');
+                    final potong = bersih.length > 12
+                        ? bersih.substring(0, 12)
+                        : bersih;
+                    if (potong != v) {
+                      _jumlah.value = TextEditingValue(
+                        text: potong,
+                        selection: TextSelection.collapsed(
+                          offset: potong.length,
+                        ),
+                      );
+                    }
+                    setState(() {});
+                  },
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: K.secondary,
-                  foregroundColor: K.text,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => setState(_jumlah.clear),
-                child: const Text('Reset'),
+              KyoraTombol(
+                label: 'Reset',
+                jenis: KyoraJenisTombol.sekunder,
+                onTap: () => setState(_jumlah.clear),
               ),
             ],
           ),
@@ -1419,8 +1397,8 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 ? '+${ribuan(xpDonasiClan(_amt))} EXP clan (1 Kyrstal = 10 XP).'
                 : 'Masukkan jumlah Kyrstal yang ingin didonasikan.',
             style: TextStyle(
-              color: _kurang ? K.rose : K.accent,
-              fontSize: 11,
+              color: _kurang ? K.dangerText : K.accentText,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1444,43 +1422,51 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                             : tunggu > 0
                             ? 'Baru bergabung · bisa klaim ${tunggu >= 3600 ? '${tunggu ~/ 3600} jam ${((tunggu % 3600) + 59) ~/ 60} menit' : '${((tunggu % 3600) + 59) ~/ 60} menit'} lagi'
                             : '+${ribuan(intOf(st['reward_kyrstal']))} Kyrstal (naik sesuai Lv.${intOf(st['clan_level'], 1)})',
-                        style: const TextStyle(color: K.muted, fontSize: 11),
+                        style: TextStyle(color: K.textMuted, fontSize: 11),
                       ),
                     ],
                   ),
                 ),
                 if (!diklaim && tunggu <= 0)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: K.gold,
-                      foregroundColor: const Color(0xFF241A00),
-                      shape: const StadiumBorder(),
-                    ),
-                    onPressed: _sibuk ? null : _klaim,
-                    child: const Text('Klaim'),
+                  KyoraTombol(
+                    label: 'Klaim',
+                    jenis: KyoraJenisTombol.emas,
+                    memuat: _sibuk,
+                    onTap: _sibuk ? null : _klaim,
                   ),
               ],
             ),
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: KyoraTombol(
+                  label: 'Batal',
+                  jenis: KyoraJenisTombol.sekunder,
+                  lebarPenuh: true,
+                  onTap: _sibuk ? null : () => Navigator.pop(context, false),
+                ),
+              ),
+              Expanded(
+                child: KyoraTombol(
+                  label: 'Kirim',
+                  lebarPenuh: true,
+                  memuat: _sibuk,
+                  onTap:
+                      _sibuk ||
+                          !donasiClanSah(
+                            _amt,
+                            info?.saldo,
+                            takTerbatas: info?.takTerbatas == true,
+                          )
+                      ? null
+                      : _kirim,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _sibuk ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed:
-              _sibuk ||
-                  !donasiClanSah(
-                    _amt,
-                    info?.saldo,
-                    takTerbatas: info?.takTerbatas == true,
-                  )
-              ? null
-              : _kirim,
-          child: const Text('Kirim'),
-        ),
-      ],
     );
   }
 }

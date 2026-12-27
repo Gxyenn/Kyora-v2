@@ -56,12 +56,10 @@ class MiniPlayerBar extends StatelessWidget {
                 horizontal: KyoraDimensScope.of(context).paddingLayar,
                 vertical: 6,
               ),
-              child: Material(
-                color: K.sheetSurface,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                elevation: 8,
-                shadowColor: Colors.black54,
+              // Bilah mini player: permukaan bar blur radius baris.
+              child: KyoraSurface(
+                level: KyoraSurfaceLevel.bar,
+                borderRadius: BorderRadius.circular(K.radiusBaris),
                 child: InkWell(
                   onTap: () {
                     session.hideForWatch();
@@ -77,8 +75,8 @@ class MiniPlayerBar extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(K.radiusPoster),
                           child: SizedBox(
-                            width: 96,
-                            height: 54,
+                            width: 80,
+                            height: 45,
                             child: ColoredBox(
                               color: Colors.black,
                               child: FittedBox(
@@ -106,33 +104,29 @@ class MiniPlayerBar extends StatelessWidget {
                                 judul(detail.anime),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                style: KyoraTeks.judulBaris,
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Episode ${episode.label}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 11,
-                                ),
+                                style: KyoraTeks.caption,
                               ),
                             ],
                           ),
                         ),
                         IconButton(
                           tooltip: 'Previous episode',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: prev == null ? null : () => buka(prev),
                           icon: Icon(
                             KyoraIcons.skipPrevious,
-                            color: prev == null
-                                ? K.muted.withValues(alpha: .35)
-                                : K.text,
+                            color: prev == null ? K.textMuted : K.textPrimary,
                             size: 22,
                           ),
                         ),
@@ -140,6 +134,11 @@ class MiniPlayerBar extends StatelessWidget {
                           valueListenable: controller,
                           builder: (_, value, _) => IconButton(
                             tooltip: value.isPlaying ? 'Pause' : 'Play',
+                            constraints: const BoxConstraints.tightFor(
+                              width: 44,
+                              height: 44,
+                            ),
+                            padding: EdgeInsets.zero,
                             onPressed: () {
                               if (value.isPlaying) {
                                 controller.pause();
@@ -151,28 +150,36 @@ class MiniPlayerBar extends StatelessWidget {
                               value.isPlaying
                                   ? KyoraIcons.pause
                                   : KyoraIcons.playArrow,
-                              color: K.text,
+                              color: K.textPrimary,
                               size: 24,
                             ),
                           ),
                         ),
                         IconButton(
                           tooltip: 'Next episode',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: next == null ? null : () => buka(next),
                           icon: Icon(
                             KyoraIcons.skipNext,
-                            color: next == null
-                                ? K.muted.withValues(alpha: .35)
-                                : K.text,
+                            color: next == null ? K.textMuted : K.textPrimary,
                             size: 22,
                           ),
                         ),
                         IconButton(
                           tooltip: 'Close mini player',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: () => unawaited(session.clear()),
-                          icon: const Icon(
+                          icon: Icon(
                             KyoraIcons.close,
-                            color: K.muted,
+                            color: K.textMuted,
                             size: 19,
                           ),
                         ),

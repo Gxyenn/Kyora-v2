@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../screens/chat_manager_screen.dart';
 import '../theme.dart';
+import 'kyora_komponen.dart';
 
 /// Popup chat mengambang — port `FloatingChatPopupOverlay` Kotlin.
 /// Hanya aktif bila pengguna mengaktifkan sakelar "Popup chat" di Pengaturan
@@ -61,18 +62,17 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
   Future<void> _bukaPopup() async {
     // §9.1: lencana bersih segera saat panel dibuka, bukan setelah ditutup.
     if (_unread != 0) setState(() => _unread = 0);
+    // Panel chat tertanam penuh (Navigator sendiri) — dipertahankan dari
+    // port Kotlin; permukaan modal radius popup + scrim modal.
     await showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: .6),
+      barrierColor: K.modalScrim,
       builder: (dialogContext) => Dialog(
-        backgroundColor: K.sheetSurface,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         insetPadding: EdgeInsets.fromLTRB(12, 56, 12, widget.bottom + 4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(K.radiusPopup),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ClipRRect(
+        child: KyoraSurface(
+          level: KyoraSurfaceLevel.modal,
           borderRadius: BorderRadius.circular(K.radiusPopup),
           child: Navigator(
             onGenerateRoute: (_) => MaterialPageRoute<void>(
@@ -109,43 +109,37 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
               height: 54,
               child: Align(
                 alignment: Alignment.centerRight,
-                child: Container(
-                  width: 26,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: K.sheetSurface,
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(16),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .30),
-                        blurRadius: 10,
-                      ),
-                    ],
+                child: KyoraSurface(
+                  level: KyoraSurfaceLevel.bar,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(16),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        KyoraIcons.arrowBack,
-                        color: K.accent,
-                        size: K.ikonKecil,
-                      ),
-                      if (_unread > 0)
-                        Positioned(
-                          top: 6,
-                          right: 4,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: K.rose,
-                              shape: BoxShape.circle,
+                  child: SizedBox(
+                    width: 26,
+                    height: 54,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          KyoraIcons.arrowBack,
+                          color: K.accent,
+                          size: K.ikonKecil,
+                        ),
+                        if (_unread > 0)
+                          Positioned(
+                            top: 6,
+                            right: 4,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: K.danger,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -174,24 +168,17 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: K.sheetSurface,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  KyoraIcons.chatBubble,
-                  color: K.accent,
-                  size: K.ikonAksi,
+              KyoraSurface(
+                level: KyoraSurfaceLevel.bar,
+                borderRadius: BorderRadius.circular(K.radiusPil),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(
+                    KyoraIcons.chatBubble,
+                    color: K.accent,
+                    size: K.ikonAksi,
+                  ),
                 ),
               ),
               if (_unread > 0)
@@ -204,15 +191,16 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: K.rose,
-                      borderRadius: BorderRadius.circular(50),
+                      color: K.danger,
+                      borderRadius: BorderRadius.circular(K.radiusPil),
                     ),
                     child: Text(
                       _unread > 99 ? '99+' : '$_unread',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
+                      style: TextStyle(
+                        color: K.onDanger,
+                        fontSize: 11,
                         fontWeight: FontWeight.w800,
+                        fontFeatures: KyoraTeks.fiturAngkaTabular,
                       ),
                     ),
                   ),

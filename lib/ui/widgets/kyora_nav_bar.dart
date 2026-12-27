@@ -5,11 +5,11 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import 'kyora_komponen.dart';
 
-/// Navbar bawah melayang (DESIGN.md §7): dok pil solid #141319 radius
-/// 50% tanpa border. Tab aktif melebar jadi pil [K.primaryBrush] berisi
-/// ikon putih + label; tab diam ikon redup saja. Hanya untuk 5 tab utama
-/// shell (Home/Explore/Schedule/Library/Profile) — layar lain tanpa
-/// navbar. Lebar aktif mengikuti `dimens.navBarBobotAktif`.
+/// Navbar bawah melayang (skill §9): pil permukaan bar (blur 24,
+/// fallback Basic). Tab aktif melebar jadi pil accent berisi ikon+label
+/// onAccent; tab diam ikon textMuted saja. Hanya untuk 5 tab utama shell
+/// (Home/Explore/Schedule/Library/Profile) — layar lain tanpa navbar.
+/// Lebar aktif mengikuti `dimens.navBarBobotAktif`.
 class KyoraNavBar extends StatelessWidget {
   const KyoraNavBar({
     super.key,
@@ -45,53 +45,41 @@ class KyoraNavBar extends StatelessWidget {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: dimens.navBarMaksLebar),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Material(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(50),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                height: dimens.navBarTinggi,
-                child: LayoutBuilder(
-                  builder: (context, batas) {
-                    // Bobot aktif dari dimens; sisanya berbagi rata supaya
-                    // pil aktif melebar halus tanpa menggeser tinggi dok.
-                    final bobotTotal = dimens.navBarBobotAktif + 4;
-                    final satuan = batas.maxWidth / bobotTotal;
-                    return Row(
-                      children: [
-                        for (var i = 0; i < _tabs.length; i++)
-                          _NavItem(
-                            label: _tabs[i].$1,
-                            icon: _tabs[i].$2,
-                            selected: i == selectedIndex,
-                            lebar:
-                                satuan *
-                                (i == selectedIndex
-                                    ? dimens.navBarBobotAktif
-                                    : 1),
-                            tinggi: dimens.navBarTinggi,
-                            tepi: tepi,
-                            ukuranIkon: dimens.navBarIkon,
-                            ukuranLabel: dimens.navBarLabelSp,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              onSelect(i);
-                            },
-                          ),
-                      ],
-                    );
-                  },
-                ),
+          child: KyoraSurface(
+            level: KyoraSurfaceLevel.bar,
+            borderRadius: BorderRadius.circular(K.radiusPil),
+            child: SizedBox(
+              height: dimens.navBarTinggi,
+              child: LayoutBuilder(
+                builder: (context, batas) {
+                  // Bobot aktif dari dimens; sisanya berbagi rata supaya
+                  // pil aktif melebar halus tanpa menggeser tinggi dok.
+                  final bobotTotal = dimens.navBarBobotAktif + 4;
+                  final satuan = batas.maxWidth / bobotTotal;
+                  return Row(
+                    children: [
+                      for (var i = 0; i < _tabs.length; i++)
+                        _NavItem(
+                          label: _tabs[i].$1,
+                          icon: _tabs[i].$2,
+                          selected: i == selectedIndex,
+                          lebar:
+                              satuan *
+                              (i == selectedIndex
+                                  ? dimens.navBarBobotAktif
+                                  : 1),
+                          tinggi: dimens.navBarTinggi,
+                          tepi: tepi,
+                          ukuranIkon: dimens.navBarIkon,
+                          ukuranLabel: dimens.navBarLabelSp,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            onSelect(i);
+                          },
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -150,7 +138,7 @@ class _NavItem extends StatelessWidget {
               curve: Curves.easeOutCubic,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(50),
-                gradient: selected ? K.primaryBrush : null,
+                color: selected ? K.accent : null,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -158,7 +146,7 @@ class _NavItem extends StatelessWidget {
                   Icon(
                     icon,
                     size: ukuranIkon,
-                    color: selected ? Colors.white : K.muted,
+                    color: selected ? K.onAccent : K.textMuted,
                   ),
                   // Label hanya pada pil aktif; pelebaran slot di atasnya
                   // yang menganimasi, label terpotong elipsis di tengah
@@ -172,7 +160,7 @@ class _NavItem extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: K.onAccent,
                             fontSize: ukuranLabel,
                             fontWeight: FontWeight.w700,
                           ),

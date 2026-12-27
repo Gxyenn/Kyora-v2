@@ -30,7 +30,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
   String? _galat, _pesan;
   bool _sibuk = false, _mengisi = false, _meledak = false;
   int _tab = 0;
-  Color _warnaLedak = K.gold;
+  Color _warnaLedak = K.premium;
 
   @override
   void initState() {
@@ -157,40 +157,27 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
   Future<void> _kirimKyrstal() async {
     final target = TextEditingController();
     final jumlah = TextEditingController(text: '100');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        title: const Text('Kirim Kyrstal'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: target,
-              decoration: const InputDecoration(
-                labelText: 'ID publik penerima',
-                prefixIcon: Icon(KyoraIcons.person, size: 18),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: jumlah,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Jumlah Kyrstal',
-                prefixIcon: Icon(KyoraIcons.star, size: 18),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Batal'),
+    final ok = await showKyoraDialog<bool>(
+      context,
+      judul: 'Kirim Kyrstal',
+      labelKonfirmasi: 'Kirim',
+      emas: true,
+      ikon: KyoraIcons.gift,
+      anak: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KyoraKolom(
+            controller: target,
+            label: 'ID publik penerima',
+            ikonAwal: KyoraIcons.person,
+            autofocus: true,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Kirim'),
+          const SizedBox(height: 10),
+          KyoraKolom(
+            controller: jumlah,
+            label: 'Jumlah Kyrstal',
+            ikonAwal: KyoraIcons.star,
+            keyboardType: TextInputType.number,
           ),
         ],
       ),
@@ -251,25 +238,31 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
         title: Text(_tab == 1 ? 'Gacha Warna Nama' : 'Gacha Border'),
         actions: [
           if (owner)
-            IconButton(
-              tooltip: 'Kirim Kyrstal',
-              onPressed: _kirimKyrstal,
-              icon: const Icon(KyoraIcons.gift, color: K.gold),
+            KyoraTombolIkon(
+              ikon: KyoraIcons.gift,
+              label: 'Kirim Kyrstal',
+              ukuran: 40,
+              terisi: false,
+              warnaIkon: K.premiumText,
+              onTap: _kirimKyrstal,
             ),
+          const SizedBox(width: 8),
         ],
       ),
       body: TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: _aksenTujuan),
-        duration: K.motion,
+        duration: K.motionStandar,
         builder: (context, aksenAnim, _) {
           final aksen = aksenAnim ?? _aksenTujuan;
+          final pad = K.paddingLayar(MediaQuery.sizeOf(context).width);
           return RefreshIndicator(
             onRefresh: _muat,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, K.ruangBawahAman),
+              padding: EdgeInsets.fromLTRB(pad, 16, pad, K.ruangBawahAman),
               children: [
-                TabJenisGacha(
-                  pilih: _tab,
+                KyoraTabDalam(
+                  label: const ['Border', 'Warna Nama'],
+                  terpilih: _tab,
                   onPilih: (i) {
                     if (!_sibuk) setState(() => _tab = i);
                   },
@@ -280,26 +273,15 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                       ? StatusPanel(title: _galat!, onRetry: _muat)
                       : Column(
                           children: [
-                            for (final tinggi in [48.0, 76.0, 200.0, 52.0])
-                              Container(
-                                height: tinggi,
-                                margin: const EdgeInsets.only(bottom: 12),
-                                decoration: BoxDecoration(
-                                  color: K.kacaTipis,
-                                  borderRadius: BorderRadius.circular(
-                                    K.radiusKartu,
-                                  ),
-                                ),
-                              ),
+                            KyoraSkeleton(height: 76, radius: K.radiusKartu),
+                            const SizedBox(height: 12),
+                            KyoraSkeleton(height: 200, radius: K.radiusKartu),
+                            const SizedBox(height: 12),
+                            KyoraSkeleton(height: 52, radius: K.radiusPil),
                           ],
                         )
                 else ...[
-                  KartuSaldoKyr(
-                    saldo: data.saldo,
-                    takTerbatas: data.takTerbatas,
-                    aksen: aksen,
-                    onHadiah: _bukaHadiah,
-                  ),
+                  _kartuSaldo(data),
                   const SizedBox(height: 12),
                   if (_tab == 1)
                     BannerGachaWarna(
@@ -319,7 +301,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: TombolSummon(
+                        child: _tombolSummon(
                           label: 'Summon 1x',
                           utama: false,
                           harga: data.hargaTarik,
@@ -330,13 +312,12 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                             takTerbatas: data.takTerbatas,
                             sibuk: _sibuk,
                           ),
-                          aksen: aksen,
-                          onClick: () => _tarik(1),
+                          onTap: () => _tarik(1),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: TombolSummon(
+                        child: _tombolSummon(
                           label: 'Summon 10x',
                           utama: true,
                           harga: data.hargaTarik10,
@@ -347,38 +328,28 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                             takTerbatas: data.takTerbatas,
                             sibuk: _sibuk,
                           ),
-                          aksen: aksen,
-                          onClick: () => _tarik(10),
+                          onTap: () => _tarik(10),
                         ),
                       ),
                     ],
                   ),
-                  if (!data.takTerbatas && data.saldo < data.hargaTarik)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        'Kyrstal belum cukup · minimal ${data.hargaTarik}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: K.gold,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  if (!data.takTerbatas && data.saldo < data.hargaTarik) ...[
+                    const SizedBox(height: 12),
+                    KyoraBannerRingkas(
+                      ikon: KyoraIcons.star,
+                      judul: 'Kyrstal belum cukup',
+                      pesan: 'Minimal ${data.hargaTarik} Kyrstal untuk summon.',
+                      warna: K.premium,
                     ),
-                  if (_pesan != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _pesan!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: K.rose,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  ],
+                  if (_pesan != null) ...[
+                    const SizedBox(height: 10),
+                    KyoraBannerRingkas(
+                      ikon: KyoraIcons.info,
+                      judul: _pesan!,
+                      warna: K.danger,
                     ),
+                  ],
                   const SizedBox(height: 20),
                   if (_tab == 0)
                     _KoleksiBorder(
@@ -403,6 +374,159 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// Kartu saldo = color block reward gradien emas (skill §2.3):
+  /// teks onPremium lolos di kedua ujung, angka tabular, tombol
+  /// hadiah putih menonjol dari blok.
+  Widget _kartuSaldo(KyrstalInfo data) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [K.premium, Color(0xFFFBBF24)]),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: K.onPremium.withValues(alpha: .14),
+            shape: BoxShape.circle,
+          ),
+          child: const IkonKyrstal(ukuran: 26),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Saldo Kyrstal',
+                style: TextStyle(
+                  color: K.onPremium,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                data.takTerbatas ? '∞' : formatAngkaGacha(data.saldo),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.onPremium,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: KyoraTeks.fiturAngkaTabular,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Semantics(
+          button: true,
+          label: 'Hadiah',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: KyoraClickable(
+              onTap: _bukaHadiah,
+              borderRadius: BorderRadius.circular(K.radiusPil),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(K.radiusPil),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(KyoraIcons.gift, size: 18, color: K.onPremium),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Hadiah',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: KyoraTeks.tombol.copyWith(color: K.onPremium),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Tombol summon: utama accent/onAccent, sekunder surface2;
+  /// harga tabular di bawah label. Nonaktif surface2 + muted.
+  Widget _tombolSummon({
+    required String label,
+    required bool utama,
+    required int harga,
+    required bool bebas,
+    required bool aktif,
+    required VoidCallback onTap,
+  }) {
+    final warna = !aktif
+        ? K.textMuted
+        : utama
+        ? K.onAccent
+        : K.textPrimary;
+    return Semantics(
+      button: true,
+      enabled: aktif,
+      label: label,
+      child: KyoraClickable(
+        onTap: aktif ? onTap : null,
+        enabled: aktif,
+        borderRadius: BorderRadius.circular(K.radiusPil),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: aktif && utama ? K.accent : K.surface2,
+            borderRadius: BorderRadius.circular(K.radiusPil),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KyoraTeks.tombol.copyWith(color: warna, fontSize: 12.5),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const IkonKyrstal(ukuran: 13),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      labelHargaSummon(harga, bebas: bebas),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: warna,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: KyoraTeks.fiturAngkaTabular,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -490,7 +614,7 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
                   ? 'Warna tersimpan di koleksi'
                   : 'Border tersimpan di koleksi',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: K.muted, fontSize: 11),
+              style: TextStyle(color: K.textMuted, fontSize: 11),
             ),
           ),
         ],
@@ -544,7 +668,7 @@ class _KartuHasilPersonal extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white,
+              color: K.textPrimary,
               fontSize: besar ? 18 : 11,
               fontWeight: FontWeight.w800,
             ),
@@ -553,7 +677,7 @@ class _KartuHasilPersonal extends StatelessWidget {
             h.raritas.label,
             maxLines: 1,
             style: TextStyle(
-              color: warna,
+              color: K.teksMakna(warna),
               fontSize: besar ? 12 : 9.5,
               fontWeight: FontWeight.w700,
             ),
@@ -570,7 +694,7 @@ class _KartuHasilPersonal extends StatelessWidget {
                       ? '+${h.kembali}'
                       : 'Kembar',
                   style: TextStyle(
-                    color: h.baru ? K.gold : K.muted,
+                    color: h.baru ? K.premiumText : K.textMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                   ),
@@ -588,6 +712,58 @@ class _KartuHasilPersonal extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Koleksi border (IsiKoleksiBorder) & warna nama (IsiKoleksiWarna).
 // ---------------------------------------------------------------------------
+
+/// Header koleksi: judul seksi, penghitung tabular di chip accentTint,
+/// segarkan sebagai tombol ikon 40.
+Widget _headerKoleksi({
+  required String judul,
+  required int jumlah,
+  required int total,
+  required VoidCallback onRefresh,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 8),
+  child: Row(
+    children: [
+      Expanded(
+        child: Text(
+          judul,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: KyoraTeks.judulSeksi,
+        ),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: K.accentTint,
+          borderRadius: BorderRadius.circular(K.radiusPil),
+        ),
+        child: Text(
+          '$jumlah/$total',
+          maxLines: 1,
+          style: KyoraTeks.badge.copyWith(
+            fontFeatures: KyoraTeks.fiturAngkaTabular,
+          ),
+        ),
+      ),
+      KyoraTombolIkon(
+        ikon: KyoraIcons.refresh,
+        label: 'Segarkan koleksi',
+        ukuran: 40,
+        ukuranIkon: 18,
+        terisi: false,
+        onTap: onRefresh,
+      ),
+    ],
+  ),
+);
+
+Widget _tombolLebihBanyak(int sisa, VoidCallback onTap) => KyoraTombol(
+  label: 'Tampilkan lebih banyak ($sisa)',
+  jenis: KyoraJenisTombol.teks,
+  lebarPenuh: true,
+  onTap: onTap,
+);
 
 class _KoleksiBorder extends StatefulWidget {
   const _KoleksiBorder({
@@ -627,24 +803,23 @@ class _KoleksiBorderState extends State<_KoleksiBorder> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HeaderKoleksi(
+        _headerKoleksi(
           judul: 'Koleksi Border',
           jumlah: punya.length,
           total: total,
-          aksen: widget.aksen,
           onRefresh: widget.onRefresh,
         ),
         if (punya.isEmpty)
-          const Text(
+          Text(
             'Belum ada border. Summon untuk mengoleksi border.',
-            style: TextStyle(color: K.muted, fontSize: 12),
+            style: TextStyle(color: K.textMuted, fontSize: 12),
           )
         else ...[
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
             child: Text(
               'Ketuk border untuk memakainya. Ketuk lagi untuk melepas.',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
+              style: TextStyle(color: K.textMuted, fontSize: 11.5),
             ),
           ),
           for (var awal = 0; awal < punya.take(_tampil).length; awal += 3)
@@ -665,21 +840,9 @@ class _KoleksiBorderState extends State<_KoleksiBorder> {
               ),
             ),
           if (punya.length > _tampil)
-            GestureDetector(
-              onTap: () => setState(() => _tampil += 30),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Center(
-                  child: Text(
-                    'Tampilkan lebih banyak (${punya.length - _tampil})',
-                    style: TextStyle(
-                      color: widget.aksen,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
+            _tombolLebihBanyak(
+              punya.length - _tampil,
+              () => setState(() => _tampil += 30),
             ),
         ],
       ],
@@ -688,44 +851,79 @@ class _KoleksiBorderState extends State<_KoleksiBorder> {
 
   Widget _ubinBorder(BorderKoleksi b) {
     final dipakai = widget.info.terpasang.split(',').first == b.id;
-    return GestureDetector(
-      onTap: widget.sibuk ? null : () => widget.onPasang(b.id),
-      child: AnimatedContainer(
-        duration: K.motion,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: dipakai ? K.action.withValues(alpha: .20) : K.kacaTipis,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            SizedBox(
-              height: 76,
-              child: Center(
-                child: FramedAvatar(
-                  url: widget.avatar,
-                  size: 48,
-                  frameId: b.id,
-                  userId: context.read<AppState>().user?.id ?? '',
+    final nama = frameById(b.id)?.name ?? b.id;
+    return Semantics(
+      button: true,
+      selected: dipakai,
+      label: nama,
+      child: KyoraClickable(
+        onTap: widget.sibuk ? null : () => widget.onPasang(b.id),
+        enabled: !widget.sibuk,
+        borderRadius: BorderRadius.circular(K.radiusPoster),
+        child: AnimatedContainer(
+          duration: K.motionStandar,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            color: dipakai ? K.accentTint : K.surface1,
+            border: K.edge == null || dipakai
+                ? null
+                : Border.all(color: K.edge!),
+            borderRadius: BorderRadius.circular(K.radiusPoster),
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 76,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    FramedAvatar(
+                      url: widget.avatar,
+                      size: 48,
+                      frameId: b.id,
+                      userId: context.read<AppState>().user?.id ?? '',
+                    ),
+                    if (dipakai)
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: K.accent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            KyoraIcons.checkCircle,
+                            size: 14,
+                            color: K.onAccent,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              frameById(b.id)?.name ?? b.id,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: K.text, fontSize: 11.5),
-            ),
-            Text(
-              b.raritas.label,
-              maxLines: 1,
-              style: TextStyle(
-                color: warnaRaritasKode(b.raritas.code).withValues(alpha: .75),
-                fontSize: 10,
+              const SizedBox(height: 4),
+              Text(
+                nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: KyoraTeks.judulBaris.copyWith(fontSize: 11.5),
               ),
-            ),
-          ],
+              Text(
+                b.raritas.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: K.teksMakna(warnaRaritasKode(b.raritas.code)),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -775,89 +973,82 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        HeaderKoleksi(
+        _headerKoleksi(
           judul: 'Koleksi Warna Nama',
           jumlah: punya.length,
           total: katalogWarnaNama.length,
-          aksen: widget.aksen,
           onRefresh: widget.onRefresh,
         ),
-        // Pratinjau nama sendiri dengan warna terpasang (kacaWarna Kotlin).
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          decoration: BoxDecoration(
-            color: K.kacaSedang,
-            gradient: aktif == null
-                ? null
-                : RadialGradient(
-                    colors: [
-                      aktif.$2.first.withValues(alpha: .12),
-                      Colors.transparent,
-                    ],
-                    radius: 1.2,
-                  ),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            children: [
-              if (aktif != null) ...[
-                NamaWarna(
-                  widget.nama,
-                  id: widget.info.terpasang,
-                  ukuran: 18,
-                  berat: FontWeight.w800,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${aktif.$1} · '
-                    '${labelRaritasKode(raritasWarnaNama(widget.info.terpasang))}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .65),
-                      fontSize: 11,
+        // Pratinjau nama sendiri dengan warna terpasang: permukaan
+        // surface1 + tint warna data (color block kecil, skill §2.3).
+        KyoraSurface(
+          level: KyoraSurfaceLevel.surface1,
+          borderRadius: BorderRadius.circular(K.radiusBaris),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: aktif == null
+                  ? null
+                  : RadialGradient(
+                      colors: [
+                        aktif.$2.first.withValues(alpha: .12),
+                        Colors.transparent,
+                      ],
+                      radius: 1.2,
                     ),
-                  ),
-                ),
-              ] else ...[
-                Text(
-                  widget.nama,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Tanpa warna khusus',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .55),
-                      fontSize: 11,
+              borderRadius: BorderRadius.circular(K.radiusBaris),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              child: Column(
+                children: [
+                  if (aktif != null) ...[
+                    NamaWarna(
+                      widget.nama,
+                      id: widget.info.terpasang,
+                      ukuran: 18,
+                      berat: FontWeight.w800,
                     ),
-                  ),
-                ),
-              ],
-            ],
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${aktif.$1} · '
+                        '${labelRaritasKode(raritasWarnaNama(widget.info.terpasang))}',
+                        style: KyoraTeks.caption.copyWith(fontSize: 11),
+                      ),
+                    ),
+                  ] else ...[
+                    Text(
+                      widget.nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KyoraTeks.headline.copyWith(fontSize: 18),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Tanpa warna khusus',
+                        style: KyoraTeks.caption.copyWith(fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (punya.isEmpty)
-          const Text(
+          Text(
             'Belum ada warna. Summon untuk mengoleksi warna nama.',
-            style: TextStyle(color: K.muted, fontSize: 12),
+            style: TextStyle(color: K.textMuted, fontSize: 12),
           )
         else ...[
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
             child: Text(
               'Ketuk warna untuk memakainya di namamu (komentar, chat, '
               'profil, dan lainnya). Ketuk lagi untuk melepas.',
-              style: TextStyle(color: K.muted, fontSize: 11.5),
+              style: TextStyle(color: K.textMuted, fontSize: 11.5),
             ),
           ),
           if (tingkat.length > 1)
@@ -866,130 +1057,88 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  _chipFilter('Semua ${punya.length}', null),
+                  KyoraChip(
+                    label: 'Semua ${punya.length}',
+                    terpilih: _filter == null,
+                    onTap: () => setState(() {
+                      _filter = null;
+                      _tampil = 30;
+                    }),
+                  ),
                   for (final kode in tingkat) ...[
                     const SizedBox(width: 8),
-                    _chipFilter(
-                      '${labelRaritasKode(kode)} '
-                      '${punya.where((w) => w.raritas.code == kode).length}',
-                      kode,
+                    KyoraChip(
+                      label:
+                          '${labelRaritasKode(kode)} '
+                          '${punya.where((w) => w.raritas.code == kode).length}',
+                      terpilih: _filter == kode,
+                      onTap: () => setState(() {
+                        _filter = kode;
+                        _tampil = 30;
+                      }),
                     ),
                   ],
                 ],
               ),
             ),
-          for (final w in tersaring.take(_tampil)) _barisWarna(w),
+          KyoraListGroup(
+            jarakBawah: 8,
+            baris: [for (final w in tersaring.take(_tampil)) _barisWarna(w)],
+          ),
           if (tersaring.length > _tampil)
-            GestureDetector(
-              onTap: () => setState(() => _tampil += 30),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Center(
-                  child: Text(
-                    'Tampilkan lebih banyak (${tersaring.length - _tampil})',
-                    style: TextStyle(
-                      color: K.accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
+            _tombolLebihBanyak(
+              tersaring.length - _tampil,
+              () => setState(() => _tampil += 30),
             ),
         ],
       ],
     );
   }
 
-  Widget _chipFilter(String label, String? kode) {
-    final pilih = _filter == kode;
-    return GestureDetector(
-      onTap: () => setState(() {
-        _filter = kode;
-        _tampil = 30;
-      }),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: pilih ? K.pilihanBrush : K.kacaSedang,
-          borderRadius: BorderRadius.circular(50),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            color: pilih ? Colors.white : K.muted,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _barisWarna(WarnaKoleksi w) {
+  /// Satu warna = baris §8: dot warna data, nama berwarna sebagai
+  /// judul, raritas di subjudul, terpasang accentTint + centang.
+  KyoraListRow _barisWarna(WarnaKoleksi w) {
     final gaya = katalogWarnaNama[w.id];
     final dipakai = widget.info.terpasang == w.id;
     final tint = warnaRaritasKode(w.raritas.code);
-    return GestureDetector(
-      onTap: widget.sibuk ? null : () => widget.onPasang(w.id),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    return KyoraListRow(
+      judul: gaya?.$1 ?? w.id,
+      judulWidget: gaya == null
+          ? null
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: NamaWarna(
+                gaya.$1,
+                id: w.id,
+                ukuran: 13.5,
+                berat: FontWeight.w800,
+              ),
+            ),
+      subjudul: w.raritas.label,
+      leading: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: dipakai ? K.action.withValues(alpha: .20) : K.kacaTipis,
-          borderRadius: BorderRadius.circular(18),
+          color: K.surface2,
+          borderRadius: BorderRadius.circular(K.radiusInput),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: K.kacaSedang,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: gaya?.$2.first ?? tint,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: gaya == null
-                  ? Text(
-                      w.id,
-                      maxLines: 1,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                    )
-                  : Align(
-                      alignment: Alignment.centerLeft,
-                      child: NamaWarna(
-                        gaya.$1,
-                        id: w.id,
-                        ukuran: 13.5,
-                        berat: FontWeight.w800,
-                      ),
-                    ),
-            ),
-            Text(
-              w.raritas.label,
-              maxLines: 1,
-              style: const TextStyle(color: K.muted, fontSize: 9.5),
-            ),
-            if (dipakai) ...[
-              const SizedBox(width: 8),
-              Icon(KyoraIcons.checkCircle, color: K.accent, size: 18),
-            ],
-          ],
+        child: Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: gaya?.$2.first ?? tint,
+            shape: BoxShape.circle,
+          ),
         ),
       ),
+      leadingLebar: 34,
+      jenis: KyoraJenisBaris.aksi,
+      terpilih: dipakai,
+      onTap: widget.sibuk ? null : () => widget.onPasang(w.id),
+      trailing: dipakai
+          ? Icon(KyoraIcons.checkCircle, size: 20, color: K.accentText)
+          : null,
     );
   }
 }
@@ -1036,8 +1185,8 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
         .toSet();
     return LayarHadiahGacha(
       judul: 'Hadiah Gacha',
-      latar: K.latarBawah,
-      warnaTutup: K.text,
+      latar: K.backgroundBottom,
+      warnaTutup: K.textPrimary,
       onTutup: () => Navigator.pop(context),
       chips: [
         for (final kode in _tingkatAda)
@@ -1063,40 +1212,67 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
           final b = daftar[i];
           final warna = warnaRaritasKode(_tingkat);
           final efek = _tingkat == 'mythic' || _tingkat == 'imortal';
-          return GestureDetector(
-            onTap: () => _pratinjau(b),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    height: efek ? 112 : 68,
-                    child: Center(
-                      child: FramedAvatar(
-                        url: widget.avatar,
-                        size: 40,
-                        frameId: b.id,
-                        userId: context.read<AppState>().user?.id ?? '',
+          return Semantics(
+            button: true,
+            label: b.name,
+            child: KyoraClickable(
+              onTap: () => _pratinjau(b),
+              borderRadius: BorderRadius.circular(K.radiusPoster),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      height: efek ? 112 : 68,
+                      child: Center(
+                        child: FramedAvatar(
+                          url: widget.avatar,
+                          size: 40,
+                          frameId: b.id,
+                          userId: context.read<AppState>().user?.id ?? '',
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    b.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                  if (punya.contains(b.id))
                     Text(
-                      'Dimiliki',
-                      style: TextStyle(color: warna, fontSize: 9.5),
+                      b.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: K.textPrimary, fontSize: 11),
                     ),
-                ],
+                    if (punya.contains(b.id))
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            KyoraIcons.checkCircle,
+                            size: 11,
+                            color: K.teksMakna(warna),
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              'Dimiliki',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: K.teksMakna(warna),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
           );
@@ -1113,16 +1289,17 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
         insetPadding: const EdgeInsets.all(16),
         child: GestureDetector(
           onTap: () => Navigator.pop(d),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            decoration: BoxDecoration(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(28),
-            ),
+          child: KyoraSurface(
+            level: KyoraSurfaceLevel.modal,
+            borderRadius: BorderRadius.circular(K.radiusPopup),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: KyoraTombolTutup(onTap: () => Navigator.pop(d)),
+                ),
                 SizedBox(
                   height: 300,
                   child: Center(
@@ -1137,11 +1314,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                 Text(
                   b.name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: KyoraTeks.headline.copyWith(fontSize: 20),
                 ),
                 Text(
                   labelRaritasKode(raritasBorderGacha(b.id)),
@@ -1151,11 +1324,11 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     'Ketuk untuk menutup',
-                    style: TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: K.textMuted, fontSize: 11),
                   ),
                 ),
               ],
@@ -1194,8 +1367,8 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
         .toSet();
     return LayarHadiahGacha(
       judul: 'Hadiah Warna Nama',
-      latar: K.latarBawah,
-      warnaTutup: K.text,
+      latar: K.backgroundBottom,
+      warnaTutup: K.textPrimary,
       onTutup: () => Navigator.pop(context),
       chips: [
         for (final kode in _tingkatAda)
@@ -1220,40 +1393,67 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
         itemBuilder: (_, i) {
           final g = daftar[i];
           final warna = warnaRaritasKode(_tingkat);
-          return GestureDetector(
-            onTap: () => _pratinjau(g),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    height: 68,
-                    child: Center(
-                      child: NamaWarna(
-                        widget.nama,
-                        id: g.key,
-                        ukuran: 13,
-                        berat: FontWeight.w800,
+          return Semantics(
+            button: true,
+            label: g.value.$1,
+            child: KyoraClickable(
+              onTap: () => _pratinjau(g),
+              borderRadius: BorderRadius.circular(K.radiusPoster),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      height: 68,
+                      child: Center(
+                        child: NamaWarna(
+                          widget.nama,
+                          id: g.key,
+                          ukuran: 13,
+                          berat: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    g.value.$1,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                  if (punya.contains(g.key))
                     Text(
-                      'Dimiliki',
-                      style: TextStyle(color: warna, fontSize: 9.5),
+                      g.value.$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: K.textPrimary, fontSize: 11),
                     ),
-                ],
+                    if (punya.contains(g.key))
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            KyoraIcons.checkCircle,
+                            size: 11,
+                            color: K.teksMakna(warna),
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              'Dimiliki',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: K.teksMakna(warna),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
           );
@@ -1270,16 +1470,17 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
         insetPadding: const EdgeInsets.all(16),
         child: GestureDetector(
           onTap: () => Navigator.pop(d),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            decoration: BoxDecoration(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(28),
-            ),
+          child: KyoraSurface(
+            level: KyoraSurfaceLevel.modal,
+            borderRadius: BorderRadius.circular(K.radiusPopup),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: KyoraTombolTutup(onTap: () => Navigator.pop(d)),
+                ),
                 SizedBox(
                   height: 160,
                   child: Center(
@@ -1294,11 +1495,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                 Text(
                   g.value.$1,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: KyoraTeks.headline.copyWith(fontSize: 20),
                 ),
                 Text(
                   labelRaritasKode(raritasWarnaNama(g.key)),
@@ -1308,11 +1505,11 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     'Ketuk untuk menutup',
-                    style: TextStyle(color: K.muted, fontSize: 11),
+                    style: TextStyle(color: K.textMuted, fontSize: 11),
                   ),
                 ),
               ],

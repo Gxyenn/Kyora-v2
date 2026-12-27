@@ -463,9 +463,11 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                       child: Text(
                         '${gaya.value.$1} · '
                         '${labelRaritasKode(raritasWarnaNama(gaya.key))}',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .7),
-                          fontSize: 11.5,
+                        style: const TextStyle(
+                          // Di atas artwork banner gelap: putih penuh
+                          // agar kontras caption lolos (§2.3).
+                          color: Colors.white,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -649,7 +651,7 @@ class _BannerAltarClanState extends State<BannerAltarClan>
     borderRadius: BorderRadius.circular(K.radiusKartu),
     child: SizedBox(
       width: double.infinity,
-      height: 232,
+      height: 220,
       child: Stack(
         children: [
           Positioned.fill(
@@ -674,7 +676,7 @@ class _BannerAltarClanState extends State<BannerAltarClan>
               children: [
                 ChipPityKecil(
                   teks: 'L ${widget.pityLeg}/${widget.maxLeg}',
-                  warna: K.gold,
+                  warna: K.premium,
                 ),
                 const SizedBox(width: 6),
                 ChipPityKecil(
@@ -749,8 +751,8 @@ class _AltarClanPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             Colors.white,
-            K.gold,
-            Color.lerp(K.gold, Colors.black, .45)!,
+            K.premium,
+            Color.lerp(K.premium, Colors.black, .45)!,
           ],
         ).createShader(Rect.fromLTRB(c.dx - r, c.dy - r, c.dx + r, c.dy + r)),
     );
@@ -764,7 +766,7 @@ class _AltarClanPainter extends CustomPainter {
               colors: [
                 warnaAksen,
                 warnaAksen.withValues(alpha: .55),
-                K.latarBawah,
+                K.backgroundBottom,
               ],
             ).createShader(
               Rect.fromLTRB(c.dx - r, c.dy - r * .85, c.dx + r, c.dy + r * .95),
@@ -782,7 +784,7 @@ class _AltarClanPainter extends CustomPainter {
     );
     final denyut = 1 + .12 * math.sin(t * _tau * 4) + .22 * d;
     _berlian(canvas, c, r * .36 * denyut, Colors.white.withValues(alpha: .9));
-    _berlian(canvas, c, r * .23 * denyut, K.gold);
+    _berlian(canvas, c, r * .23 * denyut, K.premium);
     final yMahkota = c.dy - r * (1.22 + .06 * d);
     final lebarM = r * .52, tinggiM = r * .30;
     canvas.drawPath(
@@ -800,7 +802,7 @@ class _AltarClanPainter extends CustomPainter {
             const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white, K.gold],
+              colors: [Colors.white, K.premium],
             ).createShader(
               Rect.fromLTRB(
                 c.dx - lebarM,
@@ -822,7 +824,7 @@ class _AltarClanPainter extends CustomPainter {
         ..shader = RadialGradient(
           colors: [
             warnaAksen.withValues(alpha: .26 + .28 * d),
-            K.gold.withValues(alpha: .06 + .16 * d),
+            K.premium.withValues(alpha: .06 + .16 * d),
             Colors.transparent,
           ],
         ).createShader(Rect.fromCircle(center: pusat, radius: w * .62)),
@@ -855,7 +857,7 @@ class _AltarClanPainter extends CustomPainter {
           pusat + _arah(sudut, jarakLuar + h * .055),
           Paint()
             ..strokeWidth = h * .0065
-            ..color = (i.isEven ? K.gold : warnaAksen).withValues(
+            ..color = (i.isEven ? K.premium : warnaAksen).withValues(
               alpha: maju * d,
             ),
         );

@@ -210,10 +210,7 @@ class _SplashScreenState extends State<SplashScreen>
                           children: [
                             Opacity(
                               opacity: logoPudar,
-                              child: KyoraMark(
-                                size: 150,
-                                gambar: _masuk.value,
-                              ),
+                              child: KyoraMark(size: 150, gambar: _masuk.value),
                             ),
                             const SizedBox(height: 28),
                             Opacity(
@@ -227,7 +224,7 @@ class _SplashScreenState extends State<SplashScreen>
                                     maxLines: 1,
                                     softWrap: false,
                                     style: TextStyle(
-                                      color: K.text,
+                                      color: K.textPrimary,
                                       fontSize: 36,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1 + 7 * (1 - nama),
@@ -266,8 +263,8 @@ class _SplashScreenState extends State<SplashScreen>
                                         child: Text(
                                           _status,
                                           maxLines: 1,
-                                          style: const TextStyle(
-                                            color: K.muted,
+                                          style: TextStyle(
+                                            color: K.textMuted,
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -286,10 +283,10 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             'v${AppConfig.appVersion}',
                             style: TextStyle(
-                              color: K.muted,
+                              color: K.textMuted,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 1,
@@ -321,7 +318,7 @@ class _IndikatorMuat extends CustomPainter {
       Offset.zero & size,
       Radius.circular(size.height),
     );
-    canvas.drawRRect(jalur, Paint()..color = K.secondary);
+    canvas.drawRRect(jalur, Paint()..color = K.surface2);
     const lebarSegmen = 38.0;
     final geser = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
     final segmen = Rect.fromLTWH(
@@ -372,7 +369,7 @@ class _AnimasiMemuatServerState extends State<AnimasiMemuatServer> {
 
   @override
   Widget build(BuildContext context) {
-    final warna = K.muted.withValues(alpha: 0.92);
+    final warna = K.textMuted.withValues(alpha: 0.92);
     return Semantics(
       liveRegion: true,
       label: widget.teks,

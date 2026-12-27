@@ -39,12 +39,16 @@ class PodiumClan extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: warnaHexClan(c.warnaHex).withValues(alpha: .7),
-                borderRadius: BorderRadius.circular(50),
+                // Blok warna clan solid, teks onColor (§2.3).
+                color: warnaHexClan(c.warnaHex),
+                borderRadius: BorderRadius.circular(K.radiusPil),
               ),
               child: Text(
                 c.tag.toUpperCase(),
-                style: const TextStyle(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: onColor(warnaHexClan(c.warnaHex)),
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                 ),
@@ -66,7 +70,7 @@ class PodiumClan extends StatelessWidget {
             ),
             Text(
               '${ribuan(c.memberCount)}/${ribuan(c.maxMembers)}',
-              style: const TextStyle(fontSize: 11, color: K.muted),
+              style: TextStyle(fontSize: 11, color: K.textMuted),
             ),
             const SizedBox(height: 8),
             Container(
@@ -75,17 +79,19 @@ class PodiumClan extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: warna[i].withValues(alpha: .25),
+                // Balok podium blok warna solid + angka onColor (§2.3).
+                color: warna[i],
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(16),
+                  top: Radius.circular(12),
                 ),
               ),
               child: Text(
                 '${i + 1}',
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: 24,
                   fontWeight: FontWeight.w900,
-                  color: warna[i],
+                  color: onColor(warna[i]),
+                  fontFeatures: KyoraTeks.fiturAngkaTabular,
                 ),
               ),
             ),
@@ -97,21 +103,22 @@ class PodiumClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
     decoration: BoxDecoration(
+      // Banner podium: glow aksen maks 8% di atas surface1.
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [K.accent.withValues(alpha: .14), K.kacaTipis],
+        colors: [
+          K.accent.withValues(alpha: K.glowMaks),
+          K.surface1,
+        ],
       ),
       borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: Column(
       children: [
-        const Text(
-          'Clan Teratas',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
+        Text('Clan Teratas', style: KyoraTeks.judulSeksi),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -138,56 +145,72 @@ class BarisClan extends StatelessWidget {
     };
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(K.radiusBaris),
       child: KartuClan(
-        padding: 12,
-        child: Row(
-          children: [
-            if (nomor != null)
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '$nomor',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-            SizedBox(
-              width: 92,
-              child: FittedBox(
-                child: PlatClan(
-                  tag: clan.tag,
-                  emblem: clan.emblem,
-                  warna: warnaHexClan(clan.warnaHex),
-                  level: clan.level,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    clan.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    'Lv ${clan.level}',
-                    style: const TextStyle(
-                      color: emasClan,
-                      fontWeight: FontWeight.w800,
+        padding: 0,
+        radius: K.radiusBaris,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              if (nomor != null)
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '$nomor',
+                    style: TextStyle(
+                      color: K.textSecondary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: KyoraTeks.fiturAngkaTabular,
                     ),
                   ),
-                  Text(
-                    '${ribuan(clan.memberCount)}/${ribuan(clan.maxMembers)} · Min. Lv ${ribuan(clan.minLevel)}',
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                ),
+              SizedBox(
+                width: 92,
+                child: FittedBox(
+                  child: PlatClan(
+                    tag: clan.tag,
+                    emblem: clan.emblem,
+                    warna: warnaHexClan(clan.warnaHex),
+                    level: clan.level,
                   ),
-                ],
+                ),
               ),
-            ),
-            TagChip(label: label, warna: warna),
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      clan.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Lv ${clan.level}',
+                      style: const TextStyle(
+                        color: emasClan,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${ribuan(clan.memberCount)}/${ribuan(clan.maxMembers)} · Min. Lv ${ribuan(clan.minLevel)}',
+                      style: TextStyle(color: K.textMuted, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TagChip(label: label, warna: warna),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -204,11 +227,16 @@ class TagChip extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
     decoration: BoxDecoration(
       color: warna.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(50),
+      borderRadius: BorderRadius.circular(K.radiusPil),
     ),
     child: Text(
       label,
-      style: TextStyle(color: warna, fontSize: 11, fontWeight: FontWeight.w800),
+      maxLines: 1,
+      style: TextStyle(
+        color: K.teksMakna(warna),
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+      ),
     ),
   );
 }

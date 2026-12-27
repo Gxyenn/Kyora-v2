@@ -21,6 +21,92 @@
 Catatan owner yang tetap berlaku di Flutter: tema obrolan chat sudah
 dihapus (jangan hidupkan lagi), splash masuk lembut/smooth tetap.
 
+
+## Redesign ui-konsisten (fondasi, branch `ui/redesign-fondasi`)
+
+Skill owner `ui-konsisten` adalah acuan redesign ini. Konflik skill vs
+DESIGN lama di bawah: **skill menang** untuk redesign (permukaan bar/modal
+blur 82/86% + hairline, surface putih 7/10/14%), dengan fallback Basic dan
+kontras teks ≥4.5. Bagian lama di bawah dipertahankan sebagai referensi
+Kotlin/paritas; yang bertentangan dengan bagian ini tidak berlaku lagi
+untuk layar yang sudah dimigrasi.
+
+### Profil proyek (§0 skill)
+
+| Setting | Kyora |
+|---|---|
+| Platform/framework | Android, Flutter (Kotlin/Compose = referensi paritas) |
+| Tipe app | Streaming + chat + game sosial (clan/gacha/Kyroom) |
+| Gaya | **Glass** (streaming/chat §11 skill) |
+| Aksen | Theme picker Kyora existing (8 aksen, `katalogAksen`); aksen = warna `primary` picker |
+| Sumber warna | Theme picker user; blok warna banner/kategori/gacha dari data |
+| Tema | **Gelap identitas (default)**; token terang ada + mekanisme switch, belum diaktifkan (lihat Light) |
+| Font | Plus Jakarta Sans |
+| Bahasa | Bahasa Indonesia mapan (copy lama Inggris di navbar/label dipertahankan sampai area pemiliknya migrasi; jangan campur dalam satu kontrol) |
+| Keputusan owner tetap | Tema obrolan chat dihapus, splash lembut, chat rapi, navbar hanya 5 tab utama |
+
+### Pemetaan token skill → Flutter (`lib/ui/theme.dart`)
+
+| Skill | Flutter |
+|---|---|
+| `accent` / `onAccent` / `accentText` / `accentTint` | `K.accent` / `K.onAccent` / `K.accentText` / `K.accentTint` (20% gelap, 14% terang); `onColor()`, `teksDiPermukaan()`, `rasioKontras()` |
+| `textPrimary/Secondary/Muted` | `K.textPrimary` `#F5F5F7` / `K.textSecondary` `#DCDCE4` / `K.textMuted` `#BDBFCB` (terang: `#16161C`/`#3F404A`/`#50515E`) |
+| Makna success/warning/danger/info/premium + on-fill | `K.success/onSuccess`, `K.warning/onWarning` (`#F97316`), `K.danger/onDanger`, `K.info/onInfo`, `K.premium/onPremium`; sebagai teks: `K.teksMakna(warna)` / `K.dangerText` dll |
+| `surface1/2/3`, `divider`, `bar`, `modal`, `mediaScrim` | `K.surface1/2/3`, `K.divider`, `K.bar`, `K.modal`, `K.mediaScrim`; resolusi murni `gayaPermukaan(level, brightness:, transparansi:)` |
+| `AppSurface` | `KyoraSurface(level:, child:, borderRadius:, padding:, margin:)` di `lib/ui/widgets/kyora_surface.dart`; level `KyoraSurfaceLevel.surface1/2/3/bar/modal` |
+| Latar + glow | `K.backgroundTop/Middle/Bottom`, `K.backgroundGradient` (campuran aksen 4%), `KyoraBackdrop` glow aksen ≤8% (`K.glowMaks`) |
+| Tipografi §5 + tabular | `KyoraTeks.headline/judulSeksi/judulPopup/judulBaris/tombol/body/bodyPanjang/bodyKecil/caption/labelGrup/badge/angka`, `KyoraTeks.fiturAngkaTabular` |
+| Layout §4 | `K.space4…32`, `K.paddingLayar(lebar)` 12/16/24/32, `K.lebarMaksPengaturan` 600 / `lebarMaksBaca` 720 / `lebarMaksGrid` 1200, `K.radius*` |
+| Motion/press §12 | `K.motionCepat/Standar/Lambat` (140/200/260), `K.skalaTekan` 0.96, `K.skalaTekanKetat` 0.93 |
+| `AppListGroup/AppListRow` §8 | `KyoraListGroup(label:, baris:, jarakBawah:, lebarMaks:)`, `KyoraListRow(judul:, subjudul:, ikon:, jenis:, nilai:, sakelar:, onSakelar:, onTap:, trailing:)`, jenis `KyoraJenisBaris.navigasi/pilihan/sakelar/aksi/info/merusak` |
+| Tombol/chip/input/tab/banner/toast | `KyoraTombol` (+`KyoraJenisTombol`), `KyoraTombolIkon`, `KyoraChip`, `KyoraKolom(galat:)`, `KyoraTabDalam`, `KyoraBannerRingkas/Promo`, `KyoraToast` + `tampilkanToastKyora()` |
+| Popup/sheet/navbar/dok | `showKyoraDialog`, `showKyoraSheet` + `KyoraSheetHeader`, `KyoraNavBar`, `KyoraDokAksi` — semua permukaan bar/modal lewat `KyoraSurface` |
+
+Alias lama `K.*` (`kacaTipis`, `sheetSurface`, `text`, `muted`, `rose`,
+`gold`, `action`, `pilihanBrush`, dst) dipertahankan memetakan ke token
+baru supaya layar lama tidak pecah, ditandai "Deprecated" di doc-comment
+(anotasi `@Deprecated` tidak dipakai: ribuan pemakaian lama akan membuat
+analyze kotor). Alias `const` = nilai gelap Glass; permukaan yang harus
+ikut fallback/terang wajib lewat `KyoraSurface` atau getter dinamis.
+
+### Deviasi dari DESIGN lama + keputusan konflik
+
+- Glass lama `#D9DCE4` 8/12/18% tanpa blur/hairline → putih 7/10/14% +
+  hairline putih 12%; bar `#17171D` 82% blur 24, modal 86% blur 32
+  (dulu popup/sheet/navbar solid `#141319` tanpa blur). Scrim modal
+  hitam 50% (dulu 60%).
+- Latar `#1C1A24→#111017` → `#1A1A21→#141419→#0F0F13` + campuran aksen
+  4% + glow ≤8% (dulu glow clan 14%/chat 10% tanpa campuran aksen).
+- Teks muted `#AAB4C8` → `#BDBFCB` (kontras ≥4.5 di permukaan terburuk).
+- Warning rose `#F43F5E` → oranye `#F97316`; `K.rose` sekarang alias
+  danger. Destructive `#EF4444` → danger `#DC2626`.
+- Tombol utama/pil navbar: gradien `actionFrom` + teks putih → solid
+  `accent` + `onAccent` terhitung (aksen terang picker dapat teks hitam).
+  `K.primaryBrush` tinggal gradien dekoratif.
+- Chip terpilih: `actionFrom` 28% → satu gaya `accentTint` + centang.
+  Tab dalam: trek surface1, terpilih surface3 (dulu kaca 8/18%).
+- Popup keputusan tidak lagi memakai drag handle (handle khusus sheet);
+  tombol bahaya berikon peringatan.
+- Padding layar 420–599: 18 → 16; ≥1024: 32 (kelas skill §4).
+- Fallback Basic: sakelar "Transparansi" di Pengaturan (persisten
+  `kyora_transparansi`) mati, atau `MediaQuery.highContrast`/
+  `invertColors` → permukaan solid Basic, tanpa blur/hairline. Flutter
+  tidak mengekspos reduced-transparency/battery-saver; sinyal itu belum
+  dipakai. Blur maks dua bersamaan (bar + modal) secara desain; jangan
+  blur di item daftar/kartu gulir.
+- Ikon centang polos belum ada di `KyoraIcons`; chip/baris terpilih
+  memakai `checkCircle` sampai glyph baru ditambah owner.
+
+### Light theme — kelayakan jujur
+
+Token terang lengkap di sistem token (teks/permukaan/latar/scrim/accentTint
+14%/accentText arah hitam) dan `ThemeController.setBrightness()` +
+`K.theme` mengikutinya, **tanpa UI pemilih dan default tetap gelap**.
+Belum layak diaktifkan: mayoritas layar masih memakai alias `const`
+gelap dan warna hardcoded (poster/scrim/chat/gacha), jadi terang penuh
+butuh migrasi semua area ke token dinamis + audit kontras per layar.
+Area lain boleh uji token terang lewat `setBrightness(Brightness.light)`.
+
 ---
 
 

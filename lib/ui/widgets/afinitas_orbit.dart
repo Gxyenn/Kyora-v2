@@ -87,17 +87,17 @@ class AfinitasOrbit extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            // Tanpa border (§1): slot kosong kaca sedang,
+                            // Tanpa border: slot kosong surface2,
                             // terisi dibedakan avatar di dalamnya.
                             color: e == null
-                                ? K.kacaSedang
+                                ? K.surface2
                                 : warna.withValues(alpha: .18),
                           ),
                           alignment: Alignment.center,
                           child: e == null
                               ? Icon(
                                   KyoraIcons.plus,
-                                  color: warna,
+                                  color: K.teksMakna(warna),
                                   size: d * .42,
                                 )
                               : FramedAvatar(
@@ -119,9 +119,9 @@ class AfinitasOrbit extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: K.kacaSedang,
+                      color: K.surface2,
                     ),
-                    child: Icon(ikon, color: warna, size: s * .07),
+                    child: Icon(ikon, color: K.teksMakna(warna), size: s * .07),
                   ),
                 ),
               );
@@ -165,7 +165,7 @@ class _PelukisOrbit extends CustomPainter {
     final cincin = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
-      ..color = K.hairline;
+      ..color = K.divider;
     canvas.drawCircle(pusat, size.width * .27, cincin);
     canvas.drawCircle(pusat, size.width * .345, cincin);
     for (final (a, b, warna) in garis) {
@@ -199,17 +199,18 @@ class KartuJenisAfinitas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (warna, ikon) = gayaAfinitas(kind);
-    final radius = BorderRadius.circular(18);
+    final radius = BorderRadius.circular(K.radiusBaris);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: K.kacaTipis,
+        color: K.surface1,
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Container(
@@ -219,19 +220,10 @@ class KartuJenisAfinitas extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: warna.withValues(alpha: .16),
                   ),
-                  child: Icon(ikon, color: warna, size: 20),
+                  child: Icon(ikon, color: K.teksMakna(warna), size: 20),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    kind.label,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                Expanded(child: Text(kind.label, style: KyoraTeks.judulBaris)),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -244,9 +236,10 @@ class KartuJenisAfinitas extends StatelessWidget {
                   child: Text(
                     '$jumlah/${kind.limit}',
                     style: TextStyle(
-                      color: warna,
-                      fontSize: 12.5,
+                      color: K.teksMakna(warna),
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
+                      fontFeatures: KyoraTeks.fiturAngkaTabular,
                     ),
                   ),
                 ),

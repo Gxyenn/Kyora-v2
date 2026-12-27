@@ -172,7 +172,9 @@ class _CincinPainter extends CustomPainter {
 String labelLencanaBelumDibaca(int jumlah) => jumlah > 99 ? '99+' : '$jumlah';
 
 /// Tombol panggilan bulat Kyroom: ikon 50dp + label di bawahnya
-/// (port `TombolPanggilan` KyroomScreen.kt).
+/// (port `TombolPanggilan` KyroomScreen.kt). Aktif = accentTint +
+/// accentText, diam = surface2 + textPrimary; lencana belum dibaca
+/// isian danger (skill §7.7), bersih saat panel dibuka oleh pemanggil.
 class TombolPanggilan extends StatelessWidget {
   const TombolPanggilan({
     super.key,
@@ -193,7 +195,7 @@ class TombolPanggilan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = warna ?? K.accent;
+    final w = warna ?? K.accentText;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -210,9 +212,9 @@ class TombolPanggilan extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: aktif ? K.pilihanBrush : K.kacaSedang,
+                    color: aktif ? K.accentTint : K.surface2,
                   ),
-                  child: Icon(ikon, size: 22, color: aktif ? w : K.text),
+                  child: Icon(ikon, size: 22, color: aktif ? w : K.textPrimary),
                 ),
               ),
             ),
@@ -227,16 +229,18 @@ class TombolPanggilan extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: K.rose,
+                    color: K.danger,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     labelLencanaBelumDibaca(lencana),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: K.onDanger,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: KyoraTeks.fiturAngkaTabular,
                     ),
                   ),
                 ),
@@ -246,10 +250,13 @@ class TombolPanggilan extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: K.textMuted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 2),
