@@ -177,7 +177,13 @@ class _ChatTickerState extends State<ChatTicker> {
                                   }
                                   return Padding(
                                     padding: const EdgeInsets.only(top: 3),
-                                    child: Row(
+                                    // Semua lencana utuh: diperkecil bila
+                                    // tidak muat, bukan dipotong.
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
                                         if (_xp != null) ...[
                                           LencanaLevel(xp: _xp!),
@@ -191,19 +197,17 @@ class _ChatTickerState extends State<ChatTicker> {
                                           ),
                                           const SizedBox(width: 5),
                                         ],
-                                        Flexible(
-                                          child: LencanaPeranUser(
-                                            developer: chat.authorDeveloper,
-                                            admin: chat.authorAdmin,
-                                            tag: chat.authorTag,
-                                            devTagStyle: chat.authorDevTagStyle,
-                                            adminTagStyle:
-                                                chat.authorAdminTagStyle,
-                                            fontSize: 8.5,
-                                            tampilkanSemua: true,
-                                          ),
+                                        LencanaPeranUser(
+                                          developer: chat.authorDeveloper,
+                                          admin: chat.authorAdmin,
+                                          tag: chat.authorTag,
+                                          devTagStyle: chat.authorDevTagStyle,
+                                          adminTagStyle: chat.authorAdminTagStyle,
+                                          fontSize: 8.5,
+                                          tampilkanSemua: true,
                                         ),
                                       ],
+                                    ),
                                     ),
                                   );
                                 },

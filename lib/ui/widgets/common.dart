@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -71,7 +73,7 @@ class Brand extends StatelessWidget {
   );
 }
 
-class Poster extends StatelessWidget {
+class Poster extends StatefulWidget {
   const Poster(
     this.url, {
     super.key,
@@ -83,28 +85,73 @@ class Poster extends StatelessWidget {
   final String url, label;
   final double? width, height;
   final BoxFit fit;
+
+  @override
+  State<Poster> createState() => _PosterState();
+}
+
+class _PosterState extends State<Poster> {
+  /// Batas muat ulang otomatis; jedanya 2, 4, lalu 8 detik.
+  static const _maksUlang = 3;
+  int _ulang = 0;
+  Timer? _jadwal;
+
+  @override
+  void didUpdateWidget(Poster old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _jadwal?.cancel();
+      _jadwal = null;
+      _ulang = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _jadwal?.cancel();
+    super.dispose();
+  }
+
+  void _jadwalkanUlang() {
+    if (_jadwal != null || _ulang >= _maksUlang) return;
+    final url = widget.url;
+    _jadwal = Timer(Duration(seconds: 2 << _ulang), () async {
+      try {
+        await CachedNetworkImage.evictFromCache(url);
+      } catch (_) {
+        // Cache tidak bisa dibersihkan; tetap coba muat lagi.
+      }
+      if (!mounted || widget.url != url) return;
+      setState(() {
+        _jadwal = null;
+        _ulang++;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final url = widget.url;
+    final width = widget.width;
+    // Bidang polos tanpa ikon, dipakai saat memuat maupun gagal.
     final placeholder = Container(
       color: K.elevated,
       width: width,
-      height: height,
-      child: const Center(
-        child: Icon(KyoraIcons.movieCreation, color: K.muted, size: 32),
-      ),
+      height: widget.height,
     );
     return Semantics(
       image: true,
-      label: label,
+      label: widget.label,
       child: url.isEmpty
           ? placeholder
           : CachedNetworkImage(
+              key: ValueKey('$url#$_ulang'),
               imageUrl: url,
               // Header gambar persis Kotlin (UA browser + Accept tanpa AVIF).
               httpHeaders: headerGambarKyora,
               width: width,
-              height: height,
-              fit: fit,
+              height: widget.height,
+              fit: widget.fit,
               fadeInDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : K.motion,
@@ -113,11 +160,14 @@ class Poster extends StatelessWidget {
               // cache membekukan animasinya di bingkai pertama.
               memCacheWidth: mungkinBeranimasi(url)
                   ? null
-                  : width == null
+                  : width == null || !width.isFinite
                   ? 900
-                  : (width! * 3).round().clamp(1, 1600),
+                  : (width * 3).round().clamp(1, 1600),
               placeholder: (_, _) => placeholder,
-              errorWidget: (_, _, _) => placeholder,
+              errorWidget: (_, _, _) {
+                _jadwalkanUlang();
+                return placeholder;
+              },
             ),
     );
   }
@@ -341,16 +391,7 @@ class AnimeTile extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ColoredBox(color: K.surface),
-                    if (anime.poster.isNotEmpty)
-                      Poster(anime.poster, label: judul(anime))
-                    else
-                      const Center(
-                        child: Icon(
-                          KyoraIcons.brokenImage,
-                          color: K.muted,
-                          size: 20,
-                        ),
-                      ),
+                    Poster(anime.poster, label: judul(anime)),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -706,20 +747,26 @@ class AnimeListRow extends StatelessWidget {
               spacing: 5,
               children: [
                 if (eps != null) _InfoChip(eps),
-                if (status.isNotEmpty) Flexible(child: _InfoChip(status)),
-                const Spacer(),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: status.isEmpty
+                        ? const SizedBox.shrink()
+                        : _InfoChip(status),
+                  ),
+                ),
                 if (tanggal.isNotEmpty) _InfoChip(tanggal),
               ],
             ),
           Text(
             judul(anime),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
-              height: 21 / 17,
+              height: 21 / 16,
             ),
           ),
           if (anime.genres.isNotEmpty)
@@ -761,7 +808,7 @@ class AnimeListRow extends StatelessWidget {
           if (sinopsis.isNotEmpty)
             Text(
               sinopsis,
-              maxLines: 4,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: kecil.copyWith(height: 16 / 12),
             ),

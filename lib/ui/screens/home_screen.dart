@@ -370,11 +370,12 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: _genres.isEmpty ? null : _showAllGenres,
           ),
           const SizedBox(height: K.space12),
-          Padding(
+          // Satu baris geser supaya tidak bergerigi oleh panjang nama genre.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: pad),
-            child: Wrap(
+            child: Row(
               spacing: K.space8,
-              runSpacing: K.space8,
               children: [
                 _GenrePill(
                   label: 'All Genres',

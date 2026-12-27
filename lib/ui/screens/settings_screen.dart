@@ -68,24 +68,27 @@ class SettingsScreen extends StatelessWidget {
               judul: 'Gaya aplikasi',
               keterangan: 'Pilih aksen warna — berlaku di seluruh aplikasi',
               isi: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final a in katalogAksen)
-                      ChoiceChip(
-                        avatar: CircleAvatar(
-                          radius: 7,
-                          backgroundColor: a.primaryColor,
+                // Kisi dua kolom sama lebar.
+                LayoutBuilder(
+                  builder: (context, batas) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in katalogAksen)
+                        SizedBox(
+                          width: (batas.maxWidth - 8) / 2,
+                          child: _PilihanAksen(
+                            nama: a.nama,
+                            warna: a.primaryColor,
+                            terpilih: K.aksen.id == a.id,
+                            onTap: () => ThemeController.instance.select(
+                              a,
+                              preferences: app.preferences,
+                            ),
+                          ),
                         ),
-                        label: Text(a.nama),
-                        selected: K.aksen.id == a.id,
-                        onSelected: (_) => ThemeController.instance.select(
-                          a,
-                          preferences: app.preferences,
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -326,6 +329,59 @@ class _PrivasiState extends State<_Privasi> {
       ],
     );
   }
+}
+
+class _PilihanAksen extends StatelessWidget {
+  const _PilihanAksen({
+    required this.nama,
+    required this.warna,
+    required this.terpilih,
+    required this.onTap,
+  });
+
+  final String nama;
+  final Color warna;
+  final bool terpilih;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: terpilih,
+    child: Material(
+      color: terpilih ? K.accent.withValues(alpha: .16) : _isian,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                CircleAvatar(radius: 7, backgroundColor: warna),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (terpilih)
+                  Icon(Icons.check_rounded, size: 16, color: K.accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Bagian extends StatelessWidget {
