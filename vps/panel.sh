@@ -1347,6 +1347,9 @@ jalankan_langkah() { # jalankan_langkah "[1/5] Label" perintah...
 perbarui_backend() {
   # Migrasi database dijalankan SEBELUM build: backend baru tidak boleh hidup di skema lama.
   printf '%sPerbarui Backend%s  (git pull → migrasi → build → reload)\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Repo: %s (branch %s)\n' "$(git -C "$DIR/.." remote get-url origin 2>/dev/null || echo '-')" "$(git -C "$DIR/.." rev-parse --abbrev-ref HEAD 2>/dev/null || echo '-')"
+  yakin "Perbarui backend sekarang? (backup ringkas dibuat dulu)" || return 0
+  jalankan_langkah "[0/5] Backup ringkas pra-update" bash "$DIR/backup.sh" --ringkas || printf '  !! Backup pra-update gagal; pembaruan tetap dilanjutkan.\n'
   jalankan_langkah "[1/5] Menarik pembaruan repo (git pull)" git -C "$DIR/.." pull --ff-only || return 1
   jalankan_langkah "[2/5] Menerapkan migrasi database" bash "$DIR/migrasi.sh" || return 1
   jalankan_langkah "[3/5] Membangun ulang & menyalakan backend (kyora)" dc up -d --build kyora || return 1
@@ -1500,7 +1503,7 @@ pulihkan_postgres() {
   fi
   [ -s "$target" ] || { echo "  Berkas tidak ditemukan atau kosong: $target"; return 0; }
   printf '\n  Dipulihkan ke database salinan dulu + migrasi terbaru otomatis.\n'
-  printf '  Database lama TIDAK dihapus (hanya diganti nama) + cadangan pengaman dibuat otomatis.\n'
+  printf '  Database lama TIDAK dihapus (hanya diganti nama) + cadangan pengaman dibuat otomatis bila database aktif berisi pengguna.\n'
   yakin "Pulihkan $(basename "$target")?" || return 0
   bash "$DIR/pulihkan.sh" "$target"
 }
@@ -1512,11 +1515,14 @@ info_pindah_server() {
   if [ -n "$z" ]; then
     local sz; sz="$(du -h "$z" 2>/dev/null | awk '{print $1}')"
     printf '  ZIP terbaru : %s (%s)\n\n' "$z" "${sz:-?}"
-    printf '  1. Kirim ZIP ke VPS baru:\n'
+    printf '  1. Kirim ZIP ke VPS baru (buat foldernya dulu):\n'
+    printf '     ssh user@IP_VPS_BARU '\''mkdir -p ~/backup'\''\n'
     printf '     scp %s user@IP_VPS_BARU:~/backup/\n\n' "$z"
-    printf '  2. Di VPS baru, cukup jalankan ./start.sh seperti biasa lalu pilih:\n'
-    printf '     "Pindah server — pasang & pulihkan dari backup"\n'
-    printf '     git clone https://github.com/Gxyenn/Kyora.git && cd Kyora && ./start.sh\n\n'
+    printf '  2. Di VPS baru:\n'
+    printf '     git clone https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2\n'
+    printf '     ./start.sh --backup ~/backup/%s\n\n' "$(basename "$z")"
+    printf '  Pindah repo di VPS yang sama: ZIP sudah di ~/backup (di luar repo, aman).\n'
+    printf '  Stop server lama, hapus folder repo lama, clone Kyora-v2, lalu perintah di atas.\n\n'
     printf '  Semua data (Postgres, media, clan, sqld chat/gift) & rahasia (.env/JWT)\n'
     printf '  otomatis dipasang, digabung pintar, dan disesuaikan ke versi skema terbaru.\n'
   else

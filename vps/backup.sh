@@ -23,7 +23,8 @@
 #      sqld-<waktu>.jsonl             seluruh isi sqld (chat, komentar, transaksi, gift)
 #      env-<waktu>.bak                salinan .env (rahasia, mode 600)
 #
-#  Jadwalkan:  crontab -e  →  15 3 * * * /home/USER/Kyora/vps/backup.sh --otomatis >> /home/USER/backup/cron.log 2>&1
+#  Jadwalkan: dipasang otomatis oleh pasang.sh (03:15). Manual: crontab -e →
+#    15 3 * * * cd <repo>/vps && BACKUP_DIR=$HOME/backup bash <repo>/vps/backup.sh --otomatis >> $HOME/backup/cron.log 2>&1
 #  Cara pulihkan tiap jenis berkas: lihat vps/BACKUP-README.md
 # =============================================================================
 set -euo pipefail
@@ -31,6 +32,7 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")"
 DIR="$(pwd)"
 ROOT="$(cd .. && pwd)"
 export BACKUP_DIR="${BACKUP_DIR:-$HOME/backup}"
+case "$BACKUP_DIR" in /*) ;; *) echo "  !! BACKUP_DIR relatif ($BACKUP_DIR) menjadi $DIR/$BACKUP_DIR di dalam repo — backup ikut hilang bila repo dihapus. Pakai path absolut di luar repo." >&2; BACKUP_DIR="$DIR/$BACKUP_DIR"; export BACKUP_DIR ;; esac
 
 MODE="penuh"
 RINGKAS=0
@@ -81,10 +83,20 @@ print(f"Berkas    : {path} ({size_mb:.2f} MiB)")
 
 if "manifest.json" in names:
     m = json.loads(z.read("manifest.json").decode("utf-8"))
+    if (m.get("format") or 2) > 2:
+        print(f"  xx  Format backup v{m.get('format')} lebih baru dari script ini — perbarui repo dulu (./start.sh --update).", file=sys.stderr)
+        sys.exit(1)
+    if not ({"postgres.dump", "postgres-sql.sql.gz"} & names):
+        print("  xx  ZIP tidak berisi backup Postgres!", file=sys.stderr)
+        sys.exit(1)
+    if m.get("sqld_status") not in (None, "ok"):
+        print(f"  !!  sqld di backup ini statusnya '{m.get('sqld_status')}' — chat/gift mungkin tidak ikut.", file=sys.stderr)
+    if "env.bak" not in names:
+        print("  !!  ZIP tidak berisi env.bak — rahasia/JWT lama tidak bisa digabung otomatis.", file=sys.stderr)
     print(f"Format    : Kyora Smart Backup v{m.get('format', 2)}")
     print(f"Waktu     : {m.get('waktu', '-')} ({m.get('timestamp_iso', '-')})")
     if m.get("git_commit"):
-        print(f"Versi     : {m.get('git_commit')} (branch {m.get('git_branch', '-')})")
+        print(f"Versi     : {m.get('git_commit')} (branch {m.get('git_branch', '-')}, repo {m.get('git_remote', '-')})")
     if m.get("postgres_version"):
         print(f"Postgres  : {m.get('postgres_version')}")
     if m.get("schemas"):
@@ -204,8 +216,10 @@ cadangkan_sqld() {
 if [ "$MODE" = "sqld" ]; then
   command -v docker >/dev/null 2>&1 || { ingat "Docker belum terpasang."; exit 1; }
   cadangkan_sqld
-  echo "[$T] cadangan sqld selesai → $BACKUP_DIR"
-  exit 0
+  if [ "$SQLD_STATUS" = "ok" ]; then
+    echo "[$T] cadangan sqld selesai → $BACKUP_DIR"; exit 0
+  fi
+  echo "[$T] cadangan sqld GAGAL (status: $SQLD_STATUS)" >&2; exit 1
 fi
 
 command -v docker >/dev/null 2>&1 || { ingat "Docker belum terpasang. Jalankan ./pasang.sh dulu."; exit 1; }
@@ -292,6 +306,8 @@ cadangkan_sqld
 PG_VER="$(psql_q "SHOW server_version")"
 GIT_COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)"
 GIT_BRANCH="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+GIT_REMOTE="$(basename "$(git -C "$ROOT" remote get-url origin 2>/dev/null || echo -)" .git)"
+GIT_DIRTY=0; [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null)" ] && GIT_DIRTY=1
 STAT_USERS="$(psql_q "SELECT CASE WHEN to_regclass('public.users') IS NOT NULL THEN (SELECT count(*)::text FROM public.users) ELSE '' END")"
 STAT_MEDIA="$(psql_q "SELECT CASE WHEN to_regclass('public.media') IS NOT NULL THEN (SELECT count(*)::text FROM public.media) ELSE '' END")"
 STAT_MEDIA_SIZE="$(psql_q "SELECT CASE WHEN to_regclass('public.media') IS NOT NULL THEN pg_size_pretty(pg_total_relation_size('public.media')) ELSE '' END")"
@@ -309,7 +325,7 @@ buat_zip() {
   GIT_COMMIT="$GIT_COMMIT" GIT_BRANCH="$GIT_BRANCH" \
   STAT_USERS="$STAT_USERS" STAT_MEDIA="$STAT_MEDIA" \
   STAT_MEDIA_SIZE="$STAT_MEDIA_SIZE" STAT_CLANS="$STAT_CLANS" \
-  SQLD_STATUS="$SQLD_STATUS" \
+  SQLD_STATUS="$SQLD_STATUS" GIT_REMOTE="${GIT_REMOTE:-}" GIT_DIRTY="${GIT_DIRTY:-0}" \
   python3 -I - <<'PY' || { ingat "Gagal membuat ZIP gabungan."; rm -f "$zip.part"; return 0; }
 import datetime, hashlib, json, os, socket, zipfile
 
@@ -395,6 +411,8 @@ manifest = {
     "hostname": socket.gethostname(),
     "git_commit": os.environ.get("GIT_COMMIT", ""),
     "git_branch": os.environ.get("GIT_BRANCH", ""),
+    "git_remote": os.environ.get("GIT_REMOTE", ""),
+    "git_dirty": os.environ.get("GIT_DIRTY", "0") == "1",
     "postgres_version": os.environ.get("PG_VER", ""),
     "schemas": [s for s in os.environ.get("SCHEMAS_CSV", "public").split(",") if s],
     "migrations_count": len(migrasi_list),
@@ -461,6 +479,11 @@ retensi_cerdas() {
 }
 retensi_cerdas
 
+if [ "$ZIP_OK" != "1" ] || [ "$SQLD_STATUS" = "gagal" ]; then
+  echo "[$T] cadangan TIDAK UTUH (ZIP_OK=$ZIP_OK sqld=$SQLD_STATUS) → $BACKUP_DIR" >&2
+  [ -n "$STAT_USERS" ] && echo "  Ringkasan : users=$STAT_USERS  media=${STAT_MEDIA:-0} (${STAT_MEDIA_SIZE:-0})  clans=${STAT_CLANS:-0}  skema=$SCHEMAS_CSV  sqld=$SQLD_STATUS"
+  exit 1
+fi
 echo "[$T] cadangan pintar selesai → $BACKUP_DIR"
 [ -n "$STAT_USERS" ] && echo "  Ringkasan : users=$STAT_USERS  media=${STAT_MEDIA:-0} (${STAT_MEDIA_SIZE:-0})  clans=${STAT_CLANS:-0}  skema=$SCHEMAS_CSV  sqld=$SQLD_STATUS"
 ls -1t "$BACKUP_DIR"/kyora-backup-"$T".zip "$BACKUP_DIR"/postgres-*"$T"* "$BACKUP_DIR"/sqld-*"$T"* 2>/dev/null | sed 's/^/  /' || true

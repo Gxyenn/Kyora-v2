@@ -21,10 +21,19 @@ periksa MIDTRANS_PRODUCTION "mode Midtrans tidak jelas (isi true/false)"
 for k in FIREBASE_PROJECT_ID FIREBASE_CLIENT_EMAIL FIREBASE_PRIVATE_KEY; do periksa "$k" "notifikasi push mati"; done
 [ -n "$(ambil KYORA_GITHUB_TOKEN)" ] && echo "  ok     KYORA_GITHUB_TOKEN" || echo "  -      KYORA_GITHUB_TOKEN (opsional: hanya bila repo rilis APK privat)"
 
-app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' ../app/src/main/kotlin/com/kyora/app/data/Social.kt | cut -d'"' -f2)
-[ "$app" = "$(ambil KYORA_API_TOKEN)" ] && echo "  ok     token app = token server" || { echo "  BEDA   token app ≠ KYORA_API_TOKEN"; kurang=1; }
-p=$(ambil FIREBASE_PROJECT_ID); g=$(grep -o '"project_id": *"[^"]*"' ../app/google-services.json | cut -d'"' -f4)
-[ -z "$p" ] || [ "$p" = "$g" ] || { echo "  BEDA   FIREBASE_PROJECT_ID harus $g"; kurang=1; }
+# Repo Kotlin menanam token di Social.kt; repo Flutter (Kyora-v2) dari secret
+# KYORA_API_TOKEN saat build — hanya bandingkan bila berkasnya memang ada.
+if [ -f ../app/src/main/kotlin/com/kyora/app/data/Social.kt ]; then
+  app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' ../app/src/main/kotlin/com/kyora/app/data/Social.kt | cut -d'"' -f2)
+  [ "$app" = "$(ambil KYORA_API_TOKEN)" ] && echo "  ok     token app = token server" || { echo "  BEDA   token app ≠ KYORA_API_TOKEN"; kurang=1; }
+else
+  echo "  -      token app tidak ada di repo ini (Flutter: samakan secret KYORA_API_TOKEN dengan .env)"
+fi
+p=$(ambil FIREBASE_PROJECT_ID)
+if [ -f ../app/google-services.json ]; then
+  g=$(grep -o '"project_id": *"[^"]*"' ../app/google-services.json | cut -d'"' -f4)
+  [ -z "$p" ] || [ "$p" = "$g" ] || { echo "  BEDA   FIREBASE_PROJECT_ID harus $g"; kurang=1; }
+fi
 
 bentuk() { # bentuk KUNCI REGEX "keterangan" — hanya bila terisi
   local v; v=$(ambil "$1")

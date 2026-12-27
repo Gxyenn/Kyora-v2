@@ -12,14 +12,9 @@ tidak ada token atau kredensial yang ikut di dalam berkas ini.
 Script menolak jalan kalau `docker-compose.yml` tidak ada di sebelahnya.
 
 ```bash
-git clone https://github.com/Gxyenn/Kyora.git
-cd Kyora
-git checkout main
-
-# salin pasang.sh hasil unduhan ke sini
-cp /path/ke/pasang.sh vps/pasang.sh
-
-chmod +x vps/pasang.sh
+git clone https://github.com/Gxyenn/Kyora-v2.git
+cd Kyora-v2
+# pasang.sh sudah ada di dalam repo (vps/pasang.sh), branch bawaan main.
 ```
 
 ## 2. Jalankan
@@ -48,20 +43,20 @@ Bila memilih domain HTTPS dan ternyata gagal (DNS/port belum siap), alamat dikem
 
 Yang **tidak** ditanyakan karena dibuat sendiri: password Postgres, password
 authenticator, `JWT_SECRET`, `SERVICE_ROLE_KEY`, `KYORA_CRON_TOKEN`, dan
-`KYORA_API_TOKEN` (diambil dari `Social.kt` supaya APK tetap cocok).
+`KYORA_API_TOKEN` (dari `.env` di dalam ZIP backup; instalasi baru tanpa backup dibuatkan baru — samakan secret `KYORA_API_TOKEN` di GitHub repo Kyora-v2 dengan nilai di `vps/.env` lalu build ulang APK).
 
 ## Ringkasnya
 
 ```bash
 # Server baru (0 data)
-git clone -b main https://github.com/Gxyenn/Kyora.git && cd Kyora && ./start.sh
+git clone -b main https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2 && ./start.sh
 
 # Pindah server (pulihkan backup lama/baru langsung saat install)
-git clone -b main https://github.com/Gxyenn/Kyora.git && cd Kyora && ./start.sh --backup ~/kyora-backup-YYYYMMDD-HHMMSS.zip
+git clone -b main https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2 && ./start.sh --backup ~/backup/kyora-backup-YYYYMMDD-HHMMSS.zip
 ```
 `pasang.sh` menyiapkan Docker, database (baru atau hasil pulih + migrasi terbaru), backup pintar harian, dan penjaga `sqld`. Setelah selesai, buat
 variabel repo `KYORA_BACKEND_URL` di GitHub (alamatnya dicetak installer) lalu jalankan
-workflow **Build App** di branch `main`.
+workflow **Flutter analyzer, tests & APK** di branch `main` repo Kyora-v2 (variabel/secret repo lama tidak terbawa).
 
 ## 3. Impor lokal/basic (sql standar)
 
@@ -89,7 +84,7 @@ pihak ketiga **tidak lagi tersedia**.
 6. Nyalakan db, terapkan skema, nyalakan sqld + PostgREST, build & nyalakan backend
 7. Tunggu service sehat, uji `GET /health` dengan `x-kyora-token`
 8. **Baru sekarang** tanya alamat final http/https (Enter = tetap IP); diuji dan di-rollback bila gagal
-9. Pasang backup harian 03:15 ke crontab (idempoten, tidak dobel)
+9. Pasang backup harian 03:15 ke crontab (idempoten; entri dari folder repo lama dibersihkan otomatis)
 10. Cetak ringkasan + perintah uji siap salin
 
 ## 5. Panel (`panel.sh`)
@@ -162,13 +157,14 @@ cd vps && ./sql-jalan.sh --dry-run      # lihat rencana tanpa mengubah apa pun
 ```
 
 Aman dijalankan berulang: nilai `.env` yang sudah terisi tidak ditimpa, entri crontab
-tidak diduplikasi.
+tidak diduplikasi — termasuk setelah pindah folder/repo (entri path lama dibersihkan).
 
 ## 7. Setelah backend menyala
 
 1. Arahkan webhook DANA ke `https://alamatmu/functions/v1/kyora/webhook/dana` dengan header `x-device-secret: <DANA_WEBHOOK_SECRET>`
-2. Ubah `CLOUD_BASE_URL` di `app/src/main/kotlin/com/kyora/app/data/Social.kt`
-   menjadi `https://alamatmu/functions/v1/kyora`, lalu build ulang APK
+2. Set variabel repo `KYORA_BACKEND_URL=https://alamatmu/functions/v1/kyora`
+   di GitHub Kyora-v2 (Settings → Secrets and variables → Actions → Variables),
+   lalu build ulang APK
 3. Belum ganti alamat? `./pasang.sh --domain https://api.domainkamu.com` (backend tidak dibangun ulang dari nol)
 
 ## Database: aman, hanya menyalin
@@ -195,7 +191,7 @@ Script berhenti dengan pesan spesifik dan **tidak menghapus apa pun**. Yang pali
 |---|---|
 | `docker-compose.yml tidak ditemukan` | jalankan dari dalam folder `vps/`, bukan folder repo |
 | `Port 80 sudah dipakai proses lain` | hentikan nginx/apache dulu |
-| `siapkan.sh gagal` | token API tidak ditemukan di `Social.kt`; isi `KYORA_API_TOKEN` manual di `.env` |
+| `KYORA_API_TOKEN masih kosong` | isi manual di `.env` (samakan dengan secret `KYORA_API_TOKEN` GitHub Kyora-v2), atau pulihkan dari ZIP backup yang berisi `env.bak` |
 | `Service 'db' tidak sehat` | lihat 40 baris log yang dicetak script |
 | `Backend belum menjawab` | biasanya secret Firebase belum lengkap; cek `docker compose logs kyora` |
 
@@ -222,3 +218,38 @@ Yang **belum** teruji dan harus kamu lihat sendiri saat menjalankan: pemasangan 
 di distro kamu, `docker compose up --build`, kesehatan tiap container, endpoint
 `/health`, dan pemulihan dump sungguhan. Kalau ada yang gagal, kirimkan keluarannya ke
 sini — perbaikannya cepat karena pesan errornya sudah spesifik.
+
+
+## 10. Pindah repo (Kyora → Kyora-v2) di VPS yang sama
+
+Backend/`vps/`/`sql/`/`start.sh` identik di kedua repo dan nama project Docker
+tetap `kyora`, jadi backup dari repo lama bisa dipulihkan di repo baru:
+
+```bash
+# 1. Di server lama: backup penuh + verifikasi (ZIP tersimpan di ~/backup,
+#    DI LUAR repo — jangan hapus folder itu; salin juga keluar VPS bila bisa)
+cd ~/Kyora && ./start.sh        # panel → Database & Backup → Backup + Periksa
+
+# 2. Stop server lama (tanpa -v dulu: volume lama = jalur rollback)
+cd ~/Kyora/vps && docker compose down
+
+# 3. Hapus folder repo lama (~/backup tidak ikut terhapus)
+cd ~ && rm -rf ~/Kyora
+
+# 4. Clone repo baru + pulihkan backup (upload ZIP ke ~/backup bila belum ada)
+git clone https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2
+./start.sh --backup ~/backup/kyora-backup-YYYYMMDD-HHMMSS.zip
+#    Di wizard alamat: pilih domain lama bila ada (domain HTTPS dari backup
+#    dipertahankan otomatis; periksa ringkasannya sebelum MULAI PASANG).
+
+# 5. Verifikasi
+crontab -l                      # hanya path Kyora-v2 (entri lama dibersihkan otomatis)
+cd vps && docker compose ps && docker compose logs --tail=100 kyora
+```
+
+Sesudahnya update cukup `./start.sh --update` (git pull repo Kyora-v2 +
+backup pra-update + migrasi + build ulang). Database lama hasil rename
+`kyora_lama_<waktu>` boleh dihapus manual setelah restore terverifikasi sehat
+dan disk perlu dilonggarkan. `docker compose down -v` menghapus volume
+(Postgres/sqld/sertifikat) permanen — hanya lakukan bila backup ZIP sudah
+terverifikasi dan tersalin keluar VPS.

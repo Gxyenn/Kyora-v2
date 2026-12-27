@@ -48,6 +48,15 @@
 #  tidak turun) dan perbaikan skema media GIF/MP4 yang berjalan saat backend menyala ulang.
 #
 #  Cek versi: ./start.sh --versi  (commit yang dipakai + berkas yang masih diubah lokal)
+#
+#  Pindah repo (mis. Kyora → Kyora-v2) di VPS yang sama:
+#      1. Backup penuh + verifikasi (panel → Database & Backup), ZIP di ~/backup
+#         (di luar repo — jangan hapus folder itu).
+#      2. cd ~/Kyora/vps && docker compose down        (tanpa -v dulu = rollback aman)
+#      3. rm -rf ~/Kyora                                (~/backup tidak ikut terhapus)
+#      4. git clone https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2
+#      5. ./start.sh --backup ~/backup/kyora-backup-<waktu>.zip
+#      Sesudahnya update cukup: ./start.sh --update   (git pull repo ini + migrasi + build)
 # =============================================================================
 set -o pipefail
 
@@ -192,6 +201,7 @@ versi() {
 perbarui() {
   cd "$ROOT" || return 1
   command -v git >/dev/null 2>&1 || { echo "  git tidak ditemukan." >&2; return 1; }
+  echo "  Repo: $(git remote get-url origin 2>/dev/null || echo -) (branch $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo -))"
   echo "  Mengambil versi terbaru dari GitHub…"
   if ! git pull --ff-only --quiet 2>/tmp/kyora-pull.$$; then
     if grep -qiE 'local changes|would be overwritten|not possible because you have unmerged' /tmp/kyora-pull.$$; then
@@ -289,7 +299,7 @@ isi() { [ -n "$1" ] && printf '%s' "$1" || printf '—'; }
 DOMAIN=""              # kosong = pakai IP VPS (http)
 BACKUP_FILE=""         # kosong = database baru (0 data); terisi = pulihkan dari backup
 CAT=""; DANA=""; MIDTRANS=""; MIDTRANS_PROD=""; MIDTRANS_ACQ=""; OWNER=""; ADMIN=""
-FB_ID=""; FB_EMAIL=""; FB_KEY=""
+FB_ID=""; FB_EMAIL=""; FB_KEY=""; API_TOKEN=""
 
 muat_awal() { # isi formulir dari .env bila ada (pemasangan yang terputus bisa dilanjutkan)
   CAT="$(env_ambil KYORA_CATALOG_KEY)"; DANA="$(env_ambil DANA_WEBHOOK_SECRET)"
@@ -310,6 +320,7 @@ muat_dari_backup_zip() { # pratinjau & isi otomatis field wizard dari env.bak di
     [ -n "$v" ] || continue
     case "$k" in
       KYORA_CATALOG_KEY)     [ -n "$CAT" ]      || CAT="$v" ;;
+      KYORA_API_TOKEN)       [ -n "$API_TOKEN" ] || API_TOKEN="$v" ;;
       DANA_WEBHOOK_SECRET)   [ -n "$DANA" ]     || DANA="$v" ;;
       MIDTRANS_SERVER_KEY)   [ -n "$MIDTRANS" ] || MIDTRANS="$v" ;;
       MIDTRANS_PRODUCTION)   [ -n "$MIDTRANS_PROD" ] || MIDTRANS_PROD="$v" ;;
@@ -330,7 +341,7 @@ try:
 except Exception:
     raise SystemExit(0)
 keys = {
-    "KYORA_CATALOG_KEY", "DANA_WEBHOOK_SECRET", "MIDTRANS_SERVER_KEY",
+    "KYORA_CATALOG_KEY", "DANA_WEBHOOK_SECRET", "MIDTRANS_SERVER_KEY", "KYORA_API_TOKEN",
     "MIDTRANS_PRODUCTION", "MIDTRANS_QRIS_ACQUIRER", "KYORA_OWNER_EMAILS", "KYORA_ADMIN_EMAILS",
     "FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY",
 }
@@ -533,7 +544,7 @@ print(d["project_id"]); print(d["client_email"]); print(d["private_key"].replace
       read -r -p "  FIREBASE_CLIENT_EMAIL [$FB_EMAIL]: " v || true; [ -z "$v" ] || FB_EMAIL="$v"
       read -r -p "  FIREBASE_PRIVATE_KEY (satu baris, biarkan \\n apa adanya): " v || true
       if [ -n "$v" ]; then v="${v#[\"\']}"; v="${v%[\"\']}"; FB_KEY="'${v}'"; fi ;;
-    2) FB_ID=""; FB_EMAIL=""; FB_KEY="" ;;
+    2) FB_ID=""; FB_EMAIL=""; FB_KEY=""; API_TOKEN="" ;;
   esac
 }
 
@@ -565,6 +576,7 @@ jalankan_pasang() {
   [ -f "$ENV_FILE" ] || cp "$VPS/.env.example" "$ENV_FILE" || return 1
   chmod 600 "$ENV_FILE"
   env_paksa KYORA_CATALOG_KEY "$CAT"
+  env_paksa KYORA_API_TOKEN "$API_TOKEN"
   env_paksa DANA_WEBHOOK_SECRET "$DANA"
   env_paksa MIDTRANS_SERVER_KEY "$MIDTRANS"
   env_paksa MIDTRANS_QRIS_ACQUIRER "$MIDTRANS_ACQ"

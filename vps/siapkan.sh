@@ -42,10 +42,23 @@ if [ -z "$(ambil SERVICE_ROLE_KEY)" ]; then
   isi SERVICE_ROLE_KEY "$H.$P.$S"
 fi
 
-# Token APK↔backend harus SAMA dengan yang tertanam di aplikasi (AccountConfig.CLOUD_API_TOKEN).
+# Token APK↔backend harus SAMA dengan yang tertanam di aplikasi.
+# Repo Kotlin: tertanam di Social.kt. Repo Flutter (Kyora-v2): dari secret
+# KYORA_API_TOKEN saat build APK — tidak ada di repo, jadi bila belum terisi
+# (dan tidak datang dari .env backup) dibuatkan baru di sini; samakan secret
+# GitHub KYORA_API_TOKEN dengan nilai di .env ini lalu build ulang APK.
 if [ -z "$(ambil KYORA_API_TOKEN)" ]; then
-  T=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' ../app/src/main/kotlin/com/kyora/app/data/Social.kt | sed 's/.*"\(.*\)"/\1/' || true)
-  [ -n "$T" ] && isi KYORA_API_TOKEN "$T" || echo "PERINGATAN: token API tidak ditemukan di Social.kt, isi KYORA_API_TOKEN manual."
+  T=""
+  if [ -f ../app/src/main/kotlin/com/kyora/app/data/Social.kt ]; then
+    T=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' ../app/src/main/kotlin/com/kyora/app/data/Social.kt | sed 's/.*"\(.*\)"/\1/' || true)
+  fi
+  if [ -n "$T" ]; then
+    isi KYORA_API_TOKEN "$T"
+  else
+    isi KYORA_API_TOKEN "$(acak 24)"
+    echo "PERINGATAN: KYORA_API_TOKEN dibuat baru. Samakan secret KYORA_API_TOKEN"
+    echo "di GitHub (repo aplikasi) dengan nilai KYORA_API_TOKEN di vps/.env, lalu build ulang APK."
+  fi
 fi
 
 chmod 600 .env

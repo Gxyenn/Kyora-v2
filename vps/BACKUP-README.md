@@ -19,17 +19,18 @@ berisi Postgres (**semua skema aplikasi** termasuk tabel `media`, clan, pengguna
 Di server baru, cukup unggah berkas backup (baik **backup baru format v2** maupun **backup lama v1 / `.dump` / `.sql.gz`**) lalu jalankan:
 
 ```bash
-scp kyora-backup-YYYYMMDD-HHMMSS.zip user@IP_VPS_BARU:~/
+ssh user@IP_VPS_BARU 'mkdir -p ~/backup'
+scp kyora-backup-YYYYMMDD-HHMMSS.zip user@IP_VPS_BARU:~/backup/
 ssh user@IP_VPS_BARU
-git clone https://github.com/Gxyenn/Kyora.git && cd Kyora
-./start.sh --backup ~/kyora-backup-YYYYMMDD-HHMMSS.zip
+git clone https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2
+./start.sh --backup ~/backup/kyora-backup-YYYYMMDD-HHMMSS.zip
 ```
 
 Atau langsung lewat installer tanpa menu:
 
 ```bash
-cd Kyora/vps
-./pasang.sh --backup ~/kyora-backup-YYYYMMDD-HHMMSS.zip
+cd ~/Kyora-v2/vps
+./pasang.sh --backup ~/backup/kyora-backup-YYYYMMDD-HHMMSS.zip
 ```
 
 Yang terjadi otomatis saat pindah server:
@@ -40,7 +41,7 @@ Yang terjadi otomatis saat pindah server:
 Untuk memulihkan pada server yang sudah berjalan:
 
 ```bash
-cd Kyora/vps
+cd ~/Kyora-v2/vps
 ./pulihkan.sh ~/backup/kyora-backup-YYYYMMDD-HHMMSS.zip
 ```
 

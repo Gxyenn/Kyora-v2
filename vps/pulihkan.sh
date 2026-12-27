@@ -24,6 +24,7 @@
 #      dihapus (hanya diganti nama menjadi `kyora_lama_<waktu>`).
 # =============================================================================
 set -euo pipefail
+CWD_AWAL="$(pwd)"
 cd "$(dirname -- "${BASH_SOURCE[0]}")"
 DIR="$(pwd)"
 ROOT="$(cd .. && pwd)"
@@ -58,6 +59,7 @@ done
 
 [ -n "$F" ] || { echo "Pakai: ./pulihkan.sh [opsi] <berkas.zip|.dump|.sql.gz|.sql|.jsonl>" >&2; exit 1; }
 F="${F/#\~/$HOME}"
+case "$F" in /*) ;; *) [ -s "$CWD_AWAL/$F" ] && F="$CWD_AWAL/$F" ;; esac
 [ -s "$F" ] || { echo "Berkas tidak ditemukan atau kosong: $F" >&2; exit 1; }
 
 case "$ENV_MODE" in
@@ -164,11 +166,20 @@ for k, v in src.items():
     updates[k] = v
     merged_keys.append(k)
 
-# Jika server baru belum punya KYORA_API_TOKEN, samakan dengan Social.kt atau dari backup
+# Token: Social.kt (repo Kotlin) bila ada; selain itu token dari backup menang
+# (APK yang beredar dibangun dengan token itu), termasuk bila .env baru beda.
 if token_app:
     updates["KYORA_API_TOKEN"] = token_app
-elif not dst.get("KYORA_API_TOKEN") and src.get("KYORA_API_TOKEN"):
+elif src.get("KYORA_API_TOKEN"):
+    if dst.get("KYORA_API_TOKEN") and dst["KYORA_API_TOKEN"] != src["KYORA_API_TOKEN"]:
+        print("  !! KYORA_API_TOKEN .env berbeda dari backup — memakai token backup agar APK lama tetap cocok.")
     updates["KYORA_API_TOKEN"] = src["KYORA_API_TOKEN"]
+# Domain HTTPS lama dipertahankan (pindah repo/server alamat sama).
+if src.get("PUBLIC_URL", "").startswith("https://") and src.get("DOMAIN") not in ("", ":80"):
+    if dst.get("PUBLIC_URL") != src["PUBLIC_URL"]:
+        print(f"  ok Alamat lama dipertahankan dari backup: {src['PUBLIC_URL']}")
+    updates["PUBLIC_URL"] = src["PUBLIC_URL"]
+    updates["DOMAIN"] = src["DOMAIN"]
 
 written = set()
 out = []
@@ -232,8 +243,8 @@ pulihkan_sqld_berkas() {
     fi
     percobaan=$((percobaan + 1))
   done
-  echo "PERINGATAN: impor sqld gagal; Postgres sudah pulih. Ulangi lewat vps/BACKUP-README.md."
-  return 0
+  echo "PERINGATAN: impor sqld gagal; Postgres sudah pulih. Ulangi lewat vps/BACKUP-README.md." >&2
+  return 1
 }
 
 # Mode sqld-only (.jsonl)
@@ -243,10 +254,14 @@ if [[ "$F" == *.jsonl ]]; then
     case "$jawab" in y|Y|ya|YA) ;; *) echo "Dibatalkan."; exit 3 ;; esac
   fi
   dc stop kyora 2>/dev/null || true
-  pulihkan_sqld_berkas "$F"
+  if pulihkan_sqld_berkas "$F"; then
+    dc start kyora 2>/dev/null || true
+    echo "Selesai memulihkan sqld."
+    exit 0
+  fi
   dc start kyora 2>/dev/null || true
-  echo "Selesai memulihkan sqld."
-  exit 0
+  echo "GAGAL memulihkan sqld (backend dinyalakan lagi dengan data sqld lama)." >&2
+  exit 1
 fi
 
 # ------------------------------------------------------- buka ZIP (v1 & v2) --
@@ -495,16 +510,35 @@ COMMIT;
 SQL
 trap - ERR
 
-if [ -n "$SQLD_FILE" ]; then
-  pulihkan_sqld_berkas "$SQLD_FILE"
+# Volume lama bisa berpassword beda dari .env final (pindah repo/folder):
+# samakan password role ke .env lewat koneksi lokal sebelum service menyala.
+env_ambil_lokal() { grep -E "^$1=" "$DIR/.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d "\"'"; }
+PW_PG="$(env_ambil_lokal POSTGRES_PASSWORD)"; PW_AUTH="$(env_ambil_lokal AUTHENTICATOR_PASSWORD)"
+if [ -n "$PW_PG" ] && [ -n "$PW_AUTH" ]; then
+  psqlc -d postgres -v pw_pg="$PW_PG" -v pw_auth="$PW_AUTH" <<'SQL' >/dev/null
+ALTER ROLE postgres PASSWORD :'pw_pg';
+ALTER ROLE authenticator PASSWORD :'pw_auth';
+SQL
+  echo "Password role Postgres/authenticator disamakan dengan .env final."
 fi
 
-# Gunakan `up -d` (bukan hanya `start`) bila .env berubah agar container membaca variabel baru!
-if [ "$ENV_BERUBAH" = "1" ]; then
-  dc up -d postgrest kyora cron caddy 2>/dev/null || dc start postgrest kyora cron 2>/dev/null || true
+STATUS_AKHIR=0
+if [ -n "$SQLD_FILE" ]; then
+  pulihkan_sqld_berkas "$SQLD_FILE" || STATUS_AKHIR=1
 else
-  dc start postgrest kyora cron 2>/dev/null || true
+  echo "PERINGATAN: backup tidak berisi sqld.jsonl — isi sqld lama (chat/gift) TIDAK diganti." >&2
+fi
+
+# Selalu build ulang: image lama dari repo/folder sebelumnya tidak boleh
+# melayani database hasil restore + migrasi baru.
+if ! dc up -d --build postgrest kyora cron caddy; then
+  echo "PERINGATAN: service gagal dinyalakan. Cek: docker compose ps && docker compose logs --tail=80 kyora" >&2
+  STATUS_AKHIR=1
 fi
 psqlc -d postgres -c "NOTIFY pgrst, 'reload schema'" >/dev/null 2>&1 || true
 
+if [ "$STATUS_AKHIR" != "0" ]; then
+  echo "SELESAI DENGAN MASALAH. Database lama disimpan sebagai $LAMA (rollback: ganti nama kembali, lihat BACKUP-README)." >&2
+  exit 1
+fi
 echo "Selesai. Database lama disimpan sebagai $LAMA."

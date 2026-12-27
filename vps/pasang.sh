@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Kyora — installer VPS satu perintah
-#  Letakkan berkas ini di dalam folder `vps/` repo Kyora (branch main),
+#  Letakkan berkas ini di dalam folder `vps/` repo Kyora/Kyora-v2 (branch main),
 #  lalu jalankan:
 #
 #      chmod +x pasang.sh
@@ -81,7 +81,7 @@ bantuan() {
   cat <<'TXT'
 Kyora — installer VPS satu perintah
 
-Letakkan berkas ini di dalam folder `vps/` repo Kyora (branch main), lalu jalankan:
+Letakkan berkas ini di dalam folder `vps/` repo Kyora/Kyora-v2 (branch main), lalu jalankan:
 
     chmod +x pasang.sh
     ./pasang.sh
@@ -216,7 +216,7 @@ cek_prasyarat() {
   info "Memeriksa VPS"
 
   [ -f "$DIR_SCRIPT/docker-compose.yml" ] || \
-    mati "docker-compose.yml tidak ditemukan di $DIR_SCRIPT. Jalankan script ini dari dalam folder vps/ repo Kyora."
+    mati "docker-compose.yml tidak ditemukan di $DIR_SCRIPT. Jalankan script ini dari dalam folder vps/ repo Kyora/Kyora-v2."
 
   local os_id="" os_ver="" arch
   if [ -r /etc/os-release ]; then
@@ -370,7 +370,7 @@ siapkan_env() {
       ok "Alamat sementara: $alamat (bisa diganti setelah backend jalan)"
     fi
     if ! bash "$DIR_SCRIPT/siapkan.sh" "$alamat"; then
-      mati "siapkan.sh gagal. Baca pesan di atas; biasanya karena token API di Social.kt tidak ditemukan."
+      mati "siapkan.sh gagal. Baca pesan di atas."
     fi
     ok "Password, JWT, dan token dibuat otomatis"
   else
@@ -379,7 +379,7 @@ siapkan_env() {
 
   # Token server harus sama dengan yang tertanam di APK; kalau beda, semua permintaan ditolak.
   local token_app
-  token_app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" 2>/dev/null | cut -d'"' -f2 || true)
+  token_app=""; [ -f "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" ] && token_app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" 2>/dev/null | cut -d'"' -f2 || true)
   if [ -n "$token_app" ] && [ "$(env_ambil KYORA_API_TOKEN)" != "$token_app" ]; then
     env_paksa KYORA_API_TOKEN "$token_app"
     ingat "KYORA_API_TOKEN disamakan dengan token di aplikasi."
@@ -604,9 +604,10 @@ pilih_data() {
 
 impor_env_dari_backup() { # bila BACKUP_FILE berupa .zip berisi env.bak, gabung pintar ke .env sebelum wizard
   [ -n "$BACKUP_FILE" ] && [[ "$BACKUP_FILE" == *.zip ]] || return 0
+  [ -f "$ENV_FILE" ] || { [ -f "$DIR_SCRIPT/.env.example" ] && cp "$DIR_SCRIPT/.env.example" "$ENV_FILE" && chmod 600 "$ENV_FILE"; }
   command -v python3 >/dev/null 2>&1 || return 0
   local token_app
-  token_app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" 2>/dev/null | cut -d'"' -f2 || true)
+  token_app=""; [ -f "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" ] && token_app=$(grep -o 'CLOUD_API_TOKEN: String = "[^"]*"' "$DIR_SCRIPT/../app/src/main/kotlin/com/kyora/app/data/Social.kt" 2>/dev/null | cut -d'"' -f2 || true)
   ZF="$BACKUP_FILE" DST="$ENV_FILE" TOKEN_APP="$token_app" python3 -I - <<'PY' || return 0
 import os, re, zipfile
 
@@ -645,6 +646,12 @@ for line in raw.splitlines():
 
 lines = open(dst, "r", encoding="utf-8", errors="replace").read().splitlines() if os.path.isfile(dst) else []
 updates = {k: v for k, v in src.items() if k not in HOST_KEYS}
+# Pindah repo/server di alamat yang sama: domain HTTPS lama jangan dibuang
+# demi IP otomatis. Hanya dipakai bila backup memang punya domain https.
+if src.get("PUBLIC_URL", "").startswith("https://") and src.get("DOMAIN") not in ("", ":80"):
+    updates["PUBLIC_URL"] = src["PUBLIC_URL"]
+    updates["DOMAIN"] = src["DOMAIN"]
+    print(f"  ok Alamat lama dipertahankan dari backup: {src['PUBLIC_URL']}")
 if token_app:
     updates["KYORA_API_TOKEN"] = token_app
 elif not dict(l.split("=", 1) for l in lines if re.match(r"^KYORA_API_TOKEN=.+", l)) and src.get("KYORA_API_TOKEN"):
@@ -930,9 +937,18 @@ pasang_cron() {
   local log_dir="$BACKUP_DIR"
   mkdir -p "$log_dir" 2>/dev/null || true
 
-  local baris="15 3 * * * cd $DIR_SCRIPT && /usr/bin/env bash $skrip --otomatis >> $log_dir/cron.log 2>&1"
+  local baris="15 3 * * * cd $DIR_SCRIPT && BACKUP_DIR=$log_dir /usr/bin/env bash $skrip --otomatis >> $log_dir/cron.log 2>&1"
   local isi
   isi=$(crontab -l 2>/dev/null || true)
+  # Pindah folder/repo (mis. ~/Kyora → ~/Kyora-v2): buang entri backup/penjaga
+  # sqld dari path lama supaya tidak dobel / gagal diam-diam tiap malam.
+  local bersih
+  bersih=$(printf '%s\n' "$isi" | grep -vE '/vps/(backup|sehat-sqld)\.sh' || true)
+  if [ "$bersih" != "$isi" ]; then
+    printf '%s\n' "$bersih" | sed '/^$/d' | crontab - || true
+    ingat "Entri crontab backup/penjaga sqld dari folder lama dibersihkan (diganti path repo ini)."
+    isi=$(crontab -l 2>/dev/null || true)
+  fi
   if printf '%s\n' "$isi" | grep -Fq "$skrip"; then
     ok "Backup harian sudah terjadwal sebelumnya"
   else
@@ -1011,8 +1027,8 @@ utama() {
   cek_prasyarat
   pasang_docker
   pilih_data             # pilih database baru (0 data) ATAU pulihkan dari backup lama/baru
+  impor_env_dari_backup  # DULU: .env dari ZIP (token/JWT/domain) sebelum cek kunci wajib
   siapkan_env            # alamat otomatis (IP VPS) + password DB baru
-  impor_env_dari_backup  # bila backup ZIP punya .env, gabung pintar sebelum wizard
   wizard_rahasia
   pulihkan_data          # cek status database
   nyalakan               # pulihkan backup ATAU terapkan sql/penuh-basic.sql + migrasi + build
