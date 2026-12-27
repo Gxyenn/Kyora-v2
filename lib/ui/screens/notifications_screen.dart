@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/clan.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../data/push_service.dart';
@@ -17,13 +16,12 @@ import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
-import 'clan_screen.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
 
 /// Notifikasi — sumber kotak lokal perangkat (cermin NotificationSheet
 /// Kotlin): balasan komentar, gift, permintaan/peristiwa teman &
-/// afinitas, plus tab Clan dari API server. Tab bisa digeser.
+/// afinitas. Tab bisa digeser (tanpa tab Clan, persis Kotlin).
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
   @override
@@ -31,14 +29,12 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  static const _label = ['Semua', 'Komentar', 'Teman', 'Afinitas', 'Clan'];
+  static const _label = ['Semua', 'Komentar', 'Teman', 'Afinitas'];
   final _pager = PageController();
   int _tab = 0;
   List<InboxItem> _items = [];
   FriendState _friends = const FriendState();
   AffinityState _affinity = AffinityState.fromJson(const {});
-  List<ClanNotification> _clan = [];
-  int _clanUnread = 0;
   int _unreadChat = 0;
   bool _loading = true, _busy = false;
 
@@ -87,14 +83,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       () async {
         try {
           _unreadChat = await cloud.chatUnread();
-        } catch (_) {}
-      }(),
-      () async {
-        try {
-          final (items, belum) = await cloud.clanNotifications();
-          _clan = items;
-          _clanUnread = belum;
-          app.clanNotifUnread = belum;
         } catch (_) {}
       }(),
     ]);
@@ -163,11 +151,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   bool _titik(int tab) => switch (tab) {
-    0 => _unread > 0 || _clanUnread > 0,
+    0 => _unread > 0,
     1 => _items.any((i) => i.isReply && !i.isRead),
     2 => _items.any((i) => i.isFriend && !i.isRead),
     3 => _items.any((i) => i.isAffinity && !i.isRead),
-    _ => _clanUnread > 0,
+    _ => false,
   };
 
   List<InboxItem> _untukTab(int tab) => switch (tab) {
@@ -268,7 +256,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _halaman(double pad, int tab) {
-    if (tab == 4) return _halamanClan(pad);
     final rows = <Widget>[];
     if (tab == 0 && _unreadChat > 0) {
       rows.add(
@@ -387,79 +374,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ];
     }
     return const [];
-  }
-
-  Widget _halamanClan(double pad) {
-    final rows = <Widget>[
-      if (_clanUnread > 0)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => _act(
-                      () => context
-                          .read<AppState>()
-                          .cloud
-                          .markClanNotificationsRead(),
-                    ),
-              child: const Text(
-                'Tandai semua dibaca',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ),
-      for (final n in _clan)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _kartu(
-            leading: Icon(KyoraIcons.groups, color: K.accent, size: 22),
-            title: n.title.isEmpty ? 'Kabar Clan' : n.title,
-            subtitle: n.body,
-            belumDibaca: !n.isRead,
-            waktu: _waktu(
-              DateTime.tryParse(n.createdAt)?.millisecondsSinceEpoch ?? 0,
-            ),
-            onTap: () async {
-              if (!n.isRead) {
-                await _act(
-                  () => context
-                      .read<AppState>()
-                      .cloud
-                      .markClanNotificationsRead(),
-                );
-              }
-              if (mounted) await openPage(context, const ClanScreen());
-            },
-          ),
-        ),
-    ];
-    if (_clan.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SizedBox(height: 80),
-            StatusPanel(
-              title: 'Belum ada kabar clan',
-              subtitle: 'Pengumuman dan peristiwa clan tampil di sini.',
-              icon: KyoraIcons.groups,
-            ),
-          ],
-        ),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
-        children: rows,
-      ),
-    );
   }
 
   Widget _kartu({

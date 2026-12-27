@@ -120,7 +120,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('edit profil 320dp font besar: label, pratinjau, simpan', (
+  testWidgets('edit profil 320dp font besar: tab, baris, dialog nama', (
     tester,
   ) async {
     app.user = pengguna(premium: true);
@@ -128,15 +128,21 @@ void main() {
 
     expect(find.text('Edit Profil'), findsOneWidget);
     expect(find.text('@nakama_uji_panjang'), findsWidgets);
+    // Tab persis Kotlin; pengguna biasa tanpa Badge, tanpa Privasi.
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Border'), findsOneWidget);
+    expect(find.text('Warna'), findsOneWidget);
+    expect(find.text('Badge'), findsNothing);
+    expect(find.text('Privasi'), findsNothing);
+    // Tombol Simpan hanya tampil bila ada perubahan.
+    expect(find.text('Simpan'), findsNothing);
 
-    FilledButton simpan() => tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Simpan'),
-    );
-    expect(simpan().onPressed, isNull);
-    await tester.ensureVisible(find.byType(TextField).first);
+    await tester.ensureVisible(find.text('Nama Tampilan'));
+    await tester.tap(find.text('Nama Tampilan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama Tampilan'), findsWidgets);
     await tester.enterText(find.byType(TextField).first, 'Nama Baru');
     await tester.pump();
-    expect(simpan().onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -146,7 +152,13 @@ void main() {
     await tester.ensureVisible(find.text('Badge'));
     await tester.tap(find.text('Badge'));
     await tester.pump();
-    expect(find.text('Warna'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Warna pita'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Warna pita'), findsOneWidget);
+    expect(find.text('Bentuk pita'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

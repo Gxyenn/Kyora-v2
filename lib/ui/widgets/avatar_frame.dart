@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -290,8 +291,13 @@ class FramedAvatar extends StatefulWidget {
     this.badgeColor,
     this.userId = '',
     this.bolehGif,
+    this.bytes,
   });
   final String url;
+
+  /// Foto lokal yang belum diunggah (pratinjau Edit Profil); menang atas
+  /// [url] bila terisi.
+  final Uint8List? bytes;
   final double size;
   final String frameId;
   final Color? badgeColor;
@@ -388,7 +394,13 @@ class _FramedAvatarState extends State<FramedAvatar>
       child: SizedBox(
         width: size - pad * 2,
         height: size - pad * 2,
-        child: url.isEmpty
+        child: widget.bytes != null
+            ? Image.memory(
+                widget.bytes!,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              )
+            : url.isEmpty
             ? ColoredBox(
                 color: K.elevated,
                 child: Icon(

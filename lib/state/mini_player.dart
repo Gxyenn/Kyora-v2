@@ -7,15 +7,16 @@ import 'package:video_player/video_player.dart';
 import '../data/models.dart';
 import 'app_state.dart';
 
-/// Batas geseran mini player supaya tidak keluar layar: mendatar bebas
-/// sampai tepi, ke atas hampir setinggi layar, ke bawah sedikit saja
-/// (posisi dasarnya di atas navbar). Cermin clamp `PosisiMini` Kotlin.
+/// Batas geseran mini player supaya jendela 176dp tidak keluar layar:
+/// posisi dasar menempel kanan bawah (padding 12/8), jadi geser kanan
+/// maksimal 12, kiri sampai tepi kiri, atas hampir setinggi layar,
+/// bawah maksimal 8. Cermin clamp `PosisiMini` Kotlin.
 Offset clampGeserMini(Offset geser, Size layar) {
-  final maksX = layar.width / 2 - 90;
-  final minY = -(layar.height - 280);
+  final minX = -(layar.width - 200);
+  final minY = -(layar.height - 220);
   return Offset(
-    geser.dx.clamp(maksX < 0 ? 0.0 : -maksX, maksX < 0 ? 0.0 : maksX),
-    geser.dy.clamp(minY > 0 ? 0.0 : minY, 40.0),
+    geser.dx.clamp(minX > 0 ? 0.0 : minX, 12.0),
+    geser.dy.clamp(minY > 0 ? 0.0 : minY, 8.0),
   );
 }
 

@@ -10,7 +10,6 @@ import '../data/catalog_api.dart';
 import '../data/cloud_api.dart';
 import '../data/download_service.dart';
 import '../data/models.dart';
-import '../data/clan.dart';
 import '../data/extra_models.dart';
 import '../data/media_upload.dart';
 import '../data/notifikasi_lokal.dart';
@@ -166,7 +165,6 @@ class AppState extends ChangeNotifier {
   bool get replyPushEnabled => notificationsEnabled;
   NotifikasiLokal get kotakNotifikasi => NotifikasiLokal(preferences);
   int notifUnread = 0;
-  int clanNotifUnread = 0;
   bool appDiDepan = true;
 
   /// Sesi ada tetapi profil tidak bisa dipulihkan sama sekali; layar
@@ -1385,6 +1383,50 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /* ---------------------------------- jeda ganti profil 24 jam (lokal) ---- */
+  // Cermin `sisaJedaGanti`/`catatGanti`/`gagalJeda` KyoraRepo.kt: jeda
+  // antar-perubahan nama, foto, dan background 1× per 24 jam dicatat di
+  // perangkat per akun; pemilik bebas jeda. Server tetap penjaga terakhir.
+
+  static const int _jedaGantiMs = 24 * 60 * 60 * 1000;
+
+  String _kunciJeda(String jenis) =>
+      'jeda_ganti_${jenis}_${user?.id ?? 'anon'}';
+
+  /// Sisa jeda (ms) sebelum [jenis] (`nama`, `foto`, `background`) boleh
+  /// diganti lagi; 0 = boleh.
+  int sisaJedaGanti(String jenis, {int? sekarang}) {
+    if (AppConfig.isOwner(user?.email ?? '')) return 0;
+    final terakhir = preferences.getInt(_kunciJeda(jenis)) ?? 0;
+    if (terakhir <= 0) return 0;
+    final sisa =
+        terakhir +
+        _jedaGantiMs -
+        (sekarang ?? DateTime.now().millisecondsSinceEpoch);
+    return sisa < 0 ? 0 : sisa;
+  }
+
+  Future<void> _catatGanti(String jenis) async {
+    if (AppConfig.isOwner(user?.email ?? '')) return;
+    await preferences.setInt(
+      _kunciJeda(jenis),
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  void _gagalJeda(String jenis, String label) {
+    final sisa = sisaJedaGanti(jenis);
+    if (sisa <= 0) return;
+    final jam = sisa ~/ 3600000;
+    final menit = (sisa % 3600000) ~/ 60000;
+    final teks = jam > 0
+        ? '$jam jam $menit menit'
+        : '${menit < 1 ? 1 : menit} menit';
+    throw AppFailure(
+      '$label hanya bisa diganti 1× per 24 jam. Coba lagi dalam $teks.',
+    );
+  }
+
   Future<void> updateAvatar(String url) async {
     final current = user;
     if (current == null) return;
@@ -1395,12 +1437,14 @@ class AppState extends ChangeNotifier {
         'Foto profil GIF khusus Premium. Buka Premium untuk memasangnya.',
       );
     }
+    _gagalJeda('foto', 'Foto profil');
     final updated = await cloud.saveProfile({
       ...current.loginPayload,
       'avatar_url': url,
       'avatar_set': true,
     });
     user = updated;
+    await _catatGanti('foto');
     await _storeProfile();
     notifyListeners();
   }
@@ -1415,6 +1459,21 @@ class AppState extends ChangeNotifier {
   }) async {
     final current = user;
     if (current == null) return;
+    // Background khusus Premium/admin/Developer; menghapus banner (URL
+    // kosong) tetap boleh (`simpanBackground` Kotlin).
+    if (url.isNotEmpty && !premiumAccess) {
+      throw const AppFailure(
+        'Background profil khusus Premium. Buka Premium untuk memasangnya.',
+      );
+    }
+    // Hanya mengganti gambar/video yang kena jeda; blur/posisi bebas.
+    // Akun tanpa hak yang menghapus background lama dikecualikan dari jeda
+    // dan tidak memulai jeda baru.
+    final gantiMedia = url != current.background;
+    final bersihkanTanpaHak = url.isEmpty && !premiumAccess;
+    if (gantiMedia && !bersihkanTanpaHak) {
+      _gagalJeda('background', 'Background');
+    }
     final updated = await cloud.saveProfile({
       ...current.loginPayload,
       'background_url': url,
@@ -1425,6 +1484,7 @@ class AppState extends ChangeNotifier {
       'background_shift_y': shiftY,
     });
     user = updated;
+    if (gantiMedia && !bersihkanTanpaHak) await _catatGanti('background');
     await _storeProfile();
     notifyListeners();
   }
@@ -1438,13 +1498,63 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setTagStyle(String style, {bool premium = false}) async {
+  /// Pasang/lepas border koleksi gacha sebagai bingkai foto (semua pengguna,
+  /// cermin `pasangBorder` KyoraRepo Kotlin). Warna nama (token `nc=`) tetap
+  /// terpasang saat ganti border. Mengembalikan kode bingkai baru.
+  Future<String> pasangBorderGacha(String id, {List<String>? warnaHex}) async {
+    final current = user;
+    if (current == null) throw const AppFailure('Belum login');
+    final dasar = warnaHex != null && id.isNotEmpty
+        ? '$id,w=${warnaHex.join('-')}'
+        : id;
+    final tokenWarna = current.avatarFrame
+        .split(',')
+        .map((t) => t.trim())
+        .firstWhere((t) => t.startsWith('nc='), orElse: () => '');
+    final kode = [dasar, tokenWarna].where((t) => t.isNotEmpty).join(',');
+    await cloud.kyrstalPasang(id, warnaHex: warnaHex);
+    user = UserProfile.fromJson({...current.data, 'avatar_frame': kode});
+    await _storeProfile();
+    notifyListeners();
+    return kode;
+  }
+
+  /// Pasang/lepas warna nama koleksi gacha ([id] kosong = lepas; cermin
+  /// `pasangWarnaNama` KyoraRepo Kotlin). Border terpasang tidak berubah.
+  /// Mengembalikan kode bingkai baru.
+  Future<String> pasangWarnaNamaGacha(String id) async {
+    final current = user;
+    if (current == null) throw const AppFailure('Belum login');
+    final tanpa = current.avatarFrame
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty && !t.startsWith('nc='));
+    final kode = [...tanpa, if (id.isNotEmpty) 'nc=$id'].join(',');
+    await cloud.kyrstalPasangWarna(id);
+    user = UserProfile.fromJson({...current.data, 'avatar_frame': kode});
+    await _storeProfile();
+    notifyListeners();
+    return kode;
+  }
+
+  Future<void> setTagStyle(
+    String style, {
+    bool premium = false,
+    bool? sebagaiDev,
+  }) async {
     final current = user;
     if (current == null) return;
     await cloud.setTagStyle(style, premium: premium);
+    // Developer menyimpan di devTagStyle, Admin di adminTagStyle
+    // (`simpanGayaTagDev(style, sebagaiDev)` Kotlin).
+    final dev =
+        sebagaiDev ??
+        (AppConfig.isOwner(current.email) ||
+            current.isDeveloper ||
+            current.tag.trim().toLowerCase() == 'developer');
     final key = premium
         ? 'premium_tag_style'
-        : current.isDeveloper
+        : dev
         ? 'dev_tag_style'
         : 'admin_tag_style';
     user = UserProfile.fromJson({...current.data, key: style});
@@ -1452,29 +1562,98 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pasang/lepas border koleksi Kyrstal sebagai bingkai foto (semua
+  /// pengguna); token warna nama (`nc=`) tetap terpasang (`pasangBorder`
+  /// Kotlin). Mengembalikan kode bingkai lengkap yang kini terpasang.
+  Future<String> pasangBorder(String id, {List<String>? warnaHex}) async {
+    final current = user;
+    if (current == null) return '';
+    final dasar = warnaHex != null && id.isNotEmpty
+        ? '$id,w=${warnaHex.join('-')}'
+        : id;
+    final tokenWarna = current.avatarFrame
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.startsWith('nc='))
+        .firstOrNull;
+    final kode = [dasar, ?tokenWarna].where((t) => t.isNotEmpty).join(',');
+    await cloud.kyrstalPasang(id, warnaHex: warnaHex);
+    user = UserProfile.fromJson({...current.data, 'avatar_frame': kode});
+    await _storeProfile();
+    notifyListeners();
+    return kode;
+  }
+
+  /// Pasang/lepas warna nama koleksi ([id] kosong = lepas); border yang
+  /// terpasang tidak berubah (`pasangWarnaNama` Kotlin).
+  Future<String> pasangWarnaNama(String id) async {
+    final current = user;
+    if (current == null) return '';
+    final tanpa = current.avatarFrame
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty && !t.startsWith('nc='));
+    final kode = [...tanpa, if (id.isNotEmpty) 'nc=$id'].join(',');
+    await cloud.kyrstalPasangWarna(id);
+    user = UserProfile.fromJson({...current.data, 'avatar_frame': kode});
+    await _storeProfile();
+    notifyListeners();
+    return kode;
+  }
+
   Future<void> rename(String name) async {
     final clean = name.trim();
-    if (clean.length < 3 || clean.length > 24) {
-      throw const AppFailure('Nama harus berisi 3–24 karakter.');
+    // `updateUsername` Kotlin: hanya kosong yang ditolak di perangkat;
+    // batas 24 karakter dijaga server (dialog membatasi ketikan 24).
+    if (clean.isEmpty) {
+      throw const AppFailure('Nama tidak boleh kosong');
     }
-    if (user == null) return;
-    user = await cloud.saveProfile({...user!.loginPayload, 'username': clean});
+    if (clean.length > 24) {
+      throw const AppFailure('Nama tampilan maksimal 24 karakter');
+    }
+    final current = user;
+    if (current == null) return;
+    if (clean == current.name) return;
+    _gagalJeda('nama', 'Nama');
+    user = await cloud.saveProfile({
+      ...current.loginPayload,
+      'username': clean,
+    });
+    await _catatGanti('nama');
     await _storeProfile();
     notifyListeners();
   }
 
-  static final RegExp _polaHandle = RegExp(r'^[a-zA-Z0-9]{3,20}$');
-  Future<void> setHandle(String raw) async {
-    final bersih = raw.trim().replaceFirst(RegExp(r'^@+'), '');
-    if (!_polaHandle.hasMatch(bersih)) {
-      throw const AppFailure(
-        'Username 3–20 karakter: hanya huruf biasa (a–z) dan angka.',
-      );
+  /// Galat bentuk username sebelum ke server (`TagMention.galatBentuk`
+  /// Kotlin); `null` bila bentuknya sah.
+  static String? galatBentukHandle(String raw) {
+    final h = raw.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
+    if (h.length < 3) return 'Minimal 3 karakter.';
+    if (h.length > 20) return 'Maksimal 20 karakter.';
+    if (!RegExp(r'^[a-z0-9]{3,20}$').hasMatch(h)) {
+      return 'Hanya huruf biasa (a–z) dan angka. Tanpa simbol, spasi, atau huruf bergaya.';
     }
+    return null;
+  }
+
+  Future<void> setHandle(String raw) async {
+    final mentah = raw.trim().replaceFirst(RegExp(r'^@'), '');
+    if (mentah.isEmpty) {
+      throw const AppFailure('Username tidak boleh kosong');
+    }
+    final salah = galatBentukHandle(mentah);
+    if (salah != null) throw AppFailure(salah);
     final current = user;
     if (current == null) return;
-    final saved = await cloud.saveHandle(current.id, bersih.toLowerCase());
-    user = UserProfile.fromJson({...current.data, 'handle': saved});
+    final (saved, bolehLagi) = await cloud.saveHandle(
+      current.id,
+      mentah.toLowerCase(),
+    );
+    user = UserProfile.fromJson({
+      ...current.data,
+      'handle': saved,
+      'handle_change_available_at': bolehLagi,
+    });
     await _storeProfile();
     notifyListeners();
   }
@@ -1750,13 +1929,6 @@ class AppState extends ChangeNotifier {
         }
       }
     } catch (_) {}
-    try {
-      final (_, belum) = await cloud.clanNotifications();
-      if (belum != clanNotifUnread) {
-        clanNotifUnread = belum;
-        notifyListeners();
-      }
-    } catch (_) {}
     await segarkanBadgeNotifikasi();
   }
 
@@ -1851,7 +2023,6 @@ class AppState extends ChangeNotifier {
     englishTitles.value = false;
     remoteConfig = null;
     notifUnread = 0;
-    clanNotifUnread = 0;
     syncError = null;
     masukLagi = true;
     busy = false;

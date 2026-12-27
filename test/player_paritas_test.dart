@@ -202,18 +202,64 @@ Dua
   group('geseran mini player', () {
     test('ter-clamp di dalam layar', () {
       const layar = Size(400, 800);
+      // Jendela 176dp menempel kanan bawah: kanan maks 12, bawah maks 8.
       expect(
         clampGeserMini(const Offset(500, -900), layar),
-        const Offset(110, -520),
+        const Offset(12, -580),
       );
       expect(
         clampGeserMini(const Offset(-500, 200), layar),
-        const Offset(-110, 40),
+        const Offset(-200, 8),
       );
       expect(
-        clampGeserMini(const Offset(20, -100), layar),
-        const Offset(20, -100),
+        clampGeserMini(const Offset(-20, -100), layar),
+        const Offset(-20, -100),
       );
+    });
+  });
+
+  group('format & kotak player persis Kotlin', () {
+    test('formatWaktuPlayer 00:00 / 05:03 / 1:02:03', () {
+      expect(formatWaktuPlayer(Duration.zero), '00:00');
+      expect(
+        formatWaktuPlayer(const Duration(minutes: 5, seconds: 3)),
+        '05:03',
+      );
+      expect(
+        formatWaktuPlayer(const Duration(hours: 1, minutes: 2, seconds: 3)),
+        '1:02:03',
+      );
+    });
+
+    test('formatKecepatanPlayer tanpa nol berlebih', () {
+      expect(formatKecepatanPlayer(1), '1');
+      expect(formatKecepatanPlayer(0.5), '0.5');
+      expect(formatKecepatanPlayer(1.25), '1.25');
+      expect(formatKecepatanPlayer(2), '2');
+    });
+
+    test('keterangan kualitas sheet resolusi', () {
+      expect(keteranganKualitasPlayer('1080p'), 'Full HD');
+      expect(keteranganKualitasPlayer('720p'), 'HD');
+      expect(keteranganKualitasPlayer('480p'), 'Hemat data');
+      expect(keteranganKualitasPlayer('auto'), '');
+    });
+
+    test('rasio kotak mengikuti video, Fill membesar 9,5%', () {
+      expect(
+        rasioKotakPlayer(aspekVideo: 16 / 9, fill: false),
+        closeTo(16 / 9, 0.001),
+      );
+      expect(
+        rasioKotakPlayer(aspekVideo: 16 / 9, fill: true),
+        closeTo(16 / 9 / 1.095, 0.001),
+      );
+      expect(rasioKotakPlayer(aspekVideo: 4, fill: false), 2.6);
+      expect(rasioKotakPlayer(aspekVideo: 0.5, fill: true), 1);
+    });
+
+    test('auto-hide kontrol 4200ms', () {
+      expect(durasiAutoHideKontrol, const Duration(milliseconds: 4200));
     });
   });
 }

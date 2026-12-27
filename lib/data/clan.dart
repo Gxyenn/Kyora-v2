@@ -35,7 +35,10 @@ class Clan {
       }),
       totalXp = intOf(j['total_xp']),
       unlockAll = j['unlock_all'] == true,
-      badgeLevel = intOf(j['badge_level']);
+      badgeLevel = intOf(j['badge_level']),
+      extraMemberSlots = intOf(j['extra_member_slots']),
+      dailyTargetPct = intOf(j['daily_target_pct']),
+      ownerId = textOf(j['owner_id']);
   final String id,
       name,
       tag,
@@ -56,6 +59,10 @@ class Clan {
   final String bannerUrl, bulletinText, joinPolicy;
   final int totalXp, badgeLevel;
   final bool unlockAll;
+
+  /// Slot dibeli, target donasi harian & pemilik (`ClanSummary` Kotlin).
+  final int extraMemberSlots, dailyTargetPct;
+  final String ownerId;
 
   /// Level untuk tampilan badge (pilihan clan terbuka-semua, atau level asli).
   int get levelBadge => badgeLevel > 0 ? badgeLevel : level;
@@ -245,6 +252,26 @@ extension ClanApi on CloudApi {
     return clan;
   }
 
+  /// Status clan saya lengkap (`getMyClan`/`ClanMeData` Kotlin): clan,
+  /// role, izin, pemilik, dan jumlah permintaan menunggu.
+  Future<ClanMe> myClanMe() async {
+    final data = await _clan('GET', '/clan/me');
+    final me = ClanMe.fromJson(data);
+    final clan = me.clan;
+    if (clan != null) {
+      _ingatClan(clan);
+      if (me.userId.isNotEmpty) seedLencanaAnggotaClan(clan, [me.userId]);
+    } else if (me.userId.isNotEmpty) {
+      catatLencanaClanManual(me.userId, null);
+    }
+    return me;
+  }
+
+  /// Konfigurasi clan (`getConfig`/`ClanConfig` Kotlin) dengan bawaan
+  /// yang sama bila field tidak dikirim server.
+  Future<ClanConfigData> clanConfig() async =>
+      ClanConfigData.fromJson(await _clan('GET', '/clan/config'));
+
   Future<ClanPage<Clan>> clans({
     String search = '',
     String cursor = '',
@@ -352,8 +379,72 @@ extension ClanApi on CloudApi {
 
 /// Satu entri permintaan gabung, permintaan kick, kandidat, atau undangan.
 class ClanEntry {
-  const ClanEntry(this.id, this.name, this.avatarUrl, [this.note = '']);
+  const ClanEntry(
+    this.id,
+    this.name,
+    this.avatarUrl, [
+    this.note = '',
+    this.username = '',
+    this.createdAt = '',
+    this.clanTag = '',
+    this.inviterName = '',
+    this.requesterName = '',
+    this.targetAvatar = '',
+  ]);
   final String id, name, avatarUrl, note;
+
+  /// Field tampilan persis Kotlin: username & waktu permintaan gabung,
+  /// tag + pengundang undangan masuk, pengaju permintaan kick.
+  final String username, createdAt, clanTag, inviterName, requesterName;
+  final String targetAvatar;
+}
+
+/// Status clan saya (`ClanMeData` Kotlin).
+class ClanMe {
+  ClanMe.fromJson(Json j)
+    : clan = objectOf(j['clan']).isEmpty
+          ? null
+          : Clan.fromJson(objectOf(j['clan'])),
+      role = textOf(objectOf(j['membership'])['role']),
+      userId = textOf(objectOf(j['membership'])['user_id']),
+      isOwner = objectOf(j['membership'])['is_owner'] == true,
+      pendingRequestsCount = intOf(j['pending_requests_count']),
+      permissions = {
+        if (j['permissions'] case final List<dynamic> list)
+          for (final p in list) '$p',
+      };
+  const ClanMe({
+    this.clan,
+    this.role = '',
+    this.userId = '',
+    this.isOwner = false,
+    this.pendingRequestsCount = 0,
+    this.permissions = const {},
+  });
+  final Clan? clan;
+  final String role, userId;
+  final bool isOwner;
+  final int pendingRequestsCount;
+  final Set<String> permissions;
+}
+
+/// Konfigurasi clan (`ClanConfig` Kotlin).
+class ClanConfigData {
+  ClanConfigData.fromJson(Json j)
+    : createCostKyrstal = intOf(j['create_cost_kyrstal'], 1000),
+      createMinLevel = intOf(j['create_min_level'], 20),
+      memberSlotPrice = intOf(j['member_slot_price'], 5000),
+      memberSlotMaxExtra = intOf(j['member_slot_max_extra'], 1000),
+      leaderSlots = intOf(j['leader_slots'], 2);
+  const ClanConfigData({
+    this.createCostKyrstal = 1000,
+    this.createMinLevel = 20,
+    this.memberSlotPrice = 5000,
+    this.memberSlotMaxExtra = 1000,
+    this.leaderSlots = 2,
+  });
+  final int createCostKyrstal, createMinLevel;
+  final int memberSlotPrice, memberSlotMaxExtra, leaderSlots;
 }
 
 extension ClanManageApi on CloudApi {
@@ -370,9 +461,11 @@ extension ClanManageApi on CloudApi {
     for (final j in await _items('/clan/$id/requests'))
       ClanEntry(
         textOf(j['id']),
-        textOf(j['username'], textOf(j['name'], 'Pengguna')),
+        textOf(j['name'], textOf(j['username'], 'Pengguna')),
         textOf(j['avatar_url']),
         textOf(j['message']),
+        textOf(j['username']),
+        textOf(j['created_at']),
       ),
   ];
 
@@ -389,7 +482,13 @@ extension ClanManageApi on CloudApi {
         textOf(j['id']),
         textOf(j['target_name'], 'Pengguna'),
         textOf(j['target_avatar']),
-        'Diajukan ${textOf(j['requester_name'], 'Officer')}',
+        '',
+        '',
+        textOf(j['created_at']),
+        '',
+        '',
+        textOf(j['requester_name']),
+        textOf(j['target_avatar']),
       ),
   ];
 
@@ -405,8 +504,10 @@ extension ClanManageApi on CloudApi {
     for (final j in await _items('/clan/invite-candidates'))
       ClanEntry(
         textOf(j['user_id']),
-        textOf(j['username'], textOf(j['name'], 'Pengguna')),
+        textOf(j['name'], textOf(j['username'], 'Pengguna')),
         textOf(j['avatar_url']),
+        '',
+        textOf(j['username']),
       ),
   ];
 
@@ -417,9 +518,13 @@ extension ClanManageApi on CloudApi {
     for (final j in await _items('/clan/invites/me'))
       ClanEntry(
         textOf(j['id']),
-        textOf(objectOf(j['clan'])['name'], 'Clan'),
+        textOf(objectOf(j['clan'])['name'], textOf(j['clan_name'], 'Clan')),
         textOf(objectOf(j['clan'])['logo_url']),
         textOf(j['clan_id']),
+        '',
+        textOf(j['created_at']),
+        textOf(objectOf(j['clan'])['tag'], textOf(j['clan_tag'])),
+        textOf(j['inviter_name']),
       ),
   ];
 
@@ -1060,6 +1165,21 @@ class ClanContributor {
 
 /// Profil beranda clan dari `GET /clan/:id/profile`.
 class ClanProfile {
+  const ClanProfile({
+    required this.clan,
+    this.memberCount = 0,
+    this.level = 1,
+    this.xp = 0,
+    this.nextLevelXp = 0,
+    this.progress = 0,
+    this.walletBalance = 0,
+    this.topContributors = const [],
+    this.badgeTier = 'bulat',
+    this.nextBadgeLevel,
+    this.weeklyXp = 0,
+    this.weeklyRank,
+  });
+
   ClanProfile.fromJson(Json j)
     : clan = Clan.fromJson(objectOf(j['clan'])),
       memberCount = intOf(
@@ -1368,3 +1488,86 @@ String saringJumlahDonasiClan(String input) {
   final digit = input.replaceAll(RegExp(r'\D'), '');
   return digit.length <= 12 ? digit : digit.substring(0, 12);
 }
+
+/// Urutan daftar clan persis `ClanBerandaTab` Kotlin: filter Anggota =
+/// anggota lalu level; Baru = urutan server; selain itu level lalu total XP.
+List<Clan> urutDaftarClan(List<Clan> items, String filter) {
+  final urut = [...items];
+  switch (filter) {
+    case 'members':
+      urut.sort((a, b) {
+        final c = b.memberCount.compareTo(a.memberCount);
+        return c != 0 ? c : b.level.compareTo(a.level);
+      });
+    case 'new':
+      break;
+    default:
+      urut.sort((a, b) {
+        final c = b.level.compareTo(a.level);
+        return c != 0 ? c : b.totalXp.compareTo(a.totalXp);
+      });
+  }
+  return urut;
+}
+
+/// Kapasitas anggota dari level (`kapasitasAnggotaClan` Kotlin).
+int kapasitasAnggotaClan(int level) => 10 + (level.clamp(1, 1000) ~/ 5);
+
+/// Kuota Officer/Vice/Admiral dari level (ClanBanner/ClanRoleInfo Kotlin).
+int kuotaOfficerClan(int level) => 2 + (level.clamp(1, 1000) ~/ 5);
+int kuotaViceClan(int level) => 1 + (level.clamp(1, 1000) ~/ 50);
+int kuotaAdmiralClan(int level) => 1 + (level.clamp(1, 1000) ~/ 10);
+
+/// Slot Leader per clan: 1 Pemilik + 1 Leader tambahan.
+const slotLeaderClan = 2;
+
+/// Role yang boleh diberikan (`roleBisaDiberikan` Kotlin): di bawah pelaku,
+/// Leader hanya oleh Pemilik.
+List<String> roleBisaDiberikanClan(String? roleSaya, {bool pemilik = false}) =>
+    [
+      for (final r in const ['member', 'officer', 'admiral', 'vice'])
+        if (peringkatJabatanClan(roleSaya) > peringkatJabatanClan(r)) r,
+      if (pemilik && roleSaya == 'leader') 'leader',
+    ];
+
+/// Tab Kelola Clan mengikuti izin (`KelolaClanTab` Kotlin), urutan tetap:
+/// Badge, Aktivitas, Profil, Join, Persetujuan, Role, Slot, Tinjauan,
+/// Undang, Blacklist, Lainnya.
+List<(String, String)> tabKelolaClan({
+  required Set<String> permissions,
+  required String role,
+}) => [
+  ('badge', 'Badge'),
+  ('aktivitas', 'Aktivitas'),
+  if (permissions.contains('edit_clan')) ('profil', 'Profil'),
+  if (permissions.contains('edit_clan') ||
+      permissions.contains('edit_settings'))
+    ('join', 'Join'),
+  if (permissions.contains('review_requests')) ('persetujuan', 'Persetujuan'),
+  if (permissions.contains('change_role')) ('role', 'Role'),
+  if (permissions.contains('manage_wallet')) ('slot', 'Slot'),
+  if (role == 'leader') ('tinjauan', 'Tinjauan'),
+  if (permissions.contains('invite_member')) ('undang', 'Undang'),
+  if (permissions.contains('kick_member')) ('blacklist', 'Blacklist'),
+  ('lainnya', 'Lainnya'),
+];
+
+/// "5 jam 12 menit" / "20 menit" dari sisa detik (`teksSisaWaktuKlaim`).
+String teksSisaWaktuKlaimClan(int detik) {
+  final jam = detik ~/ 3600;
+  final menit = ((detik % 3600) + 59) ~/ 60;
+  return jam > 0 ? '$jam jam $menit menit' : '${menit < 1 ? 1 : menit} menit';
+}
+
+/// Label Indonesia tipe transaksi kas (`labelTxType` Kotlin).
+String labelTxTypeClan(String txType) => switch (txType) {
+  'donation' => 'Donasi',
+  'spend' => 'Pengeluaran',
+  'level_up_reward' => 'Bonus Naik Level',
+  'season_reward' => 'Hadiah Season',
+  'cosmetic_purchase' => 'Beli Kosmetik',
+  'gacha_pull' => 'Gacha Emblem',
+  'gacha_refund' => 'Refund Duplikat',
+  'identity_change' => 'Ganti Identitas',
+  _ => txType.isEmpty ? 'Transaksi' : txType,
+};

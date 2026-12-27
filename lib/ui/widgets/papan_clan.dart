@@ -239,67 +239,63 @@ class _PapanClanState extends State<PapanClan> {
         : urut.where((c) => c.clanId == myClan.id).firstOrNull?.rank;
     return Stack(
       children: [
-        RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              KyoraDimensScope.of(context).paddingLayar,
-              K.space16,
-              KyoraDimensScope.of(context).paddingLayar,
-              myClan != null ? 96 : 24,
-            ),
-            children: [
-              if (_loading)
-                const _SkeletonClan()
-              else if (_error != null)
-                _KartuKeadaanClan(
-                  title: 'Leaderboard Gagal Dimuat',
-                  subtitle: _error!,
-                  actionLabel: 'Coba Lagi',
-                  onAction: _load,
-                )
-              else if (urut.isEmpty)
-                const _KartuKeadaanClan(
-                  title: 'Belum Ada Peringkat',
-                  subtitle:
-                      'Belum ada clan yang masuk papan peringkat saat ini.',
-                )
-              else ...[
-                BannerTiga(
-                  key: const ValueKey('banner-clan'),
-                  label: 'CLAN',
-                  aksen: _biruBannerClan,
-                  baris: [
-                    for (final c in topTiga)
-                      BarisPapan(
-                        rank: c.rank,
-                        nama: c.name,
-                        avatar: c.logoUrl,
-                        nilai: 'Lv.${c.level}',
-                        keterangan: '${c.memberCount} anggota',
-                        lencanaClan: _badgeClan(
-                          tag: c.tag,
-                          level: c.level,
-                          warnaHex: c.equippedColorHex,
-                          emblem: c.equippedEmblemIcon,
-                          tinggi: c.rank == 1 ? 42 : 34,
-                        ),
-                        onTap: () => _open(c.clanId),
+        ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            KyoraDimensScope.of(context).paddingLayar,
+            4,
+            KyoraDimensScope.of(context).paddingLayar,
+            myClan != null ? 96 : 24,
+          ),
+          children: [
+            if (_loading)
+              const _SkeletonClan()
+            else if (_error != null)
+              _KartuKeadaanClan(
+                title: 'Leaderboard Gagal Dimuat',
+                subtitle: _error!,
+                actionLabel: 'Coba Lagi',
+                onAction: _load,
+              )
+            else if (urut.isEmpty)
+              const _KartuKeadaanClan(
+                title: 'Belum Ada Peringkat',
+                subtitle: 'Belum ada clan yang masuk papan peringkat saat ini.',
+              )
+            else ...[
+              BannerTiga(
+                key: const ValueKey('banner-clan'),
+                label: 'CLAN',
+                aksen: _biruBannerClan,
+                baris: [
+                  for (final c in topTiga)
+                    BarisPapan(
+                      rank: c.rank,
+                      nama: c.name,
+                      avatar: c.logoUrl,
+                      nilai: 'Lv.${c.level}',
+                      keterangan: '${c.memberCount} anggota',
+                      lencanaClan: _badgeClan(
+                        tag: c.tag,
+                        level: c.level,
+                        warnaHex: c.equippedColorHex,
+                        emblem: c.equippedEmblemIcon,
+                        tinggi: c.rank == 1 ? 42 : 34,
                       ),
-                  ],
-                ),
-                for (final c in sisa)
-                  Padding(
-                    padding: const EdgeInsets.only(top: K.space8),
-                    child: _BarisClanPeringkat(
-                      clan: c,
                       onTap: () => _open(c.clanId),
                     ),
+                ],
+              ),
+              for (final c in sisa)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _BarisClanPeringkat(
+                    clan: c,
+                    onTap: () => _open(c.clanId),
                   ),
-              ],
+                ),
             ],
-          ),
+          ],
         ),
         if (myClan != null)
           Positioned(
@@ -314,13 +310,17 @@ class _PapanClanState extends State<PapanClan> {
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Material(
-                borderRadius: BorderRadius.circular(K.radiusKartu),
+                borderRadius: BorderRadius.circular(22),
                 clipBehavior: Clip.antiAlias,
                 child: Ink(
                   decoration: BoxDecoration(
-                    color: K.latarAtas,
-                    borderRadius: BorderRadius.circular(K.radiusKartu),
-                    border: Border.all(color: K.hairline),
+                    gradient: LinearGradient(
+                      colors: [
+                        K.primary.withValues(alpha: .38),
+                        const Color(0xFF1E1A36),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(22),
                   ),
                   child: InkWell(
                     onTap: () => _open(myClan.id),
@@ -335,8 +335,8 @@ class _PapanClanState extends State<PapanClan> {
                             width: 30,
                             child: Text(
                               myRank != null ? '#$myRank' : '★',
-                              style: TextStyle(
-                                color: K.accent,
+                              style: const TextStyle(
+                                color: Colors.white,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -393,7 +393,7 @@ class _PapanClanState extends State<PapanClan> {
                           ),
                           const Icon(
                             KyoraIcons.chevronRight,
-                            color: K.muted,
+                            color: Colors.white,
                             size: 18,
                           ),
                         ],

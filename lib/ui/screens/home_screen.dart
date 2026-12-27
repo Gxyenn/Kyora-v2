@@ -326,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onProfile: widget.onProfile,
               unread: _unread,
               onChat: _openChatManager,
-              notifUnread: app.notifUnread + app.clanNotifUnread,
+              notifUnread: app.notifUnread,
               onNotifications: _openNotifications,
             ),
           ),

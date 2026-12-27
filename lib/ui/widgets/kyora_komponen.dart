@@ -155,6 +155,7 @@ class KyoraAlertDialog extends StatelessWidget {
     this.labelKonfirmasi,
     this.bahaya = false,
     this.onKonfirmasi,
+    this.konfirmasiAktif = true,
   });
 
   final String judul;
@@ -164,6 +165,10 @@ class KyoraAlertDialog extends StatelessWidget {
   final String? labelKonfirmasi;
   final bool bahaya;
   final VoidCallback? onKonfirmasi;
+
+  /// `false` = tombol konfirmasi redup & tidak bisa diketuk (mis. isian
+  /// dialog belum sah / sedang menyimpan).
+  final bool konfirmasiAktif;
 
   @override
   Widget build(BuildContext context) {
@@ -233,12 +238,16 @@ class KyoraAlertDialog extends StatelessWidget {
                         ),
                       ),
                     Expanded(
-                      child: _TombolPopup(
-                        latar: bahaya ? K.destructiveDeep : K.biruPopup,
-                        label: labelKonfirmasi!,
-                        onTap:
-                            onKonfirmasi ??
-                            () => Navigator.of(context).maybePop(true),
+                      child: Opacity(
+                        opacity: konfirmasiAktif ? 1 : 0.45,
+                        child: _TombolPopup(
+                          latar: bahaya ? K.destructiveDeep : K.biruPopup,
+                          label: labelKonfirmasi!,
+                          onTap: konfirmasiAktif
+                              ? onKonfirmasi ??
+                                    () => Navigator.of(context).maybePop(true)
+                              : null,
+                        ),
                       ),
                     ),
                   ],
@@ -260,7 +269,7 @@ class _TombolPopup extends StatelessWidget {
   });
   final Color latar;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => KyoraClickable(
@@ -300,6 +309,7 @@ Future<T?> showKyoraDialog<T>(
   bool bahaya = false,
   bool bisaDitutup = true,
   VoidCallback? onKonfirmasi,
+  bool konfirmasiAktif = true,
 }) => showDialog<T>(
   context: context,
   barrierDismissible: bisaDitutup,
@@ -314,6 +324,7 @@ Future<T?> showKyoraDialog<T>(
       labelKonfirmasi: labelKonfirmasi,
       bahaya: bahaya,
       onKonfirmasi: onKonfirmasi,
+      konfirmasiAktif: konfirmasiAktif,
     ),
   ),
 );

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -111,8 +113,15 @@ class ProfileBackdrop extends StatefulWidget {
     this.radius = 24,
     this.pudarBawah = 0,
     this.fallback,
+    this.bytes,
+    this.filePath,
   });
   final String url;
+
+  /// Media lokal yang belum diunggah (pratinjau Edit Profil): [bytes] untuk
+  /// gambar/GIF, [filePath] untuk video. Menang atas [url] bila terisi.
+  final Uint8List? bytes;
+  final String? filePath;
   final bool blur;
 
   /// `image` (statis), `gif` (animasi), atau `video` (bisu & berulang).
@@ -134,7 +143,12 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
   @override
   void didUpdateWidget(ProfileBackdrop old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url || old.type != widget.type) _dimuat = false;
+    if (old.url != widget.url ||
+        old.type != widget.type ||
+        old.bytes != widget.bytes ||
+        old.filePath != widget.filePath) {
+      _dimuat = false;
+    }
   }
 
   void _tandaiDimuat() {
@@ -145,6 +159,17 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
   }
 
   Widget _media({required bool salinanBuram}) {
+    if (widget.bytes != null) {
+      if (!salinanBuram) _tandaiDimuat();
+      return Image.memory(
+        widget.bytes!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const SizedBox.expand(),
+      );
+    }
     final url = widget.url;
     // Tipe dari server bisa tertinggal (mis. banner lama): URL .gif tetap
     // harus bergerak, jangan jatuh ke jalur gambar statis.
@@ -203,7 +228,7 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
   Widget build(BuildContext context) {
     final dasar = widget.fallback ?? const BoxDecoration(color: _latarKosong);
     Widget isi;
-    if (widget.url.isEmpty) {
+    if (widget.url.isEmpty && widget.bytes == null && widget.filePath == null) {
       isi = DecoratedBox(decoration: dasar, child: const SizedBox.expand());
     } else {
       isi = LayoutBuilder(
@@ -213,6 +238,7 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
           Widget media = video
               ? _VideoBackdrop(
                   url: widget.url,
+                  filePath: widget.filePath,
                   scale: widget.scale,
                   shiftX: widget.shiftX,
                   shiftY: widget.shiftY,
@@ -284,7 +310,8 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
         },
       );
     }
-    if (widget.pudarBawah > 0 && widget.url.isNotEmpty) {
+    if (widget.pudarBawah > 0 &&
+        (widget.url.isNotEmpty || widget.bytes != null)) {
       // Pudar tepi bawah jadi transparan dengan kurva halus Kotlin
       // (`pudarBawahAlfa`: alfa 1 → 0,78 → 0,34 → 0,08 → 0).
       isi = ShaderMask(
@@ -323,6 +350,7 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
 class _VideoBackdrop extends StatefulWidget {
   const _VideoBackdrop({
     required this.url,
+    this.filePath,
     required this.scale,
     required this.shiftX,
     required this.shiftY,
@@ -330,6 +358,7 @@ class _VideoBackdrop extends StatefulWidget {
     required this.onSiap,
   });
   final String url;
+  final String? filePath;
   final double scale, shiftX, shiftY;
   final Size area;
   final VoidCallback onSiap;
@@ -351,7 +380,7 @@ class _VideoBackdropState extends State<_VideoBackdrop> {
   @override
   void didUpdateWidget(_VideoBackdrop old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) {
+    if (old.url != widget.url || old.filePath != widget.filePath) {
       _controller?.dispose();
       _controller = null;
       _siap = false;
@@ -361,7 +390,9 @@ class _VideoBackdropState extends State<_VideoBackdrop> {
 
   Future<void> _mulai() async {
     try {
-      final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      final c = widget.filePath != null
+          ? VideoPlayerController.file(File(widget.filePath!))
+          : VideoPlayerController.networkUrl(Uri.parse(widget.url));
       await c.initialize().timeout(const Duration(seconds: 20));
       if (!mounted) {
         await c.dispose();

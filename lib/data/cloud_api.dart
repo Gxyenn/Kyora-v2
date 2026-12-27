@@ -194,6 +194,7 @@ class CloudApi {
     String mime,
     String jenis, {
     bool retry = true,
+    void Function(double progres)? onProgress,
   }) async {
     if (_base.isEmpty) {
       throw const AppFailure(
@@ -206,7 +207,7 @@ class CloudApi {
       );
     }
     try {
-      final request = http.Request('POST', Uri.parse('$_base/media'))
+      final request = http.StreamedRequest('POST', Uri.parse('$_base/media'))
         ..headers.addAll({
           'Accept': 'application/json',
           'Content-Type': mime,
@@ -215,7 +216,22 @@ class CloudApi {
           if (session?.isNotEmpty ?? false) 'x-kyora-session': session!,
           if (idToken?.isNotEmpty ?? false) 'x-google-id-token': idToken!,
         })
-        ..bodyBytes = bytes;
+        ..contentLength = bytes.length;
+      // Kirim per potongan supaya progres unggahan bisa ditampilkan
+      // (`uploadMediaBerkas` Kotlin melaporkan progres 0..1).
+      unawaited(() async {
+        const potong = 64 * 1024;
+        var terkirim = 0;
+        while (terkirim < bytes.length) {
+          final akhir = terkirim + potong > bytes.length
+              ? bytes.length
+              : terkirim + potong;
+          request.sink.add(bytes.sublist(terkirim, akhir));
+          terkirim = akhir;
+          onProgress?.call(bytes.isEmpty ? 1 : terkirim / bytes.length);
+        }
+        await request.sink.close();
+      }());
       final response = await http.Response.fromStream(
         await _client.send(request).timeout(const Duration(seconds: 120)),
       ).timeout(const Duration(seconds: 120));
@@ -237,7 +253,13 @@ class CloudApi {
           _refreshing = null;
         }
         if (restored) {
-          return await uploadMedia(bytes, mime, jenis, retry: false);
+          return await uploadMedia(
+            bytes,
+            mime,
+            jenis,
+            retry: false,
+            onProgress: onProgress,
+          );
         }
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -412,7 +434,9 @@ class CloudApi {
     await call('DELETE', '/history', body: {'sub': sub});
   }
 
-  Future<String> saveHandle(String sub, String handle) async {
+  /// Hasil: handle tersimpan + epoch ms kapan boleh diganti lagi
+  /// (`aturHandle` Kotlin).
+  Future<(String, int)> saveHandle(String sub, String handle) async {
     final data = objectOf(
       (await call(
         'PUT',
@@ -420,7 +444,10 @@ class CloudApi {
         body: {'sub': sub, 'handle': handle},
       ))['data'],
     );
-    return textOf(data['handle'], handle);
+    return (
+      textOf(data['handle'], handle),
+      intOf(data['handle_change_available_at']),
+    );
   }
 
   Future<int?> fetchXp(String userId) async {

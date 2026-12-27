@@ -1751,3 +1751,165 @@ class VisualItemGachaClan extends StatelessWidget {
           ukuran: ukuran,
         );
 }
+
+// ---------------------------------------------------------------------------
+// Kilap anime (`kilapAnime` Kotlin) + warna identitas clan dari id.
+// ---------------------------------------------------------------------------
+
+/// Warna clan dari hash id (`warnaClan` Kotlin): palet 5 warna dipilih
+/// `floorMod(id.hashCode(), 5)` dengan hashCode Java (31*h + code unit,
+/// 32-bit bertanda). Dipakai sebagai fallback aksen gacha clan bila clan
+/// belum memasang warna gacha.
+Color warnaClanDariId(String id, {Color aksen = const Color(0xFF7052E8)}) {
+  final palet = [
+    aksen,
+    const Color(0xFF38BDF8),
+    const Color(0xFF14B8A6),
+    const Color(0xFFF5B301),
+    const Color(0xFFF43F5E),
+  ];
+  var hash = 0;
+  for (final unit in id.codeUnits) {
+    hash = (31 * hash + unit) & 0xFFFFFFFF;
+  }
+  if (hash >= 0x80000000) hash -= 0x100000000;
+  return palet[((hash % palet.length) + palet.length) % palet.length];
+}
+
+/// Bingkai tipis kilap anime: cahaya menyapu bingkai (2800ms linear
+/// berulang) + bintang berkelip di dua sudut, digambar DI ATAS isi
+/// (`Modifier.kilapAnime` Kotlin). Dipakai kartu hadiah clan
+/// Epik/Legendaris/Mythic, pratinjaunya, dan ubin border yang dipakai.
+class KilapAnime extends StatefulWidget {
+  const KilapAnime({
+    super.key,
+    required this.sudut,
+    this.warna = const Color(0xFF7052E8),
+    required this.child,
+  });
+  final double sudut;
+  final Color warna;
+  final Widget child;
+
+  @override
+  State<KilapAnime> createState() => _KilapAnimeState();
+}
+
+class _KilapAnimeState extends State<KilapAnime>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, child) => CustomPaint(
+      foregroundPainter: _KilapAnimePainter(
+        t: _c.value,
+        sudut: widget.sudut,
+        warna: widget.warna,
+      ),
+      child: child,
+    ),
+    child: widget.child,
+  );
+}
+
+class _KilapAnimePainter extends CustomPainter {
+  const _KilapAnimePainter({
+    required this.t,
+    required this.sudut,
+    required this.warna,
+  });
+  final double t, sudut;
+  final Color warna;
+
+  void _bintang(Canvas canvas, Offset c, double r) {
+    if (r <= 0) return;
+    canvas.drawCircle(
+      c,
+      r * .8,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [Colors.white.withValues(alpha: .6), Colors.transparent],
+        ).createShader(Rect.fromCircle(center: c, radius: r * .8)),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+        ..close(),
+      Paint()..color = Colors.white,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tebal = 1.6;
+    final x = -size.width + 3 * size.width * t;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          tebal / 2,
+          tebal / 2,
+          size.width - tebal,
+          size.height - tebal,
+        ),
+        Radius.circular(sudut),
+      ),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = tebal
+        ..shader =
+            LinearGradient(
+              colors: [
+                warna.withValues(alpha: .45),
+                Colors.white,
+                warna.withValues(alpha: .45),
+              ],
+            ).createShader(
+              Rect.fromPoints(
+                Offset(x, 0),
+                Offset(x + size.width * .6, size.height * .6),
+              ),
+            ),
+    );
+    double kelip(double mulai) =>
+        math.sin((((t - mulai + 1) % 1) / .3).clamp(0.0, 1.0) * math.pi);
+    _bintang(
+      canvas,
+      Offset(size.width - sudut * .5, sudut * .4),
+      9 * kelip(.1),
+    );
+    _bintang(
+      canvas,
+      Offset(sudut * .5, size.height - sudut * .4),
+      9 * .75 * kelip(.55),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_KilapAnimePainter old) =>
+      old.t != t || old.sudut != sudut || old.warna != warna;
+}

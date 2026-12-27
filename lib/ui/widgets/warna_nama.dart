@@ -196,6 +196,15 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
   ),
 };
 
+/// Warna wakil gaya warna nama untuk kartu/ikon/aksen: warna TENGAH palet
+/// (`wakil` di `GayaWarnaNama` Kotlin = `warna[warna.size / 2]`), bukan
+/// warna pertama. `null` bila id tidak dikenal.
+Color? wakilWarnaNama(String? id) {
+  final warna = katalogWarnaNama[id?.trim().toLowerCase()]?.$2;
+  if (warna == null || warna.isEmpty) return null;
+  return warna[warna.length ~/ 2];
+}
+
 /// Id warna dari kode bingkai: `kb001,nc=vb001` atau `nc=vb001`.
 /// `null` bila tidak ada atau tidak dikenal (`idWarnaNamaDari` Kotlin).
 String? idWarnaNama(String kode) {

@@ -3,18 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/mini_player.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart';
-import '../theme.dart';
 import 'common.dart';
 
-/// Bilah mini player lintas halaman — port `MiniPlayer.kt`: bisa diseret
-/// ke mana saja di layar (posisi diingat sesi), kontrol prev · putar/jeda ·
-/// next, ketuk untuk kembali ke layar Tonton, tombol tutup di kanan.
-
+/// Mini player melayang — port `MiniPlayer.kt`: jendela video 176dp
+/// 16:9 radius 16 menempel kanan bawah, bisa diseret ke mana saja
+/// (posisi diingat sesi), kontrol ringkas prev · putar/jeda · next di
+/// bawah di atas gradien, tombol tutup 22dp di kanan atas, ketuk video
+/// kembali ke layar Tonton. Judul tidak ditampilkan.
 class MiniPlayerBar extends StatelessWidget {
   const MiniPlayerBar({super.key});
 
@@ -46,135 +45,114 @@ class MiniPlayerBar extends StatelessWidget {
 
         return Transform.translate(
           offset: session.geser,
-          child: GestureDetector(
-            onPanUpdate: (d) => session.setGeser(
-              session.geser + d.delta,
-              MediaQuery.sizeOf(context),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Material(
-                color: K.sheetSurface,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                elevation: 8,
-                shadowColor: Colors.black54,
-                child: InkWell(
-                  onTap: () {
-                    session.hideForWatch();
-                    openPage(
-                      context,
-                      WatchScreen(detail: detail, initialEpisode: episode),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: SizedBox(
-                            width: 96,
-                            height: 54,
-                            child: ColoredBox(
-                              color: Colors.black,
-                              child: FittedBox(
-                                fit: BoxFit.cover,
-                                child: SizedBox(
-                                  width: controller.value.size.width > 0
-                                      ? controller.value.size.width
-                                      : 160,
-                                  height: controller.value.size.height > 0
-                                      ? controller.value.size.height
-                                      : 90,
-                                  child: VideoPlayer(controller),
-                                ),
-                              ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: GestureDetector(
+              onPanUpdate: (d) => session.setGeser(
+                session.geser + d.delta,
+                MediaQuery.sizeOf(context),
+              ),
+              onTap: () => buka(episode),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: 176,
+                  height: 176 * 9 / 16,
+                  color: Colors.black,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: controller.value.size.width > 0
+                              ? controller.value.size.width
+                              : 160,
+                          height: controller.value.size.height > 0
+                              ? controller.value.size.height
+                              : 90,
+                          child: VideoPlayer(controller),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.only(top: 12, bottom: 3),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: .62),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
-                                judul(detail.anime),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                              _TombolMini(
+                                ikon: KyoraIcons.skipPrevious,
+                                label: 'Episode sebelumnya',
+                                aktif: prev != null,
+                                onTap: prev == null ? null : () => buka(prev),
+                              ),
+                              const SizedBox(width: 10),
+                              ValueListenableBuilder<VideoPlayerValue>(
+                                valueListenable: controller,
+                                builder: (_, value, _) => _TombolMini(
+                                  ikon: value.isPlaying
+                                      ? KyoraIcons.pause
+                                      : KyoraIcons.playArrow,
+                                  label: value.isPlaying ? 'Jeda' : 'Putar',
+                                  besar: true,
+                                  onTap: () {
+                                    if (value.isPlaying) {
+                                      controller.pause();
+                                    } else {
+                                      controller.play();
+                                    }
+                                  },
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Episode ${episode.label}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 11,
-                                ),
+                              const SizedBox(width: 10),
+                              _TombolMini(
+                                ikon: KyoraIcons.skipNext,
+                                label: 'Episode berikutnya',
+                                aktif: next != null,
+                                onTap: next == null ? null : () => buka(next),
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Episode sebelumnya',
-                          onPressed: prev == null ? null : () => buka(prev),
-                          icon: Icon(
-                            KyoraIcons.skipPrevious,
-                            color: prev == null
-                                ? K.muted.withValues(alpha: .35)
-                                : K.text,
-                            size: 22,
-                          ),
-                        ),
-                        ValueListenableBuilder<VideoPlayerValue>(
-                          valueListenable: controller,
-                          builder: (_, value, _) => IconButton(
-                            tooltip: value.isPlaying ? 'Jeda' : 'Putar',
-                            onPressed: () {
-                              if (value.isPlaying) {
-                                controller.pause();
-                              } else {
-                                controller.play();
-                              }
-                            },
-                            icon: Icon(
-                              value.isPlaying
-                                  ? KyoraIcons.pause
-                                  : KyoraIcons.playArrow,
-                              color: K.text,
-                              size: 24,
+                      ),
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: Tooltip(
+                          message: 'Tutup',
+                          child: Material(
+                            color: Colors.black.withValues(alpha: .45),
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => unawaited(session.clear()),
+                              child: const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: Icon(
+                                  KyoraIcons.close,
+                                  color: Colors.white,
+                                  size: 13,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Episode berikutnya',
-                          onPressed: next == null ? null : () => buka(next),
-                          icon: Icon(
-                            KyoraIcons.skipNext,
-                            color: next == null
-                                ? K.muted.withValues(alpha: .35)
-                                : K.text,
-                            size: 22,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Tutup mini player',
-                          onPressed: () => unawaited(session.clear()),
-                          icon: const Icon(
-                            KyoraIcons.close,
-                            color: K.muted,
-                            size: 19,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -184,4 +162,43 @@ class MiniPlayerBar extends StatelessWidget {
       },
     );
   }
+}
+
+/// Tombol mini persis `TombolMini` Kotlin: 25dp (besar 30dp latar putih
+/// 0.22), ikon 17 (besar 20), nonaktif putih 0.35.
+class _TombolMini extends StatelessWidget {
+  const _TombolMini({
+    required this.ikon,
+    required this.label,
+    required this.onTap,
+    this.besar = false,
+    this.aktif = true,
+  });
+  final IconData ikon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool besar;
+  final bool aktif;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Material(
+      color: besar ? Colors.white.withValues(alpha: .22) : Colors.transparent,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: aktif ? onTap : null,
+        child: SizedBox(
+          width: besar ? 30 : 25,
+          height: besar ? 30 : 25,
+          child: Icon(
+            ikon,
+            color: Colors.white.withValues(alpha: aktif ? 1 : .35),
+            size: besar ? 20 : 17,
+          ),
+        ),
+      ),
+    ),
+  );
 }

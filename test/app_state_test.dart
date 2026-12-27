@@ -278,7 +278,8 @@ void main() {
     () async {
       app.user = UserProfile.fromJson({'id': 'user-a'});
       await expectLater(app.rename('x' * 25), throwsA(isA<AppFailure>()));
-      await expectLater(app.rename('ab'), throwsA(isA<AppFailure>()));
+      // Kotlin hanya menolak nama kosong di perangkat (tanpa minimum 3).
+      await expectLater(app.rename('   '), throwsA(isA<AppFailure>()));
     },
   );
   test('preferences persist without changing service configuration', () async {
@@ -328,10 +329,21 @@ void main() {
   test(
     'profile avatar, background, frame and badge update account state',
     () async {
-      app.user = UserProfile.fromJson({'id': 'user-a', 'name': 'Nakama'});
+      app.user = UserProfile.fromJson({
+        'id': 'user-a',
+        'name': 'Nakama',
+        // Background khusus Premium/admin/Developer (simpanBackground Kotlin).
+        'premium_until': DateTime.now().millisecondsSinceEpoch + 86400000,
+      });
       await app.updateAvatar('https://img.test/a.png');
       expect(app.user?.avatar, 'https://img.test/a.png');
       expect(cloud.profileSaves.last['avatar_set'], true);
+      // Balasan saveProfile palsu tidak membawa premium_until; server asli
+      // mengembalikan profil lengkap.
+      app.user = UserProfile.fromJson({
+        ...app.user!.data,
+        'premium_until': DateTime.now().millisecondsSinceEpoch + 86400000,
+      });
       await app.updateBackground(
         url: 'https://img.test/bg.gif',
         blur: true,

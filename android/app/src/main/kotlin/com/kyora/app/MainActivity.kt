@@ -20,6 +20,7 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
+import com.kyora.app.gacha.SuaraGachaPlugin
 import com.kyora.app.suara.SuaraPlugin
 import com.kyora.app.update.ApkUpdater
 import io.flutter.embedding.android.FlutterActivity
@@ -96,6 +97,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Pembaruan APK in-app: izin + FileProvider + intent pemasang.
         ApkUpdater.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        // Efek suara gacha (SoundPool, cermin SuaraGacha Kotlin).
+        SuaraGachaPlugin.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // Suara PCM Kyroom/catur: capture/playback/efek/FGS mikrofon native.
         suaraPlugin = SuaraPlugin(this).also { it.daftar(flutterEngine) }
         // Kanal unduhan: Dart -> FGS notifikasi progres; tombol

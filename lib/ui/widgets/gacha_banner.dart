@@ -407,7 +407,7 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
   @override
   Widget build(BuildContext context) {
     final gaya = _semua[_indeks.clamp(0, _semua.length - 1)];
-    final wakil = gaya.value.$2.first;
+    final wakil = wakilWarnaNama(gaya.key) ?? gaya.value.$2.first;
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: SizedBox(
@@ -598,12 +598,10 @@ class BannerAltarClan extends StatefulWidget {
     required this.warnaAksen,
     required this.pityLeg,
     required this.maxLeg,
-    required this.pityMyth,
-    required this.maxMyth,
   });
   final bool mengisi, meledak;
   final Color warnaLedak, warnaAksen;
-  final int pityLeg, maxLeg, pityMyth, maxMyth;
+  final int pityLeg, maxLeg;
 
   @override
   State<BannerAltarClan> createState() => _BannerAltarClanState();
@@ -663,14 +661,11 @@ class _BannerAltarClanState extends State<BannerAltarClan>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Kotlin hanya menampilkan chip pity Legendaris (pity
+                // Mythic diterima BannerAltarClan tapi tidak digambar).
                 ChipPityKecil(
                   teks: 'L ${widget.pityLeg}/${widget.maxLeg}',
                   warna: K.gold,
-                ),
-                const SizedBox(width: 6),
-                ChipPityKecil(
-                  teks: 'M ${widget.pityMyth}/${widget.maxMyth}',
-                  warna: const Color(0xFFFF4D6D),
                 ),
               ],
             ),

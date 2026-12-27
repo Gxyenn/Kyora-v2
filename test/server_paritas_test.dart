@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kyora/data/clan.dart';
 import 'package:kyora/data/cloud_api.dart';
-import 'package:kyora/ui/screens/clan_home.dart';
+import 'package:kyora/ui/screens/clan_beranda.dart';
 import 'package:kyora/ui/screens/clan_screen.dart';
 import 'package:kyora/ui/screens/profile_settings_screen.dart';
 import 'package:kyora/ui/widgets/chat_bubble.dart';

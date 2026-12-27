@@ -66,6 +66,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   bool _sending = false;
   bool _modeClan = false;
   ClanChatScreen? _clan;
+  ClanMe? _clanSaya;
   bool _sudahLompat = false;
   int _cooldown = 0;
   int _quiet = 0;
@@ -92,6 +93,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       );
     }
     ChatAktif.sinyal.addListener(_sinyalPush);
+    if (widget.peer == null) _muatClanSaya();
     _loadRooms();
   }
 
@@ -854,23 +856,24 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               child: Row(
                 children: [
                   for (final room in _rooms) _tab(room),
-                  Expanded(
-                    child: TextButton(
-                      onPressed: _bukaChatClan,
-                      style: TextButton.styleFrom(
-                        backgroundColor: _modeClan ? K.action : null,
-                        minimumSize: const Size(0, 34),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        'Clan',
-                        style: TextStyle(
-                          color: _modeClan ? Colors.white : K.muted,
-                          fontSize: 12,
+                  if (_clanSaya != null)
+                    Expanded(
+                      child: TextButton(
+                        onPressed: _bukaChatClan,
+                        style: TextButton.styleFrom(
+                          backgroundColor: _modeClan ? K.action : null,
+                          minimumSize: const Size(0, 34),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          'Clan',
+                          style: TextStyle(
+                            color: _modeClan ? Colors.white : K.muted,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -913,33 +916,32 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     ),
   );
 
-  /// Chat clan tampil di tempat, seperti pindah ke room Pengumuman.
-  Future<void> _bukaChatClan() async {
-    if (_modeClan) return;
-    final cloud = context.read<AppState>().cloud;
+  /// Tab Clan hanya tampil bila pengguna punya clan (GlobalChatScreen.kt).
+  Future<void> _muatClanSaya() async {
     try {
-      final clan = await cloud.myClan();
-      if (!mounted) return;
-      if (clan == null || clan.id.isEmpty) {
-        message(context, const AppFailure('Kamu belum punya clan.'));
-        return;
+      final me = await context.read<AppState>().cloud.myClanMe();
+      if (mounted && me.clan != null && me.clan!.id.isNotEmpty) {
+        setState(() => _clanSaya = me);
       }
-      final view = await cloud.clanDetail(clan.id);
-      if (!mounted) return;
-      FocusScope.of(context).unfocus();
-      ChatAktif.room = null;
-      setState(() {
-        _modeClan = true;
-        _clan = ClanChatScreen(
-          clanId: clan.id,
-          clanName: clan.name,
-          canModerate: view.permissions.contains('moderate_chat'),
-          tertanam: true,
-        );
-      });
-    } catch (e) {
-      if (mounted) message(context, e);
-    }
+    } catch (_) {}
+  }
+
+  /// Chat clan tampil di tempat, seperti pindah ke room Pengumuman.
+  void _bukaChatClan() {
+    final me = _clanSaya;
+    final clan = me?.clan;
+    if (_modeClan || me == null || clan == null) return;
+    FocusScope.of(context).unfocus();
+    ChatAktif.room = null;
+    setState(() {
+      _modeClan = true;
+      _clan = ClanChatScreen(
+        clanId: clan.id,
+        clanName: clan.name,
+        canModerate: me.permissions.contains('moderate_chat'),
+        tertanam: true,
+      );
+    });
   }
 
   Widget _tab(GlobalRoom room) {

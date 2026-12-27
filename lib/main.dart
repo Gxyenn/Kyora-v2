@@ -804,15 +804,9 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                     ),
                   ),
                   Positioned(
-                    left: 0,
                     right: 0,
                     bottom: reserved,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 760),
-                        child: const MiniPlayerBar(),
-                      ),
-                    ),
+                    child: const MiniPlayerBar(),
                   ),
                   FloatingChatButton(bottom: reserved + 80),
                   if (app.xpPopup != null)
