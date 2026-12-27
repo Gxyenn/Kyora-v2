@@ -1,3 +1,4 @@
+import '../core/config.dart';
 import 'models.dart';
 import 'suara_pcm.dart';
 
@@ -832,15 +833,12 @@ class ChapterPage {
        poster = '';
 
   ChapterPage.fromJson(Json j)
-    : slug = textOf(j['slug']),
+    : slug = textOf(j['slug'], textOf(objectOf(j['chapter'])['slug'])),
       title = textOf(j['title'], 'Chapter'),
       images = _gambarChapter(j['images']),
       prev = _slugNav(j, 'prev_chapter'),
       next = _slugNav(j, 'next_chapter'),
-      headers = {
-        for (final h in objectOf(j['image_headers']).entries)
-          h.key: textOf(h.value),
-      },
+      headers = _headersChapter(j['image_headers']),
       nomor = textOf(objectOf(j['chapter'])['number']),
       seriSlug = textOf(objectOf(j['comic'])['slug']),
       seriJudul = textOf(objectOf(j['comic'])['title']),
@@ -848,6 +846,20 @@ class ChapterPage {
       daftar = objectsOf(
         j['all_chapters'],
       ).map(Episode.fromJson).where((e) => e.slug.isNotEmpty).toList();
+
+  /// `image_headers` dari API yang utama; Referer komiku + UA hanya
+  /// cadangan bila API tidak mengirimnya (tanpa itu CDN balas 403).
+  static Map<String, String> _headersChapter(dynamic value) {
+    final h = <String, String>{
+      for (final e in objectOf(value).entries)
+        if (textOf(e.value).isNotEmpty) e.key: textOf(e.value),
+    };
+    bool ada(String nama) =>
+        h.keys.any((k) => k.toLowerCase() == nama.toLowerCase());
+    if (!ada('Referer')) h['Referer'] = 'https://komiku.org/';
+    if (!ada('User-Agent')) h['User-Agent'] = AppConfig.streamAgent;
+    return h;
+  }
 
   /// Halaman berurutan menurut nomor `page` bila API menyertakannya
   /// (port `parseChapter` Kotlin); tanpa nomor, urutan API dipertahankan.
@@ -873,7 +885,7 @@ class ChapterPage {
         });
     return [
       for (final e in berpasangan)
-        if (e.$3.startsWith('http')) e.$3,
+        if (normalisasiPoster(e.$3).startsWith('http')) normalisasiPoster(e.$3),
     ];
   }
 

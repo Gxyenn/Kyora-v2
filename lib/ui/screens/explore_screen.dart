@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
@@ -868,6 +869,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         rank: e.rank,
         nama: e.username,
         avatar: e.avatarUrl,
+        userId: e.userId,
         frame: e.avatarFrame,
         centang: warnaCentang(
           admin: e.role == 'admin',
@@ -891,6 +893,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         rank: e.rank,
         nama: e.username,
         avatar: e.avatarUrl,
+        userId: e.userId,
         frame: e.avatarFrame,
         centang: warnaCentang(
           admin: e.role == 'admin',
@@ -914,6 +917,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         rank: e.rank,
         nama: e.name,
         avatar: e.logoUrl,
+        clanId: e.clanId,
         clanTag: e.tag,
         clanEmblem: e.equippedEmblemIcon,
         clanWarna: e.equippedColorHex,
@@ -936,6 +940,8 @@ class _PapanBaris {
     this.clanEmblem = '',
     this.clanWarna = '',
     this.clanLevel = 0,
+    this.userId = '',
+    this.clanId = '',
   });
   final int rank;
   final String nama, avatar, nilai, frame;
@@ -944,6 +950,9 @@ class _PapanBaris {
   final String? clanTag;
   final String clanEmblem, clanWarna;
   final int clanLevel;
+
+  /// Pemilik avatar (gating GIF) / clan podium (badge diketuk).
+  final String userId, clanId;
 }
 
 /// Isi satu halaman: podium 2·1·3 setinggi 176 atau teks kosong.
@@ -1064,12 +1073,13 @@ class _KolomPodium extends StatelessWidget {
                 child: Center(
                   child: OverflowBox(
                     maxWidth: double.infinity,
-                    child: PlatClan(
+                    child: PlatClanKetuk(
                       tag: b!.clanTag!,
                       emblem: b!.clanEmblem,
                       warna: warnaHexClan(b!.clanWarna),
                       level: b!.clanLevel,
                       tinggi: juara ? 42 : 34,
+                      clanId: b!.clanId,
                     ),
                   ),
                 ),
@@ -1091,6 +1101,7 @@ class _KolomPodium extends StatelessWidget {
                         url: b!.avatar,
                         size: ukuranAvatar,
                         frameId: b!.frame,
+                        userId: b!.userId,
                       )
                     : Container(
                         width: ukuranAvatar,

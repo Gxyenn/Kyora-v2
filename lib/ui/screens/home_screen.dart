@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/mode_sheet.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import 'browse_screen.dart';
 import 'chat_manager_screen.dart';
@@ -121,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _load({bool refresh = false, bool termasukGenre = true}) async {
     final api = context.read<AppState>().catalog;
+    final mode = api.mode;
     if (!refresh) {
       setState(() {
         if (_ongoing.isEmpty) _loadingOngoing = true;
@@ -134,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await Future.wait([
         () async {
           try {
-            final res = await api.list('ongoing', refresh: refresh);
+            final res = await api.list('ongoing', refresh: refresh, mode: mode);
             if (!mounted) return;
             setState(() {
               _ongoing = res.items;
@@ -151,7 +153,11 @@ class _HomeScreenState extends State<HomeScreen> {
         }(),
         () async {
           try {
-            final res = await api.list('completed', refresh: refresh);
+            final res = await api.list(
+              'completed',
+              refresh: refresh,
+              mode: mode,
+            );
             if (!mounted) return;
             setState(() {
               _completed = res.items;
@@ -169,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (termasukGenre)
           () async {
             try {
-              final g = await api.genres();
+              final g = await api.genres(mode: mode);
               if (!mounted) return;
               setState(() => _genres = g);
             } catch (_) {}
@@ -772,10 +778,11 @@ class _HomeHeader extends StatelessWidget {
             child: Row(
               children: [
                 punyaFoto
-                    ? CircleAvatar(
-                        radius: 20,
-                        backgroundColor: K.elevated,
-                        backgroundImage: NetworkImage(user!.avatar),
+                    ? FramedAvatar(
+                        url: user!.avatar,
+                        size: 40,
+                        frameId: user!.avatarFrame,
+                        userId: user!.id,
                       )
                     : const KyoraFaceAvatar(size: 40),
                 const SizedBox(width: 10),
@@ -816,7 +823,10 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         IconButton(
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
           padding: EdgeInsets.zero,
           tooltip: 'Ganti mode',
           onPressed: () async {
@@ -824,10 +834,13 @@ class _HomeHeader extends StatelessWidget {
             final pilih = await pilihMode(context, app.contentMode);
             if (pilih != null) await app.setContentMode(pilih);
           },
-          icon: const Icon(KyoraIcons.tukar, size: 22, color: K.text),
+          icon: const Icon(KyoraIcons.tukar, size: K.ikonAksi, color: K.text),
         ),
         IconButton(
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
           padding: EdgeInsets.zero,
           tooltip: 'Notifikasi',
           onPressed: onNotifications,
@@ -835,11 +848,18 @@ class _HomeHeader extends StatelessWidget {
             isLabelVisible: notifUnread > 0,
             backgroundColor: K.rose,
             label: Text(notifUnread > 99 ? '99+' : '$notifUnread'),
-            child: const Icon(KyoraIcons.notif, size: 21, color: K.text),
+            child: const Icon(
+              KyoraIcons.notif,
+              size: K.ikonAksi,
+              color: K.text,
+            ),
           ),
         ),
         IconButton(
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
           padding: EdgeInsets.zero,
           tooltip: 'Chat',
           onPressed: onChat,
@@ -847,7 +867,11 @@ class _HomeHeader extends StatelessWidget {
             isLabelVisible: unread > 0,
             backgroundColor: K.rose,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: const Icon(KyoraIcons.chatBubble, size: 21, color: K.text),
+            child: const Icon(
+              KyoraIcons.chatBubble,
+              size: K.ikonAksi,
+              color: K.text,
+            ),
           ),
         ),
       ],

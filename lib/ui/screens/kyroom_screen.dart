@@ -11,7 +11,9 @@ import '../../data/suara_pcm.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/kyroom_nobar.dart';
 import '../widgets/suara_widgets.dart';
 import '../widgets/warna_nama.dart';
@@ -600,13 +602,11 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
               clipBehavior: Clip.none,
               children: [
                 CincinBicara(level: bersuara ? level : 0, ukuran: 76),
-                ClipOval(
-                  child: Poster(
-                    a.avatarUrl,
-                    width: 52,
-                    height: 52,
-                    label: a.nama,
-                  ),
+                FramedAvatar(
+                  url: a.avatarUrl,
+                  size: 52,
+                  frameId: a.bingkai,
+                  userId: a.id,
                 ),
                 Positioned(
                   right: 6,
@@ -849,7 +849,11 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
             IconButton(
               tooltip: 'Keluar room',
               onPressed: _keluar,
-              icon: const Icon(KyoraIcons.logout, color: K.rose),
+              icon: const Icon(
+                KyoraIcons.logout,
+                size: K.ikonAksi,
+                color: K.rose,
+              ),
             ),
         ],
       ),
@@ -934,21 +938,21 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                ClipOval(
-                                  child: Poster(
-                                    m.avatarUrl,
-                                    width: 28,
-                                    height: 28,
-                                    label: m.nama,
-                                  ),
+                                FramedAvatar(
+                                  url: m.avatarUrl,
+                                  size: 28,
+                                  frameId: m.bingkai,
+                                  userId: m.dari,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Container(
-                                    padding: const EdgeInsets.all(9),
-                                    decoration: BoxDecoration(
-                                      color: K.surface,
-                                      borderRadius: BorderRadius.circular(12),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 9,
+                                    ),
+                                    decoration: dekorasiGelembung(
+                                      dariAku: m.saya,
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
@@ -1015,31 +1019,18 @@ class _KyroomRoomScreenState extends State<KyroomRoomScreen>
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    12,
-                    4,
-                    12,
+                    KyoraDimensScope.of(context).paddingLayar,
+                    6,
+                    KyoraDimensScope.of(context).paddingLayar,
                     10 + MediaQuery.paddingOf(context).bottom,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _chat,
-                          maxLength: 1000,
-                          decoration: const InputDecoration(
-                            hintText: 'Message',
-                            counterText: '',
-                            isDense: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Kirim chat',
-                        onPressed: _busy ? null : _kirimChat,
-                        icon: Icon(KyoraIcons.send, color: K.accent),
-                      ),
-                    ],
+                  child: BarInputChat(
+                    controller: _chat,
+                    petunjuk: 'Message',
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _kirimChat(),
+                    onKirim: _kirimChat,
+                    mengirim: _busy,
                   ),
                 ),
               ],

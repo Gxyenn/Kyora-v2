@@ -72,7 +72,8 @@ Future<void> openEpisodeSlug(
       if (episode == null) continue;
       await openPage(
         context,
-        CatalogApi.modeSlug(episode.slug) == 'anime'
+        // Donghua juga Watch; hanya manga/manhwa/manhua yang Reader.
+        !CatalogApi.slugKomik(episode.slug)
             ? WatchScreen(
                 detail: detail,
                 initialEpisode: episode,

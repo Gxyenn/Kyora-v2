@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../data/media_upload.dart';
 import '../../data/models.dart' show headerGambarKyora;
 
 /// Latar kartu profil bila pengguna belum memasang background
@@ -145,7 +146,9 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
 
   Widget _media({required bool salinanBuram}) {
     final url = widget.url;
-    if (widget.type == 'gif') {
+    // Tipe dari server bisa tertinggal (mis. banner lama): URL .gif tetap
+    // harus bergerak, jangan jatuh ke jalur gambar statis.
+    if (widget.type == 'gif' || urlGif(url)) {
       return Image.network(
         url,
         headers: headerGambarKyora,
@@ -206,7 +209,7 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
       isi = LayoutBuilder(
         builder: (context, constraints) {
           final area = constraints.biggest;
-          final video = widget.type == 'video';
+          final video = widget.type == 'video' && !urlGif(widget.url);
           Widget media = video
               ? _VideoBackdrop(
                   url: widget.url,

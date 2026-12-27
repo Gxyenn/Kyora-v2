@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
-import 'common.dart';
+import 'avatar_frame.dart';
 import 'level.dart';
 import '../kyora_icons.dart';
 import 'tag_user.dart';
@@ -123,13 +123,11 @@ class _ChatTickerState extends State<ChatTicker> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
                       children: [
-                        ClipOval(
-                          child: Poster(
-                            chat.authorAvatar,
-                            width: 36,
-                            height: 36,
-                            label: 'Avatar',
-                          ),
+                        FramedAvatar(
+                          url: chat.authorAvatar,
+                          size: 36,
+                          frameId: chat.authorAvatarFrame,
+                          userId: chat.userId,
                         ),
                         const SizedBox(width: 12),
                         Expanded(

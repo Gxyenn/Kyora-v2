@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'avatar_frame.dart';
-import 'common.dart';
 import 'tag_user.dart';
 import 'warna_nama.dart';
 
@@ -87,10 +86,14 @@ class BarisPapan {
     this.bingkaiCentang,
     this.lencanaClan,
     this.onTap,
+    this.userId = '',
   });
 
   final int rank;
   final String nama, avatar, nilai, keterangan, bingkai;
+
+  /// Pemilik avatar, untuk gating GIF Google.
+  final String userId;
   final Color? centang;
   final BingkaiTagUser? bingkaiCentang;
 
@@ -109,9 +112,10 @@ class AvatarPapan extends StatelessWidget {
     required this.nama,
     required this.size,
     this.bingkai = '',
+    this.userId = '',
   });
 
-  final String url, nama, bingkai;
+  final String url, nama, bingkai, userId;
   final double size;
 
   @override
@@ -119,9 +123,8 @@ class AvatarPapan extends StatelessWidget {
     final adaBingkai = frameById(bingkai) != null;
     if (!adaBingkai) {
       if (url.isNotEmpty) {
-        return ClipOval(
-          child: Poster(url, width: size, height: size, label: nama),
-        );
+        // Lewat FramedAvatar supaya gating GIF Google sama di semua papan.
+        return FramedAvatar(url: url, size: size, userId: userId);
       }
       final awal = nama.trim();
       return Container(
@@ -151,7 +154,12 @@ class AvatarPapan extends StatelessWidget {
       child: OverflowBox(
         maxWidth: total,
         maxHeight: total,
-        child: FramedAvatar(url: url, size: total, frameId: bingkai),
+        child: FramedAvatar(
+          url: url,
+          size: total,
+          frameId: bingkai,
+          userId: userId,
+        ),
       ),
     );
   }
@@ -408,6 +416,7 @@ class _KolomPodium extends StatelessWidget {
                         nama: b.nama,
                         size: ukuranAvatar,
                         bingkai: b.bingkai,
+                        userId: b.userId,
                       )
                     : Container(
                         width: ukuranAvatar,

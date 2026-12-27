@@ -211,7 +211,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: () => _detailUnduhan(context, t),
-                            icon: const Icon(KyoraIcons.info, size: 16),
+                            icon: const Icon(
+                              KyoraIcons.info,
+                              size: K.ikonKecil,
+                            ),
                             label: const Text('Detail'),
                           ),
                           if (t.status == 'error')
@@ -219,7 +222,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               onPressed: () => DownloadManager.instance.resume(
                                 t.episodeSlug,
                               ),
-                              icon: const Icon(KyoraIcons.refresh, size: 16),
+                              icon: const Icon(
+                                KyoraIcons.refresh,
+                                size: K.ikonKecil,
+                              ),
                               label: const Text('Coba lagi'),
                             )
                           else if (t.done)
@@ -236,9 +242,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               ),
                               icon: Icon(
                                 t.komik
-                                    ? Icons.menu_book_rounded
+                                    ? KyoraIcons.bookmark
                                     : KyoraIcons.playArrow,
-                                size: 17,
+                                size: K.ikonKecil,
                               ),
                               label: Text(t.komik ? 'Baca' : 'Putar'),
                             )
@@ -246,7 +252,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                             TextButton.icon(
                               onPressed: () =>
                                   DownloadManager.instance.pause(t.episodeSlug),
-                              icon: const Icon(KyoraIcons.pause, size: 16),
+                              icon: const Icon(
+                                KyoraIcons.pause,
+                                size: K.ikonKecil,
+                              ),
                               label: const Text('Jeda'),
                             )
                           else
@@ -254,10 +263,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               onPressed: () => DownloadManager.instance.resume(
                                 t.episodeSlug,
                               ),
-                              icon: const Icon(KyoraIcons.playArrow, size: 16),
+                              icon: const Icon(
+                                KyoraIcons.playArrow,
+                                size: K.ikonKecil,
+                              ),
                               label: const Text('Lanjutkan'),
                             ),
                           TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: K.rose,
+                            ),
                             onPressed: () async {
                               final ok = await showKyoraDialog<bool>(
                                 context,
@@ -273,7 +288,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                 );
                               }
                             },
-                            icon: const Icon(KyoraIcons.deleteSweep, size: 16),
+                            icon: const Icon(
+                              KyoraIcons.deleteSweep,
+                              size: K.ikonKecil,
+                            ),
                             label: const Text('Hapus'),
                           ),
                         ],
@@ -327,7 +345,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                 );
                               }
                             },
-                            icon: const Icon(KyoraIcons.deleteSweep, size: 16),
+                            icon: const Icon(
+                              KyoraIcons.deleteSweep,
+                              size: K.ikonKecil,
+                            ),
                             label: const Text('Hapus semua'),
                           ),
                         ),

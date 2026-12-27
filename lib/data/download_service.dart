@@ -1045,12 +1045,14 @@ class DownloadManager extends ChangeNotifier {
     if (!h.keys.any((k) => k.toLowerCase() == 'user-agent')) {
       h['User-Agent'] = AppConfig.streamAgent;
     }
+    // Header API menang; header tetap per host hanya mengisi kosong.
     final fixed = headerStream(s.url);
     if (fixed != null) {
-      h.removeWhere(
-        (k, _) => k.toLowerCase() == 'referer' || k.toLowerCase() == 'origin',
-      );
-      h.addAll(fixed);
+      for (final e in fixed.entries) {
+        if (!h.keys.any((k) => k.toLowerCase() == e.key.toLowerCase())) {
+          h[e.key] = e.value;
+        }
+      }
     }
     return h;
   }

@@ -302,8 +302,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final app = context.read<AppState>();
     final user = app.user;
     if (user == null || _busy) return;
-    if (!(user.isPremium || user.isAdmin || user.isDeveloper)) {
-      _info('Banner profil khusus pengguna Premium.', error: true);
+    if (!app.premiumAccess) {
+      await _dialogKhususPremium(
+        'Banner gambar/GIF khusus Premium, admin, dan Developer. '
+        'Buka Premium untuk memasang banner di profilmu.',
+      );
       return;
     }
     try {
@@ -315,8 +318,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       String mime = 'image/png';
       String tipe = 'image';
       if (_isGif(file, bytes)) {
-        if (bytes.length >= maksBackgroundByte) {
-          _info('Ukuran background harus di bawah 10 MB.', error: true);
+        final galat = galatBannerBergerak(
+          bytes: bytes,
+          aksesPremium: app.premiumAccess,
+          video: false,
+        );
+        if (galat != null) {
+          _info(galat, error: true);
           return;
         }
         tipe = 'gif';
@@ -364,8 +372,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final app = context.read<AppState>();
     final user = app.user;
     if (user == null || _busy) return;
-    if (!(user.isPremium || user.isAdmin || user.isDeveloper)) {
-      _info('Banner profil khusus pengguna Premium.', error: true);
+    if (!app.premiumAccess) {
+      await _dialogKhususPremium(
+        'Banner gambar/GIF khusus Premium, admin, dan Developer. '
+        'Buka Premium untuk memasang banner di profilmu.',
+      );
       return;
     }
     try {
@@ -373,8 +384,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
-      if (bytes.length >= maksBackgroundByte) {
-        _info('Ukuran background harus di bawah 10 MB.', error: true);
+      final galat = galatBannerBergerak(
+        bytes: bytes,
+        aksesPremium: app.premiumAccess,
+        video: true,
+      );
+      if (galat != null) {
+        _info(galat, error: true);
         return;
       }
       setState(() => _busy = true);
@@ -1044,6 +1060,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             url: _avatarUrl,
                             size: 84,
                             frameId: user.avatarFrame,
+                            userId: user.id,
                             badgeColor: user.isDeveloper || user.isAdmin
                                 ? K.gold
                                 : null,
@@ -1208,7 +1225,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   Widget _bannerCard(BuildContext context, UserProfile user) {
-    final boleh = user.isPremium || user.isAdmin || user.isDeveloper;
+    final boleh = context.read<AppState>().premiumAccess;
     return _kartu(
       KyoraIcons.image,
       'Banner profil',
@@ -1416,6 +1433,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               url: _avatarUrl,
               size: 58,
               frameId: user.avatarFrame,
+              userId: user.id,
               badgeColor: user.isDeveloper || user.isAdmin ? K.gold : null,
             ),
             const SizedBox(width: 12),
@@ -1861,6 +1879,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               url: _avatarUrl,
               size: 40,
               frameId: id,
+              userId: context.read<AppState>().user?.id ?? '',
               badgeColor: colors.isEmpty ? K.muted : colors.first,
             ),
             const SizedBox(height: 5),

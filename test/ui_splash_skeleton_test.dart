@@ -100,8 +100,16 @@ void main() {
       expect(opacityLogo(tester), 1);
       expect(finished, isFalse);
       // Health menjawab: keluar memudar lalu selesai, tanpa error.
+      // Batas loop harus longgar: sisa hold splash (maks 1.150 ms)
+      // dihitung dari DateTime.now() asli, sedangkan Future.delayed-nya
+      // berjalan di jam palsu test. Di mesin cepat waktu nyata yang
+      // berlalu sebelum health menjawab kecil, jadi sisa hold hampir
+      // penuh dan total kebutuhan jam palsu (sisa + 150 ms + pudar
+      // keluar 420 ms + 2 frame) melewati 10 x 200 ms; di mesin lambat
+      // sisa hold menyusut dan 10 pump cukup. 30 x 200 ms memberi ruang
+      // di kedua keadaan tanpa mengubah yang diasertakan.
       health.complete(true);
-      for (var i = 0; i < 10 && !selesai; i++) {
+      for (var i = 0; i < 30 && !selesai; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
       expect(finished, isTrue);

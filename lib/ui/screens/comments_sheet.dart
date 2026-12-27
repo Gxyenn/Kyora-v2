@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
@@ -568,142 +569,27 @@ class _CommentsSheetState extends State<CommentsSheet> {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pad),
-          child: Container(
+          child: KeyedSubtree(
             key: _composerKey,
-            padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_replyTo != null)
-                        Container(
-                          margin: const EdgeInsets.only(top: 2, bottom: 4),
-                          padding: const EdgeInsets.fromLTRB(8, 3, 2, 3),
-                          decoration: BoxDecoration(
-                            color: K.accent.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(KyoraIcons.reply, size: 11, color: K.accent),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  'Membalas ${_replyTo!.authorName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: K.accent,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => setState(() => _replyTo = null),
-                                child: Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    KyoraIcons.close,
-                                    size: 13,
-                                    color: K.rose,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: TextField(
-                          controller: _input,
-                          focusNode: _focus,
-                          minLines: 1,
-                          maxLines: 6,
-                          maxLength: 2000,
-                          buildCounter:
-                              (
-                                _, {
-                                required currentLength,
-                                required isFocused,
-                                required maxLength,
-                              }) => null,
-                          textInputAction: TextInputAction.newline,
-                          onChanged: (_) => setState(() {}),
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 13.5,
-                            height: 19 / 13.5,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: hint,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+            child: BarInputChat(
+              controller: _input,
+              focusNode: _focus,
+              petunjuk: hint,
+              maxLength: 2000,
+              maxLines: 6,
+              textInputAction: TextInputAction.newline,
+              onChanged: (_) => setState(() {}),
+              onKirim: _send,
+              mengirim: _sending,
+              kirimAktif: canSend,
+              labelTunggu: _cooldown > 0 ? '$_cooldown' : null,
+              atas: [
+                if (_replyTo != null)
+                  ChatBalasBar(
+                    judul: 'Membalas ${_replyTo!.authorName}',
+                    cuplikan: _replyTo!.body,
+                    onBatal: () => setState(() => _replyTo = null),
                   ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: canSend ? _send : null,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: canSend ? K.primaryBrush : null,
-                      color: canSend ? null : K.elevated,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: _sending
-                        ? const SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : _cooldown > 0
-                        ? Text(
-                            '$_cooldown',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          )
-                        : Icon(
-                            KyoraIcons.send,
-                            size: 19,
-                            color: canSend ? Colors.white : K.muted,
-                          ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -1295,6 +1181,7 @@ class _CommentTile extends StatelessWidget {
               url: comment.authorAvatar,
               size: avatarSize,
               frameId: comment.authorAvatarFrame,
+              userId: comment.userId,
             ),
           ),
           const SizedBox(width: 10),

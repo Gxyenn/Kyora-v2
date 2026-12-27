@@ -21,7 +21,9 @@ class _FakeCatalog extends CatalogApi {
   Future<CatalogPage> Function(String mode, String? query, int page)? handler;
 
   @override
-  Future<List<Genre>> genres() async => [const Genre('Action', 'action')];
+  Future<List<Genre>> genres({String? mode}) async => [
+    const Genre('Action', 'action'),
+  ];
 
   @override
   Future<CatalogPage> list(
@@ -29,11 +31,14 @@ class _FakeCatalog extends CatalogApi {
     int page = 1,
     String? query,
     bool refresh = false,
+    String? mode,
+    String? orderby,
   }) {
-    calls.add((mode, actionIn, query));
+    final m = mode ?? this.mode;
+    calls.add((m, actionIn, query));
     final h = handler;
-    if (h != null) return h(mode, query, page);
-    return Future.value(_halaman(mode, query, page));
+    if (h != null) return h(m, query, page);
+    return Future.value(_halaman(m, query, page));
   }
 
   static CatalogPage _halaman(String mode, String? query, int page) =>

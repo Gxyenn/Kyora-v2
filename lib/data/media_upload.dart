@@ -99,3 +99,93 @@ String? galatGifAvatar({required Uint8List bytes, required bool aksesPremium}) {
   }
   return null;
 }
+
+/// Benar bila [url] adalah foto profil Google, yang bisa berupa GIF
+/// beranimasi walau tanpa ekstensi `.gif`.
+bool urlGoogle(String url) => url.contains('googleusercontent.com');
+
+/// Ubah alamat foto Google menjadi versi **gambar diam** (JPEG, bingkai
+/// pertama) dengan menambahkan opsi `-rj` (`urlAvatarStatis` Kotlin).
+/// Alamat lain dibiarkan apa adanya. Dipakai untuk pemilik non-Premium:
+/// GIF Google mereka tidak boleh bergerak.
+String urlAvatarStatis(String url) {
+  if (!urlGoogle(url)) return url;
+  final akhir = url.substring(url.lastIndexOf('/') + 1);
+  final idx = akhir.indexOf('=');
+  if (idx < 0) return '$url=s256-c-rj';
+  if (akhir.substring(idx).contains('-rj')) return url;
+  return '$url-rj';
+}
+
+/// Benar bila [url] mungkin gambar beranimasi sehingga tidak boleh
+/// di-resize saat dekode (resize membekukan GIF di bingkai pertama):
+/// berkas `.gif`, foto Google (bisa GIF), atau media server Kyora
+/// `/media/<uuid>` tanpa ekstensi statis yang jelas.
+bool mungkinBeranimasi(String url) {
+  if (urlGif(url) || urlGoogle(url)) return true;
+  final bersih = url.split('#').first.split('?').first.toLowerCase();
+  if (!bersih.contains('/media/')) return false;
+  return !const ['.jpg', '.jpeg', '.png', '.webp', '.mp4'].any(bersih.endsWith);
+}
+
+/// MIME unggahan dari isi berkas (magic bytes) lebih dulu, nama berkas
+/// hanya cadangan. Nama/MIME pemilih sering salah untuk GIF (mis. dari
+/// WhatsApp/papan ketik) dan MIME yang salah membuat server memperlakukan
+/// GIF sebagai gambar diam.
+String mimeUnggah(List<int> bytes, String nama) {
+  final dariIsi = mimeDariMagic(bytes);
+  if (dariIsi != null) return dariIsi;
+  final n = nama.toLowerCase();
+  if (n.endsWith('.gif')) return 'image/gif';
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  if (n.endsWith('.mp4')) return 'video/mp4';
+  return 'image/jpeg';
+}
+
+/// Pesan galat validasi banner bergerak (GIF/MP4), atau `null` bila boleh
+/// diunggah. Banner khusus Premium/admin/Developer/owner
+/// (`punyaAksesPremium`), di bawah 10 MB, isi harus benar GIF/MP4.
+String? galatBannerBergerak({
+  required Uint8List bytes,
+  required bool aksesPremium,
+  required bool video,
+}) {
+  if (!aksesPremium) {
+    return 'Banner gambar/GIF khusus Premium, admin, dan Developer. '
+        'Buka Premium untuk memasang banner di profilmu.';
+  }
+  if (bytes.length >= maksBackgroundByte) {
+    return 'Ukuran background harus di bawah 10 MB.';
+  }
+  final mime = mimeDariMagic(bytes);
+  if (video ? mime != 'video/mp4' : mime != 'image/gif') {
+    return 'Berkas bukan gambar JPEG/PNG/WebP/GIF atau video MP4 yang sah';
+  }
+  return null;
+}
+
+/// Pesan galat validasi lampiran chat/stiker, atau `null` bila boleh
+/// diunggah (mungkin setelah kompresi gambar statis). Persis
+/// `siapkanMedia` Kotlin: isi tak dikenal ditolak; GIF/MP4 melebihi
+/// [batasMedia] (stiker & chat 5 MB) ditolak karena tidak bisa dikompres
+/// tanpa membekukan animasi; gambar statis kegedean dikompres pemanggil.
+String? galatLampiranChat({
+  required Uint8List bytes,
+  required String jenis,
+  required String nama,
+}) {
+  final mime = mimeDariMagic(bytes);
+  if (mime == null) {
+    return 'Berkas bukan gambar JPEG/PNG/WebP/GIF atau video MP4 yang sah';
+  }
+  final batas = batasMedia(jenis);
+  if (bytes.length > batas && (mime == 'image/gif' || mime == 'video/mp4')) {
+    final mb = batas ~/ (1024 * 1024);
+    final saran = mime == 'image/gif'
+        ? ' Perkecil GIF (kurangi durasi/resolusi) lalu coba lagi.'
+        : '';
+    return 'Ukuran berkas melebihi batas $mb MB.$saran';
+  }
+  return null;
+}

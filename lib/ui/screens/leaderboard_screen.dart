@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/kyora_komponen.dart';
 import '../widgets/papan_clan.dart';
@@ -251,6 +252,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   rank: e.rank,
                   nama: e.username,
                   avatar: e.avatarUrl,
+                  userId: e.userId,
                   nilai: '${formatRupiah(e.totalDays)} hari',
                   keterangan: '${formatRupiah(e.recipients)} penerima',
                   bingkai: e.avatarFrame,
@@ -276,6 +278,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                 rank: e.rank,
                 nama: e.username,
                 avatar: e.avatarUrl,
+                userId: e.userId,
                 publicId: e.publicId,
                 bingkai: e.avatarFrame,
                 centang: warnaCentang(
@@ -334,6 +337,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   rank: e.rank,
                   nama: e.username,
                   avatar: e.avatarUrl,
+                  userId: e.userId,
                   nilai: 'Lv.${e.level}',
                   keterangan: '${formatRupiah(e.xp)} XP',
                   bingkai: e.avatarFrame,
@@ -359,6 +363,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                 rank: e.rank,
                 nama: e.username,
                 avatar: e.avatarUrl,
+                userId: e.userId,
                 publicId: e.publicId,
                 bingkai: e.avatarFrame,
                 centang: warnaCentang(
@@ -544,6 +549,7 @@ class _KartuPeringkat extends StatelessWidget {
     required this.rank,
     required this.nama,
     required this.avatar,
+    required this.userId,
     required this.publicId,
     required this.bingkai,
     required this.centang,
@@ -556,7 +562,15 @@ class _KartuPeringkat extends StatelessWidget {
   });
 
   final int rank;
-  final String nama, avatar, publicId, bingkai, tag, gayaTag, nilai, satuan;
+  final String nama,
+      avatar,
+      userId,
+      publicId,
+      bingkai,
+      tag,
+      gayaTag,
+      nilai,
+      satuan;
   final Color? centang;
   final BingkaiTagUser? bingkaiCentang;
   final String? info;
@@ -572,7 +586,13 @@ class _KartuPeringkat extends StatelessWidget {
       children: [
         LencanaPeringkat(rank, ukuran: 30),
         const SizedBox(width: K.space8),
-        AvatarPapan(url: avatar, nama: nama, size: 42, bingkai: bingkai),
+        AvatarPapan(
+          url: avatar,
+          nama: nama,
+          size: 42,
+          bingkai: bingkai,
+          userId: userId,
+        ),
         const SizedBox(width: K.space8),
         Expanded(
           child: Column(
@@ -607,6 +627,8 @@ class _KartuPeringkat extends StatelessWidget {
                     // Pita tag rakitan bebas (RoleTag delegasi TagUserBanner).
                     if (tag.trim().isNotEmpty)
                       RoleTag(label: tag, styleCode: gayaTag),
+                    // Badge clan (bila diketahui): diketuk masuk clan-nya.
+                    LencanaClanUser(userId, tinggi: 22),
                   ],
                 ),
               ),

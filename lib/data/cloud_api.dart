@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
 import 'models.dart';
-import '../ui/widgets/clan_badge.dart';
+import 'lencana_pengguna.dart';
 import 'extra_models.dart';
 import 'game_models.dart';
 
@@ -135,7 +135,7 @@ class CloudApi {
           _ => 'Server belum bisa memproses permintaan. Coba lagi nanti.',
         }, status: response.statusCode);
       }
-      catatLencanaClan(result);
+      catatLencanaPengguna(result);
       return result;
     } on AppFailure {
       rethrow;

@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/chat_gif.dart';
+import '../../data/media_upload.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -109,27 +112,26 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
       );
       return;
     }
-    final pick = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1080,
-      maxHeight: 1080,
-    );
+    // Tanpa maxWidth/maxHeight: pemilih yang me-resize akan membekukan
+    // stiker GIF jadi gambar diam. Kompresi statis dilakukan di bawah.
+    final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pick == null || !mounted) return;
     final bytes = await pick.readAsBytes();
     if (!mounted) return;
-    if (bytes.length > 10 * 1024 * 1024) {
-      message(context, const AppFailure('Ukuran stiker maksimal 10 MB.'));
+    final galat = galatLampiranChat(
+      bytes: bytes,
+      jenis: 'stiker',
+      nama: pick.name,
+    );
+    if (galat != null) {
+      message(context, AppFailure(galat));
       return;
     }
     setState(() => _uploading = true);
     try {
-      final mime = _mimeDari(pick.name);
+      final (siap, mime) = await siapkanLampiran(bytes, 'stiker', pick.name);
       final cloud = context.read<AppState>().cloud;
-      final url = await cloud.uploadMedia(
-        Uint8List.fromList(bytes),
-        mime,
-        'stiker',
-      );
+      final url = await cloud.uploadMedia(siap, mime, 'stiker');
       try {
         await cloud.stikerTambah(url);
       } catch (_) {
@@ -163,15 +165,6 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
   void _kirim(String url) {
     Navigator.pop(context);
     widget.onSend(url);
-  }
-
-  static String _mimeDari(String name) {
-    final n = name.toLowerCase();
-    if (n.endsWith('.gif')) return 'image/gif';
-    if (n.endsWith('.png')) return 'image/png';
-    if (n.endsWith('.webp')) return 'image/webp';
-    if (n.endsWith('.mp4')) return 'video/mp4';
-    return 'image/jpeg';
   }
 
   @override
@@ -607,9 +600,11 @@ class ReactionBar extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onReact(i),
               child: Container(
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 6,
+                  vertical: 7,
                 ),
                 decoration: BoxDecoration(
                   color: hasil?.mine == i
@@ -620,7 +615,7 @@ class ReactionBar extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(_icons[i].$1, size: 14, color: _icons[i].$2),
+                    Icon(_icons[i].$1, size: 16, color: _icons[i].$2),
                     if ((hasil?.counts.length ?? 0) > i &&
                         hasil!.counts[i] > 0) ...[
                       const SizedBox(width: 4),
@@ -747,6 +742,51 @@ class _PollDialogState extends State<PollDialog> {
   );
 }
 
+/// Siapkan lampiran chat/stiker untuk diunggah (`siapkanMedia` Kotlin):
+/// GIF/MP4 apa adanya supaya tetap bergerak (sudah divalidasi
+/// [galatLampiranChat]); gambar statis yang melebihi batas jenisnya
+/// diperkecil + dikompres JPEG sampai muat.
+Future<(Uint8List, String)> siapkanLampiran(
+  Uint8List bytes,
+  String jenis,
+  String nama,
+) async {
+  final mime = mimeUnggah(bytes, nama);
+  if (bytes.length <= batasMedia(jenis) ||
+      mime == 'image/gif' ||
+      mime == 'video/mp4') {
+    return (bytes, mime);
+  }
+  final hasil = await compute(_kompresStatis, (bytes, batasMedia(jenis)));
+  if (hasil == null) {
+    throw const AppFailure(
+      'Berkas bukan gambar JPEG/PNG/WebP/GIF atau video MP4 yang sah',
+    );
+  }
+  return (hasil, 'image/jpeg');
+}
+
+Uint8List? _kompresStatis((Uint8List, int) masukan) {
+  final (bytes, batas) = masukan;
+  var gambar = img.decodeImage(bytes);
+  if (gambar == null) return null;
+  // Sisi terpanjang 1600, lalu mutu JPEG turun bertahap sampai muat.
+  if (gambar.width > 1600 || gambar.height > 1600) {
+    gambar = gambar.width >= gambar.height
+        ? img.copyResize(gambar, width: 1600)
+        : img.copyResize(gambar, height: 1600);
+  }
+  for (final mutu in const [88, 76, 64, 52, 40]) {
+    final jadi = img.encodeJpg(gambar, quality: mutu);
+    if (jadi.length <= batas) return jadi;
+  }
+  final kecil = img.copyResize(
+    gambar,
+    width: (gambar.width * 0.6).round().clamp(1, 1600),
+  );
+  return img.encodeJpg(kecil, quality: 40);
+}
+
 /// Helper unggah foto chat; mengembalikan URL media atau melempar error.
 Future<String> uploadChatPhoto({
   required BuildContext context,
@@ -755,18 +795,10 @@ Future<String> uploadChatPhoto({
 }) async {
   final cloud = context.read<AppState>().cloud;
   final bytes = await file.readAsBytes();
-  if (bytes.length > 8 * 1024 * 1024) {
-    throw const AppFailure('Ukuran foto maksimal 8 MB.');
-  }
-  final name = file.name.toLowerCase();
-  final mime = name.endsWith('.gif')
-      ? 'image/gif'
-      : name.endsWith('.png')
-      ? 'image/png'
-      : name.endsWith('.webp')
-      ? 'image/webp'
-      : 'image/jpeg';
-  return cloud.uploadMedia(Uint8List.fromList(bytes), mime, jenis);
+  final galat = galatLampiranChat(bytes: bytes, jenis: jenis, nama: file.name);
+  if (galat != null) throw AppFailure(galat);
+  final (siap, mime) = await siapkanLampiran(bytes, jenis, file.name);
+  return cloud.uploadMedia(siap, mime, jenis);
 }
 
 /// MIME helper untuk nama berkas.

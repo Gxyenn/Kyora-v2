@@ -313,6 +313,35 @@ abstract final class K {
     return palet[(h & 0x7fffffff) % palet.length];
   }
 
+  // --- Ikon: satu bahasa di semua permukaan utama ---
+  /// Ikon kecil di dalam baris/chip (hapus di kartu, chevron, info).
+  static const double ikonKecil = 18;
+
+  /// Ikon menu/baris daftar (kotak 40dp profil, tombol chat).
+  static const double ikonMenu = 20;
+
+  /// Ikon aksi utama: navbar, header, tombol ikon mandiri.
+  static const double ikonAksi = 22;
+
+  /// Area sentuh minimum tombol ikon (navbar/chat/header).
+  static const double sentuhMin = 44;
+
+  // --- Chat: tenang & selaras latar Home (tanpa tema obrolan) ---
+  /// Gelembung pesan sendiri: aksen aktif transparan, bukan gradien tema.
+  static Color get chatBubbleSendiri => action.withValues(alpha: 0.20);
+
+  /// Gelembung pesan orang lain/pengumuman: kaca putih tipis kartu.
+  static const Color chatBubbleLain = kartuTipis;
+
+  /// Bar/dock input chat: permukaan sheet solid yang sama dengan navbar.
+  static const Color chatBar = sheetSurface;
+
+  /// Isian tombol aksi di bar input (stiker/foto/gift): netral.
+  static const Color chatAksiIsi = secondary;
+
+  /// Isian panel balas/edit di atas kolom tulis.
+  static Color get chatBalasIsi => action.withValues(alpha: 0.12);
+
   static Color get pilihanBrush => action.withValues(alpha: 0.28);
   static Color get tagIsi => action.withValues(alpha: 0.30);
   static Color get tagTeks => Color.lerp(text, accent, 0.35)!;
@@ -507,10 +536,14 @@ abstract final class K {
           ),
         ),
       ),
+      // Ikon bawaan satu ukuran/warna; penyimpangan harus eksplisit per
+      // permukaan (semantik: rose = hapus/bahaya, aksen = aktif).
+      iconTheme: const IconThemeData(color: text, size: ikonAksi),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          minimumSize: const Size(44, 44),
+          minimumSize: const Size(sentuhMin, sentuhMin),
           foregroundColor: text,
+          iconSize: ikonAksi,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

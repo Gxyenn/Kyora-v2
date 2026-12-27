@@ -24,10 +24,26 @@ class CatalogApi {
   final Map<String, Future<AnimeDetail>> _details = {};
   String _mode = 'anime';
 
+  /// Mode katalog yang didukung UI + proksi backend. `music` VelyDocs
+  /// belum punya mode UI maupun rute proksi, jadi tidak diterima di sini
+  /// (nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404).
+  static const modeDidukung = ['anime', 'donghua', 'manga', 'manhwa', 'manhua'];
+  static String normalisasiMode(String? value) {
+    final m = value?.trim().toLowerCase() ?? '';
+    return modeDidukung.contains(m) ? m : 'anime';
+  }
+
+  static bool isKomikMode(String mode) =>
+      const ['manga', 'manhwa', 'manhua'].contains(mode);
+
+  /// Slug chapter komik (bukan donghua): penentu Reader vs Watch.
+  static bool slugKomik(String slug) => isKomikMode(modeSlug(slug));
+
   String get mode => _mode;
   set mode(String value) {
-    if (_mode == value) return;
-    _mode = value;
+    final m = normalisasiMode(value);
+    if (_mode == m) return;
+    _mode = m;
     _memory.clear();
     _details.clear();
   }
@@ -39,7 +55,7 @@ class CatalogApi {
     'manhua': 'mh--',
   };
 
-  bool get komik => const ['manga', 'manhwa', 'manhua'].contains(_mode);
+  bool get komik => isKomikMode(_mode);
   String _polos(String slug) {
     for (final p in _prefixMode.values) {
       if (slug.startsWith(p)) return slug.substring(p.length);
@@ -84,11 +100,25 @@ class CatalogApi {
     return '$root/$mode';
   }
 
-  Uri uri(String path, [Map<String, String> query = const {}, String? mode]) =>
-      Uri.parse('${_baseUntuk(mode ?? _mode)}/$path').replace(
-        // Tanpa `source` dan tanpa kunci katalog: keduanya urusan server.
-        queryParameters: query.isEmpty ? null : query,
+  Uri uri(String path, [Map<String, String> query = const {}, String? mode]) {
+    // Parameter legacy `source`/`src`/`provider` membuat VelyDocs v3
+    // membalas 404; kunci katalog urusan server dan tidak pernah dikirim
+    // klien. Saring di satu-satunya pembangun URL katalog ini.
+    final bersih = Map<String, String>.of(query)
+      ..removeWhere(
+        (k, _) => const {
+          'source',
+          'src',
+          'provider',
+          'key',
+          'apikey',
+          'api_key',
+        }.contains(k.toLowerCase()),
       );
+    return Uri.parse(
+      '${_baseUntuk(normalisasiMode(mode ?? _mode))}/$path',
+    ).replace(queryParameters: bersih.isEmpty ? null : bersih);
+  }
 
   Future<Json> request(
     String path, {
@@ -98,9 +128,12 @@ class CatalogApi {
     Duration ttl = const Duration(minutes: 10),
     String? mode,
   }) async {
-    final m = mode ?? _mode;
+    final m = normalisasiMode(mode ?? _mode);
     // Cache identifiers intentionally do not contain API credentials.
-    final key = 'catalog:$m:$path:${Uri(queryParameters: query).query}';
+    // `refresh` bukan identitas data: hasil refresh harus memperbarui
+    // entri cache yang sama dengan request normal berikutnya.
+    final keyQuery = Map<String, String>.of(query)..remove('refresh');
+    final key = 'catalog:$m:$path:${Uri(queryParameters: keyQuery).query}';
     if (!fresh && cache) {
       final local = _memory[key] ?? _read(key);
       if (local != null &&
@@ -109,13 +142,16 @@ class CatalogApi {
         return objectOf(local['body']);
       }
     }
-    if (_pending.containsKey(key)) return _pending[key]!;
+    // Request fresh tidak ikut antrean request normal yang sedang jalan
+    // (hasilnya bisa dari cache upstream lama).
+    final pendingKey = fresh ? '$key#fresh' : key;
+    if (_pending.containsKey(pendingKey)) return _pending[pendingKey]!;
     final work = _fetch(path, query, key, cache, fresh, m);
-    _pending[key] = work;
+    _pending[pendingKey] = work;
     try {
       return await work;
     } finally {
-      _pending.remove(key);
+      _pending.remove(pendingKey);
     }
   }
 
@@ -155,12 +191,16 @@ class CatalogApi {
           )
           .timeout(const Duration(seconds: 35));
       if (response.statusCode != 200) {
-        throw AppFailure(
-          response.statusCode == 429
-              ? 'Katalog sedang sibuk. Tunggu sebentar lalu coba lagi.'
-              : 'Katalog belum bisa dimuat. Coba lagi.',
-          status: response.statusCode,
-        );
+        // Petakan status VelyDocs v3 (400/401/403/404/429/502) ke pesan
+        // aman tanpa menggemakan body upstream ke UI/log.
+        throw AppFailure(switch (response.statusCode) {
+          400 => 'Permintaan katalog tidak valid.',
+          401 || 403 => 'Judul ini tidak tersedia di Kyora.',
+          404 => 'Judul atau episode ini tidak ditemukan.',
+          429 => 'Katalog sedang sibuk. Tunggu sebentar lalu coba lagi.',
+          502 || 503 => 'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
+          _ => 'Katalog belum bisa dimuat. Coba lagi.',
+        }, status: response.statusCode);
       }
       final result = objectOf(jsonDecode(response.body));
       if (result['success'] == false) {
@@ -213,6 +253,8 @@ class CatalogApi {
     int page = 1,
     String? query,
     bool refresh = false,
+    String? mode,
+    String? orderby,
   }) async {
     final action = switch (actionIn) {
       'recent-updates' => 'ongoing',
@@ -220,11 +262,19 @@ class CatalogApi {
       'anime-list' => 'completed',
       _ => actionIn,
     };
-    final m = _mode;
+    final m = normalisasiMode(mode ?? _mode);
     final params = <String, String>{
       'page': '$page',
       if (query != null && query.isNotEmpty) 'q': query,
-      if (action == 'recommended') 'orderby': 'rating',
+      // `orderby` hanya ada di recommended anime/donghua v3; komik tidak.
+      if (action == 'recommended' && !isKomikMode(m))
+        'orderby':
+            const {'rating', 'views', 'latest', 'title'}.contains(orderby)
+            ? orderby!
+            : 'rating',
+      // Refresh harus sampai ke upstream (bypass cache VelyDocs), bukan
+      // hanya melewati cache lokal klien.
+      if (refresh) 'refresh': 'true',
     };
     // Mode dipaku selama satu panggilan: ganti mode di tengah request
     // (mis. pencarian kosong lalu coba fresh) tidak boleh membuat
@@ -234,9 +284,14 @@ class CatalogApi {
       await request(action, fresh: refresh, query: params, mode: m),
       requestedPage: page,
     );
-    if (action == 'search' && page == 1 && result.items.isEmpty) {
+    if (action == 'search' && page == 1 && result.items.isEmpty && !refresh) {
       result = CatalogPage.fromJson(
-        await request(action, fresh: true, query: params, mode: m),
+        await request(
+          action,
+          fresh: true,
+          query: {...params, 'refresh': 'true'},
+          mode: m,
+        ),
         requestedPage: page,
       );
     }
@@ -247,20 +302,29 @@ class CatalogApi {
     return result;
   }
 
-  Future<CatalogPage> byType(String slug, {int page = 1}) =>
-      list('type/${Uri.encodeComponent(slug)}', page: page);
+  Future<CatalogPage> byType(String slug, {int page = 1, String? mode}) =>
+      list('type/${Uri.encodeComponent(slug)}', page: page, mode: mode);
 
   /// Jelajah tipe persis Kotlin: katalog komik tidak punya endpoint tipe,
   /// pilihannya daftar yang tersedia (`ongoing`/`completed`/`popular`).
-  Future<CatalogPage> jelajahTipe(String slug, {int page = 1}) =>
-      komik ? list(slug, page: page) : byType(slug, page: page);
+  Future<CatalogPage> jelajahTipe(String slug, {int page = 1, String? mode}) {
+    final m = normalisasiMode(mode ?? _mode);
+    return isKomikMode(m)
+        ? list(slug, page: page, mode: m)
+        : byType(slug, page: page, mode: m);
+  }
 
   /// A–Z: endpoint `az` sudah tidak ada, jadi beberapa halaman pencarian
   /// dibaca lalu disaring berdasarkan huruf awal judul (port `byLetter`
   /// Kotlin persis): huruf pertama label yang dipakai ("0-9" -> '0',
   /// "#" -> kueri '0' + judul diawali non-huruf), baca sampai terkumpul
   /// 12 judul / 4 halaman pencarian / halaman terakhir.
-  Future<CatalogPage> byLetter(String letter, {int page = 1}) async {
+  Future<CatalogPage> byLetter(
+    String letter, {
+    int page = 1,
+    String? mode,
+  }) async {
+    final m = normalisasiMode(mode ?? _mode);
     final huruf = letter.trim().isEmpty ? '' : letter.trim().substring(0, 1);
     final kueri = (huruf == '#' || huruf.isEmpty) ? '0' : huruf;
     bool cocok(Anime a) {
@@ -278,7 +342,7 @@ class CatalogApi {
     var dibaca = 0;
     var next = 0;
     while (hasil.length < 12 && lanjut && dibaca < 4) {
-      final hal = await list('search', page: p, query: kueri);
+      final hal = await list('search', page: p, query: kueri, mode: m);
       hasil.addAll(hal.items.where(cocok));
       lanjut = hal.hasNext;
       next = hal.nextPage;
@@ -292,8 +356,13 @@ class CatalogApi {
     );
   }
 
-  Future<List<Genre>> genres() async =>
-      objectsOf((await request('genres'))['data'])
+  Future<List<Genre>> genres({String? mode}) async =>
+      objectsOf(
+            (await request(
+              'genres',
+              mode: normalisasiMode(mode ?? _mode),
+            ))['data'],
+          )
           .map(Genre.fromJson)
           .where(
             (g) =>
@@ -320,29 +389,47 @@ class CatalogApi {
           ),
         );
         if (m == 'anime') return raw;
-        Map<String, dynamic> markAnime(Anime a) {
-          final json = a.toJson();
-          json['slug'] = _tandaiUntuk(a.slug, m);
-          if (a.episodeSlug.isNotEmpty) {
-            json['episode_slug'] = _tandaiUntuk(a.episodeSlug, m);
-          }
-          return json;
-        }
-
+        // Tandai slug pada payload mentah (bukan lewat toJson yang
+        // membuang synopsis/genres/updated kartu rekomendasi v3).
+        Map<String, dynamic> markCard(Json j) => {
+          ...j,
+          'slug': _tandaiUntuk(textOf(j['slug']), m),
+          if (textOf(j['episode_slug']).isNotEmpty)
+            'episode_slug': _tandaiUntuk(textOf(j['episode_slug']), m),
+          if (textOf(j['latest_chapter_slug']).isNotEmpty)
+            'latest_chapter_slug': _tandaiUntuk(
+              textOf(j['latest_chapter_slug']),
+              m,
+            ),
+        };
+        final episodes = [
+          for (final e in raw.episodes)
+            {
+              'slug': _tandaiUntuk(e.slug, m),
+              'title': e.title,
+              'episode_number': e.number,
+              'chapter_number': e.number,
+            },
+        ];
         return AnimeDetail.fromJson({
           ...raw.metadata,
           'slug': _tandaiUntuk(raw.anime.slug, m),
           'episode_slug': _tandaiUntuk(raw.anime.episodeSlug, m),
-          'episodes': [
-            for (final e in raw.episodes)
-              {
-                'slug': _tandaiUntuk(e.slug, m),
-                'title': e.title,
-                'episode_number': e.number,
-              },
-          ],
-          'related_anime': raw.related.map(markAnime).toList(),
-          'recommendations': raw.recommendations.map(markAnime).toList(),
+          if (textOf(raw.metadata['latest_chapter_slug']).isNotEmpty)
+            'latest_chapter_slug': _tandaiUntuk(
+              textOf(raw.metadata['latest_chapter_slug']),
+              m,
+            ),
+          'episodes': episodes,
+          // `chapters` mentah ikut ditandai supaya tidak ada slug polos
+          // mode lain yang tertinggal di metadata detail komik.
+          'chapters': episodes,
+          'related_anime': objectsOf(
+            raw.metadata['related_anime'],
+          ).map(markCard).toList(),
+          'recommendations': objectsOf(
+            raw.metadata['recommendations'],
+          ).map(markCard).toList(),
         });
       } finally {
         _details.remove(slug);
@@ -360,29 +447,54 @@ class CatalogApi {
     return value;
   }
 
-  Future<EpisodeVideo> episode(String slug) async {
+  /// Episode anime/donghua. [server] diteruskan sebagai `?server=` v3
+  /// (1/2/3) bila pemanggil memang memilih server yang stream-nya belum
+  /// ikut di response awal; tanpa itu server bawaan upstream dipakai dan
+  /// seluruh `servers[]` tetap dibaca.
+  Future<EpisodeVideo> episode(String slug, {int? server}) async {
     final m = modeSlug(slug);
     final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
+    final serverQuery = (server != null && server >= 1 && server <= 3)
+        ? {'server': '$server'}
+        : const <String, String>{};
     Json response;
     try {
       response = await request(
         path,
         mode: m,
         cache: false,
-        query: {
-          'refresh': 'true',
-          '_t': '${DateTime.now().millisecondsSinceEpoch}',
-        },
+        query: {'refresh': 'true', ...serverQuery},
       );
     } catch (_) {
-      response = await request(
-        path,
-        mode: m,
-        cache: false,
-        query: {'_t': '${DateTime.now().millisecondsSinceEpoch}'},
-      );
+      // Tanpa parameter tak terdokumentasi (`_t` lama dibuang): cukup
+      // ulangi tanpa refresh, cache lokal tetap dilewati.
+      response = await request(path, mode: m, cache: false, query: serverQuery);
     }
-    return EpisodeVideo.fromJson(objectOf(response['data']));
+    final data = objectOf(response['data']);
+    if (m == 'anime') return EpisodeVideo.fromJson(data);
+    // Slug navigasi/seri/daftar episode donghua wajib bertanda mode,
+    // kalau tidak episode berikut dicari ke katalog anime (404).
+    String? tandaiNav(String key) {
+      final v = textOf(objectOf(data['navigation'])[key]);
+      return v.isEmpty ? null : _tandaiUntuk(v, m);
+    }
+
+    final seriKey = data.containsKey('donghua') ? 'donghua' : 'anime';
+    final seri = objectOf(data[seriKey]);
+    final ep = objectOf(data['episode']);
+    return EpisodeVideo.fromJson({
+      ...data,
+      seriKey: {...seri, 'slug': _tandaiUntuk(textOf(seri['slug']), m)},
+      'episode': {...ep, 'slug': _tandaiUntuk(textOf(ep['slug']), m)},
+      'navigation': {
+        'prev_episode': tandaiNav('prev_episode'),
+        'next_episode': tandaiNav('next_episode'),
+      },
+      'all_episodes': [
+        for (final e in objectsOf(data['all_episodes']))
+          {...e, 'slug': _tandaiUntuk(textOf(e['slug']), m)},
+      ],
+    });
   }
 
   Future<ChapterPage> chapter(String slug) async {
@@ -401,8 +513,11 @@ class CatalogApi {
     }
 
     final komik = objectOf(data['comic']);
+    final bab = objectOf(data['chapter']);
     return ChapterPage.fromJson({
       ...data,
+      'slug': _tandaiUntuk(textOf(bab['slug'], _polos(slug)), m),
+      'chapter': {...bab, 'slug': _tandaiUntuk(textOf(bab['slug']), m)},
       'navigation': {
         'prev_chapter': tandai('prev_chapter'),
         'next_chapter': tandai('next_chapter'),
@@ -417,18 +532,40 @@ class CatalogApi {
     });
   }
 
-  Future<List<ScheduleDay>> schedule() async {
-    final m = _mode;
+  Future<List<ScheduleDay>> schedule({String? mode, String? day}) async {
+    final m = normalisasiMode(mode ?? _mode);
     // Katalog komik tidak punya endpoint jadwal: disusun dari waktu update
     // daftar ongoing (Kotlin `VelyApi.rilisTerbaru`).
-    if (komik) return _rilisTerbaru(m);
-    final raw = objectsOf((await request('schedule', mode: m))['data']);
+    if (isKomikMode(m)) return _rilisTerbaru(m);
+    final hari = day?.trim().toLowerCase() ?? '';
+    final raw = objectsOf(
+      (await request(
+        'schedule',
+        mode: m,
+        // Filter hari v3: senin..minggu; nilai lain tidak dikirim
+        // (upstream membalas 400 untuk `day` tak dikenal).
+        query:
+            const {
+              'senin',
+              'selasa',
+              'rabu',
+              'kamis',
+              'jumat',
+              'sabtu',
+              'minggu',
+            }.contains(hari)
+            ? {'day': hari}
+            : const {},
+      ))['data'],
+    );
     for (final day in raw) {
       day['items'] = [
         for (final item in objectsOf(day['items']))
           {
             ...item,
             'slug': _tandaiUntuk(textOf(item['slug']), m),
+            if (textOf(item['episode_slug']).isNotEmpty)
+              'episode_slug': _tandaiUntuk(textOf(item['episode_slug']), m),
             // Jadwal donghua menyertakan jam tayang, ditampilkan di tempat
             // tanggal (Kotlin `parseSchedule`).
             if (textOf(item['time']).isNotEmpty) 'aired': textOf(item['time']),
@@ -496,6 +633,7 @@ List<(String, String)> opsiTipeKatalog(String mode) => switch (mode) {
   'donghua' => const [
     ('donghua', 'Donghua'),
     ('movie', 'Movie'),
+    ('film', 'Film'),
     ('ova', 'OVA'),
     ('ona', 'ONA'),
     ('special', 'Special'),

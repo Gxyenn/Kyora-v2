@@ -78,7 +78,7 @@ class Poster extends StatelessWidget {
       width: width,
       height: height,
       child: const Center(
-        child: Icon(Icons.movie_outlined, color: K.muted, size: 32),
+        child: Icon(KyoraIcons.movieCreation, color: K.muted, size: 32),
       ),
     );
     return Semantics(
@@ -96,9 +96,10 @@ class Poster extends StatelessWidget {
               fadeInDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : K.motion,
-              // GIF (mis. avatar Premium) jangan di-resize: dekode ukuran
+              // Gambar beranimasi (GIF avatar Premium, foto Google, media
+              // server tanpa ekstensi) jangan di-resize: dekode ukuran
               // cache membekukan animasinya di bingkai pertama.
-              memCacheWidth: urlGif(url)
+              memCacheWidth: mungkinBeranimasi(url)
                   ? null
                   : width == null
                   ? 900
@@ -115,7 +116,7 @@ class StatusPanel extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
-    this.icon = Icons.wifi_off_rounded,
+    this.icon = KyoraIcons.cloudOff,
     this.onRetry,
     this.action = 'Coba lagi',
   });

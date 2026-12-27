@@ -192,8 +192,13 @@ class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
 
   void _buatPager(String slug) {
     final api = context.read<AppState>().catalog;
+    final mode = api.mode;
     _pager = PagerKatalog(
-      (page) => api.list('genre/${Uri.encodeComponent(slug)}', page: page),
+      (page) => api.list(
+        'genre/${Uri.encodeComponent(slug)}',
+        page: page,
+        mode: mode,
+      ),
       onChanged: () {
         if (mounted) setState(() {});
       },
@@ -294,8 +299,9 @@ class _TypeBrowseScreenState extends State<TypeBrowseScreen> {
 
   void _buatPager(String slug) {
     final api = context.read<AppState>().catalog;
+    final mode = api.mode;
     _pager = PagerKatalog(
-      (page) => api.jelajahTipe(slug, page: page),
+      (page) => api.jelajahTipe(slug, page: page, mode: mode),
       onChanged: () {
         if (mounted) setState(() {});
       },
@@ -380,8 +386,9 @@ class _AzBrowseScreenState extends State<AzBrowseScreen> {
 
   void _buatPager(String huruf) {
     final api = context.read<AppState>().catalog;
+    final mode = api.mode;
     _pager = PagerKatalog(
-      (page) => api.byLetter(huruf, page: page),
+      (page) => api.byLetter(huruf, page: page, mode: mode),
       onChanged: () {
         if (mounted) setState(() {});
       },

@@ -165,10 +165,19 @@ class Anime {
     source: textOf(json['source']),
     relation: textOf(json['relation']),
     synopsis: textOf(json['synopsis']),
-    studio: textOf(json['studio'], textOf(json['studios'])),
-    genres: parseGenreFleksibel(
-      json['genres'] ?? json['genre'],
-    ).map((g) => g.name).toList(),
+    // Kartu donghua membawa `network`, kartu komik `author`/`theme`
+    // sebagai pengganti studio/genre (VelyDocs v3).
+    studio: textOf(
+      json['studio'],
+      textOf(json['studios'], textOf(json['network'], textOf(json['author']))),
+    ),
+    genres: () {
+      final g = parseGenreFleksibel(
+        json['genres'] ?? json['genre'],
+      ).map((g) => g.name).toList();
+      final theme = textOf(json['theme']);
+      return g.isNotEmpty || theme.isEmpty ? g : [theme];
+    }(),
     // Kotlin `tanggal`: aired/released/.../updated, hanya tanggal mulai.
     // Untuk komik ini teks relatif ("3 jam lalu") sumber jadwal rilis.
     tanggal: _tanggal(json),
@@ -359,13 +368,13 @@ class AnimeDetail {
       ),
       duration = textOf(j['duration']),
       season = textOf(j['season']),
-      studio = textOf(j['studio'], textOf(j['author'])),
+      studio = textOf(j['studio'], textOf(j['network'], textOf(j['author']))),
       aired = textOf(j['aired'], textOf(j['released'])),
       country = textOf(j['country']),
       adaptation = textOf(j['adaptation']),
       demographic = textOf(j['demographic']),
       theme = textOf(j['theme']),
-      quality = textOf(j['quality']),
+      quality = textOf(j['quality'], textOf(j['format'])),
       fansCount = textOf(j['fans_count']),
       ageRating = textOf(j['age_rating']),
       credit = textOf(j['credit']),
@@ -842,10 +851,14 @@ class VideoStream {
     final lower = url.toLowerCase();
     final path = lower.split('?').first;
     final t = type.toLowerCase();
-    return t == 'hls' || t.contains('mpegurl') || path.endsWith('.m3u8');
+    // VelyDocs v3 memakai type `m3u8`/`mp4`, bukan `hls`.
+    return t == 'hls' ||
+        t == 'm3u8' ||
+        t.contains('mpegurl') ||
+        path.endsWith('.m3u8');
   }
 
-  bool get needsHlsHint => url.toLowerCase().split('?').first.endsWith('.m3u8');
+  bool get needsHlsHint => isHls;
 }
 
 class VideoServer {
@@ -1095,32 +1108,31 @@ class EpisodeVideo {
         .where((e) => e.key.toLowerCase() == name.toLowerCase())
         .firstOrNull
         ?.value;
-    void remove(String name) {
-      props.removeWhere((k, _) => k.toLowerCase() == name.toLowerCase());
-    }
-
     put(headers, overwrite: true);
     put(stream.headers, overwrite: true);
     if (get('User-Agent') == null) {
       props['User-Agent'] = AppConfig.streamAgent;
     }
+    // Header dari response API adalah yang wajib (VelyDocs v3: baca
+    // `streams[].headers` dinamis, jangan hardcode). Pasangan
+    // Referer/Origin dilengkapi dari header API dulu; header tetap per
+    // host hanya mengisi yang masih kosong — sebelumnya ia menimpa
+    // Referer anime-indo/ok.ru/pixeldrain dari API (HLS generik jadi
+    // xtwap).
+    final referer = get('Referer');
+    final origin = get('Origin');
+    if (referer != null && origin == null) {
+      final uri = Uri.tryParse(referer);
+      if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+        props['Origin'] = '${uri.scheme}://${uri.host}';
+      }
+    } else if (origin != null && referer == null) {
+      props['Referer'] =
+          '${origin.trimRight().replaceFirst(RegExp(r'/+$'), '')}/';
+    }
     final fixed = headerStream(stream.url);
     if (fixed != null) {
-      remove('Referer');
-      remove('Origin');
-      put(fixed, overwrite: true);
-    } else {
-      final referer = get('Referer');
-      final origin = get('Origin');
-      if (referer != null && origin == null) {
-        final uri = Uri.tryParse(referer);
-        if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
-          props['Origin'] = '${uri.scheme}://${uri.host}';
-        }
-      } else if (origin != null && referer == null) {
-        props['Referer'] =
-            '${origin.trimRight().replaceFirst(RegExp(r'/+$'), '')}/';
-      }
+      put(fixed, overwrite: false);
     }
     return props;
   }
@@ -1135,6 +1147,23 @@ class EpisodeVideo {
     }
     return props;
   }
+}
+
+/// URL unduhan langsung dari tautan unduhan katalog. `downloads[]`
+/// VelyDocs v3 berisi halaman host (mis. `pixeldrain.com/u/<id>`),
+/// bukan berkas; bentuk langsungnya `pixeldrain.com/api/file/<id>`
+/// (sama seperti stream donghua di dokumentasi). URL lain apa adanya.
+String urlUnduhLangsung(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null) return url;
+  final seg = uri.pathSegments;
+  if (uri.host.contains('pixeldrain') &&
+      seg.length == 2 &&
+      seg.first == 'u' &&
+      seg.last.isNotEmpty) {
+    return uri.replace(pathSegments: ['api', 'file', seg.last]).toString();
+  }
+  return url;
 }
 
 /// Peringkat angka kualitas — port `KyoraDownloads.peringkat` Kotlin.

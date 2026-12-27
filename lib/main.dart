@@ -11,7 +11,6 @@ import 'data/download_service.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
 import 'state/mini_player.dart';
-import 'ui/chat_theme.dart';
 import 'ui/gate_logic.dart';
 import 'ui/screens/downloads_screen.dart';
 import 'ui/screens/home_screen.dart';
@@ -388,13 +387,6 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
     if (bersihkanTema) {
       unawaited(ThemeController.instance.load(app.preferences));
-      unawaited(
-        ChatThemeStore.instance.load(
-          prefs: app.preferences,
-          premiumAccess: app.premiumAccess,
-          akunId: app.user?.id,
-        ),
-      );
     }
     _timerBroadcast?.cancel();
     _broadcastTerjadwal = null;

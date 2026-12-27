@@ -10,6 +10,7 @@ import '../kyora_icons.dart';
 import 'clan_screen.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/profile_backdrop.dart';
@@ -264,6 +265,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             url: p.avatarUrl,
                             size: 96,
                             frameId: p.avatarFrame,
+                            userId: p.id,
                             badgeColor: p.isAdmin || p.isDeveloper
                                 ? K.gold
                                 : null,
@@ -375,6 +377,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       fontSize: 11,
                       tampilkanSemua: true,
                     ),
+                    // Badge clan: diketuk masuk clan-nya.
+                    LencanaClanUser(p.id),
                   ],
                 ),
                 _kartuClanPublik(p),

@@ -256,12 +256,9 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   }
 
   Future<void> _photo() async {
-    final pick = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 88,
-    );
+    // Tanpa maxWidth/imageQuality: pemilih yang me-resize akan membekukan
+    // GIF jadi gambar diam. Kompresi statis dilakukan saat unggah.
+    final pick = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (pick == null || !mounted) return;
     final cloud = context.read<AppState>().cloud;
     String? fotoTerunggah;
@@ -298,25 +295,38 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(KyoraIcons.reply),
+              leading: const Icon(
+                KyoraIcons.reply,
+                size: K.ikonAksi,
+                color: K.secondaryText,
+              ),
               title: const Text('Balas'),
               onTap: () => Navigator.pop(sheet, 'reply'),
             ),
             ListTile(
-              leading: const Icon(KyoraIcons.person),
+              leading: const Icon(
+                KyoraIcons.person,
+                size: K.ikonAksi,
+                color: K.secondaryText,
+              ),
               title: Text('Lihat profil ${m.name}'),
               onTap: () => Navigator.pop(sheet, 'profile'),
             ),
             if (m.canEditBy(me))
               ListTile(
-                leading: Icon(KyoraIcons.edit, color: K.accent),
+                leading: const Icon(
+                  KyoraIcons.edit,
+                  size: K.ikonAksi,
+                  color: K.secondaryText,
+                ),
                 title: const Text('Edit'),
                 onTap: () => Navigator.pop(sheet, 'edit'),
               ),
             if (mine)
               ListTile(
                 leading: const Icon(
-                  Icons.delete_outline_rounded,
+                  KyoraIcons.deleteSweep,
+                  size: K.ikonAksi,
                   color: K.rose,
                 ),
                 title: const Text('Hapus pesan'),
@@ -325,19 +335,28 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             if (!mine && widget.canModerate) ...[
               ListTile(
                 leading: const Icon(
-                  Icons.delete_outline_rounded,
+                  KyoraIcons.deleteSweep,
+                  size: K.ikonAksi,
                   color: K.rose,
                 ),
                 title: const Text('Hapus (moderasi)'),
                 onTap: () => Navigator.pop(sheet, 'delete'),
               ),
               ListTile(
-                leading: const Icon(KyoraIcons.volumeOff),
+                leading: const Icon(
+                  KyoraIcons.volumeOff,
+                  size: K.ikonAksi,
+                  color: K.secondaryText,
+                ),
                 title: const Text('Bisukan 30 menit'),
                 onTap: () => Navigator.pop(sheet, 'mute'),
               ),
               ListTile(
-                leading: Icon(KyoraIcons.volumeUp, color: K.accent),
+                leading: const Icon(
+                  KyoraIcons.volumeUp,
+                  size: K.ikonAksi,
+                  color: K.secondaryText,
+                ),
                 title: Text(
                   _isMuted(m.userId)
                       ? 'Buka bisu (sedang dibisukan)'
@@ -420,7 +439,12 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             GestureDetector(
               onTap: () =>
                   openPage(context, PublicProfileScreen(userId: m.userId)),
-              child: FramedAvatar(url: m.avatarUrl, size: 34, frameId: frameId),
+              child: FramedAvatar(
+                url: m.avatarUrl,
+                size: 34,
+                frameId: frameId,
+                userId: m.userId,
+              ),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -470,9 +494,16 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                         _clanRoleChip(m.role)!,
                       ],
                       if (m.online)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Icon(Icons.circle, size: 6, color: K.success),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: K.success,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                         ),
                       if (_isMuted(m.userId))
                         const Padding(
@@ -505,8 +536,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: K.surface,
-                        borderRadius: BorderRadius.circular(10),
+                        color: K.panelIsi,
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,15 +620,10 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   else
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 8,
+                        horizontal: 12,
+                        vertical: 9,
                       ),
-                      decoration: BoxDecoration(
-                        color: mine
-                            ? K.action.withValues(alpha: .22)
-                            : K.surface,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                      decoration: dekorasiGelembung(dariAku: mine),
                       child: Text(
                         m.body,
                         style: const TextStyle(
@@ -618,8 +644,10 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    // Latar = latar Home (KyoraBackdrop di main); tanpa tema obrolan.
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -647,105 +675,52 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   )
                 : ListView.builder(
                     controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                    padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
                     itemCount: _messages.length,
                     itemBuilder: (_, i) => _bubble(_messages[i]),
                   ),
           ),
-          if (_edit != null)
-            Container(
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(KyoraIcons.edit, size: 16, color: K.accent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Mengedit pesan',
-                          style: TextStyle(
-                            color: K.accent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          _edit!.caption.isEmpty ? 'Foto' : _edit!.caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(KyoraIcons.close, size: 18),
-                    onPressed: () => setState(() {
-                      _edit = null;
-                      _input.clear();
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          if (_reply != null)
-            Container(
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Membalas ${_reply!.name}',
-                          style: TextStyle(
-                            color: K.accent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          _reply!.isSticker
-                              ? 'Stiker'
-                              : _reply!.caption.isEmpty
-                              ? 'Foto'
-                              : _reply!.caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(KyoraIcons.close, size: 18),
-                    onPressed: () => setState(() => _reply = null),
-                  ),
-                ],
-              ),
-            ),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Stiker & GIF',
-                    onPressed: _edit != null
+              padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
+              child: BarInputChat(
+                controller: _input,
+                focusNode: _focus,
+                petunjuk: 'Tulis pesan clan…',
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                onKirim: _send,
+                mengirim: _sending,
+                atas: [
+                  if (_edit != null)
+                    ChatBalasBar(
+                      ikon: KyoraIcons.edit,
+                      judul: 'Edit pesan',
+                      cuplikan: _edit!.caption.isEmpty
+                          ? 'Foto'
+                          : _edit!.caption,
+                      onBatal: () => setState(() {
+                        _edit = null;
+                        _input.clear();
+                      }),
+                    ),
+                  if (_reply != null)
+                    ChatBalasBar(
+                      judul: 'Membalas ${_reply!.name}',
+                      cuplikan: _reply!.isSticker
+                          ? 'Stiker'
+                          : _reply!.caption.isEmpty
+                          ? 'Foto'
+                          : _reply!.caption,
+                      onBatal: () => setState(() => _reply = null),
+                    ),
+                ],
+                kiri: [
+                  TombolChat(
+                    KyoraIcons.sticker,
+                    'Stiker & GIF',
+                    _edit != null
                         ? null
                         : () => showModalBottomSheet<void>(
                             context: context,
@@ -756,28 +731,11 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                               onSend: _sendSticker,
                             ),
                           ),
-                    icon: Icon(KyoraIcons.sticker, color: K.accent, size: 22),
                   ),
-                  IconButton(
-                    tooltip: 'Foto',
-                    onPressed: _sending || _edit != null ? null : _photo,
-                    icon: Icon(KyoraIcons.image, color: K.accent, size: 22),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      focusNode: _focus,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 1000,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: dekorasiChat('Tulis pesan clan…'),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _sending ? null : _send,
-                    icon: Icon(KyoraIcons.send, color: K.accent),
+                  TombolChat(
+                    KyoraIcons.image,
+                    'Foto',
+                    _sending || _edit != null ? null : _photo,
                   ),
                 ],
               ),
@@ -979,7 +937,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
     final d = _data;
     final r = d?.room;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Clan Hall · ${widget.clanName}'),
         actions: [
@@ -987,7 +945,11 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
             IconButton(
               tooltip: 'Atur tayangan',
               onPressed: _atur,
-              icon: const Icon(Icons.tune_rounded),
+              icon: const Icon(
+                KyoraIcons.settings,
+                size: K.ikonAksi,
+                color: K.text,
+              ),
             ),
         ],
       ),
@@ -1199,27 +1161,20 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                 SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _chat,
-                            maxLength: 300,
-                            textInputAction: TextInputAction.send,
-                            onSubmitted: (_) => _send(),
-                            decoration: const InputDecoration(
-                              hintText: 'Chat Hall…',
-                              counterText: '',
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _sending ? null : _send,
-                          icon: Icon(KyoraIcons.send, color: K.accent),
-                        ),
-                      ],
+                    padding: EdgeInsets.fromLTRB(
+                      KyoraDimensScope.of(context).paddingLayar,
+                      6,
+                      KyoraDimensScope.of(context).paddingLayar,
+                      10,
+                    ),
+                    child: BarInputChat(
+                      controller: _chat,
+                      petunjuk: 'Chat Hall…',
+                      maxLength: 300,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      onKirim: _send,
+                      mengirim: _sending,
                     ),
                   ),
                 ),

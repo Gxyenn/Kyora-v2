@@ -23,13 +23,15 @@ import 'package:kyora/ui/kyora_icons.dart';
 class FixtureCatalog extends CatalogApi {
   FixtureCatalog(super.preferences);
   @override
-  Future<List<Genre>> genres() async => [const Genre('Action', 'action')];
+  Future<List<Genre>> genres({String? mode}) async => [const Genre('Action', 'action')];
   @override
   Future<CatalogPage> list(
     String actionIn, {
     int page = 1,
     String? query,
     bool refresh = false,
+    String? mode,
+    String? orderby,
   }) async => CatalogPage.fromJson({
     'data': [
       {'slug': 'fixture', 'title': 'Anime untuk pengujian', 'episode': '1'},

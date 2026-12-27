@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -629,6 +630,7 @@ class _NotifTile extends StatelessWidget {
               url: item.fromAvatar,
               size: 42,
               frameId: item.fromAvatarFrame,
+              userId: item.fromId,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -707,6 +709,9 @@ class _NotifTile extends StatelessWidget {
                           adminTagStyle: item.fromAdminTagStyle,
                           fontSize: 8.5,
                         ),
+                        // Badge clan pengirim: diketuk masuk clan-nya,
+                        // tanpa memicu ketuk tile notifikasi.
+                        LencanaClanUser(item.fromId, tinggi: 22),
                       ],
                     ),
                   ],
@@ -762,7 +767,11 @@ class _NotifTile extends StatelessWidget {
             IconButton(
               tooltip: 'Hapus notifikasi',
               onPressed: onDelete,
-              icon: Icon(KyoraIcons.deleteSweep, size: 17, color: K.rose),
+              icon: Icon(
+                KyoraIcons.deleteSweep,
+                size: K.ikonKecil,
+                color: K.rose,
+              ),
             ),
           ],
         ),

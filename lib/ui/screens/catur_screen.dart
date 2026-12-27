@@ -12,7 +12,9 @@ import '../../data/suara_pcm.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/suara_widgets.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -310,13 +312,11 @@ class _GameCaturScreenState extends State<GameCaturScreen> {
                   ),
                   child: Row(
                     children: [
-                      ClipOval(
-                        child: Poster(
-                          r.tuan?.avatarUrl ?? '',
-                          width: 42,
-                          height: 42,
-                          label: r.tuan?.nama ?? '?',
-                        ),
+                      FramedAvatar(
+                        url: r.tuan?.avatarUrl ?? '',
+                        size: 42,
+                        frameId: r.tuan?.bingkai ?? '',
+                        userId: r.tuan?.id ?? '',
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -778,12 +778,16 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
           IconButton(
             tooltip: 'Tema papan',
             onPressed: _bukaTemaSheet,
-            icon: Icon(KyoraIcons.settings, color: K.text),
+            icon: const Icon(
+              KyoraIcons.settings,
+              size: K.ikonAksi,
+              color: K.text,
+            ),
           ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: _keluar,
-            icon: const Icon(KyoraIcons.close, color: K.rose),
+            icon: const Icon(KyoraIcons.close, size: K.ikonAksi, color: K.rose),
           ),
         ],
       ),
@@ -948,12 +952,36 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
               children: [
                 for (final p in _room.pesan.reversed)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      '${p.nama}: ${p.teks}',
-                      style: const TextStyle(
-                        color: K.secondaryText,
-                        fontSize: 11.5,
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: dekorasiGelembung(dariAku: false),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${p.nama}: ',
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              TextSpan(
+                                text: p.teks,
+                                style: const TextStyle(
+                                  color: K.secondaryText,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1009,31 +1037,19 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
-              14,
-              4,
-              14,
+              KyoraDimensScope.of(context).paddingLayar,
+              6,
+              KyoraDimensScope.of(context).paddingLayar,
               10 + MediaQuery.paddingOf(context).bottom,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _chatCtrl,
-                    maxLength: 200,
-                    decoration: const InputDecoration(
-                      hintText: 'Chat pertandingan…',
-                      counterText: '',
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _kirimChat(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: _kirimChat,
-                  icon: Icon(KyoraIcons.send, color: K.accent),
-                ),
-              ],
+            child: BarInputChat(
+              controller: _chatCtrl,
+              petunjuk: 'Chat pertandingan…',
+              maxLength: 200,
+              maxLines: 2,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _kirimChat(),
+              onKirim: _kirimChat,
             ),
           ),
         ],
@@ -1108,13 +1124,11 @@ class _PapanCaturScreenState extends State<PapanCaturScreen> {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              ClipOval(
-                child: Poster(
-                  p?.avatarUrl ?? '',
-                  width: 32,
-                  height: 32,
-                  label: p?.nama ?? '?',
-                ),
+              FramedAvatar(
+                url: p?.avatarUrl ?? '',
+                size: 32,
+                frameId: p?.bingkai ?? '',
+                userId: p?.id ?? '',
               ),
               if (level > 0.05)
                 Positioned(

@@ -348,6 +348,7 @@ class _HeroClanState extends State<HeroClan> {
                             url: k.avatarUrl,
                             size: 30,
                             frameId: k.avatarFrame,
+                            userId: k.userId,
                           ),
                           const SizedBox(width: 4),
                         ],
@@ -440,7 +441,12 @@ class BarisKontributorClan extends StatelessWidget {
                   ),
                 ),
               ),
-              FramedAvatar(url: k.avatarUrl, size: 44, frameId: k.avatarFrame),
+              FramedAvatar(
+                url: k.avatarUrl,
+                size: 44,
+                frameId: k.avatarFrame,
+                userId: k.userId,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -518,7 +524,12 @@ class BarisAnggotaClan extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              FramedAvatar(url: m.avatarUrl, size: 46, frameId: m.avatarFrame),
+              FramedAvatar(
+                url: m.avatarUrl,
+                size: 46,
+                frameId: m.avatarFrame,
+                userId: m.userId,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -905,6 +916,7 @@ Future<void> tampilSheetAnggotaClan(
                     url: member.avatarUrl,
                     size: 48,
                     frameId: member.avatarFrame,
+                    userId: member.userId,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

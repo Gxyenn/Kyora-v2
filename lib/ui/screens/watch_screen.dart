@@ -939,10 +939,32 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _switchServer(int nomor) async {
-    final video = _video;
+    var video = _video;
     if (video == null || _loading) return;
-    final server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
-    if (server == null || !server.available || server.streams.isEmpty) return;
+    var server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
+    if (server == null || !server.available) return;
+    if (server.streams.isEmpty) {
+      // Stream server lain bisa baru dikirim upstream setelah dipilih
+      // lewat `?server=` (VelyDocs v3): ambil ulang episode untuk
+      // server itu, bukan menyembunyikan pilihannya.
+      try {
+        video = await _app.catalog.episode(_episode.slug, server: nomor);
+      } catch (e) {
+        if (mounted) message(context, e);
+        return;
+      }
+      if (!mounted || _loading) return;
+      server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
+      if (server == null || server.streams.isEmpty) {
+        if (mounted) {
+          message(
+            context,
+            const AppFailure('Stream server ini belum tersedia.'),
+          );
+        }
+        return;
+      }
+    }
     final next = video.withServer(nomor);
     final stream =
         pilihStreamUntukKualitas(next.streams, _app.quality) ??
@@ -2132,7 +2154,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   spacing: 8,
                   runSpacing: 8,
                   children: servers
-                      .where((s) => s.available && s.streams.isNotEmpty)
+                      .where((s) => s.available)
                       .map(
                         (server) => ChoiceChip(
                           label: Text(
@@ -2281,24 +2303,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Sumber unduhan per resolusi untuk satu episode.
   Map<String, List<DownloadSource>> _sumberUnduh(EpisodeVideo video) {
     final hasil = <String, List<DownloadSource>>{};
-    for (final dq in video.downloads) {
-      for (final link in dq.links) {
-        final stream = VideoStream.fromJson({
-          'url': link.url,
-          'quality': dq.quality,
-        });
-        (hasil[dq.quality] ??= []).add(
-          DownloadSource(
-            quality: dq.quality,
-            host: link.host,
-            url: link.url,
-            headers: video.headersFor(stream),
-          ),
-        );
-      }
-    }
-    if (hasil.isNotEmpty) return hasil;
-    final sorted = [...video.streams]
+    // Stream langsung dari semua server lebih dulu: `downloads[]` v3
+    // berisi halaman host (mis. pixeldrain.com/u/…), bukan berkas,
+    // jadi hanya cadangan bila tidak ada stream sama sekali.
+    final sorted = semuaStreamUnduh(video, video.selectedServer)
       ..sort(
         (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
           angkaKualitasStream(a) ?? 0,
@@ -2313,6 +2321,24 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           headers: video.headersFor(stream),
         ),
       );
+    }
+    if (hasil.isNotEmpty) return hasil;
+    for (final dq in video.downloads) {
+      for (final link in dq.links) {
+        final langsung = urlUnduhLangsung(link.url);
+        final stream = VideoStream.fromJson({
+          'url': langsung,
+          'quality': dq.quality,
+        });
+        (hasil[dq.quality] ??= []).add(
+          DownloadSource(
+            quality: dq.quality,
+            host: link.host,
+            url: langsung,
+            headers: video.headersFor(stream),
+          ),
+        );
+      }
     }
     return hasil;
   }

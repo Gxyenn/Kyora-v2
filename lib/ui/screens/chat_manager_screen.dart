@@ -419,6 +419,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }) => _row(
     avatar: p.avatar,
     frame: p.avatarFrame,
+    userId: p.id,
     verified: _centang(p),
     bingkai: bingkaiCentangUntuk(
       developer: p.isDeveloper || p.isOwner,
@@ -561,6 +562,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     String? subtitle,
     String? avatar,
     String? frame,
+    String userId = '',
     Color? verified,
     BingkaiTagUser? bingkai,
     Widget? lencana,
@@ -584,6 +586,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                 size: 44,
                 frameId: frame ?? '',
                 badgeColor: verified,
+                userId: userId,
               ),
         title: Row(
           children: [

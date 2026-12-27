@@ -370,10 +370,11 @@ void main() {
     expect(video.downloads.single.links.length, 2);
     expect(video.nextEpisode, 'ep-2');
     expect(video.withServer(1).streams.single.quality, '360p');
-    // Host HLS memakai header tetap (Referer play.xtwap.top), bukan header server.
+    // Header API menang atas header tetap per host (VelyDocs v3);
+    // Origin dilengkapi dari Referer API.
     final hlsHeaders = video.headersFor(video.streams.single);
-    expect(hlsHeaders['Referer'], 'https://play.xtwap.top/');
-    expect(hlsHeaders['Origin'], 'https://play.xtwap.top');
+    expect(hlsHeaders['Referer'], 'https://dua.test/');
+    expect(hlsHeaders['Origin'], 'https://dua.test');
     expect(hlsHeaders['Accept'], '*/*');
     // Server tak dikenal: header API dipertahankan dan Origin dilengkapi.
     final mp4 = EpisodeVideo.fromJson({

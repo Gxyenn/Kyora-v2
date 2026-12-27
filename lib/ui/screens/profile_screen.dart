@@ -585,6 +585,7 @@ class _IdentityCard extends StatelessWidget {
                       size: 96,
                       frameId: user.avatarFrame,
                       badgeColor: warnaLencana,
+                      userId: user.id,
                     ),
                   ),
                 ),
@@ -941,7 +942,7 @@ class _BarisMenu extends StatelessWidget {
                   color: warnaIkon.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: warnaIkon, size: 20),
+                child: Icon(icon, color: warnaIkon, size: K.ikonMenu),
               ),
               const SizedBox(width: 12),
               Expanded(

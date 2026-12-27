@@ -116,7 +116,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(Icons.chevron_left_rounded, color: K.text, size: 18),
+                  Icon(KyoraIcons.arrowBack, color: K.text, size: K.ikonKecil),
                   if (_unread > 0)
                     Positioned(
                       top: 6,
@@ -171,7 +171,11 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
                     ),
                   ],
                 ),
-                child: Icon(KyoraIcons.chatBubble, color: K.text, size: 23),
+                child: Icon(
+                  KyoraIcons.chatBubble,
+                  color: K.text,
+                  size: K.ikonAksi,
+                ),
               ),
               if (_unread > 0)
                 Positioned(

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../core/title_pref.dart';
+import '../../data/catalog_api.dart';
 import '../../data/download_service.dart';
 import '../../data/models.dart';
 import '../../data/unduh_komik.dart';
@@ -128,7 +129,9 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _isi(BuildContext context, AnimeDetail detail) {
     final anime = detail.anime;
     final app = context.watch<AppState>();
-    final unit = app.catalog.komik ? 'Chapter' : 'Episode';
+    // Unit mengikuti mode pemilik slug, bukan mode aktif (bookmark/
+    // riwayat lintas mode tetap benar).
+    final unit = CatalogApi.slugKomik(anime.slug) ? 'Chapter' : 'Episode';
     final resume = app.resumeFor(anime.slug);
     final resumeEpisodes = detail.episodes.where(
       (e) => e.slug == resume?.episodeSlug,
@@ -210,7 +213,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: StatusPanel(
                     title: 'Belum ada $unit',
                     subtitle: 'Coba lagi nanti atau ubah pencarian $unit.',
-                    icon: Icons.video_library_outlined,
+                    icon: KyoraIcons.playlistPlay,
                   ),
                 ),
               SliverPadding(
@@ -310,7 +313,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   tooltip: 'Kembali',
                   color: Colors.white,
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(KyoraIcons.arrowBack),
+                  icon: const Icon(KyoraIcons.arrowBack, size: K.ikonAksi),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -349,7 +352,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     backgroundColor: const Color(0x24FFFFFF),
                   ),
                   onPressed: () => _showInfo(detail),
-                  icon: const Icon(KyoraIcons.info, size: 20),
+                  icon: const Icon(KyoraIcons.info, size: K.ikonMenu),
                 ),
               ],
             ),
@@ -651,7 +654,9 @@ class _DetailScreenState extends State<DetailScreen> {
       ],
     );
     final total = detail.episodes.length;
-    final unit = context.read<AppState>().catalog.komik ? 'Chapter' : 'Episode';
+    final unit = CatalogApi.slugKomik(detail.anime.slug)
+        ? 'Chapter'
+        : 'Episode';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(

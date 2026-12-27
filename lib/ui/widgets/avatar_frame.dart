@@ -2,7 +2,11 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../data/lencana_pengguna.dart';
+import '../../data/media_upload.dart';
+import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -270,6 +274,13 @@ List<Color>? warnaBingkaiNotif(String raw) {
 
 /// Avatar bulat dengan bingkai beranimasi (port ringkas `BingkaiAvatar`).
 /// Ornamen sengaja keluar dari kotak, jadi jangan dibungkus widget pemotong.
+///
+/// Foto GIF (unggahan Premium) selalu bergerak. Foto Google bisa berupa
+/// GIF: hanya bergerak bila pemiliknya Premium/admin/Developer
+/// (`bolehGifAvatar` Kotlin) — tentukan lewat [bolehGif], atau [userId]
+/// pemiliknya (diri sendiri mengikuti `premiumAccess`, pengguna lain
+/// mengikuti catatan server). Tanpa keduanya, foto Google ditampilkan
+/// statis (bingkai pertama), persis Kotlin.
 class FramedAvatar extends StatefulWidget {
   const FramedAvatar({
     super.key,
@@ -277,11 +288,19 @@ class FramedAvatar extends StatefulWidget {
     required this.size,
     this.frameId = '',
     this.badgeColor,
+    this.userId = '',
+    this.bolehGif,
   });
   final String url;
   final double size;
   final String frameId;
   final Color? badgeColor;
+
+  /// Id pemilik foto, untuk gating GIF Google.
+  final String userId;
+
+  /// Paksa boleh/tidak GIF bergerak; `null` = tentukan dari [userId].
+  final bool? bolehGif;
 
   @override
   State<FramedAvatar> createState() => _FramedAvatarState();
@@ -306,10 +325,10 @@ class _FramedAvatarState extends State<FramedAvatar>
     _sync();
   }
 
-  /// Avatar kecil di daftar tetap diam supaya gulir ringan.
+  /// Bingkai beranimasi di semua ukuran (Kotlin tidak pernah mematikannya
+  /// untuk daftar); hanya diam bila animasi sistem dimatikan.
   void _sync() {
     final move =
-        widget.size >= 56 &&
         frameById(widget.frameId) != null &&
         !MediaQuery.disableAnimationsOf(context);
     if (!move) {
@@ -325,16 +344,51 @@ class _FramedAvatarState extends State<FramedAvatar>
     super.dispose();
   }
 
+  String _urlTampil(BuildContext context) {
+    final url = widget.url;
+    if (url.isEmpty || !urlGoogle(url)) return url;
+    final boleh = widget.bolehGif;
+    if (boleh != null) return boleh ? url : urlAvatarStatis(url);
+    if (widget.userId.isEmpty) return urlAvatarStatis(url);
+    // Diri sendiri: hak Premium saat ini yang menentukan.
+    AppState? app;
+    try {
+      app = context.read<AppState>();
+    } catch (_) {
+      app = null; // Di luar pohon app (pratinjau/test): pakai catatan server.
+    }
+    if (app?.user?.id == widget.userId) {
+      return app!.premiumAccess ? url : urlAvatarStatis(url);
+    }
+    return aksesGifAvatar.value[widget.userId] == true
+        ? url
+        : urlAvatarStatis(url);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Foto Google pengguna lain: ikut berubah saat catatan hak GIF tiba.
+    if (widget.bolehGif == null &&
+        widget.userId.isNotEmpty &&
+        urlGoogle(widget.url)) {
+      return ValueListenableBuilder(
+        valueListenable: aksesGifAvatar,
+        builder: (context, _, _) => _isi(context),
+      );
+    }
+    return _isi(context);
+  }
+
+  Widget _isi(BuildContext context) {
     final size = widget.size;
     final style = frameById(widget.frameId);
+    final url = _urlTampil(context);
     final pad = style == null ? 0.0 : size * 0.09;
     final avatar = ClipOval(
       child: SizedBox(
         width: size - pad * 2,
         height: size - pad * 2,
-        child: widget.url.isEmpty
+        child: url.isEmpty
             ? ColoredBox(
                 color: K.elevated,
                 child: Icon(
@@ -343,12 +397,7 @@ class _FramedAvatarState extends State<FramedAvatar>
                   size: size * 0.48,
                 ),
               )
-            : Poster(
-                widget.url,
-                width: size,
-                height: size,
-                label: 'Foto profil',
-              ),
+            : Poster(url, width: size, height: size, label: 'Foto profil'),
       ),
     );
     if (style == null) return avatar;

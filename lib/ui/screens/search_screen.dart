@@ -165,7 +165,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
     final api = context.read<AppState>().catalog;
     late final PagerKatalog pager;
     pager = PagerKatalog(
-      (page) => api.list('search', page: page, query: kata),
+      (page) => api.list('search', page: page, query: kata, mode: mode),
       onChanged: () {
         if (!mounted || _pager != pager) return;
         setState(() {});
@@ -694,8 +694,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void initState() {
     super.initState();
     final api = context.read<AppState>().catalog;
+    final mode = api.mode;
     _pager = PagerKatalog(
-      (page) => api.list(widget.action, page: page),
+      (page) => api.list(widget.action, page: page, mode: mode),
       onChanged: () {
         if (mounted) setState(() {});
       },

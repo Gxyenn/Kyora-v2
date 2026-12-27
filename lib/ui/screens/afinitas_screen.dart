@@ -7,6 +7,8 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -129,13 +131,10 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                   for (final p in hasil)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: ClipOval(
-                        child: Poster(
-                          p.avatar,
-                          width: 36,
-                          height: 36,
-                          label: p.name,
-                        ),
+                      leading: FramedAvatar(
+                        url: p.avatar,
+                        size: 36,
+                        userId: p.id,
                       ),
                       title: Text(p.name),
                       subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
@@ -169,8 +168,11 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
           onTap: e.userId.isEmpty
               ? null
               : () => openPage(context, PublicProfileScreen(userId: e.userId)),
-          child: ClipOval(
-            child: Poster(e.avatarUrl, width: 42, height: 42, label: e.name),
+          child: FramedAvatar(
+            url: e.avatarUrl,
+            size: 42,
+            frameId: e.avatarFrame,
+            userId: e.userId,
           ),
         ),
         const SizedBox(width: 10),
@@ -213,6 +215,8 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                     adminTagStyle: e.adminTagStyle,
                     fontSize: 9.5,
                   ),
+                  // Badge clan (bila diketahui): diketuk masuk clan-nya.
+                  LencanaClanUser(e.userId, tinggi: 22),
                 ],
               ),
               const SizedBox(height: 2),

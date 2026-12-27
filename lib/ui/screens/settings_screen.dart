@@ -48,6 +48,7 @@ class SettingsScreen extends StatelessWidget {
                     url: user.avatar,
                     size: 56,
                     frameId: user.avatarFrame,
+                    userId: user.id,
                   ),
                   title: Text(
                     user.name,

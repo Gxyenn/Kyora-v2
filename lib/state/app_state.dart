@@ -188,7 +188,8 @@ class AppState extends ChangeNotifier {
   bool get maintenance =>
       (remoteConfig?.maintenance.blocksNow() ?? false) &&
       !AppConfig.isOwner(user?.email ?? '');
-  String get contentMode => preferences.getString('content_mode') ?? 'anime';
+  String get contentMode =>
+      CatalogApi.normalisasiMode(preferences.getString('content_mode'));
   bool get premiumAccess {
     final u = user;
     if (u == null) return false;
@@ -260,9 +261,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setContentMode(String mode) async {
-    if (mode == contentMode) return;
-    await preferences.setString('content_mode', mode);
-    catalog.mode = mode;
+    final m = CatalogApi.normalisasiMode(mode);
+    if (m == contentMode) return;
+    await preferences.setString('content_mode', m);
+    catalog.mode = m;
     // Gerbang mendengarkan revisi ini: tutup player lalu ulang splash,
     // sama seperti ganti mode di Kotlin.
     revisiMode++;
