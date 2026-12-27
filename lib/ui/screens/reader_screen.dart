@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -45,7 +46,7 @@ class ReaderScreen extends StatefulWidget {
 }
 
 class _ReaderScreenState extends State<ReaderScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final AppState _app;
   final _store = ReaderProgressStore();
 
@@ -89,7 +90,12 @@ class _ReaderScreenState extends State<ReaderScreen>
   DateTime _sentuhTerakhir = DateTime.now();
   Timer? _bilahTimer;
   Timer? _xpTimer;
-  Timer? _autoTimer;
+  late final Ticker _autoTicker;
+  Duration _autoSebelum = Duration.zero;
+
+  /// Tinggi asli halaman yang sudah dimuat, supaya gambar yang dilepas
+  /// tidak menciut dan menggeser posisi baca.
+  final _tinggiHalaman = <int, double>{};
   Timer? _lanjutTimer;
   Timer? _simpanTimer;
   int _terakhirDicatat = -1;
@@ -103,6 +109,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   @override
   void initState() {
     super.initState();
+    _autoTicker = createTicker(_langkahAuto);
     _app = context.read<AppState>();
     _slug = widget.slug;
     WidgetsBinding.instance.addObserver(this);
@@ -117,7 +124,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     WidgetsBinding.instance.removeObserver(this);
     _bilahTimer?.cancel();
     _xpTimer?.cancel();
-    _autoTimer?.cancel();
+    _autoTicker.dispose();
     _lanjutTimer?.cancel();
     _simpanTimer?.cancel();
     // Catat posisi terakhir dan kirim XP sesi ini (Kotlin: onDispose).
@@ -230,8 +237,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     _kirimSimpan(flush: true);
     _lanjutTimer?.cancel();
     _menungguLanjut = false;
-    _autoTimer?.cancel();
-    _autoTimer = null;
+    _autoTicker.stop();
+    _tinggiHalaman.clear();
     setState(() => _slug = slug);
     unawaited(_muatChapter(slug));
   }
@@ -355,33 +362,37 @@ class _ReaderScreenState extends State<ReaderScreen>
     final boleh =
         _autoJalan && _vertikal && _total > 0 && !_loading && !_menungguLanjut;
     if (!boleh) {
-      _autoTimer?.cancel();
-      _autoTimer = null;
+      _autoTicker.stop();
       return;
     }
-    _autoTimer ??= Timer.periodic(const Duration(milliseconds: 32), (_) {
-      if (!mounted || !_scroll.hasClients || _disentuh) return;
-      final maks = _scroll.position.maxScrollExtent;
-      final berikut =
-          _scroll.offset + lajuAutoDp[_setelan.kecepatan - 1] * 0.032;
-      if (berikut >= maks) {
-        _scroll.jumpTo(maks);
-        _autoTimer?.cancel();
-        _autoTimer = null;
-        final lanjut = _chapter?.next ?? '';
-        if (_setelan.lanjutOtomatis && lanjut.isNotEmpty) {
-          _menungguLanjut = true;
-          _lanjutTimer = Timer(const Duration(milliseconds: 2500), () {
-            _menungguLanjut = false;
-            if (mounted) _pindah(lanjut);
-          });
-        } else {
-          setState(() => _autoJalan = false);
-        }
-      } else {
-        _scroll.jumpTo(berikut);
-      }
-    });
+    if (_autoTicker.isActive) return;
+    _autoSebelum = Duration.zero;
+    _autoTicker.start();
+  }
+
+  /// Digerakkan tiap frame layar (60/90/120 Hz), bukan Timer, supaya mulus.
+  void _langkahAuto(Duration lewat) {
+    final detik = ((lewat - _autoSebelum).inMicroseconds / 1e6).clamp(0.0, 0.1);
+    _autoSebelum = lewat;
+    if (!mounted || !_scroll.hasClients || _disentuh) return;
+    final maks = _scroll.position.maxScrollExtent;
+    final berikut = _scroll.offset + lajuAutoDp[_setelan.kecepatan - 1] * detik;
+    if (berikut < maks) {
+      _scroll.jumpTo(berikut);
+      return;
+    }
+    _scroll.jumpTo(maks);
+    _autoTicker.stop();
+    final lanjut = _chapter?.next ?? '';
+    if (_setelan.lanjutOtomatis && lanjut.isNotEmpty) {
+      _menungguLanjut = true;
+      _lanjutTimer = Timer(const Duration(milliseconds: 2500), () {
+        _menungguLanjut = false;
+        if (mounted) _pindah(lanjut);
+      });
+    } else {
+      setState(() => _autoJalan = false);
+    }
   }
 
   // -------------------------------------------------------- halaman/scroll
@@ -405,6 +416,10 @@ class _ReaderScreenState extends State<ReaderScreen>
       final box = _kunciHalaman[i].currentContext?.findRenderObject();
       if (box is! RenderBox || !box.hasSize) return;
       final atas = kumulatif;
+      if (i >= _halamanKini - 3 && i <= _halamanKini + 6) {
+        // Placeholder 420 tidak dicatat sebagai tinggi asli.
+        if (box.size.height > 430) _tinggiHalaman[i] = box.size.height;
+      }
       kumulatif += box.size.height;
       if (pertama == null && kumulatif > offset) pertama = i;
       if (i == _total - 1 && atas < bawahViewport) diAkhir = true;
@@ -507,7 +522,13 @@ class _ReaderScreenState extends State<ReaderScreen>
     // tetapi gambar hanya dimuat di sekitar halaman kini.
     final bolehMuat =
         !_vertikal || (i >= _halamanKini - 3 && i <= _halamanKini + 6);
-    if (!bolehMuat) return const SizedBox(height: 420);
+    if (!bolehMuat) {
+      // Dikurangi jarak antarhalaman yang ikut terukur.
+      final tinggi = _tinggiHalaman[i];
+      return SizedBox(
+        height: tinggi == null ? 420 : tinggi - (_setelan.jarak ? 8 : 0),
+      );
+    }
     if (_lokal) {
       // Halaman dari berkas unduhan di perangkat.
       return Image.file(
