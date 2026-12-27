@@ -395,6 +395,8 @@ Future<T?> showKyoraSheet<T>(
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
+  // Pegangan sudah digambar di bawah; matikan bawaan tema agar tidak dobel.
+  showDragHandle: false,
   isDismissible: bisaDitutup,
   enableDrag: bisaDitutup,
   barrierColor: Colors.black.withValues(alpha: 0.6),
