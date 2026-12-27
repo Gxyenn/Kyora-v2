@@ -830,7 +830,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           children: [
             for (var i = 0; i < _messages.length; i++)
               // Animasi bingkai/nama tidak ikut melukis ulang gelembung lain.
-              RepaintBoundary(
+              AnimasiHemat(
                 child: _bubble(
                   _messages[i],
                   mine: !announcement && _messages[i].userId == userId,
@@ -976,7 +976,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               child: GestureDetector(
                 onTap: () => _viewImage(url),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                   child: Poster(url, width: 220, height: 220, label: 'Foto'),
                 ),
               ),
@@ -984,15 +984,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           if (msg.sticker.isNotEmpty)
             GestureDetector(
               onTap: () => _viewImage(msg.sticker),
-              child: Image.network(
-                msg.sticker,
-                width: 128,
-                height: 128,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const SizedBox(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.network(
+                  msg.sticker,
                   width: 128,
                   height: 128,
-                  child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    width: 128,
+                    height: 128,
+                    child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                  ),
                 ),
               ),
             ),

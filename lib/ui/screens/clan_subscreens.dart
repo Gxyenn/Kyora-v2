@@ -451,7 +451,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
     void profil() => openPage(context, PublicProfileScreen(userId: m.userId));
     Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(18),
       child: Image.network(
         resolveMediaUrl(url),
         width: sisi,
@@ -570,7 +570,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             const SizedBox(height: 7),
           ],
           if (isSticker)
-            gambar(m.body.substring(5).trim(), 128, BoxFit.contain)
+            gambar(m.body.substring(5).trim(), 128, BoxFit.cover)
           else ...[
             if (isPhoto) gambar(photoUrl, 220, BoxFit.cover),
             if (caption.isNotEmpty || !isPhoto)
@@ -664,7 +664,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
                   itemCount: _messages.length,
                   itemBuilder: (_, i) =>
-                      RepaintBoundary(child: _bubble(_messages[i])),
+                      AnimasiHemat(child: _bubble(_messages[i])),
                 ),
         ),
         SafeArea(

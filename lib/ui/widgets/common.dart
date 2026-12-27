@@ -14,9 +14,9 @@ export 'kyora_komponen.dart';
 export 'kyora_logo.dart';
 
 void message(BuildContext context, Object error) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(error is String ? error : friendlyError(error))));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(error is String ? error : friendlyError(error))),
+  );
 }
 
 Future<T?> openPage<T>(BuildContext context, Widget page) =>
@@ -770,4 +770,65 @@ class AnimeListSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       KyoraListSkeleton(count: count, tepi: tepi);
+}
+
+/// Menjalankan animasi [child] (bingkai, warna nama, tag) hanya saat terlihat
+/// di layar dan setelah transisi buka halaman selesai.
+class AnimasiHemat extends StatefulWidget {
+  const AnimasiHemat({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<AnimasiHemat> createState() => _AnimasiHematState();
+}
+
+class _AnimasiHematState extends State<AnimasiHemat> {
+  ScrollPosition? _posisi;
+  Animation<double>? _transisi;
+  bool _aktif = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _posisi?.removeListener(_cek);
+    _posisi = Scrollable.maybeOf(context)?.position?..addListener(_cek);
+    _transisi?.removeStatusListener(_status);
+    _transisi = ModalRoute.of(context)?.animation?..addStatusListener(_status);
+    _nanti();
+  }
+
+  @override
+  void didUpdateWidget(AnimasiHemat old) {
+    super.didUpdateWidget(old);
+    _nanti();
+  }
+
+  void _status(AnimationStatus _) => _nanti();
+
+  void _nanti() => WidgetsBinding.instance.addPostFrameCallback((_) => _cek());
+
+  void _cek() {
+    if (!mounted) return;
+    final kotak = context.findRenderObject();
+    final layar = Scrollable.maybeOf(context)?.context.findRenderObject();
+    var terlihat = _transisi?.isCompleted ?? true;
+    if (terlihat && kotak is RenderBox && layar is RenderBox) {
+      final y = kotak.localToGlobal(Offset.zero, ancestor: layar).dy;
+      terlihat = y < layar.size.height && y + kotak.size.height > 0;
+    }
+    if (terlihat != _aktif) setState(() => _aktif = terlihat);
+  }
+
+  @override
+  void dispose() {
+    _posisi?.removeListener(_cek);
+    _transisi?.removeStatusListener(_status);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TickerMode(
+    enabled: _aktif,
+    child: RepaintBoundary(child: widget.child),
+  );
 }
