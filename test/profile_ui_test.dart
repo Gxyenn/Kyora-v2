@@ -172,12 +172,14 @@ void main() {
   testWidgets('editor tag admin 320dp tanpa overflow', (tester) async {
     app.user = pengguna(admin: true);
     await mount(tester, const ProfileSettingsScreen());
-    await tester.scrollUntilVisible(
-      find.text('Centang di samping nama'),
-      400,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 30,
-    );
+    // Geser dari tepi kiri: geseran dari tengah bisa tertelan kolom Bio
+    // (TextField banyak baris punya scroll sendiri).
+    for (var n = 0;
+        n < 40 && find.text('Centang di samping nama').evaluate().isEmpty;
+        n++) {
+      await tester.dragFrom(const Offset(4, 500), const Offset(0, -300));
+      await tester.pump();
+    }
     await tester.pump();
     expect(find.text('Simpan Badge'), findsOneWidget);
     expect(tester.takeException(), isNull);
