@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/afinitas_orbit.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
@@ -67,10 +68,10 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     }
   }
 
-  Future<void> _tambah() async {
+  Future<void> _tambah([AffinityKind? awal]) async {
     final cloud = context.read<AppState>().cloud;
     final cari = TextEditingController();
-    var kind = AffinityKind.friend;
+    var kind = awal ?? AffinityKind.friend;
     List<ChatPerson> hasil = [];
     final pilihan =
         await showModalBottomSheet<({ChatPerson user, AffinityKind kind})>(
@@ -270,6 +271,36 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     ),
   );
 
+  List<Widget> _peta(AffinityState state) {
+    final user = context.read<AppState>().user;
+    void tambah(AffinityKind kind) {
+      final jumlah = state.active.where((e) => e.kind.wire == kind.wire).length;
+      if (!_busy && jumlah < kind.limit) _tambah(kind);
+    }
+
+    return [
+      AfinitasOrbit(
+        avatarUrl: user?.avatar ?? '',
+        avatarFrame: user?.avatarFrame ?? '',
+        userId: user?.id ?? '',
+        aktif: state.active,
+        onBuka: (e) {
+          if (e.userId.isNotEmpty) {
+            openPage(context, PublicProfileScreen(userId: e.userId));
+          }
+        },
+        onTambah: tambah,
+      ),
+      const SizedBox(height: 16),
+      for (final k in AffinityKind.semua)
+        KartuJenisAfinitas(
+          kind: k,
+          jumlah: state.active.where((e) => e.kind.wire == k.wire).length,
+          onTap: () => tambah(k),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -287,7 +318,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
         actions: [
           IconButton(
             tooltip: 'Tambah afinitas',
-            onPressed: _loading || _busy ? null : _tambah,
+            onPressed: _loading || _busy ? null : () => _tambah(),
             icon: Icon(KyoraIcons.plus, color: K.accent),
           ),
         ],
@@ -297,6 +328,63 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _tab = i),
+                        child: Container(
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: _tab == i ? K.primaryBrush : null,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            ['Aktif', 'Masuk', 'Keluar'][i],
+                            style: TextStyle(
+                              color: _tab == i ? Colors.white : K.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_tab == 0 && state != null && !_loading) ..._peta(state),
+            if (_loading)
+              const AnimeListSkeleton(count: 4)
+            else if (_error != null)
+              StatusPanel(title: _error!, onRetry: _load)
+            else if (list.isEmpty && _tab != 0)
+              StatusPanel(
+                title: _tab == 0
+                    ? 'Belum ada afinitas aktif'
+                    : _tab == 1
+                    ? 'Tidak ada permintaan masuk'
+                    : 'Tidak ada permintaan keluar',
+                subtitle: 'Tekan tombol + untuk mengundang teman.',
+                icon: KyoraIcons.favoriteBorder,
+              )
+            else
+              for (final e in list)
+                _entry(
+                  e,
+                  _tab == 0 ? 'active' : (_tab == 1 ? 'incoming' : 'outgoing'),
+                ),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -346,62 +434,6 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _tab = i),
-                        child: Container(
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            gradient: _tab == i ? K.primaryBrush : null,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            ['Aktif', 'Masuk', 'Keluar'][i],
-                            style: TextStyle(
-                              color: _tab == i ? Colors.white : K.muted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (_loading)
-              const AnimeListSkeleton(count: 4)
-            else if (_error != null)
-              StatusPanel(title: _error!, onRetry: _load)
-            else if (list.isEmpty)
-              StatusPanel(
-                title: _tab == 0
-                    ? 'Belum ada afinitas aktif'
-                    : _tab == 1
-                    ? 'Tidak ada permintaan masuk'
-                    : 'Tidak ada permintaan keluar',
-                subtitle: 'Tekan tombol + untuk mengundang teman.',
-                icon: KyoraIcons.favoriteBorder,
-              )
-            else
-              for (final e in list)
-                _entry(
-                  e,
-                  _tab == 0 ? 'active' : (_tab == 1 ? 'incoming' : 'outgoing'),
-                ),
           ],
         ),
       ),

@@ -749,9 +749,8 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                   // bawah diteruskan lewat MediaQuery ke tiap tab.
                   MediaQuery(
                     data: MediaQuery.of(context).copyWith(
-                      padding: MediaQuery.paddingOf(
-                        context,
-                      ).copyWith(bottom: reserved),
+                      padding: MediaQuery.paddingOf(context)
+                          .copyWith(top: 0, bottom: reserved),
                     ),
                     child: IndexedStack(
                       key: ValueKey(app.contentMode),
