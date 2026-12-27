@@ -500,7 +500,7 @@ class AnimeRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     // Lebar 130: poster 2:3 = 195, judul 2 baris + subjudul di bawahnya.
-    height: 257,
+    height: 259,
     child: ListView.separated(
       padding: EdgeInsets.symmetric(
         horizontal: KyoraDimensScope.of(context).paddingLayar,

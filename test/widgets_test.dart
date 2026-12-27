@@ -112,7 +112,7 @@ void main() {
   }
 
   testWidgets(
-    'splash assembles monogram and completes zoom-through gate cleanly',
+    'splash shows monogram and completes fade-out gate cleanly',
     (tester) async {
       var finished = false;
       var selesai = false;
@@ -131,6 +131,7 @@ void main() {
         ),
       );
       expect(find.byType(KyoraMark), findsOneWidget);
+      expect(find.text('Kyora'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 3500));
       expect(finished, true);
       await tester.pump();
@@ -219,6 +220,30 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('home sections render at 320dp without overflow', (tester) async {
+    app.user = UserProfile.fromJson({'id': 'test-user', 'name': 'Nakama Uji'});
+    await mount(
+      tester,
+      Scaffold(
+        body: HomeScreen(onSearch: () {}, onProfile: () {}),
+      ),
+      size: const Size(320, 720),
+    );
+    expect(find.text('Genre'), findsOneWidget);
+    expect(find.text('All Genres'), findsOneWidget);
+    expect(find.text('Update Terbaru'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Selesai Tayang'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Selesai Tayang'), findsOneWidget);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('profile hides admin verification from members', (tester) async {
     app.user = UserProfile.fromJson({
       'id': 'test-user',
@@ -240,7 +265,8 @@ void main() {
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('0'), findsNWidgets(3));
     expect(find.text('Atur @username'), findsOneWidget);
-    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Aktivitas'), findsOneWidget);
+    expect(find.text('Menu'), findsNothing);
     for (final label in [
       'Afinitas',
       'Clan',

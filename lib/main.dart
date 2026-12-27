@@ -420,11 +420,20 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     final app = context.read<AppState>();
 
     // Ganti mode konten: tutup player + ulang splash (cermin Kotlin).
+    // Pengecualian: Pencarian sedang terbuka — popUntil + splash ulang
+    // di situ menutup rute Pencarian dan membangun ulang shell, yang
+    // terasa seperti crash dan menghilangkan kueri. Layar Pencarian
+    // menyesuaikan mode sendiri (riwayat/hasil per mode, kueri tetap);
+    // tab shell tetap dibuat ulang lewat ValueKey(contentMode).
     if (app.revisiMode != _revisiModeTerakhir) {
       _revisiModeTerakhir = app.revisiMode;
       if (_gate != _EntryGate.splash && !_tiraiSplash) {
-        _ulangSplash();
-        return;
+        if (jumlahPencarianTerbuka.value > 0) {
+          unawaited(MiniPlayerSession.instance.clear());
+        } else {
+          _ulangSplash();
+          return;
+        }
       }
     }
 

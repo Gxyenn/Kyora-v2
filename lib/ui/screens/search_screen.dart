@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/config.dart';
 import '../../data/catalog_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -11,12 +10,22 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../kyora_icons.dart';
 import 'browse_screen.dart';
-import 'public_profile_screen.dart';
+
+/// Jumlah layar Pencarian yang sedang terbuka. Gerbang di `main.dart`
+/// memakainya supaya ganti mode konten tidak menutup rute Pencarian
+/// (popUntil + splash ulang terasa seperti crash dan menghilangkan
+/// kueri); layar ini menyesuaikan mode sendiri lewat [_SearchScreenState].
+final ValueNotifier<int> jumlahPencarianTerbuka = ValueNotifier<int>(0);
 
 /// Pencarian — port `SearchScreen.kt`: autofocus, jeda 450ms, satu pager
-/// per kata kunci (paging tak hingga), riwayat per mode konten. Tab
-/// Pengguna + shortcut Genre/Tipe/A–Z adalah tambahan Flutter yang
-/// dipertahankan dengan gaya chip persis Kotlin.
+/// per kata kunci (paging tak hingga), riwayat per mode konten.
+///
+/// Tidak ada tab tipe (Anime/Pengguna/sejenisnya): pencarian selalu
+/// mengikuti mode konten aktif (anime/donghua/manga/manhwa/manhua) —
+/// placeholder, riwayat, dan endpoint hasil semuanya per mode itu.
+/// Shortcut Genre/Tipe/A–Z tetap ada sebagai jalan jelajah mode aktif.
+/// Ganti mode selagi layar terbuka: kueri dipertahankan, riwayat dan
+/// hasil berganti ke mode baru, pencarian diulang untuk mode baru.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
   @override
@@ -36,6 +45,30 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
   List<String> _recent = [];
   String _query = '';
 
+  /// Mode konten yang sedang dilayani layar ini. Disinkronkan dari
+  /// [AppState.contentMode] lewat listener, bukan dibaca bebas saat
+  /// build/simpan, supaya riwayat dan hasil tidak pernah tercampur
+  /// antar mode selagi pergantian mode berlangsung.
+  String _modeKonten = 'anime';
+  AppState? _app;
+  PagerKatalog? _pager;
+  String _jadwalSimpanUntuk = '';
+
+  String get _labelMode => switch (_modeKonten) {
+    'donghua' => 'Donghua',
+    'manga' => 'Manga',
+    'manhwa' => 'Manhwa',
+    'manhua' => 'Manhua',
+    _ => 'Anime',
+  };
+
+  String get _kunciRiwayat => kunciRiwayatCari(_modeKonten);
+
+  List<String> _muatRiwayat(AppState app, String mode) =>
+      (app.preferences.getStringList(kunciRiwayatCari(mode)) ?? [])
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+
   @override
   String? get restorationId => 'search';
 
@@ -44,54 +77,67 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
     registerForRestoration(_textR, 'query');
     registerForRestoration(_submittedR, 'submitted');
     if (initialRestore && _text.text.trim().isNotEmpty) {
-      // Hasil dicari ulang untuk query yang direstorasi.
+      // Hasil dicari ulang untuk query yang direstorasi, di mode aktif.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _changed(_text.text);
       });
     }
   }
 
-  PagerKatalog? _pager;
-  String _jadwalSimpanUntuk = '';
-  int _mode = 0; // 0 = katalog, 1 = pengguna
-  List<ChatPerson> _users = [];
-  String? _userError;
-  bool _userLoading = false;
-  int _userRequest = 0;
-
-  String get _kunciRiwayat =>
-      kunciRiwayatCari(context.read<AppState>().contentMode);
-
   @override
   void initState() {
     super.initState();
+    jumlahPencarianTerbuka.value++;
     final app = context.read<AppState>();
-    // Riwayat terpisah per mode konten (anime/donghua/manga/manhwa/manhua);
-    // layar dibuat ulang tiap ganti mode (ValueKey di shell).
-    _recent = (app.preferences.getStringList(_kunciRiwayat) ?? [])
-        .where((s) => s.trim().isNotEmpty)
-        .toList();
+    _app = app;
+    _modeKonten = app.contentMode;
+    // Riwayat terpisah per mode konten (anime/donghua/manga/manhwa/manhua).
+    _recent = _muatRiwayat(app, _modeKonten);
+    app.addListener(_dengarMode);
   }
 
-  Future<void> _simpanTerakhir(String kata) async {
+  /// Ganti mode konten selagi Pencarian terbuka: buang hasil dan jadwal
+  /// mode lama, muat riwayat mode baru, pertahankan kueri, lalu cari
+  /// ulang untuk mode baru. Hasil mode lama yang telat selesai jatuh ke
+  /// pager yang sudah dibuang (penjaga identitas di [_fetch]), jadi
+  /// tidak ada sisa hasil mode lama yang tampil.
+  void _dengarMode() {
+    final app = _app;
+    if (!mounted || app == null || app.contentMode == _modeKonten) return;
+    _debounce?.cancel();
+    _timerSimpan?.cancel();
+    _jadwalSimpanUntuk = '';
+    setState(() {
+      _modeKonten = app.contentMode;
+      _recent = _muatRiwayat(app, _modeKonten);
+      _pager = null;
+      _submitted = '';
+    });
+    if (_query.length >= 2) _fetch();
+  }
+
+  Future<void> _simpanTerakhir(String kata, String mode) async {
+    // Kata dari mode lama tidak boleh masuk riwayat mode baru.
+    if (!mounted || mode != _modeKonten) return;
     final baru = tambahRiwayatCari(_recent, kata);
-    if (!mounted || baru == _recent) return;
+    if (baru == _recent) return;
     setState(() => _recent = baru);
     await context.read<AppState>().preferences.setStringList(
-      _kunciRiwayat,
+      kunciRiwayatCari(mode),
       baru,
     );
   }
 
   Future<void> _hapusTerakhir() async {
+    final kunci = _kunciRiwayat;
     setState(() => _recent = []);
-    await context.read<AppState>().preferences.remove(_kunciRiwayat);
+    await context.read<AppState>().preferences.remove(kunci);
   }
 
   void _changed(String value) {
     _debounce?.cancel();
     _timerSimpan?.cancel();
-    _userRequest++;
+    _jadwalSimpanUntuk = '';
     final bersih = value.trim();
     setState(() {
       _query = bersih;
@@ -99,20 +145,15 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
         _submitted = '';
         _pager = null;
       }
-      _users = [];
-      _userError = null;
-      _userLoading = bersih.length >= 2 && _mode == 1;
     });
     if (bersih.length < 2) return;
     // Cari otomatis saat mengetik dengan jeda 450ms (Kotlin).
-    _debounce = Timer(
-      const Duration(milliseconds: 450),
-      () => _mode == 0 ? _fetch() : _fetchUsers(),
-    );
+    _debounce = Timer(const Duration(milliseconds: 450), _fetch);
   }
 
-  /// Satu pager per kata kunci: hasil kata lama yang telat selesai jatuh ke
-  /// pager yang sudah dibuang, tidak menimpa hasil kata baru (Kotlin).
+  /// Satu pager per kata kunci + mode: hasil kata/mode lama yang telat
+  /// selesai jatuh ke pager yang sudah dibuang, tidak menimpa hasil baru
+  /// (Kotlin).
   void _fetch() {
     final kata = _query;
     if (kata.length < 2) return;
@@ -120,6 +161,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
       unawaited(_pager!.refresh());
       return;
     }
+    final mode = _modeKonten;
     final api = context.read<AppState>().catalog;
     late final PagerKatalog pager;
     pager = PagerKatalog(
@@ -134,7 +176,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
           _timerSimpan?.cancel();
           _timerSimpan = Timer(
             const Duration(milliseconds: 1200),
-            () => unawaited(_simpanTerakhir(kata)),
+            () => unawaited(_simpanTerakhir(kata, mode)),
           );
         }
       },
@@ -146,63 +188,19 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
     unawaited(pager.refresh());
   }
 
-  Future<void> _fetchUsers() async {
-    final kata = _query;
-    if (kata.length < 2) {
-      if (mounted) setState(() => _userLoading = false);
-      return;
-    }
-    final id = ++_userRequest;
-    setState(() {
-      _userLoading = true;
-      _userError = null;
-    });
-    try {
-      final found = await context.read<AppState>().cloud.searchPeople(kata);
-      if (!mounted || id != _userRequest) return;
-      setState(() {
-        _users = found;
-        _userLoading = false;
-      });
-    } catch (e) {
-      if (!mounted || id != _userRequest) return;
-      setState(() {
-        _userError = friendlyError(e);
-        _userLoading = false;
-      });
-    }
-  }
-
-  void _setMode(int mode) {
-    if (_mode == mode) return;
-    _debounce?.cancel();
-    _userRequest++;
-    setState(() {
-      _mode = mode;
-      _users = [];
-      _userError = null;
-      _userLoading = false;
-    });
-    if (_query.length >= 2) {
-      if (mode == 0) {
-        _fetch();
-      } else {
-        unawaited(_fetchUsers());
-      }
-    }
-  }
-
   /// Lembar genre — sama dengan `GenreBottomSheet` Kotlin (lihat Beranda).
   Future<void> _pilihGenre() async {
     final app = context.read<AppState>();
+    final mode = _modeKonten;
     List<Genre> genres;
     try {
       genres = await app.catalog.genres();
     } catch (e) {
-      if (mounted) message(context, e);
+      if (mounted && mode == _modeKonten) message(context, e);
       return;
     }
-    if (!mounted) return;
+    // Mode berganti selagi genre dimuat: daftar genre mode lama dibuang.
+    if (!mounted || mode != _modeKonten) return;
     await showKyoraSheet<void>(
       context,
       builder: (sheetCtx) => SizedBox(
@@ -299,90 +297,13 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
       selection: TextSelection.collapsed(offset: kata.length),
     );
     setState(() => _query = kata);
-    if (_mode == 0) {
-      _fetch();
-    } else {
-      unawaited(_fetchUsers());
-    }
-  }
-
-  Widget _buildUsers() {
-    if (_query.isEmpty) {
-      return const StatusPanel(
-        title: 'Cari pengguna Kyora',
-        subtitle: 'Ketik nama, username, atau ID publik minimal 2 huruf.',
-        icon: KyoraIcons.person,
-      );
-    }
-    if (_query.length < 2) {
-      return const StatusPanel(
-        title: 'Mencari…',
-        subtitle: 'Ketik minimal 2 huruf.',
-        icon: KyoraIcons.search,
-      );
-    }
-    if (_userLoading && _users.isEmpty) {
-      return ListView(children: const [AnimeListSkeleton(count: 5)]);
-    }
-    if (_userError != null && _users.isEmpty) {
-      return StatusPanel(
-        title: _userError!,
-        onRetry: () => unawaited(_fetchUsers()),
-      );
-    }
-    if (_users.isEmpty) {
-      return const StatusPanel(
-        title: 'Pengguna tidak ditemukan',
-        icon: KyoraIcons.searchOff,
-        subtitle: 'Coba nama, username, atau ID publik lain.',
-      );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: _users.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, i) {
-        final p = _users[i];
-        return Material(
-          color: K.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            leading: ClipOval(
-              child: Poster(p.avatar, width: 42, height: 42, label: p.name),
-            ),
-            title: Text(
-              p.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            subtitle: p.publicId.isEmpty
-                ? null
-                : Text(
-                    'ID ${p.publicId}',
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
-                  ),
-            trailing: const Icon(
-              KyoraIcons.chevronRight,
-              color: K.muted,
-              size: 20,
-            ),
-            onTap: () => openPage(context, PublicProfileScreen(userId: p.id)),
-          ),
-        );
-      },
-    );
+    _fetch();
   }
 
   @override
   void dispose() {
+    _app?.removeListener(_dengarMode);
+    jumlahPencarianTerbuka.value--;
     _debounce?.cancel();
     _timerSimpan?.cancel();
     _textR.dispose();
@@ -392,9 +313,8 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.read<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final kata = app.appModeLabel.toLowerCase();
+    final kata = _labelMode.toLowerCase();
     final browsing = _query.isEmpty;
     final terlaluPendek = _query.isNotEmpty && _query.length < 2;
     final pager = _pager;
@@ -409,11 +329,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
           const SizedBox(height: 12),
           _SearchField(
             controller: _text,
-            loading: _mode == 0
-                ? (menunggu || (pager?.loading ?? false))
-                : _userLoading,
+            loading: menunggu || (pager?.loading ?? false),
             hasText: _text.text.isNotEmpty,
-            hint: _mode == 0 ? 'Cari judul $kata…' : 'Cari pengguna…',
+            hint: 'Cari judul $kata…',
             onChanged: _changed,
             onClear: () {
               _text.clear();
@@ -422,13 +340,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
             onSubmitted: () {
               _debounce?.cancel();
               if (_query.length < 2) return;
-              if (_mode == 0) {
-                // Enter: simpan riwayat langsung (Kotlin onSubmit).
-                unawaited(_simpanTerakhir(_query));
-                _fetch();
-              } else {
-                unawaited(_fetchUsers());
-              }
+              // Enter: simpan riwayat langsung (Kotlin onSubmit).
+              unawaited(_simpanTerakhir(_query, _modeKonten));
+              _fetch();
             },
           ),
           const SizedBox(height: 10),
@@ -437,20 +351,6 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _ShortcutChip(
-                  label: app.appModeLabel,
-                  icon: KyoraIcons.movieCreation,
-                  aktif: _mode == 0,
-                  onTap: () => _setMode(0),
-                ),
-                const SizedBox(width: 8),
-                _ShortcutChip(
-                  label: 'Pengguna',
-                  icon: KyoraIcons.person,
-                  aktif: _mode == 1,
-                  onTap: () => _setMode(1),
-                ),
-                const SizedBox(width: 8),
                 _ShortcutChip(
                   label: 'Genre',
                   icon: KyoraIcons.apps,
@@ -473,9 +373,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: _mode == 1
-                ? _buildUsers()
-                : browsing
+            child: browsing
                 ? _recent.isEmpty
                       ? StatusPanel(
                           title: 'Cari $kata favoritmu',
@@ -506,9 +404,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                     ],
                   )
                 : DaftarKatalogTakHingga(
-                    key: ValueKey(_submitted),
+                    key: ValueKey('$_modeKonten:$_submitted'),
                     pager: pager,
-                    kosong: '${app.appModeLabel} tidak ditemukan',
+                    kosong: '$_labelMode tidak ditemukan',
                     kosongSubjudul: 'Coba kata kunci lain, misalnya “naruto”.',
                     header: _KepalaHasil(
                       query: _submitted,
@@ -735,19 +633,18 @@ class _RecentSearches extends StatelessWidget {
   );
 }
 
-/// Chip tab/shortcut tambahan Flutter dengan gaya `ChipJelajah`/`PillTab`
-/// Kotlin: 36dp, padding horizontal 16, font 13, terpilih gradien aksen +
-/// putih Bold, tidak terpilih KyoraSecondary + redup Medium, ikon 16.
+/// Chip shortcut jelajah dengan gaya `ChipJelajah`/`PillTab` Kotlin:
+/// 36dp, padding horizontal 16, font 13, KyoraSecondary + redup Medium,
+/// ikon 16. Semua chip setara (bukan tab tipe), jadi tidak ada keadaan
+/// terpilih.
 class _ShortcutChip extends StatelessWidget {
   const _ShortcutChip({
     required this.label,
     required this.icon,
-    this.aktif = false,
     required this.onTap,
   });
   final String label;
   final IconData icon;
-  final bool aktif;
   final VoidCallback onTap;
 
   @override
@@ -759,22 +656,21 @@ class _ShortcutChip extends StatelessWidget {
       constraints: BoxConstraints(minHeight: 36),
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.elevated,
+        color: K.elevated,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: aktif ? Colors.white : K.muted),
+          Icon(icon, size: 16, color: K.muted),
           const SizedBox(width: 7),
           Text(
             label,
             maxLines: 1,
             style: TextStyle(
-              color: aktif ? Colors.white : K.muted,
+              color: K.muted,
               fontSize: 13,
-              fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],

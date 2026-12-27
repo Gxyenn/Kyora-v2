@@ -245,8 +245,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: SingleChildScrollView(
                 child: Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
+                  spacing: K.space8,
+                  runSpacing: K.space8,
                   children: [
                     for (final g in _genres)
                       GestureDetector(
@@ -308,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(pad, 12, pad, 16),
+            padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
             child: _HomeHeader(
               user: app.user,
               historyCount: app.historyMode
@@ -323,40 +323,51 @@ class _HomeScreenState extends State<HomeScreen> {
               onNotifications: _openNotifications,
             ),
           ),
+          const SizedBox(height: K.space16),
           Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
+            padding: EdgeInsets.symmetric(horizontal: pad),
             child: _KyoraSearchBar(onTap: widget.onSearch),
           ),
+          const SizedBox(height: K.space12),
           Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+            padding: EdgeInsets.symmetric(horizontal: pad),
             child: ChatTicker(onOpen: _openChat),
           ),
-          if (heroItems.isNotEmpty)
+          if (heroItems.isNotEmpty) ...[
+            const SizedBox(height: K.space12),
             Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
-            )
-          else if (_loadingOngoing)
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
-              child: const Skeleton(height: 212),
             ),
-          if (app.user != null)
+          ] else if (_loadingOngoing) ...[
+            const SizedBox(height: K.space12),
             Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 4),
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: const _SkeletonHero(),
+            ),
+          ],
+          if (app.user != null) ...[
+            const SizedBox(height: K.space12),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
               child: _PremiumBanner(
                 user: app.user!,
                 onOpen: () => openPage(context, const PremiumScreen()),
               ),
             ),
-          // Genre persis Kotlin: judul + pil membungkus jarak 9, pil
-          // "All Genres" unggulan dulu lalu 8 genre pertama.
-          SectionTitle('Genre', onTap: _genres.isEmpty ? null : _showAllGenres),
+          ],
+          const SizedBox(height: K.space24),
+          _JudulSeksi(
+            'Genre',
+            pad: pad,
+            onTap: _genres.isEmpty ? null : _showAllGenres,
+          ),
+          const SizedBox(height: K.space12),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: pad),
             child: Wrap(
-              spacing: 9,
-              runSpacing: 9,
+              spacing: K.space8,
+              runSpacing: K.space8,
               children: [
                 _GenrePill(
                   label: 'All Genres',
@@ -368,25 +379,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 26),
-          SectionTitle(
+          const SizedBox(height: K.space24),
+          _JudulSeksi(
             'Update Terbaru',
+            pad: pad,
             onTap: () => openPage(
               context,
               const CatalogScreen(action: 'ongoing', title: 'Update Terbaru'),
             ),
           ),
+          const SizedBox(height: K.space12),
           if (_loadingOngoing && ongoingUnik.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: const Row(
-                children: [
-                  Expanded(child: Skeleton(height: 230)),
-                  SizedBox(width: 14),
-                  Expanded(child: Skeleton(height: 230)),
-                ],
-              ),
-            )
+            _SkeletonRail(pad: pad)
           else if (_errorOngoing != null && ongoingUnik.isEmpty)
             StatusPanel(
               title: _errorOngoing!,
@@ -399,13 +403,16 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else
             AnimeRail(ongoingUnik.take(18).toList(), onOpen: _open),
-          SectionTitle(
+          const SizedBox(height: K.space24),
+          _JudulSeksi(
             'Selesai Tayang',
+            pad: pad,
             onTap: () => openPage(
               context,
               const CatalogScreen(action: 'completed', title: 'Selesai Tayang'),
             ),
           ),
+          const SizedBox(height: K.space12),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: pad),
             child: _loadingCompleted && selesaiUnik.isEmpty
@@ -439,6 +446,143 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Judul seksi Beranda: 16 ExtraBold + aksi "Lihat Semua" aksen.
+/// Jarak antar seksi (24) dan judul→isi (12) diatur daftar induk,
+/// bukan widget ini, supaya ritmenya konsisten.
+class _JudulSeksi extends StatelessWidget {
+  const _JudulSeksi(this.judul, {required this.pad, this.onTap});
+  final String judul;
+  final double pad;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: pad),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            judul,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        if (onTap != null)
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(50),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Lihat Semua',
+                    style: TextStyle(
+                      color: K.accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(KyoraIcons.chevronRight, size: 14, color: K.accent),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Skeleton hero seukuran kartu asli: 212 radius [K.radiusKartu] +
+/// baris titik indikator (10 + 7) di bawahnya.
+class _SkeletonHero extends StatelessWidget {
+  const _SkeletonHero();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: [
+      Skeleton(height: 212, radius: K.radiusKartu),
+      SizedBox(height: 10),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Skeleton(width: 20, height: 7, radius: 4),
+          SizedBox(width: 6),
+          Skeleton(width: 7, height: 7, radius: 4),
+          SizedBox(width: 6),
+          Skeleton(width: 7, height: 7, radius: 4),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Skeleton rail Update Terbaru seukuran `AnimeRail` asli: tinggi 259,
+/// ubin lebar 130 (poster 2:3 radius 14 + judul 2 baris + sub),
+/// jarak antar ubin 12, mulai dari padding layar.
+class _SkeletonRail extends StatelessWidget {
+  const _SkeletonRail({required this.pad});
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 259,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.only(left: pad),
+      children: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const SizedBox(width: 12),
+          const SizedBox(
+            width: 130,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(aspectRatio: 2 / 3, child: Skeleton(radius: 14)),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 32,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Skeleton(height: 12, radius: 4),
+                            SizedBox(height: 8),
+                            FractionallySizedBox(
+                              widthFactor: 0.65,
+                              child: Skeleton(height: 12, radius: 4),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      FractionallySizedBox(
+                        widthFactor: 0.4,
+                        child: Skeleton(height: 12, radius: 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
 /// Banner "Kyora Premium" di Beranda — port `BannerPremium` Kotlin.
 class _PremiumBanner extends StatelessWidget {
   const _PremiumBanner({required this.user, required this.onOpen});
@@ -464,13 +608,11 @@ class _PremiumBanner extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onOpen,
       child: Container(
-        margin: EdgeInsets.only(bottom: 12),
-        padding: EdgeInsets.all(14),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [K.accent.withValues(alpha: .24), K.surface],
-          ),
-          borderRadius: BorderRadius.circular(22),
+          color: K.card,
+          borderRadius: BorderRadius.circular(K.radiusKartu),
+          border: Border.all(color: K.hairlineSoft),
         ),
         child: Column(
           children: [
@@ -480,14 +622,10 @@ class _PremiumBanner extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: K.accent,
+                    color: K.accent.withValues(alpha: .16),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    KyoraIcons.verified,
-                    color: Colors.white,
-                    size: 22,
-                  ),
+                  child: Icon(KyoraIcons.verified, color: K.accent, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -522,7 +660,7 @@ class _PremiumBanner extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.fromLTRB(14, 8, 9, 8),
                   decoration: BoxDecoration(
-                    color: K.accent,
+                    color: K.action,
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Row(
@@ -567,7 +705,7 @@ class _PremiumBanner extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: K.surface,
+                          color: K.secondary,
                           borderRadius: BorderRadius.circular(50),
                         ),
                         child: Row(
@@ -635,11 +773,11 @@ class _HomeHeader extends StatelessWidget {
               children: [
                 punyaFoto
                     ? CircleAvatar(
-                        radius: 19,
+                        radius: 20,
                         backgroundColor: K.elevated,
                         backgroundImage: NetworkImage(user!.avatar),
                       )
-                    : const KyoraFaceAvatar(size: 38),
+                    : const KyoraFaceAvatar(size: 40),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -651,8 +789,8 @@ class _HomeHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
                         ),
                       ),
@@ -678,6 +816,8 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         IconButton(
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          padding: EdgeInsets.zero,
           tooltip: 'Ganti mode',
           onPressed: () async {
             final app = context.read<AppState>();
@@ -687,6 +827,8 @@ class _HomeHeader extends StatelessWidget {
           icon: const Icon(KyoraIcons.tukar, size: 22, color: K.text),
         ),
         IconButton(
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          padding: EdgeInsets.zero,
           tooltip: 'Notifikasi',
           onPressed: onNotifications,
           icon: Badge(
@@ -697,6 +839,8 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         IconButton(
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          padding: EdgeInsets.zero,
           tooltip: 'Chat',
           onPressed: onChat,
           icon: Badge(
@@ -750,11 +894,11 @@ class _KyoraSearchBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 50),
           padding: EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
           child: Row(
             children: [
-              Icon(KyoraIcons.search, color: K.accent, size: 20),
+              const Icon(KyoraIcons.search, color: K.muted, size: 20),
               const SizedBox(width: 11),
               const Expanded(
                 child: Text(
@@ -770,7 +914,7 @@ class _KyoraSearchBar extends StatelessWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
+                  color: K.action,
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: const Text(
@@ -790,9 +934,9 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre — port `GenrePill` di `HomeScreen.kt`: padding 14/11/9,
-/// teks 12.5 SemiBold 95%, panah 13 redup 85%. Pil unggulan "All Genres"
-/// memakai ikon petak 13 + teks aksen Bold.
+/// Satu pil genre: padding 12/8, teks 12.5 SemiBold. Pil unggulan
+/// "All Genres" berikon petak + isian aksen 16%; pil biasa permukaan
+/// kartu tanpa panah (chip bukan baris navigasi).
 class _GenrePill extends StatelessWidget {
   const _GenrePill({
     required this.label,
@@ -806,34 +950,28 @@ class _GenrePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: K.surface,
+    color: unggulan ? K.accent.withValues(alpha: .16) : K.surface,
     borderRadius: BorderRadius.circular(50),
     child: InkWell(
       borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 9, 11, 9),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (unggulan) ...[
               Icon(KyoraIcons.apps, size: 13, color: K.accent),
-              const SizedBox(width: 7),
+              const SizedBox(width: 6),
             ],
             Text(
               label,
               maxLines: 1,
               style: TextStyle(
-                color: unggulan ? K.accent : K.text.withValues(alpha: 0.95),
+                color: unggulan ? K.accent : K.secondaryText,
                 fontSize: 12.5,
                 fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
               ),
-            ),
-            SizedBox(width: 7),
-            Icon(
-              KyoraIcons.chevronRight,
-              size: 13,
-              color: (unggulan ? K.accent : K.muted).withValues(alpha: 0.85),
             ),
           ],
         ),
@@ -960,7 +1098,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
       if (anime.score.isNotEmpty) '★ ${anime.score}',
     ].join('  ·  ');
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
       child: GestureDetector(
         onTap: onTap,
         child: Stack(
@@ -995,7 +1133,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.w800,
                             height: 1.2,
                           ),
@@ -1016,10 +1154,10 @@ class _FeaturedBrowseCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: K.accent,
+                      color: K.action,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(

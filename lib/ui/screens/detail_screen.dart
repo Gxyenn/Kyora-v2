@@ -117,7 +117,8 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             );
           }
-          if (!snapshot.hasData) return const SafeArea(child: LoadingPage());
+          // Kerangka seukuran hero asli supaya tidak lompat saat data datang.
+          if (!snapshot.hasData) return const KyoraDetailSkeleton();
           return _isi(context, snapshot.data!);
         },
       ),

@@ -15,6 +15,7 @@ import '../widgets/gift_card.dart';
 import '../widgets/profile_backdrop.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
+import 'profile_screen.dart' show ProfilSkeleton;
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
@@ -115,7 +116,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Material(
         color: K.surface,
         borderRadius: BorderRadius.circular(16),
@@ -215,7 +216,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Widget _body(double pad) {
-    if (_loading) return const LoadingPage();
+    if (_loading) return const ProfilSkeleton();
     if (_error != null) return StatusPanel(title: _error!, onRetry: _load);
     final p = _profile;
     if (p == null) {
@@ -236,12 +237,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: K.surface,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
               children: [
                 SizedBox(
-                  height: 170,
+                  height: 176,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -258,10 +259,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       Align(
                         alignment: Alignment.bottomCenter,
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: FramedAvatar(
                             url: p.avatarUrl,
-                            size: 92,
+                            size: 96,
                             frameId: p.avatarFrame,
                             badgeColor: p.isAdmin || p.isDeveloper
                                 ? K.gold
@@ -302,22 +303,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      NamaWarna(
-                        p.displayName,
-                        id: idWarnaNama(p.avatarFrame),
-                        cadangan: K.text,
-                        ukuran: 21,
-                        fontWeight: FontWeight.w800,
-                        textAlign: TextAlign.center,
+                      Flexible(
+                        child: NamaWarna(
+                          p.displayName,
+                          id: idWarnaNama(p.avatarFrame),
+                          cadangan: K.text,
+                          ukuran: 22,
+                          fontWeight: FontWeight.w800,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                       if (warnaCentang(
                             developer: p.isDeveloper,
@@ -327,10 +328,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             devTagStyle: p.devTagStyle,
                             adminTagStyle: p.adminTagStyle,
                           )
-                          case final centang?)
+                          case final centang?) ...[
+                        const SizedBox(width: 6),
                         CentangUser(
                           warna: centang,
-                          ukuran: 18,
+                          ukuran: 19,
                           bingkai: bingkaiCentangUntuk(
                             developer: p.isDeveloper,
                             admin: p.isAdmin,
@@ -339,34 +341,42 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             adminTagStyle: p.adminTagStyle,
                           ),
                         ),
-                      LencanaPeranUser(
-                        developer: p.isDeveloper,
-                        admin: p.isAdmin,
-                        tag: p.tag,
-                        devTagStyle: p.devTagStyle,
-                        adminTagStyle: p.adminTagStyle,
-                        fontSize: 11,
-                        tampilkanSemua: true,
-                      ),
+                      ],
                     ],
                   ),
                 ),
-                if (p.handle.isNotEmpty)
+                if (p.handle.isNotEmpty || p.publicId.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                     child: Text(
-                      '@${p.handle}',
-                      style: const TextStyle(color: K.muted, fontSize: 12),
+                      [
+                        if (p.handle.isNotEmpty) '@${p.handle}',
+                        if (p.publicId.isNotEmpty) '#${p.publicId}',
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: K.muted, fontSize: 12.5),
                     ),
                   ),
-                if (p.publicId.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      '#${p.publicId}',
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    LencanaPeranUser(
+                      developer: p.isDeveloper,
+                      admin: p.isAdmin,
+                      tag: p.tag,
+                      devTagStyle: p.devTagStyle,
+                      adminTagStyle: p.adminTagStyle,
+                      fontSize: 11,
+                      tampilkanSemua: true,
                     ),
-                  ),
+                  ],
+                ),
                 _kartuClanPublik(p),
                 if (p.bio.isNotEmpty)
                   Padding(
@@ -374,30 +384,34 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     child: Text(
                       p.bio,
                       textAlign: TextAlign.center,
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
                         fontSize: 13,
-                        height: 1.4,
+                        height: 18 / 13,
                       ),
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: K.elevated,
-                      borderRadius: BorderRadius.circular(20),
+                      color: const Color(0x0AFFFFFF),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
                       children: [
                         Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
+                        Container(width: 1, height: 30, color: K.hairlineSoft),
                         Expanded(
                           child: _stat(
                             p.friends < 0 ? '-' : '${p.friends}',
                             'TEMAN',
                           ),
                         ),
+                        Container(width: 1, height: 30, color: K.hairlineSoft),
                         Expanded(
                           child: _stat(
                             p.createdAt > 0
@@ -616,27 +630,35 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  Widget _stat(String nilai, String label) => Column(
-    children: [
-      Text(
-        nilai,
-        style: const TextStyle(
-          color: K.text,
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
+  Widget _stat(String nilai, String label) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Column(
+      children: [
+        Text(
+          nilai,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        label,
-        style: const TextStyle(
-          color: K.muted,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: .5,
+        const SizedBox(height: 3),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget _aksi(

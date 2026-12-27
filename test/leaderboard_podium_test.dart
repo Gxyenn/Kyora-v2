@@ -27,9 +27,9 @@ void main() {
       expect(flexKolomPodium(1), 112);
       expect(flexKolomPodium(2), 92);
       expect(flexKolomPodium(3), 92);
-      expect(tinggiBalokPodium(1), 60);
-      expect(tinggiBalokPodium(2), 44);
-      expect(tinggiBalokPodium(3), 34);
+      expect(tinggiBalokPodium(1), 56);
+      expect(tinggiBalokPodium(2), 42);
+      expect(tinggiBalokPodium(3), 32);
     });
 
     test('kemajuan masuk: tengah dulu, kiri, kanan', () {
@@ -118,6 +118,7 @@ void main() {
     expect(find.text('Dua'), findsOneWidget);
     expect(find.text('Tiga'), findsOneWidget);
     expect(find.text('Lv.10'), findsOneWidget);
+    expect(find.text('1.000 XP'), findsOneWidget);
     // Angka balok podium 1/2/3 (huruf awal avatar memakai S/D/T).
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
@@ -126,6 +127,59 @@ void main() {
     final xSatu = tester.getCenter(find.text('Satu')).dx;
     expect(xSatu, greaterThan(tester.getCenter(find.text('Dua')).dx));
     expect(xSatu, lessThan(tester.getCenter(find.text('Tiga')).dx));
+  });
+
+  testWidgets('BannerTiga 320dp font besar tanpa overflow', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: Scaffold(
+            body: Padding(
+              padding: EdgeInsets.all(12),
+              child: BannerTiga(
+                label: 'GIVEAWAY',
+                aksen: Color(0xFF10B981),
+                baris: [
+                  BarisPapan(
+                    rank: 1,
+                    nama: 'NamaSangatPanjangSekaliJuara',
+                    avatar: '',
+                    nilai: '1.234 hari',
+                    keterangan: '567 penerima',
+                  ),
+                  BarisPapan(
+                    rank: 2,
+                    nama: 'PeringkatDuaPanjang',
+                    avatar: '',
+                    nilai: '987 hari',
+                    keterangan: '400 penerima',
+                  ),
+                  BarisPapan(
+                    rank: 3,
+                    nama: 'PeringkatTigaPanjang',
+                    avatar: '',
+                    nilai: '876 hari',
+                    keterangan: '321 penerima',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('TOP 3'), findsOneWidget);
+    expect(find.text('567 penerima'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('LencanaPeringkat medali dan netral', (tester) async {

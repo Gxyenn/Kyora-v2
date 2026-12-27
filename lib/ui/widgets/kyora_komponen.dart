@@ -433,20 +433,28 @@ Future<T?> showKyoraSheet<T>(
 );
 
 /// Blok skeleton shimmer (`KyoraSkeleton`): dasar putih 10% (0x1AFFFFFF),
-/// radius bawaan 10, sapuan kilau aksen 10% + tepi putih 3% periode 1,5 dtk,
-/// fase diselaraskan jam dinding supaya semua balok serempak.
+/// radius bawaan 10. Sapuan kilau putih sangat tipis (puncak alpha 5,5%)
+/// satu arah kiri→kanan, periode 1,6 dtk, fase diselaraskan jam dinding
+/// supaya semua balok di layar bergerak serempak sebagai satu permukaan.
+/// Gerakan dimatikan (balok diam) bila reduced-motion aktif.
 class KyoraSkeleton extends StatefulWidget {
   const KyoraSkeleton({
     super.key,
     this.width,
     this.height,
     this.radius = 10,
+    this.borderRadius,
     this.dasar = const Color(0x1AFFFFFF),
   });
 
   final double? width;
   final double? height;
+
+  /// Radius semua sudut; diabaikan bila [borderRadius] diisi.
   final double radius;
+
+  /// Radius per sudut (mis. balok podium: hanya sudut atas membulat).
+  final BorderRadius? borderRadius;
   final Color dasar;
 
   @override
@@ -457,8 +465,8 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fase = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
-    value: (DateTime.now().millisecondsSinceEpoch % 1500) / 1500,
+    duration: const Duration(milliseconds: 1600),
+    value: (DateTime.now().millisecondsSinceEpoch % 1600) / 1600,
   );
 
   @override
@@ -486,7 +494,11 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
       child: AnimatedBuilder(
         animation: _fase,
         builder: (_, _) => CustomPaint(
-          painter: _PelukisSkeleton(_fase.value, widget.radius, widget.dasar),
+          painter: _PelukisSkeleton(
+            _fase.value,
+            widget.borderRadius ?? BorderRadius.circular(widget.radius),
+            widget.dasar,
+          ),
           size: Size.infinite,
         ),
       ),
@@ -497,36 +509,30 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
 class _PelukisSkeleton extends CustomPainter {
   _PelukisSkeleton(this.fase, this.radius, this.dasar);
   final double fase;
-  final double radius;
+  final BorderRadius radius;
   final Color dasar;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius),
-    );
+    final rrect = radius.toRRect(Offset.zero & size);
     canvas.drawRRect(rrect, Paint()..color = dasar);
     canvas.save();
     canvas.clipRRect(rrect);
-    // Sapuan Kotlin: x = (-1 + 3*fase) * lebar, pita selebar 0.8*lebar diagonal.
-    final x = (-1 + 3 * fase) * size.width;
-    final kilau = const Color(0xFF7052E8).withValues(alpha: 0.10);
-    final tepi = Colors.white.withValues(alpha: 0.03);
-    final rect = Rect.fromLTWH(
-      x - size.width * 0.4,
-      0,
-      math.max(size.width * 0.8, 1),
-      size.height,
-    );
+    // Satu pita kilau selebar 55% balok melintas kiri→kanan lalu jeda
+    // sebentar di luar balok sebelum putaran berikutnya.
+    final lebarPita = math.max(size.width * 0.55, 1.0);
+    final x = -lebarPita + (size.width + lebarPita * 1.6) * fase;
+    final rect = Rect.fromLTWH(x, 0, lebarPita, size.height);
     canvas.drawRect(
       rect,
       Paint()
         ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.transparent, kilau, tepi, kilau, Colors.transparent],
+          colors: [
+            Colors.transparent,
+            Colors.white.withValues(alpha: 0.055),
+            Colors.transparent,
+          ],
         ).createShader(rect),
     );
     canvas.restore();
@@ -537,66 +543,230 @@ class _PelukisSkeleton extends CustomPainter {
       old.fase != fase || old.radius != radius || old.dasar != dasar;
 }
 
-/// Satu baris skeleton daftar (`AnimeListRowSkeleton`): kartu radius 22
-/// kartuTipis, poster 116x176, chip 48/62x18, judul 70% h20, dst.
-class KyoraListRowSkeleton extends StatelessWidget {
-  const KyoraListRowSkeleton({super.key, this.tepi = 13});
-  final double tepi;
+/// Bungkus varian skeleton: satu label aksesibilitas untuk seluruh kerangka,
+/// balok-balok di dalamnya tidak diumumkan satu per satu.
+Widget _kerangka(Widget child) => Semantics(
+  container: true,
+  label: 'Sedang memuat',
+  child: ExcludeSemantics(child: child),
+);
+
+/// Baris teks kerangka: kotak setinggi kotak baris teks asli ([kotak] =
+/// tinggi baris PlusJakartaSans pada ukuran font komponen aslinya), balok
+/// setinggi [bar] di tengahnya — posisi & tinggi total persis teks asli,
+/// jadi tidak ada lompatan saat data datang.
+Widget _barisTeks({
+  required double kotak,
+  required double bar,
+  double? lebar,
+  double? faktor,
+  bool tengah = false,
+  bool kanan = false,
+  double radius = 4,
+}) => SizedBox(
+  height: kotak,
+  child: Align(
+    alignment: tengah
+        ? Alignment.center
+        : kanan
+        ? Alignment.centerRight
+        : Alignment.centerLeft,
+    child: faktor != null
+        ? FractionallySizedBox(
+            widthFactor: faktor,
+            child: KyoraSkeleton(height: bar, radius: radius),
+          )
+        : KyoraSkeleton(width: lebar, height: bar, radius: radius),
+  ),
+);
+
+/// Kartu anime kerangka — geometri persis `AnimeTile`: poster 2:3 radius
+/// 14, padding teks 4/8, judul dua baris (kotak 32), subjudul 10sp
+/// (kotak 14) berjarak 2. Lebar 130 → tinggi total 259, sama dengan aslinya.
+class KyoraAnimeCardSkeleton extends StatelessWidget {
+  const KyoraAnimeCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: tepi),
-    child: Container(
-      decoration: BoxDecoration(
-        color: K.kartuTipis,
-        borderRadius: BorderRadius.circular(K.radiusListCard),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const KyoraSkeleton(width: 116, height: 176, radius: 0),
-          Expanded(
-            child: SizedBox(
-              height: 176,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 5,
-                  children: [
-                    const Row(
-                      spacing: 6,
-                      children: [
-                        KyoraSkeleton(width: 48, height: 18, radius: 9),
-                        KyoraSkeleton(width: 62, height: 18, radius: 9),
-                      ],
-                    ),
-                    const FractionallySizedBox(
-                      widthFactor: 0.7,
-                      child: KyoraSkeleton(height: 20, radius: 5),
-                    ),
-                    const KyoraSkeleton(width: 56, height: 18, radius: 9),
-                    const FractionallySizedBox(
-                      widthFactor: 0.5,
-                      child: KyoraSkeleton(height: 14, radius: 5),
-                    ),
-                    const KyoraSkeleton(height: 14, radius: 5),
-                  ],
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => _kerangka(
+    const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AspectRatio(aspectRatio: 2 / 3, child: KyoraSkeleton(radius: 14)),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Judul 12,5sp dua baris: dua kotak 16, balok 12.
+              _BarisJudulKartu(),
+              SizedBox(height: 2),
+              _SubjudulKartu(),
+            ],
           ),
-        ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _BarisJudulKartu extends StatelessWidget {
+  const _BarisJudulKartu();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _barisTeks(kotak: 16, bar: 12, faktor: 0.92),
+      _barisTeks(kotak: 16, bar: 12, faktor: 0.58),
+    ],
+  );
+}
+
+class _SubjudulKartu extends StatelessWidget {
+  const _SubjudulKartu();
+
+  @override
+  Widget build(BuildContext context) =>
+      _barisTeks(kotak: 14, bar: 10, faktor: 0.38);
+}
+
+/// Grid skeleton kartu anime (`AnimeGridSkeleton`): [columns] kolom, jarak
+/// kolom 13, jarak antarbaris 16 (tanpa jarak ekstra setelah baris terakhir).
+class KyoraGridSkeleton extends StatelessWidget {
+  const KyoraGridSkeleton({super.key, this.count = 6, this.columns = 3});
+  final int count;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 16,
+    children: [
+      for (var awal = 0; awal < count; awal += columns)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 13,
+          children: [
+            for (var i = 0; i < columns; i++)
+              Expanded(
+                child: awal + i < count
+                    ? const KyoraAnimeCardSkeleton()
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        ),
+    ],
+  );
+}
+
+/// Rel kartu anime kerangka — geometri `AnimeRail`: tinggi 259, kartu lebar
+/// 130, jarak 12, padding tepi selebar padding layar. Tidak bisa digulir.
+class KyoraRailSkeleton extends StatelessWidget {
+  const KyoraRailSkeleton({super.key, this.count = 4, this.tepi});
+  final int count;
+
+  /// Padding tepi; bawaan padding layar dari [KyoraDimensScope].
+  final double? tepi;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 259,
+    child: ListView.separated(
+      padding: EdgeInsets.symmetric(
+        horizontal: tepi ?? KyoraDimensScope.of(context).paddingLayar,
+      ),
+      scrollDirection: Axis.horizontal,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: count,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      // Kartu setinggi 259 di rel 257: persis `AnimeRail` asli yang
+      // memotong 2px bawah kartu; OverflowBox+ClipRect meniru potongan itu
+      // tanpa galat overflow.
+      itemBuilder: (_, _) => const SizedBox(
+        width: 130,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            maxHeight: 259,
+            child: KyoraAnimeCardSkeleton(),
+          ),
+        ),
       ),
     ),
   );
 }
 
-/// Daftar skeleton baris (`AnimeListSkeleton` Kotlin): jarak antarbaris 10.
+/// Satu baris skeleton daftar — geometri persis `AnimeListRow`: kartu radius
+/// 22 permukaan kartuTipis, poster 116x176, isi padding 12/5/12/8 jarak 5:
+/// chip info 18, judul 17sp (kotak 21), chip genre 18, studio/skor 12sp
+/// (kotak 17), sinopsis 12sp/16 tiga baris. Tinggi total 176.
+class KyoraListRowSkeleton extends StatelessWidget {
+  const KyoraListRowSkeleton({super.key, this.tepi = 13});
+  final double tepi;
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Padding(
+      padding: EdgeInsets.symmetric(horizontal: tepi),
+      child: Container(
+        decoration: BoxDecoration(
+          color: K.kartuTipis,
+          borderRadius: BorderRadius.circular(K.radiusListCard),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const KyoraSkeleton(width: 116, height: 176, radius: 0),
+            Expanded(
+              child: SizedBox(
+                height: 176,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 5, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 5,
+                    children: [
+                      const Row(
+                        spacing: 5,
+                        children: [
+                          KyoraSkeleton(width: 48, height: 18, radius: 9),
+                          KyoraSkeleton(width: 62, height: 18, radius: 9),
+                          Spacer(),
+                          KyoraSkeleton(width: 56, height: 18, radius: 9),
+                        ],
+                      ),
+                      _barisTeks(kotak: 21, bar: 17, faktor: 0.7, radius: 5),
+                      const Row(
+                        spacing: 6,
+                        children: [
+                          KyoraSkeleton(width: 56, height: 18, radius: 9),
+                          KyoraSkeleton(width: 64, height: 18, radius: 9),
+                        ],
+                      ),
+                      _barisTeks(kotak: 17, bar: 12, faktor: 0.42),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _barisTeks(kotak: 16, bar: 12, faktor: 1),
+                          _barisTeks(kotak: 16, bar: 12, faktor: 1),
+                          _barisTeks(kotak: 16, bar: 12, faktor: 0.64),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Daftar skeleton baris (`AnimeListSkeleton` Kotlin): jarak antarbaris 10,
+/// sama dengan jarak kartu asli di katalog/pencarian/beranda.
 class KyoraListSkeleton extends StatelessWidget {
   const KyoraListSkeleton({super.key, this.count = 8, this.tepi = 13});
   final int count;
@@ -611,65 +781,580 @@ class KyoraListSkeleton extends StatelessWidget {
   );
 }
 
-/// Grid skeleton 3 kolom (`AnimeGridSkeleton`): poster 2:3 radius 14,
-/// judul dua baris + sub, jarak kolom 13 antarbaris 16.
-class KyoraGridSkeleton extends StatelessWidget {
-  const KyoraGridSkeleton({super.key, this.count = 6, this.columns = 3});
-  final int count;
-  final int columns;
+/// Hero beranda kerangka — geometri `_PopularHeroCarousel`: kartu tinggi
+/// 212 radius 24 + titik indikator (jarak 10, titik 7, aktif lebar 20).
+/// Tinggi total 229 bila [titik] > 1.
+class KyoraHeroSkeleton extends StatelessWidget {
+  const KyoraHeroSkeleton({super.key, this.titik = 5});
+  final int titik;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var awal = 0; awal < count; awal += columns)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 13,
+  Widget build(BuildContext context) => _kerangka(
+    Column(
+      children: [
+        const KyoraSkeleton(height: 212, radius: 24),
+        if (titik > 1) ...[
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (var i = 0; i < columns; i++)
-                Expanded(
-                  child: awal + i < count
-                      ? const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AspectRatio(
-                              aspectRatio: 2 / 3,
-                              child: KyoraSkeleton(radius: 14),
-                            ),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  FractionallySizedBox(
-                                    widthFactor: 0.92,
-                                    child: KyoraSkeleton(height: 12, radius: 4),
-                                  ),
-                                  SizedBox(height: 6),
-                                  FractionallySizedBox(
-                                    widthFactor: 0.58,
-                                    child: KyoraSkeleton(height: 12, radius: 4),
-                                  ),
-                                  SizedBox(height: 8),
-                                  FractionallySizedBox(
-                                    widthFactor: 0.38,
-                                    child: KyoraSkeleton(height: 10, radius: 4),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
+              for (var i = 0; i < titik; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: KyoraSkeleton(
+                    width: i == 0 ? 20 : 7,
+                    height: 7,
+                    radius: 4,
+                  ),
                 ),
             ],
           ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Judul seksi kerangka — geometri `SectionTitle`: padding atas 28 bawah
+/// 14, tepi padding layar, judul 17sp (kotak 24); tombol aksi kanan setinggi
+/// 48 membuat total 90 bila [aksi], 66 tanpa aksi.
+class KyoraSectionTitleSkeleton extends StatelessWidget {
+  const KyoraSectionTitleSkeleton({super.key, this.aksi = true});
+  final bool aksi;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return _kerangka(
+      Padding(
+        padding: EdgeInsets.fromLTRB(pad, 28, pad - 8, 14),
+        child: SizedBox(
+          height: aksi ? 48 : 24,
+          child: Row(
+            children: [
+              Expanded(child: _barisTeks(kotak: 24, bar: 17, faktor: 0.42)),
+              if (aksi) ...[
+                const SizedBox(width: 12),
+                _barisTeks(kotak: 24, bar: 14, lebar: 64),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu seksi rel beranda kerangka: judul seksi + rel kartu, siap pakai
+/// menggantikan seksi seperti "Update Terbaru" selama memuat.
+class KyoraRailSectionSkeleton extends StatelessWidget {
+  const KyoraRailSectionSkeleton({super.key, this.count = 4, this.aksi = true});
+  final int count;
+  final bool aksi;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KyoraSectionTitleSkeleton(aksi: aksi),
+      KyoraRailSkeleton(count: count),
+    ],
+  );
+}
+
+/// Pil genre kerangka — geometri `_GenrePill` beranda: tinggi 36 radius 50,
+/// membungkus jarak 9. Lebar bervariasi meniru label genre asli.
+class KyoraGenrePillsSkeleton extends StatelessWidget {
+  const KyoraGenrePillsSkeleton({super.key, this.count = 9});
+  final int count;
+
+  static const _lebar = [
+    118.0,
+    84.0,
+    96.0,
+    76.0,
+    104.0,
+    88.0,
+    72.0,
+    98.0,
+    82.0,
+  ];
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Wrap(
+      spacing: 9,
+      runSpacing: 9,
+      children: [
+        for (var i = 0; i < count; i++)
+          KyoraSkeleton(
+            width: _lebar[i % _lebar.length],
+            height: 36,
+            radius: 50,
+          ),
+      ],
+    ),
+  );
+}
+
+/// Kartu peringkat kerangka — geometri `_KartuPeringkat` leaderboard:
+/// padding 12, radius 16, lencana 30, avatar 42, nama 14,5sp (kotak 20),
+/// baris #id/tag 15, nilai 14,5sp + satuan 11,5sp di kanan. Tinggi 66, atau
+/// 79 bila [info] (baris keterangan ketiga, papan Giveaway).
+class KyoraRankCardSkeleton extends StatelessWidget {
+  const KyoraRankCardSkeleton({super.key, this.info = false});
+  final bool info;
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const KyoraSkeleton(width: 30, height: 30, radius: 50),
+          const SizedBox(width: 8),
+          const KyoraSkeleton(width: 42, height: 42, radius: 50),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                _barisTeks(kotak: 20, bar: 14.5, faktor: 0.55, radius: 5),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Row(
+                    spacing: 5,
+                    children: [
+                      _barisTeks(kotak: 15, bar: 10.5, lebar: 44),
+                      const KyoraSkeleton(width: 52, height: 15, radius: 50),
+                    ],
+                  ),
+                ),
+                if (info) _barisTeks(kotak: 15, bar: 10.5, faktor: 0.62),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _barisTeks(kotak: 20, bar: 14.5, lebar: 46, kanan: true),
+              _barisTeks(kotak: 16, bar: 11.5, lebar: 58, kanan: true),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Banner podium kerangka — geometri `BannerTiga` gaya tenang: kartu datar
+/// radius [K.radiusKartu], padding 16/16/16/12, kepala 17, jarak 16, kolom
+/// 2·1·3 flex 92/112/92 jarak 8, avatar 48/60 dalam ring +8, nama/nilai/
+/// keterangan tiga baris, balok 42/56/32 radius atas 12.
+class KyoraPodiumSkeleton extends StatelessWidget {
+  const KyoraPodiumSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Container(
+      padding: const EdgeInsets.fromLTRB(
+        K.space16,
+        K.space16,
+        K.space16,
+        K.space12,
+      ),
+      decoration: BoxDecoration(
+        color: K.card,
+        borderRadius: BorderRadius.circular(K.radiusKartu),
+        border: Border.all(color: K.hairlineSoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 17,
+            child: Row(
+              children: [
+                _barisTeks(kotak: 17, bar: 12, lebar: 44),
+                const SizedBox(width: 8),
+                const KyoraSkeleton(width: 64, height: 17, radius: 50),
+              ],
+            ),
+          ),
+          const SizedBox(height: K.space16),
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: K.space8,
+            children: [
+              Expanded(flex: 92, child: _KolomPodiumSkeleton(posisi: 2)),
+              Expanded(flex: 112, child: _KolomPodiumSkeleton(posisi: 1)),
+              Expanded(flex: 92, child: _KolomPodiumSkeleton(posisi: 3)),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _KolomPodiumSkeleton extends StatelessWidget {
+  const _KolomPodiumSkeleton({required this.posisi});
+  final int posisi;
+
+  @override
+  Widget build(BuildContext context) {
+    final juara = posisi == 1;
+    final avatar = juara ? 60.0 : 48.0;
+    final balok = switch (posisi) {
+      1 => 56.0,
+      2 => 42.0,
+      _ => 32.0,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        SizedBox(
+          width: avatar + 8,
+          height: avatar + 8,
+          child: Center(
+            child: KyoraSkeleton(width: avatar, height: avatar, radius: 50),
+          ),
+        ),
+        const SizedBox(height: K.space8),
+        _barisTeks(
+          kotak: juara ? 19 : 18,
+          bar: juara ? 13.5 : 12.5,
+          faktor: 0.7,
+          tengah: true,
+        ),
+        const SizedBox(height: 2),
+        _barisTeks(
+          kotak: juara ? 14.4 : 13.2,
+          bar: juara ? 12.5 : 11.5,
+          faktor: 0.45,
+          tengah: true,
+        ),
+        _barisTeks(kotak: 13.65, bar: 10.5, faktor: 0.55, tengah: true),
+        const SizedBox(height: K.space8),
+        KyoraSkeleton(
+          height: balok,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Papan peringkat kerangka utuh: banner podium + [count] kartu peringkat
+/// berjarak 8 di atasnya, sama dengan susunan daftar leaderboard asli
+/// (padding layar 16/18/16/40 tetap tanggung jawab layarnya).
+class KyoraLeaderboardSkeleton extends StatelessWidget {
+  const KyoraLeaderboardSkeleton({
+    super.key,
+    this.count = 5,
+    this.info = false,
+  });
+  final int count;
+  final bool info;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const KyoraPodiumSkeleton(),
+      for (var i = 0; i < count; i++)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: KyoraRankCardSkeleton(info: info),
         ),
     ],
   );
+}
+
+/// Kepala profil kerangka — geometri `_IdentityCard`: kartu radius 24,
+/// sampul 176, avatar 96 (bawah 12), nama 22sp (kotak 31), handle 12sp
+/// padding 4, lencana 26, #id 12sp padding 2, panel angka radius 22
+/// padding 14 (angka 20sp kotak 29 + label 10sp kotak 14). [level]
+/// menambah baris LEVEL/EXP kedua seperti bila XP tersedia.
+class KyoraProfileHeaderSkeleton extends StatelessWidget {
+  const KyoraProfileHeaderSkeleton({super.key, this.level = false});
+  final bool level;
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 176,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const KyoraSkeleton(radius: 0),
+                const Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      KyoraSkeleton(width: 40, height: 40, radius: 50),
+                      KyoraSkeleton(width: 40, height: 40, radius: 50),
+                    ],
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: KyoraSkeleton(
+                      width: 96,
+                      height: 96,
+                      radius: 50,
+                      dasar: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _barisTeks(
+              kotak: 31,
+              bar: 22,
+              faktor: 0.46,
+              tengah: true,
+              radius: 6,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _barisTeks(kotak: 17, bar: 12, lebar: 96, tengah: true),
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 6,
+            children: [
+              KyoraSkeleton(width: 84, height: 26, radius: 50),
+              KyoraSkeleton(width: 62, height: 26, radius: 50),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: _barisTeks(kotak: 17, bar: 12, lebar: 56, tengah: true),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0x0AFFFFFF),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                children: [
+                  const Row(
+                    children: [
+                      Expanded(child: _AngkaSkeleton()),
+                      Expanded(child: _AngkaSkeleton()),
+                      Expanded(child: _AngkaSkeleton()),
+                    ],
+                  ),
+                  if (level) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      child: Container(
+                        height: 1,
+                        color: const Color(0x0AFFFFFF),
+                      ),
+                    ),
+                    const Row(
+                      children: [
+                        Expanded(child: _AngkaSkeleton()),
+                        Expanded(child: _AngkaSkeleton()),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AngkaSkeleton extends StatelessWidget {
+  const _AngkaSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _barisTeks(kotak: 29, bar: 20, lebar: 34, tengah: true, radius: 5),
+      const SizedBox(height: 3),
+      _barisTeks(kotak: 14, bar: 10, lebar: 54, tengah: true),
+    ],
+  );
+}
+
+/// Baris pengguna kerangka — geometri baris hasil pencarian pengguna
+/// (`ListTile` radius 16): avatar 42, judul 14sp (kotak 20), subjudul
+/// 11,5sp (kotak 16), chevron 20, padding tepi 16. Tinggi total 72.
+class KyoraUserRowSkeleton extends StatelessWidget {
+  const KyoraUserRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => _kerangka(
+    Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const KyoraSkeleton(width: 42, height: 42, radius: 50),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _barisTeks(kotak: 20, bar: 14, faktor: 0.52, radius: 5),
+                _barisTeks(kotak: 16, bar: 11.5, faktor: 0.34),
+              ],
+            ),
+          ),
+          const KyoraSkeleton(width: 20, height: 20, radius: 6),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Daftar baris pengguna kerangka: jarak antarbaris 8, sama dengan daftar
+/// hasil pencarian pengguna asli.
+class KyoraUserListSkeleton extends StatelessWidget {
+  const KyoraUserListSkeleton({super.key, this.count = 5});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 8,
+    children: [for (var i = 0; i < count; i++) const KyoraUserRowSkeleton()],
+  );
+}
+
+/// Halaman detail kerangka — geometri hero `DetailScreen`: padding
+/// 16/60/16/18, poster lebar 42% aspek 0,66 radius 26, judul 22sp/28 dua
+/// baris, judul Jepang 11sp, meta 13,5sp, pil genre 30; lalu tombol tonton
+/// 56 radius 22 dan kartu sinopsis radius 22 padding 18/16. [gulir] membuat
+/// isinya bisa digulir seperti halaman aslinya.
+class KyoraDetailSkeleton extends StatelessWidget {
+  const KyoraDetailSkeleton({super.key, this.gulir = true});
+  final bool gulir;
+
+  @override
+  Widget build(BuildContext context) {
+    final isi = _kerangka(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 60, 16, 18),
+            child: Column(
+              children: [
+                const FractionallySizedBox(
+                  widthFactor: .42,
+                  child: AspectRatio(
+                    aspectRatio: .66,
+                    child: KyoraSkeleton(radius: 26),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _barisTeks(
+                  kotak: 28,
+                  bar: 22,
+                  faktor: 0.72,
+                  tengah: true,
+                  radius: 6,
+                ),
+                _barisTeks(
+                  kotak: 28,
+                  bar: 22,
+                  faktor: 0.48,
+                  tengah: true,
+                  radius: 6,
+                ),
+                const SizedBox(height: 3),
+                _barisTeks(kotak: 16, bar: 11, faktor: 0.34, tengah: true),
+                const SizedBox(height: 8),
+                _barisTeks(kotak: 19, bar: 13.5, faktor: 0.56, tengah: true),
+                const SizedBox(height: 12),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 8,
+                  children: [
+                    KyoraSkeleton(width: 64, height: 30, radius: 50),
+                    KyoraSkeleton(width: 76, height: 30, radius: 50),
+                    KyoraSkeleton(width: 58, height: 30, radius: 50),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: KyoraSkeleton(height: 56, radius: 22),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _barisTeks(kotak: 27, bar: 19, faktor: 0.28, radius: 5),
+                  const SizedBox(height: 10),
+                  _barisTeks(kotak: 22, bar: 14.5, faktor: 1),
+                  _barisTeks(kotak: 22, bar: 14.5, faktor: 1),
+                  _barisTeks(kotak: 22, bar: 14.5, faktor: 1),
+                  _barisTeks(kotak: 22, bar: 14.5, faktor: 0.62),
+                  const SizedBox(height: 10),
+                  _barisTeks(kotak: 20, bar: 14, faktor: 0.34),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return gulir ? ListView(children: [isi]) : isi;
+  }
 }

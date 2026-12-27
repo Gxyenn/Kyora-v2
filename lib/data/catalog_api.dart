@@ -226,13 +226,17 @@ class CatalogApi {
       if (query != null && query.isNotEmpty) 'q': query,
       if (action == 'recommended') 'orderby': 'rating',
     };
+    // Mode dipaku selama satu panggilan: ganti mode di tengah request
+    // (mis. pencarian kosong lalu coba fresh) tidak boleh membuat
+    // request kedua pergi ke endpoint mode baru tetapi hasilnya ditandai
+    // slug mode lama.
     var result = CatalogPage.fromJson(
-      await request(action, fresh: refresh, query: params),
+      await request(action, fresh: refresh, query: params, mode: m),
       requestedPage: page,
     );
     if (action == 'search' && page == 1 && result.items.isEmpty) {
       result = CatalogPage.fromJson(
-        await request(action, fresh: true, query: params),
+        await request(action, fresh: true, query: params, mode: m),
         requestedPage: page,
       );
     }

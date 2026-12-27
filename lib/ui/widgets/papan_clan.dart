@@ -240,7 +240,12 @@ class _PapanClanState extends State<PapanClan> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(16, 4, 16, myClan != null ? 96 : 24),
+            padding: EdgeInsets.fromLTRB(
+              KyoraDimensScope.of(context).paddingLayar,
+              K.space16,
+              KyoraDimensScope.of(context).paddingLayar,
+              myClan != null ? 96 : 24,
+            ),
             children: [
               if (_loading)
                 const _SkeletonClan()
@@ -283,7 +288,7 @@ class _PapanClanState extends State<PapanClan> {
                 ),
                 for (final c in sisa)
                   Padding(
-                    padding: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.only(top: K.space8),
                     child: _BarisClanPeringkat(
                       clan: c,
                       onTap: () => _open(c.clanId),
@@ -306,17 +311,13 @@ class _PapanClanState extends State<PapanClan> {
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Material(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(K.radiusKartu),
                 clipBehavior: Clip.antiAlias,
                 child: Ink(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: LinearGradient(
-                      colors: [
-                        K.accent.withValues(alpha: 0.38),
-                        const Color(0xEE1E1A36),
-                      ],
-                    ),
+                    color: K.latarAtas,
+                    borderRadius: BorderRadius.circular(K.radiusKartu),
+                    border: Border.all(color: K.hairline),
                   ),
                   child: InkWell(
                     onTap: () => _open(myClan.id),
@@ -331,8 +332,8 @@ class _PapanClanState extends State<PapanClan> {
                             width: 30,
                             child: Text(
                               myRank != null ? '#$myRank' : '★',
-                              style: const TextStyle(
-                                color: K.text,
+                              style: TextStyle(
+                                color: K.accent,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -389,7 +390,7 @@ class _PapanClanState extends State<PapanClan> {
                           ),
                           const Icon(
                             KyoraIcons.chevronRight,
-                            color: K.text,
+                            color: K.muted,
                             size: 18,
                           ),
                         ],
@@ -451,8 +452,8 @@ class _BarisClanPeringkat extends StatelessWidget {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              warna.withValues(alpha: 0.22),
-                              warna.withValues(alpha: 0.06),
+                              warna.withValues(alpha: 0.14),
+                              warna.withValues(alpha: 0.04),
                               Colors.transparent,
                             ],
                           ),

@@ -12,6 +12,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/kyora_komponen.dart';
 import '../widgets/papan_clan.dart';
 import '../widgets/podium_papan.dart';
 import '../widgets/tag_user.dart';
@@ -138,6 +139,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -145,25 +147,22 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // KyoraPageTitle ringkas: judul 26 ExtraBold, tanpa subjudul,
-            // padding atas 6 bawah 10, mendatar 16.
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 6, 16, 10),
-              child: Text(
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad, K.space8, pad, K.space12),
+              child: const Text(
                 'Leaderboard',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: K.text,
-                  fontSize: 26,
+                  fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
+                  letterSpacing: -0.5,
                 ),
               ),
             ),
-            const SizedBox(height: 4),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: pad),
               child: Row(
                 spacing: 8,
                 children: [
@@ -185,11 +184,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                 ],
               ),
             ),
-            const SizedBox(height: 4),
             // Tombol Donate Saweria (remote config `donation`): selalu tampil,
             // boleh ditekan tanpa login — dialog yang meminta masuk dulu.
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
               child: _TombolDonate(
                 onTap: () {
                   final app = context.read<AppState>();
@@ -219,7 +217,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   };
 
   Widget _papanGiveaway() {
-    if (_memuatGiveaway) return const _Memuat();
+    if (_memuatGiveaway) return const _Memuat(info: true);
     if (_galatGiveaway != null) {
       return _Galat(onRetry: () => _muat(paksa: true));
     }
@@ -236,7 +234,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       onRefresh: () => _muat(paksa: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          KyoraDimensScope.of(context).paddingLayar,
+          K.space16,
+          KyoraDimensScope.of(context).paddingLayar,
+          40,
+        ),
         children: [
           BannerTiga(
             key: const ValueKey('banner-giveaway'),
@@ -268,7 +271,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
           ),
           for (final e in urut.where((e) => tampilDiDaftarPeringkat(e.rank)))
             Padding(
-              padding: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.only(top: K.space8),
               child: _KartuPeringkat(
                 rank: e.rank,
                 nama: e.username,
@@ -314,7 +317,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       onRefresh: () => _muat(paksa: true),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          KyoraDimensScope.of(context).paddingLayar,
+          K.space16,
+          KyoraDimensScope.of(context).paddingLayar,
+          40,
+        ),
         children: [
           BannerTiga(
             key: const ValueKey('banner-level'),
@@ -346,7 +354,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
           ),
           for (final e in urut.where((e) => tampilDiDaftarPeringkat(e.rank)))
             Padding(
-              padding: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.only(top: K.space8),
               child: _KartuPeringkat(
                 rank: e.rank,
                 nama: e.username,
@@ -377,8 +385,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   }
 }
 
-/// Pil pemilih papan: aktif = aksen 22% + teks foreground ExtraBold,
-/// nonaktif = permukaan kartu + teks muted SemiBold; 12.5, padding 16/7.
+/// Pil pemilih papan: aktif = aksen 18% + teks foreground ExtraBold,
+/// nonaktif = permukaan kartu + teks muted SemiBold; 12.5, padding 14/8.
 class _PilTab extends StatelessWidget {
   const _PilTab({
     required this.label,
@@ -392,13 +400,13 @@ class _PilTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: aktif ? K.accent.withValues(alpha: 0.22) : const Color(0x0DFFFFFF),
+    color: aktif ? K.accent.withValues(alpha: 0.18) : K.card,
     borderRadius: BorderRadius.circular(50),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Text(
           label,
           style: TextStyle(
@@ -412,17 +420,21 @@ class _PilTab extends StatelessWidget {
   );
 }
 
-/// Indikator memuat (`LoadingDots` Kotlin): wajah Kyora 34 di tengah.
+/// Memuat: skeleton seukuran podium + kartu peringkat asli, dalam padding
+/// daftar yang sama supaya isi tidak melompat saat data datang.
 class _Memuat extends StatelessWidget {
-  const _Memuat();
+  const _Memuat({this.info = false});
+  final bool info;
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Padding(
-      padding: EdgeInsets.symmetric(vertical: 22),
-      child: KyoraFaceLoading(size: 34),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final pad = KyoraDimensScope.of(context).paddingLayar;
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(pad, K.space16, pad, 40),
+      children: [KyoraLeaderboardSkeleton(info: info)],
+    );
+  }
 }
 
 /// Keadaan galat (`ErrorState` Kotlin): pesan teknis tidak ditampilkan.
@@ -523,9 +535,9 @@ class _PesanKeadaan extends StatelessWidget {
   );
 }
 
-/// Kartu peringkat 4..100 (`KartuPeringkat` Kotlin): permukaan kartu radius
-/// 18, padding 12, lencana angka 32, avatar berbingkai 46, nama 15 +
-/// centang, baris #id + tag, nilai 15 ExtraBold + satuan 11.5 di kanan.
+/// Kartu peringkat 4..100: permukaan kartu radius [K.radiusBaris],
+/// padding 12, lencana angka 30, avatar berbingkai 42, nama 14.5 +
+/// centang, baris #id + tag, nilai 14.5 ExtraBold + satuan 11.5 di kanan.
 /// Tanpa sorot diri sendiri dan tanpa aksi ketuk, sama seperti Kotlin.
 class _KartuPeringkat extends StatelessWidget {
   const _KartuPeringkat({
@@ -553,15 +565,15 @@ class _KartuPeringkat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     decoration: BoxDecoration(
-      color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(18),
+      color: K.card,
+      borderRadius: BorderRadius.circular(K.radiusBaris),
     ),
     child: Row(
       children: [
-        LencanaPeringkat(rank, ukuran: 32),
-        const SizedBox(width: 10),
-        AvatarPapan(url: avatar, nama: nama, size: 46, bingkai: bingkai),
-        const SizedBox(width: 10),
+        LencanaPeringkat(rank, ukuran: 30),
+        const SizedBox(width: K.space8),
+        AvatarPapan(url: avatar, nama: nama, size: 42, bingkai: bingkai),
+        const SizedBox(width: K.space8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,7 +584,7 @@ class _KartuPeringkat extends StatelessWidget {
                 centang: centang,
                 bingkaiCentang: bingkaiCentang,
                 frameId: bingkai,
-                fontSize: 15,
+                fontSize: 14.5,
               ),
               // BarisBadge Kotlin: #id dan tag sebaris, jarak 5, atas 1.
               Padding(
@@ -617,7 +629,7 @@ class _KartuPeringkat extends StatelessWidget {
               textAlign: TextAlign.end,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 15,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -633,75 +645,69 @@ class _KartuPeringkat extends StatelessWidget {
   );
 }
 
-/// Tombol Donate (`TombolDonate` Kotlin): kartu radius 22 padding 12, ikon
-/// hati 44 radius 14 aksen 18%, judul 15 Bold + subjudul 12, pil "Buka".
+/// Tombol Donate: kartu radius [K.radiusKartu] padding 12, ikon hati 44
+/// radius 14 aksen 16%, judul 15 Bold + subjudul 12, pil "Buka" datar.
 class _TombolDonate extends StatelessWidget {
   const _TombolDonate({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Material(
-      color: K.card,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: K.accent.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(KyoraIcons.favorite, color: K.accent, size: 22),
+  Widget build(BuildContext context) => Material(
+    color: K.card,
+    borderRadius: BorderRadius.circular(K.radiusKartu),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Donate',
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+              child: Icon(KyoraIcons.favorite, color: K.accent, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Donate',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                     ),
-                    Text(
-                      'Dukung Kyora lewat Saweria',
-                      style: TextStyle(color: K.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Text(
-                  'Buka',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
                   ),
+                  Text(
+                    'Dukung Kyora lewat Saweria',
+                    style: TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              decoration: BoxDecoration(
+                color: K.action,
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: const Text(
+                'Buka',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
