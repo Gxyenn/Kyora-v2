@@ -407,7 +407,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
               title: Text('Lihat profil ${m.name}'),
               onTap: () => Navigator.pop(sheet, 'profile'),
             ),
-            if ((m.isSticker && urlGif(m.body.substring(5).trim())) ||
+            if ((m.isSticker && !mine) ||
                 (m.isPhoto &&
                     urlGif(
                       m.body
@@ -425,17 +425,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   size: K.ikonAksi,
                   color: K.secondaryText,
                 ),
-                title: const Text('Simpan GIF'),
-                onTap: () => Navigator.pop(sheet, 'simpanGif'),
-              ),
-            if (m.isSticker && !mine)
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.sticker,
-                  size: K.ikonAksi,
-                  color: K.secondaryText,
-                ),
-                title: const Text('Simpan stiker'),
+                title: const Text('Simpan ke koleksi'),
                 onTap: () => Navigator.pop(sheet, 'simpanStiker'),
               ),
             if (m.canEditBy(me))
@@ -492,23 +482,21 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           );
         });
         _focus.requestFocus();
-      } else if (choice == 'simpanGif') {
-        final url = m.isSticker
-            ? m.body.substring(5).trim()
-            : m.body
-                  .trim()
-                  .split('\n')
-                  .first
-                  .substring(6)
-                  .split('|')
-                  .first
-                  .trim();
-        await context.read<AppState>().saveGif(url);
-        if (mounted) message(context, const AppFailure('GIF disimpan.'));
       } else if (choice == 'simpanStiker') {
-        await cloud.stikerTambah(m.body.substring(5).trim());
+        await cloud.stikerTambah(
+          m.isSticker
+              ? m.body.substring(5).trim()
+              : m.body
+                    .trim()
+                    .split('\n')
+                    .first
+                    .substring(6)
+                    .split('|')
+                    .first
+                    .trim(),
+        );
         if (mounted) {
-          message(context, const AppFailure('Stiker disimpan.'));
+          message(context, const AppFailure('Disimpan ke koleksi.'));
         }
       } else if (choice == 'profile') {
         await openPage(context, PublicProfileScreen(userId: m.userId));

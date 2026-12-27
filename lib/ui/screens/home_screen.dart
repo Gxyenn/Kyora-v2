@@ -560,7 +560,8 @@ class _SkeletonRail extends StatelessWidget {
   );
 }
 
-/// Banner "Kyora Premium" di Beranda — port `BannerPremium` Kotlin.
+/// Banner Premium di Beranda: lencana bermahkota, tiga baris keterangan,
+/// dan tombol pil. Keadaannya: aktif, sudah habis, atau belum pernah.
 class _PremiumBanner extends StatelessWidget {
   const _PremiumBanner({required this.user, required this.onOpen});
   final UserProfile user;
@@ -577,165 +578,185 @@ class _PremiumBanner extends StatelessWidget {
     return '${(sisa ~/ Duration.millisecondsPerMinute).clamp(1, 59)} menit';
   }
 
+  String _tanggal(int ms) {
+    const bulan = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final t = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${t.day} ${bulan[t.month - 1]} ${t.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final aktif = user.isPremium;
+    final habis = !aktif && user.premiumUntil > 0;
     final sisa = user.premiumUntil > 0 ? _sisa(user.premiumUntil) : '';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onOpen,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(K.latarAtas, K.action, .55)!,
-              Color.lerp(K.latarAtas, K.action, .18)!,
-            ],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: K.action.withValues(alpha: .24),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        K.gold.withValues(alpha: .42),
-                        K.gold.withValues(alpha: .08),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.workspace_premium_rounded,
-                    color: K.gold,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        aktif ? 'Premium aktif' : 'Kyora Premium',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
+    final judulBanner = aktif
+        ? 'Premium aktif'
+        : habis
+        ? 'Premium sudah habis'
+        : 'Kyora Premium';
+    final baris = aktif
+        ? (sisa.isEmpty ? 'Semua fitur terbuka' : 'Sisa $sisa')
+        : habis
+        ? 'Berakhir ${_tanggal(user.premiumUntil)}'
+        : 'Mulai Rp5.000';
+    final ajakan = aktif
+        ? 'Perpanjang kapan saja'
+        : habis
+        ? 'Aktifkan lagi fitur Premium'
+        : '3x XP, centang biru, dan lainnya';
+    final tombol = aktif
+        ? 'Tambah'
+        : habis
+        ? 'Aktifkan'
+        : 'Beli';
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Row(
+            children: [
+              const _LencanaPremium(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      judulBanner,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 2),
+                    ),
+                    const SizedBox(height: 3),
+                    for (final teks in [baris, ajakan])
                       Text(
-                        aktif
-                            ? (sisa.isEmpty
-                                  ? 'Semua fitur terbuka'
-                                  : 'Sisa $sisa')
-                            : 'Mulai Rp5.000 · semua fitur terbuka',
+                        teks,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: K.muted, fontSize: 11.5),
                       ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 10),
-                Container(
-                  padding: EdgeInsets.fromLTRB(14, 8, 9, 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFC93C),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0xFFB7860B), offset: Offset(0, 3)),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        aktif ? 'Tambah' : 'Beli',
-                        style: const TextStyle(
-                          color: Color(0xFF211A08),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const Icon(
-                        KyoraIcons.chevronRight,
-                        color: Color(0xFF211A08),
-                        size: 15,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (!aktif) ...[
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (ikon, label) in const [
-                      (KyoraIcons.speed, '3x XP'),
-                      (KyoraIcons.verified, 'Centang biru'),
-                      (KyoraIcons.image, 'Background & GIF'),
-                      (KyoraIcons.chatBubble, 'Popup chat'),
-                      (KyoraIcons.comment, '15 komentar'),
-                      (KyoraIcons.gift, 'Bonus Kyrstal'),
-                    ])
-                      Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0x14FFFFFF),
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(ikon, color: K.gold, size: 13),
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
               ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  tombol,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Kartu miring bertuliskan PRO dengan mahkota emas di atasnya.
+class _LencanaPremium extends StatelessWidget {
+  const _LencanaPremium();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 56,
+    height: 52,
+    child: Stack(
+      children: [
+        Positioned(
+          left: 2,
+          right: 2,
+          bottom: 4,
+          child: Transform.rotate(
+            angle: -.18,
+            child: Container(
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF6D4AE8), Color(0xFFB45AC8)],
+                ),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFFC93C), width: 1.5),
+              ),
+              child: const Text(
+                'PRO',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: Color(0xFFFFE08A),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Positioned(
+          left: 17,
+          top: 0,
+          child: CustomPaint(size: Size(22, 15), painter: _Mahkota()),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Mahkota extends CustomPainter {
+  const _Mahkota();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final jalur = Path()
+      ..moveTo(0, h * .2)
+      ..lineTo(w * .28, h * .55)
+      ..lineTo(w * .5, 0)
+      ..lineTo(w * .72, h * .55)
+      ..lineTo(w, h * .2)
+      ..lineTo(w * .86, h)
+      ..lineTo(w * .14, h)
+      ..close();
+    canvas.drawPath(jalur, Paint()..color = const Color(0xFFFFC93C));
+  }
+
+  @override
+  bool shouldRepaint(_Mahkota oldDelegate) => false;
 }
 
 final ButtonStyle _gayaTombolHeader = IconButton.styleFrom(

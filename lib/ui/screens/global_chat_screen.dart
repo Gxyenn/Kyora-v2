@@ -707,31 +707,22 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               item(KyoraIcons.contentCopy, 'Salin', () {
                 Clipboard.setData(ClipboardData(text: msg.caption));
               }),
-            // Persis menu Kotlin: GIF punya aksi "Lihat GIF"; stiker orang
-            // lain bisa disimpan ke koleksi stiker server; GIF (stiker/
-            // lampiran .gif) bisa disimpan ke GIF tersimpan lokal.
+            // GIF punya aksi "Lihat GIF". GIF dan stiker orang lain disimpan
+            // ke satu koleksi pribadi di server.
             if (msg.images.any(urlGif))
               item(KyoraIcons.image, 'Lihat GIF', () {
                 _viewImage(msg.images.firstWhere(urlGif));
               }),
-            if (urlGif(msg.sticker) || msg.images.any(urlGif))
-              item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
-                final url = urlGif(msg.sticker)
-                    ? msg.sticker
-                    : msg.images.firstWhere(urlGif);
-                await context.read<AppState>().saveGif(url);
-                if (mounted) {
-                  message(context, const AppFailure('GIF disimpan.'));
-                }
-              }),
-            if (msg.sticker.isNotEmpty && !mine)
-              item(KyoraIcons.sticker, 'Simpan stiker', () async {
+            if ((msg.sticker.isNotEmpty && !mine) || msg.images.any(urlGif))
+              item(KyoraIcons.bookmarkBorder, 'Simpan ke koleksi', () async {
                 try {
                   await context.read<AppState>().cloud.stikerTambah(
-                    msg.sticker,
+                    msg.sticker.isNotEmpty
+                        ? msg.sticker
+                        : msg.images.firstWhere(urlGif),
                   );
                   if (mounted) {
-                    message(context, const AppFailure('Stiker disimpan.'));
+                    message(context, const AppFailure('Disimpan ke koleksi.'));
                   }
                 } catch (e) {
                   if (mounted) message(context, e);

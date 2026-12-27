@@ -83,13 +83,12 @@ BoxDecoration _kartu({double radius = K.radiusKartu, Color? warna}) =>
     );
 
 enum _TabPremium {
-  paket('Paket', KyoraIcons.star),
-  benefit('Benefit', KyoraIcons.verified),
-  riwayat('Riwayat', KyoraIcons.history);
+  paket('Paket'),
+  benefit('Benefit'),
+  riwayat('Riwayat');
 
-  const _TabPremium(this.label, this.icon);
+  const _TabPremium(this.label);
   final String label;
-  final IconData icon;
 }
 
 class _BenefitItem {
@@ -573,96 +572,85 @@ class _PremiumScreenState extends State<PremiumScreen> {
     );
   }
 
-  /// Tab pil kaca Kotlin (`TabPilKaca`): trek kartu tipis radius 50,
-  /// satu pil aksen 18% meluncur ke tab terpilih, ikon di atas label.
-  /// Tinggi mengikuti skala font supaya label tidak overflow di font besar
-  /// (dulu Row ikon+label tanpa Flexible: RenderFlex overflow di 320dp).
+  /// Tab berupa kartu terpisah: judul + keterangan, yang terpilih terisi
+  /// warna aksen. Tinggi mengikuti isi sehingga aman di font besar.
   Widget _tabBar(PremiumInfo info) {
     final tabs = _tabsUntuk(info);
-    final aktifIndex = math.max(0, tabs.indexOf(_tab));
-    final skalaLabel = MediaQuery.textScalerOf(context).scale(11.5);
-    final tinggi = math.max(58.0, 18 + 4 + skalaLabel * 1.35 + 10);
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: K.kartuTipis,
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final lebar = constraints.maxWidth / tabs.length;
-          return SizedBox(
-            height: tinggi,
-            child: Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: K.motion,
-                  curve: Curves.easeOutCubic,
-                  left: lebar * aktifIndex,
-                  width: lebar,
-                  top: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(50),
+    String keterangan(_TabPremium tab) {
+      switch (tab) {
+        case _TabPremium.paket:
+          final harga = info.packages.map((p) => p.price).where((h) => h > 0);
+          return harga.isEmpty
+              ? 'Pilih paket'
+              : 'mulai ${_rupiah(harga.reduce(math.min))}';
+        case _TabPremium.benefit:
+          return '${_daftarBenefit.length} fitur';
+        case _TabPremium.riwayat:
+          return 'Transaksi';
+      }
+    }
+
+    return Row(
+      spacing: 8,
+      children: [
+        for (final tab in tabs)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: tab == _tab,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _tab = tab),
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : K.motion,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tab == _tab ? null : K.kartuTipis,
+                    gradient: tab == _tab ? K.primaryBrush : null,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: tab == _tab
+                          ? Colors.transparent
+                          : Colors.white.withValues(alpha: .10),
                     ),
                   ),
-                ),
-                Row(
-                  children: [
-                    for (final tab in tabs)
-                      SizedBox(
-                        width: lebar,
-                        child: Semantics(
-                          button: true,
-                          selected: tab == _tab,
-                          label: tab.label,
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(50),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => setState(() => _tab = tab),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    tab.icon,
-                                    size: 18,
-                                    color: tab == _tab ? K.accent : K.muted,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                    ),
-                                    child: Text(
-                                      tab.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: tab == _tab ? K.accent : K.muted,
-                                        fontSize: 11.5,
-                                        fontWeight: tab == _tab
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          tab.label,
+                          style: TextStyle(
+                            color: tab == _tab ? Colors.white : K.text,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          keterangan(tab),
+                          style: TextStyle(
+                            color: tab == _tab ? Colors.white70 : K.muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          );
-        },
-      ),
+          ),
+      ],
     );
   }
 

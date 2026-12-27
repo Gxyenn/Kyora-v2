@@ -185,7 +185,7 @@ void main() {
       },
     );
 
-    testWidgets('tab Stiker | GIF selalu ada di panel stiker', (tester) async {
+    testWidgets('panel stiker satu koleksi tanpa tab', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final app = AppState(prefs, cloud: _CloudStiker());
@@ -203,12 +203,9 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Stiker'), findsOneWidget);
-      expect(find.text('GIF'), findsOneWidget);
-      await tester.tap(find.text('GIF'));
-      await tester.pump();
-      // Tab GIF aktif: kolom pencarian GIF tampil (isi GIF pekerja lain).
-      expect(find.text('Cari GIF…'), findsOneWidget);
+      expect(find.textContaining('Stiker & GIF'), findsOneWidget);
+      expect(find.text('GIF'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 

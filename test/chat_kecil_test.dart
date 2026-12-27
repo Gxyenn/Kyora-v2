@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kyora/data/chat_gif.dart';
 import 'package:kyora/data/cloud_api.dart';
 import 'package:kyora/data/media_upload.dart';
 import 'package:kyora/data/models.dart';
@@ -357,16 +356,19 @@ void main() {
       await tester.tap(_gambarUrl('https://x/stk.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan ke koleksi stiker'), findsOneWidget);
+      expect(find.text('Simpan'), findsOneWidget);
       expect(find.byType(InteractiveViewer), findsNothing);
-      await tester.tap(find.text('Simpan ke koleksi stiker'));
+      await tester.tap(find.text('Simpan'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         server.permintaan.where((p) => p.startsWith('POST /stiker {')),
         hasLength(1),
       );
-      expect(find.text('Stiker disimpan ke koleksi.'), findsOneWidget);
+      expect(find.text('Tersimpan'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Tekan lama: menu aksi tanpa baris react.
       await tester.longPress(find.text('Pilih?'));
@@ -392,8 +394,8 @@ void main() {
       await tester.tap(_gambarUrl('https://x/stk.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan ke koleksi stiker'), findsOneWidget);
-      await tester.tap(find.text('Tutup'));
+      expect(find.text('Simpan'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup'));
       await tester.pump();
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -417,8 +419,8 @@ void main() {
       await tester.tap(_gambarUrl('https://x/dm.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan ke koleksi stiker'), findsOneWidget);
-      await tester.tap(find.text('Simpan ke koleksi stiker'));
+      expect(find.text('Simpan'), findsOneWidget);
+      await tester.tap(find.text('Simpan'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -462,8 +464,8 @@ void main() {
       await tester.tap(_gambarUrl('https://x/clan.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan ke koleksi stiker'), findsOneWidget);
-      await tester.tap(find.text('Simpan ke koleksi stiker'));
+      expect(find.text('Simpan'), findsOneWidget);
+      await tester.tap(find.text('Simpan'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -505,52 +507,5 @@ void main() {
       );
     });
 
-    test('Giphy: durasi metadata >30dtk disaring, tanpa metadata lolos', () {
-      Map<String, Object> item(String id, [Map<String, Object>? extra]) => {
-        'id': id,
-        ...?extra,
-        'images': {
-          'fixed_height': {'url': 'https://media.giphy.com/$id.gif'},
-        },
-      };
-      final hasil = GifService.uraiRespons({
-        'data': [
-          item('panjang', {'duration': '45'}),
-          item('pas', {'duration': 30}),
-          item('tanpa-metadata'),
-          item('ms', {'duration_ms': 31000}),
-        ],
-      });
-      expect(hasil.map((g) => g.id), ['pas', 'tanpa-metadata']);
-      expect(hasil.first.durasi, const Duration(seconds: 30));
-      expect(hasil.first.melebihiBatasDurasi, isFalse);
-    });
-
-    testWidgets('non-Premium bisa buka picker GIF', (tester) async {
-      final server = _Server();
-      final app = await _app(server);
-      addTearDown(app.dispose);
-      // Tanpa user login/Premium sama sekali.
-      expect(app.user?.isPremium ?? false, isFalse);
-      await tester.pumpWidget(
-        ChangeNotifierProvider<AppState>.value(
-          value: app,
-          child: _bungkus(
-            SizedBox(
-              height: 320,
-              child: PanelStikerGif(jenisUpload: 'chat_global', onSend: (_) {}),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('GIF'), findsOneWidget);
-      await tester.tap(find.text('GIF'));
-      await tester.pump();
-      expect(find.text('Cari GIF…'), findsOneWidget);
-      expect(find.textContaining('Premium'), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
   });
 }
