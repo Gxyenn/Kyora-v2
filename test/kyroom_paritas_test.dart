@@ -350,42 +350,14 @@ void main() {
       expect(hasil.dy, 844 - 34 - 146 - 700);
     });
 
-    test('visibilitas: PiP/layar mati/halaman sendiri vs keluar app', () {
+    test('visibilitas: keluar aplikasi tidak menutup room', () {
       expect(
-        putuskanVisibilitas(
-          visible: false,
-          screenInteractive: true,
-          inPip: true,
-          ownPage: false,
-        ),
+        putuskanVisibilitas(visible: false, inPip: true),
         KeputusanVisibilitas.terlihat,
       );
       expect(
-        putuskanVisibilitas(
-          visible: false,
-          screenInteractive: false,
-          inPip: false,
-          ownPage: false,
-        ),
+        putuskanVisibilitas(visible: false, inPip: false),
         KeputusanVisibilitas.sembunyi,
-      );
-      expect(
-        putuskanVisibilitas(
-          visible: false,
-          screenInteractive: true,
-          inPip: false,
-          ownPage: true,
-        ),
-        KeputusanVisibilitas.sembunyi,
-      );
-      expect(
-        putuskanVisibilitas(
-          visible: false,
-          screenInteractive: true,
-          inPip: false,
-          ownPage: false,
-        ),
-        KeputusanVisibilitas.keluarAplikasi,
       );
     });
 

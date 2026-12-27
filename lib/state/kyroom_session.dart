@@ -41,33 +41,26 @@ Offset clampGeserDalamLayar(
   );
 }
 
-/// Keputusan visibilitas aplikasi untuk sesi Kyroom (port `onStop`/
-/// `onStart` MainActivity Kotlin).
+/// Keputusan visibilitas aplikasi untuk sesi Kyroom (`onStop`/`onStart`
+/// MainActivity). Meninggalkan aplikasi tidak menutup room: layanan latar
+/// depan menjaga suara, dan keluar hanya lewat tombol Keluar (room atau
+/// notifikasi) atau menggeser aplikasi dari daftar terbaru.
 enum KeputusanVisibilitas {
   /// Aplikasi terlihat (atau PiP): sinkronkan video ke posisi room.
   terlihat,
 
-  /// Layar mati / halaman lain dari Kyora sendiri: jeda video lokal,
-  /// suara room tetap jalan, sesi tidak ditutup.
+  /// Tidak terlihat (layar mati, pindah aplikasi, halaman lain): jeda video
+  /// lokal, suara room tetap jalan, sesi tidak ditutup.
   sembunyi,
-
-  /// Pengguna benar-benar keluar aplikasi: sesi Kyroom ditutup.
-  keluarAplikasi,
 }
 
 KeputusanVisibilitas putuskanVisibilitas({
   required bool visible,
-  required bool screenInteractive,
   required bool inPip,
-  required bool ownPage,
   bool changingConfigurations = false,
-}) {
-  if (visible || inPip || changingConfigurations) {
-    return KeputusanVisibilitas.terlihat;
-  }
-  if (!screenInteractive || ownPage) return KeputusanVisibilitas.sembunyi;
-  return KeputusanVisibilitas.keluarAplikasi;
-}
+}) => visible || inPip || changingConfigurations
+    ? KeputusanVisibilitas.terlihat
+    : KeputusanVisibilitas.sembunyi;
 
 /// Gerbang data sesi Kyroom. Produksi memakai [KyroomGatewayApp];
 /// test menyuntikkan palsu supaya perilaku sesi bisa diuji tanpa server.
@@ -632,30 +625,18 @@ class KyroomSession extends ChangeNotifier {
   /// Terapkan keputusan visibilitas native (onStop/onStart Android).
   void tanganiVisibilitas({
     required bool visible,
-    required bool screenInteractive,
     required bool inPip,
-    required bool ownPage,
     bool changingConfigurations = false,
-  }) {
-    switch (putuskanVisibilitas(
-      visible: visible,
-      screenInteractive: screenInteractive,
-      inPip: inPip,
-      ownPage: ownPage,
-      changingConfigurations: changingConfigurations,
-    )) {
-      case KeputusanVisibilitas.terlihat:
-        aturAplikasiTerlihat(true);
-      case KeputusanVisibilitas.sembunyi:
-        aturAplikasiTerlihat(false);
-      case KeputusanVisibilitas.keluarAplikasi:
-        if (room != null) {
-          keluar('You left the app, so Kyroom was closed.');
-        }
-    }
-  }
+  }) => aturAplikasiTerlihat(
+    putuskanVisibilitas(
+          visible: visible,
+          inPip: inPip,
+          changingConfigurations: changingConfigurations,
+        ) ==
+        KeputusanVisibilitas.terlihat,
+  );
 
-  /// Aplikasi tidak terlihat sementara (layar mati/halaman lain Kyora):
+  /// Aplikasi tidak terlihat sementara (layar mati/pindah aplikasi):
   /// video lokal dijeda dan kendali diserahkan server, suara tetap jalan.
   /// Kembali: lompat ke posisi room dan putar lagi sesuai sinyal host.
   void aturAplikasiTerlihat(bool terlihat) {

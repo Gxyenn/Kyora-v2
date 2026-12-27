@@ -41,6 +41,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final _nav = GlobalKey<NavigatorState>();
   int _kedalaman = 1;
 
+  /// Satu pengamat selama layar hidup: bila dibuat ulang tiap build, hitungan
+  /// rutenya kembali nol dan navbar tidak ikut tersembunyi.
+  late final _pengamat = _PengamatKedalaman(_kedalamanBerubah);
+
+  @override
+  void initState() {
+    super.initState();
+    // Layar yang dibuat ulang (ganti mode) selalu mulai dari halaman utama.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onSubLayar?.call(_kedalaman > 1);
+    });
+  }
+
+  void _kedalamanBerubah(int d) {
+    if (!mounted || d == _kedalaman) return;
+    setState(() => _kedalaman = d);
+    // Di luar fase build navigasi supaya shell aman setState.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onSubLayar?.call(_kedalaman > 1);
+    });
+  }
+
   void _bukaDalamTab(Widget halaman) {
     _nav.currentState?.push(
       PageRouteBuilder<void>(
@@ -60,18 +82,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     },
     child: Navigator(
       key: _nav,
-      observers: [
-        _PengamatKedalaman((d) {
-          if (mounted && d != _kedalaman) {
-            setState(() => _kedalaman = d);
-            final sub = d > 1;
-            // Di luar fase build navigasi supaya shell aman setState.
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) widget.onSubLayar?.call(sub);
-            });
-          }
-        }),
-      ],
+      observers: [_pengamat],
       onGenerateRoute: (_) => PageRouteBuilder<void>(
         transitionDuration: Duration.zero,
         pageBuilder: (context, _, _) => _ExploreUtama(

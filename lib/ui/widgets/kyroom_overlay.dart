@@ -43,9 +43,7 @@ class _KyroomOverlayState extends State<KyroomOverlay>
     SystemControls.pasangHandlerVisibilitas((keadaan) {
       sesi.tanganiVisibilitas(
         visible: keadaan['visible'] == true,
-        screenInteractive: keadaan['screenInteractive'] == true,
         inPip: keadaan['inPip'] == true,
-        ownPage: keadaan['ownPage'] == true,
         changingConfigurations: keadaan['changingConfigurations'] == true,
       );
     });
