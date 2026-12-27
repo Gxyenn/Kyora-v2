@@ -30,8 +30,8 @@ Color warnaRoleClan(String role) => switch (role.toLowerCase()) {
 };
 
 IconData _ikonRoleClan(String role) => switch (role.toLowerCase()) {
-  'leader' => Icons.workspace_premium_rounded,
-  'vice' => Icons.shield_rounded,
+  'leader' => KyoraIcons.star,
+  'vice' => KyoraIcons.verified,
   'admiral' => Icons.anchor_rounded,
   'officer' => KyoraIcons.star,
   _ => KyoraIcons.person,
@@ -1066,7 +1066,7 @@ Future<void> tampilSheetAnggotaClan(
             const SizedBox(height: 8),
             MenuKelolaClan(
               label: 'Tambah Teman',
-              ikon: Icons.person_add_rounded,
+              ikon: KyoraIcons.groups,
               sub: 'Kirim permintaan pertemanan',
               onTap: () async {
                 Navigator.pop(sheet);
@@ -2486,7 +2486,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
         Row(
           spacing: 8,
           children: [
-            _shortcut('Donasi', Icons.account_balance_wallet_rounded, () async {
+            _shortcut('Donasi', KyoraIcons.shop, () async {
               final ok = await tampilDialogDonasiClan(
                 context,
                 clanId: clan.id,
@@ -2499,7 +2499,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
             }),
             _shortcut(
               bisaKelola ? 'Kelola' : 'Menu',
-              Icons.hub_rounded,
+              KyoraIcons.groups,
               widget.onOpenKelola,
             ),
           ],

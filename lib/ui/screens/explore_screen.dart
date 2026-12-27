@@ -341,9 +341,9 @@ class _KartuMenu extends StatelessWidget {
     ),
     'Gacha' => const _IkonKyrstal(34),
     'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
-    'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
+    'Kyroom' => const Icon(KyoraIcons.forum, color: Colors.white, size: 34),
     // ClanCrestActive belum ada di font ikon; perisai pendekatan terdekat.
-    _ => const Icon(Icons.shield_rounded, color: Colors.white, size: 34),
+    _ => const Icon(KyoraIcons.verified, color: Colors.white, size: 34),
   };
 
   @override

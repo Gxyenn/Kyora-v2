@@ -750,9 +750,10 @@ class _Pil extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: K.surface,
+        gradient: K.glassGradient,
+        color: K.kartuTipis,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
@@ -906,10 +907,7 @@ class _KartuLanjut extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
-              child: const Icon(
-                KyoraIcons.playArrow,
-                color: Color(0xE6000000),
-              ),
+              child: const Icon(KyoraIcons.playArrow, color: Color(0xE6000000)),
             ),
           ],
         ),

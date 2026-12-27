@@ -11,8 +11,8 @@ import '../widgets/level.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 
-const Color _permukaan = Color(0x0DFFFFFF);
-const Color _isian = Color(0x0AFFFFFF);
+const Color _permukaan = Color(0x16FFFFFF);
+const Color _isian = Color(0x12FFFFFF);
 
 /// Halaman Pengaturan — port `SettingsScreen.kt`: susunan, ikon, dan
 /// kebijakan bahasa persis Kotlin (judul bagian campuran Inggris/Indonesia
@@ -33,7 +33,7 @@ class SettingsScreen extends StatelessWidget {
     final premiumAktif =
         (user?.premiumUntil ?? 0) > DateTime.now().millisecondsSinceEpoch;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Pengaturan')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 18, 12, 120),
@@ -56,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  subtitle: const Text('Edit photo, name, decorations'),
+                  subtitle: const Text('Edit foto, nama, dekorasi'),
                   trailing: const Icon(KyoraIcons.chevronRight),
                   onTap: () => openPage(context, const ProfileSettingsScreen()),
                 ),
@@ -374,7 +374,7 @@ class _PilihanAksen extends StatelessWidget {
                   ),
                 ),
                 if (terpilih)
-                  Icon(Icons.check_rounded, size: 16, color: K.accent),
+                  Icon(KyoraIcons.checkCircle, size: 16, color: K.accent),
               ],
             ),
           ),
@@ -401,8 +401,10 @@ class _Bagian extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
+      gradient: K.glassGradient,
       color: _permukaan,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
+      boxShadow: K.bayanganLembut,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -413,10 +415,11 @@ class _Bagian extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: 0.16),
+                gradient: K.primaryBrush,
                 borderRadius: BorderRadius.circular(14),
+                boxShadow: K.bayanganAksen,
               ),
-              child: Icon(icon, color: K.accent, size: 23),
+              child: Icon(icon, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 13),
             Expanded(

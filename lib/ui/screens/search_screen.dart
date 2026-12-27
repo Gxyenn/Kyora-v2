@@ -477,71 +477,70 @@ class _SearchField extends StatelessWidget {
   final VoidCallback onSubmitted;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 56,
+  Widget build(BuildContext context) => KyoraGlassPanel(
+    radius: 18,
     padding: const EdgeInsets.only(left: 14, right: 8),
-    decoration: BoxDecoration(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 20,
-          height: 20,
-          child: Center(
-            child: loading
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: K.accent,
-                    ),
-                  )
-                : Icon(KyoraIcons.search, color: K.accent, size: 21),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            onChanged: onChanged,
-            onSubmitted: (_) => onSubmitted(),
-            textInputAction: TextInputAction.search,
-            cursorColor: K.accent,
-            style: const TextStyle(color: K.text, fontSize: 15.5),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(color: K.muted, fontSize: 15.5),
-              filled: false,
-              isCollapsed: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
+    child: SizedBox(
+      height: 56,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: Center(
+              child: loading
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: K.accent,
+                      ),
+                    )
+                  : Icon(KyoraIcons.search, color: K.accent, size: 21),
             ),
           ),
-        ),
-        if (hasText)
-          Semantics(
-            button: true,
-            label: 'Hapus pencarian',
-            child: GestureDetector(
-              onTap: onClear,
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: K.elevated,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(KyoraIcons.close, color: K.text, size: 15),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              onChanged: onChanged,
+              onSubmitted: (_) => onSubmitted(),
+              textInputAction: TextInputAction.search,
+              cursorColor: K.accent,
+              style: const TextStyle(color: K.text, fontSize: 15.5),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: const TextStyle(color: K.muted, fontSize: 15.5),
+                filled: false,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
             ),
           ),
-      ],
+          if (hasText)
+            Semantics(
+              button: true,
+              label: 'Hapus pencarian',
+              child: GestureDetector(
+                onTap: onClear,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: K.kacaIsi,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(KyoraIcons.close, color: K.text, size: 15),
+                ),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -583,7 +582,7 @@ class _RecentSearches extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
-                  'Clear',
+                  'Hapus',
                   style: TextStyle(
                     color: K.accent,
                     fontSize: 11.5,
@@ -609,7 +608,8 @@ class _RecentSearches extends StatelessWidget {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: K.surface,
+                    gradient: K.glassGradient,
+                    color: K.kartuTipis,
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Row(

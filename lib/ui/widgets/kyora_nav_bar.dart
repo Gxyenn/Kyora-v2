@@ -1,12 +1,14 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
 
-/// Navbar bawah melayang: dok membulat berisi ikon saja, tab aktif ditandai
-/// ubin persegi membulat bergradien aksen. Nama tab tetap ada untuk pembaca
-/// layar lewat [Semantics].
+/// Navbar bawah melayang: dok kaca gelap tanpa border berisi ikon garis
+/// KyoraIcons yang seragam. Tab aktif ditandai ubin membulat bergradien aksen
+/// dengan pendar lembut. Nama tab tetap tersedia untuk pembaca layar.
 class KyoraNavBar extends StatelessWidget {
   const KyoraNavBar({
     super.key,
@@ -20,11 +22,11 @@ class KyoraNavBar extends StatelessWidget {
   final KyoraDimens dimens;
 
   static const _tabs = [
-    ('Home', KyoraIcons.home),
-    ('Explore', KyoraIcons.apps),
-    ('Schedule', KyoraIcons.calendarMonth),
-    ('Library', KyoraIcons.bookmark),
-    ('Profile', KyoraIcons.person),
+    ('Beranda', KyoraIcons.home),
+    ('Jelajah', KyoraIcons.apps),
+    ('Jadwal', KyoraIcons.calendarMonth),
+    ('Koleksi', KyoraIcons.bookmark),
+    ('Profil', KyoraIcons.person),
   ];
 
   @override
@@ -32,6 +34,7 @@ class KyoraNavBar extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final tepi = dimens.kompak ? 6.0 : 8.0;
     final sisi = dimens.navBarTinggi - tepi * 2;
+    final bentuk = BorderRadius.circular(28);
     return Padding(
       padding: EdgeInsets.only(
         left: dimens.navBarPaddingH,
@@ -44,38 +47,46 @@ class KyoraNavBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: dimens.navBarMaksLebar),
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              boxShadow: [
+            decoration: BoxDecoration(
+              borderRadius: bentuk,
+              boxShadow: const [
                 BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
+                  color: Color(0x66080518),
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
                 ),
               ],
             ),
-            child: Material(
-              color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(26),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                height: dimens.navBarTinggi,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _tabs.length; i++)
-                      Expanded(
-                        child: _NavItem(
-                          label: _tabs[i].$1,
-                          icon: _tabs[i].$2,
-                          selected: i == selectedIndex,
-                          sisi: sisi,
-                          ukuranIkon: dimens.navBarIkon,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            onSelect(i);
-                          },
-                        ),
-                      ),
-                  ],
+            child: ClipRRect(
+              borderRadius: bentuk,
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: K.glassSheetGradient,
+                    borderRadius: bentuk,
+                  ),
+                  child: SizedBox(
+                    height: dimens.navBarTinggi,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _tabs.length; i++)
+                          Expanded(
+                            child: _NavItem(
+                              label: _tabs[i].$1,
+                              icon: _tabs[i].$2,
+                              selected: i == selectedIndex,
+                              sisi: sisi,
+                              ukuranIkon: dimens.navBarIkon,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                onSelect(i);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -118,24 +129,25 @@ class _NavItem extends StatelessWidget {
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : K.motion,
-          curve: Curves.easeOutCubic,
+          curve: K.kurva,
           width: sisi,
           height: sisi,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             gradient: selected ? K.primaryBrush : null,
-            boxShadow: [
-              BoxShadow(
-                color: K.action.withValues(alpha: selected ? .45 : 0),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: selected ? K.bayanganAksen : null,
           ),
-          child: Icon(
-            icon,
-            size: ukuranIkon,
-            color: selected ? Colors.white : K.muted,
+          child: AnimatedScale(
+            scale: selected ? 1.04 : 1,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : K.motionCepat,
+            curve: K.kurva,
+            child: Icon(
+              icon,
+              size: ukuranIkon,
+              color: selected ? Colors.white : K.muted,
+            ),
           ),
         ),
       ),

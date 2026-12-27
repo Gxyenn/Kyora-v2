@@ -206,7 +206,7 @@ class _BilahKyroomState extends State<_BilahKyroom> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                sesi.micHidup ? Icons.mic : Icons.mic_off,
+                sesi.micHidup ? KyoraIcons.forum : KyoraIcons.volumeOff,
                 color: K.accent,
                 size: 20,
               ),
@@ -360,7 +360,7 @@ class _MiniPlayerKyroom extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        sesi.micHidup ? Icons.mic : Icons.mic_off,
+                        sesi.micHidup ? KyoraIcons.forum : KyoraIcons.volumeOff,
                         color: sesi.micHidup ? K.accent : K.muted,
                         size: 17,
                       ),

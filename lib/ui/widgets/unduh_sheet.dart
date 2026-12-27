@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
 import '../kyora_icons.dart';
+import '../theme.dart';
 import 'kyora_komponen.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
@@ -34,21 +35,40 @@ Future<PilihanUnduh?> pilihUnduhan(
                 ikon: KyoraIcons.download,
                 onClose: () => Navigator.pop(sheet),
               ),
-              const Text('Resolusi'),
+              const Text(
+                'Resolusi',
+                style: TextStyle(
+                  color: K.secondaryText,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final k in kualitas)
-                    ChoiceChip(
-                      label: Text(k),
+                    KyoraGlassPill(
+                      label: k,
                       selected: k == q,
-                      onSelected: (_) => set(() => q = k),
+                      onTap: () => set(() => q = k),
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  const Expanded(child: Text('Episode')),
+                  const Expanded(
+                    child: Text(
+                      'Episode',
+                      style: TextStyle(
+                        color: K.secondaryText,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                   TextButton(
                     onPressed: () => set(() {
                       terpilih.clear();
@@ -65,18 +85,28 @@ Future<PilihanUnduh?> pilihUnduhan(
                   itemCount: episodes.length,
                   itemBuilder: (_, i) {
                     final e = episodes[i];
-                    return CheckboxListTile(
-                      value: terpilih.contains(e.slug),
-                      title: Text('Episode ${e.number}'),
-                      onChanged: (v) => set(
-                        () => v == true
-                            ? terpilih.add(e.slug)
-                            : terpilih.remove(e.slug),
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: KyoraGlassCard(
+                        radius: 16,
+                        padding: EdgeInsets.zero,
+                        bordered: terpilih.contains(e.slug),
+                        child: CheckboxListTile(
+                          value: terpilih.contains(e.slug),
+                          title: Text('Episode ${e.number}'),
+                          controlAffinity: ListTileControlAffinity.trailing,
+                          onChanged: (v) => set(
+                            () => v == true
+                                ? terpilih.add(e.slug)
+                                : terpilih.remove(e.slug),
+                          ),
+                        ),
                       ),
                     );
                   },
                 ),
               ),
+              const SizedBox(height: 10),
               FilledButton(
                 onPressed: terpilih.isEmpty
                     ? null

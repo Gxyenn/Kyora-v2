@@ -89,8 +89,9 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
               child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
@@ -233,7 +234,7 @@ void main() {
       size: const Size(320, 720),
     );
     expect(find.text('Genre'), findsOneWidget);
-    expect(find.text('All Genres'), findsOneWidget);
+    expect(find.text('Semua genre'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Selesai Tayang'),
@@ -311,28 +312,33 @@ void main() {
       disableAnimations: false,
     );
 
-    // Material terluar adalah dock; tiap tab punya Material sendiri.
+    // Dock kaca: ClipRRect radius 28 + BackdropFilter, tanpa border.
     final dockFinder = find
         .descendant(
           of: find.byType(KyoraNavBar),
-          matching: find.byType(Material),
+          matching: find.byType(ClipRRect),
         )
         .first;
-    final dock = tester.widget<Material>(dockFinder);
+    final dock = tester.widget<ClipRRect>(dockFinder);
     final rect = tester.getRect(dockFinder);
-    expect(dock.shape, isNull);
-    expect(dock.color, K.sheetSurface);
-    expect(dock.borderRadius, BorderRadius.circular(26));
+    expect(dock.borderRadius, BorderRadius.circular(28));
+    expect(
+      find.descendant(
+        of: find.byType(KyoraNavBar),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
 
     const tabs = [
-      ('Home', KyoraIcons.home),
-      ('Explore', KyoraIcons.apps),
-      ('Schedule', KyoraIcons.calendarMonth),
-      ('Library', KyoraIcons.bookmark),
-      ('Profile', KyoraIcons.person),
+      ('Beranda', KyoraIcons.home),
+      ('Jelajah', KyoraIcons.apps),
+      ('Jadwal', KyoraIcons.calendarMonth),
+      ('Koleksi', KyoraIcons.bookmark),
+      ('Profil', KyoraIcons.person),
     ];
     for (var i = 0; i < tabs.length; i++) {
       await tester.tap(find.bySemanticsLabel(tabs[i].$1));

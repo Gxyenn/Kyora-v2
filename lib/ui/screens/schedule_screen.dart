@@ -156,7 +156,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _JudulHalaman(komik ? 'Rilis Terbaru' : 'Release Schedule'),
+          child: _JudulHalaman(komik ? 'Rilis terbaru' : 'Jadwal rilis'),
         ),
         if (siap) ...[
           _stripHari(idx, hariIni),
@@ -167,7 +167,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      idx == hariIni ? '${current.day} · Today' : current.day,
+                      idx == hariIni
+                          ? '${current.day} · Hari ini'
+                          : current.day,
                       style: const TextStyle(
                         color: K.text,
                         fontSize: 15,
@@ -533,7 +535,7 @@ class _KapsulHari extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: today ? 'Today' : null,
+    label: today ? 'Hari ini' : null,
     child: KyoraClickable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(22),
@@ -541,9 +543,10 @@ class _KapsulHari extends StatelessWidget {
         width: lebar,
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          gradient: selected ? K.primaryBrush : null,
-          color: selected ? null : K.surface,
+          gradient: selected ? K.primaryBrush : K.glassGradient,
+          color: selected ? null : K.kartuTipis,
           borderRadius: BorderRadius.circular(22),
+          boxShadow: selected ? K.bayanganAksen : null,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -625,10 +628,11 @@ class _PanelStatus extends StatelessWidget {
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: K.surface,
+            gradient: K.primaryBrush,
             borderRadius: BorderRadius.circular(18),
+            boxShadow: K.bayanganAksen,
           ),
-          child: Icon(icon, size: 24, color: K.muted),
+          child: Icon(icon, size: 24, color: Colors.white),
         ),
         const SizedBox(height: 14),
         Text(

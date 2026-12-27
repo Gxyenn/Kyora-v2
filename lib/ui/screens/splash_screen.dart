@@ -184,6 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
       animation: Listenable.merge([_masuk, _keluar, _indikator]),
       builder: (context, _) {
         final logoPudar = _interval(0, 0.25);
+        final logoZoom = _interval(0.02, 0.72);
         final nama = _interval(0.66, 0.94);
         final bawah = _interval(0.2, 0.5);
         final keluar = Curves.easeOutCubic.transform(_keluar.value);
@@ -208,11 +209,49 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Opacity(
-                              opacity: logoPudar,
-                              child: KyoraMark(
-                                size: 150,
-                                gambar: _masuk.value,
+                            Transform.scale(
+                              scale:
+                                  (0.86 + 0.14 * logoZoom) *
+                                  (1 + 0.16 * keluar),
+                              child: Opacity(
+                                opacity: logoPudar,
+                                child: SizedBox(
+                                  width: 220,
+                                  height: 220,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: RadialGradient(
+                                            colors: [
+                                              K.accent.withValues(alpha: .26),
+                                              K.accent.withValues(alpha: .08),
+                                              Colors.transparent,
+                                            ],
+                                            stops: const [0, .55, 1],
+                                          ),
+                                        ),
+                                        child: const SizedBox.expand(),
+                                      ),
+                                      Container(
+                                        width: 176,
+                                        height: 176,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: K.glassGradient,
+                                          color: K.kartuTipis,
+                                          boxShadow: K.bayanganPopup,
+                                        ),
+                                      ),
+                                      KyoraMark(
+                                        size: 132,
+                                        gambar: _masuk.value,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 28),
@@ -321,7 +360,7 @@ class _IndikatorMuat extends CustomPainter {
       Offset.zero & size,
       Radius.circular(size.height),
     );
-    canvas.drawRRect(jalur, Paint()..color = K.secondary);
+    canvas.drawRRect(jalur, Paint()..color = K.kacaIsi);
     const lebarSegmen = 38.0;
     final geser = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
     final segmen = Rect.fromLTWH(
@@ -334,7 +373,7 @@ class _IndikatorMuat extends CustomPainter {
     canvas.clipRRect(jalur);
     canvas.drawRRect(
       RRect.fromRectAndRadius(segmen, Radius.circular(size.height)),
-      Paint()..color = K.accent.withValues(alpha: 0.5),
+      Paint()..color = K.accent.withValues(alpha: 0.85),
     );
     canvas.restore();
   }
