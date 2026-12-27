@@ -126,7 +126,8 @@ void main() {
     await mount(tester);
 
     expect(find.text('Pengguna'), findsNothing);
-    expect(find.text('Anime'), findsNothing);
+    // Chip mode switch (DESIGN.md §7) menampilkan mode aktif, bukan tab.
+    expect(find.text('Anime'), findsOneWidget);
     expect(hint(tester), 'Cari judul anime…');
 
     await ketikDanTunggu(tester, 'naruto');

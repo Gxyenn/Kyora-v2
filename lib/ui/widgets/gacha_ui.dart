@@ -294,9 +294,7 @@ class KapsulKyrstal extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(8, 5, 14, 5),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF2B2655), Color(0xFF1C1A33)],
-      ),
+      color: K.kacaSedang,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
@@ -366,9 +364,9 @@ class KartuSaldoKyr extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [aksen.withValues(alpha: .16), const Color(0x08FFFFFF)],
+        colors: [aksen.withValues(alpha: .14), K.kacaTipis],
       ),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: Row(
       children: [
@@ -416,82 +414,8 @@ class KartuSaldoKyr extends StatelessWidget {
   );
 }
 
-/// Kilau menyapu tombol utama: -1 → 2 linear, berulang (`TombolSummon` Kotlin).
-class _KilapSummon extends StatefulWidget {
-  const _KilapSummon({required this.durasi, required this.child});
-  final Duration durasi;
-  final Widget child;
-
-  @override
-  State<_KilapSummon> createState() => _KilapSummonState();
-}
-
-class _KilapSummonState extends State<_KilapSummon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: widget.durasi,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, child) => CustomPaint(
-      foregroundPainter: _KilapPainter(-1 + 3 * _c.value),
-      child: child,
-    ),
-    child: widget.child,
-  );
-}
-
-class _KilapPainter extends CustomPainter {
-  const _KilapPainter(this.kilap);
-  final double kilap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final x = size.width * kilap;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader =
-            LinearGradient(
-              colors: [
-                Colors.transparent,
-                Colors.white.withValues(alpha: .26),
-                Colors.transparent,
-              ],
-            ).createShader(
-              Rect.fromPoints(
-                Offset(x, 0),
-                Offset(x + size.width * .35, size.height),
-              ),
-            ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_KilapPainter old) => old.kilap != kilap;
-}
-
-/// Tombol summon personal. [utama] = 10x: gradasi aksen + kilau 2800ms;
-/// selain itu kaca bertepi tipis. Nonaktif = alpha 0.45.
+/// Tombol summon personal. [utama] = 10x: isian aksen; selain itu
+/// KacaSedang. Pil radius 50% min 48 (DESIGN.md §3), tanpa kilau/shimmer.
 class TombolSummon extends StatelessWidget {
   const TombolSummon({
     super.key,
@@ -512,17 +436,15 @@ class TombolSummon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isi = Container(
-      constraints: const BoxConstraints(minHeight: 42),
+      constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         gradient: utama
             ? LinearGradient(
                 colors: [aksen, Color.lerp(aksen, Colors.black, .38)!],
               )
-            : const LinearGradient(
-                colors: [Color(0x14FFFFFF), Color(0x14FFFFFF)],
-              ),
-        borderRadius: BorderRadius.circular(14),
+            : const LinearGradient(colors: [K.kacaSedang, K.kacaSedang]),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -561,23 +483,14 @@ class TombolSummon extends StatelessWidget {
     return Opacity(
       opacity: aktif ? 1 : .45,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: GestureDetector(
-          onTap: aktif ? onClick : null,
-          child: utama && aktif
-              ? _KilapSummon(
-                  durasi: const Duration(milliseconds: 2800),
-                  child: isi,
-                )
-              : isi,
-        ),
+        borderRadius: BorderRadius.circular(50),
+        child: GestureDetector(onTap: aktif ? onClick : null, child: isi),
       ),
     );
   }
 }
 
-/// Tombol summon clan (`TombolSummonClan` Kotlin): 10x gradasi aksen vertikal
-/// + kilau 2700ms, harga di pil hitam; 1x panel datar.
+/// Tombol summon clan: 10x isian aksen, harga di pil gelap; 1x KacaSedang.
 class TombolSummonClan extends StatelessWidget {
   const TombolSummonClan({
     super.key,
@@ -604,9 +517,9 @@ class TombolSummonClan extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: emas
               ? [aksen, aksen.withValues(alpha: .62)]
-              : const [Color(0x14FFFFFF), Color(0x14FFFFFF)],
+              : const [K.kacaSedang, K.kacaSedang],
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Column(
         children: [
@@ -647,16 +560,8 @@ class TombolSummonClan extends StatelessWidget {
     return Opacity(
       opacity: aktif ? 1 : .45,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: GestureDetector(
-          onTap: aktif ? onClick : null,
-          child: emas && aktif
-              ? _KilapSummon(
-                  durasi: const Duration(milliseconds: 2700),
-                  child: isi,
-                )
-              : isi,
-        ),
+        borderRadius: BorderRadius.circular(50),
+        child: GestureDetector(onTap: aktif ? onClick : null, child: isi),
       ),
     );
   }
@@ -672,7 +577,7 @@ class TabJenisGacha extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: const Color(0x1AFFFFFF),
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
@@ -687,17 +592,13 @@ class TabJenisGacha extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: i == pilih
-                      ? const LinearGradient(
-                          colors: [Color(0xFF8368F0), Color(0xFF7052E8)],
-                        )
-                      : null,
+                  color: i == pilih ? K.kacaKuat : null,
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
                   i == 0 ? 'Border' : 'Warna Nama',
                   style: TextStyle(
-                    color: i == pilih ? Colors.white : const Color(0xFFC9C4F0),
+                    color: i == pilih ? K.text : K.muted,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
@@ -738,7 +639,7 @@ class HeaderKoleksi extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -766,15 +667,22 @@ class HeaderKoleksi extends StatelessWidget {
           onTap: onRefresh,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(
-              'Refresh',
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                color: aksen,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(KyoraIcons.refresh, color: aksen, size: 16),
+                const SizedBox(width: 4),
+                Text(
+                  'Refresh',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: aksen,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -803,11 +711,13 @@ class KartuAksiGacha extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0x0FFFFFFF),
-        borderRadius: BorderRadius.circular(16),
+        color: K.kacaTipis,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
       ),
       child: Column(
         children: [
+          Icon(KyoraIcons.history, color: aksen, size: 18),
+          const SizedBox(height: 4),
           Text(
             judul,
             maxLines: 1,
@@ -823,7 +733,7 @@ class KartuAksiGacha extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: aksen,
-              fontSize: 9.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -931,8 +841,10 @@ class _SpringMasukState extends State<SpringMasuk>
   );
 }
 
-/// Popup gacha: radius 26, permukaan sheet + semburat aksen 12%→2%, ikon +
-/// judul huruf besar, isi gulir maks [tinggiMaks], spring dari [skalaAwal].
+/// Popup gacha — satu-satunya pengecualian permukaan popup (DESIGN.md §7):
+/// base solid sheetSurface (#141319) + gradien raritas/aksen 12% → 2% di
+/// atasnya, radius 28, margin luar 24. Dismiss lewat X kanan atas, bukan
+/// tombol "Tutup" di bawah.
 class PopupGacha extends StatelessWidget {
   const PopupGacha({
     super.key,
@@ -942,7 +854,6 @@ class PopupGacha extends StatelessWidget {
     required this.onTutup,
     this.skalaAwal = .8,
     this.dampingRatio = .5,
-    this.letterSpacing = 1.5,
     this.tinggiMaks = 440,
     this.jarakIkonJudul = 4,
     required this.child,
@@ -951,7 +862,7 @@ class PopupGacha extends StatelessWidget {
   final Color aksen;
   final Widget ikon;
   final VoidCallback onTutup;
-  final double skalaAwal, dampingRatio, letterSpacing, tinggiMaks;
+  final double skalaAwal, dampingRatio, tinggiMaks;
   final double jarakIkonJudul;
   final Widget child;
 
@@ -965,81 +876,77 @@ class PopupGacha extends StatelessWidget {
       stiffness: 350,
       child: Container(
         width: double.infinity,
+        constraints: const BoxConstraints(maxWidth: 420),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: K.sheetSurface,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              aksen.withValues(alpha: .12),
-              aksen.withValues(alpha: .02),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(K.radiusPopup),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ikon,
-            Padding(
-              padding: EdgeInsets.only(top: jarakIkonJudul, bottom: 12),
-              child: Text(
-                judul.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: letterSpacing,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                aksen.withValues(alpha: .12),
+                aksen.withValues(alpha: .02),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(K.radiusPopup),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(width: 36),
+                  Expanded(child: Center(child: ikon)),
+                  Semantics(
+                    button: true,
+                    label: 'Tutup',
+                    child: Material(
+                      color: K.kacaSedang,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: onTutup,
+                        child: const SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: Icon(
+                            KyoraIcons.close,
+                            color: K.text,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: EdgeInsets.only(top: jarakIkonJudul, bottom: 12),
+                child: Text(
+                  judul,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: tinggiMaks),
-                child: SingleChildScrollView(child: child),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: tinggiMaks),
+                  child: SingleChildScrollView(child: child),
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Tombol popup gacha: aksen alpha .32, radius 14.
-class TombolPopupGacha extends StatelessWidget {
-  const TombolPopupGacha({
-    super.key,
-    required this.label,
-    required this.aksen,
-    required this.onClick,
-    this.paddingVertikal = 11,
-    this.fontSize = 14,
-  });
-  final String label;
-  final Color aksen;
-  final VoidCallback onClick;
-  final double paddingVertikal, fontSize;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onClick,
-    child: Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: paddingVertikal),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: aksen.withValues(alpha: .32),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w800,
+            ],
+          ),
         ),
       ),
     ),
@@ -1083,7 +990,7 @@ class KartuHasilGacha extends StatelessWidget {
 // Daftar hadiah layar penuh (DaftarHadiahBorder/Warna/Clan Kotlin).
 // ---------------------------------------------------------------------------
 
-/// Kepala daftar hadiah: judul 18 black + "Tutup".
+/// Kepala daftar hadiah: judul + X tutup kanan atas (§5/§7).
 class KepalaHadiah extends StatelessWidget {
   const KepalaHadiah({
     super.key,
@@ -1110,16 +1017,19 @@ class KepalaHadiah extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
-          onTap: onTutup,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              'Tutup',
-              style: TextStyle(
-                color: warnaTutup,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+        Semantics(
+          button: true,
+          label: 'Tutup',
+          child: Material(
+            color: K.kacaSedang,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTutup,
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: Icon(KyoraIcons.close, color: warnaTutup, size: 18),
               ),
             ),
           ),
@@ -1151,7 +1061,7 @@ class ChipTingkatHadiah extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: pilih ? .45 : alphaBiasa),
+        color: warna.withValues(alpha: pilih ? .32 : alphaBiasa),
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(

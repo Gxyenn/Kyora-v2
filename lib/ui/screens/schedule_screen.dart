@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mode_sheet.dart';
 import 'detail_screen.dart';
 
 /// Jadwal rilis mingguan — port `ScheduleScreen.kt`.
@@ -157,14 +158,52 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _JudulHalaman(komik ? 'Rilis Terbaru' : 'Release Schedule'),
+          padding: EdgeInsets.symmetric(
+            horizontal: KyoraDimensScope.of(context).paddingLayar,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _JudulHalaman(
+                  komik ? 'Latest releases' : 'Release schedule',
+                ),
+              ),
+              IconButton(
+                tooltip: 'Switch mode',
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: K.kacaSedang,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () async {
+                  final app = context.read<AppState>();
+                  final pilih = await pilihMode(context, app.contentMode);
+                  if (pilih != null) await app.setContentMode(pilih);
+                },
+                icon: const Icon(
+                  KyoraIcons.tukar,
+                  size: K.ikonAksi,
+                  color: K.text,
+                ),
+              ),
+            ],
+          ),
         ),
         if (siap) ...[
           _stripHari(idx),
           if (current != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: EdgeInsets.fromLTRB(
+                KyoraDimensScope.of(context).paddingLayar,
+                0,
+                KyoraDimensScope.of(context).paddingLayar,
+                8,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -187,7 +226,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       borderRadius: BorderRadius.circular(50),
                     ),
                     child: Text(
-                      '${current.items.length} judul',
+                      '${current.items.length} titles',
                       style: TextStyle(
                         color: K.accent,
                         fontSize: 11,
@@ -255,6 +294,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           itemCount: _days.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) => _KapsulHari(
+            key: ValueKey(_days[i].slug),
             day: _days[i],
             lebar: lebar,
             selected: i == idx,
@@ -267,14 +307,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _isi(bool komik, String kata) {
-    final bawah = MediaQuery.paddingOf(context).bottom;
+    final bawah = K.ruangBawahNavbar + MediaQuery.paddingOf(context).bottom;
+    final pad = KyoraDimensScope.of(context).paddingLayar;
     if (_loading) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, bawah),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, bawah),
         children: const [
           Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Skeleton(height: 96, radius: 24),
+            child: Skeleton(height: 96, radius: K.radiusKartu),
           ),
           AnimeListSkeleton(count: 8),
         ],
@@ -287,7 +328,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       return StatusPanel(
         title: 'No schedule',
         subtitle: komik
-            ? 'Belum ada rilis chapter dalam 7 hari terakhir.'
+            ? 'No chapter releases in the last 7 days.'
             : 'No $kata scheduled yet.',
         icon: KyoraIcons.calendarMonth,
       );
@@ -314,13 +355,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           );
         }
         return ListView.separated(
-          // Tepi kartu 13 seperti AnimeListRow Kotlin (tepi = 13.dp).
-          padding: EdgeInsets.fromLTRB(13, 4, 13, bawah),
+          padding: EdgeInsets.fromLTRB(pad, 4, pad, bawah),
           itemCount: day.items.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, j) {
             final anime = day.items[j];
             return AnimeListRow(
+              key: ValueKey(anime.slug),
               anime: anime,
               onTap: () => openPage(context, DetailScreen(slug: anime.slug)),
             );
@@ -345,7 +386,7 @@ class _JudulHalaman extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(
         color: K.text,
-        fontSize: 26,
+        fontSize: 23,
         fontWeight: FontWeight.w800,
         letterSpacing: -.6,
       ),
@@ -357,6 +398,7 @@ class _JudulHalaman extends StatelessWidget {
 /// jumlah judul di lingkaran 36, titik penanda hari ini 5.
 class _KapsulHari extends StatelessWidget {
   const _KapsulHari({
+    super.key,
     required this.day,
     required this.lebar,
     required this.selected,
@@ -381,7 +423,7 @@ class _KapsulHari extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           gradient: selected ? K.primaryBrush : null,
-          color: selected ? null : K.surface,
+          color: selected ? null : K.kacaTipis,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Column(

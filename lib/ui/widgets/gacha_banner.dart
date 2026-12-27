@@ -94,10 +94,11 @@ class BannerGacha extends StatefulWidget {
     required this.mengisi,
     required this.meledak,
     required this.warnaLedak,
-    this.aksen = const Color(0xFF7052E8),
+    this.aksen,
   });
   final bool mengisi, meledak;
-  final Color warnaLedak, aksen;
+  final Color warnaLedak;
+  final Color? aksen;
 
   @override
   State<BannerGacha> createState() => _BannerGachaState();
@@ -131,7 +132,7 @@ class _BannerGachaState extends State<BannerGacha>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
+    borderRadius: BorderRadius.circular(K.radiusKartu),
     child: SizedBox(
       width: double.infinity,
       height: 200,
@@ -142,7 +143,7 @@ class _BannerGachaState extends State<BannerGacha>
             t: putaran.value,
             d: daya.value,
             l: ledak.value,
-            aksen: widget.aksen,
+            aksen: widget.aksen ?? K.accent,
             warnaLedak: widget.warnaLedak,
           ),
         ),
@@ -207,9 +208,13 @@ class _BannerBorderPainter extends CustomPainter {
               ..shader =
                   LinearGradient(
                     colors: [
-                      Color.lerp(const Color(0xFFD9D5FF), Colors.white, nyala)!,
-                      const Color(0xFF7052E8),
-                      const Color(0xFF563AC7),
+                      Color.lerp(
+                        Color.lerp(aksen, Colors.white, .72)!,
+                        Colors.white,
+                        nyala,
+                      )!,
+                      aksen,
+                      Color.lerp(aksen, Colors.black, .28)!,
                     ],
                   ).createShader(
                     Rect.fromPoints(
@@ -230,8 +235,8 @@ class _BannerBorderPainter extends CustomPainter {
             jalur,
             Paint()
               ..color = Color.lerp(
-                const Color(0xFF221B6B),
-                const Color(0xFF563AC7),
+                Color.lerp(aksen, Colors.black, .72)!,
+                Color.lerp(aksen, Colors.black, .28)!,
                 i / lapisan,
               )!,
           );
@@ -283,7 +288,11 @@ class _BannerBorderPainter extends CustomPainter {
           c + _arah(a, luar + h * .05),
           Paint()
             ..strokeWidth = h * .006
-            ..color = const Color(0xFFE3E0FF).withValues(alpha: maju * d),
+            ..color = Color.lerp(
+              aksen,
+              Colors.white,
+              .8,
+            )!.withValues(alpha: maju * d),
         );
       }
     }
@@ -409,13 +418,13 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
     final gaya = _semua[_indeks.clamp(0, _semua.length - 1)];
     final wakil = gaya.value.$2.first;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
       child: SizedBox(
         width: double.infinity,
         height: 200,
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: wakil),
-          duration: Duration(milliseconds: widget.mengisi ? 200 : 800),
+          duration: Duration(milliseconds: widget.mengisi ? 200 : 260),
           builder: (_, aksen, _) => Stack(
             alignment: Alignment.center,
             children: [
@@ -435,7 +444,7 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                 ),
               ),
               AnimatedSwitcher(
-                duration: Duration(milliseconds: widget.mengisi ? 160 : 700),
+                duration: Duration(milliseconds: widget.mengisi ? 160 : 240),
                 child: Column(
                   key: ValueKey(_indeks),
                   mainAxisSize: MainAxisSize.min,
@@ -637,7 +646,7 @@ class _BannerAltarClanState extends State<BannerAltarClan>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
+    borderRadius: BorderRadius.circular(K.radiusKartu),
     child: SizedBox(
       width: double.infinity,
       height: 232,
@@ -658,8 +667,8 @@ class _BannerAltarClanState extends State<BannerAltarClan>
             ),
           ),
           Positioned(
-            top: 4,
-            right: 6,
+            top: 8,
+            right: 8,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -670,7 +679,7 @@ class _BannerAltarClanState extends State<BannerAltarClan>
                 const SizedBox(width: 6),
                 ChipPityKecil(
                   teks: 'M ${widget.pityMyth}/${widget.maxMyth}',
-                  warna: const Color(0xFFFF4D6D),
+                  warna: warnaRarityClan('M'),
                 ),
               ],
             ),
@@ -735,10 +744,14 @@ class _AltarClanPainter extends CustomPainter {
     canvas.drawPath(
       perisaiPath(1.06),
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, K.gold, Color(0xFF8A5A10)],
+          colors: [
+            Colors.white,
+            K.gold,
+            Color.lerp(K.gold, Colors.black, .45)!,
+          ],
         ).createShader(Rect.fromLTRB(c.dx - r, c.dy - r, c.dx + r, c.dy + r)),
     );
     canvas.drawPath(
@@ -751,7 +764,7 @@ class _AltarClanPainter extends CustomPainter {
               colors: [
                 warnaAksen,
                 warnaAksen.withValues(alpha: .55),
-                const Color(0xFF161229),
+                K.latarBawah,
               ],
             ).createShader(
               Rect.fromLTRB(c.dx - r, c.dy - r * .85, c.dx + r, c.dy + r * .95),

@@ -117,7 +117,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
           widget.tepi,
           0,
           widget.tepi,
-          24 + MediaQuery.paddingOf(context).bottom,
+          K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: pager.items.length + 2,
         itemBuilder: (context, index) {
@@ -125,6 +125,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
           if (index == pager.items.length + 1) return _footer(pager);
           final anime = pager.items[index - 1];
           return Padding(
+            key: ValueKey(anime.slug),
             padding: const EdgeInsets.only(bottom: 10),
             child: AnimeListRow(
               anime: anime,
@@ -147,9 +148,11 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: K.muted, fontSize: 12),
             ),
-            TextButton(
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => unawaited(pager.loadMore()),
-              child: const Text('Coba lagi'),
+              icon: const Icon(KyoraIcons.refresh, size: 18),
+              label: const Text('Coba lagi'),
             ),
           ],
         ),
@@ -463,10 +466,10 @@ class _Header extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
           child: Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: K.surface,
+              color: K.kacaSedang,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(KyoraIcons.arrowBack, color: K.text, size: 18),
@@ -511,16 +514,17 @@ class _Chip extends StatelessWidget {
   final bool aktif;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => KyoraClickable(
+    tight: true,
     onTap: onTap,
+    borderRadius: BorderRadius.circular(50),
     child: Container(
       alignment: Alignment.center,
       constraints: BoxConstraints(minHeight: 36),
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.elevated,
+        color: aktif ? null : K.kacaSedang,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
@@ -584,7 +588,7 @@ class _BarGenreState extends State<_BarGenre> {
             .where((g) => g.slug == widget.selected)
             .firstOrNull
             ?.name ??
-        'Genres';
+        'Genre';
     return PopScope(
       canPop: !_buka,
       onPopInvokedWithResult: (didPop, _) {
@@ -592,8 +596,8 @@ class _BarGenreState extends State<_BarGenre> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(16),
+          color: K.kacaTipis,
+          borderRadius: BorderRadius.circular(K.radiusBaris),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -608,6 +612,8 @@ class _BarGenreState extends State<_BarGenre> {
                 ),
                 child: Row(
                   children: [
+                    Icon(KyoraIcons.apps, size: 18, color: K.accent),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         nama,
@@ -634,7 +640,6 @@ class _BarGenreState extends State<_BarGenre> {
               ),
             ),
             if (_buka) ...[
-              const Divider(height: 1, color: K.hairline),
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * .55,
@@ -648,6 +653,7 @@ class _BarGenreState extends State<_BarGenre> {
                     final g = widget.genres[i];
                     final aktif = g.slug == widget.selected;
                     return Padding(
+                      key: ValueKey(g.slug),
                       padding: const EdgeInsets.only(bottom: 2),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -661,22 +667,38 @@ class _BarGenreState extends State<_BarGenre> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: aktif
-                                ? Colors.white.withValues(alpha: .08)
-                                : Colors.transparent,
+                            color: aktif ? K.kacaKuat : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
-                            g.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: aktif ? K.text : K.muted,
-                              fontSize: 14,
-                              fontWeight: aktif
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                KyoraIcons.apps,
+                                size: 18,
+                                color: aktif ? K.accent : K.muted,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  g.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: aktif ? K.text : K.muted,
+                                    fontSize: 13,
+                                    fontWeight: aktif
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              if (aktif)
+                                Icon(
+                                  KyoraIcons.checkCircle,
+                                  size: 18,
+                                  color: K.accent,
+                                ),
+                            ],
                           ),
                         ),
                       ),

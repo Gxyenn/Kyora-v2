@@ -87,12 +87,12 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                       widget.title,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 16,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
-                  TextButton(
+                  FilledButton(
                     onPressed: _saving ? null : _save,
                     child: _saving
                         ? const SizedBox(
@@ -142,13 +142,22 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 12, 24, 20),
-              child: Text(
-                'Cubit untuk menggeser, cubit dua jari untuk zoom. '
-                'Area di dalam kotak akan dipakai.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: K.muted, fontSize: 12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(KyoraIcons.info, size: 16, color: K.accent),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Geser untuk memindah, cubit dua jari untuk zoom. '
+                      'Area di dalam kotak akan dipakai.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mode_sheet.dart';
 import '../kyora_icons.dart';
 import 'browse_screen.dart';
 
@@ -222,7 +223,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
-                    'All Genres',
+                    'Semua genre',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -233,13 +234,15 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                   ),
                 ),
                 Text(
-                  '${genres.length} genres',
+                  '${genres.length} genre',
                   style: const TextStyle(
                     color: K.muted,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(width: 8),
+                KyoraTombolTutup(onTap: () => Navigator.pop(sheetCtx)),
               ],
             ),
             const SizedBox(height: 10),
@@ -262,10 +265,10 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 8,
+                            vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: K.surface,
+                            color: K.kacaSedang,
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
@@ -352,6 +355,16 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
               scrollDirection: Axis.horizontal,
               children: [
                 _ShortcutChip(
+                  label: _labelMode,
+                  icon: KyoraIcons.tukar,
+                  onTap: () async {
+                    final app = context.read<AppState>();
+                    final pilih = await pilihMode(context, app.contentMode);
+                    if (pilih != null) await app.setContentMode(pilih);
+                  },
+                ),
+                const SizedBox(width: 8),
+                _ShortcutChip(
                   label: 'Genre',
                   icon: KyoraIcons.apps,
                   onTap: () => unawaited(_pilihGenre()),
@@ -381,7 +394,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                           subtitle: 'Ketik judul di atas.',
                         )
                       : ListView(
-                          padding: const EdgeInsets.only(bottom: 24),
+                          padding: const EdgeInsets.only(
+                            bottom: K.ruangBawahAman,
+                          ),
                           children: [
                             _RecentSearches(
                               items: _recent,
@@ -481,7 +496,7 @@ class _SearchField extends StatelessWidget {
     height: 56,
     padding: const EdgeInsets.only(left: 14, right: 8),
     decoration: BoxDecoration(
-      color: K.surface,
+      color: K.kacaSedang,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
@@ -531,11 +546,11 @@ class _SearchField extends StatelessWidget {
             child: GestureDetector(
               onTap: onClear,
               child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: K.elevated,
-                  borderRadius: BorderRadius.circular(10),
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: K.kacaKuat,
+                  shape: BoxShape.circle,
                 ),
                 child: const Icon(KyoraIcons.close, color: K.text, size: 15),
               ),
@@ -581,9 +596,9 @@ class _RecentSearches extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onClear,
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
                 child: Text(
-                  'Clear',
+                  'Hapus',
                   style: TextStyle(
                     color: K.accent,
                     fontSize: 11.5,
@@ -609,7 +624,7 @@ class _RecentSearches extends StatelessWidget {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: K.surface,
+                    color: K.kacaSedang,
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Row(
@@ -656,7 +671,7 @@ class _ShortcutChip extends StatelessWidget {
       constraints: BoxConstraints(minHeight: 36),
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: K.elevated,
+        color: K.kacaSedang,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(

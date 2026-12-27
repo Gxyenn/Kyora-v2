@@ -92,9 +92,9 @@ void main() {
     app.userXp = 123456;
     await mount(tester, const ProfileScreen());
 
-    expect(find.text('BOOKMARK'), findsOneWidget);
-    expect(find.text('RIWAYAT'), findsOneWidget);
-    expect(find.text('SELESAI'), findsOneWidget);
+    expect(find.text('Bookmark'), findsOneWidget);
+    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
     // Level hanya di kartu level, tidak dobel di statistik/badge.
     expect(find.text('LEVEL'), findsNothing);
     expect(find.text('EXP'), findsNothing);

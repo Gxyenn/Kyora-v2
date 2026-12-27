@@ -52,7 +52,10 @@ class MiniPlayerBar extends StatelessWidget {
               MediaQuery.sizeOf(context),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                horizontal: KyoraDimensScope.of(context).paddingLayar,
+                vertical: 6,
+              ),
               child: Material(
                 color: K.sheetSurface,
                 borderRadius: BorderRadius.circular(18),
@@ -72,7 +75,7 @@ class MiniPlayerBar extends StatelessWidget {
                     child: Row(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(K.radiusPoster),
                           child: SizedBox(
                             width: 96,
                             height: 54,
@@ -123,7 +126,7 @@ class MiniPlayerBar extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Episode sebelumnya',
+                          tooltip: 'Previous episode',
                           onPressed: prev == null ? null : () => buka(prev),
                           icon: Icon(
                             KyoraIcons.skipPrevious,
@@ -136,7 +139,7 @@ class MiniPlayerBar extends StatelessWidget {
                         ValueListenableBuilder<VideoPlayerValue>(
                           valueListenable: controller,
                           builder: (_, value, _) => IconButton(
-                            tooltip: value.isPlaying ? 'Jeda' : 'Putar',
+                            tooltip: value.isPlaying ? 'Pause' : 'Play',
                             onPressed: () {
                               if (value.isPlaying) {
                                 controller.pause();
@@ -154,7 +157,7 @@ class MiniPlayerBar extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Episode berikutnya',
+                          tooltip: 'Next episode',
                           onPressed: next == null ? null : () => buka(next),
                           icon: Icon(
                             KyoraIcons.skipNext,
@@ -165,7 +168,7 @@ class MiniPlayerBar extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Tutup mini player',
+                          tooltip: 'Close mini player',
                           onPressed: () => unawaited(session.clear()),
                           icon: const Icon(
                             KyoraIcons.close,

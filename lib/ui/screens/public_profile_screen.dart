@@ -120,9 +120,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Material(
         color: K.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
         child: InkWell(
+          borderRadius: BorderRadius.circular(K.radiusBaris),
           onTap: () => openPage(context, ClanDetailScreen(clanId: clanId)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -193,7 +193,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       'Profil Pengguna',
                       style: TextStyle(
                         color: K.text,
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -238,7 +238,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: K.surface,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(K.radiusKartu),
             ),
             child: Column(
               children: [
@@ -282,13 +282,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .45),
+                              color: Colors.black.withValues(alpha: .60),
                               borderRadius: BorderRadius.circular(50),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.circle, color: K.success, size: 8),
+                                // Titik online custom (bukan ikon font).
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: K.success,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: SizedBox(width: 8, height: 8),
+                                ),
                                 SizedBox(width: 5),
                                 Text(
                                   'Online',
@@ -402,26 +409,24 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: const Color(0x0AFFFFFF),
+                      color: K.kacaSedang,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
                       children: [
-                        Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
-                        Container(width: 1, height: 30, color: K.hairlineSoft),
+                        Expanded(child: _stat('${p.comments}', 'Komentar')),
                         Expanded(
                           child: _stat(
                             p.friends < 0 ? '-' : '${p.friends}',
-                            'TEMAN',
+                            'Teman',
                           ),
                         ),
-                        Container(width: 1, height: 30, color: K.hairlineSoft),
                         Expanded(
                           child: _stat(
                             p.createdAt > 0
                                 ? '${DateTime.fromMillisecondsSinceEpoch(p.createdAt).year}'
                                 : '-',
-                            'BERGABUNG',
+                            'Bergabung',
                           ),
                         ),
                       ],
@@ -513,7 +518,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   'Afinitas',
                   style: TextStyle(
                     color: K.text,
-                    fontSize: 13.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -521,22 +526,23 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               if (context.read<AppState>().user?.isPremium ?? false)
                 IconButton(
                   tooltip: 'Kirim gift Premium',
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        final sent = await showDialog<bool>(
-                          context: context,
-                          builder: (_) => GiftDialog(
-                            contextKind: 'profil',
-                            fixedTarget: p.id,
-                          ),
-                        );
-                        if (sent == true && mounted) {
-                          message(context, 'Gift Premium terkirim.');
-                        }
-                      },
-                icon: Icon(KyoraIcons.gift, color: K.accent, size: 20),
-              ),
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final sent = await showDialog<bool>(
+                            context: context,
+                            barrierColor: Colors.black.withValues(alpha: 0.6),
+                            builder: (_) => GiftDialog(
+                              contextKind: 'profil',
+                              fixedTarget: p.id,
+                            ),
+                          );
+                          if (sent == true && mounted) {
+                            message(context, 'Gift Premium terkirim.');
+                          }
+                        },
+                  icon: Icon(KyoraIcons.gift, color: K.accent, size: 20),
+                ),
             ],
           ),
           if (!a.visible)
@@ -574,7 +580,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 6,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           color: K.elevated,
@@ -596,9 +602,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           if (a.canRequest && a.requestEnabled && !a.isFriend && a.pair == null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton.icon(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: K.kacaSedang,
+                  foregroundColor: K.text,
+                  minimumSize: const Size(0, 48),
+                ),
                 onPressed: _busy ? null : () => _kirimAfinitas(p),
-                icon: const Icon(KyoraIcons.favoriteBorder, size: 17),
+                icon: Icon(KyoraIcons.favoriteBorder, size: 17, color: K.rose),
                 label: const Text('Ajukan afinitas'),
               ),
             ),
@@ -613,11 +624,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       builder: (sheet) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ListTile(
-            title: Text(
-              'Pilih jenis afinitas',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+          KyoraSheetHeader(
+            judul: 'Pilih jenis afinitas',
+            ikon: KyoraIcons.favorite,
+            onClose: () => Navigator.pop(sheet),
           ),
           for (final k in AffinityKind.semua)
             ListTile(
@@ -657,9 +667,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: K.muted,
-            fontSize: 10,
+            fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
           ),
         ),
       ],
@@ -746,11 +755,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     bool sekunder = false,
   }) => SizedBox(
     width: double.infinity,
-    height: 46,
+    height: 48,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        gradient: sekunder ? null : K.primaryBrush,
-        color: sekunder ? K.elevated : null,
+        gradient: sekunder || onTap == null ? null : K.primaryBrush,
+        color: sekunder || onTap == null ? K.kacaSedang : null,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Material(
@@ -761,12 +770,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: sekunder ? K.text : Colors.white),
+              Icon(
+                icon,
+                size: 17,
+                color: onTap == null
+                    ? K.muted
+                    : (sekunder ? K.text : Colors.white),
+              ),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
-                  color: sekunder ? K.text : Colors.white,
+                  color: onTap == null
+                      ? K.muted
+                      : (sekunder ? K.text : Colors.white),
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                 ),
@@ -782,9 +799,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(K.radiusBaris),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(K.radiusBaris),
         onTap: () => openEpisodeSlug(
           context,
           c.episodeSlug,
@@ -798,7 +815,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             children: [
               if (c.poster.isNotEmpty) ...[
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                   child: Poster(
                     c.poster,
                     width: 46,
@@ -852,9 +869,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(K.radiusBaris),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(K.radiusBaris),
         onTap: () => openEpisodeSlug(
           context,
           h.episodeSlug,
@@ -866,7 +883,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 child: Poster(
                   h.poster,
                   width: 46,
@@ -940,7 +957,18 @@ class _Kosong extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-    child: Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
+    child: Row(
+      children: [
+        Icon(KyoraIcons.info, size: 16, color: K.accent),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(color: K.muted, fontSize: 12),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -996,11 +1024,12 @@ class _BarisMuteState extends State<_BarisMute> {
   }
 
   Future<void> _bukaDialog() async {
-    final hasil = await showDialog<(int, String, String)>(
+    final hasil = await showDialog<Object?>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogMute(nama: widget.profile.displayName),
     );
-    if (hasil == null || !mounted) return;
+    if (hasil is! (int, String, String) || !mounted) return;
     final (durasi, satuan, alasan) = hasil;
     setState(() => _proses = true);
     try {
@@ -1097,23 +1126,13 @@ class _DialogMuteState extends State<_DialogMute> {
   Widget _pil(String label, bool aktif, VoidCallback onTap, Color warna) =>
       Expanded(
         child: Material(
-          color: aktif
-              ? warna.withValues(alpha: .24)
-              : Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(12),
+          color: aktif ? warna.withValues(alpha: .24) : K.kacaSedang,
+          borderRadius: BorderRadius.circular(50),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: aktif
-                      ? warna.withValues(alpha: .6)
-                      : Colors.white.withValues(alpha: .10),
-                ),
-              ),
+              constraints: const BoxConstraints(minHeight: 36),
               alignment: Alignment.center,
               child: Text(
                 label,
@@ -1130,11 +1149,15 @@ class _DialogMuteState extends State<_DialogMute> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: K.sheetSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-      content: Column(
+    // Popup keputusan bahaya lewat komponen bersama; Batal = false.
+    return KyoraAlertDialog(
+      judul: 'Mute ${widget.nama}',
+      labelKonfirmasi: 'Kunci (Mute)',
+      bahaya: true,
+      onKonfirmasi: () {
+        if (_valid) Navigator.pop(context, (_jumlah, _satuan, _alasan.text));
+      },
+      anak: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1146,7 +1169,6 @@ class _DialogMuteState extends State<_DialogMute> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: K.rose.withValues(alpha: .16),
-                  border: Border.all(color: K.rose.withValues(alpha: .35)),
                 ),
                 child: Icon(KyoraIcons.lock, color: K.rose, size: 18),
               ),
@@ -1155,16 +1177,6 @@ class _DialogMuteState extends State<_DialogMute> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Mute ${widget.nama}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
                     const Text(
                       'Kunci komentar, chat pribadi, chat global & lainnya',
                       style: TextStyle(color: K.muted, fontSize: 11),
@@ -1242,37 +1254,14 @@ class _DialogMuteState extends State<_DialogMute> {
               counterText: '',
             ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal', style: TextStyle(color: K.muted)),
+          if (!_valid)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Durasi harus lebih dari 0.',
+                style: TextStyle(color: K.rose, fontSize: 11.5),
               ),
-              const SizedBox(width: 6),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: K.rose,
-                  disabledBackgroundColor: K.rose.withValues(alpha: .35),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: _valid
-                    ? () => Navigator.pop(context, (
-                        _jumlah,
-                        _satuan,
-                        _alasan.text,
-                      ))
-                    : null,
-                child: const Text(
-                  'Kunci (Mute)',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
+            ),
         ],
       ),
     );

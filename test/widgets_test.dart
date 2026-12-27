@@ -89,8 +89,9 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
               child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
@@ -233,7 +234,7 @@ void main() {
       size: const Size(320, 720),
     );
     expect(find.text('Genre'), findsOneWidget);
-    expect(find.text('All Genres'), findsOneWidget);
+    expect(find.text('Semua genre'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Selesai Tayang'),
@@ -322,7 +323,7 @@ void main() {
     final rect = tester.getRect(dockFinder);
     expect(dock.shape, isNull);
     expect(dock.color, K.sheetSurface);
-    expect(dock.borderRadius, BorderRadius.circular(26));
+    expect(dock.borderRadius, BorderRadius.circular(50));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
@@ -342,7 +343,8 @@ void main() {
       expect(selected, i);
       for (var j = 0; j < tabs.length; j++) {
         final (label, icon) = tabs[j];
-        expect(find.text(label), findsNothing);
+        // DESIGN.md §7: label hanya pada pil tab aktif.
+        expect(find.text(label), j == i ? findsOneWidget : findsNothing);
         expect(find.byIcon(icon), findsOneWidget);
       }
     }

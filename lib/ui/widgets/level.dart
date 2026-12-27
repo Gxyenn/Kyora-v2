@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/cloud_api.dart';
 import '../theme.dart';
+import 'kyora_komponen.dart';
 import 'clan_badge.dart';
 import '../kyora_icons.dart';
 
@@ -499,7 +500,7 @@ class _Bilah extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(50),
     child: ColoredBox(
-      color: Colors.white.withValues(alpha: .10),
+      color: K.kacaKuat,
       child: SizedBox(
         height: tinggi,
         width: double.infinity,
@@ -507,7 +508,7 @@ class _Bilah extends StatelessWidget {
           tween: Tween(begin: 0, end: nilai.clamp(0.0, 1.0)),
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 900),
+              : K.motion,
           curve: Curves.easeOutCubic,
           builder: (_, v, _) => FractionallySizedBox(
             alignment: Alignment.centerLeft,
@@ -541,13 +542,14 @@ class KartuLevel extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         onTap: () => tampilkanPopupLevel(context, xp),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
+            // Promo tier: gradien lembut 18% → 4% (DESIGN.md §7).
             gradient: LinearGradient(
               colors: [
-                t.warna.withValues(alpha: .22),
-                Colors.white.withValues(alpha: .05),
+                t.warna.withValues(alpha: .18),
+                t.warna.withValues(alpha: .04),
               ],
             ),
           ),
@@ -573,7 +575,7 @@ class KartuLevel extends StatelessWidget {
                         ),
                         Text(
                           xp == xpEternal
-                              ? 'LEVEL MAKS'
+                              ? 'Level maks'
                               : '$sisa/$xpPerLevel XP',
                           style: const TextStyle(
                             color: K.muted,
@@ -602,15 +604,13 @@ Future<void> tampilkanPopupLevel(BuildContext context, int xp) {
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Tutup',
-    barrierColor: Colors.black.withValues(alpha: .65),
-    transitionDuration: diam
-        ? Duration.zero
-        : const Duration(milliseconds: 420),
+    barrierColor: Colors.black.withValues(alpha: 0.6),
+    transitionDuration: diam ? Duration.zero : K.motion,
     pageBuilder: (_, _, _) => _PopupLevel(xp: xp),
     transitionBuilder: (_, anim, _, child) => FadeTransition(
       opacity: CurvedAnimation(parent: anim, curve: const Interval(0, .5)),
       child: ScaleTransition(
-        scale: Tween(begin: .82, end: 1.0).animate(
+        scale: Tween(begin: .96, end: 1.0).animate(
           CurvedAnimation(
             parent: anim,
             curve: Curves.easeOutBack,
@@ -645,73 +645,67 @@ class _PopupLevel extends StatelessWidget {
               color: K.sheetSurface,
               borderRadius: BorderRadius.circular(28),
               clipBehavior: Clip.antiAlias,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.center,
-                    colors: [
-                      t.warna.withValues(alpha: .26),
-                      t.warna.withValues(alpha: 0),
-                    ],
+              // Permukaan popup solid tanpa tint tier (DESIGN.md §7).
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.all(18),
+                children: [
+                  const Center(child: KyoraDragHandle()),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: KyoraTombolTutup(
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
                   ),
-                ),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(18),
-                  children: [
-                    Center(child: EmblemLevel(level: level, ukuran: 112)),
-                    Text(
-                      t.nama.toUpperCase(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: t.aksen,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 3,
-                      ),
+                  Center(child: EmblemLevel(level: level, ukuran: 112)),
+                  Text(
+                    t.nama,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: t.aksen,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                     ),
-                    Text(
-                      'Level ${_angka(level)}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        shadows: [Shadow(color: t.warna, blurRadius: 18)],
-                      ),
+                  ),
+                  Text(
+                    'Level ${_angka(level)}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
                     ),
-                    const SizedBox(height: 10),
-                    _Bilah(
-                      nilai: berikut == null
-                          ? 1
-                          : (level - t.batas) / (berikut.batas - t.batas),
-                      tier: t,
-                      tinggi: 9,
+                  ),
+                  const SizedBox(height: 10),
+                  _Bilah(
+                    nilai: berikut == null
+                        ? 1
+                        : (level - t.batas) / (berikut.batas - t.batas),
+                    tier: t,
+                    tinggi: 9,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    berikut == null
+                        ? 'Tier tertinggi'
+                        : '${_angka(berikut.batas - level)} level lagi ke ${berikut.nama}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < daftarTier.length; i++)
+                    _BarisTier(i: i, sekarang: idx),
+                  const SizedBox(height: 10),
+                  Text(
+                    'XP ${_angka(xp)}  ·  Waktu ${menit ~/ 60}j ${menit % 60}m',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      berikut == null
-                          ? 'Tier tertinggi'
-                          : '${_angka(berikut.batas - level)} level lagi ke ${berikut.nama}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 11.5),
-                    ),
-                    const SizedBox(height: 14),
-                    for (var i = 0; i < daftarTier.length; i++)
-                      _BarisTier(i: i, sekarang: idx),
-                    const SizedBox(height: 10),
-                    Text(
-                      'EXP ${_angka(xp)}  ·  Waktu ${menit ~/ 60}j ${menit % 60}m',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -784,13 +778,15 @@ class _BarisTier extends StatelessWidget {
           padding: const EdgeInsets.all(1.4),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
+            // Kilau aksen elemen penting dari token tema, bukan violet
+            // hardcode (DESIGN.md §1/§2).
             gradient: SweepGradient(
-              colors: const [
-                Color(0x337052E8),
-                Color(0xFFB794FF),
+              colors: [
+                K.accent.withValues(alpha: .2),
+                K.accent,
                 Colors.white,
-                Color(0xFF7052E8),
-                Color(0x337052E8),
+                K.action,
+                K.accent.withValues(alpha: .2),
               ],
               transform: GradientRotation(fase.value * math.pi * 2),
             ),

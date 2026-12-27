@@ -119,27 +119,14 @@ class _GiftCardState extends State<GiftCard> {
   Widget build(BuildContext context) {
     final s = _status;
     if (_loading) {
-      return Container(
-        height: widget.compact ? 86 : 104,
-        decoration: BoxDecoration(
-          color: K.surface,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return Skeleton(height: widget.compact ? 86 : 104, radius: K.radiusKartu);
     }
     if (s == null) {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: K.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(K.radiusKartu),
         ),
         child: Row(
           children: [
@@ -154,7 +141,7 @@ class _GiftCardState extends State<GiftCard> {
             IconButton(
               tooltip: 'Muat ulang',
               onPressed: _load,
-              icon: const Icon(KyoraIcons.refresh, size: 18),
+              icon: Icon(KyoraIcons.refresh, size: 18, color: K.accent),
             ),
           ],
         ),
@@ -162,17 +149,16 @@ class _GiftCardState extends State<GiftCard> {
     }
     final habis = s.selesai;
     final bisaKlaim = !s.mine && !habis && !s.claimClosed;
+    // Kartu promo Premium: gradien emas lembut 18% → 4% (DESIGN.md §7
+    // Banners), radius kartu 22, tanpa border/glow.
     return Container(
-      padding: EdgeInsets.all(widget.compact ? 10 : 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(K.radiusKartu),
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
           colors: [
-            K.accent.withValues(alpha: .34),
             K.gold.withValues(alpha: .18),
-            K.surface,
+            K.gold.withValues(alpha: .04),
           ],
         ),
       ),
@@ -185,7 +171,7 @@ class _GiftCardState extends State<GiftCard> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: K.accent.withValues(alpha: .22),
+                  color: K.gold.withValues(alpha: .18),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(KyoraIcons.gift, color: K.gold, size: 20),
@@ -196,12 +182,11 @@ class _GiftCardState extends State<GiftCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'GIFT PREMIUM',
+                      'Gift Premium',
                       style: TextStyle(
                         color: K.gold,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .8,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -268,7 +253,7 @@ class _GiftCardState extends State<GiftCard> {
                 FilledButton(
                   onPressed: _claiming || _tunggu > 0 ? null : _claim,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 34),
+                    minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   child: _claiming
@@ -283,9 +268,9 @@ class _GiftCardState extends State<GiftCard> {
                       : Text(_tunggu > 0 ? 'Klaim · $_tunggu' : 'Klaim'),
                 )
               else if (s.claimClosed)
-                const Tooltip(
+                Tooltip(
                   message: 'Sisa Premium sudah mencapai batas klaim',
-                  child: Icon(KyoraIcons.lock, color: K.muted, size: 16),
+                  child: Icon(KyoraIcons.lock, color: K.accent, size: 16),
                 ),
             ],
           ),
@@ -387,150 +372,161 @@ class _GiftDialogState extends State<GiftDialog> {
     final personal = widget.contextKind == 'profil';
     final dibagikan = _days * (personal ? 1 : _slots);
     final biaya = dibagikan + (dibagikan + 1) ~/ 2;
-    return AlertDialog(
-      backgroundColor: K.sheetSurface,
-      title: Text(personal ? 'Gift Premium pribadi' : 'Giveaway Premium'),
-      content: SizedBox(
-        width: 360,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Premium kamu terpotong $biaya hari (termasuk potongan 50%).',
-                style: const TextStyle(
-                  color: K.muted,
-                  fontSize: 11,
-                  height: 1.35,
-                ),
-              ),
-              if (personal && widget.fixedTarget == null) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _target,
-                  onChanged: _search,
-                  decoration: const InputDecoration(
-                    labelText: 'Cari nama atau username',
-                    prefixIcon: Icon(KyoraIcons.search, size: 18),
+    // Popup keputusan lewat komponen bersama (solid, radius 28, pil).
+    return PopScope(
+      canPop: !_sending,
+      child: KyoraAlertDialog(
+        judul: personal ? 'Gift Premium pribadi' : 'Giveaway Premium',
+        labelKonfirmasi: _sending ? 'Mengirim…' : 'Kirim',
+        onKonfirmasi: () {
+          if (!_sending) _send();
+        },
+        anak: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Premium kamu terpotong $biaya hari (termasuk potongan 50%).',
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 11,
+                    height: 1.35,
                   ),
                 ),
-                for (final p in _results)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: ClipOval(
-                      child: Poster(
-                        p.avatar,
-                        width: 32,
-                        height: 32,
-                        label: p.name,
+                if (personal && widget.fixedTarget == null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _target,
+                    onChanged: _search,
+                    decoration: InputDecoration(
+                      labelText: 'Cari nama atau username',
+                      prefixIcon: Icon(
+                        KyoraIcons.search,
+                        size: 18,
+                        color: K.accent,
                       ),
                     ),
-                    title: Text(p.name),
-                    subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
-                    trailing: _picked?.id == p.id
-                        ? Icon(
-                            KyoraIcons.checkCircle,
-                            color: K.accent,
-                            size: 18,
-                          )
-                        : null,
-                    onTap: () => setState(() => _picked = p),
                   ),
-              ],
-              const SizedBox(height: 12),
-              const Text(
-                'Durasi Premium',
-                style: TextStyle(color: K.muted, fontSize: 11),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final d in const [1, 3, 7, 14, 30])
-                    ChoiceChip(
-                      label: Text('$d hari'),
-                      selected: _days == d,
-                      onSelected: (_) => setState(() {
-                        _days = d;
-                        _hari.text = '$d';
-                      }),
+                  for (final p in _results)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: ClipOval(
+                        child: Poster(
+                          p.avatar,
+                          width: 32,
+                          height: 32,
+                          label: p.name,
+                        ),
+                      ),
+                      title: Text(p.name),
+                      subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
+                      trailing: _picked?.id == p.id
+                          ? Icon(
+                              KyoraIcons.checkCircle,
+                              color: K.accent,
+                              size: 18,
+                            )
+                          : null,
+                      onTap: () => setState(() => _picked = p),
                     ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _hari,
-                keyboardType: TextInputType.number,
-                onChanged: (v) =>
-                    setState(() => _days = int.tryParse(v.trim()) ?? 0),
-                decoration: InputDecoration(
-                  labelText: personal ? 'Jumlah hari' : 'Jumlah hari (maks 30)',
-                ),
-              ),
-              if (!personal) ...[
                 const SizedBox(height: 12),
-                Row(
+                const Text(
+                  'Durasi Premium',
+                  style: TextStyle(color: K.muted, fontSize: 11),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Jumlah klaim',
-                        style: TextStyle(color: K.muted, fontSize: 11),
+                    for (final d in const [1, 3, 7, 14, 30])
+                      ChoiceChip(
+                        label: Text('$d hari'),
+                        selected: _days == d,
+                        onSelected: (_) => setState(() {
+                          _days = d;
+                          _hari.text = '$d';
+                        }),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Kurangi slot',
-                      onPressed: _slots > 1
-                          ? () => setState(() => _slots--)
-                          : null,
-                      icon: const Text('−', style: TextStyle(fontSize: 20)),
-                    ),
-                    Text(
-                      '$_slots',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    IconButton(
-                      tooltip: 'Tambah slot',
-                      onPressed: _slots < 100
-                          ? () => setState(() => _slots++)
-                          : null,
-                      icon: const Icon(KyoraIcons.plus, size: 18),
-                    ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 10),
-              TextField(
-                controller: _message,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Pesan (opsional)',
-                  counterText: '',
-                ),
-              ),
-              if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: K.rose, fontSize: 11.5),
+                TextField(
+                  controller: _hari,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) =>
+                      setState(() => _days = int.tryParse(v.trim()) ?? 0),
+                  decoration: InputDecoration(
+                    labelText: personal
+                        ? 'Jumlah hari'
+                        : 'Jumlah hari (maks 30)',
+                  ),
                 ),
+                if (!personal) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Jumlah klaim',
+                          style: TextStyle(color: K.muted, fontSize: 11),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Kurangi slot',
+                        onPressed: _slots > 1
+                            ? () => setState(() => _slots--)
+                            : null,
+                        // Ikon minus custom (KyoraIcons belum punya minus).
+                        icon: Container(
+                          width: 14,
+                          height: 2,
+                          decoration: BoxDecoration(
+                            color: K.text,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$_slots',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      IconButton(
+                        tooltip: 'Tambah slot',
+                        onPressed: _slots < 100
+                            ? () => setState(() => _slots++)
+                            : null,
+                        icon: Icon(KyoraIcons.plus, size: 18, color: K.accent),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _message,
+                  maxLength: 100,
+                  decoration: const InputDecoration(
+                    labelText: 'Pesan (opsional)',
+                    counterText: '',
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: K.rose, fontSize: 11.5),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _sending ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: _sending ? null : _send,
-          child: Text(_sending ? 'Mengirim…' : 'Kirim'),
-        ),
-      ],
     );
   }
 }

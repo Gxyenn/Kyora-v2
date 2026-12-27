@@ -30,7 +30,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
   String? _galat, _pesan;
   bool _sibuk = false, _mengisi = false, _meledak = false;
   int _tab = 0;
-  Color _warnaLedak = const Color(0xFFDAD6FF);
+  Color _warnaLedak = K.gold;
 
   @override
   void initState() {
@@ -58,8 +58,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
     final data = _info;
     if (data == null) return K.accent;
     if (_tab == 1) {
-      return katalogWarnaNama[data.warna.terpasang]?.$2.first ??
-          const Color(0xFFB07CFF);
+      return katalogWarnaNama[data.warna.terpasang]?.$2.first ?? K.accent;
     }
     final kode = raritasBorderGacha(data.terpasang.split(',').first);
     return kode == 'basic' || data.terpasang.isEmpty
@@ -261,13 +260,13 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
       ),
       body: TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: _aksenTujuan),
-        duration: const Duration(milliseconds: 500),
+        duration: K.motion,
         builder: (context, aksenAnim, _) {
           final aksen = aksenAnim ?? _aksenTujuan;
           return RefreshIndicator(
             onRefresh: _muat,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 120),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, K.ruangBawahAman),
               children: [
                 TabJenisGacha(
                   pilih: _tab,
@@ -277,14 +276,23 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (data == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Text(
-                      _galat ?? 'Memuat…',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: K.muted, fontSize: 13),
-                    ),
-                  )
+                  _galat != null
+                      ? StatusPanel(title: _galat!, onRetry: _muat)
+                      : Column(
+                          children: [
+                            for (final tinggi in [48.0, 76.0, 200.0, 52.0])
+                              Container(
+                                height: tinggi,
+                                margin: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: K.kacaTipis,
+                                  borderRadius: BorderRadius.circular(
+                                    K.radiusKartu,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
                 else ...[
                   KartuSaldoKyr(
                     saldo: data.saldo,
@@ -352,7 +360,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                         'Kyrstal belum cukup · minimal ${data.hargaTarik}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Color(0xFFFFD98A),
+                          color: K.gold,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -364,8 +372,8 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                       child: Text(
                         _pesan!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: aksen,
+                        style: const TextStyle(
+                          color: K.rose,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -482,13 +490,8 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
                   ? 'Warna tersimpan di koleksi'
                   : 'Border tersimpan di koleksi',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFC9C4F0), fontSize: 11),
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
-          ),
-          TombolPopupGacha(
-            label: 'Oke',
-            aksen: widget.aksen,
-            onClick: () => Navigator.pop(context),
           ),
         ],
       ),
@@ -562,12 +565,12 @@ class _KartuHasilPersonal extends StatelessWidget {
               children: [
                 Text(
                   h.baru
-                      ? 'BARU'
+                      ? 'Baru'
                       : h.kembali > 0
                       ? '+${h.kembali}'
                       : 'Kembar',
                   style: TextStyle(
-                    color: h.baru ? Colors.white : const Color(0xFFC9C4F0),
+                    color: h.baru ? K.gold : K.muted,
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                   ),
@@ -688,12 +691,10 @@ class _KoleksiBorderState extends State<_KoleksiBorder> {
     return GestureDetector(
       onTap: widget.sibuk ? null : () => widget.onPasang(b.id),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
+        duration: K.motion,
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: dipakai
-              ? K.accent.withValues(alpha: .16)
-              : const Color(0x0FFFFFFF),
+          color: dipakai ? K.action.withValues(alpha: .20) : K.kacaTipis,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -787,7 +788,7 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
           margin: const EdgeInsets.only(bottom: 4),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           decoration: BoxDecoration(
-            color: const Color(0x1AFFFFFF),
+            color: K.kacaSedang,
             gradient: aktif == null
                 ? null
                 : RadialGradient(
@@ -910,9 +911,7 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
-          color: pilih
-              ? K.accent.withValues(alpha: .24)
-              : const Color(0x0FFFFFFF),
+          color: pilih ? K.pilihanBrush : K.kacaSedang,
           borderRadius: BorderRadius.circular(50),
         ),
         child: Text(
@@ -939,9 +938,7 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: dipakai
-              ? K.accent.withValues(alpha: .16)
-              : Colors.white.withValues(alpha: .04),
+          color: dipakai ? K.action.withValues(alpha: .20) : K.kacaTipis,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -951,8 +948,8 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .06),
-                borderRadius: BorderRadius.circular(11),
+                color: K.kacaSedang,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Container(
                 width: 12,
@@ -988,14 +985,7 @@ class _KoleksiWarnaState extends State<_KoleksiWarna> {
             ),
             if (dipakai) ...[
               const SizedBox(width: 8),
-              const Text(
-                '✓',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              Icon(KyoraIcons.checkCircle, color: K.accent, size: 18),
             ],
           ],
         ),
@@ -1046,8 +1036,8 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
         .toSet();
     return LayarHadiahGacha(
       judul: 'Hadiah Gacha',
-      latar: const Color(0xFF100F18),
-      warnaTutup: const Color(0xFFADA6FF),
+      latar: K.latarBawah,
+      warnaTutup: K.text,
       onTutup: () => Navigator.pop(context),
       chips: [
         for (final kode in _tingkatAda)
@@ -1204,8 +1194,8 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
         .toSet();
     return LayarHadiahGacha(
       judul: 'Hadiah Warna Nama',
-      latar: const Color(0xFF100F18),
-      warnaTutup: const Color(0xFFADA6FF),
+      latar: K.latarBawah,
+      warnaTutup: K.text,
       onTutup: () => Navigator.pop(context),
       chips: [
         for (final kode in _tingkatAda)

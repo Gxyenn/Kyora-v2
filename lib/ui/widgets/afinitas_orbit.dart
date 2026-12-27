@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../data/extra_models.dart';
+import '../kyora_icons.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
 
@@ -10,8 +11,9 @@ import 'avatar_frame.dart';
 (Color, IconData) gayaAfinitas(AffinityKind kind) => switch (kind.wire) {
   'partner' => (const Color(0xFFF58BD0), Icons.local_florist_rounded),
   'trusted' => (const Color(0xFFF7D978), Icons.handshake_rounded),
-  'sibling' => (const Color(0xFF7FD3F5), Icons.groups_rounded),
-  _ => (const Color(0xFFC79BFF), Icons.favorite_rounded),
+  'sibling' => (const Color(0xFF7FD3F5), KyoraIcons.groups),
+  // Jenis bawaan mengikuti aksen tema, bukan violet hardcode (§1).
+  _ => (K.accent, KyoraIcons.favorite),
 };
 
 /// Peta orbit: foto sendiri di tengah, empat simpul jenis, dan slot di
@@ -85,12 +87,19 @@ class AfinitasOrbit extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: K.latarTengah,
-                            border: Border.all(color: warna, width: 1.6),
+                            // Tanpa border (§1): slot kosong kaca sedang,
+                            // terisi dibedakan avatar di dalamnya.
+                            color: e == null
+                                ? K.kacaSedang
+                                : warna.withValues(alpha: .18),
                           ),
                           alignment: Alignment.center,
                           child: e == null
-                              ? null
+                              ? Icon(
+                                  KyoraIcons.plus,
+                                  color: warna,
+                                  size: d * .42,
+                                )
                               : FramedAvatar(
                                   url: e.avatarUrl,
                                   size: d * .82,
@@ -110,8 +119,7 @@ class AfinitasOrbit extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF211E31),
-                      border: Border.all(color: warna.withValues(alpha: .45)),
+                      color: K.kacaSedang,
                     ),
                     child: Icon(ikon, color: warna, size: s * .07),
                   ),
@@ -195,11 +203,8 @@ class KartuJenisAfinitas extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: K.kartuTipis,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: const BorderSide(color: K.hairline),
-        ),
+        color: K.kacaTipis,
+        shape: RoundedRectangleBorder(borderRadius: radius),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
@@ -212,7 +217,7 @@ class KartuJenisAfinitas extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: warna.withValues(alpha: .5)),
+                    color: warna.withValues(alpha: .16),
                   ),
                   child: Icon(ikon, color: warna, size: 20),
                 ),

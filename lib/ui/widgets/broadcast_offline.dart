@@ -19,24 +19,30 @@ Future<void> showBroadcastDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Pengumuman',
-    barrierColor: Colors.black.withValues(alpha: .65),
+    barrierColor: Colors.black.withValues(alpha: .6),
     transitionDuration: const Duration(milliseconds: 240),
     pageBuilder: (d, _, _) => Center(
       child: Material(
         color: Colors.transparent,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(maxWidth: 420),
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 22),
-            padding: const EdgeInsets.all(22),
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
             decoration: BoxDecoration(
               color: K.sheetSurface,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(K.radiusPopup),
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  const Center(child: KyoraDragHandle()),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: KyoraTombolTutup(onTap: () => Navigator.pop(d)),
+                  ),
+                  const SizedBox(height: 6),
                   if (popup.imageUrl.isNotEmpty)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
@@ -89,30 +95,19 @@ Future<void> showBroadcastDialog(
                   ],
                   if (popup.link.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          unawaited(SystemControls.openUrl(popup.link));
-                          Navigator.pop(d);
-                        },
-                        icon: const Icon(KyoraIcons.openInNew, size: 16),
-                        label: Text(
-                          popup.linkLabel.isNotEmpty
-                              ? popup.linkLabel
-                              : 'Buka tautan',
-                        ),
-                      ),
+                    KyoraTombol(
+                      label: popup.linkLabel.isNotEmpty
+                          ? popup.linkLabel
+                          : 'Buka tautan',
+                      ikon: KyoraIcons.openInNew,
+                      jenis: KyoraJenisTombol.sekunder,
+                      lebarPenuh: true,
+                      onTap: () {
+                        unawaited(SystemControls.openUrl(popup.link));
+                        Navigator.pop(d);
+                      },
                     ),
                   ],
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(d),
-                      child: Text(popup.link.isNotEmpty ? 'Tutup' : 'Mengerti'),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -146,78 +141,30 @@ class OfflineBanner extends StatelessWidget {
   final VoidCallback onOpenDownloads, onDismiss;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onOpenDownloads,
-    child: Container(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-      padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
-      decoration: BoxDecoration(
-        color: K.sheetSurface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              gradient: K.primaryBrush,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              KyoraIcons.cloudOff,
-              color: Colors.white,
-              size: 15,
-            ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+    child: KyoraBannerRingkas(
+      ikon: KyoraIcons.cloudOff,
+      judul: 'Koneksi terputus',
+      pesan: jumlahSiap > 0
+          ? '$jumlahSiap episode siap ditonton luring'
+          : 'Buka Unduhan untuk menonton luring',
+      onTap: onOpenDownloads,
+      onTutup: onDismiss,
+      aksi: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: K.pilihanBrush,
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: Text(
+          'Unduhan',
+          style: TextStyle(
+            color: K.tagTeks,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Koneksi terputus',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  jumlahSiap > 0
-                      ? '$jumlahSiap episode siap ditonton luring'
-                      : 'Buka Unduhan untuk menonton luring',
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: K.accent.withValues(alpha: .22),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              'Unduhan',
-              style: TextStyle(
-                color: K.accent,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: onDismiss,
-            icon: const Icon(KyoraIcons.close, color: K.muted, size: 16),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -364,14 +311,20 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
   @override
   Widget build(BuildContext context) => Dialog(
     backgroundColor: K.sheetSurface,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    surfaceTintColor: Colors.transparent,
+    insetPadding: const EdgeInsets.all(24),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(K.radiusPopup),
+    ),
     child: PopScope(
       canPop: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Center(child: KyoraDragHandle()),
+            const SizedBox(height: 6),
             Container(
               width: 64,
               height: 64,
@@ -418,22 +371,21 @@ class _OfflinePopupBodyState extends State<_OfflinePopupBody> {
             ],
             const SizedBox(height: 18),
             if (widget.bisaUnduhan) ...[
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: widget.onOpenDownloads,
-                  icon: const Icon(KyoraIcons.download, size: 17),
-                  label: const Text('Buka Unduhan'),
-                ),
+              KyoraTombol(
+                label: 'Buka Unduhan',
+                ikon: KyoraIcons.download,
+                lebarPenuh: true,
+                onTap: widget.onOpenDownloads,
               ),
               const SizedBox(height: 8),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: _checking ? null : _retry,
-                child: Text(_checking ? 'Memeriksa…' : 'Coba lagi'),
-              ),
+            KyoraTombol(
+              label: 'Coba lagi',
+              ikon: KyoraIcons.refresh,
+              jenis: KyoraJenisTombol.sekunder,
+              lebarPenuh: true,
+              memuat: _checking,
+              onTap: _checking ? null : _retry,
             ),
           ],
         ),

@@ -3,13 +3,53 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
 
-const emasClan = Color(0xFFF5B301);
+const emasClan = K.gold;
+
 /// Aksen halaman clan: selalu ikut tema aktif.
 Color get biruClan => K.accent;
 
-Color warnaHexClan(String hex, [Color cadangan = const Color(0xFF7052E8)]) {
+/// Warna identitas clan dari hex server; cadangan bawaan aksen aktif
+/// (DESIGN.md §1: jangan hardcode ungu).
+Color warnaHexClan(String hex, [Color? cadangan]) {
   final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
-  return v == null || hex.length != 7 ? cadangan : Color(0xFF000000 | v);
+  return v == null || hex.length != 7
+      ? (cadangan ?? K.accent)
+      : Color(0xFF000000 | v);
+}
+
+/// Latar area clan (DESIGN.md §2 Backgrounds): gradasi dasar
+/// LatarAtas→LatarBawah + glow aksen lembut di sepertiga atas,
+/// maks [K.glowClanMaks] (14%). Chat clan memakai [glow] 10%.
+class LatarClan extends StatelessWidget {
+  const LatarClan({super.key, required this.child, this.glow = K.glowClanMaks});
+  final Widget child;
+  final double glow;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(gradient: K.latarGradient),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -1.15),
+                radius: 1.1,
+                colors: [
+                  K.accent.withValues(alpha: glow.clamp(0, K.glowClanMaks)),
+                  K.accent.withValues(alpha: 0),
+                ],
+                stops: const [0, 0.65],
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    ),
+  );
 }
 
 /// 2434 -> 2.434
@@ -18,10 +58,9 @@ String ribuan(int n) =>
 
 /// Pembaca path SVG (M L H V C S Q T A Z) untuk gambar emblem.
 Path bacaPath(String d) {
-  final t = RegExp(r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)')
-      .allMatches(d)
-      .map((m) => m[0]!)
-      .toList();
+  final t = RegExp(
+    r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
+  ).allMatches(d).map((m) => m[0]!).toList();
   final p = Path()..fillType = PathFillType.evenOdd;
   var i = 0;
   var cmd = '';
@@ -241,7 +280,7 @@ class _Pita extends CustomClipper<Path> {
 
 /// Kartu tanpa garis tepi (DESIGN.md Kyora: pisahkan lewat jarak dan permukaan).
 class KartuClan extends StatelessWidget {
-  const KartuClan({super.key, required this.child, this.padding = 16});
+  const KartuClan({super.key, required this.child, this.padding = 14});
   final Widget child;
   final double padding;
 
@@ -251,8 +290,8 @@ class KartuClan extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 12),
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
-      color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(18),
+      color: K.kacaTipis,
+      borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: child,
   );
@@ -267,15 +306,15 @@ class BarClan extends StatelessWidget {
   Widget build(BuildContext context) => LinearProgressIndicator(
     value: nilai.isFinite ? nilai.clamp(0.0, 1.0) : 0,
     color: warna,
-    backgroundColor: K.muted.withValues(alpha: .22),
+    backgroundColor: K.kacaSedang,
     minHeight: 8,
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(50),
   );
 }
 
 /// Gaya tombol sekunder: isi lembut, tanpa garis tepi.
 final tombolLembut = FilledButton.styleFrom(
-  backgroundColor: const Color(0x1FFFFFFF),
+  backgroundColor: K.kacaSedang,
   foregroundColor: K.text,
   shape: const StadiumBorder(),
 );
@@ -292,7 +331,7 @@ class IkonClan extends StatelessWidget {
     height: 38,
     decoration: BoxDecoration(
       color: (warna ?? K.accent).withValues(alpha: .18),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Icon(ikon, size: 19, color: warna ?? K.accent),
   );

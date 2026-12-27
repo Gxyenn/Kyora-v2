@@ -57,10 +57,7 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
       appBar: AppBar(
         title: const Text('Atur posisi banner'),
         actions: [
-          TextButton(
-            onPressed: _reset,
-            child: const Text('Reset'),
-          ),
+          TextButton(onPressed: _reset, child: const Text('Reset')),
           TextButton(
             onPressed: () => Navigator.of(context).pop(
               BackgroundAdjustResult(
@@ -79,10 +76,15 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.fromLTRB(pad, 14, pad, 28),
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            16,
+            pad,
+            K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(K.radiusKartu),
               child: AspectRatio(
                 aspectRatio: 16 / 7,
                 child: ColoredBox(
@@ -93,13 +95,21 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                       Transform(
                         alignment: Alignment.center,
                         transform: Matrix4.identity()
-                          ..translateByDouble(_shiftX * 160, _shiftY * 120, 0, 1)
+                          ..translateByDouble(
+                            _shiftX * 160,
+                            _shiftY * 120,
+                            0,
+                            1,
+                          )
                           ..scaleByDouble(_scale, _scale, _scale, 1),
                         child: Image.network(
                           widget.imageUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Center(
-                            child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                          errorBuilder: (_, _, _) => Center(
+                            child: Icon(
+                              KyoraIcons.brokenImage,
+                              color: K.accent,
+                            ),
                           ),
                         ),
                       ),
@@ -144,8 +154,13 @@ class _BackgroundAdjustScreenState extends State<BackgroundAdjustScreen> {
                     0.5,
                     (v) => setState(() => _shiftY = v),
                   ),
-                  SwitchListTile(
+                  SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      KyoraIcons.image,
+                      color: K.accent,
+                      size: 20,
+                    ),
                     title: const Text(
                       'Efek buram halus',
                       style: TextStyle(

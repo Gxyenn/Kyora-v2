@@ -28,18 +28,17 @@ Future<String?> pilihMode(BuildContext context, String kini) =>
           for (final (id, label, ket, ikon) in modeKonten)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: id == kini ? K.accent.withValues(alpha: .28) : K.surface,
-                borderRadius: BorderRadius.circular(16),
-                child: ListTile(
-                  leading: Icon(ikon),
-                  title: Text(label),
-                  subtitle: Text(ket),
-                  trailing: id == kini
-                      ? const Icon(KyoraIcons.checkCircle)
-                      : null,
-                  onTap: () => Navigator.pop(sheet, id),
-                ),
+              // Baris info sheet: diam KacaSedang, terpilih pilihanBrush.
+              child: KyoraBarisAksi(
+                ikon: ikon,
+                judul: label,
+                subjudul: ket,
+                terpilih: id == kini,
+                latar: id == kini ? K.pilihanBrush : K.kacaSedang,
+                akhir: id == kini
+                    ? Icon(KyoraIcons.checkCircle, size: 19, color: K.accent)
+                    : null,
+                onTap: () => Navigator.pop(sheet, id),
               ),
             ),
         ],

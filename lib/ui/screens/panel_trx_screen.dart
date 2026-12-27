@@ -982,7 +982,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   }) => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: K.surface,
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
@@ -998,14 +998,16 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(50),
-                  gradient: aktif == i ? K.primaryBrush : null,
+                  color: aktif == i ? K.kacaKuat : null,
                 ),
                 child: Text(
                   items[i],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: aktif == i ? Colors.white : K.muted,
+                    color: aktif == i ? K.text : K.muted,
                   ),
                 ),
               ),
@@ -1019,7 +1021,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: K.surface,
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(18),
     ),
     child: child,
@@ -1088,16 +1090,24 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             ),
           ),
         if (list == null)
-          const Text(
-            'Memuat…',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: K.muted, fontSize: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
           )
         else if (list.isEmpty)
-          const Text(
-            'Tidak ada bukti yang menunggu review.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: K.muted, fontSize: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Column(
+              children: [
+                Icon(KyoraIcons.verified, color: K.muted, size: 32),
+                SizedBox(height: 8),
+                Text(
+                  'Tidak ada bukti yang menunggu review.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: K.muted, fontSize: 12),
+                ),
+              ],
+            ),
           )
         else
           for (final r in list)
@@ -1105,8 +1115,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(20),
+                color: K.kacaTipis,
+                borderRadius: BorderRadius.circular(K.radiusKartu),
               ),
               child: Column(
                 children: [
@@ -1200,7 +1210,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Widget _stat(String label, String nilai, Color warna) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
     decoration: BoxDecoration(
-      color: K.surface,
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
@@ -1587,8 +1597,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(20),
+              color: K.kacaTipis,
+              borderRadius: BorderRadius.circular(K.radiusKartu),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

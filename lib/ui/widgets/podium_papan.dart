@@ -132,7 +132,7 @@ class AvatarPapan extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-          color: Color(0x0DFFFFFF),
+          color: K.kacaTipis,
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -231,7 +231,7 @@ class LencanaPeringkat extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: medali ? warnaPeringkat(rank) : const Color(0x1FFFFFFF),
+        color: medali ? warnaPeringkat(rank) : K.kacaSedang,
       ),
       child: Text(
         '$rank',
@@ -245,7 +245,7 @@ class LencanaPeringkat extends StatelessWidget {
   }
 }
 
-/// Banner podium tiga teratas: permukaan kartu datar (`K.card` + hairline,
+/// Banner podium tiga teratas: permukaan kartu datar (`K.card` KacaTipis,
 /// radius [K.radiusKartu]), satu aksen pada chip label, podium 2 · 1 · 3.
 /// Tanpa gradien/glow/kilau berputar — hierarki dari ukuran avatar, bobot
 /// teks, dan tinggi balok. Tinggi mengikuti isi (font besar tidak terpotong).
@@ -267,11 +267,11 @@ class BannerTiga extends StatefulWidget {
 
 class _BannerTigaState extends State<BannerTiga>
     with SingleTickerProviderStateMixin {
-  // Balok naik sekali saat pertama muncul (540 ms EaseOutCubic, jeda per
+  // Balok naik sekali saat pertama muncul (K.motion EaseOutCubic, jeda per
   // kolom); tidak ada animasi berulang lain di banner.
   late final AnimationController _naik = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: K.motion,
   );
 
   @override
@@ -305,7 +305,6 @@ class _BannerTigaState extends State<BannerTiga>
       decoration: BoxDecoration(
         color: K.card,
         borderRadius: BorderRadius.circular(K.radiusKartu),
-        border: Border.all(color: K.hairlineSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,17 +312,19 @@ class _BannerTigaState extends State<BannerTiga>
           Row(
             children: [
               const Text(
-                'TOP 3',
+                'Top 3',
                 style: TextStyle(
                   color: K.text,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
                 ),
               ),
               const SizedBox(width: K.space8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 decoration: BoxDecoration(
                   color: aksen.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(50),
@@ -333,9 +334,8 @@ class _BannerTigaState extends State<BannerTiga>
                   maxLines: 1,
                   style: TextStyle(
                     color: aksen,
-                    fontSize: 10,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
                   ),
                 ),
               ),

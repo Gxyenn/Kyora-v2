@@ -74,80 +74,71 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     var kind = awal ?? AffinityKind.friend;
     List<ChatPerson> hasil = [];
     final pilihan =
-        await showModalBottomSheet<({ChatPerson user, AffinityKind kind})>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: K.sheetSurface,
+        await showKyoraSheet<({ChatPerson user, AffinityKind kind})>(
+          context,
+          tinggiMaks: 0.8,
           builder: (sheet) => StatefulBuilder(
-            builder: (context, atur) => Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.viewInsetsOf(context).bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Tambah afinitas',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final k in AffinityKind.semua)
-                        ChoiceChip(
-                          label: Text(k.label),
-                          selected: kind == k,
-                          onSelected: (_) => atur(() => kind = k),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: cari,
-                    onChanged: (v) async {
-                      if (v.trim().length < 2) return;
-                      try {
-                        final list = await cloud.searchPeople(v.trim());
-                        if (sheet.mounted) {
-                          atur(() => hasil = list.take(8).toList());
-                        }
-                      } catch (_) {}
-                    },
-                    decoration: const InputDecoration(
-                      hintText: 'Cari nama atau username',
-                      prefixIcon: Icon(KyoraIcons.search, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  for (final p in hasil)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: FramedAvatar(
-                        url: p.avatar,
-                        size: 36,
-                        userId: p.id,
+            builder: (context, atur) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KyoraSheetHeader(
+                  judul: 'Tambah afinitas',
+                  ikon: KyoraIcons.favorite,
+                  onClose: () => Navigator.pop(sheet),
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final k in AffinityKind.semua)
+                      ChoiceChip(
+                        label: Text(k.label),
+                        selected: kind == k,
+                        onSelected: (_) => atur(() => kind = k),
                       ),
-                      title: Text(p.name),
-                      subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
-                      trailing: Icon(
-                        KyoraIcons.chevronRight,
-                        size: 16,
-                        color: K.muted,
-                      ),
-                      onTap: () => Navigator.pop(sheet, (user: p, kind: kind)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: cari,
+                  onChanged: (v) async {
+                    if (v.trim().length < 2) return;
+                    try {
+                      final list = await cloud.searchPeople(v.trim());
+                      if (sheet.mounted) {
+                        atur(() => hasil = list.take(8).toList());
+                      }
+                    } catch (_) {}
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama atau username',
+                    prefixIcon: Icon(
+                      KyoraIcons.search,
+                      size: 18,
+                      color: K.accent,
                     ),
-                ],
-              ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final p in hasil)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: FramedAvatar(
+                      url: p.avatar,
+                      size: 36,
+                      userId: p.id,
+                    ),
+                    title: Text(p.name),
+                    subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
+                    trailing: Icon(
+                      KyoraIcons.chevronRight,
+                      size: 16,
+                      color: K.muted,
+                    ),
+                    onTap: () => Navigator.pop(sheet, (user: p, kind: kind)),
+                  ),
+              ],
             ),
           ),
         );
@@ -326,12 +317,17 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+            KyoraDimensScope.of(context).paddingLayar,
+            4,
+            KyoraDimensScope.of(context).paddingLayar,
+            K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: K.surface,
+                color: K.kacaTipis,
                 borderRadius: BorderRadius.circular(50),
               ),
               child: Row(
@@ -345,13 +341,13 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                           height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            gradient: _tab == i ? K.primaryBrush : null,
+                            color: _tab == i ? K.kacaKuat : null,
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
                             ['Aktif', 'Masuk', 'Keluar'][i],
                             style: TextStyle(
-                              color: _tab == i ? Colors.white : K.muted,
+                              color: _tab == i ? K.text : K.muted,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -395,6 +391,11 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                 children: [
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      KyoraIcons.favorite,
+                      color: K.rose,
+                      size: 20,
+                    ),
                     title: const Text(
                       'Tampilkan afinitas di profil',
                       style: TextStyle(fontSize: 13.5),
@@ -414,6 +415,11 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      KyoraIcons.groups,
+                      color: K.accent,
+                      size: 20,
+                    ),
                     title: const Text(
                       'Terima permintaan afinitas',
                       style: TextStyle(fontSize: 13.5),

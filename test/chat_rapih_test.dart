@@ -72,8 +72,11 @@ void main() {
       expect(K.chatBubbleLain, K.kartuTipis);
       expect(K.chatBubbleSendiri, K.action.withValues(alpha: 0.20));
       expect(K.chatBar, K.sheetSurface);
-      expect(dekorasiGelembung(dariAku: true).gradient, isNotNull);
-      expect(dekorasiGelembung(dariAku: false).gradient, isNotNull);
+      // DESIGN.md §2 Glass: isian datar token, tanpa gradien kilap.
+      expect(dekorasiGelembung(dariAku: true).gradient, isNull);
+      expect(dekorasiGelembung(dariAku: true).color, K.chatBubbleSendiri);
+      expect(dekorasiGelembung(dariAku: false).gradient, isNull);
+      expect(dekorasiGelembung(dariAku: false).color, K.kacaTipis);
       expect(dekorasiGelembung(dariAku: false).border, isNull);
     });
 
@@ -124,14 +127,15 @@ void main() {
         // Tamu tanpa Premium tidak ditawari gift.
         expect(find.text('Gift Premium'), findsNothing);
 
-        // Gelembung chat: kaca bergradasi.
+        // Gelembung chat: kaca datar token (DESIGN.md §2), tanpa gradien.
         final gelembung = tester
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
             .whereType<BoxDecoration>()
             .where(
               (d) =>
-                  d.gradient != null &&
+                  d.gradient == null &&
+                  d.color == K.kacaTipis &&
                   (d.borderRadius == sudutGelembung(false) ||
                       d.borderRadius == sudutGelembung(true)),
             );
@@ -272,7 +276,7 @@ void main() {
       expect(gaya.iconSize!.resolve({}), K.ikonAksi);
     });
 
-    testWidgets('navbar 320dp: ikon Kyora satu ukuran, tanpa label', (
+    testWidgets('navbar 320dp: ikon Kyora satu ukuran, label hanya tab aktif', (
       tester,
     ) async {
       var terpilih = 0;
@@ -316,7 +320,8 @@ void main() {
         ikon.every((i) => i.size == KyoraDimens.hitung(320).navBarIkon),
         isTrue,
       );
-      expect(find.text('Home'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Explore'), findsNothing);
 
       await tester.tap(find.byIcon(KyoraIcons.person));
       await tester.pump();

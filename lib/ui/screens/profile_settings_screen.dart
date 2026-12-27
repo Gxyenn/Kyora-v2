@@ -168,22 +168,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   /// Dialog gate Premium (`infoJeda` Kotlin): judul "Khusus Premium",
   /// tombol "Tutup" + "Buka Premium".
   Future<void> _dialogKhususPremium(String isi) async {
-    final buka = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Khusus Premium'),
-        content: Text(isi),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Tutup'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Buka Premium'),
-          ),
-        ],
-      ),
+    final buka = await showKyoraDialog<bool>(
+      context,
+      judul: 'Khusus Premium',
+      isi: isi,
+      labelBatal: 'Tutup',
+      labelKonfirmasi: 'Buka Premium',
     );
     if (buka == true && mounted) {
       await openPage(context, const PremiumScreen());
@@ -501,22 +491,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _konfirmasiKeluar() async {
     if (_busy) return;
-    final buang = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Buang perubahan?'),
-        content: const Text('Perubahanmu belum disimpan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Lanjut edit'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Buang'),
-          ),
-        ],
-      ),
+    final buang = await showKyoraDialog<bool>(
+      context,
+      judul: 'Buang perubahan?',
+      isi: 'Perubahanmu belum disimpan.',
+      labelBatal: 'Lanjut edit',
+      labelKonfirmasi: 'Buang',
+      bahaya: true,
     );
     if (buang == true && mounted) Navigator.of(context).pop();
   }
@@ -667,22 +648,50 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
+  /// Tab dalam: satu pil track KacaTipis, terpilih KacaKuat
+  /// (DESIGN.md §7 Inner tabs).
   Widget _baris(List<String> nama, int aktif, ValueChanged<int> pilih) =>
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < nama.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(nama[i]),
-                  selected: aktif == i,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => pilih(i)),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: K.kacaTipis,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < nama.length; i++)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => pilih(i)),
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: aktif == i ? K.kacaKuat : Colors.transparent,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Text(
+                      nama[i],
+                      style: TextStyle(
+                        color: aktif == i ? K.text : K.muted,
+                        fontSize: 12,
+                        fontWeight: aktif == i
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
 
@@ -752,7 +761,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               child: GestureDetector(
                 onTap: _busy ? null : _menuBanner,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(K.radiusKartu),
                   child: ColoredBox(
                     color: K.surface,
                     child: ProfileBackdrop(
@@ -774,7 +783,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               child: IconButton.filledTonal(
                 tooltip: 'Ubah banner',
                 onPressed: _busy ? null : _menuBanner,
-                icon: const Icon(Icons.photo_camera_rounded, size: 18),
+                icon: Icon(KyoraIcons.image, size: 18, color: K.accent),
               ),
             ),
             Align(
@@ -799,7 +808,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         radius: 13,
                         backgroundColor: K.accent,
                         child: const Icon(
-                          Icons.photo_camera_rounded,
+                          KyoraIcons.image,
                           size: 14,
                           color: Colors.white,
                           semanticLabel: 'Ubah foto profil',
@@ -834,37 +843,49 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     String judul,
     List<(IconData, String, VoidCallback)> menu, {
     Widget? tambahan,
-  }) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
-            ?tambahan,
-            for (final (ikon, label, aksi) in menu)
-              ListTile(
-                leading: Icon(ikon),
-                title: Text(label),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  aksi();
-                },
-              ),
-          ],
+  }) => showKyoraSheet<void>(
+    context,
+    tinggiMaks: 0.75,
+    builder: (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KyoraSheetHeader(
+          judul: judul,
+          ikon: KyoraIcons.image,
+          onClose: () => Navigator.pop(ctx),
         ),
-      ),
+        ?tambahan,
+        for (final (ikon, label, aksi) in menu)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              ikon,
+              size: K.ikonMenu,
+              color: label.startsWith('Hapus') ? K.rose : K.accent,
+            ),
+            title: Text(
+              label,
+              style: TextStyle(
+                color: label.startsWith('Hapus') ? K.rose : K.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onTap: () {
+              Navigator.pop(ctx);
+              aksi();
+            },
+          ),
+      ],
     ),
   );
 
   void _menuFoto() => _lembar(
     'Foto profil',
     [
-      (Icons.image_rounded, 'Pilih dari galeri', _gantiAvatar),
-      (Icons.delete_rounded, 'Hapus foto', _hapusFoto),
+      (KyoraIcons.image, 'Pilih dari galeri', _gantiAvatar),
+      (KyoraIcons.deleteSweep, 'Hapus foto', _hapusFoto),
     ],
     tambahan: _avatarIcons.isEmpty
         ? null
@@ -907,10 +928,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       return;
     }
     _lembar('Banner profil', [
-      (Icons.image_rounded, 'Pilih gambar atau GIF', _pilihBanner),
-      (Icons.movie_rounded, 'Pilih video MP4', _pilihVideoBanner),
+      (KyoraIcons.image, 'Pilih gambar atau GIF', _pilihBanner),
+      (KyoraIcons.movieCreation, 'Pilih video MP4', _pilihVideoBanner),
       if (_bgUrl.isNotEmpty && _bgType != 'video')
-        (Icons.tune_rounded, 'Atur posisi, zoom, dan blur', _aturBanner),
+        (KyoraIcons.settings, 'Atur posisi, zoom, dan blur', _aturBanner),
       if (_bgUrl.isNotEmpty && _bgType == 'video')
         (
           Icons.blur_on_rounded,
@@ -918,7 +939,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           () => setState(() => _blur = !_blur),
         ),
       if (_bgUrl.isNotEmpty)
-        (Icons.delete_rounded, 'Hapus banner', _hapusBanner),
+        (KyoraIcons.deleteSweep, 'Hapus banner', _hapusBanner),
     ]);
   }
 
@@ -992,8 +1013,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
           decoration: BoxDecoration(
-            color: const Color(0x0AFFFFFF),
-            borderRadius: BorderRadius.circular(16),
+            color: K.kacaTipis,
+            borderRadius: BorderRadius.circular(K.radiusBaris),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1106,10 +1127,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(14),
                       color: gaya.ikon.id == ikon.id
                           ? gaya.warna.warna.withValues(alpha: .22)
-                          : K.border.withValues(alpha: .22),
+                          : K.kacaSedang,
                     ),
                     alignment: Alignment.center,
                     child: ikon.ikon == null
@@ -1245,7 +1266,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: terpilih ? warna.withValues(alpha: .24) : K.elevated,
         borderRadius: BorderRadius.circular(50),
@@ -1343,16 +1364,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       else
         Container(
           decoration: BoxDecoration(
-            color: const Color(0x0AFFFFFF),
-            borderRadius: BorderRadius.circular(16),
+            color: K.kacaTipis,
+            borderRadius: BorderRadius.circular(K.radiusBaris),
           ),
           child: SwitchListTile.adaptive(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
             secondary: Icon(
-              (_activityPublic ?? true)
-                  ? Icons.public_rounded
-                  : Icons.lock_rounded,
-              color: K.secondaryText,
+              (_activityPublic ?? true) ? KyoraIcons.groups : KyoraIcons.lock,
+              color: K.accent,
               size: 22,
             ),
             title: const Text(

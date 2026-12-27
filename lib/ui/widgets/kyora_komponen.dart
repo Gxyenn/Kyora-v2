@@ -154,6 +154,9 @@ class KyoraAlertDialog extends StatelessWidget {
     this.labelBatal = 'Batal',
     this.labelKonfirmasi,
     this.bahaya = false,
+    this.emas = false,
+    this.ikon,
+    this.warnaIkon,
     this.onKonfirmasi,
   });
 
@@ -163,6 +166,13 @@ class KyoraAlertDialog extends StatelessWidget {
   final String? labelBatal;
   final String? labelKonfirmasi;
   final bool bahaya;
+
+  /// Konfirmasi premium/reward: tombol emas, teks #241A00 (DESIGN.md §7).
+  final bool emas;
+
+  /// Ikon maksud di kepala popup; permukaan tetap solid, tak ditint per tipe.
+  final IconData? ikon;
+  final Color? warnaIkon;
   final VoidCallback? onKonfirmasi;
 
   @override
@@ -187,6 +197,20 @@ class KyoraAlertDialog extends StatelessWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
+                  if (ikon != null) ...[
+                    Icon(
+                      ikon,
+                      size: 20,
+                      color:
+                          warnaIkon ??
+                          (bahaya
+                              ? K.rose
+                              : emas
+                              ? K.gold
+                              : K.accent),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: Text(
                       judul,
@@ -234,7 +258,14 @@ class KyoraAlertDialog extends StatelessWidget {
                       ),
                     Expanded(
                       child: _TombolPopup(
-                        latar: bahaya ? K.destructiveDeep : K.biruPopup,
+                        latar: bahaya
+                            ? K.destructiveDeep
+                            : emas
+                            ? K.gold
+                            : K.biruPopup,
+                        warnaTeks: emas && !bahaya
+                            ? const Color(0xFF241A00)
+                            : Colors.white,
                         label: labelKonfirmasi!,
                         onTap:
                             onKonfirmasi ??
@@ -257,8 +288,10 @@ class _TombolPopup extends StatelessWidget {
     required this.latar,
     required this.label,
     required this.onTap,
+    this.warnaTeks = Colors.white,
   });
   final Color latar;
+  final Color warnaTeks;
   final String label;
   final VoidCallback onTap;
 
@@ -279,10 +312,10 @@ class _TombolPopup extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: warnaTeks,
         ),
       ),
     ),
@@ -298,6 +331,9 @@ Future<T?> showKyoraDialog<T>(
   String? labelBatal = 'Batal',
   String? labelKonfirmasi,
   bool bahaya = false,
+  bool emas = false,
+  IconData? ikon,
+  Color? warnaIkon,
   bool bisaDitutup = true,
   VoidCallback? onKonfirmasi,
 }) => showDialog<T>(
@@ -313,6 +349,9 @@ Future<T?> showKyoraDialog<T>(
       labelBatal: labelBatal,
       labelKonfirmasi: labelKonfirmasi,
       bahaya: bahaya,
+      emas: emas,
+      ikon: ikon,
+      warnaIkon: warnaIkon,
       onKonfirmasi: onKonfirmasi,
     ),
   ),
@@ -434,7 +473,664 @@ Future<T?> showKyoraSheet<T>(
   },
 );
 
-/// Blok skeleton shimmer (`KyoraSkeleton`): dasar putih 10% (0x1AFFFFFF),
+/// Jenis tombol Kyora (DESIGN.md §7 tabel Buttons).
+enum KyoraJenisTombol { utama, sekunder, emas, bahaya, teks }
+
+/// Tombol bersama: pil radius 50%, tinggi min 48, press 0.96.
+/// Utama = [K.primaryBrush], sekunder = KacaSedang, emas = [K.gold]
+/// (teks #241A00), bahaya = #DC2626, teks = transparan aksen.
+/// Nonaktif: isian sekunder + teks redup. [memuat] menampilkan spinner
+/// 18 di atas label yang disembunyikan, jadi lebar tidak berubah.
+class KyoraTombol extends StatelessWidget {
+  const KyoraTombol({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.jenis = KyoraJenisTombol.utama,
+    this.ikon,
+    this.memuat = false,
+    this.lebarPenuh = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final KyoraJenisTombol jenis;
+  final IconData? ikon;
+  final bool memuat;
+  final bool lebarPenuh;
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = onTap != null && !memuat;
+    // Memuat tetap berwarna aktif; hanya nonaktif murni yang redup.
+    final nonaktif = onTap == null && !memuat;
+    final (Gradient? gradien, Color? latar, Color warna) = nonaktif
+        ? (null, K.kacaSedang, K.muted)
+        : switch (jenis) {
+            KyoraJenisTombol.utama => (K.primaryBrush, null, Colors.white),
+            KyoraJenisTombol.sekunder => (null, K.kacaSedang, K.text),
+            KyoraJenisTombol.emas => (null, K.gold, const Color(0xFF241A00)),
+            KyoraJenisTombol.bahaya => (null, K.destructiveDeep, Colors.white),
+            KyoraJenisTombol.teks => (null, Colors.transparent, K.accent),
+          };
+    final isi = Row(
+      mainAxisSize: lebarPenuh ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (ikon != null) ...[
+          Icon(ikon, size: 18, color: warna),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: warna,
+            ),
+          ),
+        ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      enabled: aktif,
+      label: label,
+      child: KyoraClickable(
+        onTap: aktif ? onTap : null,
+        enabled: aktif,
+        borderRadius: BorderRadius.circular(50),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          width: lebarPenuh ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: gradien,
+            color: latar,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(opacity: memuat ? 0 : 1, child: isi),
+              if (memuat)
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: warna,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip pilihan: diam KacaSedang, terpilih [K.pilihanBrush], pil 50%,
+/// tinggi 36, press tight 0.93 (DESIGN.md §7 Inputs & Chips).
+class KyoraChip extends StatelessWidget {
+  const KyoraChip({
+    super.key,
+    required this.label,
+    required this.terpilih,
+    required this.onTap,
+    this.ikon,
+  });
+
+  final String label;
+  final bool terpilih;
+  final VoidCallback? onTap;
+  final IconData? ikon;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = terpilih ? K.text : K.secondaryText;
+    return Semantics(
+      button: true,
+      selected: terpilih,
+      label: label,
+      child: KyoraClickable(
+        tight: true,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(50),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: terpilih ? K.pilihanBrush : K.kacaSedang,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (ikon != null) ...[
+                Icon(ikon, size: 16, color: warna),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: warna,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kolom teks bersama: layar = KacaSedang, di dalam popup/sheet =
+/// [K.kolomPopup]; radius 14, tinggi 48, tanpa border, kursor aksen.
+class KyoraKolom extends StatelessWidget {
+  const KyoraKolom({
+    super.key,
+    this.controller,
+    this.hint,
+    this.label,
+    this.diPopup = false,
+    this.ikonAwal,
+    this.onChanged,
+    this.onSubmitted,
+    this.keyboardType,
+    this.textInputAction,
+    this.obscureText = false,
+    this.autofocus = false,
+  });
+
+  final TextEditingController? controller;
+  final String? hint;
+  final String? label;
+  final bool diPopup;
+  final IconData? ikonAwal;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool obscureText;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    keyboardType: keyboardType,
+    textInputAction: textInputAction,
+    obscureText: obscureText,
+    autofocus: autofocus,
+    cursorColor: K.accent,
+    style: const TextStyle(fontSize: 14, color: K.text),
+    decoration: InputDecoration(
+      hintText: hint,
+      labelText: label,
+      labelStyle: const TextStyle(color: K.muted),
+      floatingLabelStyle: TextStyle(color: K.accent),
+      hintStyle: const TextStyle(color: K.muted, fontSize: 14),
+      filled: true,
+      fillColor: diPopup ? K.kolomPopup : K.kacaSedang,
+      prefixIcon: ikonAwal == null
+          ? null
+          : Icon(ikonAwal, size: 19, color: K.muted),
+      constraints: const BoxConstraints(minHeight: 48),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(K.radiusInput),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(K.radiusInput),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(K.radiusInput),
+        borderSide: BorderSide.none,
+      ),
+    ),
+  );
+}
+
+/// Tab dalam (inner tabs): trek pil KacaTipis, terpilih KacaKuat,
+/// label saja, radius 50% (DESIGN.md §7 Navigation & Headers).
+class KyoraTabDalam extends StatelessWidget {
+  const KyoraTabDalam({
+    super.key,
+    required this.label,
+    required this.terpilih,
+    required this.onPilih,
+  });
+
+  final List<String> label;
+  final int terpilih;
+  final ValueChanged<int> onPilih;
+
+  @override
+  Widget build(BuildContext context) {
+    final diam = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: K.kacaTipis,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < label.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == terpilih,
+                label: label[i],
+                child: KyoraClickable(
+                  tight: true,
+                  onTap: () => onPilih(i),
+                  borderRadius: BorderRadius.circular(50),
+                  child: AnimatedContainer(
+                    duration: diam
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: i == terpilih ? K.kacaKuat : Colors.transparent,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Text(
+                      label[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: i == terpilih ? K.text : K.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris aksi menu: KacaTipis radius 18, ikon awal 19 wajib (DESIGN.md
+/// §5), judul 13.5 + subjudul opsional, chevron/aksi akhir opsional.
+/// [bahaya] mewarnai ikon+judul rose. Terpilih = [K.pilihanBrush].
+class KyoraBarisAksi extends StatelessWidget {
+  const KyoraBarisAksi({
+    super.key,
+    required this.ikon,
+    required this.judul,
+    this.subjudul,
+    this.onTap,
+    this.akhir,
+    this.bahaya = false,
+    this.terpilih = false,
+    this.latar,
+  });
+
+  final IconData ikon;
+  final String judul;
+  final String? subjudul;
+  final VoidCallback? onTap;
+  final Widget? akhir;
+  final bool bahaya;
+  final bool terpilih;
+
+  /// Timpa isian (mis. baris info sheet = KacaSedang).
+  final Color? latar;
+
+  @override
+  Widget build(BuildContext context) {
+    final warnaIkon = bahaya
+        ? K.rose
+        : terpilih
+        ? K.accent
+        : K.muted;
+    return Semantics(
+      button: onTap != null,
+      selected: terpilih,
+      label: judul,
+      child: KyoraClickable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(K.radiusBaris),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: latar ?? (terpilih ? K.pilihanBrush : K.kacaTipis),
+            borderRadius: BorderRadius.circular(K.radiusBaris),
+          ),
+          child: Row(
+            children: [
+              Icon(ikon, size: 19, color: warnaIkon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      judul,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: bahaya ? K.rose : K.text,
+                      ),
+                    ),
+                    if (subjudul != null)
+                      Text(
+                        subjudul!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: K.muted),
+                      ),
+                  ],
+                ),
+              ),
+              if (akhir != null) ...[const SizedBox(width: 8), akhir!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Banner ringkas status: solid #141319 radius 16, lencana ikon 30,
+/// pesan singkat, X 36 untuk menutup (DESIGN.md §7 Banners).
+class KyoraBannerRingkas extends StatelessWidget {
+  const KyoraBannerRingkas({
+    super.key,
+    required this.ikon,
+    required this.judul,
+    this.pesan,
+    this.onTap,
+    this.onTutup,
+    this.aksi,
+  });
+
+  final IconData ikon;
+  final String judul;
+  final String? pesan;
+  final VoidCallback? onTap;
+  final VoidCallback? onTutup;
+
+  /// Pil aksi opsional di kanan sebelum X (mis. "Unduhan").
+  final Widget? aksi;
+
+  @override
+  Widget build(BuildContext context) => KyoraClickable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
+      decoration: BoxDecoration(
+        color: K.sheetSurface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              gradient: K.primaryBrush,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(ikon, color: Colors.white, size: 15),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  judul,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (pesan != null)
+                  Text(
+                    pesan!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: K.muted, fontSize: 10.5),
+                  ),
+              ],
+            ),
+          ),
+          if (aksi != null) ...[const SizedBox(width: 6), aksi!],
+          if (onTutup != null) KyoraTombolTutup(onTap: onTutup!),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Banner promo/fitur: satu-satunya permukaan kaca bertint aksen —
+/// radius 22, gradien horizontal aksen 18%→4%, tanpa border, padding 14,
+/// tinggi 88–112, karya seni di kanan tidak di belakang teks.
+class KyoraBannerPromo extends StatelessWidget {
+  const KyoraBannerPromo({
+    super.key,
+    required this.judul,
+    this.pesan,
+    this.onTap,
+    this.karya,
+    this.warna,
+  });
+
+  final String judul;
+  final String? pesan;
+  final VoidCallback? onTap;
+  final Widget? karya;
+
+  /// Warna dasar gradien; bawaan aksen aktif.
+  final Color? warna;
+
+  @override
+  Widget build(BuildContext context) {
+    final dasar = warna ?? K.accent;
+    return KyoraClickable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(K.radiusKartu),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 88, maxHeight: 112),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              dasar.withValues(alpha: 0.18),
+              dasar.withValues(alpha: 0.04),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(K.radiusKartu),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (pesan != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      pesan!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (karya != null) ...[const SizedBox(width: 12), karya!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu slot dok aksi.
+class KyoraSlotDok {
+  const KyoraSlotDok({
+    required this.ikon,
+    required this.label,
+    required this.onTap,
+    this.aktif = false,
+  });
+  final IconData ikon;
+  final String label;
+  final VoidCallback onTap;
+  final bool aktif;
+}
+
+/// Dok aksi melayang (DESIGN.md §7 Action dock): pil solid #141319
+/// radius 50% tanpa border, maks 5 slot ikon, slot aktif melebar dengan
+/// label + brush utama. Sembunyi/tampil geser+fade 200ms lewat
+/// [terlihat]; padding isi tetap tanggung jawab layar pemanggil.
+/// Jangan dipakai di layar bertab-dalam, jangan ditumpuk dengan navbar.
+class KyoraDokAksi extends StatelessWidget {
+  const KyoraDokAksi({super.key, required this.slot, this.terlihat = true})
+    : assert(slot.length <= 5, 'Dok aksi maks 5 slot');
+
+  final List<KyoraSlotDok> slot;
+  final bool terlihat;
+
+  @override
+  Widget build(BuildContext context) {
+    final diam = MediaQuery.disableAnimationsOf(context);
+    final durasi = diam ? Duration.zero : const Duration(milliseconds: 200);
+    return IgnorePointer(
+      ignoring: !terlihat,
+      child: AnimatedSlide(
+        offset: terlihat ? Offset.zero : const Offset(0, 1.6),
+        duration: durasi,
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: terlihat ? 1 : 0,
+          duration: durasi,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.circular(50),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final s in slot)
+                      Semantics(
+                        button: true,
+                        selected: s.aktif,
+                        label: s.label,
+                        child: KyoraClickable(
+                          tight: true,
+                          onTap: s.onTap,
+                          borderRadius: BorderRadius.circular(50),
+                          child: AnimatedContainer(
+                            duration: durasi,
+                            curve: Curves.easeOutCubic,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: s.aktif ? 16 : 12,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: s.aktif ? K.primaryBrush : null,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  s.ikon,
+                                  size: 21,
+                                  color: s.aktif ? Colors.white : K.muted,
+                                ),
+                                if (s.aktif) ...[
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    s.label,
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Blok skeleton shimmer (`KyoraSkeleton`): dasar KacaSedang,
 /// radius bawaan 10. Sapuan kilau putih sangat tipis (puncak alpha 5,5%)
 /// satu arah kiri→kanan, periode 1,6 dtk, fase diselaraskan jam dinding
 /// supaya semua balok di layar bergerak serempak sebagai satu permukaan.
@@ -446,7 +1142,7 @@ class KyoraSkeleton extends StatefulWidget {
     this.height,
     this.radius = 10,
     this.borderRadius,
-    this.dasar = const Color(0x1AFFFFFF),
+    this.dasar = K.kacaSedang,
   });
 
   final double? width;
@@ -974,18 +1670,17 @@ class KyoraPodiumSkeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: K.card,
         borderRadius: BorderRadius.circular(K.radiusKartu),
-        border: Border.all(color: K.hairlineSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: 17,
+            height: 19,
             child: Row(
               children: [
-                _barisTeks(kotak: 17, bar: 12, lebar: 44),
+                _barisTeks(kotak: 19, bar: 12, lebar: 44),
                 const SizedBox(width: 8),
-                const KyoraSkeleton(width: 64, height: 17, radius: 50),
+                const KyoraSkeleton(width: 64, height: 19, radius: 50),
               ],
             ),
           ),
@@ -1168,7 +1863,7 @@ class KyoraProfileHeaderSkeleton extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: const Color(0x0AFFFFFF),
+                color: K.kacaTipis,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Column(
@@ -1186,10 +1881,7 @@ class KyoraProfileHeaderSkeleton extends StatelessWidget {
                         horizontal: 18,
                         vertical: 12,
                       ),
-                      child: Container(
-                        height: 1,
-                        color: const Color(0x0AFFFFFF),
-                      ),
+                      child: Container(height: 1, color: K.kacaTipis),
                     ),
                     const Row(
                       children: [

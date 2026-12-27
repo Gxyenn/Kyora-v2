@@ -75,7 +75,7 @@ void main() {
     });
   });
 
-  testWidgets('BannerTiga menampilkan TOP 3, nama, nilai, angka balok', (
+  testWidgets('BannerTiga menampilkan Top 3, nama, nilai, angka balok', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -112,7 +112,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('TOP 3'), findsOneWidget);
+    expect(find.text('Top 3'), findsOneWidget);
     expect(find.text('LEVEL'), findsOneWidget);
     expect(find.text('Satu'), findsOneWidget);
     expect(find.text('Dua'), findsOneWidget);
@@ -177,7 +177,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('TOP 3'), findsOneWidget);
+    expect(find.text('Top 3'), findsOneWidget);
     expect(find.text('567 penerima'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

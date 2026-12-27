@@ -261,11 +261,13 @@ class _UpdateScreenState extends State<UpdateScreen>
       // Gerbang update tidak bisa ditunda dengan tombol kembali.
       canPop: !widget.mandatory,
       child: Scaffold(
-        backgroundColor: K.background,
+        backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.symmetric(
+                horizontal: KyoraDimensScope.of(context).paddingLayar + 8,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Column(
@@ -274,18 +276,18 @@ class _UpdateScreenState extends State<UpdateScreen>
                     const KyoraFaceAvatar(size: 84),
                     const SizedBox(height: 16),
                     const Text(
-                      'Pembaruan Kyora',
+                      'Kyora update',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: K.text,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       u == null
-                          ? 'Kyora sudah versi terbaru · you have '
+                          ? 'Kyora is up to date · you have '
                                 '${AppConfig.appVersion}'
                           : 'Version ${u.version} is ready · you have '
                                 '${AppConfig.appVersion}',
@@ -297,9 +299,8 @@ class _UpdateScreenState extends State<UpdateScreen>
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: K.card,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: K.border),
+                        color: K.kacaTipis,
+                        borderRadius: BorderRadius.circular(K.radiusKartu),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,8 +309,8 @@ class _UpdateScreenState extends State<UpdateScreen>
                             'What’s new',
                             style: TextStyle(
                               color: K.text,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
@@ -318,8 +319,8 @@ class _UpdateScreenState extends State<UpdateScreen>
                                 : u.notes,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 11,
-                              height: 17 / 11,
+                              fontSize: 12,
+                              height: 18 / 12,
                             ),
                           ),
                         ],
@@ -338,7 +339,7 @@ class _UpdateScreenState extends State<UpdateScreen>
                     else
                       TextButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        child: const Text('Nanti saja'),
+                        child: const Text('Later'),
                       ),
                     const SizedBox(height: 24),
                   ],
@@ -359,11 +360,11 @@ class _UpdateScreenState extends State<UpdateScreen>
           SizedBox(
             width: 15,
             height: 15,
-            child: CircularProgressIndicator(color: K.primary, strokeWidth: 2),
+            child: CircularProgressIndicator(color: K.accent, strokeWidth: 2),
           ),
           const SizedBox(height: 10),
           const Text(
-            'Memeriksa…',
+            'Checking…',
             style: TextStyle(color: K.muted, fontSize: 11.5),
           ),
         ] else ...[
@@ -375,10 +376,18 @@ class _UpdateScreenState extends State<UpdateScreen>
             ),
             const SizedBox(height: 12),
           ],
-          OutlinedButton.icon(
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: K.kacaSedang,
+              foregroundColor: K.text,
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(50),
+              ),
+            ),
             onPressed: _check,
-            icon: const Icon(KyoraIcons.refresh, size: 15),
-            label: const Text('Periksa ulang'),
+            icon: const Icon(KyoraIcons.refresh, size: 18),
+            label: const Text('Check again'),
           ),
         ],
       ],
@@ -397,15 +406,15 @@ class _UpdateScreenState extends State<UpdateScreen>
               child: LinearProgressIndicator(
                 value: persen,
                 minHeight: 6,
-                color: K.primary,
-                backgroundColor: K.borderFill,
+                color: K.accent,
+                backgroundColor: K.kacaKuat,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               persen != null
-                  ? 'Mengunduh… ${(persen * 100).floor()}%'
-                  : 'Mengunduh… '
+                  ? 'Downloading… ${(persen * 100).floor()}%'
+                  : 'Downloading… '
                         '${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
               style: const TextStyle(color: K.muted, fontSize: 11),
             ),
@@ -426,7 +435,7 @@ class _UpdateScreenState extends State<UpdateScreen>
               FilledButton.icon(
                 onPressed: () => _installer.openInstallPermission(),
                 style: _gayaTombol,
-                icon: const Icon(KyoraIcons.settings, size: 15),
+                icon: const Icon(KyoraIcons.settings, size: 18),
                 label: const Text('Open install permission'),
               ),
               const SizedBox(height: 10),
@@ -434,7 +443,7 @@ class _UpdateScreenState extends State<UpdateScreen>
                 onPressed: _sudahDiizinkan,
                 child: Text(
                   'I have allowed it',
-                  style: TextStyle(color: K.primary, fontSize: 12),
+                  style: TextStyle(color: K.accent, fontSize: 12),
                 ),
               ),
               if (_error != null) ...[
@@ -465,7 +474,7 @@ class _UpdateScreenState extends State<UpdateScreen>
             FilledButton(
               onPressed: _pasangManual,
               style: _gayaTombol,
-              child: const Text('Pasang sekarang'),
+              child: const Text('Install now'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
@@ -487,13 +496,13 @@ class _UpdateScreenState extends State<UpdateScreen>
                   width: 15,
                   height: 15,
                   child: CircularProgressIndicator(
-                    color: K.primary,
+                    color: K.accent,
                     strokeWidth: 2,
                   ),
                 ),
                 const SizedBox(width: 9),
                 const Text(
-                  'Menunggu konfirmasi pemasangan…',
+                  'Waiting for install confirmation…',
                   style: TextStyle(color: K.muted, fontSize: 11.5),
                 ),
               ],
@@ -503,7 +512,7 @@ class _UpdateScreenState extends State<UpdateScreen>
               onPressed: _pasangManual,
               child: Text(
                 'Open the install dialog again',
-                style: TextStyle(color: K.primary, fontSize: 11.5),
+                style: TextStyle(color: K.accent, fontSize: 11.5),
               ),
             ),
           ],
@@ -520,7 +529,7 @@ class _UpdateScreenState extends State<UpdateScreen>
             FilledButton.icon(
               onPressed: _mulaiUnduh,
               style: _gayaTombol,
-              icon: const Icon(KyoraIcons.download, size: 15),
+              icon: const Icon(KyoraIcons.download, size: 18),
               label: const Text('Try downloading again'),
             ),
           ],
@@ -529,8 +538,9 @@ class _UpdateScreenState extends State<UpdateScreen>
   }
 
   ButtonStyle get _gayaTombol => FilledButton.styleFrom(
-    backgroundColor: K.aksiIsi,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+    backgroundColor: K.action,
+    minimumSize: const Size(48, 48),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
   );
 }

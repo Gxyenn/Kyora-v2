@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
 import '../kyora_icons.dart';
+import '../theme.dart';
 import 'kyora_komponen.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
@@ -34,22 +35,38 @@ Future<PilihanUnduh?> pilihUnduhan(
                 ikon: KyoraIcons.download,
                 onClose: () => Navigator.pop(sheet),
               ),
-              const Text('Resolusi'),
+              const Text(
+                'Resolusi',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final k in kualitas)
-                    ChoiceChip(
-                      label: Text(k),
-                      selected: k == q,
-                      onSelected: (_) => set(() => q = k),
+                    KyoraChip(
+                      label: k,
+                      terpilih: k == q,
+                      onTap: () => set(() => q = k),
                     ),
                 ],
               ),
               Row(
                 children: [
-                  const Expanded(child: Text('Episode')),
+                  const Expanded(
+                    child: Text(
+                      'Episode',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                   TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: () => set(() {
                       terpilih.clear();
                       if (!semua) {
@@ -65,20 +82,33 @@ Future<PilihanUnduh?> pilihUnduhan(
                   itemCount: episodes.length,
                   itemBuilder: (_, i) {
                     final e = episodes[i];
-                    return CheckboxListTile(
-                      value: terpilih.contains(e.slug),
-                      title: Text('Episode ${e.number}'),
-                      onChanged: (v) => set(
-                        () => v == true
-                            ? terpilih.add(e.slug)
-                            : terpilih.remove(e.slug),
+                    final dipilih = terpilih.contains(e.slug);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: dipilih ? K.pilihanBrush : K.kacaSedang,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: CheckboxListTile(
+                          value: dipilih,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text('Episode ${e.number}'),
+                          onChanged: (v) => set(
+                            () => v == true
+                                ? terpilih.add(e.slug)
+                                : terpilih.remove(e.slug),
+                          ),
+                        ),
                       ),
                     );
                   },
                 ),
               ),
-              FilledButton(
-                onPressed: terpilih.isEmpty
+              KyoraTombol(
+                label: 'Unduh ${terpilih.length} episode',
+                ikon: KyoraIcons.download,
+                lebarPenuh: true,
+                onTap: terpilih.isEmpty
                     ? null
                     : () => Navigator.pop(sheet, (
                         episodes: episodes
@@ -86,7 +116,6 @@ Future<PilihanUnduh?> pilihUnduhan(
                             .toList(),
                         kualitas: q,
                       )),
-                child: Text('Unduh ${terpilih.length} episode'),
               ),
             ],
           ),

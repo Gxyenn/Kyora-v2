@@ -187,26 +187,44 @@ abstract final class K {
   static const Color latarBawah = Color(0xFF111017);
   static const Color sheetSurface = Color(0xFF141319);
   static const Color kacaDialog = sheetSurface;
-  static const Color glassSurface = latarAtas;
-  static const Color glassNavSurface = latarAtas;
 
-  /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
-  static const Color kartuTipis = Color(0x0DFFFFFF);
+  /// DESIGN.md §2: popup/sheet/navbar selalu solid #141319, bukan kaca.
+  static const Color glassSurface = sheetSurface;
+  static const Color glassNavSurface = sheetSurface;
+
+  /// DESIGN.md §2 Glass: satu tint #D9DCE4, tiga kekuatan. Tanpa blur,
+  /// sheen, atau hairline; kaca-di-atas-kaca maks satu lapis.
+  static const Color kacaTipis = Color(0x14D9DCE4); // 8%: kartu/baris/track tab
+  static const Color kacaSedang = Color(
+    0x1FD9DCE4,
+  ); // 12%: chip idle/sekunder/input
+  static const Color kacaKuat = Color(0x2ED9DCE4); // 18%: tab terpilih/pressed
+
+  /// KyoraCard / KyoraKartuTipis → KacaTipis (DESIGN.md §2).
+  static const Color kartuTipis = kacaTipis;
   static const Color card = kartuTipis;
 
-  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
-  static const Color secondary = Color(0x1FFFFFFF);
+  /// KyoraSecondary / KyoraMuted → KacaSedang.
+  static const Color secondary = kacaSedang;
   static const Color mutedSurface = secondary;
 
-  /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
-  static const Color borderFill = Color(0x24FFFFFF);
-  static const Color glassSurfaceSoft = borderFill;
-  static const Color surfaceTint = Color(0x14FFFFFF);
-  static const Color input = Color(0x1AFFFFFF);
-  static const Color kacaIsi = Color(0x1AFFFFFF);
+  /// Isian track/chip nonaktif (BUKAN garis) → KacaKuat.
+  static const Color borderFill = kacaKuat;
+  static const Color glassSurfaceSoft = kacaTipis;
+  static const Color surfaceTint = kacaTipis;
+  static const Color input = kacaSedang;
+  static const Color kacaIsi = kacaSedang;
+
+  /// KyoraKolomPopup: input di dalam popup (token DESIGN.md §2).
   static const Color kolomPopup = Color(0x17FFFFFF);
-  static const Color panelGelap = Color(0x1AFFFFFF);
-  static const Color panelIsi = Color(0x14FFFFFF);
+  static const Color panelGelap = kacaSedang;
+  static const Color panelIsi = kacaTipis;
+
+  /// DESIGN.md §2 Backgrounds: Premium abu sejuk, clan/chat glow aksen.
+  static const Color latarPremium = Color(0xFF202128);
+  static const double glowClanMaks = 0.14;
+  static const double glowChatMaks = 0.10;
+  static const double scrimProfilDetailMin = 0.60;
   static const Color panelGaris = Color(0x1FFFFFFF);
   static const Color hairline = Color(0x1FFFFFFF);
   static const Color hairlineSoft = Color(0x0FFFFFFF);
@@ -236,6 +254,9 @@ abstract final class K {
   static const Color destructiveDeep = Color(0xFFDC2626);
   static const Color admin = Color(0xFF1D9BF0);
   static const Color member = Color(0xFF9C97AC);
+
+  /// Info/community accent (DESIGN.md §2) — bukan untuk chat/popup.
+  static const Color info = Color(0xFF38BDF8);
 
   // Alias lama yang dipakai luas di layar.
   static Color get background => latarTengah;
@@ -360,10 +381,25 @@ abstract final class K {
   static const double space16 = 16;
   static const double space24 = 24;
 
+  /// DESIGN.md §3: padding horizontal layar per kelas lebar
+  /// (<360 kompak, 360–419 standar, 420–599 lebar, ≥600 tablet).
+  static double paddingLayar(double lebar) => lebar < 360
+      ? 12
+      : lebar < 420
+      ? 16
+      : lebar < 600
+      ? 18
+      : 24;
+
+  /// Ruang bawah aman: layar navbar vs tanpa navbar (DESIGN.md §3).
+  static const double ruangBawahNavbar = 96;
+  static const double ruangBawahAman = 24;
+
   // Radius DESIGN.md §3 + token komponen Kotlin.
   static const double radiusInput = 14;
-  static const double radiusBaris = 16;
-  static const double radiusKartu = 20;
+  static const double radiusBaris = 18;
+  static const double radiusKartu = 22;
+  static const double radiusPoster = 16;
   static const double radiusListCard = 22;
   static const double radiusPopup = 28;
   static const double radiusSheet = 30;

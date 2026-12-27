@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../kyora_icons.dart';
+import '../widgets/clan_ui.dart';
 
 // Urutan, nama, dan warna sama dengan ClanBanner.kt (satu style tiap 50 level).
 const namaTingkatClan = [
@@ -169,7 +170,7 @@ class KartuBadgeClan extends StatelessWidget {
                           : (level - i * 50).clamp(0, 50) / 50,
                       color: warna,
                       minHeight: 7,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(50),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -199,50 +200,58 @@ class ClanBadgeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final aktif = _indeks(level);
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Badge clan')),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        itemCount: 20,
-        itemBuilder: (_, i) {
-          final terbuka = level >= _awal(i);
-          return Card(
-            color: i == aktif ? Color(_warna[i]).withValues(alpha: .18) : null,
-            child: ExpansionTile(
-              shape: const Border(),
-              initiallyExpanded: i == aktif,
-              leading: Opacity(
-                opacity: terbuka ? 1 : .4,
-                child: MedaliClan(indeks: i, ukuran: 46),
+      body: LatarClan(
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, K.ruangBawahAman),
+          itemCount: 20,
+          itemBuilder: (_, i) {
+            final terbuka = level >= _awal(i);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              color: i == aktif
+                  ? Color(_warna[i]).withValues(alpha: .14)
+                  : K.kacaTipis,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(K.radiusBaris),
               ),
-              title: Text(namaTingkatClan[i]),
-              subtitle: Text(
-                i == aktif
-                    ? 'Aktif'
-                    : terbuka
-                    ? 'Terbuka'
-                    : 'Terbuka di Lv.${_awal(i)}',
+              child: ExpansionTile(
+                shape: const Border(),
+                initiallyExpanded: i == aktif,
+                leading: Opacity(
+                  opacity: terbuka ? 1 : .4,
+                  child: MedaliClan(indeks: i, ukuran: 46),
+                ),
+                title: Text(namaTingkatClan[i]),
+                subtitle: Text(
+                  i == aktif
+                      ? 'Aktif'
+                      : terbuka
+                      ? 'Terbuka'
+                      : 'Terbuka di Lv.${_awal(i)}',
+                ),
+                children: [
+                  for (var r = 0; r < 5; r++)
+                    ListTile(
+                      dense: true,
+                      title: Text('${namaTingkatClan[i]} ${_romawi[r]}'),
+                      subtitle: Text(
+                        'Mulai Lv.${(i * 50 + r * 10).clamp(1, 1000)}',
+                      ),
+                      trailing: Icon(
+                        level >= i * 50 + r * 10
+                            ? KyoraIcons.checkCircle
+                            : KyoraIcons.lock,
+                        size: 18,
+                        color: level >= i * 50 + r * 10 ? K.success : K.muted,
+                      ),
+                    ),
+                ],
               ),
-              children: [
-                for (var r = 0; r < 5; r++)
-                  ListTile(
-                    dense: true,
-                    title: Text('${namaTingkatClan[i]} ${_romawi[r]}'),
-                    subtitle: Text(
-                      'Mulai Lv.${(i * 50 + r * 10).clamp(1, 1000)}',
-                    ),
-                    trailing: Icon(
-                      level >= i * 50 + r * 10
-                          ? KyoraIcons.checkCircle
-                          : KyoraIcons.lock,
-                      size: 18,
-                      color: level >= i * 50 + r * 10 ? K.success : K.muted,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

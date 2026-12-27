@@ -91,17 +91,24 @@ class _ChatTickerState extends State<ChatTicker> {
     final chat = _latest;
     return Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(K.radiusBaris),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onOpen,
         child: SizedBox(
           height: 84,
           child: chat == null
-              ? const Center(
-                  child: Text(
-                    'Obrolan Global',
-                    style: TextStyle(color: K.muted, fontSize: 12),
+              ? Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(KyoraIcons.chatBubble, size: 18, color: K.accent),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Obrolan Global',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      ),
+                    ],
                   ),
                 )
               : AnimatedSwitcher(
@@ -196,10 +203,10 @@ class _ChatTickerState extends State<ChatTicker> {
                             ],
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           KyoraIcons.chevronRight,
                           size: 16,
-                          color: K.muted,
+                          color: K.accent,
                         ),
                       ],
                     ),

@@ -15,7 +15,14 @@ export 'kyora_logo.dart';
 
 void message(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(error is String ? error : friendlyError(error))),
+    SnackBar(
+      // Toast satu baris (DESIGN.md §7 States).
+      content: Text(
+        error is String ? error : friendlyError(error),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
   );
 }
 
@@ -131,11 +138,13 @@ class StatusPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 42, color: K.accent),
+          Icon(icon, size: 32, color: K.accent),
           const SizedBox(height: 18),
           Text(
             title,
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           if (subtitle != null) ...[
@@ -148,10 +157,11 @@ class StatusPanel extends StatelessWidget {
           ],
           if (onRetry != null) ...[
             const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(KyoraIcons.refresh),
-              label: Text(action),
+            KyoraTombol(
+              label: action,
+              ikon: KyoraIcons.refresh,
+              jenis: KyoraJenisTombol.sekunder,
+              onTap: onRetry,
             ),
           ],
         ],
@@ -236,7 +246,17 @@ class SectionTitle extends StatelessWidget {
         if (onTap != null)
           TextButton(
             onPressed: onTap,
-            child: Text('${action ?? 'Lihat Semua'}  ›'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(action ?? 'Lihat Semua'),
+                const Icon(KyoraIcons.chevronRight, size: 16),
+              ],
+            ),
           ),
       ],
     ),
@@ -314,9 +334,9 @@ class AnimeTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: KyoraClickable(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -372,9 +392,10 @@ class AnimeTile extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             spacing: 3,
                             children: [
-                              const Text(
-                                '★',
-                                style: TextStyle(color: K.gold, fontSize: 10.5),
+                              const Icon(
+                                KyoraIcons.star,
+                                size: 11,
+                                color: K.gold,
                               ),
                               Text(
                                 formatScore(skor),
@@ -461,7 +482,7 @@ class Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
     decoration: BoxDecoration(
-      color: accent ? K.action : Colors.black.withValues(alpha: .65),
+      color: accent ? K.tagIsi : Colors.black.withValues(alpha: .65),
       borderRadius: BorderRadius.circular(8),
     ),
     child: Row(
@@ -476,9 +497,9 @@ class Tag extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
-              color: Colors.white,
+              color: accent ? K.tagTeks : Colors.white,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -501,9 +522,9 @@ class KartuUpdate extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: KyoraClickable(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
           child: ColoredBox(
@@ -758,11 +779,12 @@ class AnimeListRow extends StatelessWidget {
     );
 
     return Material(
-      color: K.surface,
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: KyoraClickable(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
         child: Stack(
           children: [
             Padding(
@@ -828,7 +850,7 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(horizontal: netral ? 8 : 6.5, vertical: 2.5),
     decoration: BoxDecoration(
-      color: K.tagIsi,
+      color: netral ? K.kacaSedang : K.tagIsi,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Text(

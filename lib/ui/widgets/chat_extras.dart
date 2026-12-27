@@ -178,7 +178,8 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final saved = app.savedGifs;
-    final tinggi = MediaQuery.sizeOf(context).height * .62;
+    // Di dalam showKyoraSheet (handle + padding); sisakan ruangnya.
+    final tinggi = MediaQuery.sizeOf(context).height * .56;
     return SafeArea(
       child: SizedBox(
         height: tinggi,
@@ -192,7 +193,7 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: K.surface,
+                        color: K.kacaTipis,
                         borderRadius: BorderRadius.circular(50),
                       ),
                       child: Row(
@@ -206,13 +207,13 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                                   height: 34,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    gradient: _tab == i ? K.primaryBrush : null,
+                                    color: _tab == i ? K.kacaKuat : null,
                                     borderRadius: BorderRadius.circular(50),
                                   ),
                                   child: Text(
                                     i == 0 ? 'Stiker' : 'GIF',
                                     style: TextStyle(
-                                      color: _tab == i ? Colors.white : K.muted,
+                                      color: _tab == i ? K.text : K.muted,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -227,7 +228,7 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                   IconButton(
                     tooltip: 'Tutup',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(KyoraIcons.close, size: 20),
+                    icon: Icon(KyoraIcons.close, size: 20, color: K.accent),
                   ),
                 ],
               ),
@@ -274,19 +275,19 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   else
-                    const Icon(KyoraIcons.plus, color: K.text, size: 22),
+                    Icon(KyoraIcons.plus, color: K.accent, size: 22),
                   const SizedBox(height: 4),
                   const Text(
                     'Buat',
                     style: TextStyle(
                       color: K.text,
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     '${_stiker.length}/$_maks',
-                    style: const TextStyle(color: K.muted, fontSize: 9),
+                    style: const TextStyle(color: K.muted, fontSize: 10.5),
                   ),
                 ],
               ),
@@ -305,7 +306,7 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                 url,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) =>
-                    const Icon(KyoraIcons.brokenImage, color: K.muted),
+                    Icon(KyoraIcons.brokenImage, color: K.accent),
               ),
             ),
           ),
@@ -335,9 +336,13 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                       () => _loadGif(v),
                     );
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Cari GIF…',
-                    prefixIcon: Icon(KyoraIcons.search, size: 18),
+                    prefixIcon: Icon(
+                      KyoraIcons.search,
+                      size: 18,
+                      color: K.accent,
+                    ),
                     isDense: true,
                   ),
                 ),
@@ -399,9 +404,9 @@ class _StickerGifSheetState extends State<StickerGifSheet> {
                                 child: Image.network(
                                   g.preview,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
+                                  errorBuilder: (_, _, _) => Icon(
                                     KyoraIcons.brokenImage,
-                                    color: K.muted,
+                                    color: K.accent,
                                   ),
                                 ),
                               ),
@@ -517,10 +522,8 @@ class PollCard extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: mine == i
-                      ? K.accent.withValues(alpha: .22)
-                      : Colors.white.withValues(alpha: .06),
-                  borderRadius: BorderRadius.circular(11),
+                  color: mine == i ? K.pilihanBrush : K.kacaTipis,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -559,7 +562,7 @@ class PollCard extends StatelessWidget {
                         child: LinearProgressIndicator(
                           value: total == 0 ? 0 : counts[i] / total,
                           minHeight: 4,
-                          backgroundColor: Colors.white12,
+                          backgroundColor: K.kacaKuat,
                           color: K.accent,
                         ),
                       ),
@@ -573,7 +576,7 @@ class PollCard extends StatelessWidget {
             total == 0
                 ? 'Pilih salah satu jawaban'
                 : '$total suara · ketuk untuk mengganti pilihan',
-            style: const TextStyle(color: K.muted, fontSize: 10),
+            style: const TextStyle(color: K.muted, fontSize: 10.5),
           ),
         ],
       ),
@@ -614,9 +617,7 @@ class ReactionBar extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: hasil?.mine == i
-                      ? K.accent.withValues(alpha: .24)
-                      : Colors.white.withValues(alpha: .06),
+                  color: hasil?.mine == i ? K.pilihanBrush : K.kacaSedang,
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Row(
@@ -667,14 +668,30 @@ class _PollDialogState extends State<PollDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: K.sheetSurface,
-    title: const Text('Buat polling'),
-    content: SizedBox(
-      width: 360,
+  // Popup keputusan lewat komponen bersama: solid #141319, radius 28,
+  // tombol pil Batal/Kirim. Batal mengembalikan `false` (konvensi
+  // KyoraAlertDialog); pemanggil memeriksa tipe hasil.
+  Widget build(BuildContext context) => KyoraAlertDialog(
+    judul: 'Buat polling',
+    labelKonfirmasi: 'Kirim',
+    onKonfirmasi: () {
+      final q = _q.text.trim();
+      final opts = _opsi
+          .map((c) => c.text.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (q.isEmpty || opts.length < 2) {
+        setState(() => _error = 'Isi pertanyaan dan minimal 2 pilihan.');
+        return;
+      }
+      Navigator.pop(context, ChatPoll(q, opts));
+    },
+    anak: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 360),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
               controller: _q,
@@ -700,7 +717,11 @@ class _PollDialogState extends State<PollDialog> {
                             onPressed: () => setState(() {
                               _opsi.removeAt(i).dispose();
                             }),
-                            icon: const Icon(KyoraIcons.close, size: 16),
+                            icon: Icon(
+                              KyoraIcons.close,
+                              size: 16,
+                              color: K.accent,
+                            ),
                           )
                         : null,
                   ),
@@ -712,7 +733,7 @@ class _PollDialogState extends State<PollDialog> {
                 child: TextButton.icon(
                   onPressed: () =>
                       setState(() => _opsi.add(TextEditingController())),
-                  icon: const Icon(KyoraIcons.plus, size: 16),
+                  icon: Icon(KyoraIcons.plus, size: 16, color: K.accent),
                   label: const Text('Tambah pilihan'),
                 ),
               ),
@@ -725,27 +746,6 @@ class _PollDialogState extends State<PollDialog> {
         ),
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Batal'),
-      ),
-      FilledButton(
-        onPressed: () {
-          final q = _q.text.trim();
-          final opts = _opsi
-              .map((c) => c.text.trim())
-              .where((e) => e.isNotEmpty)
-              .toList();
-          if (q.isEmpty || opts.length < 2) {
-            setState(() => _error = 'Isi pertanyaan dan minimal 2 pilihan.');
-            return;
-          }
-          Navigator.pop(context, ChatPoll(q, opts));
-        },
-        child: const Text('Kirim'),
-      ),
-    ],
   );
 }
 

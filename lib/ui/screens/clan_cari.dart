@@ -38,7 +38,10 @@ class PodiumClan extends StatelessWidget {
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              color: warnaHexClan(c.warnaHex).withValues(alpha: .7),
+              decoration: BoxDecoration(
+                color: warnaHexClan(c.warnaHex).withValues(alpha: .7),
+                borderRadius: BorderRadius.circular(50),
+              ),
               child: Text(
                 c.tag.toUpperCase(),
                 style: const TextStyle(
@@ -63,7 +66,7 @@ class PodiumClan extends StatelessWidget {
             ),
             Text(
               '${ribuan(c.memberCount)}/${ribuan(c.maxMembers)}',
-              style: const TextStyle(fontSize: 11, color: Colors.white70),
+              style: const TextStyle(fontSize: 11, color: K.muted),
             ),
             const SizedBox(height: 8),
             Container(
@@ -96,12 +99,12 @@ class PodiumClan extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0xFF2AAE9C), Color(0xFF0C3B36)],
+        colors: [K.accent.withValues(alpha: .14), K.kacaTipis],
       ),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: Column(
       children: [
@@ -129,7 +132,7 @@ class BarisClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, warna) = switch (clan.membershipType) {
-      'invite_only' => ('Undangan', const Color(0xFFB794F6)),
+      'invite_only' => ('Undangan', K.info),
       'approval' => ('Persetujuan', emasClan),
       _ => ('Terbuka', K.success),
     };
@@ -201,7 +204,7 @@ class TagChip extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
     decoration: BoxDecoration(
       color: warna.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(50),
     ),
     child: Text(
       label,

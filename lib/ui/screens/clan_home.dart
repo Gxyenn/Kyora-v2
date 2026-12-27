@@ -147,10 +147,10 @@ class _ClanHomeState extends State<ClanHome> {
                   ],
                 ),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: biruClan),
+              FilledButton.icon(
                 onPressed: _sibuk ? null : _donasi,
-                child: const Text('Donasi'),
+                icon: const Icon(KyoraIcons.gift, size: 17),
+                label: const Text('Donasi'),
               ),
             ],
           ),
@@ -165,7 +165,7 @@ class _ClanHomeState extends State<ClanHome> {
               style: const TextStyle(color: emasClan, fontSize: 12.5),
             ),
           ],
-          const Divider(height: 24),
+          const SizedBox(height: 16),
           Row(
             children: [
               const Icon(KyoraIcons.gift, color: K.muted),
@@ -201,11 +201,20 @@ class _ClanHomeState extends State<ClanHome> {
     final profil = _profil;
     if (profil == null) {
       return _gagal
-          ? TextButton(
-              onPressed: _muat,
-              child: const Text('Gagal memuat. Coba lagi'),
-            )
-          : const LinearProgressIndicator();
+          ? StatusPanel(title: 'Profil clan gagal dimuat.', onRetry: _muat)
+          : Column(
+              children: [
+                for (final tinggi in [180.0, 76.0, 76.0])
+                  Container(
+                    height: tinggi,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: K.kacaTipis,
+                      borderRadius: BorderRadius.circular(K.radiusKartu),
+                    ),
+                  ),
+              ],
+            );
     }
     final clan = profil.clan;
     final pengumuman = clan.bulletinText;
@@ -221,8 +230,8 @@ class _ClanHomeState extends State<ClanHome> {
             'Kontributor Teratas',
             style: TextStyle(
               color: K.text,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 10),
@@ -264,7 +273,7 @@ class _ClanHomeState extends State<ClanHome> {
                     SizedBox(
                       width: c.maxWidth / 4,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(K.radiusBaris),
                         onTap: m.$3,
                         child: Column(
                           children: [

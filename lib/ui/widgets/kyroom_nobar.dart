@@ -80,6 +80,10 @@ class _PanelNobarState extends State<PanelNobar> {
   bool _selesai = false;
   double? _geser;
   DateTime _koreksi = DateTime.fromMillisecondsSinceEpoch(0);
+  // §9.2: dijeda karena aplikasi ke latar; saat kembali harus seek ke
+  // posisi room dulu sebelum mengirim sinyal apa pun.
+  bool _jedaLatar = false;
+  bool _menyelaraskan = false;
   Timer? _timer;
 
   KyroomNobar get _nobar => widget.sinyal.data;
@@ -104,22 +108,28 @@ class _PanelNobarState extends State<PanelNobar> {
     }
     final p = _player;
     if (p == null) return;
-    // Kendali baru pindah ke HP ini: samakan dulu sebelum mengirim sinyal.
+    // Kendali baru pindah ke HP ini, atau kembali dari latar (§9.2):
+    // lompat ke posisi room dulu, baru ambil kendali/kirim sinyal.
+    // Episode+server sama: seek saja, tidak pernah reload sumber.
     final ambilAlih = widget.pegang && !old.pegang;
-    if (widget.pegang && !ambilAlih) return;
+    final kembali = _jedaLatar;
+    _jedaLatar = false;
+    if (widget.pegang && !ambilAlih && !kembali) return;
     final target = widget.sinyal.posisiKiniMs;
     final perintah =
         ambilAlih ||
+        kembali ||
         lama.main != _nobar.main ||
         lama.speed != _nobar.speed ||
         (target - old.sinyal.posisiKiniMs).abs() > _lompatanMs;
     if (lama.speed != _nobar.speed) p.setPlaybackSpeed(_nobar.speed);
-    if (lama.main != _nobar.main || ambilAlih) _putar(_nobar.main);
     if (perintah &&
         (p.value.position.inMilliseconds - target).abs() >
             _toleransiPerintahMs) {
-      p.seekTo(Duration(milliseconds: target));
-      _koreksi = DateTime.now();
+      _selaraskan(target);
+    }
+    if (lama.main != _nobar.main || ambilAlih || kembali) {
+      _putar(_nobar.main);
     }
   }
 
@@ -138,8 +148,27 @@ class _PanelNobarState extends State<PanelNobar> {
     main ? p.play() : p.pause();
   }
 
-  /// Jeda dari luar (aplikasi ke latar belakang).
-  void jeda() => _player?.pause();
+  /// Jeda dari luar (aplikasi ke latar belakang / layar mati).
+  void jeda() {
+    _jedaLatar = true;
+    _player?.pause();
+  }
+
+  /// Seek penyelarasan; selama berjalan sinyal keluar ditahan agar posisi
+  /// lama tidak pernah terkirim ke room (§9.2 host kembali).
+  Future<void> _selaraskan(int targetMs) async {
+    final p = _player;
+    if (p == null) return;
+    _menyelaraskan = true;
+    _koreksi = DateTime.now();
+    try {
+      await p.seekTo(Duration(milliseconds: targetMs));
+    } catch (_) {
+      // Seek gagal: heartbeat berikutnya tetap memakai posisi aktual.
+    } finally {
+      _menyelaraskan = false;
+    }
+  }
 
   Future<void> _muatEpisode() async {
     final slug = _nobar.animeSlug;
@@ -210,7 +239,7 @@ class _PanelNobarState extends State<PanelNobar> {
 
   void _kirim({int? posisiMs, bool? main, double? speed}) {
     final p = _player;
-    if (!widget.pegang || p == null) return;
+    if (!widget.pegang || p == null || _menyelaraskan) return;
     widget.onKirim(
       eps: _nobar.eps,
       judul: _nobar.judul,
@@ -258,7 +287,8 @@ class _PanelNobarState extends State<PanelNobar> {
           _ingin = false;
           _kirim(main: false);
         }
-      } else if (v.isPlaying && ++_detik % 8 == 0) {
+      } else if (_ingin && ++_detik % 8 == 0) {
+        // intent, bukan isPlaying (§9.2)
         _kirim(main: true);
       }
     } else {
@@ -295,11 +325,33 @@ class _PanelNobarState extends State<PanelNobar> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
       builder: (s) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
           children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Quality',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(s),
+                  icon: const Icon(KyoraIcons.close, size: 18, color: K.text),
+                ),
+              ],
+            ),
             for (final sv in video.servers.where((x) => x.streams.isNotEmpty))
               for (final st in sv.streams)
                 ListTile(
@@ -310,7 +362,11 @@ class _PanelNobarState extends State<PanelNobar> {
                       : null,
                   onTap: () {
                     Navigator.pop(s);
-                    _muat(server: sv.nomor, pilihan: st);
+                    // §9.2: episode+server sama = pakai sumber ter-resolve,
+                    // jangan reload.
+                    if (st.url != _stream?.url) {
+                      _muat(server: sv.nomor, pilihan: st);
+                    }
                   },
                 ),
             if (widget.pegang)
@@ -678,7 +734,7 @@ class _CariNobarState extends State<CariNobar> {
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                             child: Poster(a.poster, width: 40, height: 56),
                           ),
                           title: Text(
@@ -703,9 +759,9 @@ class _CariNobarState extends State<CariNobar> {
                         final e = d.episodes[i];
                         return Material(
                           color: K.surface,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => Navigator.pop(context, (
                               eps: e.slug,
                               judul: '${d.anime.title} - Ep ${e.label}',

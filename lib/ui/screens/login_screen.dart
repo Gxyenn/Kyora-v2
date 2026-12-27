@@ -41,7 +41,10 @@ class LoginScreen extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    padding: EdgeInsets.symmetric(
+                      horizontal:
+                          KyoraDimensScope.of(context).paddingLayar + 12,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -61,7 +64,7 @@ class LoginScreen extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: K.text,
-                                  fontSize: 29,
+                                  fontSize: 23,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.7,
                                 ),
@@ -70,7 +73,7 @@ class LoginScreen extends StatelessWidget {
                               const Text(
                                 'Simpan bookmark dan riwayat tontonmu.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: K.muted, fontSize: 15),
+                                style: TextStyle(color: K.muted, fontSize: 14),
                               ),
                             ],
                           ),
@@ -139,13 +142,19 @@ class LoginScreen extends StatelessWidget {
                                     ),
                                   ),
                                   GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
                                     onTap: () => showPrivacySheet(context),
-                                    child: Text(
-                                      'Kebijakan Privasi',
-                                      style: TextStyle(
-                                        color: K.accent,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                      child: Text(
+                                        'Kebijakan privasi',
+                                        style: TextStyle(
+                                          color: K.accent,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -226,7 +235,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
         onTapUp: (_) => setState(() => _tekan = false),
         onTap: widget.busy ? null : widget.onTap,
         child: AnimatedScale(
-          scale: _tekan ? 0.97 : 1,
+          scale: _tekan ? 0.96 : 1,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           child: Container(
@@ -255,7 +264,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
                           'Memuat${'.' * _titik}',
                           style: const TextStyle(
                             color: Color(0xFF1F1F1F),
-                            fontSize: 16,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -286,7 +295,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Color(0xFF1F1F1F),
-                              fontSize: 16,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),

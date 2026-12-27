@@ -229,21 +229,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: EdgeInsets.symmetric(horizontal: pad),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    for (var i = 0; i < _label.length; i++)
-                      _Pil(
-                        label: _label[i],
-                        aktif: _tab == i,
-                        titik: _titik(i),
-                        onTap: () => _pager.animateToPage(
-                          i,
-                          duration: K.motion,
-                          curve: Curves.easeOutCubic,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: K.kacaTipis,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _label.length; i++)
+                        _Pil(
+                          label: _label[i],
+                          aktif: _tab == i,
+                          titik: _titik(i),
+                          onTap: () => _pager.animateToPage(
+                            i,
+                            duration: K.motion,
+                            curve: Curves.easeOutCubic,
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -514,7 +521,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       if (waktu.isNotEmpty)
                         Text(
                           waktu,
-                          style: const TextStyle(color: K.muted, fontSize: 10),
+                          style: const TextStyle(
+                            color: K.muted,
+                            fontSize: 10.5,
+                          ),
                         ),
                     ],
                   ),
@@ -535,9 +545,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     ),
   );
 
-  Widget _tombol(String label, VoidCallback? onTap) => TextButton(
+  Widget _tombol(String label, VoidCallback? onTap) => TextButton.icon(
     onPressed: onTap,
-    child: Text(
+    icon: Icon(
+      label == 'Terima' ? KyoraIcons.checkCircle : KyoraIcons.close,
+      size: 15,
+      color: label == 'Terima' ? K.success : K.rose,
+    ),
+    label: Text(
       label,
       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
     ),
@@ -559,10 +574,13 @@ class _Pil extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
-    child: Container(
+    child: AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: aktif ? K.pilihanBrush : K.surface,
+        color: aktif ? K.kacaKuat : Colors.transparent,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
@@ -571,7 +589,7 @@ class _Pil extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: aktif ? K.accent : K.muted,
+              color: aktif ? K.text : K.muted,
               fontSize: 12.5,
               fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -664,7 +682,7 @@ class _NotifTile extends StatelessWidget {
                       ),
                       Text(
                         waktu,
-                        style: const TextStyle(color: K.muted, fontSize: 10),
+                        style: const TextStyle(color: K.muted, fontSize: 10.5),
                       ),
                     ],
                   ),
@@ -735,7 +753,7 @@ class _NotifTile extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: K.elevated,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(
                         children: [

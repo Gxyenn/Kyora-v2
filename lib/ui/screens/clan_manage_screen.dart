@@ -100,12 +100,12 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     children: [
       IconButton(
         tooltip: 'Tolak',
-        icon: const Icon(KyoraIcons.close),
+        icon: const Icon(KyoraIcons.close, color: K.rose),
         onPressed: _busy ? null : () => decide(false),
       ),
       IconButton(
         tooltip: 'Terima',
-        icon: const Icon(Icons.check_rounded),
+        icon: const Icon(KyoraIcons.checkCircle, color: K.success),
         onPressed: _busy ? null : () => decide(true),
       ),
     ],
@@ -151,12 +151,13 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ];
   }
 
+  /// Inner tab §7: track KacaTipis, terpilih KacaKuat, pil 50%, label saja.
   Widget _tabBar() => Container(
     margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(30),
+      color: K.kacaTipis,
+      borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
       children: [
@@ -170,14 +171,15 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _tab == i ? K.action : Colors.transparent,
-                  borderRadius: BorderRadius.circular(30),
+                  color: _tab == i ? K.kacaKuat : Colors.transparent,
+                  borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
                   label,
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: _tab == i ? Colors.white : K.muted,
+                    color: _tab == i ? K.text : K.muted,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -194,28 +196,38 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     final cloud = context.read<AppState>().cloud;
     final id = widget.clanId;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Kelola clan')),
-      body: _loading
-          ? const LoadingPage()
-          : _failure != null
-          ? StatusPanel(title: _failure!, onRetry: _load)
-          : Column(
-              children: [
-                _tabBar(),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      children: [
-                        ClanKelola(clanId: id, view: widget.view, tab: _tab),
-                        if (_tab == 1 && _reviews)
-                          _kartu(
-                            'Permintaan gabung',
-                            Icons.person_add_rounded,
-                            [
-                              if (_requests.isEmpty) const Text('Belum ada.'),
+      body: LatarClan(
+        child: _loading
+            ? const LoadingPage()
+            : _failure != null
+            ? StatusPanel(title: _failure!, onRetry: _load)
+            : Column(
+                children: [
+                  _tabBar(),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          16,
+                          8,
+                          16,
+                          K.ruangBawahAman,
+                        ),
+                        children: [
+                          ClanKelola(clanId: id, view: widget.view, tab: _tab),
+                          if (_tab == 1 && _reviews)
+                            _kartu('Permintaan gabung', KyoraIcons.groups, [
+                              if (_requests.isEmpty)
+                                const Text(
+                                  'Belum ada permintaan gabung.',
+                                  style: TextStyle(
+                                    color: K.muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               for (final r in _requests)
                                 _tile(
                                   r,
@@ -229,15 +241,17 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        if (_tab == 1 && _leader)
-                          _kartu(
-                            'Permintaan kick',
-                            Icons.person_remove_rounded,
-                            [
+                            ]),
+                          if (_tab == 1 && _leader)
+                            _kartu('Permintaan kick', KyoraIcons.logout, [
                               if (_kicks.isEmpty)
-                                const Text('Tidak ada permintaan kick.'),
+                                const Text(
+                                  'Tidak ada permintaan kick.',
+                                  style: TextStyle(
+                                    color: K.muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               for (final k in _kicks)
                                 _tile(
                                   k,
@@ -247,36 +261,42 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        if (_tab == 1 && _invites)
-                          _kartu('Undang teman', Icons.group_add_rounded, [
-                            if (_candidates.isEmpty)
-                              const Text('Tidak ada teman yang bisa diundang.'),
-                            for (final c in _candidates)
-                              _tile(
-                                c,
-                                TextButton(
-                                  onPressed: _busy || _invited.contains(c.id)
-                                      ? null
-                                      : () => _act(() async {
-                                          await cloud.inviteToClan(id, c.id);
-                                          _invited.add(c.id);
-                                        }),
-                                  child: Text(
-                                    _invited.contains(c.id)
-                                        ? 'Terkirim'
-                                        : 'Undang',
+                            ]),
+                          if (_tab == 1 && _invites)
+                            _kartu('Undang teman', KyoraIcons.groups, [
+                              if (_candidates.isEmpty)
+                                const Text(
+                                  'Tidak ada teman yang bisa diundang.',
+                                  style: TextStyle(
+                                    color: K.muted,
+                                    fontSize: 12,
                                   ),
                                 ),
-                              ),
-                          ]),
-                      ],
+                              for (final c in _candidates)
+                                _tile(
+                                  c,
+                                  TextButton(
+                                    onPressed: _busy || _invited.contains(c.id)
+                                        ? null
+                                        : () => _act(() async {
+                                            await cloud.inviteToClan(id, c.id);
+                                            _invited.add(c.id);
+                                          }),
+                                    child: Text(
+                                      _invited.contains(c.id)
+                                          ? 'Terkirim'
+                                          : 'Undang',
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

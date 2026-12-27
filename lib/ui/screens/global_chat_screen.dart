@@ -495,7 +495,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           leading: Icon(
             icon,
             size: K.ikonAksi,
-            color: warna ?? K.secondaryText,
+            // Ikon permukaan chat selalu aksen; hapus tetap rose semantik.
+            color: warna ?? K.accent,
           ),
           title: Text(label),
           onTap: () {
@@ -606,20 +607,23 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
     final owner = widget.peer == null && AppConfig.isOwner(user?.email ?? '');
     final readOnly = (_room?.isAnnouncement ?? false) && !owner;
-    // Latar = latar Home (KyoraBackdrop di main); tanpa tema obrolan.
+    // Latar = gradasi dasar KyoraBackdrop + glow aksen ≤10% (GlowChat);
+    // tanpa tema obrolan.
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _header(pad, owner),
-            if (_modeClan)
-              Expanded(child: _clan!)
-            else ...[
-              Expanded(child: _list(pad, user?.id ?? '', owner)),
-              if (_roomId != null && !readOnly) _composer(pad),
+      body: GlowChat(
+        child: SafeArea(
+          child: Column(
+            children: [
+              _header(pad, owner),
+              if (_modeClan)
+                Expanded(child: _clan!)
+              else ...[
+                Expanded(child: _list(pad, user?.id ?? '', owner)),
+                if (_roomId != null && !readOnly) _composer(pad),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -634,11 +638,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           IconButton(
             tooltip: 'Kembali',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(
-              KyoraIcons.arrowBack,
-              size: K.ikonAksi,
-              color: K.text,
-            ),
+            icon: Icon(KyoraIcons.arrowBack, size: K.ikonAksi, color: K.accent),
           ),
         if (widget.peer case final peer?)
           Expanded(
@@ -687,7 +687,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             child: Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: K.chatAksiIsi,
+                color: K.kacaTipis,
                 borderRadius: BorderRadius.circular(50),
               ),
               child: Row(
@@ -697,15 +697,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     child: TextButton(
                       onPressed: _bukaChatClan,
                       style: TextButton.styleFrom(
-                        backgroundColor: _modeClan ? K.action : null,
+                        backgroundColor: _modeClan ? K.kacaKuat : null,
                         minimumSize: const Size(0, 34),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Text(
                         'Clan',
                         style: TextStyle(
-                          color: _modeClan ? Colors.white : K.muted,
+                          color: _modeClan ? K.text : K.muted,
                           fontSize: 12,
+                          fontWeight: _modeClan
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -768,7 +771,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            gradient: active ? K.primaryBrush : null,
+            color: active ? K.kacaKuat : null,
             borderRadius: BorderRadius.circular(50),
           ),
           child: Row(
@@ -780,7 +783,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: active ? Colors.white : K.muted,
+                    color: active ? K.text : K.muted,
                     fontSize: 12,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -801,7 +804,28 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Widget _list(double pad, String userId, bool owner) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      // Skeleton segeometri gelembung, bukan spinner (DESIGN.md §7 States).
+      return ListView(
+        padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
+        children: const [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Skeleton(height: 64, width: 220, radius: 22),
+          ),
+          SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Skeleton(height: 52, width: 180, radius: 22),
+          ),
+          SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Skeleton(height: 64, width: 240, radius: 22),
+          ),
+        ],
+      );
+    }
     if (_error != null) {
       return StatusPanel(title: _error!, onRetry: _loadRooms);
     }
@@ -917,7 +941,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     child: NamaWarna(
                       msg.authorName,
                       id: idWarnaNama(msg.authorAvatarFrame),
-                      cadangan: msg.authorAdmin ? K.admin : K.text,
+                      // Nama admin tidak biru; biru hanya badge/centang admin.
+                      cadangan: K.text,
                     ),
                   ),
                   if (centang != null) ...[
@@ -991,10 +1016,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   width: 128,
                   height: 128,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox(
+                  errorBuilder: (_, _, _) => SizedBox(
                     width: 128,
                     height: 128,
-                    child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                    child: Icon(KyoraIcons.brokenImage, color: K.accent),
                   ),
                 ),
               ),
@@ -1160,16 +1185,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
 
   void _viewImage(String url) => showDialog<void>(
     context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.6),
     builder: (dialog) => GestureDetector(
       onTap: () => Navigator.pop(dialog),
       child: InteractiveViewer(child: Poster(url, fit: BoxFit.contain)),
     ),
   );
 
-  void _bukaStiker() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: K.sheetSurface,
+  void _bukaStiker() => showKyoraSheet<void>(
+    context,
     builder: (_) => StickerGifSheet(
       jenisUpload: widget.peer == null ? 'chat_global' : 'chat_pb',
       onSend: _kirimStiker,
@@ -1177,16 +1201,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   );
 
   Future<void> _buatPolling() async {
-    final poll = await showDialog<ChatPoll>(
+    final poll = await showDialog<Object?>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => const PollDialog(),
     );
-    if (poll != null) await _kirimPoll(poll);
+    if (poll is ChatPoll) await _kirimPoll(poll);
   }
 
   Future<void> _bukaGift() async {
     final ok = await showDialog<bool>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => GiftDialog(
         contextKind: widget.peer == null ? 'chat_global' : 'profil',
         roomId: _roomId ?? '',
@@ -1238,11 +1264,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    KyoraIcons.image,
-                    size: K.ikonKecil,
-                    color: K.secondaryText,
-                  ),
+                  Icon(KyoraIcons.image, size: K.ikonKecil, color: K.accent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1259,7 +1281,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       fixedSize: const Size(40, 40),
                       padding: EdgeInsets.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: K.secondaryText,
+                      foregroundColor: K.accent,
                     ),
                     onPressed: () => setState(() => _photo = null),
                     icon: const Icon(KyoraIcons.close, size: K.ikonKecil),

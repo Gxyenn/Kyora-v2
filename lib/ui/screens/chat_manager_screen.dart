@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -242,99 +243,139 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: widget.embedded ? 'Tutup' : 'Kembali',
-                    onPressed: widget.embedded
-                        ? (widget.onClose ??
-                              () => Navigator.of(context).maybePop())
-                        : () => Navigator.of(context).maybePop(),
-                    icon: Icon(
-                      widget.embedded ? KyoraIcons.close : KyoraIcons.arrowBack,
-                      color: K.accent,
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _query,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _search(),
-                      onChanged: (v) {
-                        if (v.isEmpty) setState(() => _results = null);
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Cari',
-                        isDense: true,
-                        prefixIcon: IconButton(
-                          tooltip: 'Cari',
-                          onPressed: _search,
-                          icon: const Icon(KyoraIcons.search, size: 20),
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: _friendsTab ? 'Percakapan' : 'Teman',
-                    onPressed: () => setState(() {
-                      _friendsTab = !_friendsTab;
-                      _results = null;
-                      _query.clear();
-                    }),
-                    icon: Badge(
-                      isLabelVisible: _friends.incoming.isNotEmpty,
-                      backgroundColor: K.rose,
-                      label: Text('${_friends.incoming.length}'),
-                      child: Icon(
-                        _friendsTab ? KyoraIcons.chatBubble : KyoraIcons.groups,
+      body: GlowChat(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: widget.embedded ? 'Tutup' : 'Kembali',
+                      onPressed: widget.embedded
+                          ? (widget.onClose ??
+                                () => Navigator.of(context).maybePop())
+                          : () => Navigator.of(context).maybePop(),
+                      icon: Icon(
+                        widget.embedded
+                            ? KyoraIcons.close
+                            : KyoraIcons.arrowBack,
                         color: K.accent,
                       ),
                     ),
-                  ),
-                  if (!widget.embedded)
-                    IconButton(
-                      tooltip: 'Pengaturan chat',
-                      onPressed: _pengaturanChat,
-                      icon: Icon(KyoraIcons.settings, color: K.accent),
-                    ),
-                ],
-              ),
-            ),
-            if (_busy) const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
-                        children: [
-                          if (_error != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                _error!,
-                                style: const TextStyle(
-                                  color: K.rose,
-                                  fontSize: 11,
-                                ),
-                              ),
+                    Expanded(
+                      child: TextField(
+                        controller: _query,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _search(),
+                        onChanged: (v) {
+                          if (v.isEmpty) setState(() => _results = null);
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Cari',
+                          isDense: true,
+                          prefixIcon: IconButton(
+                            tooltip: 'Cari',
+                            onPressed: _search,
+                            icon: Icon(
+                              KyoraIcons.search,
+                              size: 20,
+                              color: K.accent,
                             ),
-                          ...(_results != null
-                              ? _searchItems()
-                              : _friendsTab
-                              ? _friendItems()
-                              : _chatItems()),
-                        ],
+                          ),
+                        ),
                       ),
                     ),
-            ),
-          ],
+                    IconButton(
+                      tooltip: _friendsTab ? 'Percakapan' : 'Teman',
+                      onPressed: () => setState(() {
+                        _friendsTab = !_friendsTab;
+                        _results = null;
+                        _query.clear();
+                      }),
+                      icon: Badge(
+                        isLabelVisible: _friends.incoming.isNotEmpty,
+                        backgroundColor: K.rose,
+                        label: Text('${_friends.incoming.length}'),
+                        child: Icon(
+                          _friendsTab
+                              ? KyoraIcons.chatBubble
+                              : KyoraIcons.groups,
+                          color: K.accent,
+                        ),
+                      ),
+                    ),
+                    if (!widget.embedded)
+                      IconButton(
+                        tooltip: 'Pengaturan chat',
+                        onPressed: _pengaturanChat,
+                        icon: Icon(KyoraIcons.settings, color: K.accent),
+                      ),
+                  ],
+                ),
+              ),
+              if (_busy) const LinearProgressIndicator(minHeight: 2),
+              Expanded(
+                child: _loading
+                    ? ListView(
+                        padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
+                        children: const [
+                          Skeleton(height: 72, radius: K.radiusBaris),
+                          SizedBox(height: 8),
+                          Skeleton(height: 72, radius: K.radiusBaris),
+                          SizedBox(height: 8),
+                          Skeleton(height: 72, radius: K.radiusBaris),
+                        ],
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
+                          children: [
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      KyoraIcons.cloudOff,
+                                      size: 16,
+                                      color: K.rose,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _error!,
+                                        style: const TextStyle(
+                                          color: K.rose,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _load,
+                                      icon: Icon(
+                                        KyoraIcons.refresh,
+                                        size: 15,
+                                        color: K.accent,
+                                      ),
+                                      label: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ...(_results != null
+                                ? _searchItems()
+                                : _friendsTab
+                                ? _friendItems()
+                                : _chatItems()),
+                          ],
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -551,11 +592,33 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
 
   Widget _empty(String text) => Padding(
     padding: const EdgeInsets.all(8),
-    child: Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
+    child: Row(
+      children: [
+        Icon(KyoraIcons.chatBubble, size: 16, color: K.accent),
+        const SizedBox(width: 8),
+        Text(text, style: const TextStyle(color: K.muted, fontSize: 12)),
+      ],
+    ),
   );
 
-  Widget _button(String label, VoidCallback onTap) =>
-      TextButton(onPressed: _busy ? null : onTap, child: Text(label));
+  Widget _button(String label, VoidCallback onTap) => TextButton.icon(
+    onPressed: _busy ? null : onTap,
+    icon: Icon(
+      switch (label) {
+        'Terima' => KyoraIcons.checkCircle,
+        'Hapus' => KyoraIcons.deleteSweep,
+        'Tambah' => KyoraIcons.plus,
+        _ => KyoraIcons.close,
+      },
+      size: 15,
+      color: switch (label) {
+        'Terima' => K.success,
+        'Hapus' || 'Tolak' => K.rose,
+        _ => K.accent,
+      },
+    ),
+    label: Text(label),
+  );
 
   Widget _row({
     required String title,
@@ -574,9 +637,12 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Material(
       color: K.surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(K.radiusBaris),
+      // Tanpa clip: bingkai avatar boleh meluber dari baris.
       child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(K.radiusBaris),
+        ),
         minTileHeight: 72,
         onTap: onTap,
         leading: icon != null

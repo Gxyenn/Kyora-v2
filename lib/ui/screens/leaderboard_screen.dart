@@ -20,7 +20,7 @@ import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 
 /// Aksen papan Giveaway (hijau zamrud) — `WARNA_GIVEAWAY` Kotlin.
-const _warnaGiveaway = Color(0xFF10B981);
+const _warnaGiveaway = K.success;
 
 /// Leaderboard komunitas — port `LeaderboardScreen.kt`.
 /// Tiga papan: Giveaway (hari Premium dibagikan), Level (XP tontonan),
@@ -156,7 +156,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: K.text,
-                  fontSize: 24,
+                  fontSize: 23,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                 ),
@@ -164,25 +164,31 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
             ),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: pad),
-              child: Row(
-                spacing: 8,
-                children: [
-                  _PilTab(
-                    label: 'Giveaway',
-                    aktif: _tab == 0,
-                    onTap: () => _pilihTab(0),
-                  ),
-                  _PilTab(
-                    label: 'Level',
-                    aktif: _tab == 1,
-                    onTap: () => _pilihTab(1),
-                  ),
-                  _PilTab(
-                    label: 'Clan',
-                    aktif: _tab == 2,
-                    onTap: () => _pilihTab(2),
-                  ),
-                ],
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: K.kacaTipis,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  children: [
+                    _PilTab(
+                      label: 'Giveaway',
+                      aktif: _tab == 0,
+                      onTap: () => _pilihTab(0),
+                    ),
+                    _PilTab(
+                      label: 'Level',
+                      aktif: _tab == 1,
+                      onTap: () => _pilihTab(1),
+                    ),
+                    _PilTab(
+                      label: 'Clan',
+                      aktif: _tab == 2,
+                      onTap: () => _pilihTab(2),
+                    ),
+                  ],
+                ),
               ),
             ),
             // Tombol Donate Saweria (remote config `donation`): selalu tampil,
@@ -194,6 +200,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   final app = context.read<AppState>();
                   showDialog<void>(
                     context: context,
+                    barrierColor: Colors.black.withValues(alpha: 0.6),
                     builder: (_) => _DialogDonasi(
                       publicId: app.user?.publicId ?? '',
                       email: app.user?.email ?? '',
@@ -244,7 +251,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
         children: [
           BannerTiga(
             key: const ValueKey('banner-giveaway'),
-            label: 'GIVEAWAY',
+            label: 'Giveaway',
             aksen: _warnaGiveaway,
             baris: [
               for (final e in urut)
@@ -329,7 +336,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
         children: [
           BannerTiga(
             key: const ValueKey('banner-level'),
-            label: 'LEVEL',
+            label: 'Level',
             aksen: K.accent,
             baris: [
               for (final e in urut)
@@ -404,20 +411,23 @@ class _PilTab extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: aktif ? K.accent.withValues(alpha: 0.18) : K.card,
-    borderRadius: BorderRadius.circular(50),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: aktif ? K.text : K.muted,
-            fontSize: 12.5,
-            fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+  Widget build(BuildContext context) => Expanded(
+    child: Material(
+      color: aktif ? K.kacaKuat : Colors.transparent,
+      borderRadius: BorderRadius.circular(50),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: aktif ? K.text : K.muted,
+              fontSize: 12.5,
+              fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+            ),
           ),
         ),
       ),
@@ -453,7 +463,7 @@ class _Galat extends StatelessWidget {
     title: 'Belum bisa memuat',
     subtitle: 'Periksa internetmu, lalu coba lagi.',
     icon: KyoraIcons.cloudOff,
-    actionLabel: 'Coba Lagi',
+    actionLabel: 'Coba lagi',
     onAction: onRetry,
   );
 }
@@ -484,10 +494,10 @@ class _PesanKeadaan extends StatelessWidget {
           height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0x0DFFFFFF),
+            color: K.kacaTipis,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Icon(icon, color: K.muted, size: 24),
+          child: Icon(icon, color: K.accent, size: 28),
         ),
         const SizedBox(height: 14),
         Text(
@@ -495,8 +505,8 @@ class _PesanKeadaan extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: K.text,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 4),
@@ -508,27 +518,37 @@ class _PesanKeadaan extends StatelessWidget {
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 16),
           Material(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(50),
             clipBehavior: Clip.antiAlias,
             child: Ink(
               decoration: BoxDecoration(
                 gradient: K.primaryBrush,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(50),
               ),
               child: InkWell(
                 onTap: onAction,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 9,
-                  ),
-                  child: Text(
-                    actionLabel!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        KyoraIcons.refresh,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        actionLabel!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -772,17 +792,14 @@ class _DialogDonasiState extends State<_DialogDonasi> {
         widget.saweriaUrl.startsWith('http://') ||
         widget.saweriaUrl.startsWith('https://');
     final bisaBuka = widget.masuk && idKyora.isNotEmpty && adaTautan && _setuju;
-    const merah = Color(0xFFFF6B9D);
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        decoration: BoxDecoration(
-          color: K.sheetSurface,
-          borderRadius: BorderRadius.circular(28),
-        ),
+    const merah = K.rose;
+    // Popup info lewat komponen bersama: solid, X kanan atas, tanpa
+    // tombol Tutup bawah; aksi Buka Saweria di isi.
+    return KyoraAlertDialog(
+      judul: 'Dukung Kyora',
+      labelBatal: null,
+      anak: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -791,47 +808,28 @@ class _DialogDonasiState extends State<_DialogDonasi> {
               Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          merah.withValues(alpha: 0.40),
-                          merah.withValues(alpha: 0.12),
-                        ],
-                      ),
-                      border: Border.all(color: merah.withValues(alpha: 0.35)),
-                      borderRadius: BorderRadius.circular(16),
+                      color: merah.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
                       KyoraIcons.favorite,
                       color: merah,
-                      size: 24,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Dukung Kyora',
-                          style: TextStyle(
-                            color: K.text,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          'Donasi lewat Saweria dan tampil di leaderboard',
-                          style: TextStyle(
-                            color: K.muted,
-                            fontSize: 12,
-                            height: 16 / 12,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Donasi lewat Saweria dan tampil di leaderboard',
+                      style: TextStyle(
+                        color: K.muted,
+                        fontSize: 12,
+                        height: 16 / 12,
+                      ),
                     ),
                   ),
                 ],
@@ -859,11 +857,8 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
                     decoration: BoxDecoration(
-                      color: K.card,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                      borderRadius: BorderRadius.circular(12),
+                      color: K.kacaTipis,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       children: [
@@ -880,9 +875,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                           ),
                         ),
                         Material(
-                          color: _tersalin
-                              ? const Color(0xFF22C55E)
-                              : K.aksiIsi,
+                          color: _tersalin ? K.success : K.aksiIsi,
                           borderRadius: BorderRadius.circular(50),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -903,18 +896,32 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                                       },
                                     );
                                   },
-                            child: Padding(
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 40),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
-                                vertical: 7,
                               ),
-                              child: Text(
-                                _tersalin ? 'Tersalin ✓' : 'Salin',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              alignment: Alignment.center,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _tersalin
+                                        ? KyoraIcons.checkCircle
+                                        : KyoraIcons.contentCopy,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _tersalin ? 'Tersalin' : 'Salin',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -983,7 +990,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 const SizedBox(height: 10),
                 InkWell(
                   onTap: () => setState(() => _setuju = !_setuju),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(50),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(
@@ -992,8 +999,6 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                           value: _setuju,
                           onChanged: (v) =>
                               setState(() => _setuju = v ?? false),
-                          activeColor: K.accent,
-                          side: const BorderSide(color: K.muted),
                         ),
                         const Expanded(
                           child: Text(
@@ -1011,31 +1016,14 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 ),
               ],
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 10,
-                    child: _TombolDialogDonasi(
-                      label: 'Tutup',
-                      warna: K.secondary,
-                      aktif: true,
-                      onTap: () => Navigator.pop(context),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 14,
-                    child: _TombolDialogDonasi(
-                      label: 'Buka Saweria',
-                      warna: K.biruPopup,
-                      aktif: bisaBuka,
-                      onTap: () {
-                        SystemControls.openUrl(widget.saweriaUrl);
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-                ],
+              _TombolDialogDonasi(
+                label: 'Buka Saweria',
+                warna: K.biruPopup,
+                aktif: bisaBuka,
+                onTap: () {
+                  SystemControls.openUrl(widget.saweriaUrl);
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
@@ -1065,7 +1053,7 @@ class _TombolDialogDonasi extends StatelessWidget {
     child: InkWell(
       onTap: aktif ? onTap : null,
       child: SizedBox(
-        height: 46,
+        height: 48,
         child: Center(
           child: Text(
             label,

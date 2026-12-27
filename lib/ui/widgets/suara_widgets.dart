@@ -168,6 +168,9 @@ class _CincinPainter extends CustomPainter {
       old.level != level || old.fase != fase || old.warna != warna;
 }
 
+/// Label lencana belum dibaca (DESIGN.md §9.1): maksimal `99+`.
+String labelLencanaBelumDibaca(int jumlah) => jumlah > 99 ? '99+' : '$jumlah';
+
 /// Tombol panggilan bulat Kyroom: ikon 50dp + label di bawahnya
 /// (port `TombolPanggilan` KyroomScreen.kt).
 class TombolPanggilan extends StatelessWidget {
@@ -197,16 +200,20 @@ class TombolPanggilan extends StatelessWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            GestureDetector(
-              onTap: onTap,
-              child: Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: aktif ? w.withValues(alpha: 0.2) : K.surface,
+            Semantics(
+              button: true,
+              label: lencana > 0 ? '$label, $lencana belum dibaca' : label,
+              child: GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: aktif ? K.pilihanBrush : K.kacaSedang,
+                  ),
+                  child: Icon(ikon, size: 22, color: aktif ? w : K.text),
                 ),
-                child: Icon(ikon, size: 22, color: aktif ? w : K.text),
               ),
             ),
             if (lencana > 0)
@@ -225,7 +232,7 @@ class TombolPanggilan extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    lencana > 99 ? '99+' : '$lencana',
+                    labelLencanaBelumDibaca(lencana),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 10,

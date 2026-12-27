@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import 'tag_user.dart';
 
 /// Aturan centang verifikasi, disamakan dengan Kyora Kotlin (`warnaCentang`).
-const Color warnaCentangBiru = Color(0xFF1D9BF0);
+/// Biru badge admin/premium saja (token K.admin, DESIGN.md §2).
+const Color warnaCentangBiru = K.admin;
 
 bool adalahTagPremium(String tag) => tag.trim().toUpperCase() == 'PREMIUM';
 

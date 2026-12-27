@@ -6,8 +6,9 @@ import '../theme.dart';
 /// Komponen chat Kyora — satu bahasa visual untuk chat global, DM, clan,
 /// Clan Hall, Kyroom, catur, dan komentar.
 ///
-/// Latar chat = latar Home/layar lain (`KyoraBackdrop` di `main.dart`:
-/// gradasi netral + debu bintang); layar chat cukup `Scaffold` transparan.
+/// Latar chat = gradasi dasar `KyoraBackdrop` di `main.dart` + glow aksen
+/// lembut di sepertiga atas ([GlowChat], maks [K.glowChatMaks] = 10%,
+/// DESIGN.md §2 Backgrounds); layar chat cukup `Scaffold` transparan.
 /// Fitur tema obrolan (katalog bubble/backdrop per pengguna) sedang
 /// dimatikan atas permintaan owner — warna gelembung/bar/input semuanya
 /// dari token [K] yang tenang: gelembung sendiri aksen transparan,
@@ -21,19 +22,47 @@ BorderRadius sudutGelembung(bool dariAku) => BorderRadius.only(
   bottomRight: Radius.circular(dariAku ? 6 : 22),
 );
 
-/// Dekorasi gelembung chat standar (global/DM/clan/Kyroom/catur): kaca
-/// bergradasi dengan bayangan lembut, tanpa garis tepi.
+/// Glow aksen latar chat (DESIGN.md §2): radial lembut di sepertiga atas,
+/// alpha puncak [K.glowChatMaks] (10%) memudar ke transparan di atas
+/// gradasi dasar. Bungkus isi layar chat; tidak menangkap sentuhan.
+class GlowChat extends StatelessWidget {
+  const GlowChat({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -1.15),
+              radius: 1.1,
+              colors: [
+                K.accent.withValues(alpha: K.glowChatMaks),
+                K.accent.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      ),
+      child,
+    ],
+  );
+}
+
+/// Dekorasi gelembung chat standar (global/DM/clan/Kyroom/catur): isian
+/// datar dari token kaca — sendiri [K.chatBubbleSendiri] (aksen 20%),
+/// lain [K.chatBubbleLain] (= KacaTipis), sorot [K.tagIsi]. Tanpa
+/// gradien kilap, blur, atau garis tepi (DESIGN.md §2 Glass).
 BoxDecoration dekorasiGelembung({required bool dariAku, bool sorot = false}) =>
     BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: sorot
-            ? [K.tagIsi, K.tagIsi]
-            : dariAku
-            ? [K.action.withValues(alpha: .46), K.action.withValues(alpha: .20)]
-            : const [Color(0x1CFFFFFF), Color(0x0AFFFFFF)],
-      ),
+      color: sorot
+          ? K.tagIsi
+          : dariAku
+          ? K.chatBubbleSendiri
+          : K.chatBubbleLain,
       borderRadius: sudutGelembung(dariAku),
     );
 
@@ -45,13 +74,10 @@ class ChatDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(6),
+    // Dock melayang = permukaan solid sheet/navbar (DESIGN.md §2/§7),
+    // tanpa tint aksen.
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [
-          Color.alphaBlend(K.action.withValues(alpha: .14), K.chatBar),
-          K.chatBar,
-        ],
-      ),
+      color: K.chatBar,
       borderRadius: BorderRadius.circular(28),
       boxShadow: const [
         BoxShadow(color: Colors.black54, blurRadius: 14, offset: Offset(0, 4)),
@@ -88,8 +114,9 @@ class TombolChat extends StatelessWidget {
         style: IconButton.styleFrom(
           backgroundColor: K.chatAksiIsi,
           disabledBackgroundColor: K.chatAksiIsi,
-          foregroundColor: warna ?? K.secondaryText,
-          disabledForegroundColor: K.muted,
+          // Ikon chat selalu aksen (DESIGN.md §2); nonaktif 55%.
+          foregroundColor: warna ?? K.accent,
+          disabledForegroundColor: K.accent.withValues(alpha: .55),
           fixedSize: Size(ukuran, ukuran),
           minimumSize: Size(ukuran, ukuran),
           padding: EdgeInsets.zero,
@@ -186,7 +213,9 @@ class TombolKirimChat extends StatelessWidget {
                 ? Text(
                     labelTunggu!,
                     style: TextStyle(
-                      color: aktif ? Colors.white : K.muted,
+                      color: aktif
+                          ? Colors.white
+                          : K.accent.withValues(alpha: .55),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -194,7 +223,10 @@ class TombolKirimChat extends StatelessWidget {
                 : Icon(
                     KyoraIcons.send,
                     size: K.ikonMenu - 1,
-                    color: aktif ? Colors.white : K.muted,
+                    // Ikon kirim nonaktif: aksen 55% (DESIGN.md §2).
+                    color: aktif
+                        ? Colors.white
+                        : K.accent.withValues(alpha: .55),
                   ),
           ),
         ),
@@ -265,7 +297,7 @@ class ChatBalasBar extends StatelessWidget {
             fixedSize: const Size(40, 40),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: K.secondaryText,
+            foregroundColor: K.accent,
           ),
           icon: const Icon(KyoraIcons.close, size: K.ikonKecil),
         ),

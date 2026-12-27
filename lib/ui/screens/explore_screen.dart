@@ -114,9 +114,8 @@ class _PengamatKedalaman extends NavigatorObserver {
 }
 
 class _Menu {
-  const _Menu(this.judul, this.subjudul, this.warna, this.warna2);
+  const _Menu(this.judul, this.subjudul);
   final String judul, subjudul;
-  final Color warna, warna2;
 
   /// Fase awal tiap kartu supaya tidak bergerak serempak (Kotlin: jumlah
   /// kode huruf judul % 100 / 100).
@@ -124,11 +123,11 @@ class _Menu {
 }
 
 const _menu = [
-  _Menu('Afinitas', 'Peta hubungan', Color(0xFFFF6B9D), Color(0xFFB83280)),
-  _Menu('Clan', 'Gabung squad', Color(0xFF38BDF8), Color(0xFF2563EB)),
-  _Menu('Gacha', 'Summon border', Color(0xFF7052E8), Color(0xFF3B1FA8)),
-  _Menu('Game', 'Duel catur', Color(0xFF14B8A6), Color(0xFF047857)),
-  _Menu('Kyroom', 'Ngobrol suara', Color(0xFFF59E0B), Color(0xFFE11D48)),
+  _Menu('Afinitas', 'Relationship map'),
+  _Menu('Clan', 'Join a squad'),
+  _Menu('Gacha', 'Summon borders'),
+  _Menu('Game', 'Chess duels'),
+  _Menu('Kyroom', 'Voice chat'),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -138,38 +137,7 @@ class _ExploreUtama extends StatefulWidget {
   State<_ExploreUtama> createState() => _ExploreUtamaState();
 }
 
-class _ExploreUtamaState extends State<_ExploreUtama>
-    with TickerProviderStateMixin {
-  /// Gerak kartu menu (4800ms) dan sapuan kilau banner/menu (5200ms).
-  late final AnimationController _faseMenu = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 4800),
-  );
-  late final AnimationController _faseKilau = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 5200),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final diam = MediaQuery.disableAnimationsOf(context);
-    for (final c in [_faseMenu, _faseKilau]) {
-      if (diam) {
-        c.stop();
-      } else if (!c.isAnimating) {
-        c.repeat();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _faseMenu.dispose();
-    _faseKilau.dispose();
-    super.dispose();
-  }
-
+class _ExploreUtamaState extends State<_ExploreUtama> {
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
@@ -177,7 +145,9 @@ class _ExploreUtamaState extends State<_ExploreUtama>
     // (26sp w800 ls -0.6, atas 6 bawah 10).
     return ListView(
       restorationId: 'explore',
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.only(
+        bottom: K.ruangBawahNavbar + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
@@ -186,7 +156,7 @@ class _ExploreUtamaState extends State<_ExploreUtama>
             maxLines: 1,
             style: TextStyle(
               color: K.text,
-              fontSize: 26,
+              fontSize: 23,
               fontWeight: FontWeight.w800,
               letterSpacing: -.6,
             ),
@@ -194,7 +164,7 @@ class _ExploreUtamaState extends State<_ExploreUtama>
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.symmetric(horizontal: pad),
           child: _BannerLeaderboard(
             onOpen: (tab) => openPage(
               // Navigator akar: leaderboard layar penuh di atas shell.
@@ -223,8 +193,6 @@ class _ExploreUtamaState extends State<_ExploreUtama>
                 Expanded(
                   child: _KartuMenu(
                     _menu[i],
-                    _faseMenu,
-                    _faseKilau,
                     () => widget.onMenu(_menu[i].judul),
                   ),
                 ),
@@ -232,8 +200,6 @@ class _ExploreUtamaState extends State<_ExploreUtama>
                   child: i + 1 < _menu.length
                       ? _KartuMenu(
                           _menu[i + 1],
-                          _faseMenu,
-                          _faseKilau,
                           () => widget.onMenu(_menu[i + 1].judul),
                         )
                       : const SizedBox.shrink(),
@@ -273,66 +239,17 @@ class _TekanState extends State<_Tekan> {
   );
 }
 
-/// Sapuan kilau diagonal tipis (port `kilauBanner`): aktif 0–60% siklus
-/// 5200ms, pita selebar 35% dengan alpha 0.03/0.09/0.03 dan kemiringan
-/// 0.6×tinggi.
-class _Kilau extends CustomPainter {
-  _Kilau(this.fase) : super(repaint: fase);
-  final Animation<double> fase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = fase.value / .6;
-    if (s <= 0 || s >= 1) return;
-    final lebar = size.width * .35;
-    final x = -lebar + s * (size.width + lebar * 2);
-    final miring = size.height * .6;
-    final kotak = Offset.zero & size;
-    canvas.save();
-    canvas.clipRect(kotak);
-    canvas.drawRect(
-      kotak,
-      Paint()
-        ..shader =
-            LinearGradient(
-              colors: [
-                Colors.white.withValues(alpha: 0),
-                Colors.white.withValues(alpha: .03),
-                Colors.white.withValues(alpha: .09),
-                Colors.white.withValues(alpha: .03),
-                Colors.white.withValues(alpha: 0),
-              ],
-            ).createShader(
-              Rect.fromPoints(
-                Offset(x - lebar / 2, 0),
-                Offset(x + lebar / 2 + miring, size.height),
-              ),
-            ),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_Kilau oldDelegate) => false;
-}
-
 class _KartuMenu extends StatelessWidget {
-  const _KartuMenu(this.menu, this.fase, this.faseKilau, this.onTap);
+  const _KartuMenu(this.menu, this.onTap);
   final _Menu menu;
-  final Animation<double> fase, faseKilau;
   final VoidCallback onTap;
 
   Widget _ikon() => switch (menu.judul) {
-    'Afinitas' => const Icon(
-      KyoraIcons.favorite,
-      color: Colors.white,
-      size: 34,
-    ),
-    'Gacha' => const _IkonKyrstal(34),
-    'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
-    'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
-    // ClanCrestActive belum ada di font ikon; perisai pendekatan terdekat.
-    _ => const Icon(Icons.shield_rounded, color: Colors.white, size: 34),
+    'Afinitas' => Icon(KyoraIcons.favorite, color: K.accent, size: 30),
+    'Gacha' => const _IkonKyrstal(30),
+    'Game' => Icon(KyoraIcons.caturKuda, color: K.accent, size: 30),
+    'Kyroom' => Icon(KyoraIcons.forum, color: K.accent, size: 30),
+    _ => Icon(KyoraIcons.adminPanelSettings, color: K.accent, size: 30),
   };
 
   @override
@@ -341,115 +258,48 @@ class _KartuMenu extends StatelessWidget {
     label: menu.judul,
     child: _Tekan(
       onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: SizedBox(
-          height: 132,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [menu.warna, menu.warna2],
+      child: Container(
+        height: 132,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: K.kacaTipis,
+          borderRadius: BorderRadius.circular(K.radiusKartu),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: .14),
+                shape: BoxShape.circle,
+              ),
+              child: _ikon(),
+            ),
+            const Spacer(),
+            Text(
+              menu.judul,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            child: AnimatedBuilder(
-              animation: fase,
-              builder: (context, _) {
-                final sudut = (fase.value + menu.geser) * 2 * math.pi;
-                final ayun = math.sin(sudut) * 10;
-                return CustomPaint(
-                  painter: _BolaMenu(ayun),
-                  foregroundPainter: _Kilau(faseKilau),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        right: 14,
-                        top: 14 + math.sin(sudut) * 4,
-                        child: Transform.rotate(
-                          angle: math.sin(sudut) * 6 * math.pi / 180,
-                          child: Container(
-                            width: 58,
-                            height: 58,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: .22),
-                            ),
-                            child: _ikon(),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 14,
-                        right: 14,
-                        bottom: 14,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              menu.judul,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              menu.subjudul,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: .85),
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+            Text(
+              menu.subjudul,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
             ),
-          ),
+          ],
         ),
       ),
     ),
   );
-}
-
-/// Dua bola cahaya bergerak + bayangan bawah kartu menu (port drawBehind
-/// `KartuMenuExplore`).
-class _BolaMenu extends CustomPainter {
-  _BolaMenu(this.ayun);
-  final double ayun;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(
-      Offset(size.width * .92, size.height * .08 + ayun),
-      size.height * .55,
-      Paint()..color = Colors.white.withValues(alpha: .18),
-    );
-    canvas.drawCircle(
-      Offset(size.width * .66 - ayun, size.height * 1.02),
-      size.height * .36,
-      Paint()..color = Colors.white.withValues(alpha: .10),
-    );
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black.withValues(alpha: .38)],
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BolaMenu old) => old.ayun != ayun;
 }
 
 /// Ikon Kyrstal — port canvas `IkonKyrstal.kt`.
@@ -491,44 +341,48 @@ class _KyrstalPainter extends CustomPainter {
       w * .62,
       Paint()
         ..shader = RadialGradient(
-          colors: [const Color(0x997052E8), Colors.transparent],
+          colors: [K.accent.withValues(alpha: .6), Colors.transparent],
         ).createShader(Rect.fromCircle(center: p(.5, .55), radius: w * .62)),
     );
     isi(
       [.14, .40, .34, .58, .34, .88, .10, .68],
-      const Color(0xFFB8A6FF),
-      const Color(0xFF432CA8),
+      Color.lerp(K.accent, Colors.white, .45)!,
+      Color.lerp(K.action, Colors.black, .35)!,
     );
     isi(
       [.88, .46, .68, .60, .66, .88, .92, .70],
-      const Color(0xFF7052E8),
-      const Color(0xFF432CA8),
+      K.accent,
+      Color.lerp(K.action, Colors.black, .35)!,
     );
-    isi([.50, .02, .27, .30, .37, .38], Colors.white, const Color(0xFFD9CFFF));
+    isi(
+      [.50, .02, .27, .30, .37, .38],
+      Colors.white,
+      Color.lerp(K.accent, Colors.white, .7)!,
+    );
     isi(
       [.50, .02, .37, .38, .63, .38],
-      const Color(0xFFF2EEFF),
-      const Color(0xFFB8A6FF),
+      Color.lerp(K.accent, Colors.white, .85)!,
+      Color.lerp(K.accent, Colors.white, .45)!,
     );
     isi(
       [.50, .02, .73, .30, .63, .38],
-      const Color(0xFFD9CFFF),
-      const Color(0xFF8368F0),
+      Color.lerp(K.accent, Colors.white, .7)!,
+      Color.lerp(K.accent, Colors.white, .2)!,
     );
     isi(
       [.27, .30, .37, .38, .37, .80, .27, .70],
-      const Color(0xFFA48EFF),
-      const Color(0xFF4C33B8),
+      Color.lerp(K.accent, Colors.white, .3)!,
+      Color.lerp(K.action, Colors.black, .25)!,
     );
     isi(
       [.37, .38, .63, .38, .63, .80, .50, .98, .37, .80],
-      const Color(0xFF7052E8),
-      const Color(0xFF3C2699),
+      K.accent,
+      Color.lerp(K.action, Colors.black, .4)!,
     );
     isi(
       [.63, .38, .73, .30, .73, .70, .63, .80],
-      const Color(0xFF6344DC),
-      const Color(0xFF2B1A78),
+      K.action,
+      Color.lerp(K.action, Colors.black, .55)!,
     );
     canvas.drawPath(
       jalur([.50, .02, .73, .30, .73, .70, .50, .98, .27, .70, .27, .30]),
@@ -566,8 +420,8 @@ class _KyrstalPainter extends CustomPainter {
 /// Satu set waktu banner (Kotlin): pindah halaman 420ms, warna/label
 /// 280ms, auto-putar tiap 3800ms sejak halaman menetap.
 const _jedaOtomatis = Duration(milliseconds: 3800);
-const _durasiPindah = Duration(milliseconds: 420);
-const _durasiCepat = Duration(milliseconds: 280);
+const _durasiPindah = Duration(milliseconds: 260);
+const _durasiCepat = Duration(milliseconds: 240);
 
 class _BannerLeaderboard extends StatefulWidget {
   const _BannerLeaderboard({required this.onOpen});
@@ -586,13 +440,13 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   bool _disentuh = false;
   bool _menggulir = false;
 
-  static const _label = ['GIVEAWAY', 'LEVEL', 'CLAN'];
+  static const _label = ['Giveaway', 'Level', 'Clan'];
   static const _ikon = [KyoraIcons.gift, KyoraIcons.star, KyoraIcons.groups];
   static const _tinggiPodium = 200.0;
 
   Color _aksen(int tab) => switch (tab) {
-    0 => const Color(0xFF10B981),
-    2 => const Color(0xFF38BDF8),
+    0 => K.success,
+    2 => K.info,
     _ => K.accent,
   };
 
@@ -714,24 +568,13 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             K.space12,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(K.radiusKartu),
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
               colors: [
-                Color.alphaBlend(aksen.withValues(alpha: .22), K.card),
-                Color.alphaBlend(aksen.withValues(alpha: .06), K.card),
-                K.card,
+                aksen.withValues(alpha: .18),
+                aksen.withValues(alpha: .04),
               ],
-              stops: const [0, .55, 1],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: aksen.withValues(alpha: .16),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -739,18 +582,17 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               const Row(
                 children: [
                   Text(
-                    'LEADERBOARD',
+                    'Leaderboard',
                     maxLines: 1,
                     style: TextStyle(
                       color: K.text,
-                      fontSize: 12,
+                      fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: .8,
                     ),
                   ),
                   Expanded(
                     child: Text(
-                      'See all ›',
+                      'See all',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -767,7 +609,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .22),
+                  color: K.kacaTipis,
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Row(
@@ -779,15 +621,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               ),
               const SizedBox(height: K.space8),
               if (!_siap)
-                const SizedBox(
-                  height: _tinggiPodium,
-                  child: Center(
-                    child: Text(
-                      'Loading…',
-                      style: TextStyle(color: K.muted, fontSize: 12),
-                    ),
-                  ),
-                )
+                const Skeleton(height: _tinggiPodium, radius: K.radiusKartu)
               else ...[
                 SizedBox(
                   height: _tinggiPodium,
@@ -847,9 +681,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
     final isi = aktif ? warna : K.muted;
     final chip = AnimatedContainer(
       duration: _durasiCepat,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: aktif ? .20 : 0),
+        color: aktif ? K.kacaKuat : Colors.transparent,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
@@ -864,7 +698,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isi,
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1006,7 +840,7 @@ class _PodiumHalamanState extends State<_PodiumHalaman>
   /// Balok naik 540ms easeOutCubic saat pertama muncul.
   late final AnimationController _naik = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: const Duration(milliseconds: 260),
   );
 
   @override
@@ -1032,9 +866,16 @@ class _PodiumHalamanState extends State<_PodiumHalaman>
   Widget build(BuildContext context) {
     if (widget.baris.isEmpty) {
       return Center(
-        child: Text(
-          widget.kosong,
-          style: const TextStyle(color: K.muted, fontSize: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(KyoraIcons.groups, color: K.muted, size: 32),
+            const SizedBox(height: 8),
+            Text(
+              widget.kosong,
+              style: const TextStyle(color: K.muted, fontSize: 12.5),
+            ),
+          ],
         ),
       );
     }
@@ -1080,8 +921,8 @@ class _KolomPodium extends StatelessWidget {
   /// Warna medali: 1 aksen, 2 biru, 3 perak (sama `warnaPeringkat`).
   Color get _medali => switch (posisi) {
     1 => K.accent,
-    2 => const Color(0xFF3B82F6),
-    _ => const Color(0xFFC0C7D4),
+    2 => K.info,
+    _ => K.member,
   };
 
   @override
@@ -1277,10 +1118,10 @@ class _Mahkota extends CustomPainter {
     canvas.drawPath(
       bentuk,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+          colors: [Color.lerp(K.gold, Colors.white, .45)!, K.gold],
         ).createShader(Offset.zero & size),
     );
   }

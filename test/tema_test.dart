@@ -11,9 +11,9 @@ void main() {
       expect(K.latarTengah, const Color(0xFF16151D));
       expect(K.latarBawah, const Color(0xFF111017));
       expect(K.sheetSurface, const Color(0xFF141319));
-      expect(K.kartuTipis, const Color(0x0DFFFFFF));
-      expect(K.secondary, const Color(0x1FFFFFFF));
-      expect(K.borderFill, const Color(0x24FFFFFF));
+      expect(K.kartuTipis, const Color(0x14D9DCE4)); // kaca tipis 8%
+      expect(K.secondary, const Color(0x1FD9DCE4)); // kaca sedang 12%
+      expect(K.borderFill, const Color(0x2ED9DCE4)); // kaca kuat 18%
       expect(K.garisForm, const Color(0x40FFFFFF));
       expect(K.hairline, const Color(0x1FFFFFFF));
       expect(K.hairlineSoft, const Color(0x0FFFFFFF));
@@ -27,7 +27,7 @@ void main() {
       expect(K.success, const Color(0xFF22C55E));
       expect(K.admin, const Color(0xFF1D9BF0));
       expect(K.member, const Color(0xFF9C97AC));
-      expect(K.input, const Color(0x1AFFFFFF));
+      expect(K.input, const Color(0x1FD9DCE4)); // kaca sedang 12%
       expect(K.kolomPopup, const Color(0x17FFFFFF));
     });
 

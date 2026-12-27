@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/common.dart';
 
 /// Kotak masuk masukan pengguna — port `SystemScreen.kt` Kotlin.
 /// Khusus Developer/Admin (dijaga pemanggil di Chat Manager + push),
@@ -82,7 +83,7 @@ class _SystemScreenState extends State<SystemScreen> {
                           'System',
                           style: TextStyle(
                             color: K.text,
-                            fontSize: 18,
+                            fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -98,39 +99,36 @@ class _SystemScreenState extends State<SystemScreen> {
             ),
             Expanded(
               child: _memuat
-                  ? const Center(
-                      child: Text(
-                        'Memuat…',
-                        style: TextStyle(color: K.muted, fontSize: 12),
-                      ),
+                  ? ListView(
+                      padding: EdgeInsets.fromLTRB(pad, 12, pad, 24),
+                      children: const [
+                        Skeleton(height: 110, radius: K.radiusBaris),
+                        SizedBox(height: 10),
+                        Skeleton(height: 110, radius: K.radiusBaris),
+                        SizedBox(height: 10),
+                        Skeleton(height: 110, radius: K.radiusBaris),
+                      ],
                     )
                   : _galat != null && _items.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: pad),
-                        child: Text(
-                          _galat!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: K.rose, fontSize: 12),
-                        ),
-                      ),
+                  ? StatusPanel(
+                      title: 'Masukan belum bisa dimuat',
+                      subtitle: _galat,
+                      icon: KyoraIcons.cloudOff,
+                      onRetry: _siklus,
                     )
                   : _items.isEmpty
-                  ? const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(KyoraIcons.campaign, color: K.muted, size: 30),
-                          SizedBox(height: 8),
-                          Text(
-                            'Belum ada masukan',
-                            style: TextStyle(color: K.muted, fontSize: 12),
-                          ),
-                        ],
-                      ),
+                  ? const StatusPanel(
+                      title: 'Belum ada masukan',
+                      subtitle: 'Masukan pengguna tampil di sini.',
+                      icon: KyoraIcons.campaign,
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+                      padding: EdgeInsets.fromLTRB(
+                        pad,
+                        12,
+                        pad,
+                        K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
+                      ),
                       itemCount: _items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, i) => _KartuSystem(_items[i]),
@@ -182,10 +180,10 @@ class _KartuSystem extends StatelessWidget {
         'ID ${item.fromId.length > 10 ? item.fromId.substring(item.fromId.length - 10) : item.fromId}',
     ].join(' · ');
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: K.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(K.radiusBaris),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,10 +226,10 @@ class _KartuSystem extends StatelessWidget {
                             borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
-                            'FEEDBACK',
+                            'Masukan',
                             style: TextStyle(
                               color: K.accent,
-                              fontSize: 8,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
@@ -242,14 +240,14 @@ class _KartuSystem extends StatelessWidget {
                       item.title.isEmpty ? 'Masukan' : item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 9.5),
+                      style: const TextStyle(color: K.muted, fontSize: 11),
                     ),
                   ],
                 ),
               ),
               Text(
                 _tanggal,
-                style: const TextStyle(color: K.muted, fontSize: 9),
+                style: const TextStyle(color: K.muted, fontSize: 10.5),
               ),
             ],
           ),
@@ -258,8 +256,8 @@ class _KartuSystem extends StatelessWidget {
             item.body,
             style: TextStyle(
               color: K.text.withValues(alpha: .92),
-              fontSize: 11.5,
-              height: 17 / 11.5,
+              fontSize: 12.5,
+              height: 18 / 12.5,
             ),
           ),
           const SizedBox(height: 10),
@@ -268,8 +266,8 @@ class _KartuSystem extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: K.border.withValues(alpha: .16),
-              borderRadius: BorderRadius.circular(10),
+              color: K.kacaSedang,
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
@@ -292,7 +290,7 @@ class _KartuSystem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: K.text,
-                                fontSize: 10.5,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -303,7 +301,7 @@ class _KartuSystem extends StatelessWidget {
                             maxLines: 1,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 8.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -314,7 +312,10 @@ class _KartuSystem extends StatelessWidget {
                           info,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: K.muted, fontSize: 9),
+                          style: const TextStyle(
+                            color: K.muted,
+                            fontSize: 10.5,
+                          ),
                         ),
                     ],
                   ),

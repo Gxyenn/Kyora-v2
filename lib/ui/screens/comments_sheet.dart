@@ -401,16 +401,16 @@ class _CommentsSheetState extends State<CommentsSheet> {
               child: Row(
                 children: [
                   Container(
-                    width: 30,
-                    height: 30,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: K.primaryBrush,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       _tab == 1 ? KyoraIcons.gift : KyoraIcons.chatBubble,
-                      color: K.accent,
-                      size: 18,
+                      color: Colors.white,
+                      size: 17,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -422,7 +422,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                           _tab == 1 ? 'Gift' : 'Komentar',
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -.2,
                           ),
@@ -431,7 +431,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
                           _tab == 1
                               ? 'Giveaway Premium di episode ini'
                               : 'Bahas episode ini bersama yang lain',
-                          style: const TextStyle(color: K.muted, fontSize: 9.5),
+                          style: const TextStyle(
+                            color: K.muted,
+                            fontSize: 10.5,
+                          ),
                         ),
                       ],
                     ),
@@ -446,10 +449,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
                       ),
                     ),
                   if (!inline)
-                    IconButton(
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(KyoraIcons.close, size: 20),
+                    KyoraTombolTutup(
+                      onTap: () => Navigator.of(context).maybePop(),
                     ),
                 ],
               ),
@@ -488,7 +489,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: K.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(K.radiusBaris),
           ),
           child: Row(
             children: [
@@ -514,7 +515,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                   ],
                 ),
               ),
-              Icon(KyoraIcons.chevronRight, color: K.muted, size: 16),
+              Icon(KyoraIcons.chevronRight, color: K.accent, size: 16),
             ],
           ),
         ),
@@ -646,7 +647,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: K.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(K.radiusBaris),
                     ),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,12 +686,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 6,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: _populer == populer
-                        ? K.accent.withValues(alpha: .28)
-                        : Colors.white.withValues(alpha: .06),
+                    color: _populer == populer ? K.pilihanBrush : K.kacaSedang,
                     borderRadius: BorderRadius.circular(50),
                   ),
                   child: Text(
@@ -773,6 +772,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
               onPressed: () async {
                 final ok = await showDialog<bool>(
                   context: context,
+                  barrierColor: Colors.black.withValues(alpha: 0.6),
                   builder: (_) => GiftDialog(
                     contextKind: 'komentar',
                     episodeSlug: widget.episodeSlug,
@@ -988,7 +988,7 @@ class _TabKomentarGift extends StatelessWidget {
     height: 42,
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
+      color: K.kacaTipis,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
@@ -1004,9 +1004,7 @@ class _TabKomentarGift extends StatelessWidget {
                     : const Duration(milliseconds: 200),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: aktif == i
-                      ? K.accent.withValues(alpha: .28)
-                      : Colors.transparent,
+                  color: aktif == i ? K.kacaKuat : Colors.transparent,
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
@@ -1040,10 +1038,10 @@ class _ReplyToggle extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: K.accent.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1082,19 +1080,21 @@ class _CommentNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: K.surface,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(K.radiusKartu),
     ),
     child: Column(
       children: [
+        Icon(KyoraIcons.chatBubble, size: 32, color: K.accent),
+        const SizedBox(height: 8),
         Text(
           title,
           style: const TextStyle(
             color: K.text,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 3),
@@ -1105,7 +1105,11 @@ class _CommentNote extends StatelessWidget {
         ),
         if (onRetry != null) ...[
           const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: Icon(KyoraIcons.refresh, size: 16, color: K.accent),
+            label: const Text('Coba lagi'),
+          ),
         ],
       ],
     ),
@@ -1221,7 +1225,8 @@ class _CommentTile extends StatelessWidget {
                           adminTagStyle: comment.authorAdminTagStyle,
                         ),
                         avatarFrame: comment.authorAvatarFrame,
-                        warna: comment.authorAdmin ? K.admin : K.text,
+                        // Nama admin tidak biru; biru hanya badge/centang.
+                        warna: K.text,
                         fontSize: compact ? 12 : 12.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1245,8 +1250,8 @@ class _CommentTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        KyoraIcons.person,
-                        size: 9,
+                        KyoraIcons.bookmark,
+                        size: 11,
                         color: K.accent.withValues(alpha: .85),
                       ),
                       const SizedBox(width: 3),
@@ -1254,9 +1259,8 @@ class _CommentTile extends StatelessWidget {
                         'Disematkan',
                         style: TextStyle(
                           color: K.accent.withValues(alpha: .85),
-                          fontSize: 10,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: .2,
                         ),
                       ),
                     ],
@@ -1315,8 +1319,8 @@ class _CommentTile extends StatelessWidget {
                     comment.body,
                     style: TextStyle(
                       color: K.text,
-                      fontSize: compact ? 14 : 15,
-                      height: 21 / 15,
+                      fontSize: compact ? 13 : 14,
+                      height: 20 / 14,
                     ),
                   ),
                 const SizedBox(height: 4),
@@ -1374,7 +1378,7 @@ class _ActionLabel extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
           color: color.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(50),
@@ -1382,7 +1386,7 @@ class _ActionLabel extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 14, color: color),
             const SizedBox(width: 4),
             Text(
               label,

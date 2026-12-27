@@ -64,11 +64,14 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   Widget build(BuildContext context) {
     final m = context.watch<AppState>().remoteConfig?.maintenance;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.symmetric(
+              horizontal: KyoraDimensScope.of(context).paddingLayar + 12,
+              vertical: 28,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -115,6 +118,12 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                 ],
                 const SizedBox(height: 22),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
                   onPressed: _checking ? null : _cek,
                   icon: _checking
                       ? const SizedBox(
@@ -163,11 +172,14 @@ class _BanScreenState extends State<BanScreen> {
         ? DateTime.fromMillisecondsSinceEpoch(until).difference(DateTime.now())
         : null;
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.symmetric(
+              horizontal: KyoraDimensScope.of(context).paddingLayar + 12,
+              vertical: 28,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -219,12 +231,19 @@ class _BanScreenState extends State<BanScreen> {
                 ],
                 const SizedBox(height: 22),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
                   onPressed: _checking ? null : _cek,
                   icon: const Icon(KyoraIcons.refresh, size: 18),
                   label: Text(_checking ? 'Memeriksa…' : 'Periksa status'),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () async {
                     await context.read<AppState>().signOut();
                   },
@@ -277,11 +296,14 @@ class _PerluMasukUlangScreenState extends State<PerluMasukUlangScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: K.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
+            padding: EdgeInsets.symmetric(
+              horizontal: KyoraDimensScope.of(context).paddingLayar + 12,
+              vertical: 28,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -320,6 +342,12 @@ class _PerluMasukUlangScreenState extends State<PerluMasukUlangScreen> {
                 ],
                 const SizedBox(height: 22),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
                   onPressed: app.busy ? null : () => app.signOut(),
                   icon: const Icon(KyoraIcons.logout, size: 18),
                   label: const Text('Keluar dan masuk lagi'),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/clan_ui.dart';
 import '../widgets/papan_clan.dart';
 
 /// Papan peringkat Clan — paritas dengan `ClanPeringkat.kt` di Kotlin.
@@ -11,6 +12,6 @@ class ClanPeringkatScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.transparent,
     appBar: AppBar(title: const Text('Peringkat Clan')),
-    body: const SafeArea(child: PapanClan()),
+    body: const LatarClan(child: SafeArea(child: PapanClan())),
   );
 }
