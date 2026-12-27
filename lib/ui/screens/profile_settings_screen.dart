@@ -651,7 +651,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     children: [
                       Material(
                         color: K.kartuTipis,
-                        borderRadius: BorderRadius.circular(14),
+                        shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: () => Navigator.of(context).maybePop(),
@@ -754,16 +754,20 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             _identitasCard(user),
                             const SizedBox(height: 16),
                             _kartu(
-                              KyoraIcons.verified,
+                              Icons.workspace_premium_rounded,
                               'Lencana & bingkai',
                               _lencanaCard(context, user),
-                            ),
+      warna: K.gold,
+      keterangan: 'Hiasan nama dan avatar',
+    ),
                             const SizedBox(height: 16),
                             _kartu(
-                              KyoraIcons.lock,
+                              Icons.shield_rounded,
                               'Privasi aktivitas',
                               _privasiCard(context),
-                            ),
+      warna: const Color(0xFFF472B6),
+      keterangan: 'Siapa yang bisa melihat',
+    ),
                           ],
                         ),
                 ),
@@ -784,7 +788,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final handleKotor =
         _handle.text.trim().replaceFirst(RegExp(r'^@+'), '') != user.handle;
     return _kartu(
-      KyoraIcons.person,
+      Icons.badge_rounded,
       'Identitas',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -795,8 +799,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             maxLength: 24,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Nama tampilan',
+              prefixIcon: Icon(Icons.person_rounded, size: 19, color: K.accent),
               counterText: '',
             ),
           ),
@@ -818,8 +823,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Bio singkat',
+              prefixIcon: Icon(Icons.notes_rounded, size: 19, color: K.accent),
               counterText: '',
             ),
           ),
@@ -841,9 +847,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
-              prefixText: '@',
+            decoration: InputDecoration(
               hintText: 'username',
+              prefixIcon: Icon(Icons.alternate_email_rounded, size: 19, color: K.accent),
               counterText: '',
             ),
           ),
@@ -865,6 +871,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
         ],
       ),
+      warna: const Color(0xFF34D399),
+      keterangan: 'Nama, bio, dan username',
     );
   }
 
@@ -929,6 +937,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     ),
                     const SizedBox(width: 8),
                   ],
+                  if (!memuat) ...[
+                    Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: bisa ? Colors.white : K.muted,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
                     child: Text(
                       memuat ? 'Menyimpan…' : label,
@@ -950,7 +966,39 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  Widget _kartu(IconData icon, String judul, Widget child) => Container(
+  /// Ikon kaca: isian gradasi transparan sewarna ikon dengan glow lembut.
+  Widget _ikonKaca(IconData icon, Color warna, {double ukuran = 40}) =>
+      Container(
+        width: ukuran,
+        height: ukuran,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ukuran * .36),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              warna.withValues(alpha: .32),
+              warna.withValues(alpha: .08),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: warna.withValues(alpha: .22),
+              blurRadius: 14,
+              blurStyle: BlurStyle.outer,
+            ),
+          ],
+        ),
+        child: Icon(icon, color: warna, size: ukuran * .52),
+      );
+
+  Widget _kartu(
+    IconData icon,
+    String judul,
+    Widget child, {
+    Color? warna,
+    String keterangan = '',
+  }) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: K.surface,
@@ -961,26 +1009,30 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       children: [
         Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: K.pilihanBrush,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, color: K.accent, size: 19),
-            ),
+            _ikonKaca(icon, warna ?? K.accent),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                judul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (keterangan.isNotEmpty)
+                    Text(
+                      keterangan,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                ],
               ),
             ),
           ],
@@ -1001,7 +1053,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       '',
     );
     return _kartu(
-      KyoraIcons.image,
+      Icons.account_circle_rounded,
       'Foto profil',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1103,13 +1155,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             children: [
               _tombolKecil(
                 'Ganti foto',
-                KyoraIcons.image,
+                Icons.photo_camera_rounded,
                 busy ? null : _gantiAvatar,
                 utama: true,
               ),
               _tombolKecil(
                 'Hapus foto',
-                KyoraIcons.deleteSweep,
+                Icons.delete_rounded,
                 busy ? null : _hapusFoto,
                 bahaya: true,
               ),
@@ -1169,6 +1221,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ],
         ],
       ),
+      warna: K.accent,
+      keterangan: 'Tampil di semua tempat',
     );
   }
 
@@ -1202,8 +1256,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 15, color: warna),
-                const SizedBox(width: 6),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: warna.withValues(alpha: .18),
+                  ),
+                  child: Icon(icon, size: 14, color: warna),
+                ),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     label,
@@ -1227,7 +1289,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   Widget _bannerCard(BuildContext context, UserProfile user) {
     final boleh = context.read<AppState>().premiumAccess;
     return _kartu(
-      KyoraIcons.image,
+      Icons.wallpaper_rounded,
       'Banner profil',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1260,14 +1322,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               children: [
                 _tombolKecil(
                   _bgUrl.isEmpty ? 'Unggah banner' : 'Ganti banner',
-                  KyoraIcons.image,
+                  Icons.add_photo_alternate_rounded,
                   _busy ? null : _pilihBanner,
                   utama: true,
                 ),
                 if (_bgUrl.isNotEmpty)
                   _tombolKecil(
                     'Atur posisi',
-                    KyoraIcons.aspectRatio,
+                    Icons.crop_rounded,
                     _busy
                         ? null
                         : () async {
@@ -1296,7 +1358,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 if (_bgUrl.isNotEmpty)
                   _tombolKecil(
                     'Hapus banner',
-                    KyoraIcons.deleteSweep,
+                    Icons.delete_rounded,
                     _busy ? null : _hapusBanner,
                     bahaya: true,
                   ),
@@ -1311,6 +1373,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               ),
               child: SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
+                secondary: _ikonKaca(
+                  Icons.blur_on_rounded,
+                  const Color(0xFF38BDF8),
+                  ukuran: 36,
+                ),
                 title: const Text(
                   'Buramkan banner',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -1367,7 +1434,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             const SizedBox(height: 6),
             TextButton.icon(
               onPressed: _busy ? null : _pilihVideoBanner,
-              icon: const Icon(Icons.movie_outlined, size: 16),
+              icon: const Icon(Icons.movie_creation_rounded, size: 16),
               label: const Text('Pilih video MP4 (tanpa suara)'),
             ),
             const Text(
@@ -1378,6 +1445,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ],
         ],
       ),
+      warna: const Color(0xFF38BDF8),
+      keterangan: 'Latar halaman profilmu',
     );
   }
 
@@ -1936,10 +2005,12 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
           child: SwitchListTile.adaptive(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            secondary: Icon(
-              (_activityPublic ?? true) ? KyoraIcons.lockOpen : KyoraIcons.lock,
-              color: K.accent,
-              size: 20,
+            secondary: _ikonKaca(
+              (_activityPublic ?? true)
+                  ? Icons.public_rounded
+                  : Icons.lock_rounded,
+              const Color(0xFFF472B6),
+              ukuran: 36,
             ),
             title: const Text(
               'Aktivitas publik',
