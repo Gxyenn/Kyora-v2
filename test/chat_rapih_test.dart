@@ -129,7 +129,10 @@ void main() {
             .widgetList<Container>(find.byType(Container))
             .map((c) => c.decoration)
             .whereType<BoxDecoration>()
-            .where((d) => d.gradient != null && d.borderRadius == sudutGelembung(false));
+            .where((d) =>
+                d.gradient != null &&
+                (d.borderRadius == sudutGelembung(false) ||
+                    d.borderRadius == sudutGelembung(true)));
         expect(gelembung, isNotEmpty);
         expect(gelembung.every((d) => d.gradient == null), isTrue);
 
