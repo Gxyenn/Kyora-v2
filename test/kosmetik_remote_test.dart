@@ -173,51 +173,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    testWidgets('tombol Donate tampil; dialog tanpa tautan menonaktifkan '
-        'Buka Saweria', (tester) async {
-      app.user = UserProfile.fromJson({
-        'id': 'u1',
-        'email': 'budi@gmail.com',
-        'public_id': 'KYR123',
-      });
-      app.remoteConfig = RemoteConfig.fromJson({});
-      await pumpLeaderboard(tester);
-      expect(find.text('Donate'), findsOneWidget);
-      expect(find.text('Dukung Kyora lewat Saweria'), findsOneWidget);
-
-      await tester.tap(find.text('Donate'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dukung Kyora'), findsOneWidget);
-      expect(find.text('KYR123'), findsOneWidget);
-      expect(find.text('bu***@gmail.com'), findsOneWidget);
-      expect(find.text('Donasi belum dibuka.'), findsOneWidget);
-      // Centang persetujuan pun tidak mengaktifkan tanpa saweria_url.
-      await tester.tap(find.byType(Checkbox));
-      await tester.pump();
-      final tombol = tester.widget<InkWell>(
-        find.ancestor(
-          of: find.text('Buka Saweria'),
-          matching: find.byType(InkWell),
-        ),
-      );
-      expect(tombol.onTap, isNull);
-    });
-
-    testWidgets('dialog donasi tanpa login meminta masuk dulu', (tester) async {
+    testWidgets('leaderboard tanpa tombol donasi', (tester) async {
       app.remoteConfig = RemoteConfig.fromJson({
         'donation': {'saweria_url': 'https://saweria.co/kyora'},
       });
       await pumpLeaderboard(tester);
-      await tester.tap(find.text('Donate'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Masuk ke akun Kyora dulu supaya donasimu bisa tertaut ke leaderboard.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Donasi belum dibuka.'), findsNothing);
-      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('Donate'), findsNothing);
+      expect(find.text('Belum ada giveaway'), findsOneWidget);
     });
 
     testWidgets('ProfileBackdrop kosong = latar polos; GIF memuat skeleton '

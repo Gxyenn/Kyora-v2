@@ -8,6 +8,8 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/papan_intip.dart';
+import '../widgets/podium_papan.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
@@ -918,6 +920,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         avatar: e.avatarUrl,
         userId: e.userId,
         frame: e.avatarFrame,
+        papan: 'giveaway',
         centang: warnaCentang(
           admin: e.role == 'admin',
           tag: e.tag,
@@ -942,6 +945,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         avatar: e.avatarUrl,
         userId: e.userId,
         frame: e.avatarFrame,
+        papan: 'level',
         centang: warnaCentang(
           admin: e.role == 'admin',
           tag: e.tag,
@@ -989,7 +993,9 @@ class _PapanBaris {
     this.clanLevel = 0,
     this.userId = '',
     this.clanId = '',
+    this.papan = '',
   });
+  final String papan;
   final int rank;
   final String nama, avatar, nilai, frame;
   final Color? centang;
@@ -1105,17 +1111,36 @@ class _KolomPodium extends StatelessWidget {
       _ => 32.0,
     };
     final medali = _medali;
+    final pemain = b;
+    // Ketuk pemain = intip; area lain tetap membuka leaderboard. Podium clan
+    // memakai ketukan badge-nya sendiri.
+    final intip = pemain == null || pemain.userId.isEmpty
+        ? null
+        : () => intipPeringkat(
+            context,
+            userId: pemain.userId,
+            nama: pemain.nama,
+            avatar: pemain.avatar,
+            rank: pemain.rank,
+            papan: pemain.papan,
+            nilai: pemain.nilai,
+            bingkai: pemain.frame,
+            centang: pemain.centang,
+            bingkaiCentang: pemain.bingkaiCentang,
+          );
     return Expanded(
       flex: flex,
-      child: Opacity(
-        opacity: kemajuan,
-        child: Column(
+      child: GestureDetector(
+        onTap: intip,
+        child: Opacity(
+          opacity: kemajuan,
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             if (juara && b != null)
               const Padding(
                 padding: EdgeInsets.only(bottom: 2),
-                child: CustomPaint(size: Size(24, 14), painter: _Mahkota()),
+                child: CustomPaint(size: Size(24, 14), painter: MahkotaJuara()),
               ),
             if (b?.clanTag != null)
               SizedBox(
@@ -1262,40 +1287,10 @@ class _KolomPodium extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// Mahkota emas kecil di atas juara 1.
-class _Mahkota extends CustomPainter {
-  const _Mahkota();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final bentuk = Path()
-      ..moveTo(w * .08, h)
-      ..lineTo(0, h * .2)
-      ..lineTo(w * .3, h * .55)
-      ..lineTo(w * .5, 0)
-      ..lineTo(w * .7, h * .55)
-      ..lineTo(w, h * .2)
-      ..lineTo(w * .92, h)
-      ..close();
-    canvas.drawPath(
-      bentuk,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Mahkota oldDelegate) => false;
 }

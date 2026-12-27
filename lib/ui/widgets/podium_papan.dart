@@ -303,9 +303,14 @@ class _BannerTigaState extends State<BannerTiga>
         K.space12,
       ),
       decoration: BoxDecoration(
-        color: K.card,
-        borderRadius: BorderRadius.circular(K.radiusKartu),
-        border: Border.all(color: K.hairlineSoft),
+        // Cahaya aksen dari belakang juara.
+        gradient: RadialGradient(
+          center: const Alignment(0, -.35),
+          radius: 1,
+          colors: [Color.alphaBlend(aksen.withValues(alpha: .26), K.card), K.card],
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: aksen.withValues(alpha: .18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,6 +394,11 @@ class _KolomPodium extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            if (juara && b != null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: CustomPaint(size: Size(26, 16), painter: MahkotaJuara()),
+              ),
             if (b?.lencanaClan case final lencana?)
               SizedBox(
                 height: ukuranAvatar + 8,
@@ -409,6 +419,14 @@ class _KolomPodium extends StatelessWidget {
                     color: juara ? medali : medali.withValues(alpha: 0.55),
                     width: juara ? 2.5 : 2,
                   ),
+                  boxShadow: [
+                    if (juara)
+                      BoxShadow(
+                        color: medali.withValues(alpha: .5),
+                        blurRadius: 22,
+                        blurStyle: BlurStyle.outer,
+                      ),
+                  ],
                 ),
                 child: b != null
                     ? AvatarPapan(
@@ -543,4 +561,35 @@ class _BalokPodium extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Mahkota emas di atas juara 1.
+class MahkotaJuara extends CustomPainter {
+  const MahkotaJuara();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final bentuk = Path()
+      ..moveTo(w * .08, h)
+      ..lineTo(0, h * .2)
+      ..lineTo(w * .3, h * .55)
+      ..lineTo(w * .5, 0)
+      ..lineTo(w * .7, h * .55)
+      ..lineTo(w, h * .2)
+      ..lineTo(w * .92, h)
+      ..close();
+    canvas.drawPath(
+      bentuk,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(MahkotaJuara oldDelegate) => false;
 }
