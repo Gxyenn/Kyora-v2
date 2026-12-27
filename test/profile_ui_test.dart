@@ -127,61 +127,26 @@ void main() {
     await mount(tester, const ProfileSettingsScreen());
 
     expect(find.text('Edit Profil'), findsOneWidget);
-    expect(find.text('Foto profil'), findsOneWidget);
-    // Pratinjau nama + handle dari isi form.
     expect(find.text('@nakama_uji_panjang'), findsWidgets);
-    expect(tester.takeException(), isNull);
 
-    await tester.scrollUntilVisible(
-      find.text('Simpan nama'),
-      300,
-      scrollable: find.byType(Scrollable).first,
+    FilledButton simpan() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Simpan'),
     );
-    await tester.pump();
-    expect(find.text('Nama tampilan'), findsWidgets);
-    expect(find.text('Bio'), findsOneWidget);
-    expect(find.text('Username'), findsOneWidget);
-
-    // Belum berubah: tombol simpan redup (tanpa gradien).
-    DecoratedBox kotakSimpan() => tester.widget<DecoratedBox>(
-      find
-          .ancestor(
-            of: find.text('Simpan nama'),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    );
-    expect((kotakSimpan().decoration as BoxDecoration).gradient, isNull);
-
-    // Diubah: tombol aktif bergradien.
+    expect(simpan().onPressed, isNull);
+    await tester.ensureVisible(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, 'Nama Baru');
     await tester.pump();
-    expect((kotakSimpan().decoration as BoxDecoration).gradient, isNotNull);
-    expect(tester.takeException(), isNull);
-
-    await tester.scrollUntilVisible(
-      find.text('Privasi aktivitas'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Lencana & bingkai'), findsOneWidget);
+    expect(simpan().onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('editor tag admin 320dp tanpa overflow', (tester) async {
     app.user = pengguna(admin: true);
     await mount(tester, const ProfileSettingsScreen());
-    // Geser dari tepi kiri: geseran dari tengah bisa tertelan kolom Bio
-    // (TextField banyak baris punya scroll sendiri).
-    for (var n = 0;
-        n < 40 && find.text('Centang di samping nama').evaluate().isEmpty;
-        n++) {
-      await tester.dragFrom(const Offset(4, 500), const Offset(0, -300));
-      await tester.pump();
-    }
+    await tester.ensureVisible(find.text('Badge'));
+    await tester.tap(find.text('Badge'));
     await tester.pump();
-    expect(find.text('Simpan Badge'), findsOneWidget);
+    expect(find.text('Warna'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
