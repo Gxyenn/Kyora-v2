@@ -38,17 +38,10 @@ class PodiumClan extends StatelessWidget {
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                // Blok warna clan solid, teks onColor (§2.3).
-                color: warnaHexClan(c.warnaHex),
-                borderRadius: BorderRadius.circular(K.radiusPil),
-              ),
+              color: warnaHexClan(c.warnaHex).withValues(alpha: .7),
               child: Text(
                 c.tag.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: onColor(warnaHexClan(c.warnaHex)),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                 ),
@@ -70,7 +63,7 @@ class PodiumClan extends StatelessWidget {
             ),
             Text(
               '${ribuan(c.memberCount)}/${ribuan(c.maxMembers)}',
-              style: TextStyle(fontSize: 11, color: K.textMuted),
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
             ),
             const SizedBox(height: 8),
             Container(
@@ -79,19 +72,17 @@ class PodiumClan extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                // Balok podium blok warna solid + angka onColor (§2.3).
-                color: warna[i],
+                color: warna[i].withValues(alpha: .25),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12),
+                  top: Radius.circular(16),
                 ),
               ),
               child: Text(
                 '${i + 1}',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: onColor(warna[i]),
-                  fontFeatures: KyoraTeks.fiturAngkaTabular,
+                  color: warna[i],
                 ),
               ),
             ),
@@ -103,22 +94,21 @@ class PodiumClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
     decoration: BoxDecoration(
-      // Banner podium: glow aksen maks 8% di atas surface1.
-      gradient: LinearGradient(
+      gradient: const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          K.accent.withValues(alpha: K.glowMaks),
-          K.surface1,
-        ],
+        colors: [Color(0xFF2AAE9C), Color(0xFF0C3B36)],
       ),
-      borderRadius: BorderRadius.circular(K.radiusKartu),
+      borderRadius: BorderRadius.circular(22),
     ),
     child: Column(
       children: [
-        Text('Clan Teratas', style: KyoraTeks.judulSeksi),
+        const Text(
+          'Clan Teratas',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -139,78 +129,62 @@ class BarisClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, warna) = switch (clan.membershipType) {
-      'invite_only' => ('Undangan', K.info),
+      'invite_only' => ('Undangan', const Color(0xFFB794F6)),
       'approval' => ('Persetujuan', emasClan),
       _ => ('Terbuka', K.success),
     };
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(K.radiusBaris),
       child: KartuClan(
-        padding: 0,
-        radius: K.radiusBaris,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              if (nomor != null)
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '$nomor',
-                    style: TextStyle(
-                      color: K.textSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: KyoraTeks.fiturAngkaTabular,
-                    ),
-                  ),
-                ),
+        padding: 12,
+        child: Row(
+          children: [
+            if (nomor != null)
               SizedBox(
-                width: 92,
-                child: FittedBox(
-                  child: PlatClan(
-                    tag: clan.tag,
-                    emblem: clan.emblem,
-                    warna: warnaHexClan(clan.warnaHex),
-                    level: clan.level,
+                width: 28,
+                child: Text(
+                  '$nomor',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            SizedBox(
+              width: 92,
+              child: FittedBox(
+                child: PlatClan(
+                  tag: clan.tag,
+                  emblem: clan.emblem,
+                  warna: warnaHexClan(clan.warnaHex),
+                  level: clan.level,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    clan.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      clan.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                  Text(
+                    'Lv ${clan.level}',
+                    style: const TextStyle(
+                      color: emasClan,
+                      fontWeight: FontWeight.w800,
                     ),
-                    Text(
-                      'Lv ${clan.level}',
-                      style: const TextStyle(
-                        color: emasClan,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '${ribuan(clan.memberCount)}/${ribuan(clan.maxMembers)} · Min. Lv ${ribuan(clan.minLevel)}',
-                      style: TextStyle(color: K.textMuted, fontSize: 11.5),
-                    ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    '${ribuan(clan.memberCount)}/${ribuan(clan.maxMembers)} · Min. Lv ${ribuan(clan.minLevel)}',
+                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                  ),
+                ],
               ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: TagChip(label: label, warna: warna),
-                ),
-              ),
-            ],
-          ),
+            ),
+            TagChip(label: label, warna: warna),
+          ],
         ),
       ),
     );
@@ -227,16 +201,11 @@ class TagChip extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
     decoration: BoxDecoration(
       color: warna.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(K.radiusPil),
+      borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
       label,
-      maxLines: 1,
-      style: TextStyle(
-        color: K.teksMakna(warna),
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-      ),
+      style: TextStyle(color: warna, fontSize: 11, fontWeight: FontWeight.w800),
     ),
   );
 }

@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/app_state.dart';
-import '../kyora_icons.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
+import '../widgets/kyora_logo.dart';
 import 'onboarding_screen.dart';
 import 'splash_screen.dart';
 
@@ -42,10 +41,7 @@ class LoginScreen extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal:
-                          KyoraDimensScope.of(context).paddingLayar + 12,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -60,18 +56,21 @@ class LoginScreen extends StatelessWidget {
                                 child: KyoraMascotCard(size: 104),
                               ),
                               const SizedBox(height: 26),
-                              Text(
+                              const Text(
                                 'Masuk ke Kyora',
                                 textAlign: TextAlign.center,
-                                style: KyoraTeks.headline,
+                                style: TextStyle(
+                                  color: K.text,
+                                  fontSize: 29,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.7,
+                                ),
                               ),
                               const SizedBox(height: 8),
-                              Text(
+                              const Text(
                                 'Simpan bookmark dan riwayat tontonmu.',
                                 textAlign: TextAlign.center,
-                                style: KyoraTeks.body.copyWith(
-                                  color: K.textMuted,
-                                ),
+                                style: TextStyle(color: K.muted, fontSize: 15),
                               ),
                             ],
                           ),
@@ -101,35 +100,29 @@ class LoginScreen extends StatelessWidget {
                               ),
                               if (app.authError != null && !app.busy) ...[
                                 const SizedBox(height: 6),
-                                KyoraTombol(
-                                  label: 'Pilih akun Google',
-                                  jenis: KyoraJenisTombol.teks,
-                                  onTap: () =>
+                                TextButton(
+                                  onPressed: () =>
                                       _masuk(context, forcePicker: true),
+                                  child: Text(
+                                    'Pilih akun Google',
+                                    style: TextStyle(
+                                      color: K.accent,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
+                                const SizedBox(height: 4),
                                 Semantics(
                                   liveRegion: true,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        KyoraIcons.info,
-                                        size: 16,
-                                        color: K.dangerText,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          app.authError!,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: K.dangerText,
-                                            fontSize: 12,
-                                            height: 17 / 12,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  child: Text(
+                                    app.authError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: K.rose,
+                                      fontSize: 12,
+                                      height: 17 / 12,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -138,24 +131,21 @@ class LoginScreen extends StatelessWidget {
                                 alignment: WrapAlignment.center,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  Text(
+                                  const Text(
                                     'Dengan masuk, kamu menyetujui ',
-                                    style: KyoraTeks.caption,
+                                    style: TextStyle(
+                                      color: K.muted,
+                                      fontSize: 11.5,
+                                    ),
                                   ),
                                   GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
                                     onTap: () => showPrivacySheet(context),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 14,
-                                      ),
-                                      child: Text(
-                                        'Kebijakan privasi',
-                                        style: TextStyle(
-                                          color: K.accentText,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                    child: Text(
+                                      'Kebijakan Privasi',
+                                      style: TextStyle(
+                                        color: K.accent,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
@@ -193,6 +183,7 @@ class GoogleSignInButton extends StatefulWidget {
 }
 
 class _GoogleSignInButtonState extends State<GoogleSignInButton> {
+  bool _tekan = false;
   int _titik = 1;
   Timer? _timer;
 
@@ -229,72 +220,79 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
       button: true,
       enabled: !widget.busy,
       label: widget.busy ? 'Memuat' : 'Lanjutkan dengan Google',
-      child: KyoraClickable(
+      child: GestureDetector(
+        onTapDown: widget.busy ? null : (_) => setState(() => _tekan = true),
+        onTapCancel: () => setState(() => _tekan = false),
+        onTapUp: (_) => setState(() => _tekan = false),
         onTap: widget.busy ? null : widget.onTap,
-        borderRadius: BorderRadius.circular(K.radiusPil),
-        child: Container(
-          width: double.infinity,
-          height: 56,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.all(Radius.circular(K.radiusPil)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: widget.busy
-                  ? [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: K.accent,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Memuat${'.' * _titik}',
-                        style: const TextStyle(
-                          color: Color(0xFF1F1F1F),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ]
-                  : [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF1F5FF),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          'G',
-                          style: TextStyle(
-                            color: Color(0xFF4285F4),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
+        child: AnimatedScale(
+          scale: _tekan ? 0.97 : 1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Container(
+            width: double.infinity,
+            height: 60,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(60)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: widget.busy
+                    ? [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: K.accent,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Flexible(
-                        child: Text(
-                          'Lanjutkan dengan Google',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                        const SizedBox(width: 12),
+                        Text(
+                          'Memuat${'.' * _titik}',
+                          style: const TextStyle(
                             color: Color(0xFF1F1F1F),
-                            fontSize: 14,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                    ],
+                      ]
+                    : [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF1F5FF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Text(
+                            'G',
+                            style: TextStyle(
+                              color: Color(0xFF4285F4),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Flexible(
+                          child: Text(
+                            'Lanjutkan dengan Google',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xFF1F1F1F),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+              ),
             ),
           ),
         ),

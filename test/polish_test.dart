@@ -43,9 +43,7 @@ void main() {
   });
 
   group('navbar Kyora', () {
-    testWidgets('pil aktif berlabel, ketuk tab memanggil onSelect', (
-      tester,
-    ) async {
+    testWidgets('ikon saja, ketuk tab memanggil onSelect', (tester) async {
       var terpilih = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -64,8 +62,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Explore'), findsNothing);
+      expect(find.text('Home'), findsNothing);
 
       await tester.tap(find.byIcon(KyoraIcons.apps));
       await tester.pumpAndSettle();

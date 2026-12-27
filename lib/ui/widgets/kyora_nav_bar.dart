@@ -3,13 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
-import 'kyora_komponen.dart';
 
-/// Navbar bawah melayang (skill §9): pil permukaan bar (blur 24,
-/// fallback Basic). Tab aktif melebar jadi pil accent berisi ikon+label
-/// onAccent; tab diam ikon textMuted saja. Hanya untuk 5 tab utama shell
-/// (Home/Explore/Schedule/Library/Profile) — layar lain tanpa navbar.
-/// Lebar aktif mengikuti `dimens.navBarBobotAktif`.
+/// Navbar bawah melayang: dok membulat berisi ikon saja, tab aktif ditandai
+/// ubin persegi membulat bergradien aksen. Nama tab tetap ada untuk pembaca
+/// layar lewat [Semantics].
 class KyoraNavBar extends StatelessWidget {
   const KyoraNavBar({
     super.key,
@@ -34,6 +31,7 @@ class KyoraNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final tepi = dimens.kompak ? 6.0 : 8.0;
+    final sisi = dimens.navBarTinggi - tepi * 2;
     return Padding(
       padding: EdgeInsets.only(
         left: dimens.navBarPaddingH,
@@ -45,41 +43,40 @@ class KyoraNavBar extends StatelessWidget {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: dimens.navBarMaksLebar),
-          child: KyoraSurface(
-            level: KyoraSurfaceLevel.bar,
-            borderRadius: BorderRadius.circular(K.radiusPil),
-            child: SizedBox(
-              height: dimens.navBarTinggi,
-              child: LayoutBuilder(
-                builder: (context, batas) {
-                  // Bobot aktif dari dimens; sisanya berbagi rata supaya
-                  // pil aktif melebar halus tanpa menggeser tinggi dok.
-                  final bobotTotal = dimens.navBarBobotAktif + 4;
-                  final satuan = batas.maxWidth / bobotTotal;
-                  return Row(
-                    children: [
-                      for (var i = 0; i < _tabs.length; i++)
-                        _NavItem(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.circular(26),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: dimens.navBarTinggi,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _tabs.length; i++)
+                      Expanded(
+                        child: _NavItem(
                           label: _tabs[i].$1,
                           icon: _tabs[i].$2,
                           selected: i == selectedIndex,
-                          lebar:
-                              satuan *
-                              (i == selectedIndex
-                                  ? dimens.navBarBobotAktif
-                                  : 1),
-                          tinggi: dimens.navBarTinggi,
-                          tepi: tepi,
+                          sisi: sisi,
                           ukuranIkon: dimens.navBarIkon,
-                          ukuranLabel: dimens.navBarLabelSp,
                           onTap: () {
                             HapticFeedback.selectionClick();
                             onSelect(i);
                           },
                         ),
-                    ],
-                  );
-                },
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -94,85 +91,54 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    required this.lebar,
-    required this.tinggi,
-    required this.tepi,
+    required this.sisi,
     required this.ukuranIkon,
-    required this.ukuranLabel,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
-  final double lebar;
-  final double tinggi;
-  final double tepi;
+  final double sisi;
   final double ukuranIkon;
-  final double ukuranLabel;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final diam = MediaQuery.disableAnimationsOf(context);
-    final durasi = diam ? Duration.zero : const Duration(milliseconds: 220);
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: label,
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    label: label,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: durasi,
-        curve: Curves.easeOutCubic,
-        width: lebar,
-        height: tinggi,
-        child: KyoraClickable(
-          tight: true,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(50),
-          child: Padding(
-            padding: EdgeInsets.all(tepi),
-            child: AnimatedContainer(
-              duration: durasi,
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(50),
-                color: selected ? K.accent : null,
+      child: Center(
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : K.motion,
+          curve: Curves.easeOutCubic,
+          width: sisi,
+          height: sisi,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: selected ? K.primaryBrush : null,
+            boxShadow: [
+              BoxShadow(
+                color: K.action.withValues(alpha: selected ? .45 : 0),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: ukuranIkon,
-                    color: selected ? K.onAccent : K.textMuted,
-                  ),
-                  // Label hanya pada pil aktif; pelebaran slot di atasnya
-                  // yang menganimasi, label terpotong elipsis di tengah
-                  // transisi.
-                  if (selected)
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 7),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: K.onAccent,
-                            fontSize: ukuranLabel,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            ],
+          ),
+          child: Icon(
+            icon,
+            size: ukuranIkon,
+            color: selected ? Colors.white : K.muted,
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

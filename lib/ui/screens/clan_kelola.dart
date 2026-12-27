@@ -366,10 +366,7 @@ class _ClanKelolaState extends State<ClanKelola> {
   Future<void> _blacklistPengguna(Json u) async {
     final id = textOf(u['user_id']);
     if (id.isEmpty) return;
-    if (!await _yakin(
-      'Blacklist ${textOf(u['name'], 'pengguna ini')}?',
-      bahaya: true,
-    )) {
+    if (!await _yakin('Blacklist ${textOf(u['name'], 'pengguna ini')}?')) {
       return;
     }
     if (await _kirim('POST', '/clan/$_id/blacklist', {
@@ -385,37 +382,28 @@ class _ClanKelolaState extends State<ClanKelola> {
     String judul, {
     String? teks,
     String labelYa = 'Ya',
-    bool bahaya = false,
   }) async =>
       await showKyoraDialog<bool>(
         context,
         judul: judul,
         isi: teks,
         labelKonfirmasi: labelYa,
-        bahaya: bahaya,
       ) ??
       false;
 
   Future<String?> _isian(String judul, String awal, int maks) {
-    final kolom = TextEditingController(text: awal);
+    var teks = awal;
     return showKyoraDialog<String>(
       context,
       judul: judul,
-      anak: KyoraKolom(
-        controller: kolom,
+      anak: TextFormField(
+        initialValue: awal,
+        maxLength: maks,
         autofocus: true,
-        keyboardType: TextInputType.number,
-        onChanged: (v) {
-          if (v.length > maks) {
-            kolom.value = TextEditingValue(
-              text: v.substring(0, maks),
-              selection: TextSelection.collapsed(offset: maks),
-            );
-          }
-        },
+        onChanged: (v) => teks = v,
       ),
       labelKonfirmasi: 'Simpan',
-      onKonfirmasi: () => Navigator.pop(context, kolom.text.trim()),
+      onKonfirmasi: () => Navigator.pop(context, teks.trim()),
     );
   }
 
@@ -425,18 +413,16 @@ class _ClanKelolaState extends State<ClanKelola> {
     VoidCallback onTap, [
     IconData ikon = KyoraIcons.edit,
   ]) => ListTile(
-    // Baris §8 di dalam kartu seksi: min56, ikon 20, judul 14, sub caption.
-    minTileHeight: 56,
     contentPadding: EdgeInsets.zero,
-    leading: Icon(ikon, size: 20, color: K.accentText),
-    title: Text(judul, style: KyoraTeks.judulBaris),
+    leading: Icon(ikon, size: 20, color: K.accent),
+    title: Text(judul, style: const TextStyle(fontSize: 13.5)),
     subtitle: Text(
       nilai,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: KyoraTeks.caption,
+      style: const TextStyle(color: K.muted, fontSize: 12),
     ),
-    trailing: Icon(KyoraIcons.chevronRight, size: 18, color: K.textMuted),
+    trailing: const Icon(KyoraIcons.chevronRight, color: K.muted),
     onTap: _sibuk ? null : onTap,
   );
 
@@ -447,70 +433,24 @@ class _ClanKelolaState extends State<ClanKelola> {
     int min,
     int maks,
     ValueChanged<int> ubah,
-  ) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            '$judul: $nilai',
-            style: TextStyle(
-              color: K.textPrimary,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              fontFeatures: KyoraTeks.fiturAngkaTabular,
-            ),
-          ),
-        ),
-        _tombolLangkah(
-          label: 'Kurangi',
-          aktif: !_sibuk && nilai > min,
-          onTap: () => ubah((nilai - langkah).clamp(min, maks)),
-          // KyoraIcons tidak punya minus; glif teks, bukan ikon Material.
-          anak: Text(
-            '−',
-            style: TextStyle(
-              color: K.textPrimary,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        _tombolLangkah(
-          label: 'Tambah',
-          aktif: !_sibuk && nilai < maks,
-          onTap: () => ubah((nilai + langkah).clamp(min, maks)),
-          anak: Icon(KyoraIcons.plus, size: 20, color: K.textPrimary),
-        ),
-      ],
-    ),
-  );
-
-  Widget _tombolLangkah({
-    required String label,
-    required bool aktif,
-    required VoidCallback onTap,
-    required Widget anak,
-  }) => Semantics(
-    button: true,
-    enabled: aktif,
-    label: label,
-    child: Material(
-      color: K.surface2,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: aktif ? onTap : null,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Center(
-            child: Opacity(opacity: aktif ? 1 : .4, child: anak),
-          ),
-        ),
+  ) => Row(
+    children: [
+      Expanded(child: Text('$judul: $nilai')),
+      IconButton(
+        tooltip: 'Kurangi',
+        icon: const Icon(Icons.remove_rounded),
+        onPressed: _sibuk || nilai <= min
+            ? null
+            : () => ubah((nilai - langkah).clamp(min, maks)),
       ),
-    ),
+      IconButton(
+        tooltip: 'Tambah',
+        icon: const Icon(KyoraIcons.plus),
+        onPressed: _sibuk || nilai >= maks
+            ? null
+            : () => ubah((nilai + langkah).clamp(min, maks)),
+      ),
+    ],
   );
 
   Future<void> _ketikLevel(int awal) async {
@@ -535,21 +475,18 @@ class _ClanKelolaState extends State<ClanKelola> {
     final harga = intOf(_config['member_slot_price'], 5000);
     final batas = intOf(_config['member_slot_max_extra'], 1000);
     final sisa = batas - intOf(_clan['extra_member_slots']);
-    if (sisa <= 0) {
-      return Text(
-        'Batas slot tambahan sudah tercapai.',
-        style: KyoraTeks.caption,
-      );
-    }
+    if (sisa <= 0) return const Text('Batas slot tambahan sudah tercapai.');
     final jumlah = _slot.clamp(1, sisa);
     final total = ribuan(harga * jumlah);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KyoraKolom(
+        TextField(
           controller: _isiSlot,
-          label: 'Jumlah slot (maks ${ribuan(sisa)})',
           keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Jumlah slot (maks ${ribuan(sisa)})',
+          ),
           onChanged: (t) {
             final n = int.tryParse(t) ?? 0;
             if (n > sisa) {
@@ -562,23 +499,18 @@ class _ClanKelolaState extends State<ClanKelola> {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             for (final n in [1, 5, 10, 50, 100])
               if (n <= sisa)
-                KyoraChip(
-                  label: '$n',
-                  terpilih: jumlah == n,
-                  onTap: () => _aturSlot(n, sisa),
+                ActionChip(
+                  label: Text('$n'),
+                  onPressed: () => _aturSlot(n, sisa),
                 ),
           ],
         ),
-        const SizedBox(height: 12),
-        KyoraTombol(
-          label: 'Beli $jumlah slot · $total Kyrstal',
-          lebarPenuh: true,
-          memuat: _sibuk,
-          onTap: _sibuk || _slot < 1
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: _sibuk || _slot < 1
               ? null
               : () async {
                   if (await _yakin(
@@ -587,10 +519,18 @@ class _ClanKelolaState extends State<ClanKelola> {
                     await _aksi('member-slots', {'amount': jumlah});
                   }
                 },
+          child: Text('Beli $jumlah slot · $total Kyrstal'),
         ),
       ],
     );
   }
+
+  InputDecoration _kolom(String label) => InputDecoration(
+    labelText: label,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+  );
 
   /// Satu form nama/tag/deskripsi persis `KelolaProfil` Kotlin: ganti
   /// nama/tag 10.000 Kyr dari kas clan, deskripsi gratis.
@@ -616,7 +556,10 @@ class _ClanKelolaState extends State<ClanKelola> {
               tinggi: 60,
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text('Profil Clan', style: KyoraTeks.judulSeksi)),
+            const Text(
+              'Profil Clan',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -624,16 +567,12 @@ class _ClanKelolaState extends State<ClanKelola> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: KyoraKolom(
+              child: TextField(
                 controller: _nama,
-                label: 'Nama (3–24)',
-                onChanged: (v) {
-                  if (v.length > 24) {
-                    _nama.value = TextEditingValue(
-                      text: v.substring(0, 24),
-                      selection: const TextSelection.collapsed(offset: 24),
-                    );
-                  }
+                maxLines: 1,
+                inputFormatters: [LengthLimitingTextInputFormatter(24)],
+                decoration: _kolom('Nama (3–24)'),
+                onChanged: (_) {
                   setState(() {});
                   _jadwalCek();
                 },
@@ -642,18 +581,17 @@ class _ClanKelolaState extends State<ClanKelola> {
             const SizedBox(width: 10),
             SizedBox(
               width: 104,
-              child: KyoraKolom(
+              child: TextField(
                 controller: _tag,
-                label: 'Tag',
-                onChanged: (v) {
-                  var bersih = v.toUpperCase();
-                  if (bersih.length > 5) bersih = bersih.substring(0, 5);
-                  if (bersih != v) {
-                    _tag.value = TextEditingValue(
-                      text: bersih,
-                      selection: TextSelection.collapsed(offset: bersih.length),
-                    );
-                  }
+                maxLines: 1,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(5),
+                  TextInputFormatter.withFunction(
+                    (_, baru) => baru.copyWith(text: baru.text.toUpperCase()),
+                  ),
+                ],
+                decoration: _kolom('Tag'),
+                onChanged: (_) {
                   setState(() {});
                   _jadwalCek();
                 },
@@ -664,23 +602,8 @@ class _ClanKelolaState extends State<ClanKelola> {
         const SizedBox(height: 10),
         TextField(
           controller: _desc,
-          maxLines: 3,
-          style: KyoraTeks.body,
           inputFormatters: [LengthLimitingTextInputFormatter(300)],
-          decoration: InputDecoration(
-            labelText: 'Deskripsi (maks 300)',
-            counterText: '',
-            filled: true,
-            fillColor: K.surface2,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(K.radiusInput),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(K.radiusInput),
-              borderSide: BorderSide(color: K.accent, width: 1.5),
-            ),
-          ),
+          decoration: _kolom('Deskripsi (maks 300)'),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 10),
@@ -690,30 +613,30 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (!_ubahNama && _cooldownNama > 0)
           Text(
             'Nama bisa diganti lagi $_cooldownNama hari lagi.',
-            style: TextStyle(color: K.dangerText, fontSize: 12),
+            style: const TextStyle(color: K.destructive, fontSize: 12.5),
           ),
         if (!_ubahTag && _cooldownTag > 0)
           Text(
             'Tag bisa diganti lagi $_cooldownTag hari lagi.',
-            style: TextStyle(color: K.dangerText, fontSize: 12),
+            style: const TextStyle(color: K.destructive, fontSize: 12.5),
           ),
         if (masalah != null)
-          Text(masalah, style: TextStyle(color: K.dangerText, fontSize: 12))
-        else if (_berbayar)
           Text(
+            masalah,
+            style: const TextStyle(color: K.destructive, fontSize: 12.5),
+          )
+        else if (_berbayar)
+          const Text(
             'Ganti nama/tag: 10.000 Kyr dari kas clan.',
-            style: KyoraTeks.caption,
+            style: TextStyle(color: K.muted, fontSize: 12.5),
           ),
-        const SizedBox(height: 12),
-        KyoraTombol(
-          label: _menyimpan
-              ? 'Menyimpan...'
-              : _berbayar
-              ? 'Simpan · 10.000 Kyr'
-              : 'Simpan',
-          lebarPenuh: true,
-          memuat: _menyimpan,
-          onTap: !bisaSimpan
+        const SizedBox(height: 10),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: bisaSimpan ? K.action : K.kartuTipis,
+            foregroundColor: bisaSimpan ? Colors.white : K.muted,
+          ),
+          onPressed: !bisaSimpan
               ? null
               : () async {
                   if (_berbayar &&
@@ -730,33 +653,43 @@ class _ClanKelolaState extends State<ClanKelola> {
                   }
                   await _simpanProfil();
                 },
+          child: Text(
+            _menyimpan
+                ? 'Menyimpan...'
+                : _berbayar
+                ? 'Simpan · 10.000 Kyr'
+                : 'Simpan',
+          ),
         ),
         if (_reviews.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text('Riwayat Ganti Nama/Tag', style: KyoraTeks.judulBaris),
-          const SizedBox(height: 8),
+          const Text(
+            'Riwayat Ganti Nama/Tag',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
           for (final r in _reviews.take(5))
             Container(
               width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 56),
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                // Baris nested di dalam kartu seksi: surface2.
-                color: K.surface2,
-                borderRadius: BorderRadius.circular(K.radiusBaris),
+                color: K.kartuTipis,
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     '${r.kind == 'name' ? 'Nama' : 'Tag'}: ${r.oldValue} → ${r.newValue}',
-                    style: KyoraTeks.judulBaris,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   Text(
                     '${r.status} · ${r.costKyrstal} Kyr · ${_relatif(r.createdAt)}',
-                    style: KyoraTeks.caption,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -805,13 +738,28 @@ class _ClanKelolaState extends State<ClanKelola> {
       (r) => r.$1 == saya,
       orElse: () => daftar.last,
     );
-    Widget label(String teks) => Text(teks, style: KyoraTeks.labelGrup);
+    Widget label(String teks) => Text(
+      teks,
+      style: const TextStyle(
+        color: K.muted,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1,
+      ),
+    );
     Widget kartu((String, String, String, Color) info, bool utama) => Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: utama ? K.surface2 : K.surface1,
-        borderRadius: BorderRadius.circular(K.radiusBaris),
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            info.$4.withValues(alpha: utama ? 0.28 : 0.16),
+            info.$4.withValues(alpha: utama ? 0.10 : 0.05),
+          ],
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -821,7 +769,10 @@ class _ClanKelolaState extends State<ClanKelola> {
               Expanded(
                 child: Text(
                   _labelRole[info.$1] ?? 'Member',
-                  style: KyoraTeks.judulSeksi,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               if (info.$1 == 'leader')
@@ -832,12 +783,12 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ),
                   decoration: BoxDecoration(
                     color: info.$4,
-                    borderRadius: BorderRadius.circular(K.radiusPil),
+                    borderRadius: BorderRadius.circular(50),
                   ),
-                  child: Text(
+                  child: const Text(
                     '2 slot Leader',
                     style: TextStyle(
-                      color: onColor(info.$4),
+                      color: Color(0xFF241A00),
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
@@ -857,31 +808,49 @@ class _ClanKelolaState extends State<ClanKelola> {
           const SizedBox(height: 8),
           Text(
             info.$3,
-            style: TextStyle(color: K.textMuted, fontSize: 13, height: 19 / 13),
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 13,
+              height: 19 / 13,
+            ),
           ),
         ],
       ),
     );
-    showKyoraSheet<void>(
-      context,
-      tinggiMaks: .9,
-      builder: (c) => ListView(
-        shrinkWrap: true,
-        children: [
-          KyoraSheetHeader(
-            judul: 'Role Clan',
-            subjudul: 'Pembagian peran untuk bantu mengelola clan.',
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: K.sheetSurface,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(c).size.height * 0.9,
           ),
-          label('Role dipilih'),
-          const SizedBox(height: 12),
-          kartu(milik, true),
-          const SizedBox(height: 12),
-          label('Urutan role lainnya'),
-          for (final r in daftar.where((r) => r.$1 != milik.$1)) ...[
-            const SizedBox(height: 12),
-            kartu(r, false),
-          ],
-        ],
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              const Text(
+                'Role Clan',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const Text(
+                'Pembagian peran untuk bantu mengelola clan.',
+                style: TextStyle(color: K.muted, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              label('ROLE DIPILIH'),
+              const SizedBox(height: 12),
+              kartu(milik, true),
+              const SizedBox(height: 12),
+              label('URUTAN ROLE LAINNYA'),
+              for (final r in daftar.where((r) => r.$1 != milik.$1)) ...[
+                const SizedBox(height: 12),
+                kartu(r, false),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -894,24 +863,20 @@ class _ClanKelolaState extends State<ClanKelola> {
     Color? warna,
   }) => KartuClan(
     key: ValueKey(judul),
-    padding: 0,
-    radius: K.radiusBaris,
+    padding: 4,
     child: Material(
       type: MaterialType.transparency,
       child: ExpansionTile(
         shape: const Border(),
         collapsedShape: const Border(),
-        minTileHeight: 56,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         leading: IkonClan(ikon, warna: warna),
-        trailing: Icon(
-          KyoraIcons.keyboardArrowDown,
-          size: 20,
-          color: K.textMuted,
+        title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          keterangan,
+          style: const TextStyle(color: K.muted, fontSize: 11.5),
         ),
-        title: Text(judul, style: KyoraTeks.judulBaris),
-        subtitle: Text(keterangan, style: KyoraTeks.caption),
         children: isi,
       ),
     ),
@@ -919,21 +884,7 @@ class _ClanKelolaState extends State<ClanKelola> {
 
   @override
   Widget build(BuildContext context) {
-    if (_memuat) {
-      return Column(
-        children: [
-          for (final tinggi in [72.0, 72.0, 72.0])
-            Container(
-              height: tinggi,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: K.surface1,
-                borderRadius: BorderRadius.circular(K.radiusBaris),
-              ),
-            ),
-        ],
-      );
-    }
+    if (_memuat) return const LinearProgressIndicator();
     final role = widget.view.role;
     final rankSaya = _peringkat[role] ?? 0;
     final saya = context.read<AppState>().user?.id;
@@ -953,10 +904,10 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (widget.tab == 2 &&
             !_boleh('manage_wallet') &&
             !_boleh('edit_settings'))
-          Text('Kamu belum punya izin upgrade clan.', style: KyoraTeks.caption),
+          const Text('Kamu belum punya izin upgrade clan.'),
         // Badge & Aktivitas tampil ke semua anggota (tab Kotlin Badge/Aktivitas).
         if (widget.tab == 0)
-          _seksi('Badge', 'Style badge clan saat ini', KyoraIcons.star, [
+          _seksi('Badge', 'Style badge clan saat ini', Icons.workspace_premium_rounded, [
             Row(
               children: [
                 PlatClan(
@@ -977,7 +928,10 @@ class _ClanKelolaState extends State<ClanKelola> {
                 Expanded(
                   child: Text(
                     'Clan Lv.${intOf(_clan['level'], widget.view.clan.level)}',
-                    style: KyoraTeks.judulBaris,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -992,30 +946,30 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ),
                 ),
               ),
-              KyoraIcons.verified,
+              Icons.style_rounded,
             ),
             if (_clan['unlock_all'] == true &&
                 const ['leader', 'vice'].contains(role)) ...[
-              Text('Pilih tampilan badge', style: KyoraTeks.caption),
+              const Text(
+                'Pilih tampilan badge',
+                style: TextStyle(color: K.muted, fontSize: 12.5),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
                 children: [
                   for (var lv = 0; lv < 1000; lv += 50)
-                    KyoraChip(
-                      label: 'Lv.${lv == 0 ? 1 : lv}',
-                      terpilih: false,
-                      onTap: _sibuk
+                    ActionChip(
+                      label: Text('Lv.${lv == 0 ? 1 : lv}'),
+                      onPressed: _sibuk
                           ? null
                           : () => _aksi('badge-display', {
                               'level': lv == 0 ? 1 : lv,
                             }),
                     ),
-                  KyoraChip(
-                    label: 'Level asli',
-                    terpilih: false,
-                    onTap: _sibuk
+                  ActionChip(
+                    label: const Text('Level asli'),
+                    onPressed: _sibuk
                         ? null
                         : () => _aksi('badge-display', {'level': null}),
                   ),
@@ -1026,16 +980,15 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (widget.tab == 0)
           _seksi('Aktivitas', 'Riwayat aktivitas clan', KyoraIcons.history, [
             if (_aktivitas.isEmpty)
-              Text('Belum ada aktivitas.', style: KyoraTeks.caption)
+              const Text('Belum ada aktivitas.')
             else
               for (final a in _aktivitas)
                 ListTile(
-                  minTileHeight: 56,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(a.summary, style: KyoraTeks.judulBaris),
+                  title: Text(a.summary, style: const TextStyle(fontSize: 13)),
                   subtitle: Text(
                     '${a.actorName.isEmpty ? 'Sistem' : a.actorName} · ${_relatif(a.createdAt)}',
-                    style: KyoraTeks.caption,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ),
           ]),
@@ -1043,7 +996,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           _seksi(
             'Profil clan',
             'Nama, tag, deskripsi, level minimal',
-            KyoraIcons.adminPanelSettings,
+            Icons.shield_rounded,
             [
               _formProfil(),
               const SizedBox(height: 10),
@@ -1066,7 +1019,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           _seksi(
             'Cara bergabung',
             'Terbuka, persetujuan, atau undangan',
-            KyoraIcons.groups,
+            Icons.login_rounded,
             [
               for (final o in const [
                 ('public', 'Terbuka', 'Langsung gabung'),
@@ -1074,16 +1027,11 @@ class _ClanKelolaState extends State<ClanKelola> {
                 ('invite_only', 'Undangan', 'Hanya lewat undangan'),
               ])
                 ListTile(
-                  minTileHeight: 56,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(o.$2, style: KyoraTeks.judulBaris),
-                  subtitle: Text(o.$3, style: KyoraTeks.caption),
+                  title: Text(o.$2),
+                  subtitle: Text(o.$3),
                   trailing: textOf(_clan['membership_type']) == o.$1
-                      ? Icon(
-                          KyoraIcons.checkCircle,
-                          size: 20,
-                          color: K.accentText,
-                        )
+                      ? Icon(Icons.check_rounded, color: K.accent)
                       : null,
                   onTap: _sibuk ? null : () => _simpan(membershipType: o.$1),
                 ),
@@ -1095,29 +1043,22 @@ class _ClanKelolaState extends State<ClanKelola> {
           _seksi(
             'Emblem & warna',
             'Hasil gacha, berlaku se-clan',
-            KyoraIcons.image,
+            Icons.palette_rounded,
             [
-              if (_koleksi.isEmpty)
-                Text('Belum punya item dari gacha.', style: KyoraTeks.caption),
+              if (_koleksi.isEmpty) const Text('Belum punya item dari gacha.'),
               for (final i in _koleksi)
                 ListTile(
-                  minTileHeight: 56,
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
                     radius: 14,
                     backgroundColor: warnaHexClan(i.colorHex),
                   ),
-                  title: Text(i.name, style: KyoraTeks.judulBaris),
+                  title: Text(i.name),
                   subtitle: Text(
                     '${i.kind == 'warna' ? 'Warna' : 'Emblem'} · ${i.rarity}',
-                    style: KyoraTeks.caption,
                   ),
                   trailing: i.equipped
-                      ? Icon(
-                          KyoraIcons.checkCircle,
-                          size: 20,
-                          color: K.accentText,
-                        )
+                      ? Icon(KyoraIcons.checkCircle, color: K.accent)
                       : null,
                   onTap:
                       _sibuk ||
@@ -1127,14 +1068,14 @@ class _ClanKelolaState extends State<ClanKelola> {
                       : () => _aksi('gacha/equip', {'item_id': i.id}),
                 ),
               if (!const ['leader', 'vice'].contains(role))
-                Text(
+                const Text(
                   'Hanya Leader atau Vice Leader yang bisa memasang.',
-                  style: KyoraTeks.caption,
+                  style: TextStyle(color: K.muted, fontSize: 12),
                 ),
             ],
           ),
         if (widget.tab == 2 && _boleh('edit_settings'))
-          _seksi('Target donasi', '0% berarti dimatikan', KyoraIcons.speed, [
+          _seksi('Target donasi', '0% berarti dimatikan', Icons.flag_rounded, [
             _angka(
               'Persen klaim harian',
               intOf(_clan['daily_target_pct']).clamp(0, 100),
@@ -1148,31 +1089,20 @@ class _ClanKelolaState extends State<ClanKelola> {
           _seksi(
             'Slot anggota',
             'Tambah kapasitas dari kas clan',
-            KyoraIcons.groups,
+            Icons.group_add_rounded,
             [_beliSlot()],
           ),
         if (widget.tab == 1 && _boleh('change_role'))
-          _seksi('Role anggota', 'Atur jabatan anggota', KyoraIcons.star, [
+          _seksi('Role anggota', 'Atur jabatan anggota', Icons.workspace_premium_rounded, [
             if (diatur.isEmpty)
-              Text(
-                'Belum ada anggota yang bisa diatur.',
-                style: KyoraTeks.caption,
-              ),
+              const Text('Belum ada anggota yang bisa diatur.'),
             for (final m in diatur)
               ListTile(
-                minTileHeight: 56,
                 contentPadding: EdgeInsets.zero,
-                title: Text(m.name, style: KyoraTeks.judulBaris),
-                subtitle: Text(
-                  _labelRole[m.role] ?? 'Member',
-                  style: KyoraTeks.caption,
-                ),
+                title: Text(m.name),
+                subtitle: Text(_labelRole[m.role] ?? 'Member'),
                 trailing: PopupMenuButton<String>(
                   tooltip: 'Ganti role',
-                  color: K.modal,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
                   enabled: !_sibuk,
                   onSelected: (r) => _aksi(
                     'members/${Uri.encodeComponent(m.userId)}/role',
@@ -1189,104 +1119,104 @@ class _ClanKelolaState extends State<ClanKelola> {
           _seksi(
             'Blacklist',
             'Pengguna yang diblokir dari clan',
-            KyoraIcons.lock,
+            Icons.block_rounded,
             [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: KyoraKolom(
+                    child: TextField(
                       controller: _cariHitam,
-                      hint: 'Cari nama atau @username',
-                      ikonAwal: KyoraIcons.search,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => _cariBlacklist(),
+                      decoration: const InputDecoration(
+                        hintText: 'Cari nama atau @username',
+                        isDense: true,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  KyoraTombol(
-                    label: 'Cari',
-                    jenis: KyoraJenisTombol.sekunder,
-                    memuat: _mencariHitam,
-                    onTap: _mencariHitam ? null : _cariBlacklist,
+                  TextButton(
+                    onPressed: _mencariHitam ? null : _cariBlacklist,
+                    child: _mencariHitam
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Cari'),
                   ),
                 ],
               ),
               if (_hasilHitam.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Align(
+                const Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Hasil pencarian', style: KyoraTeks.labelGrup),
+                  child: Text(
+                    'Hasil pencarian',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
                 for (final u in _hasilHitam)
                   ListTile(
-                    minTileHeight: 56,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      textOf(u['name'], 'Pengguna'),
-                      style: KyoraTeks.judulBaris,
-                    ),
+                    title: Text(textOf(u['name'], 'Pengguna')),
                     subtitle: Text(
                       [
                         if (textOf(u['username']).isNotEmpty)
                           '@${textOf(u['username'])}',
                         if (u['blacklisted'] == true) 'Diblacklist',
                       ].join(' · '),
-                      style: KyoraTeks.caption,
                     ),
                     trailing: u['blacklisted'] == true
-                        ? Text(
+                        ? const Text(
                             'Diblacklist',
                             style: TextStyle(
-                              color: K.textMuted,
-                              fontSize: 11,
+                              color: K.muted,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           )
                         : u['can_blacklist'] == true
                         ? TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: K.dangerText,
-                              minimumSize: const Size(48, 40),
-                            ),
                             onPressed: _sibuk
                                 ? null
                                 : () => _blacklistPengguna(u),
-                            child: const Text('Blacklist'),
+                            child: const Text(
+                              'Blacklist',
+                              style: TextStyle(color: K.rose),
+                            ),
                           )
                         : null,
                   ),
               ],
               if (_blacklist.isEmpty)
-                Padding(
+                const Padding(
                   padding: EdgeInsets.only(top: 6),
-                  child: Text('Blacklist kosong.', style: KyoraTeks.caption),
+                  child: Text('Blacklist kosong.'),
                 )
               else
                 for (final b in _blacklist)
                   ListTile(
-                    minTileHeight: 56,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      textOf(b['name'], 'Pengguna'),
-                      style: KyoraTeks.judulBaris,
-                    ),
+                    title: Text(textOf(b['name'], 'Pengguna')),
                     subtitle: Text(
                       textOf(b['reason']).isEmpty
                           ? textOf(b['username']).isEmpty
                                 ? 'Tanpa alasan'
                                 : '@${textOf(b['username'])}'
                           : textOf(b['reason']),
-                      style: KyoraTeks.caption,
                     ),
-                    trailing: KyoraTombol(
-                      label: 'Buka',
-                      jenis: KyoraJenisTombol.sekunder,
-                      onTap: _sibuk
+                    trailing: TextButton(
+                      onPressed: _sibuk
                           ? null
                           : () => _aksi('blacklist/remove', {
                               'user_id': textOf(b['user_id']),
                             }),
+                      child: const Text('Buka'),
                     ),
                   ),
             ],
@@ -1294,16 +1224,19 @@ class _ClanKelolaState extends State<ClanKelola> {
         // Tab Lainnya Kotlin: Info Role untuk semua; pemilik bisa pindah
         // pemilik/hapus clan, anggota lain bisa keluar.
         if (widget.tab == 3)
-          _seksi('Lainnya', 'Info role dan keanggotaan', KyoraIcons.moreVert, [
+          _seksi('Lainnya', 'Info role dan keanggotaan', Icons.more_horiz_rounded, [
             _baris(
               'Info Role',
               'Tugas & kemampuan tiap role clan',
               _infoRole,
-              KyoraIcons.star,
+              Icons.workspace_premium_rounded,
             ),
             if (_pemilik) ...[
               const SizedBox(height: 10),
-              Text('Pindah Pemilik Clan', style: KyoraTeks.judulBaris),
+              const Text(
+                'Pindah Pemilik Clan',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
               for (final m in _anggota.where((m) => m.userId != saya))
                 _baris(
                   'Pindahkan ke ${m.name}',
@@ -1319,60 +1252,55 @@ class _ClanKelolaState extends State<ClanKelola> {
                   },
                 ),
               const SizedBox(height: 6),
-              Text(
+              const Text(
                 'Hapus Clan',
                 style: TextStyle(
-                  color: K.dangerText,
+                  color: K.destructive,
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(
+              const Text(
                 'Menghapus clan secara permanen beserta seluruh keanggotaannya. Tindakan ini tidak bisa dibatalkan.',
-                style: KyoraTeks.bodyKecil,
+                style: TextStyle(color: K.muted, fontSize: 13),
               ),
-              const SizedBox(height: 12),
-              KyoraTombol(
-                label: 'Hapus clan $_namaClan',
-                ikon: KyoraIcons.deleteSweep,
-                jenis: KyoraJenisTombol.bahaya,
-                lebarPenuh: true,
-                memuat: _sibuk,
-                onTap: _sibuk
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: K.destructive,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _sibuk
                     ? null
                     : () async {
                         if (await _yakin(
                               'Hapus clan $_namaClan secara permanen? Tindakan ini tidak bisa dibatalkan.',
-                              bahaya: true,
                             ) &&
                             await _kirim('POST', '/clan/$_id/disband') &&
                             context.mounted) {
                           Navigator.pop(context);
                         }
                       },
+                child: Text('Hapus clan $_namaClan'),
               ),
             ] else ...[
               const SizedBox(height: 10),
-              Text(
+              const Text(
                 'Jeda 24 jam khusus untuk kembali ke clan ini setelah keluar.',
-                style: KyoraTeks.bodyKecil,
+                style: TextStyle(color: K.muted, fontSize: 13.5),
               ),
-              const SizedBox(height: 12),
-              KyoraTombol(
-                label: 'Keluar dari $_namaClan',
-                ikon: KyoraIcons.logout,
-                jenis: KyoraJenisTombol.bahaya,
-                lebarPenuh: true,
-                memuat: _sibuk,
-                onTap: _sibuk
+              const SizedBox(height: 10),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: K.destructive,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: _sibuk
                     ? null
                     : () async {
                         final cloud = context.read<AppState>().cloud;
                         final navigator = Navigator.of(context);
-                        if (!await _yakin(
-                          'Keluar dari clan $_namaClan?',
-                          bahaya: true,
-                        )) {
+                        if (!await _yakin('Keluar dari clan $_namaClan?')) {
                           return;
                         }
                         if (_sibuk) return;
@@ -1385,6 +1313,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                         }
                         if (mounted) setState(() => _sibuk = false);
                       },
+                child: Text('Keluar dari $_namaClan'),
               ),
             ],
           ]),

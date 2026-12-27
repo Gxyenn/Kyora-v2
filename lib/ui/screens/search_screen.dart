@@ -8,7 +8,6 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mode_sheet.dart';
 import '../kyora_icons.dart';
 import 'browse_screen.dart';
 
@@ -209,22 +208,50 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            KyoraSheetHeader(
-              judul: 'Semua genre',
-              subjudul: '${genres.length} genre',
-              ikon: KyoraIcons.apps,
-              onClose: () => Navigator.pop(sheetCtx),
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: K.accent.withValues(alpha: .16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'All Genres',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${genres.length} genres',
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 10),
             Expanded(
               child: SingleChildScrollView(
                 child: Wrap(
-                  spacing: K.space8,
-                  runSpacing: K.space8,
+                  spacing: 7,
+                  runSpacing: 7,
                   children: [
                     for (final g in genres)
-                      KyoraChip(
-                        label: g.name,
-                        terpilih: false,
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () {
                           Navigator.pop(sheetCtx);
                           openPage(
@@ -232,7 +259,27 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                             GenreBrowseScreen(initialSlug: g.slug),
                           );
                         },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: K.surface,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            g.name,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
+                    const SizedBox(width: double.infinity, height: 20),
                   ],
                 ),
               ),
@@ -293,47 +340,32 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
             onSubmitted: () {
               _debounce?.cancel();
               if (_query.length < 2) return;
-              // Enter: simpan riwayat langsung.
+              // Enter: simpan riwayat langsung (Kotlin onSubmit).
               unawaited(_simpanTerakhir(_query, _modeKonten));
               _fetch();
             },
           ),
           const SizedBox(height: 10),
           SizedBox(
-            // Chip 36 di font normal; tumbuh mengikuti skala font.
-            height: 16 + MediaQuery.textScalerOf(context).scale(20),
+            height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                KyoraChip(
-                  label: _labelMode,
-                  ikon: KyoraIcons.tukar,
-                  terpilih: false,
-                  onTap: () async {
-                    final app = context.read<AppState>();
-                    final pilih = await pilihMode(context, app.contentMode);
-                    if (pilih != null) await app.setContentMode(pilih);
-                  },
-                ),
-                const SizedBox(width: 8),
-                KyoraChip(
+                _ShortcutChip(
                   label: 'Genre',
-                  ikon: KyoraIcons.apps,
-                  terpilih: false,
+                  icon: KyoraIcons.apps,
                   onTap: () => unawaited(_pilihGenre()),
                 ),
                 const SizedBox(width: 8),
-                KyoraChip(
+                _ShortcutChip(
                   label: 'Tipe',
-                  ikon: KyoraIcons.liveTv,
-                  terpilih: false,
+                  icon: KyoraIcons.liveTv,
                   onTap: () => openPage(context, const TypeBrowseScreen()),
                 ),
                 const SizedBox(width: 8),
-                KyoraChip(
+                _ShortcutChip(
                   label: 'A–Z',
-                  ikon: KyoraIcons.sort,
-                  terpilih: false,
+                  icon: KyoraIcons.sort,
                   onTap: () => openPage(context, const AzBrowseScreen()),
                 ),
               ],
@@ -349,9 +381,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                           subtitle: 'Ketik judul di atas.',
                         )
                       : ListView(
-                          padding: const EdgeInsets.only(
-                            bottom: K.ruangBawahAman,
-                          ),
+                          padding: const EdgeInsets.only(bottom: 24),
                           children: [
                             _RecentSearches(
                               items: _recent,
@@ -390,8 +420,8 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
   }
 }
 
-/// Kepala hasil: "Hasil untuk …" 13 Bold + "N judul" caption tabular;
-/// saat memuat jumlah diganti kerangka 44x11.
+/// Kepala hasil — persis Kotlin: "Hasil untuk …" 12.5 Bold + "N judul"
+/// 10.5 redup; saat memuat jumlah diganti kerangka 44x11.
 class _KepalaHasil extends StatelessWidget {
   const _KepalaHasil({required this.query, required this.jumlah});
   final String query;
@@ -406,9 +436,9 @@ class _KepalaHasil extends StatelessWidget {
             'Hasil untuk “$query”',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: K.textPrimary,
-              fontSize: 13,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -418,18 +448,15 @@ class _KepalaHasil extends StatelessWidget {
         else
           Text(
             '$jumlah judul',
-            style: KyoraTeks.caption.copyWith(
-              fontFeatures: KyoraTeks.fiturAngkaTabular,
-            ),
+            style: const TextStyle(color: K.muted, fontSize: 10.5),
           ),
       ],
     ),
   );
 }
 
-/// Kolom pencarian (skill §7.2): KyoraKolom surface2 radius 14
-/// tinggi min 48, ring fokus aksen, autofocus; ikon awal berganti
-/// spinner saat memuat, tombol hapus 40 di akhir.
+/// Kolom input 56dp radius 16 — port `SearchField` Kotlin, autofocus:
+/// layar cari dibuka = langsung siap mengetik.
 class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.controller,
@@ -450,38 +477,77 @@ class _SearchField extends StatelessWidget {
   final VoidCallback onSubmitted;
 
   @override
-  Widget build(BuildContext context) => KyoraKolom(
-    controller: controller,
-    hint: hint,
-    autofocus: true,
-    ikonAwal: loading ? null : KyoraIcons.search,
-    ikonAkhir: loading
-        ? const Padding(
-            padding: EdgeInsets.all(14),
-            child: SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+  Widget build(BuildContext context) => Container(
+    height: 56,
+    padding: const EdgeInsets.only(left: 14, right: 8),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 20,
+          height: 20,
+          child: Center(
+            child: loading
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: K.accent,
+                    ),
+                  )
+                : Icon(KyoraIcons.search, color: K.accent, size: 21),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            onChanged: onChanged,
+            onSubmitted: (_) => onSubmitted(),
+            textInputAction: TextInputAction.search,
+            cursorColor: K.accent,
+            style: const TextStyle(color: K.text, fontSize: 15.5),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: K.muted, fontSize: 15.5),
+              filled: false,
+              isCollapsed: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
             ),
-          )
-        : hasText
-        ? KyoraTombolIkon(
-            ikon: KyoraIcons.close,
+          ),
+        ),
+        if (hasText)
+          Semantics(
+            button: true,
             label: 'Hapus pencarian',
-            terisi: false,
-            ukuran: 40,
-            ukuranIkon: 16,
-            onTap: onClear,
-          )
-        : null,
-    onChanged: onChanged,
-    onSubmitted: (_) => onSubmitted(),
-    textInputAction: TextInputAction.search,
+            child: GestureDetector(
+              onTap: onClear,
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: K.elevated,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(KyoraIcons.close, color: K.text, size: 15),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
-/// Pencarian terakhir: judul seksi 16 ExtraBold + "Hapus" aksen,
-/// chip riwayat §7.2 membungkus jarak 8.
+/// Pencarian terakhir — port `RecentSearches` Kotlin: chip membungkus
+/// jarak 8 padding 14/9 ikon cari 13, kepala 13 Bold + "Clear" 11.5.
 class _RecentSearches extends StatelessWidget {
   const _RecentSearches({
     required this.items,
@@ -501,53 +567,114 @@ class _RecentSearches extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
+            const Expanded(
               child: Text(
                 'Pencarian terakhir',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: KyoraTeks.judulSeksi,
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            Semantics(
-              button: true,
-              label: 'Hapus riwayat pencarian',
-              child: KyoraClickable(
-                onTap: onClear,
-                borderRadius: BorderRadius.circular(K.radiusPil),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      'Hapus',
-                      style: TextStyle(
-                        color: K.accentText,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClear,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  'Clear',
+                  style: TextStyle(
+                    color: K.accent,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final kata in items)
-              KyoraChip(
-                label: kata,
-                ikon: KyoraIcons.search,
-                terpilih: false,
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => onPick(kata),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: K.surface,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(KyoraIcons.search, size: 13, color: K.muted),
+                      const SizedBox(width: 6),
+                      Text(
+                        kata,
+                        maxLines: 1,
+                        style: const TextStyle(color: K.text, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),
       ],
+    ),
+  );
+}
+
+/// Chip shortcut jelajah dengan gaya `ChipJelajah`/`PillTab` Kotlin:
+/// 36dp, padding horizontal 16, font 13, KyoraSecondary + redup Medium,
+/// ikon 16. Semua chip setara (bukan tab tipe), jadi tidak ada keadaan
+/// terpilih.
+class _ShortcutChip extends StatelessWidget {
+  const _ShortcutChip({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      alignment: Alignment.center,
+      constraints: BoxConstraints(minHeight: 36),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: K.elevated,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: K.muted),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              color: K.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -579,22 +706,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.title),
-      actions: [
-        KyoraTombolIkon(
-          ikon: KyoraIcons.tukar,
-          label: 'Ganti mode',
-          terisi: false,
-          onTap: () async {
-            final app = context.read<AppState>();
-            final pilih = await pilihMode(context, app.contentMode);
-            if (pilih != null) await app.setContentMode(pilih);
-          },
-        ),
-        const SizedBox(width: 8),
-      ],
-    ),
+    appBar: AppBar(title: Text(widget.title)),
     body: DaftarKatalogTakHingga(
       pager: _pager,
       kosong: 'Belum ada judul di halaman ini',

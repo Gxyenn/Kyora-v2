@@ -9,7 +9,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
-import '../widgets/common.dart';
 
 /// Kotak masuk masukan pengguna — port `SystemScreen.kt` Kotlin.
 /// Khusus Developer/Admin (dijaga pemanggil di Chat Manager + push),
@@ -75,14 +74,21 @@ class _SystemScreenState extends State<SystemScreen> {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: Icon(KyoraIcons.arrowBack, color: K.accent),
                   ),
-                  Expanded(
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('System', style: KyoraTeks.headline),
+                        Text(
+                          'System',
+                          style: TextStyle(
+                            color: K.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         Text(
                           'Pusat masukan pengguna',
-                          style: KyoraTeks.caption,
+                          style: TextStyle(color: K.muted, fontSize: 11.5),
                         ),
                       ],
                     ),
@@ -92,36 +98,39 @@ class _SystemScreenState extends State<SystemScreen> {
             ),
             Expanded(
               child: _memuat
-                  ? ListView(
-                      padding: EdgeInsets.fromLTRB(pad, 12, pad, 24),
-                      children: const [
-                        Skeleton(height: 110, radius: K.radiusBaris),
-                        SizedBox(height: 10),
-                        Skeleton(height: 110, radius: K.radiusBaris),
-                        SizedBox(height: 10),
-                        Skeleton(height: 110, radius: K.radiusBaris),
-                      ],
+                  ? const Center(
+                      child: Text(
+                        'Memuat…',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      ),
                     )
                   : _galat != null && _items.isEmpty
-                  ? StatusPanel(
-                      title: 'Masukan belum bisa dimuat',
-                      subtitle: _galat,
-                      icon: KyoraIcons.cloudOff,
-                      onRetry: _siklus,
+                  ? Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: pad),
+                        child: Text(
+                          _galat!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: K.rose, fontSize: 12),
+                        ),
+                      ),
                     )
                   : _items.isEmpty
-                  ? const StatusPanel(
-                      title: 'Belum ada masukan',
-                      subtitle: 'Masukan pengguna tampil di sini.',
-                      icon: KyoraIcons.campaign,
+                  ? const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(KyoraIcons.campaign, color: K.muted, size: 30),
+                          SizedBox(height: 8),
+                          Text(
+                            'Belum ada masukan',
+                            style: TextStyle(color: K.muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
                     )
                   : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        12,
-                        pad,
-                        K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
                       itemCount: _items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, i) => _KartuSystem(_items[i]),
@@ -173,10 +182,10 @@ class _KartuSystem extends StatelessWidget {
         'ID ${item.fromId.length > 10 ? item.fromId.substring(item.fromId.length - 10) : item.fromId}',
     ].join(' · ');
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: K.surface1,
-        borderRadius: BorderRadius.circular(K.radiusBaris),
+        color: K.surface,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,10 +209,10 @@ class _KartuSystem extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
+                        const Text(
                           'System',
                           style: TextStyle(
-                            color: K.textPrimary,
+                            color: K.text,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -215,15 +224,15 @@ class _KartuSystem extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: K.accentTint,
-                            borderRadius: BorderRadius.circular(K.radiusPil),
+                            color: K.accent.withValues(alpha: .13),
+                            borderRadius: BorderRadius.circular(50),
                           ),
                           child: Text(
-                            'Masukan',
+                            'FEEDBACK',
                             style: TextStyle(
-                              color: K.accentText,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              color: K.accent,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
@@ -233,37 +242,40 @@ class _KartuSystem extends StatelessWidget {
                       item.title.isEmpty ? 'Masukan' : item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: KyoraTeks.caption,
+                      style: const TextStyle(color: K.muted, fontSize: 9.5),
                     ),
                   ],
                 ),
               ),
-              Text(_tanggal, style: KyoraTeks.caption),
+              Text(
+                _tanggal,
+                style: const TextStyle(color: K.muted, fontSize: 9),
+              ),
             ],
           ),
           const SizedBox(height: 9),
           Text(
             item.body,
             style: TextStyle(
-              color: K.textPrimary,
-              fontSize: 13,
-              height: 18 / 13,
+              color: K.text.withValues(alpha: .92),
+              fontSize: 11.5,
+              height: 17 / 11.5,
             ),
           ),
           const SizedBox(height: 10),
           // Informasi pengirim — bagian yang membuat Developer tahu ini
           // masukan siapa.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: K.surface2,
-              borderRadius: BorderRadius.circular(K.radiusInput),
+              color: K.border.withValues(alpha: .16),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
                 FramedAvatar(
                   url: item.fromAvatar,
-                  size: 32,
+                  size: 26,
                   frameId: item.fromAvatarFrame,
                 ),
                 const SizedBox(width: 8),
@@ -278,9 +290,9 @@ class _KartuSystem extends StatelessWidget {
                               item.fromName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: K.textPrimary,
-                                fontSize: 11.5,
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -289,9 +301,9 @@ class _KartuSystem extends StatelessWidget {
                           Text(
                             _peran,
                             maxLines: 1,
-                            style: TextStyle(
-                              color: K.textMuted,
-                              fontSize: 11,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -302,7 +314,7 @@ class _KartuSystem extends StatelessWidget {
                           info,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: K.textMuted, fontSize: 10.5),
+                          style: const TextStyle(color: K.muted, fontSize: 9),
                         ),
                     ],
                   ),

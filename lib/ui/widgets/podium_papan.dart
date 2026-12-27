@@ -23,7 +23,7 @@ Color warnaTierPapan(int indeks) => switch (indeks) {
   0 => const Color(0xFF9AA3B2),
   1 => const Color(0xFFE08A45),
   2 => const Color(0xFFCBD5E6),
-  3 => K.premium,
+  3 => K.gold,
   4 => const Color(0xFF2FD27A),
   5 => const Color(0xFF4FB8FF),
   6 => const Color(0xFFB076FF),
@@ -131,11 +131,14 @@ class AvatarPapan extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: K.surface2, shape: BoxShape.circle),
+        decoration: const BoxDecoration(
+          color: Color(0x0DFFFFFF),
+          shape: BoxShape.circle,
+        ),
         child: Text(
           awal.isEmpty ? '?' : awal[0].toUpperCase(),
           style: TextStyle(
-            color: K.textPrimary,
+            color: K.text,
             fontSize: size * 0.4,
             fontWeight: FontWeight.w700,
           ),
@@ -183,9 +186,8 @@ class NamaBercentangPapan extends StatelessWidget {
   final bool tengah;
 
   @override
-  // Selalu max: Flexible nama harus dibatasi lebar kolom (320dp/200%).
   Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.max,
+    mainAxisSize: tengah ? MainAxisSize.min : MainAxisSize.max,
     mainAxisAlignment: tengah
         ? MainAxisAlignment.center
         : MainAxisAlignment.start,
@@ -194,7 +196,7 @@ class NamaBercentangPapan extends StatelessWidget {
         child: NamaWarna(
           nama,
           id: idWarnaNama(frameId),
-          cadangan: K.textPrimary,
+          cadangan: K.text,
           ukuran: fontSize,
           fontWeight: FontWeight.w700,
           textAlign: tengah ? TextAlign.center : null,
@@ -213,8 +215,7 @@ class NamaBercentangPapan extends StatelessWidget {
 }
 
 /// Lencana peringkat (`LencanaPeringkat` Kotlin): tiga teratas lingkaran
-/// blok warna medali solid + angka onColor, sisanya lingkaran
-/// surface2 berisi angka.
+/// penuh warna medali, sisanya lingkaran kaca netral berisi angka.
 class LencanaPeringkat extends StatelessWidget {
   const LencanaPeringkat(this.rank, {super.key, this.ukuran = 34});
 
@@ -230,27 +231,24 @@ class LencanaPeringkat extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: medali ? warnaPeringkat(rank) : K.surface2,
+        color: medali ? warnaPeringkat(rank) : const Color(0x1FFFFFFF),
       ),
       child: Text(
         '$rank',
         style: TextStyle(
-          // Blok warna medali (§2.3): teks onColor, lolos kontras di
-          // aksen gelap maupun terang.
-          color: medali ? onColor(warnaPeringkat(rank)) : K.textSecondary,
+          color: medali ? const Color(0xFF14161C) : K.muted,
           fontSize: ukuran * 0.40,
           fontWeight: FontWeight.w800,
-          fontFeatures: KyoraTeks.fiturAngkaTabular,
         ),
       ),
     );
   }
 }
 
-/// Banner podium tiga teratas: permukaan surface1 radius kartu fitur,
-/// chip label tint aksen, podium 2 · 1 · 3 dengan balok blok warna
-/// medali solid + angka onColor (§2.3). Tanpa clip: bingkai avatar
-/// boleh meluber di dalam padding. Tinggi mengikuti isi.
+/// Banner podium tiga teratas: permukaan kartu datar (`K.card` + hairline,
+/// radius [K.radiusKartu]), satu aksen pada chip label, podium 2 · 1 · 3.
+/// Tanpa gradien/glow/kilau berputar — hierarki dari ukuran avatar, bobot
+/// teks, dan tinggi balok. Tinggi mengikuti isi (font besar tidak terpotong).
 class BannerTiga extends StatefulWidget {
   const BannerTiga({
     super.key,
@@ -269,11 +267,11 @@ class BannerTiga extends StatefulWidget {
 
 class _BannerTigaState extends State<BannerTiga>
     with SingleTickerProviderStateMixin {
-  // Balok naik sekali saat pertama muncul (K.motion EaseOutCubic, jeda per
+  // Balok naik sekali saat pertama muncul (540 ms EaseOutCubic, jeda per
   // kolom); tidak ada animasi berulang lain di banner.
   late final AnimationController _naik = AnimationController(
     vsync: this,
-    duration: K.motion,
+    duration: const Duration(milliseconds: 540),
   );
 
   @override
@@ -305,35 +303,39 @@ class _BannerTigaState extends State<BannerTiga>
         K.space12,
       ),
       decoration: BoxDecoration(
-        color: K.surface1,
+        color: K.card,
         borderRadius: BorderRadius.circular(K.radiusKartu),
+        border: Border.all(color: K.hairlineSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('Top 3', style: KyoraTeks.judulBaris),
+              const Text(
+                'TOP 3',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
               const SizedBox(width: K.space8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: aksen.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(K.radiusPil),
-                  ),
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: K.teksMakna(aksen),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: aksen.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: aksen,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ),
@@ -421,7 +423,7 @@ class _KolomPodium extends StatelessWidget {
                         height: ukuranAvatar,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: K.surface2,
+                          color: K.muted.withValues(alpha: 0.14),
                         ),
                       ),
               ),
@@ -431,7 +433,7 @@ class _KolomPodium extends StatelessWidget {
               centang: b?.centang,
               bingkaiCentang: b?.bingkaiCentang,
               frameId: b?.bingkai ?? '',
-              fontSize: juara ? 14 : 13,
+              fontSize: juara ? 13.5 : 12.5,
               tengah: true,
             ),
             const SizedBox(height: 2),
@@ -441,11 +443,10 @@ class _KolomPodium extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: juara ? K.textPrimary : K.textSecondary,
+                color: juara ? K.text : K.secondaryText,
                 fontSize: juara ? 12.5 : 11.5,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
-                fontFeatures: KyoraTeks.fiturAngkaTabular,
               ),
             ),
             if (b != null && b.keterangan.isNotEmpty)
@@ -454,11 +455,10 @@ class _KolomPodium extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: K.textMuted,
-                  fontSize: 11,
+                style: const TextStyle(
+                  color: K.muted,
+                  fontSize: 10.5,
                   height: 1.3,
-                  fontFeatures: KyoraTeks.fiturAngkaTabular,
                 ),
               ),
             const SizedBox(height: K.space8),
@@ -484,8 +484,9 @@ class _KolomPodium extends StatelessWidget {
   }
 }
 
-/// Balok podium: blok warna medali solid (§2.3), angka posisi 20
-/// ExtraBold onColor medali — kontras lolos di aksen gelap/terang.
+/// Balok podium datar: isian medali tipis (juara 18%, lainnya 12%/10%),
+/// garis atas 2 warna medali, angka posisi 20 Black warna medali.
+/// Tanpa gradien dan kilau menyapu.
 class _BalokPodium extends StatelessWidget {
   const _BalokPodium({
     required this.posisi,
@@ -500,28 +501,44 @@ class _BalokPodium extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const bentuk = BorderRadius.vertical(top: Radius.circular(12));
-    return Container(
-      width: double.infinity,
-      height: tinggi,
-      decoration: const BoxDecoration(borderRadius: bentuk),
-      clipBehavior: Clip.antiAlias,
-      child: ColoredBox(
-        color: medali,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Text(
-              '$posisi',
-              style: TextStyle(
-                color: onColor(medali),
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                height: 1.1,
-                fontFeatures: KyoraTeks.fiturAngkaTabular,
+    final alphaIsi = switch (posisi) {
+      1 => 0.18,
+      2 => 0.12,
+      _ => 0.10,
+    };
+    return ClipRRect(
+      borderRadius: bentuk,
+      child: Container(
+        width: double.infinity,
+        height: tinggi,
+        color: medali.withValues(alpha: alphaIsi),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 2,
+              child: ColoredBox(
+                color: medali.withValues(alpha: posisi == 1 ? 0.9 : 0.55),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  '$posisi',
+                  style: TextStyle(
+                    color: medali,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

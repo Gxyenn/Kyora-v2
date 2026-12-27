@@ -226,26 +226,6 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     }
   }
 
-  /// Popup form fondasi (skill §7.3): permukaan modal, dua tombol
-  /// sekunder/utama, isi bisa digulir untuk font besar + keyboard.
-  Future<bool?> _dialogForm({
-    required String judul,
-    required Widget anak,
-    String labelKonfirmasi = 'Simpan',
-    bool bahaya = false,
-    IconData? ikon,
-  }) => showKyoraDialog<bool>(
-    context,
-    judul: judul,
-    anak: ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 380),
-      child: SingleChildScrollView(child: anak),
-    ),
-    labelKonfirmasi: labelKonfirmasi,
-    bahaya: bahaya,
-    ikon: ikon,
-  );
-
   Future<String?> _input({
     required String title,
     required String label,
@@ -253,14 +233,31 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     TextInputType? keyboard,
   }) async {
     final ctrl = TextEditingController(text: initial);
-    final ok = await _dialogForm(
-      judul: title,
-      ikon: KyoraIcons.edit,
-      anak: KyoraKolom(
-        controller: ctrl,
-        label: label,
-        autofocus: true,
-        keyboardType: keyboard,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: keyboard,
+          decoration: InputDecoration(labelText: label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Simpan'),
+          ),
+        ],
       ),
     );
     final val = ctrl.text.trim();
@@ -306,15 +303,26 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
 
   Future<void> _hapusTerpilih() async {
     if (_terpilih.isEmpty || _busy) return;
-    final ok = await showKyoraDialog<bool>(
-      context,
-      judul: 'Hapus riwayat?',
-      isi:
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text('Hapus riwayat?'),
+        content: Text(
           '${_terpilih.length} riwayat akan dihapus dari Panel Transaksi. '
           'Premium pengguna tidak terpengaruh.',
-      labelKonfirmasi: 'Hapus',
-      bahaya: true,
-      ikon: KyoraIcons.deleteSweep,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Hapus', style: TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
     );
     if (ok != true || !mounted) return;
     final ids = _terpilih.toList();
@@ -328,30 +336,49 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Future<void> _cabutPelanggan(PremiumSubscriber sub) async {
     final hari = TextEditingController();
     final alasan = TextEditingController();
-    final ok = await _dialogForm(
-      judul: 'Cabut Premium ${sub.name}?',
-      labelKonfirmasi: 'Cabut',
-      bahaya: true,
-      ikon: KyoraIcons.lock,
-      anak: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Kosongkan hari untuk mencabut penuh. Isi angka untuk mengurangi masa aktif saja.',
-            style: KyoraTeks.caption.copyWith(fontSize: 12),
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: Text(
+          'Cabut Premium ${sub.name}?',
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Kosongkan hari untuk mencabut penuh. Isi angka untuk mengurangi masa aktif saja.',
+              style: TextStyle(color: K.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: hari,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Kurangi hari (opsional)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: alasan,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                labelText: 'Alasan (dikirim ke pengguna)',
+                counterText: '',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
           ),
-          const SizedBox(height: 12),
-          KyoraKolom(
-            controller: hari,
-            label: 'Kurangi hari (opsional)',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: alasan,
-            label: 'Alasan (dikirim ke pengguna)',
-            maxLength: 200,
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(hari.text.trim().isEmpty ? 'Cabut' : 'Kurangi'),
           ),
         ],
       ),
@@ -405,56 +432,82 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     );
     final hari = TextEditingController();
     final jam = TextEditingController();
-    final ok = await _dialogForm(
-      judul: 'Atur ${textOf(p['name'], 'Paket')}',
-      ikon: KyoraIcons.star,
-      anak: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KyoraKolom(
-            controller: normal,
-            label: 'Harga normal (Rp)',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: diskon,
-            label: 'Harga diskon (kosong = tanpa diskon)',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 10),
-          Row(
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: Text(
+          'Atur ${textOf(p['name'], 'Paket')}',
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: KyoraKolom(
-                  controller: hari,
-                  label: 'Diskon hari',
-                  keyboardType: TextInputType.number,
+              TextField(
+                controller: normal,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Harga normal (Rp)',
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: KyoraKolom(
-                  controller: jam,
-                  label: 'Jam',
-                  keyboardType: TextInputType.number,
+              const SizedBox(height: 8),
+              TextField(
+                controller: diskon,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Harga diskon (kosong = tanpa diskon)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: hari,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Diskon hari',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: jam,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Jam'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Kosongkan hari & jam untuk mempertahankan batas diskon lama.',
+                  style: TextStyle(color: K.muted, fontSize: 11),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: bonus,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Bonus Kyrstal (kosong = bawaan)',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Kosongkan hari & jam untuk mempertahankan batas diskon lama.',
-              style: KyoraTeks.caption.copyWith(fontSize: 11),
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
           ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: bonus,
-            label: 'Bonus Kyrstal (kosong = bawaan)',
-            keyboardType: TextInputType.number,
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Simpan'),
           ),
         ],
       ),
@@ -517,31 +570,57 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     final hari = TextEditingController();
     final harga = TextEditingController();
     final bonus = TextEditingController();
-    final ok = await _dialogForm(
-      judul: 'Tambah paket',
-      labelKonfirmasi: 'Tambah',
-      ikon: KyoraIcons.plus,
-      anak: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KyoraKolom(controller: nama, label: 'Nama paket', maxLength: 32),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: hari,
-            label: 'Lama (hari)',
-            keyboardType: TextInputType.number,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text(
+          'Tambah paket',
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nama,
+                maxLength: 32,
+                decoration: const InputDecoration(
+                  labelText: 'Nama paket',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: hari,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Lama (hari)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: harga,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Harga (Rp)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: bonus,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Bonus Kyrstal (opsional)',
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: harga,
-            label: 'Harga (Rp)',
-            keyboardType: TextInputType.number,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
           ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: bonus,
-            label: 'Bonus Kyrstal (opsional)',
-            keyboardType: TextInputType.number,
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Tambah'),
           ),
         ],
       ),
@@ -588,13 +667,25 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Future<void> _hapusPaket(Json p) async {
     final id = textOf(p['id']);
     if (id.isEmpty) return;
-    final ok = await showKyoraDialog<bool>(
-      context,
-      judul: 'Hapus ${textOf(p['name'], 'paket')}?',
-      isi: 'Paket tambahan akan dihapus dari halaman Premium.',
-      labelKonfirmasi: 'Hapus',
-      bahaya: true,
-      ikon: KyoraIcons.deleteSweep,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: Text('Hapus ${textOf(p['name'], 'paket')}?'),
+        content: const Text(
+          'Paket tambahan akan dihapus dari halaman Premium.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Hapus', style: TextStyle(color: K.rose)),
+          ),
+        ],
+      ),
     );
     if (ok != true || !mounted) return;
     final cloud = context.read<AppState>().cloud;
@@ -612,28 +703,50 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     final kGift = TextEditingController(
       text: '${intOf(r['kyrstal_per_level_gift'], 25)}',
     );
-    final ok = await _dialogForm(
-      judul: 'Hadiah level',
-      ikon: KyoraIcons.gift,
-      anak: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KyoraKolom(
-            controller: kLevel,
-            label: 'Kyrstal per level tonton',
-            keyboardType: TextInputType.number,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: K.sheetSurface,
+        title: const Text(
+          'Hadiah level',
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: kLevel,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Kyrstal per level tonton',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: levelGift,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Level gift per hari',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: kGift,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Kyrstal per level gift',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Batal'),
           ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: levelGift,
-            label: 'Level gift per hari',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 10),
-          KyoraKolom(
-            controller: kGift,
-            label: 'Kyrstal per level gift',
-            keyboardType: TextInputType.number,
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Simpan'),
           ),
         ],
       ),
@@ -720,16 +833,35 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     var alasan = '';
     if (!setuju) {
       final ctrl = TextEditingController();
-      final ok = await _dialogForm(
-        judul: 'Tolak pembayaran?',
-        labelKonfirmasi: 'Tolak',
-        bahaya: true,
-        ikon: KyoraIcons.close,
-        anak: KyoraKolom(
-          controller: ctrl,
-          hint: 'Alasan (opsional)',
-          maxLength: 200,
-          autofocus: true,
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: K.sheetSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          title: const Text(
+            'Tolak pembayaran?',
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+          ),
+          content: TextField(
+            controller: ctrl,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              hintText: 'Alasan (opsional)',
+              counterText: '',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Tolak'),
+            ),
+          ],
         ),
       );
       alasan = ctrl.text.trim();
@@ -770,46 +902,9 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
 
   Color _warnaStatus(String s) => switch (s) {
     'approved' || 'paid' || 'settlement' || 'capture' => K.success,
-    'rejected' || 'deny' || 'cancel' || 'refund' => K.danger,
-    'expire' => K.warning,
-    _ => K.warning,
+    'rejected' || 'deny' || 'cancel' || 'expire' || 'refund' => K.rose,
+    _ => K.gold,
   };
-
-  IconData _ikonStatus(String s) => switch (s) {
-    'approved' || 'paid' || 'settlement' || 'capture' => KyoraIcons.checkCircle,
-    'rejected' || 'deny' || 'cancel' || 'refund' => KyoraIcons.close,
-    _ => KyoraIcons.info,
-  };
-
-  /// Chip status makna: tint + ikon + kata (skill §2.2).
-  Widget _chipStatus(String label, Color makna, IconData ikon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: makna.withValues(alpha: .16),
-        borderRadius: BorderRadius.circular(K.radiusPil),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(ikon, size: 13, color: K.teksMakna(makna)),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: K.teksMakna(makna),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   String _labelStatus(String s) => switch (s) {
     'approved' => 'Disetujui',
@@ -827,7 +922,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user;
     final owner = user != null && AppConfig.isOwner(user.email);
-    final pad = K.paddingLayar(MediaQuery.sizeOf(context).width);
+    final pad = KyoraDimensScope.of(context).paddingLayar;
 
     if (!owner) {
       return Scaffold(
@@ -847,14 +942,11 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
       appBar: AppBar(
         title: const Text('Panel Transaksi'),
         actions: [
-          KyoraTombolIkon(
-            ikon: KyoraIcons.refresh,
-            label: 'Muat ulang',
-            ukuran: 40,
-            terisi: false,
-            onTap: _loading ? null : _load,
+          IconButton(
+            icon: const Icon(KyoraIcons.refresh),
+            tooltip: 'Muat ulang',
+            onPressed: _loading ? null : _load,
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
@@ -862,23 +954,15 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(pad, 8, pad, 10),
-              child: KyoraTabDalam(
-                label: const ['Monitoring', 'Kelola'],
-                terpilih: _tab,
+              child: _pil(
+                items: const ['Monitoring', 'Kelola'],
+                aktif: _tab,
                 onPilih: _pilihTab,
               ),
             ),
             Expanded(
               child: _loading
-                  ? ListView(
-                      padding: EdgeInsets.fromLTRB(pad, 4, pad, 28),
-                      children: [
-                        for (var i = 0; i < 5; i++) ...[
-                          KyoraSkeleton(height: 56, radius: K.radiusBaris),
-                          const SizedBox(height: 8),
-                        ],
-                      ],
-                    )
+                  ? const LoadingPage()
                   : _error != null
                   ? StatusPanel(title: _error!, onRetry: _load)
                   : _tab == 0
@@ -890,6 +974,56 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
       ),
     );
   }
+
+  Widget _pil({
+    required List<String> items,
+    required int aktif,
+    required ValueChanged<int> onPilih,
+  }) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Row(
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onPilih(i),
+              child: AnimatedContainer(
+                duration: K.motion,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(50),
+                  gradient: aktif == i ? K.primaryBrush : null,
+                ),
+                child: Text(
+                  items[i],
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: aktif == i ? Colors.white : K.muted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _kartu({required Widget child}) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: child,
+  );
 
   Widget _buildMonitoring(double pad) {
     final aktifCount = _subs.where((s) => s.active).length;
@@ -904,7 +1038,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
           padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
           child: Row(
             children: [
-              Expanded(child: _stat('Total', '${_subs.length}', null)),
+              Expanded(child: _stat('Total', '${_subs.length}', K.text)),
               const SizedBox(width: 8),
               Expanded(child: _stat('Aktif', '$aktifCount', K.success)),
               const SizedBox(width: 8),
@@ -912,7 +1046,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 child: _stat(
                   'Kedaluwarsa',
                   '${_subs.length - aktifCount}',
-                  K.warning,
+                  K.rose,
                 ),
               ),
             ],
@@ -920,9 +1054,9 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
-          child: KyoraTabDalam(
-            label: items,
-            terpilih: aktif,
+          child: _pil(
+            items: items,
+            aktif: aktif,
             onPilih: (i) => _pilihSub(_modeManual ? (i + 2) % 3 : i),
           ),
         ),
@@ -937,178 +1071,192 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     );
   }
 
-  /// Statistik ringkas permukaan surface1; angka tabular, warna makna
-  /// sebagai teks (kata label tetap ada, tidak warna saja).
-  Widget _stat(String label, String nilai, Color? makna) => KyoraSurface(
-    level: KyoraSurfaceLevel.surface1,
-    borderRadius: BorderRadius.circular(K.radiusBaris),
-    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: KyoraTeks.caption.copyWith(fontSize: 11),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          nilai,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: KyoraTeks.angka.copyWith(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: makna == null ? K.textPrimary : K.teksMakna(makna),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  /// Subtab Review manual: bukti besar di kartu fitur surface1,
-  /// Setujui utama / Tolak sekunder (keputusan jelas, skill §7.3).
+  /// Subtab Review manual terpisah (paritas ReviewManual Kotlin): kartu
+  /// datar radius 20, isi rata tengah, bukti h300, Setujui/Tolak pil.
   Widget _daftarReview(double pad) {
     final list = _review;
     return ListView(
-      padding: EdgeInsets.fromLTRB(pad, 0, pad, K.ruangBawahAman),
+      padding: EdgeInsets.fromLTRB(pad, 0, pad, 24),
       children: [
-        if (_reviewError != null) ...[
-          KyoraBannerRingkas(
-            ikon: KyoraIcons.info,
-            judul: _reviewError!,
-            warna: K.danger,
+        if (_reviewError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              _reviewError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 12),
+            ),
           ),
-          const SizedBox(height: 10),
-        ],
         if (list == null)
-          Column(
-            children: [
-              for (var i = 0; i < 3; i++) ...[
-                KyoraSkeleton(height: 120, radius: K.radiusKartu),
-                const SizedBox(height: 10),
-              ],
-            ],
+          const Text(
+            'Memuat…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: K.muted, fontSize: 12),
           )
         else if (list.isEmpty)
-          const StatusPanel(
-            title: 'Tidak ada bukti yang menunggu review.',
-            icon: KyoraIcons.verified,
+          const Text(
+            'Tidak ada bukti yang menunggu review.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: K.muted, fontSize: 12),
           )
         else
           for (final r in list)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: KyoraSurface(
-                level: KyoraSurfaceLevel.surface1,
-                borderRadius: BorderRadius.circular(K.radiusKartu),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: K.surface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    r.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                  if (r.note.isNotEmpty) ...[
+                    const SizedBox(height: 10),
                     Text(
-                      r.name,
+                      r.note,
                       textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KyoraTeks.judulPopup,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
-                      textAlign: TextAlign.center,
-                      style: KyoraTeks.caption.copyWith(
-                        fontSize: 12,
-                        fontFeatures: KyoraTeks.fiturAngkaTabular,
-                      ),
-                    ),
-                    if (r.note.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        r.note,
-                        textAlign: TextAlign.center,
-                        style: KyoraTeks.bodyKecil,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(K.radiusPoster),
-                      child: Poster(
-                        r.proofUrl,
-                        height: 300,
-                        fit: BoxFit.contain,
-                        label: 'Bukti bayar',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: KyoraTombol(
-                            label: 'Setujui',
-                            ikon: KyoraIcons.checkCircle,
-                            lebarPenuh: true,
-                            onTap: _reviewBusy
-                                ? null
-                                : () => _putuskanReview(r, setuju: true),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: KyoraTombol(
-                            label: 'Tolak',
-                            ikon: KyoraIcons.close,
-                            jenis: KyoraJenisTombol.sekunder,
-                            lebarPenuh: true,
-                            onTap: _reviewBusy
-                                ? null
-                                : () => _putuskanReview(r, setuju: false),
-                          ),
-                        ),
-                      ],
+                      style: const TextStyle(color: K.muted, fontSize: 12),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 10),
+                  Poster(
+                    r.proofUrl,
+                    height: 300,
+                    fit: BoxFit.contain,
+                    label: 'Bukti bayar',
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _tombolManual(
+                          'Setujui',
+                          pilih: true,
+                          aktif: !_reviewBusy,
+                          onTap: () => _putuskanReview(r, setuju: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _tombolManual(
+                          'Tolak',
+                          pilih: false,
+                          aktif: !_reviewBusy,
+                          onTap: () => _putuskanReview(r, setuju: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
       ],
     );
   }
 
-  Widget _barisCari(TextEditingController ctrl, String hint) => Row(
-    children: [
-      Expanded(
-        child: KyoraKolom(
-          controller: ctrl,
-          hint: hint,
-          ikonAwal: KyoraIcons.search,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _muatUlangMonitoring(),
+  /// Tombol pil TombolManual Kotlin: radius 50, padding 16×12, teks putih
+  /// 12.5 bold; terpilih = isian aksi, tidak = permukaan kartu.
+  Widget _tombolManual(
+    String teks, {
+    required bool pilih,
+    bool aktif = true,
+    required VoidCallback onTap,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: aktif ? onTap : null,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: pilih ? K.aksiIsi.withValues(alpha: aktif ? 1 : .4) : K.surface,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        teks,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
-      const SizedBox(width: 8),
-      KyoraTombol(label: 'Cari', onTap: _busy ? null : _muatUlangMonitoring),
-    ],
+    ),
+  );
+
+  Widget _stat(String label, String nilai, Color warna) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: K.muted, fontSize: 10.5)),
+        const SizedBox(height: 2),
+        Text(
+          nilai,
+          style: TextStyle(
+            color: warna,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    ),
   );
 
   Widget _daftarPelanggan(double pad) {
     return RefreshIndicator(
       onRefresh: _muatUlangMonitoring,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, K.ruangBawahAman),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
         children: [
-          _barisCari(_cariSub, 'Cari pengguna Premium'),
-          const SizedBox(height: 12),
-          KyoraListGroup(
-            jarakBawah: 12,
-            baris: [
-              KyoraListRow(
-                judul: 'Cabut lewat ID',
-                ikon: KyoraIcons.close,
-                jenis: KyoraJenisBaris.merusak,
-                onTap: _busy ? null : _cabutPremium,
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _cariSub,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _muatUlangMonitoring(),
+                  decoration: const InputDecoration(
+                    hintText: 'Cari pengguna Premium',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : _muatUlangMonitoring,
+                child: const Text('Cari'),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _busy ? null : _cabutPremium,
+              icon: const Icon(KyoraIcons.close, size: 16, color: K.rose),
+              label: const Text(
+                'Cabut lewat ID',
+                style: TextStyle(color: K.rose, fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
           if (_subs.isEmpty)
             const StatusPanel(
@@ -1117,45 +1265,80 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               icon: KyoraIcons.verified,
             )
           else
-            KyoraListGroup(
-              label: 'Pelanggan Premium',
-              jarakBawah: 0,
-              baris: [
-                for (final s in _subs)
-                  KyoraListRow(
-                    judul: s.name,
-                    subjudul:
-                        '${s.username.isEmpty ? '' : '@${s.username} · '}'
-                        '${s.packageName} · sisa ${s.remainingDays} hari\n'
-                        'Mulai ${_tanggal(s.startedAt)} · sampai ${_tanggal(s.until)}',
-                    ikon: s.active ? KyoraIcons.checkCircle : KyoraIcons.info,
-                    warnaIkon: s.active ? K.successText : K.warningText,
-                    jenis: KyoraJenisBaris.info,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+            for (final s in _subs)
+              _kartu(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 110),
-                          child: _chipStatus(
-                            s.active ? 'Aktif' : 'Kedaluwarsa',
-                            s.active ? K.success : K.warning,
-                            s.active ? KyoraIcons.checkCircle : KyoraIcons.info,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              if (s.username.isNotEmpty)
+                                Text(
+                                  '@${s.username}',
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        KyoraTombolIkon(
-                          ikon: KyoraIcons.close,
-                          label: 'Cabut / kurangi ${s.name}',
-                          ukuran: 40,
-                          ukuranIkon: 18,
-                          terisi: false,
-                          warnaIkon: K.dangerText,
-                          onTap: _busy ? null : () => _cabutPelanggan(s),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (s.active ? K.success : K.rose).withValues(
+                              alpha: .16,
+                            ),
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            s.active ? 'Aktif' : 'Kedaluwarsa',
+                            style: TextStyle(
+                              color: s.active ? K.success : K.rose,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-              ],
-            ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${s.packageName} · sisa ${s.remainingDays} hari',
+                      style: const TextStyle(fontSize: 12, color: K.text),
+                    ),
+                    Text(
+                      'Mulai ${_tanggal(s.startedAt)} · sampai ${_tanggal(s.until)}',
+                      style: const TextStyle(fontSize: 11.5, color: K.muted),
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => _cabutPelanggan(s),
+                        child: const Text(
+                          'Cabut / kurangi',
+                          style: TextStyle(color: K.rose, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
     );
@@ -1165,9 +1348,28 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     return RefreshIndicator(
       onRefresh: _muatUlangMonitoring,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, K.ruangBawahAman),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
         children: [
-          _barisCari(_cariTrx, 'Cari nama, paket, atau order'),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _cariTrx,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _muatUlangMonitoring(),
+                  decoration: const InputDecoration(
+                    hintText: 'Cari nama, paket, atau order',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _busy ? null : _muatUlangMonitoring,
+                child: const Text('Cari'),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -1181,10 +1383,10 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: KyoraChip(
-                      label: st.$2,
-                      terpilih: _status == st.$1,
-                      onTap: () {
+                    child: ChoiceChip(
+                      label: Text(st.$2),
+                      selected: _status == st.$1,
+                      onSelected: (_) {
                         setState(() => _status = st.$1);
                         _muatUlangMonitoring();
                       },
@@ -1194,22 +1396,29 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             ),
           ),
           if (_terpilih.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            KyoraBannerRingkas(
-              ikon: KyoraIcons.checkCircle,
-              judul: '${_terpilih.length} transaksi dipilih',
-              warna: K.info,
-              aksi: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 150),
-                child: KyoraTombol(
-                  label: 'Hapus terpilih',
-                  jenis: KyoraJenisTombol.bahaya,
-                  onTap: _busy ? null : _hapusTerpilih,
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_terpilih.length} transaksi dipilih',
+                    style: const TextStyle(fontSize: 12, color: K.muted),
+                  ),
                 ),
-              ),
+                TextButton(
+                  onPressed: _busy ? null : _hapusTerpilih,
+                  child: const Text(
+                    'Hapus terpilih',
+                    style: TextStyle(
+                      color: K.rose,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (_requests.isEmpty)
             const StatusPanel(
               title: 'Tidak ada transaksi',
@@ -1217,190 +1426,146 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
               icon: KyoraIcons.verified,
             )
           else
-            KyoraListGroup(
-              label: 'Transaksi',
-              jarakBawah: 0,
-              baris: [
-                for (final r in _requests)
-                  KyoraListRow(
-                    judul: r.name,
-                    subjudul:
-                        '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari\n'
-                        '${r.isMidtrans ? 'Midtrans' : 'Manual'} · ${_tanggal(r.createdAt)}',
-                    leading: Checkbox(
-                      value: _terpilih.contains(r.id),
-                      activeColor: K.accent,
-                      checkColor: K.onAccent,
-                      visualDensity: VisualDensity.compact,
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          _terpilih.add(r.id);
-                        } else {
-                          _terpilih.remove(r.id);
-                        }
-                      }),
+            for (final r in _requests)
+              _kartu(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: _terpilih.contains(r.id),
+                          onChanged: (v) => setState(() {
+                            if (v == true) {
+                              _terpilih.add(r.id);
+                            } else {
+                              _terpilih.remove(r.id);
+                            }
+                          }),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                r.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              if (r.username.isNotEmpty)
+                                Text(
+                                  '@${r.username}',
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _warnaStatus(
+                              r.status,
+                            ).withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Text(
+                            _labelStatus(r.status),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: _warnaStatus(r.status),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    leadingLebar: 40,
-                    jenis: KyoraJenisBaris.aksi,
-                    terpilih: _terpilih.contains(r.id),
-                    onTap: () => _detailTransaksi(r),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 118),
-                      child: _chipStatus(
-                        _labelStatus(r.status),
-                        _warnaStatus(r.status),
-                        _ikonStatus(r.status),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${r.packageName} · ${_rupiah(r.amount)} · ${r.durationDays} hari',
+                      style: const TextStyle(fontSize: 12.5, color: K.text),
+                    ),
+                    Text(
+                      '${r.isMidtrans ? 'Midtrans' : 'Manual'} · ${_tanggal(r.createdAt)}'
+                      '${r.orderId.isEmpty ? '' : ' · ${r.orderId}'}',
+                      style: const TextStyle(fontSize: 11.5, color: K.muted),
+                    ),
+                    if (r.midtransStatus.isNotEmpty)
+                      Text(
+                        'Midtrans: ${_labelStatus(r.midtransStatus)}',
+                        style: const TextStyle(fontSize: 11.5, color: K.muted),
                       ),
+                    if (r.note.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Catatan: ${r.note}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: K.muted,
+                          ),
+                        ),
+                      ),
+                    if (r.rejectionReason.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Alasan: ${r.rejectionReason}',
+                          style: const TextStyle(fontSize: 11.5, color: K.rose),
+                        ),
+                      ),
+                    if (r.revokeNote.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Pencabutan: ${r.revokeNote}',
+                          style: const TextStyle(fontSize: 11.5, color: K.rose),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (r.proofUrl.isNotEmpty)
+                          OutlinedButton(
+                            onPressed: () => SystemControls.openUrl(r.proofUrl),
+                            child: const Text('Lihat bukti'),
+                          ),
+                        if (r.isMidtrans)
+                          OutlinedButton(
+                            onPressed: _busy ? null : () => _sinkronMidtrans(r),
+                            child: const Text('Sinkron Midtrans'),
+                          ),
+                        if (r.isPending && !r.isMidtrans) ...[
+                          FilledButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _putuskan(r, setuju: true),
+                            child: const Text('Setujui'),
+                          ),
+                          OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _putuskan(r, setuju: false),
+                            child: const Text(
+                              'Tolak',
+                              style: TextStyle(color: K.rose),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Detail transaksi: sheet modal fondasi, info §8, aksi di bawah.
-  void _detailTransaksi(PremiumHistory r) {
-    KyoraListRow info(String judul, String nilai, IconData ikon) =>
-        KyoraListRow(
-          judul: judul,
-          ikon: ikon,
-          jenis: KyoraJenisBaris.info,
-          nilai: nilai,
-        );
-    showKyoraSheet<void>(
-      context,
-      tinggiMaks: 0.75,
-      builder: (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KyoraSheetHeader(
-            judul: r.name,
-            subjudul: r.username.isEmpty ? null : '@${r.username}',
-            ikon: KyoraIcons.verified,
-            onClose: () => Navigator.pop(sheet),
-          ),
-          KyoraListGroup(
-            jarakBawah: 12,
-            baris: [
-              KyoraListRow(
-                judul: 'Status',
-                ikon: _ikonStatus(r.status),
-                warnaIkon: K.teksMakna(_warnaStatus(r.status)),
-                jenis: KyoraJenisBaris.info,
-                trailing: _chipStatus(
-                  _labelStatus(r.status),
-                  _warnaStatus(r.status),
-                  _ikonStatus(r.status),
+                  ],
                 ),
               ),
-              info('Paket', r.packageName, KyoraIcons.star),
-              info('Nominal', _rupiah(r.amount), KyoraIcons.shop),
-              info('Durasi', '${r.durationDays} hari', KyoraIcons.history),
-              info(
-                'Sumber',
-                r.isMidtrans ? 'Midtrans' : 'Manual',
-                KyoraIcons.info,
-              ),
-              info('Tanggal', _tanggal(r.createdAt), KyoraIcons.calendarMonth),
-              if (r.orderId.isNotEmpty)
-                KyoraListRow(
-                  judul: 'Order',
-                  subjudul: r.orderId,
-                  ikon: KyoraIcons.info,
-                  jenis: KyoraJenisBaris.info,
-                ),
-              if (r.midtransStatus.isNotEmpty)
-                info(
-                  'Midtrans',
-                  _labelStatus(r.midtransStatus),
-                  KyoraIcons.refresh,
-                ),
-              if (r.note.isNotEmpty)
-                KyoraListRow(
-                  judul: 'Catatan',
-                  subjudul: r.note,
-                  ikon: KyoraIcons.comment,
-                  jenis: KyoraJenisBaris.info,
-                ),
-              if (r.rejectionReason.isNotEmpty)
-                KyoraListRow(
-                  judul: 'Alasan penolakan',
-                  subjudul: r.rejectionReason,
-                  ikon: KyoraIcons.close,
-                  warnaIkon: K.dangerText,
-                  jenis: KyoraJenisBaris.info,
-                ),
-              if (r.revokeNote.isNotEmpty)
-                KyoraListRow(
-                  judul: 'Pencabutan',
-                  subjudul: r.revokeNote,
-                  ikon: KyoraIcons.lock,
-                  warnaIkon: K.dangerText,
-                  jenis: KyoraJenisBaris.info,
-                ),
-            ],
-          ),
-          if (r.proofUrl.isNotEmpty) ...[
-            KyoraTombol(
-              label: 'Lihat bukti',
-              ikon: KyoraIcons.image,
-              jenis: KyoraJenisTombol.sekunder,
-              lebarPenuh: true,
-              onTap: () => SystemControls.openUrl(r.proofUrl),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (r.isMidtrans) ...[
-            KyoraTombol(
-              label: 'Sinkron Midtrans',
-              ikon: KyoraIcons.refresh,
-              jenis: KyoraJenisTombol.sekunder,
-              lebarPenuh: true,
-              onTap: _busy
-                  ? null
-                  : () {
-                      Navigator.pop(sheet);
-                      _sinkronMidtrans(r);
-                    },
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (r.isPending && !r.isMidtrans)
-            Row(
-              children: [
-                Expanded(
-                  child: KyoraTombol(
-                    label: 'Setujui',
-                    ikon: KyoraIcons.checkCircle,
-                    lebarPenuh: true,
-                    onTap: _busy
-                        ? null
-                        : () {
-                            Navigator.pop(sheet);
-                            _putuskan(r, setuju: true);
-                          },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: KyoraTombol(
-                    label: 'Tolak',
-                    ikon: KyoraIcons.close,
-                    jenis: KyoraJenisTombol.sekunder,
-                    lebarPenuh: true,
-                    onTap: _busy
-                        ? null
-                        : () {
-                            Navigator.pop(sheet);
-                            _putuskan(r, setuju: false);
-                          },
-                  ),
-                ),
-              ],
-            ),
         ],
       ),
     );
@@ -1414,124 +1579,160 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, K.ruangBawahAman),
+        padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
         children: [
-          // Mode pembayaran = pilihan §8: terpilih accentTint + centang.
-          KyoraListGroup(
-            label: 'Mode Pembayaran',
-            jarakBawah: 8,
-            baris: [
-              KyoraListRow(
-                judul: 'Midtrans',
-                subjudul: 'Otomatis, Premium aktif begitu pembayaran masuk',
-                ikon: KyoraIcons.shop,
-                jenis: KyoraJenisBaris.aksi,
-                terpilih: !_modeManual,
-                onTap: _busy ? null : () => _gantiMode(false),
-                trailing: !_modeManual
-                    ? Icon(
-                        KyoraIcons.checkCircle,
-                        size: 20,
-                        color: K.accentText,
-                      )
-                    : null,
-              ),
-              KyoraListRow(
-                judul: 'DANA Business',
-                subjudul: 'Manual, bukti pembayaran ditinjau admin',
-                ikon: KyoraIcons.image,
-                jenis: KyoraJenisBaris.aksi,
-                terpilih: _modeManual,
-                onTap: _busy ? null : () => _gantiMode(true),
-                trailing: _modeManual
-                    ? Icon(
-                        KyoraIcons.checkCircle,
-                        size: 20,
-                        color: K.accentText,
-                      )
-                    : null,
-              ),
-              if (_modeManual)
-                KyoraListRow(
-                  judul: _busy
-                      ? 'Memproses…'
-                      : 'Upload Foto QRIS DANA Business',
-                  ikon: KyoraIcons.image,
-                  jenis: KyoraJenisBaris.aksi,
-                  onTap: _busy ? null : _uploadFotoQris,
-                ),
-            ],
-          ),
-          if (_modeManual) ...[
-            Text(
-              'Pembayaran manual: setujui bukti di tab Monitoring, bagian Review.',
-              style: KyoraTeks.caption.copyWith(fontSize: 11),
+          // KartuModeBayar Kotlin: pil Midtrans/DANA Business + upload
+          // foto QRIS dari galeri saat mode manual.
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(height: 16),
-          ],
-          KyoraListGroup(
-            label: 'Hadiah',
-            baris: [
-              KyoraListRow(
-                judul: 'Hadiah level',
-                subjudul:
-                    '$kLevel Kyrstal/level tonton · $levelGift level gift/hari · '
-                    '$kGift Kyrstal/level gift',
-                ikon: KyoraIcons.gift,
-                warnaIkon: K.premiumText,
-                jenis: KyoraJenisBaris.navigasi,
-                onTap: _busy ? null : _editReward,
-              ),
-            ],
-          ),
-          KyoraListGroup(
-            label: 'Paket Premium',
-            jarakBawah: 0,
-            baris: [
-              for (final p in paketList)
-                KyoraListRow(
-                  judul: textOf(p['name'], 'Paket'),
-                  subjudul:
-                      '${p['discount_active'] == true ? '${_rupiah(intOf(p['price']))} (normal ${_rupiah(intOf(p['normal_price']))})' : _rupiah(intOf(p['price']))}'
-                      ' · ${intOf(p['duration_days'])} hari'
-                      '${intOf(p['bonus_kyrstal'], -1) >= 0 ? ' · bonus ${intOf(p['bonus_kyrstal'])} Kyrstal' : ''}'
-                      '${p['custom'] == true ? ' · tambahan' : ''}',
-                  ikon: KyoraIcons.star,
-                  warnaIkon: K.premiumText,
-                  jenis: KyoraJenisBaris.aksi,
-                  onTap: _busy ? null : () => _editPaket(p),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      KyoraTombolIkon(
-                        ikon: KyoraIcons.edit,
-                        label: 'Atur paket',
-                        ukuran: 40,
-                        ukuranIkon: 18,
-                        terisi: false,
-                        onTap: _busy ? null : () => _editPaket(p),
-                      ),
-                      if (p['custom'] == true)
-                        KyoraTombolIkon(
-                          ikon: KyoraIcons.deleteSweep,
-                          label: 'Hapus paket',
-                          ukuran: 40,
-                          ukuranIkon: 18,
-                          terisi: false,
-                          warnaIkon: K.dangerText,
-                          onTap: _busy ? null : () => _hapusPaket(p),
-                        ),
-                    ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Mode Pembayaran',
+                  style: TextStyle(
+                    color: K.text,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
                   ),
                 ),
-              KyoraListRow(
-                judul: 'Tambah paket',
-                ikon: KyoraIcons.plus,
-                jenis: KyoraJenisBaris.aksi,
-                onTap: _busy ? null : _tambahPaket,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _tombolManual(
+                        'Midtrans',
+                        pilih: !_modeManual,
+                        aktif: !_busy,
+                        onTap: () => _gantiMode(false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _tombolManual(
+                        'DANA Business',
+                        pilih: _modeManual,
+                        aktif: !_busy,
+                        onTap: () => _gantiMode(true),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_modeManual) ...[
+                  const SizedBox(height: 10),
+                  _tombolManual(
+                    _busy ? 'Memproses…' : 'Upload Foto QRIS DANA Business',
+                    pilih: false,
+                    aktif: !_busy,
+                    onTap: _uploadFotoQris,
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Pembayaran manual: setujui bukti di tab Monitoring, bagian Review.',
+                    style: TextStyle(color: K.muted, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          _kartu(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(KyoraIcons.star, color: K.gold),
+              title: const Text(
+                'Hadiah level',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: Text(
+                '$kLevel Kyrstal/level tonton · $levelGift level gift/hari · '
+                '$kGift Kyrstal/level gift',
+                style: const TextStyle(color: K.muted, fontSize: 12),
+              ),
+              trailing: const Icon(KyoraIcons.edit, size: 18),
+              onTap: _busy ? null : _editReward,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Paket Premium',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: K.text,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _busy ? null : _tambahPaket,
+                icon: const Icon(KyoraIcons.plus, size: 18),
+                label: const Text('Tambah'),
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          for (final p in paketList)
+            _kartu(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: _busy ? null : () => _editPaket(p),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            textOf(p['name'], 'Paket'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            p['discount_active'] == true
+                                ? '${_rupiah(intOf(p['price']))} (normal ${_rupiah(intOf(p['normal_price']))})'
+                                : _rupiah(intOf(p['price'])),
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          Text(
+                            '${intOf(p['duration_days'])} hari'
+                            '${intOf(p['bonus_kyrstal'], -1) >= 0 ? ' · bonus ${intOf(p['bonus_kyrstal'])} Kyrstal' : ''}'
+                            '${p['custom'] == true ? ' · tambahan' : ''}',
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Atur paket',
+                    onPressed: _busy ? null : () => _editPaket(p),
+                    icon: const Icon(KyoraIcons.edit, size: 18),
+                  ),
+                  if (p['custom'] == true)
+                    IconButton(
+                      tooltip: 'Hapus paket',
+                      onPressed: _busy ? null : () => _hapusPaket(p),
+                      icon: const Icon(
+                        KyoraIcons.deleteSweep,
+                        size: 18,
+                        color: K.rose,
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

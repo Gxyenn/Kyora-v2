@@ -408,20 +408,20 @@ void main() {
       final installer = _FakeInstaller(bolehInstal: true);
       await tester.pumpWidget(app(downloader, installer));
       await tester.pump();
-      expect(find.text('Kyora update'), findsOneWidget);
+      expect(find.text('Pembaruan Kyora'), findsOneWidget);
       expect(find.text('Perbaikan besar.'), findsOneWidget);
       expect(downloader.calls, 1);
 
       downloader.progress(const ApkDownloadProgress(received: 50, total: 100));
       await tester.pump();
-      expect(find.text('Downloading… 50%'), findsOneWidget);
+      expect(find.text('Mengunduh… 50%'), findsOneWidget);
 
       downloader.succeed(File('/data/files/update/Kyora-3.0.3.apk'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
       expect(installer.installed?.path, '/data/files/update/Kyora-3.0.3.apk');
-      expect(find.text('Waiting for install confirmation…'), findsOneWidget);
+      expect(find.text('Menunggu konfirmasi pemasangan…'), findsOneWidget);
       expect(
         find.text(
           'This update is required. You can use the app again '
@@ -430,7 +430,7 @@ void main() {
         findsOneWidget,
       );
       // Gerbang wajib: tidak ada tombol tunda.
-      expect(find.text('Later'), findsNothing);
+      expect(find.text('Nanti saja'), findsNothing);
     });
 
     testWidgets('izin belum ada: layar izin dibuka, lalu instal menyusul', (
@@ -476,7 +476,7 @@ void main() {
       await tester.tap(find.text('Try downloading again'));
       await tester.pump();
       expect(downloader.calls, 2);
-      expect(find.text('Downloading… 0%'), findsOneWidget);
+      expect(find.text('Mengunduh… 0%'), findsOneWidget);
       // Selesaikan percobaan kedua supaya tidak ada timer menggantung.
       downloader.succeed(File('/data/files/update/Kyora-3.0.3.apk'));
       await tester.pump();

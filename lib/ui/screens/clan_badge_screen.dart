@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../kyora_icons.dart';
-import '../widgets/clan_ui.dart';
 
 // Urutan, nama, dan warna sama dengan ClanBanner.kt (satu style tiap 50 level).
 const namaTingkatClan = [
@@ -136,19 +135,18 @@ class KartuBadgeClan extends StatelessWidget {
     final warna = Color(_warna[i]);
     final berikut = i < 19 ? _awal(i + 1) : null;
     final peringkat = ((level - i * 50) ~/ 10).clamp(0, 4);
-    // Blok tint tier badge (identitas), radius kartu 22.
     return Material(
       color: warna.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(K.radiusKartu),
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
-        borderRadius: BorderRadius.circular(K.radiusKartu),
+        borderRadius: BorderRadius.circular(22),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ClanBadgeScreen(level: level),
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               MedaliClan(indeks: i, ukuran: 64),
@@ -159,7 +157,10 @@ class KartuBadgeClan extends StatelessWidget {
                   children: [
                     Text(
                       '${namaTingkatClan[i]} ${_romawi[peringkat]}',
-                      style: KyoraTeks.judulSeksi,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     LinearProgressIndicator(
@@ -167,21 +168,20 @@ class KartuBadgeClan extends StatelessWidget {
                           ? 1
                           : (level - i * 50).clamp(0, 50) / 50,
                       color: warna,
-                      backgroundColor: K.surface2,
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(K.radiusPil),
+                      minHeight: 7,
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       berikut == null
                           ? 'Style tertinggi sudah terbuka'
                           : '${namaTingkatClan[i + 1]} terbuka di Lv.$berikut',
-                      style: KyoraTeks.caption,
+                      style: const TextStyle(color: K.muted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              Icon(KyoraIcons.chevronRight, color: K.textMuted),
+              const Icon(KyoraIcons.chevronRight, color: K.muted),
             ],
           ),
         ),
@@ -199,81 +199,50 @@ class ClanBadgeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final aktif = _indeks(level);
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: K.background,
       appBar: AppBar(title: const Text('Badge clan')),
-      body: LatarClan(
-        child: ListView.builder(
-          padding: EdgeInsets.fromLTRB(
-            K.paddingLayar(MediaQuery.sizeOf(context).width),
-            8,
-            K.paddingLayar(MediaQuery.sizeOf(context).width),
-            K.ruangBawahAman,
-          ),
-          itemCount: 20,
-          itemBuilder: (_, i) {
-            final terbuka = level >= _awal(i);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                // Tier aktif: tint warna tier; lain surface1 (§8).
-                color: i == aktif
-                    ? Color(_warna[i]).withValues(alpha: .14)
-                    : K.surface1,
-                borderRadius: BorderRadius.circular(K.radiusBaris),
-                child: ExpansionTile(
-                  shape: const Border(),
-                  collapsedShape: const Border(),
-                  minTileHeight: 56,
-                  tilePadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  childrenPadding: const EdgeInsets.only(bottom: 8),
-                  initiallyExpanded: i == aktif,
-                  leading: Opacity(
-                    opacity: terbuka ? 1 : .4,
-                    child: MedaliClan(indeks: i, ukuran: 46),
-                  ),
-                  title: Text(namaTingkatClan[i], style: KyoraTeks.judulBaris),
-                  subtitle: Text(
-                    i == aktif
-                        ? 'Aktif'
-                        : terbuka
-                        ? 'Terbuka'
-                        : 'Terbuka di Lv.${_awal(i)}',
-                    style: KyoraTeks.caption,
-                  ),
-                  children: [
-                    for (var r = 0; r < 5; r++)
-                      ListTile(
-                        minTileHeight: 56,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                        ),
-                        title: Text(
-                          '${namaTingkatClan[i]} ${_romawi[r]}',
-                          style: KyoraTeks.judulBaris,
-                        ),
-                        subtitle: Text(
-                          'Mulai Lv.${(i * 50 + r * 10).clamp(1, 1000)}',
-                          style: KyoraTeks.caption,
-                        ),
-                        trailing: Icon(
-                          level >= i * 50 + r * 10
-                              ? KyoraIcons.checkCircle
-                              : KyoraIcons.lock,
-                          size: 20,
-                          color: level >= i * 50 + r * 10
-                              ? K.successText
-                              : K.textMuted,
-                        ),
-                      ),
-                  ],
-                ),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        itemCount: 20,
+        itemBuilder: (_, i) {
+          final terbuka = level >= _awal(i);
+          return Card(
+            color: i == aktif ? Color(_warna[i]).withValues(alpha: .18) : null,
+            child: ExpansionTile(
+              shape: const Border(),
+              initiallyExpanded: i == aktif,
+              leading: Opacity(
+                opacity: terbuka ? 1 : .4,
+                child: MedaliClan(indeks: i, ukuran: 46),
               ),
-            );
-          },
-        ),
+              title: Text(namaTingkatClan[i]),
+              subtitle: Text(
+                i == aktif
+                    ? 'Aktif'
+                    : terbuka
+                    ? 'Terbuka'
+                    : 'Terbuka di Lv.${_awal(i)}',
+              ),
+              children: [
+                for (var r = 0; r < 5; r++)
+                  ListTile(
+                    dense: true,
+                    title: Text('${namaTingkatClan[i]} ${_romawi[r]}'),
+                    subtitle: Text(
+                      'Mulai Lv.${(i * 50 + r * 10).clamp(1, 1000)}',
+                    ),
+                    trailing: Icon(
+                      level >= i * 50 + r * 10
+                          ? KyoraIcons.checkCircle
+                          : KyoraIcons.lock,
+                      size: 18,
+                      color: level >= i * 50 + r * 10 ? K.success : K.muted,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

@@ -126,169 +126,222 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: K.lebarMaksPengaturan),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(pad, 4, pad, 4),
-                  child: Row(
-                    children: [
-                      KyoraTombolIkon(
-                        ikon: KyoraIcons.arrowBack,
-                        label: 'Kembali',
-                        ukuran: 44,
-                        ukuranIkon: 20,
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Kirim masukan',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: KyoraTeks.headline,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Laporan masalah, saran fitur, atau masukan lain',
-                              style: KyoraTeks.caption,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kembali',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
                   ),
-                ),
-                Expanded(
-                  child: user == null
-                      ? const StatusPanel(
-                          title: 'Masuk untuk mengirim masukan',
-                          subtitle: 'Masukan terhubung ke akun Kyora kamu.',
-                          icon: KyoraIcons.lock,
-                        )
-                      : _terkirim
-                      ? _sukses(pad)
-                      : ListView(
-                          padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kirim masukan',
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Laporan masalah, saran fitur, atau masukan lain',
+                          style: TextStyle(color: K.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: user == null
+                  ? const StatusPanel(
+                      title: 'Masuk untuk mengirim masukan',
+                      subtitle: 'Masukan terhubung ke akun Kyora kamu.',
+                      icon: KyoraIcons.lock,
+                    )
+                  : _terkirim
+                  ? _sukses(pad)
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
+                      children: [
+                        const Text(
+                          'Kategori',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            Text('Kategori', style: KyoraTeks.labelGrup),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final item in _kategori)
-                                  KyoraChip(
-                                    label: item,
-                                    terpilih: item == _kategoriAktif,
-                                    onTap: _sending
-                                        ? null
-                                        : () => setState(
-                                            () => _kategoriAktif = item,
-                                          ),
+                            for (final item in _kategori)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _sending
+                                    ? null
+                                    : () =>
+                                          setState(() => _kategoriAktif = item),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Lampiran (opsional)',
-                              style: KyoraTeks.labelGrup,
-                            ),
-                            const SizedBox(height: 8),
-                            if (_foto != null)
-                              Stack(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      K.radiusMedia,
-                                    ),
-                                    child: Image.memory(
-                                      _foto!,
-                                      width: double.infinity,
-                                      height: 160,
-                                      fit: BoxFit.cover,
+                                  decoration: BoxDecoration(
+                                    color: item == _kategoriAktif
+                                        ? K.pilihanBrush
+                                        : K.surface,
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: Text(
+                                    item,
+                                    style: TextStyle(
+                                      color: item == _kategoriAktif
+                                          ? K.accent
+                                          : K.muted,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  Positioned(
-                                    right: 8,
-                                    top: 8,
-                                    child: Semantics(
-                                      button: true,
-                                      label: 'Hapus lampiran',
-                                      child: KyoraClickable(
-                                        tight: true,
-                                        onTap: _sending
-                                            ? null
-                                            : () =>
-                                                  setState(() => _foto = null),
-                                        borderRadius: BorderRadius.circular(
-                                          K.radiusPil,
-                                        ),
-                                        child: Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: const BoxDecoration(
-                                            color: K.mediaScrim,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(
-                                            KyoraIcons.close,
-                                            color: Colors.white,
-                                            size: 18,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: KyoraTombol(
-                                  label: 'Lampirkan foto',
-                                  ikon: KyoraIcons.image,
-                                  jenis: KyoraJenisTombol.sekunder,
-                                  onTap: _sending ? null : _pilihFoto,
                                 ),
                               ),
-                            const SizedBox(height: 16),
-                            KyoraKolom(
-                              controller: _input,
-                              enabled: !_sending,
-                              hint: 'Tulis masukanmu di sini…',
-                              minLines: 6,
-                              maxLines: 12,
-                              maxLength: 5000,
-                              textCapitalization: TextCapitalization.sentences,
-                              galat: _error,
-                            ),
-                            const SizedBox(height: 16),
-                            KyoraTombol(
-                              label: 'Kirim masukan',
-                              ikon: KyoraIcons.send,
-                              lebarPenuh: true,
-                              memuat: _sending,
-                              onTap: _sending ? null : _send,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Nama, ID akun, versi aplikasi, dan perangkat ikut '
-                              'dikirim supaya Developer bisa menelusuri masalah.',
-                              style: KyoraTeks.caption,
-                            ),
                           ],
                         ),
-                ),
-              ],
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Lampiran (opsional)',
+                          style: TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (_foto != null)
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.memory(
+                                  _foto!,
+                                  width: double.infinity,
+                                  height: 160,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                right: 8,
+                                top: 8,
+                                child: GestureDetector(
+                                  onTap: _sending
+                                      ? null
+                                      : () => setState(() => _foto = null),
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: .55,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      KyoraIcons.close,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: _sending ? null : _pilihFoto,
+                              icon: const Icon(KyoraIcons.image, size: 17),
+                              label: const Text('Lampirkan foto'),
+                            ),
+                          ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _input,
+                          enabled: !_sending,
+                          minLines: 6,
+                          maxLines: 12,
+                          maxLength: 5000,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            hintText: 'Tulis masukanmu di sini…',
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: K.rose,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: K.primaryBrush,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(50),
+                                onTap: _sending ? null : _send,
+                                child: Center(
+                                  child: _sending
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Kirim masukan',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Nama, ID akun, versi aplikasi, dan perangkat ikut '
+                          'dikirim supaya Developer bisa menelusuri masalah.',
+                          style: TextStyle(color: K.muted, fontSize: 11),
+                        ),
+                      ],
+                    ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -300,20 +353,26 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(KyoraIcons.checkCircle, color: K.successText, size: 48),
+          Icon(KyoraIcons.checkCircle, color: K.success, size: 48),
           const SizedBox(height: 14),
-          Text('Masukan terkirim', style: KyoraTeks.headline),
+          const Text(
+            'Masukan terkirim',
+            style: TextStyle(
+              color: K.text,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(
+          const Text(
             'Terima kasih. Developer akan membacanya di panel System.',
             textAlign: TextAlign.center,
-            style: KyoraTeks.caption,
+            style: TextStyle(color: K.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 20),
-          KyoraTombol(
-            label: 'Kirim masukan lain',
-            jenis: KyoraJenisTombol.sekunder,
-            onTap: () => setState(() => _terkirim = false),
+          OutlinedButton(
+            onPressed: () => setState(() => _terkirim = false),
+            child: const Text('Kirim masukan lain'),
           ),
         ],
       ),

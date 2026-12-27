@@ -168,13 +168,8 @@ class _CincinPainter extends CustomPainter {
       old.level != level || old.fase != fase || old.warna != warna;
 }
 
-/// Label lencana belum dibaca (DESIGN.md §9.1): maksimal `99+`.
-String labelLencanaBelumDibaca(int jumlah) => jumlah > 99 ? '99+' : '$jumlah';
-
 /// Tombol panggilan bulat Kyroom: ikon 50dp + label di bawahnya
-/// (port `TombolPanggilan` KyroomScreen.kt). Aktif = accentTint +
-/// accentText, diam = surface2 + textPrimary; lencana belum dibaca
-/// isian danger (skill §7.7), bersih saat panel dibuka oleh pemanggil.
+/// (port `TombolPanggilan` KyroomScreen.kt).
 class TombolPanggilan extends StatelessWidget {
   const TombolPanggilan({
     super.key,
@@ -195,27 +190,23 @@ class TombolPanggilan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = warna ?? K.accentText;
+    final w = warna ?? K.accent;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Stack(
           clipBehavior: Clip.none,
           children: [
-            Semantics(
-              button: true,
-              label: lencana > 0 ? '$label, $lencana belum dibaca' : label,
-              child: GestureDetector(
-                onTap: onTap,
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: aktif ? K.accentTint : K.surface2,
-                  ),
-                  child: Icon(ikon, size: 22, color: aktif ? w : K.textPrimary),
+            GestureDetector(
+              onTap: onTap,
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: aktif ? w.withValues(alpha: 0.2) : K.surface,
                 ),
+                child: Icon(ikon, size: 22, color: aktif ? w : K.text),
               ),
             ),
             if (lencana > 0)
@@ -229,18 +220,16 @@ class TombolPanggilan extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
-                    color: K.danger,
+                    color: K.rose,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    labelLencanaBelumDibaca(lencana),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: K.onDanger,
-                      fontSize: 11,
+                    lencana > 99 ? '99+' : '$lencana',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      fontFeatures: KyoraTeks.fiturAngkaTabular,
                     ),
                   ),
                 ),
@@ -250,13 +239,10 @@ class TombolPanggilan extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: K.textMuted,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 2),

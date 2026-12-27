@@ -11,398 +11,238 @@ import '../widgets/level.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 
-/// Halaman Pengaturan (redesign ui-konsisten §8): semua grup daftar
-/// kartu [KyoraListGroup]/[KyoraListRow] — label grup 11.5 muted 8 di
-/// atas kartu surface1 radius 18, baris min 56 padding 16x12, ikon 20
-/// tiap baris, judul 14 SemiBold, subjudul muted maks 2 baris, satu
-/// trailing (sakelar / nilai+chevron / chevron), divider sejajar
-/// judul, antargrup 16, maks lebar 600 di tengah. Pilihan (aksen,
-/// kualitas) membuka sheet dengan centang di yang terpilih. Keluar =
-/// destruktif grup sendiri paling bawah + popup konfirmasi.
+const Color _permukaan = Color(0x0DFFFFFF);
+const Color _isian = Color(0x0AFFFFFF);
+
+/// Halaman Pengaturan — port `SettingsScreen.kt`: susunan, ikon, dan
+/// kebijakan bahasa persis Kotlin (judul bagian campuran Inggris/Indonesia
+/// apa adanya, keterangan mengikuti layar aslinya).
 ///
-/// Ekstra Flutter dipertahankan: pemilih aksen, sakelar transparansi
-/// fondasi (fallback Basic §3.3), dan "Kurangi animasi".
+/// Deviasi tercatat (ekstra Flutter dipertahankan): pemilih aksen
+/// "Gaya aplikasi" dan sakelar "Kurangi animasi" tidak ada di Kotlin.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  Future<void> _pilihAksen(BuildContext context, AppState app) async {
-    final pilih = await showKyoraSheet<Aksen>(
-      context,
-      tinggiMaks: 0.75,
-      builder: (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KyoraSheetHeader(
-            judul: 'Aksen warna',
-            subjudul: 'Berlaku di seluruh aplikasi',
-            ikon: KyoraIcons.star,
-            onClose: () => Navigator.pop(sheet),
-          ),
-          KyoraListGroup(
-            jarakBawah: 0,
-            baris: [
-              for (final a in katalogAksen)
-                KyoraListRow(
-                  judul: a.nama,
-                  ikon: KyoraIcons.star,
-                  warnaIkon: a.primaryColor,
-                  jenis: KyoraJenisBaris.aksi,
-                  trailing: K.aksen.id == a.id
-                      ? Icon(
-                          KyoraIcons.checkCircle,
-                          size: 18,
-                          color: K.accentText,
-                        )
-                      : null,
-                  onTap: () => Navigator.pop(sheet, a),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-    if (pilih != null) {
-      await ThemeController.instance.select(
-        pilih,
-        preferences: app.preferences,
-      );
-    }
-  }
-
-  Future<void> _pilihKualitas(BuildContext context, AppState app) async {
-    final pilih = await showKyoraSheet<String>(
-      context,
-      builder: (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KyoraSheetHeader(
-            judul: 'Kualitas default',
-            subjudul: 'Dipakai saat video mulai diputar',
-            ikon: KyoraIcons.highQuality,
-            onClose: () => Navigator.pop(sheet),
-          ),
-          KyoraListGroup(
-            jarakBawah: 0,
-            baris: [
-              for (final q in const ['360p', '480p', '720p', '1080p'])
-                KyoraListRow(
-                  judul: q,
-                  ikon: KyoraIcons.highQuality,
-                  jenis: KyoraJenisBaris.aksi,
-                  trailing: q == app.quality
-                      ? Icon(
-                          KyoraIcons.checkCircle,
-                          size: 18,
-                          color: K.accentText,
-                        )
-                      : null,
-                  onTap: () => Navigator.pop(sheet, q),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-    if (pilih != null) await app.setQuality(pilih);
-  }
-
-  Future<void> _konfirmasiKeluar(BuildContext context, AppState app) async {
-    if (app.busy) return;
-    final ya = await showKyoraDialog<bool>(
-      context,
-      judul: 'Keluar dari akun?',
-      isi:
-          'Koleksi dan riwayatmu tetap tersimpan di akun, jadi tidak ada yang hilang. Untuk kembali, kamu perlu masuk lagi dengan Google.',
-      labelKonfirmasi: 'Keluar',
-      bahaya: true,
-    );
-    if (ya == true) await app.signOut();
-  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final user = app.user;
     final xp = app.userXp;
-    // Status Premium di sini persis Kotlin: premiumUntil saja, bukan
-    // premiumAccess (admin/Developer/owner tidak ikut).
+    // Status Premium di kartu ini persis Kotlin: premiumUntil saja,
+    // bukan premiumAccess (admin/Developer/owner tidak ikut).
     final premiumAktif =
         (user?.premiumUntil ?? 0) > DateTime.now().millisecondsSinceEpoch;
-    final pad = KyoraDimensScope.of(context).paddingLayar;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            pad,
-            16,
-            pad,
-            K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
-          ),
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 120),
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: K.lebarMaksPengaturan,
+            if (user != null) ...[
+              Material(
+                color: _permukaan,
+                borderRadius: BorderRadius.circular(28),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(15),
+                  leading: FramedAvatar(
+                    url: user.avatar,
+                    size: 56,
+                    frameId: user.avatarFrame,
+                    userId: user.id,
+                  ),
+                  title: Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('Edit photo, name, decorations'),
+                  trailing: const Icon(KyoraIcons.chevronRight),
+                  onTap: () => openPage(context, const ProfileSettingsScreen()),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              ),
+              const SizedBox(height: 12),
+            ],
+            _Bagian(
+              icon: KyoraIcons.star,
+              judul: 'Gaya aplikasi',
+              keterangan: 'Pilih aksen warna — berlaku di seluruh aplikasi',
+              isi: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    if (user != null) ...[
-                      // Kepala identitas (bukan baris daftar): avatar
-                      // tidak ter-clip, satu tombol sekunder Edit.
-                      KyoraSurface(
-                        level: KyoraSurfaceLevel.surface1,
-                        borderRadius: BorderRadius.circular(K.radiusKartu),
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            FramedAvatar(
-                              url: user.avatar,
-                              size: 56,
-                              frameId: user.avatarFrame,
-                              userId: user.id,
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: KyoraTeks.judulSeksi,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Ubah foto, nama, dan dekorasi',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: KyoraTeks.caption,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            KyoraTombol(
-                              label: 'Edit profil',
-                              jenis: KyoraJenisTombol.sekunder,
-                              onTap: () => openPage(
-                                context,
-                                const ProfileSettingsScreen(),
-                              ),
-                            ),
-                          ],
+                    for (final a in katalogAksen)
+                      ChoiceChip(
+                        avatar: CircleAvatar(
+                          radius: 7,
+                          backgroundColor: a.primaryColor,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    ListenableBuilder(
-                      listenable: ThemeController.instance,
-                      builder: (context, _) => KyoraListGroup(
-                        label: 'Tampilan',
-                        baris: [
-                          KyoraListRow(
-                            judul: 'Aksen warna',
-                            ikon: KyoraIcons.star,
-                            jenis: KyoraJenisBaris.pilihan,
-                            nilai: K.aksen.nama,
-                            onTap: () => _pilihAksen(context, app),
-                          ),
-                          KyoraListRow(
-                            judul: 'Transparansi',
-                            subjudul:
-                                'Permukaan kaca buram; matikan untuk tampilan solid',
-                            ikon: KyoraIcons.brightness6,
-                            jenis: KyoraJenisBaris.sakelar,
-                            sakelar: ThemeController.instance.transparansi,
-                            onSakelar: (v) =>
-                                ThemeController.instance.setTransparansi(
-                                  v,
-                                  preferences: app.preferences,
-                                ),
-                          ),
-                          KyoraListRow(
-                            judul: 'Kurangi animasi',
-                            subjudul: 'Transisi layar lebih sederhana',
-                            ikon: KyoraIcons.speed,
-                            jenis: KyoraJenisBaris.sakelar,
-                            sakelar: app.reducedMotion,
-                            onSakelar: app.setReducedMotion,
-                          ),
-                        ],
-                      ),
-                    ),
-                    KyoraListGroup(
-                      label: 'Pemutaran',
-                      baris: [
-                        KyoraListRow(
-                          judul: 'Kualitas default',
-                          ikon: KyoraIcons.highQuality,
-                          jenis: KyoraJenisBaris.pilihan,
-                          nilai: app.quality,
-                          onTap: () => _pilihKualitas(context, app),
+                        label: Text(a.nama),
+                        selected: K.aksen.id == a.id,
+                        onSelected: (_) => ThemeController.instance.select(
+                          a,
+                          preferences: app.preferences,
                         ),
-                        KyoraListRow(
-                          judul: 'Gestur layar',
-                          subjudul:
-                              'Geser untuk kecerahan dan volume, ketuk dua kali untuk lompat 10 detik',
-                          ikon: KyoraIcons.playCircle,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.gestures,
-                          onSakelar: app.setGestures,
-                        ),
-                        KyoraListRow(
-                          judul: 'Putar episode berikutnya',
-                          subjudul: 'Lanjut otomatis saat video selesai',
-                          ikon: KyoraIcons.skipNext,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.autoplay,
-                          onSakelar: app.setAutoplay,
-                        ),
-                        KyoraListRow(
-                          judul: 'Judul bahasa Inggris',
-                          subjudul:
-                              'Tampilkan judul anime dalam bahasa Inggris bila tersedia',
-                          ikon: KyoraIcons.subtitles,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.englishTitlesPref,
-                          onSakelar: app.setEnglishTitles,
-                        ),
-                      ],
-                    ),
-                    KyoraListGroup(
-                      label: 'Kyora Premium',
-                      baris: [
-                        KyoraListRow(
-                          judul: premiumAktif
-                              ? 'Lihat / perpanjang Premium'
-                              : 'Beli Premium',
-                          subjudul: premiumAktif
-                              ? 'Aktif — XP 3×, centang biru'
-                              : 'Mulai Rp5.000 / bulan · XP 3×, centang biru',
-                          ikon: KyoraIcons.verified,
-                          warnaIkon: K.premiumText,
-                          onTap: () => openPage(context, const PremiumScreen()),
-                        ),
-                      ],
-                    ),
-                    if (xp != null) ...[
-                      KartuLevel(
-                        xp: (user?.isDeveloper ?? false) ? xpEternal : xp,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    KyoraListGroup(
-                      label: 'Level & XP',
-                      baris: [
-                        KyoraListRow(
-                          judul: 'Lihat tier dan progres level',
-                          subjudul: '100 XP per menit menonton',
-                          ikon: KyoraIcons.whatshot,
-                          onTap: () => tampilkanPopupLevel(
-                            context,
-                            (user?.isDeveloper ?? false)
-                                ? xpEternal
-                                : (xp ?? 0),
-                          ),
-                        ),
-                        KyoraListRow(
-                          judul: 'Popup XP',
-                          subjudul:
-                              'Tampilkan XP yang didapat setelah keluar pemutar',
-                          ikon: KyoraIcons.info,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.popupXp,
-                          onSakelar: app.setPopupXp,
-                        ),
-                        KyoraListRow(
-                          judul: 'Animasi naik level',
-                          ikon: KyoraIcons.star,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.popupLevel,
-                          onSakelar: app.setPopupLevel,
-                        ),
-                      ],
-                    ),
-                    if (user != null)
-                      _Privasi(key: ValueKey(user.id), id: user.id),
-                    KyoraListGroup(
-                      label: 'Notifikasi',
-                      baris: [
-                        KyoraListRow(
-                          judul: 'Notifikasi',
-                          subjudul:
-                              'Episode baru, balasan komentar, dan pesan pribadi. Obrolan Global tidak termasuk',
-                          ikon: KyoraIcons.notif,
-                          jenis: KyoraJenisBaris.sakelar,
-                          sakelar: app.notificationsEnabled,
-                          // Satu sakelar gabungan seperti Kotlin, terikat
-                          // izin sistem.
-                          onSakelar: (v) => app.setNotificationsEnabled(v),
-                        ),
-                        if (user != null &&
-                            (user.isAdmin || user.isDeveloper) &&
-                            PushService.instance.izinDiberikan)
-                          KyoraListRow(
-                            judul: 'Kirim notifikasi uji',
-                            ikon: KyoraIcons.send,
-                            jenis: KyoraJenisBaris.aksi,
-                            onTap: () async {
-                              try {
-                                final terkirim =
-                                    await app.cloud.kirimNotifikasiUji() > 0;
-                                if (!context.mounted) return;
-                                tampilkanToastKyora(
-                                  context,
-                                  terkirim
-                                      ? 'Terkirim — cek panel notifikasi HP-mu.'
-                                      : 'Belum terkirim. Buka ulang aplikasi dan coba lagi.',
-                                  ikon: terkirim
-                                      ? KyoraIcons.checkCircle
-                                      : KyoraIcons.cloudOff,
-                                  warna: terkirim ? K.success : K.warning,
-                                );
-                              } catch (_) {
-                                if (!context.mounted) return;
-                                tampilkanToastKyora(
-                                  context,
-                                  'Server tidak terjangkau. Coba lagi nanti.',
-                                  ikon: KyoraIcons.cloudOff,
-                                  warna: K.warning,
-                                );
-                              }
-                            },
-                          ),
-                      ],
-                    ),
-                    if (!PushService.instance.izinDiberikan) ...[
-                      KyoraBannerRingkas(
-                        ikon: KyoraIcons.notif,
-                        judul: 'Izin notifikasi belum diberikan',
-                        pesan: 'Nyalakan sakelar untuk memintanya.',
-                        warna: K.warning,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (user != null)
-                      KyoraListGroup(
-                        jarakBawah: 0,
-                        baris: [
-                          KyoraListRow(
-                            judul: 'Keluar',
-                            ikon: KyoraIcons.logout,
-                            jenis: KyoraJenisBaris.merusak,
-                            onTap: () => _konfirmasiKeluar(context, app),
-                          ),
-                        ],
                       ),
                   ],
                 ),
-              ),
+              ],
+            ),
+            _Bagian(
+              icon: KyoraIcons.highQuality,
+              judul: 'Kualitas default',
+              keterangan: 'Used when a video starts playing',
+              isi: [
+                Row(
+                  children: [
+                    for (final q in const ['360p', '480p', '720p', '1080p'])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Material(
+                            color: q == app.quality ? K.accent : _isian,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => app.setQuality(q),
+                              child: SizedBox(
+                                height: 52,
+                                child: Center(
+                                  child: Text(
+                                    q,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: KyoraIcons.playCircle,
+              judul: 'Gestur Kyora',
+              keterangan: 'Kendali saat menonton',
+              isi: [
+                _Sakelar(
+                  'Screen gestures',
+                  'Swipe for brightness and volume, double tap to skip 10 seconds',
+                  app.gestures,
+                  app.setGestures,
+                ),
+                _Sakelar(
+                  'Play next episode',
+                  'Continue automatically when a video ends',
+                  app.autoplay,
+                  app.setAutoplay,
+                ),
+                _Sakelar(
+                  'English titles',
+                  'Tampilkan judul anime dalam bahasa Inggris bila tersedia',
+                  app.englishTitlesPref,
+                  app.setEnglishTitles,
+                ),
+                _Sakelar(
+                  'Kurangi animasi',
+                  'Transisi layar lebih sederhana',
+                  app.reducedMotion,
+                  app.setReducedMotion,
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: KyoraIcons.verified,
+              judul: 'Kyora Premium',
+              keterangan: premiumAktif
+                  ? 'Active — 3× XP, blue check'
+                  : 'From Rp5.000 / month · 3× XP, blue check',
+              isi: [
+                _Aksi(
+                  premiumAktif ? 'View / extend Premium' : 'Buy Premium',
+                  () => openPage(context, const PremiumScreen()),
+                ),
+              ],
+            ),
+            _Bagian(
+              icon: KyoraIcons.verified,
+              judul: 'Level & XP',
+              keterangan: '100 XP per minute watched, 1.000 XP per level',
+              isi: [
+                if (xp != null) ...[
+                  KartuLevel(xp: (user?.isDeveloper ?? false) ? xpEternal : xp),
+                  const SizedBox(height: 10),
+                ],
+                _Aksi(
+                  'See tiers and level progress',
+                  () => tampilkanPopupLevel(
+                    context,
+                    (user?.isDeveloper ?? false) ? xpEternal : (xp ?? 0),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _Sakelar(
+                  'XP popup',
+                  'Show the XP you earned after leaving the player',
+                  app.popupXp,
+                  app.setPopupXp,
+                ),
+                _Sakelar(
+                  'Level up animation',
+                  'Perayaan saat levelmu naik',
+                  app.popupLevel,
+                  app.setPopupLevel,
+                ),
+              ],
+            ),
+            if (user != null) _Privasi(key: ValueKey(user.id), id: user.id),
+            _Bagian(
+              icon: KyoraIcons.notif,
+              judul: 'Notifikasi',
+              keterangan: 'Kyora news in your phone notifications',
+              isi: [
+                _Sakelar(
+                  'Notifications',
+                  'New episodes, comment replies, and private messages. '
+                      'Global Chat is not included',
+                  app.notificationsEnabled,
+                  // Satu sakelar gabungan seperti Kotlin, terikat izin sistem.
+                  (v) => app.setNotificationsEnabled(v),
+                ),
+                if (!PushService.instance.izinDiberikan)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Notification permission is not given yet. Turn on the switch to ask for it.',
+                      style: TextStyle(
+                        color: K.rose,
+                        fontSize: 11,
+                        height: 15 / 11,
+                      ),
+                    ),
+                  ),
+                if (user != null &&
+                    (user.isAdmin || user.isDeveloper) &&
+                    PushService.instance.izinDiberikan)
+                  _Aksi('Send test notification', () async {
+                    final pesan = ScaffoldMessenger.of(context);
+                    String hasil;
+                    try {
+                      hasil = await app.cloud.kirimNotifikasiUji() > 0
+                          ? 'Terkirim — cek panel notifikasi HP-mu.'
+                          : 'Not sent yet. Reopen the app and try again.';
+                    } catch (_) {
+                      hasil = 'Cannot reach the server. Try again later.';
+                    }
+                    pesan.showSnackBar(SnackBar(content: Text(hasil)));
+                  }),
+              ],
             ),
           ],
         ),
@@ -437,7 +277,7 @@ class _PrivasiState extends State<_Privasi> {
       final a = await context.read<AppState>().cloud.profileActivity(widget.id);
       if (mounted) setState(() => _publik = a.isPublic);
     } catch (_) {
-      if (mounted) setState(() => _galat = 'Gagal memuat pengaturan privasi.');
+      if (mounted) setState(() => _galat = 'Failed to load privacy settings.');
     }
   }
 
@@ -453,7 +293,7 @@ class _PrivasiState extends State<_Privasi> {
       if (mounted) {
         setState(() {
           _publik = !baru;
-          _galat = 'Gagal menyimpan. Coba lagi.';
+          _galat = 'Failed to save. Try again.';
         });
       }
     }
@@ -463,45 +303,139 @@ class _PrivasiState extends State<_Privasi> {
   @override
   Widget build(BuildContext context) {
     final publik = _publik;
-    return KyoraListGroup(
-      label: 'Privasi',
-      baris: [
+    return _Bagian(
+      icon: KyoraIcons.lock,
+      judul: 'Privasi',
+      keterangan: 'Choose what others can see on your profile',
+      isi: [
         if (publik != null)
-          KyoraListRow(
-            judul: 'Aktivitas publik',
-            subjudul: publik
-                ? 'Orang lain bisa melihat komentar dan riwayat tontonmu'
-                : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu',
-            ikon: KyoraIcons.lock,
-            jenis: KyoraJenisBaris.sakelar,
-            sakelar: publik,
-            onSakelar: _sibuk ? null : _ubah,
+          _Sakelar(
+            'Public activity',
+            publik
+                ? 'Others can see your comments and watch history'
+                : 'Only you can see your comments and watch history',
+            publik,
+            _sibuk ? null : _ubah,
           )
         else if (_galat == null)
-          const KyoraListRow(
-            judul: 'Aktivitas publik',
-            subjudul: 'Memuat…',
-            ikon: KyoraIcons.lock,
-            jenis: KyoraJenisBaris.info,
-          )
+          const Text('Loading…', style: TextStyle(color: K.muted, fontSize: 12))
         else
-          KyoraListRow(
-            judul: 'Coba lagi',
-            subjudul: _galat,
-            ikon: KyoraIcons.refresh,
-            warnaIkon: K.dangerText,
-            jenis: KyoraJenisBaris.aksi,
-            onTap: _muat,
-          ),
-        if (_galat != null && publik != null)
-          KyoraListRow(
-            judul: 'Gagal menyimpan',
-            subjudul: 'Coba lagi.',
-            ikon: KyoraIcons.info,
-            warnaIkon: K.dangerText,
-            jenis: KyoraJenisBaris.info,
-          ),
+          _Aksi('Try again', _muat),
+        if (_galat != null)
+          Text(_galat!, style: const TextStyle(color: K.rose, fontSize: 11)),
       ],
     );
   }
+}
+
+class _Bagian extends StatelessWidget {
+  const _Bagian({
+    required this.icon,
+    required this.judul,
+    required this.keterangan,
+    required this.isi,
+  });
+
+  final IconData icon;
+  final String judul, keterangan;
+  final List<Widget> isi;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: _permukaan,
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: K.accent, size: 23),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    keterangan,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...isi,
+      ],
+    ),
+  );
+}
+
+class _Sakelar extends StatelessWidget {
+  const _Sakelar(this.judul, this.keterangan, this.aktif, this.onChanged);
+
+  final String judul, keterangan;
+  final bool aktif;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: _isian,
+      borderRadius: BorderRadius.circular(22),
+      child: SwitchListTile.adaptive(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(
+          judul,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          keterangan,
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
+        value: aktif,
+        onChanged: onChanged,
+      ),
+    ),
+  );
+}
+
+class _Aksi extends StatelessWidget {
+  const _Aksi(this.label, this.onTap);
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _isian,
+    borderRadius: BorderRadius.circular(22),
+    child: ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Text(label),
+      trailing: const Icon(KyoraIcons.chevronRight, color: K.muted),
+      onTap: onTap,
+    ),
+  );
 }

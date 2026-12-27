@@ -7,7 +7,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../screens/chat_manager_screen.dart';
 import '../theme.dart';
-import 'kyora_komponen.dart';
 
 /// Popup chat mengambang — port `FloatingChatPopupOverlay` Kotlin.
 /// Hanya aktif bila pengguna mengaktifkan sakelar "Popup chat" di Pengaturan
@@ -60,20 +59,16 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
   }
 
   Future<void> _bukaPopup() async {
-    // §9.1: lencana bersih segera saat panel dibuka, bukan setelah ditutup.
-    if (_unread != 0) setState(() => _unread = 0);
-    // Panel chat tertanam penuh (Navigator sendiri) — dipertahankan dari
-    // port Kotlin; permukaan modal radius popup + scrim modal.
     await showDialog<void>(
       context: context,
-      barrierColor: K.modalScrim,
+      barrierColor: Colors.black.withValues(alpha: .45),
       builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: K.sheetSurface,
         insetPadding: EdgeInsets.fromLTRB(12, 56, 12, widget.bottom + 4),
-        child: KyoraSurface(
-          level: KyoraSurfaceLevel.modal,
-          borderRadius: BorderRadius.circular(K.radiusPopup),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
           child: Navigator(
             onGenerateRoute: (_) => MaterialPageRoute<void>(
               builder: (_) => ChatManagerScreen(
@@ -102,46 +97,40 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
           button: true,
           label: 'Tampilkan popup chat',
           child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
             onTap: () => app.setChatIkonDisembunyikan(false),
-            child: SizedBox(
-              width: 36,
+            child: Container(
+              width: 26,
               height: 54,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: KyoraSurface(
-                  level: KyoraSurfaceLevel.bar,
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(16),
-                  ),
-                  child: SizedBox(
-                    width: 26,
-                    height: 54,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          KyoraIcons.arrowBack,
-                          color: K.accent,
-                          size: K.ikonKecil,
-                        ),
-                        if (_unread > 0)
-                          Positioned(
-                            top: 6,
-                            right: 4,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: K.danger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+              decoration: BoxDecoration(
+                color: K.sheetSurface,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(16),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .30),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(KyoraIcons.arrowBack, color: K.text, size: K.ikonKecil),
+                  if (_unread > 0)
+                    Positioned(
+                      top: 6,
+                      right: 4,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: K.rose,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -168,17 +157,24 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              KyoraSurface(
-                level: KyoraSurfaceLevel.bar,
-                borderRadius: BorderRadius.circular(K.radiusPil),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Icon(
-                    KyoraIcons.chatBubble,
-                    color: K.accent,
-                    size: K.ikonAksi,
-                  ),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: K.sheetSurface,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  KyoraIcons.chatBubble,
+                  color: K.text,
+                  size: K.ikonAksi,
                 ),
               ),
               if (_unread > 0)
@@ -186,21 +182,20 @@ class _FloatingChatButtonState extends State<FloatingChatButton> {
                   right: -2,
                   top: -2,
                   child: Container(
-                    constraints: const BoxConstraints(minWidth: 18),
-                    height: 18,
+                    constraints: const BoxConstraints(minWidth: 19),
+                    height: 19,
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: K.danger,
-                      borderRadius: BorderRadius.circular(K.radiusPil),
+                      color: K.rose,
+                      borderRadius: BorderRadius.circular(50),
                     ),
                     child: Text(
                       _unread > 99 ? '99+' : '$_unread',
-                      style: TextStyle(
-                        color: K.onDanger,
-                        fontSize: 11,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
                         fontWeight: FontWeight.w800,
-                        fontFeatures: KyoraTeks.fiturAngkaTabular,
                       ),
                     ),
                   ),

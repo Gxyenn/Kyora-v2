@@ -486,17 +486,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     showKyoraSheet<void>(
       context,
       builder: (sheet) {
-        KyoraListRow item(
+        Widget item(
           IconData icon,
           String label,
           VoidCallback onTap, {
           Color? warna,
-        }) => KyoraListRow(
-          judul: label,
-          ikon: icon,
-          // Ikon permukaan chat selalu aksen; hapus danger semantik.
-          warnaIkon: warna ?? K.accent,
-          jenis: warna == null ? KyoraJenisBaris.aksi : KyoraJenisBaris.merusak,
+        }) => ListTile(
+          leading: Icon(
+            icon,
+            size: K.ikonAksi,
+            color: warna ?? K.secondaryText,
+          ),
+          title: Text(label),
           onTap: () {
             Navigator.pop(sheet);
             onTap();
@@ -516,60 +517,50 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   },
                 ),
               ),
-            KyoraListGroup(
-              jarakBawah: 0,
-              baris: [
-                if (!(_room?.isAnnouncement ?? false))
-                  item(KyoraIcons.reply, 'Balas', () {
-                    setState(() {
-                      _reply = msg;
-                      _edit = null;
-                    });
-                  }),
-                if (msg.caption.isNotEmpty)
-                  item(KyoraIcons.contentCopy, 'Salin', () {
-                    Clipboard.setData(ClipboardData(text: msg.caption));
-                  }),
-                if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
-                  item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
-                    final url = msg.sticker.isNotEmpty
-                        ? msg.sticker
-                        : msg.images.first;
-                    await context.read<AppState>().saveGif(url);
-                    if (mounted) {
-                      message(context, const AppFailure('GIF disimpan.'));
-                    }
-                  }),
-                // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
-                if (mine &&
-                    msg.sticker.isEmpty &&
-                    !msg.body.startsWith('#gift ') &&
-                    !msg.body.startsWith('#poll '))
-                  item(KyoraIcons.edit, 'Edit', () {
-                    setState(() {
-                      _edit = msg;
-                      _reply = null;
-                      _input.text = msg.caption;
-                    });
-                  }),
-                if (mine || owner)
-                  item(
-                    KyoraIcons.deleteSweep,
-                    'Hapus',
-                    warna: K.dangerText,
-                    () async {
-                      if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
-                      if (!mounted) return;
-                      final cloud = context.read<AppState>().cloud;
-                      await _run(
-                        () => widget.peer == null
-                            ? cloud.deleteGlobalMessage(msg.id)
-                            : cloud.deleteDirectMessage(msg.id),
-                      );
-                    },
-                  ),
-              ],
-            ),
+            if (!(_room?.isAnnouncement ?? false))
+              item(KyoraIcons.reply, 'Balas', () {
+                setState(() {
+                  _reply = msg;
+                  _edit = null;
+                });
+              }),
+            if (msg.caption.isNotEmpty)
+              item(KyoraIcons.contentCopy, 'Salin', () {
+                Clipboard.setData(ClipboardData(text: msg.caption));
+              }),
+            if (msg.sticker.isNotEmpty || msg.images.isNotEmpty)
+              item(KyoraIcons.bookmarkBorder, 'Simpan GIF', () async {
+                final url = msg.sticker.isNotEmpty
+                    ? msg.sticker
+                    : msg.images.first;
+                await context.read<AppState>().saveGif(url);
+                if (mounted) {
+                  message(context, const AppFailure('GIF disimpan.'));
+                }
+              }),
+            // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
+            if (mine &&
+                msg.sticker.isEmpty &&
+                !msg.body.startsWith('#gift ') &&
+                !msg.body.startsWith('#poll '))
+              item(KyoraIcons.edit, 'Edit', () {
+                setState(() {
+                  _edit = msg;
+                  _reply = null;
+                  _input.text = msg.caption;
+                });
+              }),
+            if (mine || owner)
+              item(KyoraIcons.deleteSweep, 'Hapus', warna: K.rose, () async {
+                if (!await _confirm('Hapus pesan ini?', 'Hapus')) return;
+                if (!mounted) return;
+                final cloud = context.read<AppState>().cloud;
+                await _run(
+                  () => widget.peer == null
+                      ? cloud.deleteGlobalMessage(msg.id)
+                      : cloud.deleteDirectMessage(msg.id),
+                );
+              }),
           ],
         );
       },
@@ -615,23 +606,20 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
     final owner = widget.peer == null && AppConfig.isOwner(user?.email ?? '');
     final readOnly = (_room?.isAnnouncement ?? false) && !owner;
-    // Latar = gradasi dasar KyoraBackdrop + glow aksen ≤8% (GlowChat);
-    // tanpa tema obrolan.
+    // Latar = latar Home (KyoraBackdrop di main); tanpa tema obrolan.
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: GlowChat(
-        child: SafeArea(
-          child: Column(
-            children: [
-              _header(pad, owner),
-              if (_modeClan)
-                Expanded(child: _clan!)
-              else ...[
-                Expanded(child: _list(pad, user?.id ?? '', owner)),
-                if (_roomId != null && !readOnly) _composer(pad),
-              ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            _header(pad, owner),
+            if (_modeClan)
+              Expanded(child: _clan!)
+            else ...[
+              Expanded(child: _list(pad, user?.id ?? '', owner)),
+              if (_roomId != null && !readOnly) _composer(pad),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -646,7 +634,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           IconButton(
             tooltip: 'Kembali',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(KyoraIcons.arrowBack, size: K.ikonAksi, color: K.accent),
+            icon: const Icon(
+              KyoraIcons.arrowBack,
+              size: K.ikonAksi,
+              color: K.text,
+            ),
           ),
         if (widget.peer case final peer?)
           Expanded(
@@ -671,7 +663,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       adminTagStyle: peer.adminTagStyle,
                     ),
                     avatarFrame: peer.avatarFrame,
-                    warna: K.textPrimary,
+                    warna: K.text,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -683,7 +675,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   tag: peer.tag,
                   devTagStyle: peer.devTagStyle,
                   adminTagStyle: peer.adminTagStyle,
-                  fontSize: 11,
+                  fontSize: 10.5,
                 ),
                 // Badge clan lawan DM: diketuk masuk clan-nya.
                 LencanaClanUser(peer.id, tinggi: 22),
@@ -693,10 +685,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         else
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: K.surface1,
-                borderRadius: BorderRadius.circular(K.radiusPil),
+                color: K.chatAksiIsi,
+                borderRadius: BorderRadius.circular(50),
               ),
               child: Row(
                 children: [
@@ -705,17 +697,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     child: TextButton(
                       onPressed: _bukaChatClan,
                       style: TextButton.styleFrom(
-                        backgroundColor: _modeClan ? K.surface3 : null,
-                        minimumSize: const Size(0, 40),
+                        backgroundColor: _modeClan ? K.action : null,
+                        minimumSize: const Size(0, 34),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: const StadiumBorder(),
                       ),
                       child: Text(
                         'Clan',
                         style: TextStyle(
-                          color: _modeClan ? K.textPrimary : K.textMuted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          color: _modeClan ? Colors.white : K.muted,
+                          fontSize: 12,
                         ),
                       ),
                     ),
@@ -728,10 +718,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           IconButton(
             tooltip: 'Hapus semua pesan room ini',
             onPressed: _purge,
-            icon: Icon(
+            icon: const Icon(
               KyoraIcons.deleteSweep,
               size: K.ikonAksi,
-              color: K.dangerText,
+              color: K.rose,
             ),
           ),
       ],
@@ -774,12 +764,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _selectRoom(room),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          height: 34,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: active ? K.surface3 : null,
-            borderRadius: BorderRadius.circular(K.radiusPil),
+            gradient: active ? K.primaryBrush : null,
+            borderRadius: BorderRadius.circular(50),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -790,7 +780,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: active ? K.textPrimary : K.textMuted,
+                    color: active ? Colors.white : K.muted,
                     fontSize: 12,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -799,8 +789,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               if (!active && room.unread > 0) ...[
                 const SizedBox(width: 5),
                 Badge(
-                  backgroundColor: K.danger,
-                  textColor: K.onDanger,
+                  backgroundColor: K.rose,
                   label: Text(room.unread > 9 ? '9+' : '${room.unread}'),
                 ),
               ],
@@ -812,28 +801,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Widget _list(double pad, String userId, bool owner) {
-    if (_loading) {
-      // Skeleton segeometri gelembung, bukan spinner (DESIGN.md §7 States).
-      return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
-        children: const [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Skeleton(height: 64, width: 220, radius: 22),
-          ),
-          SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Skeleton(height: 52, width: 180, radius: 22),
-          ),
-          SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Skeleton(height: 64, width: 240, radius: 22),
-          ),
-        ],
-      );
-    }
+    if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
       return StatusPanel(title: _error!, onRetry: _loadRooms);
     }
@@ -922,32 +890,23 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       openPage(context, PublicProfileScreen(userId: msg.userId));
     }
 
-    final dimens = KyoraDimensScope.of(context);
-    // Teks di gelembung sendiri (accent solid) = onAccent; lain textPrimary.
-    final warnaIsi = mine ? K.onAccent : K.textPrimary;
-    final warnaRedup = mine ? K.onAccent : K.textMuted;
     final card = Container(
       constraints: BoxConstraints(
-        maxWidth: announcement
-            ? double.infinity
-            : MediaQuery.sizeOf(context).width * .72,
+        maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .72),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: dimens.chatGelembungPadH,
-        vertical: dimens.chatGelembungPadV,
-      ),
-      // Tanpa tema obrolan (§11): sendiri accent/onAccent, lain surface1,
-      // tanpa blur per pesan.
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      // Tanpa tema obrolan: sendiri = aksen transparan, lain/pengumuman =
+      // kaca putih tipis (token K.chatBubble*), sama di semua chat.
       decoration: announcement
           ? BoxDecoration(
-              color: _highlight == msg.id ? K.accentTint : K.surface1,
-              borderRadius: BorderRadius.circular(K.radiusBaris),
+              color: _highlight == msg.id ? K.tagIsi : K.chatBubbleLain,
+              borderRadius: BorderRadius.circular(18),
             )
           : dekorasiGelembung(dariAku: mine, sorot: _highlight == msg.id),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (msg.replyId.isNotEmpty) _quote(msg, mine: mine),
+          if (msg.replyId.isNotEmpty) _quote(msg),
           if (showAuthor) ...[
             GestureDetector(
               onTap: profil,
@@ -958,9 +917,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     child: NamaWarna(
                       msg.authorName,
                       id: idWarnaNama(msg.authorAvatarFrame),
-                      // Nama admin tidak biru; biru hanya badge/centang admin.
-                      cadangan: warnaIsi,
-                      ukuran: dimens.chatUsernameSp,
+                      cadangan: msg.authorAdmin ? K.admin : K.text,
                     ),
                   ),
                   if (centang != null) ...[
@@ -981,7 +938,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                     const SizedBox(width: 6),
                     Text(
                       '#${msg.authorPublicId}',
-                      style: TextStyle(color: warnaRedup, fontSize: 11),
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
                     ),
                   ],
                 ],
@@ -999,7 +956,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   tag: msg.authorTag,
                   devTagStyle: msg.authorDevTagStyle,
                   adminTagStyle: msg.authorAdminTagStyle,
-                  fontSize: 11,
+                  fontSize: 10.5,
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1019,13 +976,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               child: GestureDetector(
                 onTap: () => _viewImage(url),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(K.radiusMedia),
-                  child: Poster(
-                    url,
-                    width: dimens.chatFotoMaks,
-                    height: dimens.chatFotoMaks,
-                    label: 'Foto',
-                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Poster(url, width: 220, height: 220, label: 'Foto'),
                 ),
               ),
             ),
@@ -1033,19 +985,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             GestureDetector(
               onTap: () => _viewImage(msg.sticker),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(K.radiusMedia),
+                borderRadius: BorderRadius.circular(18),
                 child: Image.network(
                   msg.sticker,
-                  width: dimens.chatStiker,
-                  height: dimens.chatStiker,
+                  width: 128,
+                  height: 128,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => SizedBox(
-                    width: dimens.chatStiker,
-                    height: dimens.chatStiker,
-                    child: Icon(
-                      KyoraIcons.brokenImage,
-                      color: mine ? K.onAccent : K.accent,
-                    ),
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    width: 128,
+                    height: 128,
+                    child: Icon(KyoraIcons.brokenImage, color: K.muted),
                   ),
                 ),
               ),
@@ -1072,10 +1021,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           if (msg.caption.isNotEmpty && !msg.poll.valid && msg.giftId.isEmpty)
             Text(
               msg.caption,
-              style: TextStyle(
-                color: warnaIsi,
-                fontSize: dimens.chatBodySp,
-                height: dimens.chatBodyLineHeight / dimens.chatBodySp,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 13.5,
+                height: 1.4,
               ),
             ),
           if (widget.peer == null &&
@@ -1093,7 +1042,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             widthFactor: 1,
             child: Text(
               '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
-              style: TextStyle(color: warnaRedup, fontSize: 11),
+              style: const TextStyle(color: K.muted, fontSize: 10.5),
             ),
           ),
         ],
@@ -1101,13 +1050,13 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
 
     final avatar = SizedBox(
-      width: dimens.chatAvatar,
+      width: 52,
       child: showAuthor
           ? GestureDetector(
               onTap: profil,
               child: FramedAvatar(
                 url: msg.authorAvatar,
-                size: dimens.chatAvatar,
+                size: 52,
                 frameId: msg.authorAvatarFrame,
                 userId: msg.userId,
               ),
@@ -1158,7 +1107,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
   }
 
-  Widget _quote(GlobalMessage msg, {required bool mine}) {
+  Widget _quote(GlobalMessage msg) {
     final asal = _messages.where((m) => m.id == msg.replyId).firstOrNull;
     return GestureDetector(
       onTap: () => _jumpTo(msg.replyId),
@@ -1166,8 +1115,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
         decoration: BoxDecoration(
-          color: mine ? K.onAccent.withValues(alpha: .16) : K.surface2,
-          borderRadius: BorderRadius.circular(K.radiusInput),
+          color: K.panelIsi,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1176,7 +1125,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               width: 3,
               height: 32,
               decoration: BoxDecoration(
-                color: mine ? K.onAccent : K.accent,
+                color: K.accent,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -1188,16 +1137,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                   NamaWarna(
                     asal?.authorName ?? 'Balasan',
                     id: idWarnaNama(asal?.authorAvatarFrame ?? ''),
-                    cadangan: mine ? K.onAccent : K.accentText,
-                    ukuran: 12,
+                    cadangan: K.accent,
+                    ukuran: 11.5,
                   ),
                   Text(
                     msg.replyIsPhoto ? 'Foto' : msg.replyPreview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: mine ? K.onAccent : K.textSecondary,
-                      fontSize: 12,
+                    style: const TextStyle(
+                      color: K.secondaryText,
+                      fontSize: 11.5,
                     ),
                   ),
                 ],
@@ -1211,15 +1160,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
 
   void _viewImage(String url) => showDialog<void>(
     context: context,
-    barrierColor: K.modalScrim,
     builder: (dialog) => GestureDetector(
       onTap: () => Navigator.pop(dialog),
       child: InteractiveViewer(child: Poster(url, fit: BoxFit.contain)),
     ),
   );
 
-  void _bukaStiker() => showKyoraSheet<void>(
-    context,
+  void _bukaStiker() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: K.sheetSurface,
     builder: (_) => StickerGifSheet(
       jenisUpload: widget.peer == null ? 'chat_global' : 'chat_pb',
       onSend: _kirimStiker,
@@ -1227,18 +1177,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   );
 
   Future<void> _buatPolling() async {
-    final poll = await showDialog<Object?>(
+    final poll = await showDialog<ChatPoll>(
       context: context,
-      barrierColor: K.modalScrim,
       builder: (_) => const PollDialog(),
     );
-    if (poll is ChatPoll) await _kirimPoll(poll);
+    if (poll != null) await _kirimPoll(poll);
   }
 
   Future<void> _bukaGift() async {
     final ok = await showDialog<bool>(
       context: context,
-      barrierColor: K.modalScrim,
       builder: (_) => GiftDialog(
         contextKind: widget.peer == null ? 'chat_global' : 'profil',
         roomId: _roomId ?? '',
@@ -1274,10 +1222,9 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 itemCount: _mentions.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (_, i) => KyoraChip(
-                  label: '@${_mentions[i]}',
-                  terpilih: false,
-                  onTap: () => _insertMention(_mentions[i]),
+                itemBuilder: (_, i) => ActionChip(
+                  label: Text('@${_mentions[i]}'),
+                  onPressed: () => _insertMention(_mentions[i]),
                 ),
               ),
             ),
@@ -1286,19 +1233,23 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
               decoration: BoxDecoration(
-                color: K.surface2,
-                borderRadius: BorderRadius.circular(K.radiusInput),
+                color: K.chatAksiIsi,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
-                  Icon(KyoraIcons.image, size: K.ikonKecil, color: K.accent),
+                  const Icon(
+                    KyoraIcons.image,
+                    size: K.ikonKecil,
+                    color: K.secondaryText,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _photo!.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: K.textPrimary, fontSize: 12),
+                      style: const TextStyle(color: K.text, fontSize: 11.5),
                     ),
                   ),
                   IconButton(
@@ -1308,7 +1259,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       fixedSize: const Size(40, 40),
                       padding: EdgeInsets.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: K.accent,
+                      foregroundColor: K.secondaryText,
                     ),
                     onPressed: () => setState(() => _photo = null),
                     icon: const Icon(KyoraIcons.close, size: K.ikonKecil),

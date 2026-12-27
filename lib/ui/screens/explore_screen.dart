@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -113,17 +114,21 @@ class _PengamatKedalaman extends NavigatorObserver {
 }
 
 class _Menu {
-  const _Menu(this.judul, this.subjudul, this.ikon);
+  const _Menu(this.judul, this.subjudul, this.warna, this.warna2);
   final String judul, subjudul;
-  final IconData ikon;
+  final Color warna, warna2;
+
+  /// Fase awal tiap kartu supaya tidak bergerak serempak (Kotlin: jumlah
+  /// kode huruf judul % 100 / 100).
+  double get geser => (judul.codeUnits.fold(0, (a, b) => a + b) % 100) / 100;
 }
 
 const _menu = [
-  _Menu('Afinitas', 'Peta hubungan', KyoraIcons.favorite),
-  _Menu('Clan', 'Bergabung dengan clan', KyoraIcons.groups),
-  _Menu('Gacha', 'Undi bingkai avatar', KyoraIcons.gift),
-  _Menu('Game', 'Duel catur', KyoraIcons.caturKuda),
-  _Menu('Kyroom', 'Obrolan suara', KyoraIcons.forum),
+  _Menu('Afinitas', 'Peta hubungan', Color(0xFFFF6B9D), Color(0xFFB83280)),
+  _Menu('Clan', 'Gabung squad', Color(0xFF38BDF8), Color(0xFF2563EB)),
+  _Menu('Gacha', 'Summon border', Color(0xFF7052E8), Color(0xFF3B1FA8)),
+  _Menu('Game', 'Duel catur', Color(0xFF14B8A6), Color(0xFF047857)),
+  _Menu('Kyroom', 'Ngobrol suara', Color(0xFFF59E0B), Color(0xFFE11D48)),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -133,22 +138,63 @@ class _ExploreUtama extends StatefulWidget {
   State<_ExploreUtama> createState() => _ExploreUtamaState();
 }
 
-class _ExploreUtamaState extends State<_ExploreUtama> {
+class _ExploreUtamaState extends State<_ExploreUtama>
+    with TickerProviderStateMixin {
+  /// Gerak kartu menu (4800ms) dan sapuan kilau banner/menu (5200ms).
+  late final AnimationController _faseMenu = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4800),
+  );
+  late final AnimationController _faseKilau = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 5200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final diam = MediaQuery.disableAnimationsOf(context);
+    for (final c in [_faseMenu, _faseKilau]) {
+      if (diam) {
+        c.stop();
+      } else if (!c.isAnimating) {
+        c.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _faseMenu.dispose();
+    _faseKilau.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
+    // Jarak antar item 12 seperti LazyColumn Kotlin; judul ringkas
+    // (26sp w800 ls -0.6, atas 6 bawah 10).
     return ListView(
       restorationId: 'explore',
-      padding: EdgeInsets.only(
-        bottom: K.ruangBawahNavbar + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
-          child: Text('Explore', maxLines: 1, style: KyoraTeks.headline),
+          padding: EdgeInsets.fromLTRB(pad, 6, pad, 10),
+          child: const Text(
+            'Explore',
+            maxLines: 1,
+            style: TextStyle(
+              color: K.text,
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.6,
+            ),
+          ),
         ),
+        const SizedBox(height: 12),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: pad),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _BannerLeaderboard(
             onOpen: (tab) => openPage(
               // Navigator akar: leaderboard layar penuh di atas shell.
@@ -157,34 +203,371 @@ class _ExploreUtamaState extends State<_ExploreUtama> {
             ),
           ),
         ),
-        const SizedBox(height: 24),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: pad),
-          child: KyoraListGroup(
-            label: 'Menu',
-            jarakBawah: 0,
-            baris: [
-              for (final m in _menu)
-                KyoraListRow(
-                  judul: m.judul,
-                  subjudul: m.subjudul,
-                  ikon: m.ikon,
-                  warnaIkon: K.accentText,
-                  onTap: () => widget.onMenu(m.judul),
-                ),
-            ],
+          padding: EdgeInsets.fromLTRB(pad + 4, 16, pad + 4, 0),
+          child: const Text(
+            'Menu',
+            style: TextStyle(
+              color: K.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
+        for (var i = 0; i < _menu.length; i += 2)
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: _KartuMenu(
+                    _menu[i],
+                    _faseMenu,
+                    _faseKilau,
+                    () => widget.onMenu(_menu[i].judul),
+                  ),
+                ),
+                Expanded(
+                  child: i + 1 < _menu.length
+                      ? _KartuMenu(
+                          _menu[i + 1],
+                          _faseMenu,
+                          _faseKilau,
+                          () => widget.onMenu(_menu[i + 1].judul),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
+/// Tekan mengecil 0.96 (port `kyoraClickable`).
+class _Tekan extends StatefulWidget {
+  const _Tekan({required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+  @override
+  State<_Tekan> createState() => _TekanState();
+}
+
+class _TekanState extends State<_Tekan> {
+  bool _ditekan = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: widget.onTap,
+    onTapDown: (_) => setState(() => _ditekan = true),
+    onTapUp: (_) => setState(() => _ditekan = false),
+    onTapCancel: () => setState(() => _ditekan = false),
+    child: AnimatedScale(
+      scale: _ditekan ? .96 : 1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Sapuan kilau diagonal tipis (port `kilauBanner`): aktif 0–60% siklus
+/// 5200ms, pita selebar 35% dengan alpha 0.03/0.09/0.03 dan kemiringan
+/// 0.6×tinggi.
+class _Kilau extends CustomPainter {
+  _Kilau(this.fase) : super(repaint: fase);
+  final Animation<double> fase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = fase.value / .6;
+    if (s <= 0 || s >= 1) return;
+    final lebar = size.width * .35;
+    final x = -lebar + s * (size.width + lebar * 2);
+    final miring = size.height * .6;
+    final kotak = Offset.zero & size;
+    canvas.save();
+    canvas.clipRect(kotak);
+    canvas.drawRect(
+      kotak,
+      Paint()
+        ..shader =
+            LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0),
+                Colors.white.withValues(alpha: .03),
+                Colors.white.withValues(alpha: .09),
+                Colors.white.withValues(alpha: .03),
+                Colors.white.withValues(alpha: 0),
+              ],
+            ).createShader(
+              Rect.fromPoints(
+                Offset(x - lebar / 2, 0),
+                Offset(x + lebar / 2 + miring, size.height),
+              ),
+            ),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Kilau oldDelegate) => false;
+}
+
+class _KartuMenu extends StatelessWidget {
+  const _KartuMenu(this.menu, this.fase, this.faseKilau, this.onTap);
+  final _Menu menu;
+  final Animation<double> fase, faseKilau;
+  final VoidCallback onTap;
+
+  Widget _ikon() => switch (menu.judul) {
+    'Afinitas' => const Icon(
+      KyoraIcons.favorite,
+      color: Colors.white,
+      size: 34,
+    ),
+    'Gacha' => const _IkonKyrstal(34),
+    'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
+    'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
+    // ClanCrestActive belum ada di font ikon; perisai pendekatan terdekat.
+    _ => const Icon(Icons.shield_rounded, color: Colors.white, size: 34),
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: menu.judul,
+    child: _Tekan(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: SizedBox(
+          height: 132,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [menu.warna, menu.warna2],
+              ),
+            ),
+            child: AnimatedBuilder(
+              animation: fase,
+              builder: (context, _) {
+                final sudut = (fase.value + menu.geser) * 2 * math.pi;
+                final ayun = math.sin(sudut) * 10;
+                return CustomPaint(
+                  painter: _BolaMenu(ayun),
+                  foregroundPainter: _Kilau(faseKilau),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: 14,
+                        top: 14 + math.sin(sudut) * 4,
+                        child: Transform.rotate(
+                          angle: math.sin(sudut) * 6 * math.pi / 180,
+                          child: Container(
+                            width: 58,
+                            height: 58,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: .22),
+                            ),
+                            child: _ikon(),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: 14,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              menu.judul,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              menu.subjudul,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .85),
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Dua bola cahaya bergerak + bayangan bawah kartu menu (port drawBehind
+/// `KartuMenuExplore`).
+class _BolaMenu extends CustomPainter {
+  _BolaMenu(this.ayun);
+  final double ayun;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(
+      Offset(size.width * .92, size.height * .08 + ayun),
+      size.height * .55,
+      Paint()..color = Colors.white.withValues(alpha: .18),
+    );
+    canvas.drawCircle(
+      Offset(size.width * .66 - ayun, size.height * 1.02),
+      size.height * .36,
+      Paint()..color = Colors.white.withValues(alpha: .10),
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.black.withValues(alpha: .38)],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BolaMenu old) => old.ayun != ayun;
+}
+
+/// Ikon Kyrstal — port canvas `IkonKyrstal.kt`.
+class _IkonKyrstal extends StatelessWidget {
+  const _IkonKyrstal(this.ukuran);
+  final double ukuran;
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(ukuran), painter: _KyrstalPainter());
+}
+
+class _KyrstalPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    Offset p(double x, double y) => Offset(x * w, y * h);
+    Path jalur(List<double> xy) {
+      final path = Path()..moveTo(xy[0] * w, xy[1] * h);
+      for (var i = 2; i < xy.length; i += 2) {
+        path.lineTo(xy[i] * w, xy[i + 1] * h);
+      }
+      return path..close();
+    }
+
+    void isi(List<double> xy, Color atas, Color bawah) {
+      canvas.drawPath(
+        jalur(xy),
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [atas, bawah],
+          ).createShader(Offset.zero & size),
+      );
+    }
+
+    canvas.drawCircle(
+      p(.5, .55),
+      w * .62,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [const Color(0x997052E8), Colors.transparent],
+        ).createShader(Rect.fromCircle(center: p(.5, .55), radius: w * .62)),
+    );
+    isi(
+      [.14, .40, .34, .58, .34, .88, .10, .68],
+      const Color(0xFFB8A6FF),
+      const Color(0xFF432CA8),
+    );
+    isi(
+      [.88, .46, .68, .60, .66, .88, .92, .70],
+      const Color(0xFF7052E8),
+      const Color(0xFF432CA8),
+    );
+    isi([.50, .02, .27, .30, .37, .38], Colors.white, const Color(0xFFD9CFFF));
+    isi(
+      [.50, .02, .37, .38, .63, .38],
+      const Color(0xFFF2EEFF),
+      const Color(0xFFB8A6FF),
+    );
+    isi(
+      [.50, .02, .73, .30, .63, .38],
+      const Color(0xFFD9CFFF),
+      const Color(0xFF8368F0),
+    );
+    isi(
+      [.27, .30, .37, .38, .37, .80, .27, .70],
+      const Color(0xFFA48EFF),
+      const Color(0xFF4C33B8),
+    );
+    isi(
+      [.37, .38, .63, .38, .63, .80, .50, .98, .37, .80],
+      const Color(0xFF7052E8),
+      const Color(0xFF3C2699),
+    );
+    isi(
+      [.63, .38, .73, .30, .73, .70, .63, .80],
+      const Color(0xFF6344DC),
+      const Color(0xFF2B1A78),
+    );
+    canvas.drawPath(
+      jalur([.50, .02, .73, .30, .73, .70, .50, .98, .27, .70, .27, .30]),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(.8, w * .028)
+        ..color = Colors.white.withValues(alpha: .7),
+    );
+    canvas.drawLine(
+      p(.43, .45),
+      p(.43, .70),
+      Paint()
+        ..strokeWidth = w * .045
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: .8),
+    );
+    final c = p(.82, .18);
+    final j = w * .17;
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy - j)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + j, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + j)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - j, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - j)
+        ..close(),
+      Paint()..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_KyrstalPainter old) => false;
+}
+
 /// Satu set waktu banner (Kotlin): pindah halaman 420ms, warna/label
 /// 280ms, auto-putar tiap 3800ms sejak halaman menetap.
 const _jedaOtomatis = Duration(milliseconds: 3800);
-const _durasiPindah = Duration(milliseconds: 260);
-const _durasiCepat = Duration(milliseconds: 240);
+const _durasiPindah = Duration(milliseconds: 420);
+const _durasiCepat = Duration(milliseconds: 280);
 
 class _BannerLeaderboard extends StatefulWidget {
   const _BannerLeaderboard({required this.onOpen});
@@ -203,12 +586,13 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   bool _disentuh = false;
   bool _menggulir = false;
 
-  static const _label = ['Giveaway', 'Level', 'Clan'];
+  static const _label = ['GIVEAWAY', 'LEVEL', 'CLAN'];
+  static const _ikon = [KyoraIcons.gift, KyoraIcons.star, KyoraIcons.groups];
   static const _tinggiPodium = 200.0;
 
   Color _aksen(int tab) => switch (tab) {
-    0 => K.success,
-    2 => K.info,
+    0 => const Color(0xFF10B981),
+    2 => const Color(0xFF38BDF8),
     _ => K.accent,
   };
 
@@ -318,9 +702,8 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         _disentuh = false;
         _jadwalkan();
       },
-      child: KyoraClickable(
+      child: _Tekan(
         onTap: () => widget.onOpen(_tab),
-        borderRadius: BorderRadius.circular(K.radiusKartu),
         child: AnimatedContainer(
           duration: _durasiPindah,
           curve: Curves.easeOutCubic,
@@ -331,48 +714,80 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             K.space12,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(K.radiusKartu),
+            borderRadius: BorderRadius.circular(28),
             gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
-                aksen.withValues(alpha: .18),
-                aksen.withValues(alpha: .04),
+                Color.alphaBlend(aksen.withValues(alpha: .22), K.card),
+                Color.alphaBlend(aksen.withValues(alpha: .06), K.card),
+                K.card,
               ],
+              stops: const [0, .55, 1],
             ),
+            boxShadow: [
+              BoxShadow(
+                color: aksen.withValues(alpha: .16),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              const Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Leaderboard',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: KyoraTeks.judulSeksi,
-                    ),
-                  ),
                   Text(
-                    'Lihat semua',
+                    'LEADERBOARD',
                     maxLines: 1,
                     style: TextStyle(
-                      color: K.accentText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      color: K.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .8,
                     ),
                   ),
-                  Icon(KyoraIcons.chevronRight, size: 18, color: K.accentText),
+                  Expanded(
+                    child: Text(
+                      'See all ›',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        color: K.muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: K.space12),
-              KyoraTabDalam(
-                label: _label,
-                terpilih: _siap ? _tab : 0,
-                onPilih: _siap ? _pilihTab : (_) {},
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Expanded(child: _chipTab(i, aktif: _siap && i == _tab)),
+                  ],
+                ),
               ),
               const SizedBox(height: K.space8),
               if (!_siap)
-                const Skeleton(height: _tinggiPodium, radius: K.radiusPoster)
+                const SizedBox(
+                  height: _tinggiPodium,
+                  child: Center(
+                    child: Text(
+                      'Loading…',
+                      style: TextStyle(color: K.muted, fontSize: 12),
+                    ),
+                  ),
+                )
               else ...[
                 SizedBox(
                   height: _tinggiPodium,
@@ -393,9 +808,9 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         if (i != _tab) setState(() => _tab = i);
                       },
                       children: [
-                        _halaman(0, _barisGiveaway, 'Belum ada giveaway'),
-                        _halaman(1, _barisLevel, 'Belum ada peringkat level'),
-                        _halaman(2, _barisClan, 'Belum ada peringkat clan'),
+                        _halaman(0, _barisGiveaway, 'No giveaways yet'),
+                        _halaman(1, _barisLevel, 'No level ranking yet'),
+                        _halaman(2, _barisClan, 'No clan ranking yet'),
                       ],
                     ),
                   ),
@@ -413,7 +828,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         decoration: BoxDecoration(
                           color: i == _tab
                               ? aksen
-                              : K.textMuted.withValues(alpha: .35),
+                              : K.muted.withValues(alpha: .35),
                           borderRadius: BorderRadius.circular(50),
                         ),
                       ),
@@ -424,6 +839,44 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _chipTab(int i, {required bool aktif}) {
+    final warna = _aksen(i);
+    final isi = aktif ? warna : K.muted;
+    final chip = AnimatedContainer(
+      duration: _durasiCepat,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: aktif ? .20 : 0),
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(_ikon[i], size: 13, color: isi),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              _label[i],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isi,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!_siap) return chip;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _pilihTab(i),
+      child: chip,
     );
   }
 
@@ -466,7 +919,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           devTagStyle: e.devTagStyle,
           adminTagStyle: e.adminTagStyle,
         ),
-        nilai: '${ribuan(e.totalDays)} hari',
+        nilai: '${ribuan(e.totalDays)} days',
       ),
   ];
 
@@ -553,7 +1006,7 @@ class _PodiumHalamanState extends State<_PodiumHalaman>
   /// Balok naik 540ms easeOutCubic saat pertama muncul.
   late final AnimationController _naik = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 540),
   );
 
   @override
@@ -579,16 +1032,9 @@ class _PodiumHalamanState extends State<_PodiumHalaman>
   Widget build(BuildContext context) {
     if (widget.baris.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(KyoraIcons.groups, color: K.textMuted, size: 32),
-            const SizedBox(height: 8),
-            Text(
-              widget.kosong,
-              style: TextStyle(color: K.textMuted, fontSize: 12.5),
-            ),
-          ],
+        child: Text(
+          widget.kosong,
+          style: const TextStyle(color: K.muted, fontSize: 12),
         ),
       );
     }
@@ -634,8 +1080,8 @@ class _KolomPodium extends StatelessWidget {
   /// Warna medali: 1 aksen, 2 biru, 3 perak (sama `warnaPeringkat`).
   Color get _medali => switch (posisi) {
     1 => K.accent,
-    2 => K.info,
-    _ => K.member,
+    2 => const Color(0xFF3B82F6),
+    _ => const Color(0xFFC0C7D4),
   };
 
   @override
@@ -710,7 +1156,7 @@ class _KolomPodium extends StatelessWidget {
                         height: ukuranAvatar,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: K.textMuted.withValues(alpha: .14),
+                          color: K.muted.withValues(alpha: .14),
                         ),
                       ),
               ),
@@ -722,7 +1168,7 @@ class _KolomPodium extends StatelessWidget {
                   child: NamaWarna(
                     b?.nama ?? '—',
                     id: idWarnaNama(b?.frame ?? ''),
-                    cadangan: K.textPrimary,
+                    cadangan: K.text,
                     ukuran: juara ? 13.5 : 12.5,
                     fontWeight: FontWeight.w700,
                     textAlign: TextAlign.center,
@@ -745,11 +1191,10 @@ class _KolomPodium extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: juara ? K.textPrimary : K.textSecondary,
+                color: juara ? K.text : K.secondaryText,
                 fontSize: juara ? 12.5 : 11.5,
                 fontWeight: FontWeight.w800,
                 height: 1.15,
-                fontFeatures: KyoraTeks.fiturAngkaTabular,
               ),
             ),
             const SizedBox(height: K.space8),
@@ -794,11 +1239,10 @@ class _KolomPodium extends StatelessWidget {
                         child: Text(
                           '$posisi',
                           style: TextStyle(
-                            color: K.teksMakna(medali),
+                            color: medali,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             height: 1.1,
-                            fontFeatures: KyoraTeks.fiturAngkaTabular,
                           ),
                         ),
                       ),
@@ -833,10 +1277,10 @@ class _Mahkota extends CustomPainter {
     canvas.drawPath(
       bentuk,
       Paint()
-        ..shader = LinearGradient(
+        ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.lerp(K.premium, Colors.white, .45)!, K.premium],
+          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
         ).createShader(Offset.zero & size),
     );
   }

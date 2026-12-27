@@ -155,491 +155,110 @@ Aksen aksenById(String? id) =>
     katalogAksen.firstWhere((a) => a.id == id, orElse: () => aksenBawaan);
 
 /// Pengendali tema aktif — padanan `StyleStore` + `ThemeController` di Android.
-/// Mengganti aksen/terang/transparansi di sini membangun ulang seluruh UI
-/// karena token `K.*` membaca state dari sini dan [KyoraApp] mendengarkan
-/// controller ini. Default: gelap (identitas Kyora) + transparansi aktif
-/// (Glass). Mode terang hanya mekanisme token untuk diuji area lain;
-/// tidak ada UI pemilihnya dan tidak pernah jadi default.
-class ThemeController extends ChangeNotifier {
-  ThemeController();
+/// Mengganti aksen di sini membangun ulang seluruh UI karena semua token `K.*`
+/// membaca aksen dari [value].
+class ThemeController extends ValueNotifier<Aksen> {
+  ThemeController() : super(aksenBawaan);
 
   static final ThemeController instance = ThemeController();
   static const _key = 'kyora_aksen';
-  static const _keyTransparansi = 'kyora_transparansi';
-  static const _keyTerang = 'kyora_terang';
-
-  Aksen _aksen = aksenBawaan;
-  Brightness _brightness = Brightness.dark;
-  bool _transparansi = true;
-
-  /// Aksen aktif (dulu `ValueNotifier<Aksen>.value`).
-  Aksen get value => _aksen;
-  Brightness get brightness => _brightness;
-  bool get terang => _brightness == Brightness.light;
-
-  /// Sakelar transparansi user: mati = fallback Basic (solid, tanpa blur).
-  bool get transparansi => _transparansi;
 
   Future<void> load(SharedPreferences preferences) async {
     // Tanpa nilai tersimpan (mis. setelah logout wipe) kembali ke bawaan.
-    _aksen = aksenById(preferences.getString(_key));
-    _transparansi = preferences.getBool(_keyTransparansi) ?? true;
-    _brightness = (preferences.getBool(_keyTerang) ?? false)
-        ? Brightness.light
-        : Brightness.dark;
-    notifyListeners();
+    value = aksenById(preferences.getString(_key));
   }
 
   Future<void> select(Aksen aksen, {SharedPreferences? preferences}) async {
-    if (_aksen.id == aksen.id) return;
-    _aksen = aksen;
-    notifyListeners();
+    if (value.id == aksen.id) return;
+    value = aksen;
     final prefs = preferences ?? await SharedPreferences.getInstance();
     await prefs.setString(_key, aksen.id);
   }
-
-  Future<void> setTransparansi(
-    bool aktif, {
-    SharedPreferences? preferences,
-  }) async {
-    if (_transparansi == aktif) return;
-    _transparansi = aktif;
-    notifyListeners();
-    final prefs = preferences ?? await SharedPreferences.getInstance();
-    await prefs.setBool(_keyTransparansi, aktif);
-  }
-
-  /// Ganti terang/gelap. Untuk uji token light; jangan panggil dari UI
-  /// produk sebelum seluruh layar diaudit terang (lihat docs/DESIGN.md).
-  Future<void> setBrightness(
-    Brightness brightness, {
-    SharedPreferences? preferences,
-  }) async {
-    if (_brightness == brightness) return;
-    _brightness = brightness;
-    notifyListeners();
-    final prefs = preferences ?? await SharedPreferences.getInstance();
-    await prefs.setBool(_keyTerang, brightness == Brightness.light);
-  }
-
-  /// Reset ke bawaan tanpa menyentuh prefs — untuk test.
-  void resetUntukTest() {
-    _aksen = aksenBawaan;
-    _brightness = Brightness.dark;
-    _transparansi = true;
-    notifyListeners();
-  }
 }
 
-/// Rasio kontras WCAG dua warna (1–21).
-double rasioKontras(Color a, Color b) {
-  final la = a.computeLuminance();
-  final lb = b.computeLuminance();
-  final terang = math.max(la, lb);
-  final gelap = math.min(la, lb);
-  return (terang + 0.05) / (gelap + 0.05);
-}
-
-/// `onColor(fill)` skill §2.1: putih atau hitam murni, yang kontrasnya
-/// lebih tinggi. Selalu ≥4.5:1 pada isian solid.
-Color onColor(Color fill) =>
-    rasioKontras(Colors.white, fill) >= rasioKontras(Colors.black, fill)
-    ? Colors.white
-    : Colors.black;
-
-/// Warna [dasar] sebagai teks di atas permukaan: dicampur 10% ke putih
-/// (gelap) / hitam (terang) berulang sampai kontras ≥4.5 terhadap
-/// permukaan terburuk (`#45454B` gelap, `#CECED3` terang) — skill §2.1.
-Color teksDiPermukaan(Color dasar, {Brightness brightness = Brightness.dark}) {
-  final acuan = brightness == Brightness.dark
-      ? const Color(0xFF45454B)
-      : const Color(0xFFCECED3);
-  final arah = brightness == Brightness.dark ? Colors.white : Colors.black;
-  var hasil = dasar.withValues(alpha: 1);
-  // 40 langkah 10% selalu sampai ujung (putih/hitam kontras >4.5 vs acuan).
-  for (var i = 0; i < 40 && rasioKontras(hasil, acuan) < 4.5; i++) {
-    hasil = Color.lerp(hasil, arah, 0.10)!;
-  }
-  return hasil;
-}
-
-/// Level permukaan Kyora (skill §3.2). Satu pintu gambar: `KyoraSurface`.
-enum KyoraSurfaceLevel { surface1, surface2, surface3, bar, modal }
-
-/// Hasil resolusi permukaan: warna isian, sigma blur (0 = tanpa blur),
-/// warna hairline (null = tanpa garis, gaya Basic), dan bayangan lembut.
-class KyoraSurfaceStyle {
-  const KyoraSurfaceStyle({
-    required this.color,
-    required this.blurSigma,
-    required this.edgeColor,
-    required this.shadow,
-  });
-  final Color color;
-  final double blurSigma;
-  final Color? edgeColor;
-  final List<BoxShadow> shadow;
-  bool get blur => blurSigma > 0;
-}
-
-/// Resolusi token permukaan murni (skill §3.2/§3.3): Glass bila
-/// [transparansi] aktif, Basic solid bila tidak. Blur hanya bar (24) dan
-/// modal (32) — maks dua permukaan blur bersamaan secara desain.
-KyoraSurfaceStyle gayaPermukaan(
-  KyoraSurfaceLevel level, {
-  Brightness brightness = Brightness.dark,
-  bool transparansi = true,
-}) {
-  final gelap = brightness == Brightness.dark;
-  final bayangan =
-      (level == KyoraSurfaceLevel.bar || level == KyoraSurfaceLevel.modal)
-      ? const [
-          BoxShadow(
-            color: Color(0x59000000),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ]
-      : const <BoxShadow>[];
-  if (!transparansi) {
-    // Fallback Basic persis skill §3.2, tanpa hairline.
-    final warna = switch (level) {
-      KyoraSurfaceLevel.surface1 =>
-        gelap ? const Color(0xFF23232B) : const Color(0xFFFFFFFF),
-      KyoraSurfaceLevel.surface2 =>
-        gelap ? const Color(0xFF2C2C35) : const Color(0xFFEBEBF0),
-      KyoraSurfaceLevel.surface3 =>
-        gelap ? const Color(0xFF373741) : const Color(0xFFDFDFE6),
-      KyoraSurfaceLevel.bar || KyoraSurfaceLevel.modal =>
-        gelap ? const Color(0xFF17171D) : const Color(0xFFFFFFFF),
-    };
-    return KyoraSurfaceStyle(
-      color: warna,
-      blurSigma: 0,
-      edgeColor: null,
-      shadow: bayangan,
-    );
-  }
-  final dasarBarModal = gelap
-      ? const Color(0xFF17171D)
-      : const Color(0xFFFFFFFF);
-  final warna = switch (level) {
-    KyoraSurfaceLevel.surface1 =>
-      gelap
-          ? const Color.fromRGBO(255, 255, 255, 0.07)
-          : const Color.fromRGBO(255, 255, 255, 0.65),
-    KyoraSurfaceLevel.surface2 =>
-      gelap
-          ? const Color.fromRGBO(255, 255, 255, 0.10)
-          : const Color.fromRGBO(0, 0, 0, 0.05),
-    KyoraSurfaceLevel.surface3 =>
-      gelap
-          ? const Color.fromRGBO(255, 255, 255, 0.14)
-          : const Color.fromRGBO(0, 0, 0, 0.10),
-    KyoraSurfaceLevel.bar => dasarBarModal.withValues(
-      alpha: gelap ? 0.82 : 0.84,
-    ),
-    KyoraSurfaceLevel.modal => dasarBarModal.withValues(
-      alpha: gelap ? 0.86 : 0.90,
-    ),
-  };
-  return KyoraSurfaceStyle(
-    color: warna,
-    blurSigma: switch (level) {
-      KyoraSurfaceLevel.bar => 24,
-      KyoraSurfaceLevel.modal => 32,
-      _ => 0,
-    },
-    edgeColor: gelap
-        ? const Color.fromRGBO(255, 255, 255, 0.12)
-        : const Color.fromRGBO(0, 0, 0, 0.06),
-    shadow: bayangan,
-  );
-}
-
-/// Token Kyora — redesign ui-konsisten (Glass, lihat docs/DESIGN.md §0).
-/// Token peran baru (`accent`/`onAccent`/`accentText`/`surface1`–`modal`/
-/// `textPrimary`–`textMuted`/makna) adalah API untuk kode baru. Alias lama
-/// dipertahankan memetakan ke token baru supaya layar lama tidak pecah;
-/// yang bertanda deprecated jangan dipakai di kode baru. Alias `const`
-/// adalah nilai gelap Glass; permukaan yang harus ikut fallback Basic /
-/// terang wajib lewat `KyoraSurface` atau getter dinamis `K.surface*`.
+/// Token Kyora — nilai persis `ui/theme/Color.kt` + `StyleStore.kt` Kotlin
+/// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
+/// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  static Brightness get brightness => ThemeController.instance.brightness;
-  static bool get terang => ThemeController.instance.terang;
-  static bool get transparansi => ThemeController.instance.transparansi;
-  static Aksen get aksen => ThemeController.instance.value;
+  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog)
+  static const Color latarAtas = Color(0xFF1C1A24);
+  static const Color latarAtasTengah = Color(0xFF1A1822);
+  static const Color latarTengah = Color(0xFF16151D);
+  static const Color latarBawah = Color(0xFF111017);
+  static const Color sheetSurface = Color(0xFF141319);
+  static const Color kacaDialog = sheetSurface;
+  static const Color glassSurface = latarAtas;
+  static const Color glassNavSurface = latarAtas;
 
-  // --- Aksen (theme picker existing; aksen = warna `primary` picker) ---
-  /// Isian aksen solid (tombol utama, pil navbar aktif, gelembung sendiri).
-  static Color get accent => aksen.primaryColor;
+  /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
+  static const Color kartuTipis = Color(0x0DFFFFFF);
+  static const Color card = kartuTipis;
 
-  /// Teks/ikon di atas [accent] — kontras terhitung, selalu ≥4.5.
-  static Color get onAccent => onColor(accent);
+  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
+  static const Color secondary = Color(0x1FFFFFFF);
+  static const Color mutedSurface = secondary;
 
-  /// Aksen sebagai teks/ikon di permukaan — ≥4.5 vs permukaan terburuk.
-  static Color get accentText =>
-      teksDiPermukaan(accent, brightness: brightness);
+  /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
+  static const Color borderFill = Color(0x24FFFFFF);
+  static const Color glassSurfaceSoft = borderFill;
+  static const Color surfaceTint = Color(0x14FFFFFF);
+  static const Color input = Color(0x1AFFFFFF);
+  static const Color kacaIsi = Color(0x1AFFFFFF);
+  static const Color kolomPopup = Color(0x17FFFFFF);
+  static const Color panelGelap = Color(0x1AFFFFFF);
+  static const Color panelIsi = Color(0x14FFFFFF);
+  static const Color panelGaris = Color(0x1FFFFFFF);
+  static const Color hairline = Color(0x1FFFFFFF);
+  static const Color hairlineSoft = Color(0x0FFFFFFF);
+  static const Color sheetBorder = hairline;
+  static const Color glassBorder = hairline;
+  static const Color kacaGaris = hairline;
 
-  /// Tint aksen terpilih (chip/tag/baris terpilih): 20% gelap, 14% terang.
-  static Color get accentTint => accent.withValues(alpha: terang ? 0.14 : 0.20);
+  /// KyoraGarisForm: garis lembut khusus kontrol form (checkbox/kolom).
+  static const Color garisForm = Color(0x40FFFFFF);
 
-  // --- Teks (skill §2.1) ---
-  static Color get textPrimary =>
-      terang ? const Color(0xFF16161C) : const Color(0xFFF5F5F7);
-  static Color get textSecondary =>
-      terang ? const Color(0xFF3F404A) : const Color(0xFFDCDCE4);
+  // Teks. `muted` = KyoraMutedForeground setelah turunkanWarnaPermukaan()
+  // (nilai awal 0xFFA1ADC4 selalu ditimpa 0xFFAAB4C8 saat tema dimuat).
+  static const Color text = Color(0xFFF5F4F8);
+  static const Color cardForeground = text;
+  static const Color secondaryText = Color(0xFFD8D4E4);
+  static const Color muted = Color(0xFFAAB4C8);
+  static const Color primaryForeground = Color(0xFFFFFFFF);
+  static const Color accentForeground = Color(0xFF1A1030);
 
-  /// Hanya di latar/surface1/bar/modal; di surface2/3 pakai primary/secondary.
-  static Color get textMuted =>
-      terang ? const Color(0xFF50515E) : const Color(0xFFBDBFCB);
-
-  // --- Permukaan (skill §3.2; ikut sakelar transparansi, bukan highContrast
-  // — untuk itu pakai KyoraSurface) ---
-  static KyoraSurfaceStyle gaya(KyoraSurfaceLevel level) =>
-      gayaPermukaan(level, brightness: brightness, transparansi: transparansi);
-  static Color get surface1 => gaya(KyoraSurfaceLevel.surface1).color;
-  static Color get surface2 => gaya(KyoraSurfaceLevel.surface2).color;
-  static Color get surface3 => gaya(KyoraSurfaceLevel.surface3).color;
-  static Color get bar => gaya(KyoraSurfaceLevel.bar).color;
-  static Color get modal => gaya(KyoraSurfaceLevel.modal).color;
-
-  /// Garis pemisah baris.
-  static Color get divider => !transparansi
-      ? (terang ? const Color(0xFFE4E4EA) : const Color(0xFF34343E))
-      : (terang
-            ? const Color.fromRGBO(0, 0, 0, 0.08)
-            : const Color.fromRGBO(255, 255, 255, 0.10));
-
-  /// Hairline tepi kartu Glass (null di Basic).
-  static Color? get edge => gaya(KyoraSurfaceLevel.surface1).edgeColor;
-
-  /// Scrim di belakang teks putih pada gambar/video.
-  static const Color mediaScrim = Color.fromRGBO(0, 0, 0, 0.60);
-
-  /// Scrim modal: hitam 50% gelap, 35% terang.
-  static Color get modalScrim =>
-      Colors.black.withValues(alpha: terang ? 0.35 : 0.50);
-
-  // --- Latar halaman (skill §3.2) ---
-  static Color get backgroundTop =>
-      terang ? const Color(0xFFF7F7FA) : const Color(0xFF1A1A21);
-  static Color get backgroundMiddle =>
-      terang ? const Color(0xFFF2F2F7) : const Color(0xFF141419);
-  static Color get backgroundBottom =>
-      terang ? const Color(0xFFECECF2) : const Color(0xFF0F0F13);
-
-  /// Gradien latar dengan campuran aksen 4% (skill: 3–5%).
-  static LinearGradient get backgroundGradient => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      Color.lerp(backgroundTop, accent, 0.04)!,
-      Color.lerp(backgroundMiddle, accent, 0.04)!,
-      Color.lerp(backgroundBottom, accent, 0.04)!,
-    ],
-  );
-
-  /// Glow aksen sepertiga atas latar, maks 8% (dipakai KyoraBackdrop).
-  static const double glowMaks = 0.08;
-
-  // --- Warna makna (skill §2.2; satu warna satu makna) ---
+  // Semantik (tetap, tidak ikut tema)
   static const Color success = Color(0xFF22C55E);
-  static const Color onSuccess = Color(0xFF0C1F13);
-  static const Color warning = Color(0xFFF97316);
-  static const Color onWarning = Color(0xFF1F0E00);
-  static const Color danger = Color(0xFFDC2626);
-  static const Color onDanger = Colors.white;
-  static const Color info = Color(0xFF38BDF8);
-  static const Color onInfo = Color(0xFF08202D);
-  static const Color premium = Color(0xFFF5B301);
-  static const Color onPremium = Color(0xFF241A00);
+  static const Color gold = Color(0xFFF5B301);
+  static const Color rose = Color(0xFFF43F5E);
+  static const Color destructive = Color(0xFFEF4444);
 
-  /// Warna makna sebagai teks/ikon di permukaan (≥4.5), mis. `K.teksMakna(K.danger)`.
-  static Color teksMakna(Color makna) =>
-      teksDiPermukaan(makna, brightness: brightness);
-  static Color get successText => teksMakna(success);
-  static Color get warningText => teksMakna(warning);
-  static Color get dangerText => teksMakna(danger);
-  static Color get infoText => teksMakna(info);
-  static Color get premiumText => teksMakna(premium);
-
-  /// Lencana terverifikasi admin / anggota netral — bukan token makna,
-  /// dipertahankan apa adanya (data kosmetik, bukan status UI).
+  /// Merah tombol popup bahaya (`KyoraAlertDialog(bahaya = true)`).
+  static const Color destructiveDeep = Color(0xFFDC2626);
   static const Color admin = Color(0xFF1D9BF0);
   static const Color member = Color(0xFF9C97AC);
 
-  // --- Alias lama (deprecated; nilai gelap Glass / peran terdekat) ---
-  /// Deprecated: Pakai backgroundTop.
-  static const Color latarAtas = Color(0xFF1A1A21);
+  // Alias lama yang dipakai luas di layar.
+  static Color get background => latarTengah;
+  static Color get surface => kartuTipis;
+  static Color get elevated => secondary;
+  static Color get border => hairline;
 
-  /// Deprecated: Pakai backgroundMiddle.
-  static const Color latarAtasTengah = Color(0xFF17171D);
+  static Aksen get aksen => ThemeController.instance.value;
 
-  /// Deprecated: Pakai backgroundMiddle.
-  static const Color latarTengah = Color(0xFF141419);
-
-  /// Deprecated: Pakai backgroundBottom.
-  static const Color latarBawah = Color(0xFF0F0F13);
-
-  /// Basis bar/modal solid (Basic) — permukaan blur lewat KyoraSurface.
-  /// Deprecated: Pakai KyoraSurface(level: bar/modal) atau K.bar/K.modal.
-  static const Color sheetSurface = Color(0xFF17171D);
-
-  /// Deprecated: Pakai K.modal.
-  static const Color kacaDialog = sheetSurface;
-
-  /// Deprecated: Pakai K.modal.
-  static const Color glassSurface = sheetSurface;
-
-  /// Deprecated: Pakai K.bar.
-  static const Color glassNavSurface = sheetSurface;
-
-  /// Putih 7/10/14% — padanan lama surface1/2/3 gelap Glass.
-  /// Deprecated: Pakai K.surface1 / KyoraSurface.
-  static const Color kacaTipis = Color.fromRGBO(255, 255, 255, 0.07);
-
-  /// Deprecated: Pakai K.surface2 / KyoraSurface.
-  static const Color kacaSedang = Color.fromRGBO(255, 255, 255, 0.10);
-
-  /// Deprecated: Pakai K.surface3 / KyoraSurface.
-  static const Color kacaKuat = Color.fromRGBO(255, 255, 255, 0.14);
-
-  /// Deprecated: Pakai K.surface1.
-  static const Color kartuTipis = kacaTipis;
-
-  /// Deprecated: Pakai K.surface1.
-  static const Color card = kartuTipis;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color secondary = kacaSedang;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color mutedSurface = secondary;
-
-  /// Deprecated: Pakai K.surface3.
-  static const Color borderFill = kacaKuat;
-
-  /// Deprecated: Pakai K.surface1.
-  static const Color glassSurfaceSoft = kacaTipis;
-
-  /// Deprecated: Pakai K.surface1.
-  static const Color surfaceTint = kacaTipis;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color input = kacaSedang;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color kacaIsi = kacaSedang;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color kolomPopup = kacaSedang;
-
-  /// Deprecated: Pakai K.surface2.
-  static const Color panelGelap = kacaSedang;
-
-  /// Deprecated: Pakai K.surface1.
-  static const Color panelIsi = kacaTipis;
-
-  /// Deprecated: Pakai backgroundGradient.
-  static const Color latarPremium = Color(0xFF202128);
-
-  /// Deprecated: Glow maks sekarang K.glowMaks (8%).
-  static const double glowClanMaks = glowMaks;
-
-  /// Deprecated: Glow maks sekarang K.glowMaks (8%).
-  static const double glowChatMaks = glowMaks;
-  static const double scrimProfilDetailMin = 0.60;
-
-  /// Deprecated: Pakai K.edge.
-  static const Color panelGaris = Color.fromRGBO(255, 255, 255, 0.12);
-
-  /// Deprecated: Pakai K.edge.
-  static const Color hairline = panelGaris;
-
-  /// Deprecated: Pakai K.divider.
-  static const Color hairlineSoft = Color.fromRGBO(255, 255, 255, 0.06);
-
-  /// Deprecated: Pakai K.edge.
-  static const Color sheetBorder = hairline;
-
-  /// Deprecated: Pakai K.edge.
-  static const Color glassBorder = hairline;
-
-  /// Deprecated: Pakai K.edge.
-  static const Color kacaGaris = hairline;
-
-  /// Deprecated: Pakai K.divider.
-  static const Color garisForm = Color.fromRGBO(255, 255, 255, 0.25);
-
-  /// Deprecated: Pakai K.textPrimary.
-  static const Color text = Color(0xFFF5F5F7);
-
-  /// Deprecated: Pakai K.textPrimary.
-  static const Color cardForeground = text;
-
-  /// Deprecated: Pakai K.textSecondary.
-  static const Color secondaryText = Color(0xFFDCDCE4);
-
-  /// Deprecated: Pakai K.textMuted.
-  static const Color muted = Color(0xFFBDBFCB);
-
-  /// Deprecated: Pakai K.onAccent.
-  static const Color primaryForeground = Colors.white;
-
-  /// Deprecated: Pakai K.onAccent.
-  static const Color accentForeground = Color(0xFF1A1030);
-
-  /// Deprecated: Pakai K.premium.
-  static const Color gold = premium;
-
-  /// Dulu warning/muted/leave/error sekaligus; sekarang danger. Peringatan
-  /// pakai K.warning, teks galat K.dangerText.
-  /// Deprecated: Pakai K.danger/K.warning sesuai makna.
-  static const Color rose = danger;
-
-  /// Deprecated: Pakai K.danger.
-  static const Color destructive = danger;
-
-  /// Deprecated: Pakai K.danger.
-  static const Color destructiveDeep = danger;
-
-  /// Deprecated: Pakai K.backgroundMiddle.
-  static Color get background => backgroundMiddle;
-
-  /// Deprecated: Pakai K.surface1.
-  static Color get surface => surface1;
-
-  /// Deprecated: Pakai K.surface2.
-  static Color get elevated => surface2;
-
-  /// Deprecated: Pakai K.divider.
-  static Color get border => divider;
-
-  /// Deprecated: Pakai K.accent (isian) atau K.accentText (teks/ikon).
+  /// KyoraPrimary/KyoraAccent/KyoraRing/KyoraViolet: aksen terang teks/ikon.
+  static Color get accent => aksen.primaryColor;
   static Color get primary => accent;
-
-  /// Deprecated: Pakai K.accentText.
-  static Color get ring => accentText;
-
-  /// Deprecated: Pakai K.accent.
+  static Color get ring => accent;
   static Color get violet => accent;
 
-  /// Isian solid lama (`actionFrom` picker) — tombol/pil sekarang [accent].
-  /// Deprecated: Pakai K.accent.
+  /// KyoraAksiIsi/KyoraBiruPopup: isian solid tombol/chip aktif.
   static Color get action => aksen.actionFromColor;
-
-  /// Deprecated: Pakai K.accent.
   static Color get aksiIsi => action;
-
-  /// Deprecated: Pakai K.accent.
   static Color get biruPopup => action;
   static Color get actionTo => aksen.actionToColor;
 
-  /// Deprecated: Warna data picker, bukan token UI.
+  /// Nama lama Kotlin: violetDeep = glowTop, violetSoft = actionTo.
   static Color get violetDeep => aksen.glowTopColor;
-
-  /// Deprecated: Warna data picker, bukan token UI.
   static Color get violetSoft => aksen.actionToColor;
   static Color get glowTop => aksen.glowTopColor;
   static Color get glowBottom => aksen.glowBottomColor;
@@ -648,35 +267,34 @@ abstract final class K {
   static Color get bannerMid => Color.lerp(bannerFrom, bannerTo, 0.5)!;
   static Color get chatFrom => aksen.chatFromColor;
   static Color get chatTo => aksen.chatToColor;
+  static Color get chatAccent => accent;
 
-  /// Deprecated: Pakai K.accentText.
-  static Color get chatAccent => accentText;
-
-  /// Gradien aksen dekoratif (lencana ikon/banner). Tombol & pil navbar
-  /// solid [accent] + [onAccent] supaya kontras pasti di kedua ujung.
+  /// KyoraPrimaryBrush: actionFrom dicampur putih 6% di ujung atas.
+  // Brush.linearGradient Kotlin: diagonal kiri-atas → kanan-bawah.
   static LinearGradient get primaryBrush => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color.lerp(accent, Colors.white, 0.06)!, accent],
+    colors: [Color.lerp(action, Colors.white, 0.06)!, action],
   );
 
-  /// Gradien ikon aksen terang → aksen pekat (dekoratif).
+  /// KyoraIkonBrush: gradien ikon aksen terang → aksen pekat.
   static LinearGradient get ikonBrush => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [accentText, accent],
+    colors: [accent, action],
   );
 
+  /// kilapBrush: gradien ikon diagonal dua warna.
   static LinearGradient kilapBrush(List<Color> c) => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: c,
   );
 
-  /// Tiga variasi aksen aktif untuk ikon dekoratif.
+  /// PaletGradien Kotlin: tiga variasi aksen aktif untuk ikon.
   static List<List<Color>> get paletGradien {
     final p = accent;
-    final f = aksen.actionFromColor;
+    final f = action;
     return [
       [Color.lerp(p, Colors.white, 0.10)!, f],
       [p, Color.lerp(f, Colors.black, 0.18)!],
@@ -684,7 +302,7 @@ abstract final class K {
     ];
   }
 
-  /// Pilihan stabil dari teks, hashCode String Java/Kotlin.
+  /// gradienDari: pilihan stabil dari teks, hashCode String Java/Kotlin.
   static List<Color> gradienDari(String seed) {
     var h = 0;
     for (final unit in seed.codeUnits) {
@@ -709,391 +327,341 @@ abstract final class K {
   static const double sentuhMin = 44;
 
   // --- Chat: tenang & selaras latar Home (tanpa tema obrolan) ---
-  /// Gelembung pesan sendiri: accent solid, teks onAccent (skill §11 chat).
-  static Color get chatBubbleSendiri => accent;
+  /// Gelembung pesan sendiri: aksen aktif transparan, bukan gradien tema.
+  static Color get chatBubbleSendiri => action.withValues(alpha: 0.20);
 
-  /// Gelembung pesan orang lain: surface1.
-  static Color get chatBubbleLain => surface1;
+  /// Gelembung pesan orang lain/pengumuman: kaca putih tipis kartu.
+  static const Color chatBubbleLain = kartuTipis;
 
-  /// Bar/dock input chat: level bar (blur lewat KyoraSurface).
-  static Color get chatBar => bar;
+  /// Bar/dock input chat: permukaan sheet solid yang sama dengan navbar.
+  static const Color chatBar = sheetSurface;
 
-  /// Isian tombol aksi di bar input (stiker/foto/gift): surface2.
-  static Color get chatAksiIsi => surface2;
+  /// Isian tombol aksi di bar input (stiker/foto/gift): netral.
+  static const Color chatAksiIsi = secondary;
 
   /// Isian panel balas/edit di atas kolom tulis.
-  static Color get chatBalasIsi => accent.withValues(alpha: 0.12);
+  static Color get chatBalasIsi => action.withValues(alpha: 0.12);
 
-  /// Deprecated: pakai K.accentTint.
-  static Color get pilihanBrush => accentTint;
+  static Color get pilihanBrush => action.withValues(alpha: 0.28);
+  static Color get tagIsi => action.withValues(alpha: 0.30);
+  static Color get tagTeks => Color.lerp(text, accent, 0.35)!;
 
-  /// Deprecated: pakai K.accentTint.
-  static Color get tagIsi => accentTint;
+  static const LinearGradient latarGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: [0.0, 0.35, 0.65, 1.0],
+    colors: [latarAtas, latarAtasTengah, latarTengah, latarBawah],
+  );
 
-  /// Deprecated: pakai K.textPrimary di atas accentTint.
-  static Color get tagTeks => textPrimary;
-
-  /// Deprecated: pakai K.backgroundGradient.
-  static LinearGradient get latarGradient => backgroundGradient;
-
-  // --- Layout (skill §4) ---
+  // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
   static const double space4 = 4;
   static const double space8 = 8;
   static const double space12 = 12;
   static const double space16 = 16;
   static const double space24 = 24;
-  static const double space32 = 32;
 
-  /// Padding horizontal layar per kelas lebar: <360→12, 360–599→16,
-  /// 600–1023→24, ≥1024→32.
-  static double paddingLayar(double lebar) => lebar < 360
-      ? 12
-      : lebar < 600
-      ? 16
-      : lebar < 1024
-      ? 24
-      : 32;
-
-  /// Lebar maks konten terpusat: pengaturan/form, bacaan, grid.
-  static const double lebarMaksPengaturan = 600;
-  static const double lebarMaksBaca = 720;
-  static const double lebarMaksGrid = 1200;
-
-  /// Ruang bawah aman: layar navbar vs tanpa navbar.
-  static const double ruangBawahNavbar = 96;
-  static const double ruangBawahAman = 24;
-
-  // Radius skill §4.
+  // Radius DESIGN.md §3 + token komponen Kotlin.
   static const double radiusInput = 14;
-  static const double radiusBaris = 18;
-  static const double radiusBannerStatus = 18;
-  static const double radiusKartu = 22;
-  static const double radiusHero = 22;
-  static const double radiusPoster = 16;
-  static const double radiusMedia = 16;
-  static const double radiusListCard = 22; // kartu fitur katalog
+  static const double radiusBaris = 16;
+  static const double radiusKartu = 20;
+  static const double radiusListCard = 22;
   static const double radiusPopup = 28;
   static const double radiusSheet = 30;
-  static const double radiusPil = 50;
 
-  /// Deprecated: pakai token jarak/radius bernama.
+  /// Alias lama; pakai token radius bernama di kode baru.
   static const double space = space24;
   static const double radius = 18.0;
 
-  // Motion skill §12: transisi 140–260 ms, press 0.96 / ketat 0.93.
-  static const Duration motionCepat = Duration(milliseconds: 140);
-  static const Duration motionStandar = Duration(milliseconds: 200);
-  static const Duration motionLambat = Duration(milliseconds: 260);
+  /// Transisi DESIGN.md §11: 140–260 ms.
   static const Duration motion = Duration(milliseconds: 240);
-  static const double skalaTekan = 0.96;
-  static const double skalaTekanKetat = 0.93;
 
-  /// ThemeData dari token peran; terang/gelap + transparansi mengikuti
-  /// [ThemeController]. Default gelap Glass.
   static ThemeData get theme {
-    final t = textPrimary;
-    final m = textMuted;
-    final s1 = surface1;
-    final s2 = surface2;
-    final s3 = surface3;
-    final modalSolid = gayaPermukaan(
-      KyoraSurfaceLevel.modal,
-      brightness: brightness,
-      transparansi: false,
-    ).color;
-    TextStyle gayaTeks(double ukuran, FontWeight bobot, {double? tinggi}) =>
-        TextStyle(
-          fontFamily: 'PlusJakartaSans',
-          fontSize: ukuran,
-          fontWeight: bobot,
-          height: tinggi,
-          color: t,
-        );
-    OutlineInputBorder garisInput([Color? warna]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radiusInput),
-      borderSide: warna == null
-          ? BorderSide.none
-          : BorderSide(color: warna, width: 1.5),
-    );
+    final aksenAktif = aksen;
+    final primary = aksenAktif.primaryColor;
+    final actionColor = aksenAktif.actionFromColor;
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: Brightness.dark,
       scaffoldBackgroundColor: Colors.transparent,
       fontFamily: 'PlusJakartaSans',
-      colorScheme: ColorScheme(
-        brightness: brightness,
-        primary: accent,
-        onPrimary: onAccent,
-        primaryContainer: accentTint,
-        onPrimaryContainer: t,
-        secondary: s2,
-        onSecondary: t,
-        tertiary: accentText,
-        onTertiary: onColor(accentText),
-        surface: modalSolid,
-        onSurface: t,
-        surfaceContainerLowest: modalSolid,
-        surfaceContainerLow: s1,
-        surfaceContainer: s1,
-        surfaceContainerHigh: s2,
-        surfaceContainerHighest: s3,
-        onSurfaceVariant: m,
-        error: danger,
-        onError: onDanger,
-        outline: divider,
-        outlineVariant: divider,
-        scrim: modalScrim,
+      // Persis darkColorScheme di Theme.kt.
+      colorScheme: ColorScheme.dark(
+        primary: primary,
+        onPrimary: primaryForeground,
+        primaryContainer: primary,
+        onPrimaryContainer: primaryForeground,
+        secondary: secondary,
+        onSecondary: secondaryText,
+        tertiary: primary,
+        onTertiary: accentForeground,
+        surface: kacaDialog,
+        onSurface: text,
+        surfaceContainerLowest: kacaDialog,
+        surfaceContainerLow: kacaDialog,
+        surfaceContainer: kacaDialog,
+        surfaceContainerHigh: kacaDialog,
+        surfaceContainerHighest: latarAtas,
+        // surfaceVariant Kotlin (KyoraMuted) deprecated di Flutter;
+        // onSurfaceVariant tetap muted persis Theme.kt.
+        onSurfaceVariant: muted,
+        error: destructive,
+        onError: primaryForeground,
+        outline: hairline,
+        outlineVariant: hairlineSoft,
+        scrim: background,
       ),
-      // Peran tipografi skill §5 (satu keluarga: Plus Jakarta Sans).
-      textTheme: TextTheme(
-        displayLarge: gayaTeks(57, FontWeight.w400, tinggi: 64 / 57),
-        displayMedium: gayaTeks(45, FontWeight.w400, tinggi: 52 / 45),
-        displaySmall: gayaTeks(27, FontWeight.w800, tinggi: 33 / 27),
-        headlineLarge: gayaTeks(32, FontWeight.w400, tinggi: 40 / 32),
-        headlineMedium: gayaTeks(23, FontWeight.w800, tinggi: 29 / 23),
-        headlineSmall: gayaTeks(20, FontWeight.w800, tinggi: 26 / 20),
-        titleLarge: gayaTeks(18, FontWeight.w800, tinggi: 24 / 18),
-        titleMedium: gayaTeks(15.5, FontWeight.w700, tinggi: 21 / 15.5),
-        titleSmall: gayaTeks(14, FontWeight.w600, tinggi: 19 / 14),
-        bodyLarge: gayaTeks(15, FontWeight.w400, tinggi: 22 / 15),
-        bodyMedium: gayaTeks(14, FontWeight.w400, tinggi: 20 / 14),
-        bodySmall: gayaTeks(13, FontWeight.w400, tinggi: 18 / 13),
-        labelLarge: gayaTeks(14, FontWeight.w700, tinggi: 18 / 14),
-        labelMedium: gayaTeks(11.5, FontWeight.w600, tinggi: 16 / 11.5),
-        labelSmall: gayaTeks(11, FontWeight.w600, tinggi: 14 / 11),
+      // Persis KyoraTypography Theme.kt (display/headlineLarge = bawaan
+      // Material3 yang hanya diganti fontFamily-nya di Kotlin).
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(
+          fontSize: 57,
+          height: 64 / 57,
+          letterSpacing: -0.25,
+          color: text,
+        ),
+        displayMedium: TextStyle(fontSize: 45, height: 52 / 45, color: text),
+        displaySmall: TextStyle(
+          fontSize: 27,
+          fontWeight: FontWeight.w800,
+          height: 33 / 27,
+          letterSpacing: -0.5,
+          color: text,
+        ),
+        headlineLarge: TextStyle(fontSize: 32, height: 40 / 32, color: text),
+        headlineMedium: TextStyle(
+          fontSize: 23,
+          fontWeight: FontWeight.w800,
+          height: 29 / 23,
+          letterSpacing: -0.4,
+          color: text,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          height: 26 / 20,
+          letterSpacing: -0.3,
+          color: text,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 18.5,
+          fontWeight: FontWeight.w700,
+          height: 25 / 18.5,
+          letterSpacing: -0.2,
+          color: text,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
+          height: 21 / 15.5,
+          letterSpacing: -0.1,
+          color: text,
+        ),
+        titleSmall: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          height: 19 / 13.5,
+          color: text,
+        ),
+        bodyLarge: TextStyle(fontSize: 15, height: 22 / 15, color: text),
+        bodyMedium: TextStyle(fontSize: 14, height: 20 / 14, color: text),
+        bodySmall: TextStyle(fontSize: 12.5, height: 18 / 12.5, color: text),
+        labelLarge: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          height: 18 / 13,
+          color: text,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          height: 16 / 11.5,
+          color: text,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          height: 14 / 10.5,
+          color: text,
+        ),
       ),
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        foregroundColor: t,
+        foregroundColor: text,
       ),
-      dividerColor: divider,
-      dividerTheme: DividerThemeData(color: divider, thickness: 1),
+      dividerColor: hairline,
+      dividerTheme: const DividerThemeData(color: hairline, thickness: .5),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: onAccent,
-          disabledBackgroundColor: s2,
-          disabledForegroundColor: m,
+          backgroundColor: actionColor,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: secondary,
+          disabledForegroundColor: muted,
           minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusPil),
+            borderRadius: BorderRadius.circular(50),
           ),
-          textStyle: gayaTeks(14, FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: 'PlusJakartaSans',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            height: 18 / 13,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
-          foregroundColor: t,
-          backgroundColor: s2,
+          foregroundColor: text,
+          backgroundColor: secondary,
           side: BorderSide.none,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusPil),
+            borderRadius: BorderRadius.circular(50),
           ),
-          textStyle: gayaTeks(14, FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: 'PlusJakartaSans',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: accentText,
-          textStyle: gayaTeks(14, FontWeight.w700),
+          foregroundColor: primary,
+          textStyle: const TextStyle(
+            fontFamily: 'PlusJakartaSans',
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
-      iconTheme: IconThemeData(color: t, size: ikonAksi),
+      // Ikon bawaan satu ukuran/warna; penyimpangan harus eksplisit per
+      // permukaan (semantik: rose = hapus/bahaya, aksen = aktif).
+      iconTheme: const IconThemeData(color: text, size: ikonAksi),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size(sentuhMin, sentuhMin),
-          foregroundColor: t,
+          foregroundColor: text,
           iconSize: ikonAksi,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: s2,
-        hintStyle: TextStyle(color: m),
-        labelStyle: TextStyle(color: m),
-        floatingLabelStyle: TextStyle(color: accentText),
-        errorStyle: TextStyle(color: dangerText, fontSize: 11.5),
+        fillColor: input,
+        hintStyle: const TextStyle(color: muted),
+        labelStyle: const TextStyle(color: muted),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 14,
+          vertical: 16,
         ),
-        border: garisInput(),
-        enabledBorder: garisInput(),
-        focusedBorder: garisInput(accent),
-        errorBorder: garisInput(danger),
-        focusedErrorBorder: garisInput(danger),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide.none,
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide.none,
+        ),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: accentText,
-        selectionColor: accentTint,
-        selectionHandleColor: accentText,
+        cursorColor: primary,
+        selectionColor: actionColor.withValues(alpha: 0.28),
+        selectionHandleColor: primary,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: s2,
-        selectedColor: accentTint,
-        checkmarkColor: accentText,
+        backgroundColor: secondary,
+        selectedColor: actionColor.withValues(alpha: 0.28),
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusPil),
-        ),
-        labelStyle: TextStyle(
-          fontSize: 12,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+        labelStyle: const TextStyle(
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: t,
+          color: secondaryText,
         ),
         padding: const EdgeInsets.all(8),
       ),
       checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? accent : null,
-        ),
-        checkColor: WidgetStatePropertyAll(onAccent),
-        side: BorderSide(color: divider, width: 1.5),
+        side: const BorderSide(color: garisForm, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? onAccent : m,
+          (s) => s.contains(WidgetState.selected) ? Colors.white : muted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? accent : s2,
+          (s) => s.contains(WidgetState.selected) ? actionColor : secondary,
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      // Toast bawaan menyerupai KyoraToast (bar solid, radius 16).
-      snackBarTheme: SnackBarThemeData(
+      snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: gayaPermukaan(
-          KyoraSurfaceLevel.bar,
-          brightness: brightness,
-          transparansi: false,
-        ).color,
-        contentTextStyle: TextStyle(color: t, fontSize: 13),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: sheetSurface,
+        contentTextStyle: TextStyle(color: text),
       ),
-      // Dialog/sheet mentah: modal Basic solid. Komponen Kyora memakai
-      // KyoraSurface modal (blur) di atas latar transparan sendiri.
       dialogTheme: DialogThemeData(
-        backgroundColor: modalSolid,
+        backgroundColor: sheetSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusPopup),
         ),
-        titleTextStyle: gayaTeks(15.5, FontWeight.w700),
-        contentTextStyle: TextStyle(
+        titleTextStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
-          fontSize: 13,
-          height: 18 / 13,
-          color: m,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: text,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 12,
+          height: 18 / 12,
+          color: muted,
         ),
       ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: modalSolid,
-        modalBackgroundColor: modalSolid,
-        modalBarrierColor: modalScrim,
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: sheetSurface,
+        modalBackgroundColor: sheetSurface,
+        // Scrim KyoraSheet Kotlin: hitam 60%.
+        modalBarrierColor: Color(0x99000000),
         showDragHandle: true,
-        dragHandleColor: m.withValues(alpha: 0.5),
-        dragHandleSize: const Size(44, 4),
-        shape: const RoundedRectangleBorder(
+        // KyoraDragHandle: 44x4, putih 22%.
+        dragHandleColor: Color(0x38FFFFFF),
+        dragHandleSize: Size(44, 4),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(radiusSheet),
           ),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: accentText,
-        linearTrackColor: s2,
+        color: primary,
+        linearTrackColor: secondary,
       ),
     );
   }
 }
 
-/// Peran tipografi Kyora (skill §5) — satu keluarga Plus Jakarta Sans.
-/// Warna mengikuti token teks aktif; timpa lewat `copyWith(color: ...)`
-/// hanya dengan token makna/aksen.
-abstract final class KyoraTeks {
-  static TextStyle _gaya(double ukuran, FontWeight bobot, Color warna) =>
-      TextStyle(
-        fontFamily: 'PlusJakartaSans',
-        fontSize: ukuran,
-        fontWeight: bobot,
-        color: warna,
-      );
-
-  /// Judul halaman 22 ExtraBold.
-  static TextStyle get headline => _gaya(22, FontWeight.w800, K.textPrimary);
-
-  /// Judul seksi 16 ExtraBold.
-  static TextStyle get judulSeksi => _gaya(16, FontWeight.w800, K.textPrimary);
-
-  /// Judul popup/sheet 15.5 Bold.
-  static TextStyle get judulPopup =>
-      _gaya(15.5, FontWeight.w700, K.textPrimary);
-
-  /// Judul baris daftar 14 SemiBold (satu baris, elipsis).
-  static TextStyle get judulBaris => _gaya(14, FontWeight.w600, K.textPrimary);
-
-  /// Label tombol 14 Bold.
-  static TextStyle get tombol => _gaya(14, FontWeight.w700, K.textPrimary);
-
-  /// Isi 14; bacaan panjang pakai [bodyPanjang] 16.
-  static TextStyle get body => _gaya(14, FontWeight.w400, K.textPrimary);
-  static TextStyle get bodyPanjang => _gaya(16, FontWeight.w400, K.textPrimary);
-  static TextStyle get bodyKecil => _gaya(13, FontWeight.w400, K.textSecondary);
-
-  /// Keterangan/subjudul baris 12 muted (maks dua baris).
-  static TextStyle get caption => _gaya(12, FontWeight.w400, K.textMuted);
-
-  /// Label grup daftar §8: 11.5 SemiBold muted.
-  static TextStyle get labelGrup => _gaya(11.5, FontWeight.w600, K.textMuted);
-
-  /// Lencana kecil 11 SemiBold.
-  static TextStyle get badge => _gaya(11, FontWeight.w600, K.textPrimary);
-
-  /// Angka tabular untuk harga/saldo/tabel: `KyoraTeks.angka` atau
-  /// `style.copyWith(fontFeatures: KyoraTeks.fiturAngkaTabular)`.
-  static const List<FontFeature> fiturAngkaTabular = [
-    FontFeature.tabularFigures(),
-  ];
-  static TextStyle get angka => _gaya(
-    14,
-    FontWeight.w600,
-    K.textPrimary,
-  ).copyWith(fontFeatures: fiturAngkaTabular);
-}
-
-/// Latar halaman Kyora: gradien token + campuran aksen 4% + glow aksen
-/// ≤8% di sepertiga atas (skill §3.2) + debu bintang lembut (gelap saja).
+/// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
+/// ditambah partikel debu bintang (`BubbleFall.kt`). Tanpa semburat aksen.
 class KyoraBackdrop extends StatelessWidget {
   const KyoraBackdrop({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(gradient: K.backgroundGradient),
+    decoration: const BoxDecoration(gradient: K.latarGradient),
     child: Stack(
       fit: StackFit.expand,
       children: [
-        // Glow aksen satu, sepertiga atas, maks 8% (skill §3.2).
-        IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -1.15),
-                radius: 1.1,
-                colors: [
-                  K.accent.withValues(alpha: K.glowMaks),
-                  K.accent.withValues(alpha: 0),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (!K.terang)
-          const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
+        const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
         RepaintBoundary(child: child),
       ],
     ),
@@ -1248,8 +816,8 @@ class KyoraDimens {
     this.chatGelembungMaks = double.infinity,
     this.chatGelembungPadH = 12,
     this.chatGelembungPadV = 9,
-    this.chatUsernameSp = 14,
-    this.chatBodySp = 14,
+    this.chatUsernameSp = 15.5,
+    this.chatBodySp = 14.5,
     this.chatBodyLineHeight = 21,
     this.chatBadgeSp = 11.5,
     this.chatIdSp = 11,
@@ -1338,7 +906,7 @@ class KyoraDimens {
         chatGelembungMaks: double.infinity,
         chatGelembungPadH: 11,
         chatGelembungPadV: 8,
-        chatUsernameSp: 14,
+        chatUsernameSp: 14.5,
         chatBodySp: 14,
         chatBodyLineHeight: 20,
         chatBadgeSp: 10.5,
@@ -1383,8 +951,8 @@ class KyoraDimens {
         chatGelembungMaks: double.infinity,
         chatGelembungPadH: 12,
         chatGelembungPadV: 9,
-        chatUsernameSp: 14,
-        chatBodySp: 14,
+        chatUsernameSp: 15.5,
+        chatBodySp: 14.5,
         chatBodyLineHeight: 21,
         chatBadgeSp: 11.5,
         chatIdSp: 11,
@@ -1408,7 +976,7 @@ class KyoraDimens {
       return KyoraDimens(
         kelas: KelasLayar.lebar,
         lebarLayar: lebarDp,
-        paddingLayar: 16,
+        paddingLayar: 18,
         lebarMaksKonten: double.infinity,
         lebarMaksChat: 560,
         kolomGridAnime: 3,
@@ -1428,8 +996,8 @@ class KyoraDimens {
         chatGelembungMaks: 340,
         chatGelembungPadH: 12,
         chatGelembungPadV: 9,
-        chatUsernameSp: 14,
-        chatBodySp: 14,
+        chatUsernameSp: 16,
+        chatBodySp: 15,
         chatBodyLineHeight: 22,
         chatBadgeSp: 12,
         chatIdSp: 11,
@@ -1453,7 +1021,7 @@ class KyoraDimens {
       return KyoraDimens(
         kelas: KelasLayar.tablet,
         lebarLayar: lebarDp,
-        paddingLayar: lebarDp >= 1024 ? 32 : 24,
+        paddingLayar: 24,
         lebarMaksKonten: 760,
         lebarMaksChat: 640,
         kolomGridAnime: lebarDp >= 840 ? 5 : 4,
@@ -1473,8 +1041,8 @@ class KyoraDimens {
         chatGelembungMaks: 420,
         chatGelembungPadH: 13,
         chatGelembungPadV: 10,
-        chatUsernameSp: 14,
-        chatBodySp: 14,
+        chatUsernameSp: 16,
+        chatBodySp: 15,
         chatBodyLineHeight: 22,
         chatBadgeSp: 12,
         chatIdSp: 11.5,

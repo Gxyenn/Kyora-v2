@@ -168,12 +168,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   /// Dialog gate Premium (`infoJeda` Kotlin): judul "Khusus Premium",
   /// tombol "Tutup" + "Buka Premium".
   Future<void> _dialogKhususPremium(String isi) async {
-    final buka = await showKyoraDialog<bool>(
-      context,
-      judul: 'Khusus Premium',
-      isi: isi,
-      labelBatal: 'Tutup',
-      labelKonfirmasi: 'Buka Premium',
+    final buka = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khusus Premium'),
+        content: Text(isi),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tutup'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Buka Premium'),
+          ),
+        ],
+      ),
     );
     if (buka == true && mounted) {
       await openPage(context, const PremiumScreen());
@@ -491,13 +501,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _konfirmasiKeluar() async {
     if (_busy) return;
-    final buang = await showKyoraDialog<bool>(
-      context,
-      judul: 'Buang perubahan?',
-      isi: 'Perubahanmu belum disimpan.',
-      labelBatal: 'Lanjut edit',
-      labelKonfirmasi: 'Buang',
-      bahaya: true,
+    final buang = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buang perubahan?'),
+        content: const Text('Perubahanmu belum disimpan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Lanjut edit'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Buang'),
+          ),
+        ],
+      ),
     );
     if (buang == true && mounted) Navigator.of(context).pop();
   }
@@ -518,36 +537,56 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: K.lebarMaksPengaturan,
-              ),
+              constraints: const BoxConstraints(maxWidth: 680),
               child: Column(
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(pad, 8, pad, 4),
                     child: Row(
                       children: [
-                        KyoraTombolIkon(
-                          ikon: KyoraIcons.arrowBack,
-                          label: 'Kembali',
-                          ukuran: 44,
-                          ukuranIkon: 20,
-                          onTap: () => Navigator.of(context).maybePop(),
+                        Material(
+                          color: K.kartuTipis,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).maybePop(),
+                            child: const SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Icon(
+                                KyoraIcons.arrowBack,
+                                size: 18,
+                                color: K.text,
+                                semanticLabel: 'Kembali',
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
+                        const Expanded(
                           child: Text(
                             'Edit Profil',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: KyoraTeks.headline,
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        KyoraTombol(
-                          label: 'Simpan',
-                          memuat: _busy,
-                          onTap: berubah && !_busy ? _simpanSemua : null,
+                        FilledButton(
+                          onPressed: berubah && !_busy ? _simpanSemua : null,
+                          child: _busy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Simpan'),
                         ),
                       ],
                     ),
@@ -555,35 +594,36 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   if (_pesan != null)
                     Padding(
                       padding: EdgeInsets.fromLTRB(pad, 8, pad, 0),
-                      // Banner status §7.5, teks penuh (galat bisa
-                      // beberapa baris) + X tutup.
-                      child: KyoraSurface(
-                        level: KyoraSurfaceLevel.bar,
-                        borderRadius: BorderRadius.circular(
-                          K.radiusBannerStatus,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                        decoration: BoxDecoration(
+                          color: (_galat ? K.rose : K.success).withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         child: Row(
                           children: [
                             Icon(
                               _galat ? KyoraIcons.info : KyoraIcons.checkCircle,
-                              size: 20,
-                              color: _galat ? K.dangerText : K.successText,
+                              size: 17,
+                              color: _galat ? K.rose : K.success,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 _pesan!,
                                 style: TextStyle(
-                                  color: K.textPrimary,
+                                  color: _galat ? K.rose : K.text,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   height: 17 / 12.5,
                                 ),
                               ),
-                            ),
-                            KyoraTombolTutup(
-                              onTap: () => setState(() => _pesan = null),
                             ),
                           ],
                         ),
@@ -600,15 +640,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             children: [
                               _pratinjau(user),
                               const SizedBox(height: 16),
-                              KyoraTabDalam(
-                                label: const [
-                                  'Profil',
-                                  'Badge',
-                                  'Bingkai',
-                                  'Privasi',
-                                ],
-                                terpilih: _tab,
-                                onPilih: (i) => setState(() => _tab = i),
+                              _baris(
+                                const ['Profil', 'Badge', 'Bingkai', 'Privasi'],
+                                _tab,
+                                (i) => _tab = i,
                               ),
                               const SizedBox(height: 16),
                               IgnorePointer(
@@ -632,51 +667,57 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     );
   }
 
-  /// Subkategori editor badge: chip filter §7.2 (terpilih
-  /// accentTint + centang), membungkus di layar sempit/font besar.
-  Widget _baris(List<String> nama, int aktif, ValueChanged<int> pilih) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (var i = 0; i < nama.length; i++)
-        KyoraChip(
-          label: nama[i],
-          terpilih: aktif == i,
-          onTap: () => setState(() => pilih(i)),
+  Widget _baris(List<String> nama, int aktif, ValueChanged<int> pilih) =>
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < nama.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(nama[i]),
+                  selected: aktif == i,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => pilih(i)),
+                ),
+              ),
+          ],
         ),
-    ],
-  );
+      );
 
   Widget _identitas() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _labelField('Nama tampilan', '${_nama.text.length}/24'),
-      KyoraKolom(
+      TextField(
         controller: _nama,
-        hint: 'Nama tampilan',
         maxLength: 24,
         textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(counterText: ''),
       ),
       const SizedBox(height: 16),
       _labelField('Username', '${_handle.text.length}/20'),
-      KyoraKolom(
+      TextField(
         controller: _handle,
-        hint: '@username',
         maxLength: 20,
         autocorrect: false,
         enableSuggestions: false,
+        decoration: const InputDecoration(
+          prefixText: '@',
+          counterText: '',
+          helperText: 'Bisa diganti 1× per 7 hari',
+        ),
       ),
-      const SizedBox(height: 8),
-      Text('Bisa diganti 1× per 7 hari', style: KyoraTeks.caption),
       const SizedBox(height: 16),
       _labelField('Bio', '${_bio.text.length}/160'),
-      KyoraKolom(
+      TextField(
         controller: _bio,
-        hint: 'Ceritakan tentang dirimu',
         maxLength: 160,
         minLines: 2,
         maxLines: 4,
         textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(counterText: ''),
       ),
     ],
   );
@@ -688,69 +729,40 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         Expanded(
           child: Text(
             teks,
-            style: TextStyle(
-              color: K.textSecondary,
+            style: const TextStyle(
+              color: K.secondaryText,
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        Text(
-          hitungan,
-          style: KyoraTeks.caption.copyWith(
-            fontFeatures: KyoraTeks.fiturAngkaTabular,
-          ),
-        ),
+        Text(hitungan, style: const TextStyle(color: K.muted, fontSize: 11)),
       ],
     ),
   );
 
   Widget _pratinjau(UserProfile user) => Column(
     children: [
-      // Banner blok warna + scrim bawah 60% (§2.3); avatar menumpang
-      // tepi bawah tanpa ter-clip (§7.6), ketuk untuk ganti.
       SizedBox(
-        height: 140 + 42,
+        height: 180,
         child: Stack(
-          clipBehavior: Clip.none,
           children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 140,
-              child: Semantics(
-                button: true,
-                label: 'Ubah banner',
-                child: KyoraClickable(
-                  onTap: _busy ? null : _menuBanner,
-                  borderRadius: BorderRadius.circular(K.radiusKartu),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(K.radiusKartu),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ColoredBox(color: K.surface2),
-                        ProfileBackdrop(
-                          url: _bgUrl,
-                          blur: _blur,
-                          type: _bgType,
-                          scale: _scale,
-                          shiftX: _shiftX,
-                          shiftY: _shiftY,
-                          radius: 0,
-                        ),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: [0.45, 1],
-                              colors: [Colors.transparent, K.mediaScrim],
-                            ),
-                          ),
-                        ),
-                      ],
+            Positioned.fill(
+              bottom: 40,
+              child: GestureDetector(
+                onTap: _busy ? null : _menuBanner,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: ColoredBox(
+                    color: K.surface,
+                    child: ProfileBackdrop(
+                      url: _bgUrl,
+                      blur: _blur,
+                      type: _bgType,
+                      scale: _scale,
+                      shiftX: _shiftX,
+                      shiftY: _shiftY,
+                      radius: 0,
                     ),
                   ),
                 ),
@@ -759,69 +771,42 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             Positioned(
               top: 8,
               right: 8,
-              child: Semantics(
-                button: true,
-                label: 'Ubah banner',
-                child: KyoraClickable(
-                  tight: true,
-                  onTap: _busy ? null : _menuBanner,
-                  borderRadius: BorderRadius.circular(K.radiusPil),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: K.mediaScrim,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      KyoraIcons.image,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+              child: IconButton.filledTonal(
+                tooltip: 'Ubah banner',
+                onPressed: _busy ? null : _menuBanner,
+                icon: const Icon(Icons.photo_camera_rounded, size: 18),
               ),
             ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: Semantics(
-                button: true,
-                label: 'Ubah foto profil',
-                child: KyoraClickable(
-                  tight: true,
-                  onTap: _busy ? null : _menuFoto,
-                  borderRadius: BorderRadius.circular(K.radiusPil),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      FramedAvatar(
-                        url: _avatarUrl,
-                        size: 84,
-                        frameId: _frame,
-                        userId: user.id,
-                        badgeColor: user.isDeveloper || user.isAdmin
-                            ? K.premium
-                            : null,
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: K.accent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            KyoraIcons.image,
-                            size: 14,
-                            color: K.onAccent,
-                          ),
+              child: GestureDetector(
+                onTap: _busy ? null : _menuFoto,
+                child: Stack(
+                  children: [
+                    FramedAvatar(
+                      url: _avatarUrl,
+                      size: 84,
+                      frameId: _frame,
+                      userId: user.id,
+                      badgeColor: user.isDeveloper || user.isAdmin
+                          ? K.gold
+                          : null,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: CircleAvatar(
+                        radius: 13,
+                        backgroundColor: K.accent,
+                        child: const Icon(
+                          Icons.photo_camera_rounded,
+                          size: 14,
+                          color: Colors.white,
+                          semanticLabel: 'Ubah foto profil',
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -832,13 +817,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       NamaWarna(
         _nama.text.trim().isEmpty ? user.name : _nama.text.trim(),
         id: idWarnaNama(_frame),
-        cadangan: K.textPrimary,
+        cadangan: K.text,
         ukuran: 17,
         fontWeight: FontWeight.w800,
         textAlign: TextAlign.center,
       ),
       if (_handleBersih.isNotEmpty)
-        Text('@$_handleBersih', style: KyoraTeks.caption),
+        Text(
+          '@$_handleBersih',
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
     ],
   );
 
@@ -846,29 +834,21 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     String judul,
     List<(IconData, String, VoidCallback)> menu, {
     Widget? tambahan,
-  }) => showKyoraSheet<void>(
-    context,
-    tinggiMaks: 0.75,
-    builder: (ctx) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KyoraSheetHeader(
-          judul: judul,
-          ikon: KyoraIcons.image,
-          onClose: () => Navigator.pop(ctx),
-        ),
-        ?tambahan,
-        KyoraListGroup(
-          jarakBawah: 0,
-          baris: [
+  }) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ?tambahan,
             for (final (ikon, label, aksi) in menu)
-              KyoraListRow(
-                judul: label,
-                ikon: ikon,
-                jenis: label.startsWith('Hapus')
-                    ? KyoraJenisBaris.merusak
-                    : KyoraJenisBaris.aksi,
+              ListTile(
+                leading: Icon(ikon),
+                title: Text(label),
                 onTap: () {
                   Navigator.pop(ctx);
                   aksi();
@@ -876,15 +856,15 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               ),
           ],
         ),
-      ],
+      ),
     ),
   );
 
   void _menuFoto() => _lembar(
     'Foto profil',
     [
-      (KyoraIcons.image, 'Pilih dari galeri', _gantiAvatar),
-      (KyoraIcons.deleteSweep, 'Hapus foto', _hapusFoto),
+      (Icons.image_rounded, 'Pilih dari galeri', _gantiAvatar),
+      (Icons.delete_rounded, 'Hapus foto', _hapusFoto),
     ],
     tambahan: _avatarIcons.isEmpty
         ? null
@@ -897,38 +877,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 for (final ikon in _avatarIcons)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Semantics(
-                      button: true,
-                      selected: _avatarUrl == ikon.url,
-                      label: ikon.label.isEmpty ? 'Ikon profil' : ikon.label,
-                      child: KyoraClickable(
-                        tight: true,
-                        onTap: () {
-                          Navigator.pop(context);
-                          _pakaiIkon(ikon.url);
-                        },
-                        borderRadius: BorderRadius.circular(K.radiusPil),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _avatarUrl == ikon.url
-                                  ? K.accent
-                                  : Colors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: Poster(
-                              ikon.url,
-                              width: 52,
-                              height: 52,
-                              label: ikon.label.isEmpty
-                                  ? 'Ikon profil'
-                                  : ikon.label,
-                            ),
-                          ),
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.pop(context);
+                        _pakaiIkon(ikon.url);
+                      },
+                      child: ClipOval(
+                        child: Poster(
+                          ikon.url,
+                          width: 56,
+                          height: 56,
+                          label: ikon.label.isEmpty
+                              ? 'Ikon profil'
+                              : ikon.label,
                         ),
                       ),
                     ),
@@ -946,10 +907,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       return;
     }
     _lembar('Banner profil', [
-      (KyoraIcons.image, 'Pilih gambar atau GIF', _pilihBanner),
-      (KyoraIcons.movieCreation, 'Pilih video MP4', _pilihVideoBanner),
+      (Icons.image_rounded, 'Pilih gambar atau GIF', _pilihBanner),
+      (Icons.movie_rounded, 'Pilih video MP4', _pilihVideoBanner),
       if (_bgUrl.isNotEmpty && _bgType != 'video')
-        (KyoraIcons.settings, 'Atur posisi, zoom, dan blur', _aturBanner),
+        (Icons.tune_rounded, 'Atur posisi, zoom, dan blur', _aturBanner),
       if (_bgUrl.isNotEmpty && _bgType == 'video')
         (
           Icons.blur_on_rounded,
@@ -957,7 +918,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           () => setState(() => _blur = !_blur),
         ),
       if (_bgUrl.isNotEmpty)
-        (KyoraIcons.deleteSweep, 'Hapus banner', _hapusBanner),
+        (Icons.delete_rounded, 'Hapus banner', _hapusBanner),
     ]);
   }
 
@@ -982,10 +943,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     });
   }
 
-  static const _khusus = KyoraBannerRingkas(
-    ikon: KyoraIcons.lock,
-    judul: 'Khusus Developer/admin',
-    pesan: 'Gaya badge dan bingkai hanya untuk Developer/admin.',
+  static const _khusus = Text(
+    'Gaya badge dan bingkai khusus Developer/admin.',
+    style: TextStyle(color: K.muted, fontSize: 12),
   );
 
   Widget _badge(UserProfile user) =>
@@ -1028,10 +988,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Pratinjau: pita + centang, persis kotak preview Kotlin.
-        KyoraSurface(
-          level: KyoraSurfaceLevel.surface1,
-          borderRadius: BorderRadius.circular(K.radiusBaris),
+        Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 6),
+          decoration: BoxDecoration(
+            color: const Color(0x0AFFFFFF),
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1063,8 +1026,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     // Memilih warna mereset tema (perilaku editor Kotlin).
                     onTap: () => ubah(gaya.copyWith(warna: w, hapusTema: true)),
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: gaya.warna.id == w.id
@@ -1109,9 +1072,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             Text(
                               b.nama,
                               style: TextStyle(
-                                color: gaya.bentuk == b
-                                    ? K.textPrimary
-                                    : K.textMuted,
+                                color: gaya.bentuk == b ? K.text : K.muted,
                                 fontSize: 9.5,
                                 fontWeight: gaya.bentuk == b
                                     ? FontWeight.w700
@@ -1145,19 +1106,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(11),
                       color: gaya.ikon.id == ikon.id
                           ? gaya.warna.warna.withValues(alpha: .22)
-                          : K.surface2,
+                          : K.border.withValues(alpha: .22),
                     ),
                     alignment: Alignment.center,
                     child: ikon.ikon == null
                         ? Text(
                             '—',
                             style: TextStyle(
-                              color: gaya.ikon.id == ikon.id
-                                  ? K.textPrimary
-                                  : K.textMuted,
+                              color: gaya.ikon.id == ikon.id ? K.text : K.muted,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1167,7 +1126,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             size: 18,
                             color: gaya.ikon.id == ikon.id
                                 ? warnaTeksTag(gaya.warna.warna)
-                                : K.textMuted,
+                                : K.muted,
                             semanticLabel: ikon.nama,
                           ),
                   ),
@@ -1238,7 +1197,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             children: [
               for (final (id, _, warna) in [
                 ...warnaCentangTagUser,
-                ('off', 'Off', K.textMuted),
+                ('off', 'Off', K.muted),
               ])
                 Expanded(
                   child: Center(
@@ -1246,8 +1205,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => ubah(gaya.copyWith(centang: id)),
                       child: Container(
-                        width: 40,
-                        height: 40,
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: gaya.centang == id
@@ -1282,40 +1241,29 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     required Color warna,
     required VoidCallback onTap,
     required Widget awalan,
-  }) => Semantics(
-    button: true,
-    selected: terpilih,
-    label: label,
-    child: KyoraClickable(
-      tight: true,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(K.radiusPil),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 36),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: terpilih ? K.accentTint : K.surface2,
-          borderRadius: BorderRadius.circular(K.radiusPil),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            awalan,
-            const SizedBox(width: 6),
-            if (terpilih) ...[
-              Icon(KyoraIcons.checkCircle, size: 16, color: K.accentText),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: terpilih ? K.textPrimary : K.textSecondary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: terpilih ? warna.withValues(alpha: .24) : K.elevated,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          awalan,
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: terpilih ? warnaTeksTag(warna) : K.text,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -1327,91 +1275,107 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     String current,
   ) {
     final aktif = current == id;
-    return Semantics(
-      button: true,
-      selected: aktif,
-      label: name,
-      child: KyoraClickable(
-        tight: true,
-        onTap: () => setState(() => _frame = id),
-        borderRadius: BorderRadius.circular(K.radiusMedia),
-        child: Container(
-          width: 72,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: BoxDecoration(
-            color: aktif ? K.accentTint : K.surface2,
-            borderRadius: BorderRadius.circular(K.radiusMedia),
-          ),
-          child: Column(
-            children: [
-              FramedAvatar(
-                url: _avatarUrl,
-                size: 40,
-                frameId: id,
-                userId: context.read<AppState>().user?.id ?? '',
-                badgeColor: colors.isEmpty ? K.textMuted : colors.first,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _frame = id),
+      child: Container(
+        width: 66,
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: aktif ? K.pilihanBrush : K.elevated,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            FramedAvatar(
+              url: _avatarUrl,
+              size: 40,
+              frameId: id,
+              userId: context.read<AppState>().user?.id ?? '',
+              badgeColor: colors.isEmpty ? K.muted : colors.first,
+            ),
+            const SizedBox(height: 5),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: aktif ? K.text : K.muted,
+                fontSize: 10,
+                fontWeight: aktif ? FontWeight.w800 : FontWeight.w500,
               ),
-              const SizedBox(height: 5),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: aktif ? K.textPrimary : K.textMuted,
-                  fontSize: 11,
-                  fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _privasiCard(BuildContext context) => KyoraListGroup(
-    label: 'Privasi',
-    jarakBawah: 0,
-    baris: [
+  Widget _privasiCard(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
       if (_activityPublic == null && _activityError == null)
-        const KyoraListRow(
-          judul: 'Aktivitas publik',
-          subjudul: 'Memuat pengaturan privasi…',
-          ikon: KyoraIcons.lock,
-          jenis: KyoraJenisBaris.info,
+        const Text(
+          'Memuat pengaturan privasi…',
+          style: TextStyle(color: K.muted, fontSize: 12),
         )
       else if (_activityError != null && _activityPublic == null)
-        KyoraListRow(
-          judul: 'Coba lagi',
-          subjudul: _activityError,
-          ikon: KyoraIcons.refresh,
-          warnaIkon: K.dangerText,
-          jenis: KyoraJenisBaris.aksi,
-          onTap: () {
-            setState(() {
-              _activityError = null;
-              _activityPublic = null;
-            });
-            _loadExtras();
-          },
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _activityError!,
+                style: const TextStyle(color: K.rose, fontSize: 12),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _activityError = null;
+                  _activityPublic = null;
+                });
+                _loadExtras();
+              },
+              child: const Text('Coba lagi'),
+            ),
+          ],
         )
       else
-        KyoraListRow(
-          judul: 'Aktivitas publik',
-          subjudul: (_activityPublic ?? true)
-              ? 'Orang lain bisa melihat komentar dan riwayat tontonmu.'
-              : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu.',
-          ikon: KyoraIcons.lock,
-          jenis: KyoraJenisBaris.sakelar,
-          sakelar: _activityPublic ?? true,
-          onSakelar: (v) => setState(() => _activityPublic = v),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0x0AFFFFFF),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            secondary: Icon(
+              (_activityPublic ?? true)
+                  ? Icons.public_rounded
+                  : Icons.lock_rounded,
+              color: K.secondaryText,
+              size: 22,
+            ),
+            title: const Text(
+              'Aktivitas publik',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              (_activityPublic ?? true)
+                  ? 'Orang lain bisa melihat komentar dan riwayat tontonmu.'
+                  : 'Hanya kamu yang bisa melihat komentar dan riwayat tontonmu.',
+              style: const TextStyle(color: K.muted, fontSize: 11.5),
+            ),
+            value: _activityPublic ?? true,
+            onChanged: (v) => setState(() => _activityPublic = v),
+          ),
         ),
       if (_activityError != null && _activityPublic != null)
-        const KyoraListRow(
-          judul: 'Gagal memuat pengaturan privasi',
-          subjudul: 'Perubahan tetap bisa disimpan.',
-          ikon: KyoraIcons.info,
-          jenis: KyoraJenisBaris.info,
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            _activityError!,
+            style: const TextStyle(color: K.rose, fontSize: 11),
+          ),
         ),
     ],
   );

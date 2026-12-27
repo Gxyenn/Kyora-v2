@@ -9,7 +9,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mode_sheet.dart';
 import 'detail_screen.dart';
 
 /// Jadwal rilis mingguan — port `ScheduleScreen.kt`.
@@ -158,45 +157,21 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: KyoraDimensScope.of(context).paddingLayar,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _JudulHalaman(komik ? 'Rilis terbaru' : 'Jadwal rilis'),
-              ),
-              KyoraTombolIkon(
-                ikon: KyoraIcons.tukar,
-                label: 'Ganti mode',
-                onTap: () async {
-                  final app = context.read<AppState>();
-                  final pilih = await pilihMode(context, app.contentMode);
-                  if (pilih != null) await app.setContentMode(pilih);
-                },
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _JudulHalaman(komik ? 'Rilis Terbaru' : 'Release Schedule'),
         ),
         if (siap) ...[
           _stripHari(idx),
           if (current != null)
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                KyoraDimensScope.of(context).paddingLayar,
-                0,
-                KyoraDimensScope.of(context).paddingLayar,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      idx == _today ? '${current.day} · Hari ini' : current.day,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: K.textPrimary,
+                      idx == _today ? '${current.day} · Today' : current.day,
+                      style: const TextStyle(
+                        color: K.text,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
@@ -208,16 +183,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: K.accentTint,
-                      borderRadius: BorderRadius.circular(K.radiusPil),
+                      color: K.accent.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(50),
                     ),
                     child: Text(
                       '${current.items.length} judul',
                       style: TextStyle(
-                        color: K.textPrimary,
+                        color: K.accent,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        fontFeatures: KyoraTeks.fiturAngkaTabular,
                       ),
                     ),
                   ),
@@ -247,11 +221,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               height: math.max(0, _tinggiHeader + _geserHeader),
               child: ClipRect(
                 child: OverflowBox(
-                  // Tinggi alami header (tumbuh saat data siap / font
-                  // besar); yang dilipat hanya jendela tampilnya.
                   alignment: Alignment.topCenter,
-                  minHeight: 0,
-                  maxHeight: double.infinity,
+                  minHeight: _tinggiHeader,
+                  maxHeight: _tinggiHeader,
                   child: Transform.translate(
                     offset: Offset(0, _geserHeader),
                     child: header,
@@ -274,9 +246,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
-        // Padding 9+9 + teks hari 13 (ikut skala font) + 6 + lingkaran
-        // 36 + 5 + titik 5; font 200% strip tumbuh, tidak terpotong.
-        height: 72 + MediaQuery.textScalerOf(context).scale(20),
+        // 9 + teks 13 + 6 + lingkaran 36 + 5 + titik 5 + 9.
+        height: 86,
         child: ListView.separated(
           controller: _strip,
           scrollDirection: Axis.horizontal,
@@ -284,7 +255,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           itemCount: _days.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) => _KapsulHari(
-            key: ValueKey(_days[i].slug),
             day: _days[i],
             lebar: lebar,
             selected: i == idx,
@@ -297,15 +267,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _isi(bool komik, String kata) {
-    final bawah = K.ruangBawahNavbar + MediaQuery.paddingOf(context).bottom;
-    final pad = KyoraDimensScope.of(context).paddingLayar;
+    final bawah = MediaQuery.paddingOf(context).bottom;
     if (_loading) {
       return ListView(
-        padding: EdgeInsets.fromLTRB(pad, 0, pad, bawah),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, bawah),
         children: const [
           Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Skeleton(height: 86, radius: K.radiusBaris),
+            child: Skeleton(height: 96, radius: 24),
           ),
           AnimeListSkeleton(count: 8),
         ],
@@ -316,10 +285,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
     if (_days.isEmpty) {
       return StatusPanel(
-        title: 'Belum ada jadwal',
+        title: 'No schedule',
         subtitle: komik
-            ? 'Belum ada chapter baru dalam 7 hari terakhir.'
-            : 'Belum ada $kata terjadwal.',
+            ? 'Belum ada rilis chapter dalam 7 hari terakhir.'
+            : 'No $kata scheduled yet.',
         icon: KyoraIcons.calendarMonth,
       );
     }
@@ -340,18 +309,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         final day = _days[i];
         if (day.items.isEmpty) {
           return StatusPanel(
-            title: 'Tidak ada $kata pada ${day.day}',
+            title: 'No $kata airs on ${day.day}',
             icon: KyoraIcons.calendarMonth,
           );
         }
         return ListView.separated(
-          padding: EdgeInsets.fromLTRB(pad, 4, pad, bawah),
+          // Tepi kartu 13 seperti AnimeListRow Kotlin (tepi = 13.dp).
+          padding: EdgeInsets.fromLTRB(13, 4, 13, bawah),
           itemCount: day.items.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, j) {
             final anime = day.items[j];
             return AnimeListRow(
-              key: ValueKey(anime.slug),
               anime: anime,
               onTap: () => openPage(context, DetailScreen(slug: anime.slug)),
             );
@@ -362,29 +331,32 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 }
 
-/// Judul halaman (skill §5): headline 22 ExtraBold, padding atas 12
-/// bawah 12.
+/// Judul halaman ringkas — port `KyoraPageTitle(ringkas = true)`:
+/// 26sp ExtraBold ls -0.6, padding atas 6 bawah 10.
 class _JudulHalaman extends StatelessWidget {
   const _JudulHalaman(this.judul);
   final String judul;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 12),
+    padding: const EdgeInsets.only(top: 6, bottom: 10),
     child: Text(
       judul,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: KyoraTeks.headline,
+      style: const TextStyle(
+        color: K.text,
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.6,
+      ),
     ),
   );
 }
 
-/// Kapsul hari: radius 18, terpilih accent solid teks onAccent,
-/// diam surface1; jumlah judul tabular di lingkaran 36, titik penanda
-/// hari ini 5.
+/// Kapsul hari — port `DayCapsule`: radius 22, terpilih gradien aksen,
+/// jumlah judul di lingkaran 36, titik penanda hari ini 5.
 class _KapsulHari extends StatelessWidget {
   const _KapsulHari({
-    super.key,
     required this.day,
     required this.lebar,
     required this.selected,
@@ -397,74 +369,70 @@ class _KapsulHari extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final teks = selected ? K.onAccent : K.textPrimary;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: today ? '${day.day}, hari ini' : day.day,
-      child: KyoraClickable(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(K.radiusBaris),
-        child: Container(
-          width: lebar,
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? K.accent : K.surface1,
-            borderRadius: BorderRadius.circular(K.radiusBaris),
-            border: !selected && K.edge != null
-                ? Border.all(color: K.edge!)
-                : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                day.day.length > 3 ? day.day.substring(0, 3) : day.day,
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: today ? 'Today' : null,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: lebar,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          gradient: selected ? K.primaryBrush : null,
+          color: selected ? null : K.surface,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              day.day.length > 3 ? day.day.substring(0, 3) : day.day,
+              maxLines: 1,
+              style: TextStyle(
+                color: selected ? Colors.white : K.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? Colors.white
+                    : K.accent.withValues(alpha: .14),
+              ),
+              child: Text(
+                '${day.count}',
                 maxLines: 1,
                 style: TextStyle(
-                  color: teks,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  color: selected ? K.glowTop : K.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 6),
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected ? K.onAccent : K.accentTint,
-                ),
-                child: Text(
-                  '${day.count}',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: selected ? K.accent : K.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: KyoraTeks.fiturAngkaTabular,
-                  ),
-                ),
+            ),
+            const SizedBox(height: 5),
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: !today
+                    ? Colors.transparent
+                    : selected
+                    ? Colors.white
+                    : K.accent,
               ),
-              const SizedBox(height: 5),
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: !today
-                      ? Colors.transparent
-                      : selected
-                      ? K.onAccent
-                      : K.accentText,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

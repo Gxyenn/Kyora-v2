@@ -10,7 +10,6 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/mode_sheet.dart';
 import 'detail_screen.dart';
 
 /// Daftar katalog paging tak hingga — padanan `PagedAnimeList` Kotlin:
@@ -45,8 +44,8 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
   /// halaman berikut tidak menambah judul baru.
   int _otomatisUntukPanjang = -1;
 
-  // ±6 baris AnimeListRow (180 + jarak 10) — ambang muat halaman berikut.
-  static const double _ambang = 6 * 190;
+  // ±6 baris AnimeListRow (176 + jarak 10) — ambang `total - 6` Kotlin.
+  static const double _ambang = 6 * 186;
 
   @override
   void initState() {
@@ -118,7 +117,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
           widget.tepi,
           0,
           widget.tepi,
-          K.ruangBawahAman + MediaQuery.paddingOf(context).bottom,
+          24 + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: pager.items.length + 2,
         itemBuilder: (context, index) {
@@ -126,7 +125,6 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
           if (index == pager.items.length + 1) return _footer(pager);
           final anime = pager.items[index - 1];
           return Padding(
-            key: ValueKey(anime.slug),
             padding: const EdgeInsets.only(bottom: 10),
             child: AnimeListRow(
               anime: anime,
@@ -147,14 +145,11 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
             Text(
               friendlyError(pager.errorMore!),
               textAlign: TextAlign.center,
-              style: KyoraTeks.caption,
+              style: const TextStyle(color: K.muted, fontSize: 12),
             ),
-            const SizedBox(height: 8),
-            KyoraTombol(
-              label: 'Coba lagi',
-              ikon: KyoraIcons.refresh,
-              jenis: KyoraJenisTombol.sekunder,
-              onTap: () => unawaited(pager.loadMore()),
+            TextButton(
+              onPressed: () => unawaited(pager.loadMore()),
+              child: const Text('Coba lagi'),
             ),
           ],
         ),
@@ -331,16 +326,16 @@ class _TypeBrowseScreenState extends State<TypeBrowseScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SizedBox(
-                  height: 16 + MediaQuery.textScalerOf(context).scale(20),
+                  height: 36,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _opsi.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, i) {
                       final t = _opsi[i];
-                      return KyoraChip(
+                      return _Chip(
                         label: t.$2,
-                        terpilih: t.$1 == _pilih,
+                        aktif: t.$1 == _pilih,
                         onTap: () {
                           if (t.$1 == _pilih) return;
                           setState(() => _pilih = t.$1);
@@ -417,16 +412,16 @@ class _AzBrowseScreenState extends State<AzBrowseScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SizedBox(
-                  height: 16 + MediaQuery.textScalerOf(context).scale(20),
+                  height: 36,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _huruf.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, i) {
                       final h = _huruf[i];
-                      return KyoraChip(
+                      return _Chip(
                         label: h,
-                        terpilih: h == _pilih,
+                        aktif: h == _pilih,
                         onTap: () {
                           if (h == _pilih) return;
                           setState(() => _pilih = h);
@@ -452,23 +447,32 @@ class _AzBrowseScreenState extends State<AzBrowseScreen> {
   }
 }
 
-/// Kepala jelajah: tombol kembali + ganti mode (layar mode, skill
-/// §9.2), judul 20 ExtraBold, subjudul caption.
+/// Kepala ringkas — port `KyoraCompactHeader` + `KyoraCompactTitle` Kotlin:
+/// tombol kembali 44dp radius 14, judul 20 ExtraBold, subjudul 11.5 redup,
+/// padding atas/bawah 10.
 class _Header extends StatelessWidget {
   const _Header({required this.title, this.subtitle});
   final String title;
   final String? subtitle;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 12),
+    padding: const EdgeInsets.only(top: 10, bottom: 10),
     child: Row(
       children: [
-        KyoraTombolIkon(
-          ikon: KyoraIcons.arrowBack,
-          label: 'Kembali',
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(KyoraIcons.arrowBack, color: K.text, size: 18),
+          ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,8 +481,8 @@ class _Header extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: K.textPrimary,
+                style: const TextStyle(
+                  color: K.text,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
@@ -488,31 +492,54 @@ class _Header extends StatelessWidget {
                   subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: KyoraTeks.caption,
+                  style: const TextStyle(color: K.muted, fontSize: 11.5),
                 ),
             ],
           ),
-        ),
-        const SizedBox(width: 8),
-        KyoraTombolIkon(
-          ikon: KyoraIcons.tukar,
-          label: 'Ganti mode',
-          onTap: () async {
-            final app = context.read<AppState>();
-            final pilih = await pilihMode(context, app.contentMode);
-            if (pilih != null) await app.setContentMode(pilih);
-          },
         ),
       ],
     ),
   );
 }
 
-/// Bar genre — dropdown satu kartu (skill §7.2): tertutup chevron
-/// menunjuk kanan, terbuka chevron berputar 180ms dan opsi mengembang
-/// di kartu surface1 radius 18 yang sama; opsi terpilih accentTint +
-/// centang. Memilih genre menutup daftar; tombol kembali menutup
-/// daftar dulu sebelum keluar layar.
+/// Chip pilihan jelajah — port `ChipJelajah` Kotlin: ringkas 36dp, terpilih
+/// gradien aksen + putih Bold, tidak terpilih KyoraSecondary + redup Medium,
+/// padding horizontal 16, font 13.
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.aktif, required this.onTap});
+  final String label;
+  final bool aktif;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      alignment: Alignment.center,
+      constraints: BoxConstraints(minHeight: 36),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: aktif ? K.primaryBrush : null,
+        color: aktif ? null : K.elevated,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          color: aktif ? Colors.white : K.muted,
+          fontSize: 13,
+          fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Bar genre — port `BarGenre` Kotlin: tertutup panah menunjuk kanan,
+/// terbuka panah berputar ke bawah (180ms) dan daftar vertikal muncul di
+/// kartu yang sama (putih 6%, radius 16). Memilih genre menutup daftar;
+/// tombol kembali menutup daftar dulu sebelum keluar layar.
 class _BarGenre extends StatefulWidget {
   const _BarGenre({
     required this.genres,
@@ -539,12 +566,12 @@ class _BarGenreState extends State<_BarGenre> {
   void _toggle() {
     setState(() => _buka = !_buka);
     if (_buka) {
-      // Daftar dibuka pada genre terpilih.
+      // Daftar dibuka pada genre terpilih (Kotlin: initial index daftar).
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scroll.hasClients) return;
         final i = widget.genres.indexWhere((g) => g.slug == widget.selected);
         if (i > 0) {
-          _scroll.jumpTo((i * 50.0).clamp(0, _scroll.position.maxScrollExtent));
+          _scroll.jumpTo((i * 43.0).clamp(0, _scroll.position.maxScrollExtent));
         }
       });
     }
@@ -557,59 +584,57 @@ class _BarGenreState extends State<_BarGenre> {
             .where((g) => g.slug == widget.selected)
             .firstOrNull
             ?.name ??
-        'Genre';
+        'Genres';
     return PopScope(
       canPop: !_buka,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _buka) setState(() => _buka = false);
       },
-      child: KyoraSurface(
-        level: KyoraSurfaceLevel.surface1,
-        borderRadius: BorderRadius.circular(K.radiusBaris),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .06),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
-            Semantics(
-              button: true,
-              expanded: _buka,
-              label: 'Genre $nama',
-              child: KyoraClickable(
-                onTap: _toggle,
-                borderRadius: BorderRadius.circular(K.radiusBaris),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Icon(KyoraIcons.apps, size: 20, color: K.accentText),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            nama,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: KyoraTeks.judulBaris,
-                          ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
-                        AnimatedRotation(
-                          turns: _buka ? 0 : -0.25,
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 180),
-                          child: Icon(
-                            KyoraIcons.keyboardArrowDown,
-                            color: K.textMuted,
-                            size: 22,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    AnimatedRotation(
+                      turns: _buka ? 0 : -0.25,
+                      duration: const Duration(milliseconds: 180),
+                      child: const Icon(
+                        KyoraIcons.keyboardArrowDown,
+                        color: K.text,
+                        size: 22,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
             if (_buka) ...[
-              Divider(height: 1, thickness: 1, color: K.divider),
+              const Divider(height: 1, color: K.hairline),
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: MediaQuery.sizeOf(context).height * .55,
@@ -618,61 +643,39 @@ class _BarGenreState extends State<_BarGenre> {
                   controller: _scroll,
                   shrinkWrap: true,
                   padding: const EdgeInsets.all(6),
-                  itemExtent: 50,
                   itemCount: widget.genres.length,
                   itemBuilder: (context, i) {
                     final g = widget.genres[i];
                     final aktif = g.slug == widget.selected;
                     return Padding(
-                      key: ValueKey(g.slug),
                       padding: const EdgeInsets.only(bottom: 2),
-                      child: Semantics(
-                        button: true,
-                        selected: aktif,
-                        label: g.name,
-                        child: KyoraClickable(
-                          onTap: () {
-                            widget.onPilih(g.slug);
-                            setState(() => _buka = false);
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: aktif ? K.accentTint : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  KyoraIcons.apps,
-                                  size: 18,
-                                  color: aktif ? K.accentText : K.textMuted,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    g.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: aktif
-                                          ? K.textPrimary
-                                          : K.textSecondary,
-                                      fontSize: 13,
-                                      fontWeight: aktif
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                if (aktif)
-                                  Icon(
-                                    KyoraIcons.checkCircle,
-                                    size: 18,
-                                    color: K.accentText,
-                                  ),
-                              ],
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          widget.onPilih(g.slug);
+                          setState(() => _buka = false);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: aktif
+                                ? Colors.white.withValues(alpha: .08)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            g.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: aktif ? K.text : K.muted,
+                              fontSize: 14,
+                              fontWeight: aktif
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                         ),

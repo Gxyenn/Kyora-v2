@@ -126,8 +126,7 @@ void main() {
     await mount(tester);
 
     expect(find.text('Pengguna'), findsNothing);
-    // Chip mode switch (DESIGN.md §7) menampilkan mode aktif, bukan tab.
-    expect(find.text('Anime'), findsOneWidget);
+    expect(find.text('Anime'), findsNothing);
     expect(hint(tester), 'Cari judul anime…');
 
     await ketikDanTunggu(tester, 'naruto');
@@ -193,11 +192,11 @@ void main() {
       await tester.enterText(find.byType(TextField), 'nar');
       await tester.pump(const Duration(milliseconds: 500));
       expect(tertahan.containsKey('anime:nar'), isTrue);
-      // Skeleton hasil setinggi baris asli (180).
+      // Skeleton hasil setinggi baris asli (176).
       expect(find.byType(AnimeListSkeleton), findsWidgets);
       expect(
         tester.getSize(find.byType(KyoraListRowSkeleton).first).height,
-        180,
+        176,
       );
 
       // Ketik lanjut lalu ganti mode sebelum debounce selesai.

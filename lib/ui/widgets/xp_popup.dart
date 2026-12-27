@@ -53,19 +53,20 @@ class _XpPopupOverlayState extends State<XpPopupOverlay> {
     final diam = MediaQuery.disableAnimationsOf(context);
     return Positioned.fill(
       child: Material(
-        // Scrim popup 60% (DESIGN.md §7).
-        color: Colors.black.withValues(alpha: 0.6),
+        color: Colors.black.withValues(alpha: naik ? .42 : .26),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onClose,
           child: Center(
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
-              duration: diam ? Duration.zero : K.motion,
+              duration: diam
+                  ? Duration.zero
+                  : const Duration(milliseconds: 320),
               curve: Curves.easeOutBack,
               builder: (_, t, child) => Opacity(
                 opacity: t.clamp(0, 1),
-                child: Transform.scale(scale: .92 + .08 * t, child: child),
+                child: Transform.scale(scale: .72 + .28 * t, child: child),
               ),
               child: Container(
                 width: 250,
@@ -85,9 +86,9 @@ class _XpPopupOverlayState extends State<XpPopupOverlay> {
                     const SizedBox(height: 10),
                     Text(
                       tierBaru
-                          ? 'Tier baru'
+                          ? 'TIER BARU!'
                           : naik
-                          ? 'Naik level'
+                          ? 'NAIK LEVEL!'
                           : '+${gain.gained} XP',
                       style: TextStyle(
                         color: tier.warna,
@@ -133,17 +134,13 @@ class _XpPopupOverlayState extends State<XpPopupOverlay> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: K.gold.withValues(alpha: .16),
+                          color: K.accent.withValues(alpha: .16),
                           borderRadius: BorderRadius.circular(50),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              KyoraIcons.star,
-                              size: 14,
-                              color: K.gold,
-                            ),
+                            Icon(KyoraIcons.star, size: 14, color: K.accent),
                             const SizedBox(width: 5),
                             Text(
                               '+${gain.kyrstal} Kyrstal',

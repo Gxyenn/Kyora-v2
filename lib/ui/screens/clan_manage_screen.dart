@@ -85,96 +85,51 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     }
   }
 
-  // Baris orang surface1 di dalam kartu grup: min56, padding 16/12.
-  Widget _tile(ClanEntry e, Widget trailing) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(
-      children: [
-        ClipOval(
-          child: Poster(e.avatarUrl, width: 40, height: 40, label: e.name),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                e.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: KyoraTeks.judulBaris,
-              ),
-              if (e.note.isNotEmpty)
-                Text(
-                  e.note,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KyoraTeks.caption,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        trailing,
-      ],
+  Widget _tile(ClanEntry e, Widget trailing) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: ClipOval(
+      child: Poster(e.avatarUrl, width: 42, height: 42, label: e.name),
     ),
+    title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    subtitle: e.note.isEmpty ? null : Text(e.note),
+    trailing: trailing,
   );
 
   Widget _decision(void Function(bool) decide) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      KyoraTombolIkon(
-        ikon: KyoraIcons.close,
-        label: 'Tolak',
-        ukuran: 40,
-        warnaIkon: K.dangerText,
-        onTap: _busy ? null : () => decide(false),
+      IconButton(
+        tooltip: 'Tolak',
+        icon: const Icon(KyoraIcons.close),
+        onPressed: _busy ? null : () => decide(false),
       ),
-      KyoraTombolIkon(
-        ikon: KyoraIcons.checkCircle,
-        label: 'Terima',
-        ukuran: 40,
-        warnaIkon: K.successText,
-        onTap: _busy ? null : () => decide(true),
+      IconButton(
+        tooltip: 'Terima',
+        icon: const Icon(Icons.check_rounded),
+        onPressed: _busy ? null : () => decide(true),
       ),
     ],
   );
 
-  // Grup §8: label grup + kartu surface1 radius18 berisi baris min56.
-  Widget _kartu(String judul, IconData ikon, List<Widget> isi) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Row(
+  Widget _kartu(String judul, IconData ikon, List<Widget> isi) => KartuClan(
+    padding: 12,
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Icon(ikon, size: 16, color: K.accentText),
-              const SizedBox(width: 6),
-              Text(judul, style: KyoraTeks.labelGrup),
+              IkonClan(ikon),
+              const SizedBox(width: 10),
+              Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
             ],
           ),
-        ),
-        Material(
-          color: K.surface1,
-          borderRadius: BorderRadius.circular(K.radiusBaris),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: isi,
-          ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          ...isi,
+        ],
+      ),
     ),
-  );
-
-  Widget _kosong(String teks) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    alignment: Alignment.centerLeft,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Text(teks, style: KyoraTeks.caption),
   );
 
   /// Tab mengikuti izin seperti KelolaClanTab Kotlin: Profil (Badge &
@@ -196,57 +151,71 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
     ];
   }
 
-  /// Inner tab KyoraTabDalam; indeks tab aktif dipetakan ke posisi label
-  /// karena tab yang tampil mengikuti izin.
-  Widget _tabBar() {
-    final tabs = _tabs;
-    final posisi = tabs.indexWhere((e) => e.$1 == _tab);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        K.paddingLayar(MediaQuery.sizeOf(context).width),
-        4,
-        K.paddingLayar(MediaQuery.sizeOf(context).width),
-        8,
-      ),
-      child: KyoraTabDalam(
-        label: [for (final e in tabs) e.$2],
-        terpilih: posisi < 0 ? 0 : posisi,
-        onPilih: (i) => setState(() => _tab = tabs[i].$1),
-      ),
-    );
-  }
+  Widget _tabBar() => Container(
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: const Color(0x0DFFFFFF),
+      borderRadius: BorderRadius.circular(30),
+    ),
+    child: Row(
+      children: [
+        for (final (i, label) in _tabs)
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _tab = i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _tab == i ? K.action : Colors.transparent,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: _tab == i ? Colors.white : K.muted,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final cloud = context.read<AppState>().cloud;
     final id = widget.clanId;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: K.background,
       appBar: AppBar(title: const Text('Kelola clan')),
-      body: LatarClan(
-        child: _loading
-            ? const LoadingPage()
-            : _failure != null
-            ? StatusPanel(title: _failure!, onRetry: _load)
-            : Column(
-                children: [
-                  _tabBar(),
-                  Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          K.paddingLayar(MediaQuery.sizeOf(context).width),
-                          8,
-                          K.paddingLayar(MediaQuery.sizeOf(context).width),
-                          K.ruangBawahAman,
-                        ),
-                        children: [
-                          ClanKelola(clanId: id, view: widget.view, tab: _tab),
-                          if (_tab == 1 && _reviews)
-                            _kartu('Permintaan gabung', KyoraIcons.groups, [
-                              if (_requests.isEmpty)
-                                _kosong('Belum ada permintaan gabung.'),
+      body: _loading
+          ? const LoadingPage()
+          : _failure != null
+          ? StatusPanel(title: _failure!, onRetry: _load)
+          : Column(
+              children: [
+                _tabBar(),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      children: [
+                        ClanKelola(clanId: id, view: widget.view, tab: _tab),
+                        if (_tab == 1 && _reviews)
+                          _kartu(
+                            'Permintaan gabung',
+                            Icons.person_add_rounded,
+                            [
+                              if (_requests.isEmpty) const Text('Belum ada.'),
                               for (final r in _requests)
                                 _tile(
                                   r,
@@ -260,11 +229,15 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                                     ),
                                   ),
                                 ),
-                            ]),
-                          if (_tab == 1 && _leader)
-                            _kartu('Permintaan kick', KyoraIcons.logout, [
+                            ],
+                          ),
+                        if (_tab == 1 && _leader)
+                          _kartu(
+                            'Permintaan kick',
+                            Icons.person_remove_rounded,
+                            [
                               if (_kicks.isEmpty)
-                                _kosong('Tidak ada permintaan kick.'),
+                                const Text('Tidak ada permintaan kick.'),
                               for (final k in _kicks)
                                 _tile(
                                   k,
@@ -274,35 +247,36 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
                                     ),
                                   ),
                                 ),
-                            ]),
-                          if (_tab == 1 && _invites)
-                            _kartu('Undang teman', KyoraIcons.groups, [
-                              if (_candidates.isEmpty)
-                                _kosong('Tidak ada teman yang bisa diundang.'),
-                              for (final c in _candidates)
-                                _tile(
-                                  c,
-                                  KyoraTombol(
-                                    label: _invited.contains(c.id)
+                            ],
+                          ),
+                        if (_tab == 1 && _invites)
+                          _kartu('Undang teman', Icons.group_add_rounded, [
+                            if (_candidates.isEmpty)
+                              const Text('Tidak ada teman yang bisa diundang.'),
+                            for (final c in _candidates)
+                              _tile(
+                                c,
+                                TextButton(
+                                  onPressed: _busy || _invited.contains(c.id)
+                                      ? null
+                                      : () => _act(() async {
+                                          await cloud.inviteToClan(id, c.id);
+                                          _invited.add(c.id);
+                                        }),
+                                  child: Text(
+                                    _invited.contains(c.id)
                                         ? 'Terkirim'
                                         : 'Undang',
-                                    jenis: KyoraJenisTombol.sekunder,
-                                    onTap: _busy || _invited.contains(c.id)
-                                        ? null
-                                        : () => _act(() async {
-                                            await cloud.inviteToClan(id, c.id);
-                                            _invited.add(c.id);
-                                          }),
                                   ),
                                 ),
-                            ]),
-                        ],
-                      ),
+                              ),
+                          ]),
+                      ],
                     ),
                   ),
-                ],
-              ),
-      ),
+                ),
+              ],
+            ),
     );
   }
 }

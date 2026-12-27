@@ -89,22 +89,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('kosong: judul Library, tab, pesan Bahasa Indonesia', (
+  testWidgets('kosong: judul Library, tab, pesan persis Kotlin', (
     tester,
   ) async {
     await mount(tester);
     expect(find.text('Library'), findsOneWidget);
     expect(find.text('Bookmark'), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
-    expect(find.text('Belum ada bookmark'), findsOneWidget);
+    expect(find.text('No bookmarks yet'), findsOneWidget);
     expect(
-      find.text('Tandai anime dengan tombol Simpan di halaman detail.'),
+      find.text('Mark anime with the Save button on the detail page.'),
       findsOneWidget,
     );
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.text('Belum ada riwayat'), findsOneWidget);
-    expect(find.text('Anime yang kamu tonton tampil di sini.'), findsOneWidget);
+    expect(find.text('No history yet'), findsOneWidget);
+    expect(find.text('Anime you watch will show up here.'), findsOneWidget);
     expect(tester.takeException(), null);
   });
 
@@ -135,20 +135,20 @@ void main() {
 
     await tester.longPress(find.text('Anime A'));
     await tester.pumpAndSettle();
-    expect(find.text('Pilih'), findsOneWidget);
-    expect(find.text('Hapus riwayat ini'), findsOneWidget);
-    expect(find.text('Close'), findsNothing);
+    expect(find.text('Select'), findsOneWidget);
+    expect(find.text('Delete this history'), findsOneWidget);
+    expect(find.text('Close'), findsOneWidget);
 
-    await tester.tap(find.text('Pilih'));
+    await tester.tap(find.text('Select'));
     await tester.pumpAndSettle();
-    expect(find.text('1 terpilih'), findsOneWidget);
-    expect(find.text('Pilih semua'), findsOneWidget);
-    expect(find.text('Batal'), findsOneWidget);
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.text('Select all'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
 
-    await tester.tap(find.text('Hapus'));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    expect(find.text('Hapus 1 riwayat?'), findsOneWidget);
-    await tester.tap(find.text('Hapus').last);
+    expect(find.text('Delete 1 history items?'), findsOneWidget);
+    await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
     expect(find.text('Anime A'), findsNothing);
     expect(find.text('Anime B'), findsOneWidget);
@@ -162,8 +162,8 @@ void main() {
     cloud.gagal = true;
     await mount(tester);
     expect(find.text('Belum bisa memuat'), findsOneWidget);
-    expect(find.text('Coba lagi'), findsOneWidget);
-    await tester.tap(find.text('Coba lagi'));
+    expect(find.text('Coba Lagi'), findsOneWidget);
+    await tester.tap(find.text('Coba Lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Belum bisa memuat'), findsOneWidget);
     expect(tester.takeException(), null);

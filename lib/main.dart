@@ -81,57 +81,45 @@ class KyoraApp extends StatelessWidget {
     final reduced = context.select<AppState, bool>((s) => s.reducedMotion);
     return ListenableBuilder(
       listenable: ThemeController.instance,
-      builder: (context, _) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: K.terang
-              ? Brightness.dark
-              : Brightness.light,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: K.terang
-              ? Brightness.dark
-              : Brightness.light,
-        ),
-        child: MaterialApp(
-          title: 'Kyora',
-          // State restoration persis rememberSaveable Kotlin untuk permukaan
-          // yang memang direstorasi (tab shell, gulir tab, tab Library, cari).
-          restorationScopeId: 'kyora',
-          debugShowCheckedModeBanner: false,
-          theme: K.theme,
-          navigatorKey: kunciNavigatorKyora,
-          builder: (context, child) {
-            final media = MediaQuery.of(context);
-            final width = media.size.width;
-            return MediaQuery(
-              data: media.copyWith(
-                disableAnimations:
-                    reduced || MediaQuery.disableAnimationsOf(context),
-                textScaler: skalaFontAman(media.textScaler),
-              ),
-              child: KyoraDimensScope(
-                dimens: KyoraDimens.hitung(width),
-                child: KyoraBackdrop(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1200),
-                      // Judul English reaktif: sakelar di Settings langsung
-                      // mengubah judul di semua layar (state tetap utuh,
-                      // hanya build yang diulang).
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: englishTitles,
-                        builder: (_, _, anak) => anak!,
-                        child: child,
-                      ),
+      builder: (context, _) => MaterialApp(
+        title: 'Kyora',
+        // State restoration persis rememberSaveable Kotlin untuk permukaan
+        // yang memang direstorasi (tab shell, gulir tab, tab Library, cari).
+        restorationScopeId: 'kyora',
+        debugShowCheckedModeBanner: false,
+        theme: K.theme,
+        navigatorKey: kunciNavigatorKyora,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          final width = media.size.width;
+          return MediaQuery(
+            data: media.copyWith(
+              disableAnimations:
+                  reduced || MediaQuery.disableAnimationsOf(context),
+              textScaler: skalaFontAman(media.textScaler),
+            ),
+            child: KyoraDimensScope(
+              dimens: KyoraDimens.hitung(width),
+              child: KyoraBackdrop(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    // Judul English reaktif: sakelar di Settings langsung
+                    // mengubah judul di semua layar (state tetap utuh,
+                    // hanya build yang diulang).
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: englishTitles,
+                      builder: (_, _, anak) => anak!,
+                      child: child,
                     ),
                   ),
                 ),
               ),
-            );
-          },
-          home: const _Gate(),
-        ),
+            ),
+          );
+        },
+        home: const _Gate(),
       ),
     );
   }
@@ -761,9 +749,8 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                   // bawah diteruskan lewat MediaQuery ke tiap tab.
                   MediaQuery(
                     data: MediaQuery.of(context).copyWith(
-                      padding: MediaQuery.paddingOf(
-                        context,
-                      ).copyWith(top: 0, bottom: reserved),
+                      padding: MediaQuery.paddingOf(context)
+                          .copyWith(top: 0, bottom: reserved),
                     ),
                     child: IndexedStack(
                       key: ValueKey(app.contentMode),

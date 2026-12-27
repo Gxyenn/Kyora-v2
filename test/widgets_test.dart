@@ -16,7 +16,6 @@ import 'package:kyora/ui/screens/search_screen.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
-import 'package:kyora/ui/widgets/kyora_komponen.dart';
 import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,9 +89,8 @@ void main() {
         child: MaterialApp(
           theme: K.theme,
           builder: (context, inner) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: disableAnimations),
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
             child: KyoraDimensScope(
               dimens: KyoraDimens.hitung(size.width),
               child: disableAnimations ? KyoraBackdrop(child: inner!) : inner!,
@@ -235,7 +233,7 @@ void main() {
       size: const Size(320, 720),
     );
     expect(find.text('Genre'), findsOneWidget);
-    expect(find.text('Semua genre'), findsOneWidget);
+    expect(find.text('All Genres'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Selesai Tayang'),
@@ -289,7 +287,7 @@ void main() {
     await tester.runAsync(() => screenshot('profile-mobile-test-account'));
   });
 
-  testWidgets('floating navbar permukaan bar, hanya tab aktif berlabel', (
+  testWidgets('floating navbar has no border and marks only the active tab', (
     tester,
   ) async {
     const size = Size(320, 720);
@@ -313,17 +311,18 @@ void main() {
       disableAnimations: false,
     );
 
-    // Permukaan bar terluar adalah dock navbar.
+    // Material terluar adalah dock; tiap tab punya Material sendiri.
     final dockFinder = find
         .descendant(
           of: find.byType(KyoraNavBar),
-          matching: find.byType(KyoraSurface),
+          matching: find.byType(Material),
         )
         .first;
-    final dock = tester.widget<KyoraSurface>(dockFinder);
+    final dock = tester.widget<Material>(dockFinder);
     final rect = tester.getRect(dockFinder);
-    expect(dock.level, KyoraSurfaceLevel.bar);
-    expect(dock.borderRadius, BorderRadius.circular(K.radiusPil));
+    expect(dock.shape, isNull);
+    expect(dock.color, K.sheetSurface);
+    expect(dock.borderRadius, BorderRadius.circular(26));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
@@ -343,8 +342,7 @@ void main() {
       expect(selected, i);
       for (var j = 0; j < tabs.length; j++) {
         final (label, icon) = tabs[j];
-        // DESIGN.md §7: label hanya pada pil tab aktif.
-        expect(find.text(label), j == i ? findsOneWidget : findsNothing);
+        expect(find.text(label), findsNothing);
         expect(find.byIcon(icon), findsOneWidget);
       }
     }

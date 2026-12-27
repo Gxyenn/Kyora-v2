@@ -5,12 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/media_upload.dart';
-import '../theme.dart';
 import '../../data/models.dart' show headerGambarKyora;
 
 /// Latar kartu profil bila pengguna belum memasang background
 /// (`LATAR_KOSONG` Kotlin).
-const Color _latarKosong = K.kacaTipis;
+const Color _latarKosong = Color(0x0FFFFFFF);
 
 /// Skeleton loading latar profil (`SkeletonLatar` Kotlin): dasar
 /// [_latarKosong] + satu pita cahaya putih 8% selebar ±0,35 lebar area
@@ -95,8 +94,7 @@ class _PelukisSkeleton extends CustomPainter {
 ///
 /// Media memenuhi area (crop), zoom `1,16 × scale`, geser
 /// `shiftX × lebar` / `shiftY × tinggi`; `blur` = buram 12 + lapisan kabut
-/// `0x44141222`; scrim vertikal mencapai ≥60% di zona teks bawah
-/// (DESIGN.md §2: profil/detail scrim minimal 60% tempat teks duduk).
+/// `0x44141222`; lapisan gelap vertikal 0,10→0,28→0,48 menjaga teks.
 /// Selama media dimuat, [SkeletonLatar] mengisi area. [pudarBawah] > 0:
 /// tepi bawah memudar jadi transparan (kurva alfa Kotlin) ditambah salinan
 /// media buram 22 yang hanya terlihat di zona bawah (mask 1,6×), sehingga
@@ -110,7 +108,7 @@ class ProfileBackdrop extends StatefulWidget {
     this.scale = 1,
     this.shiftX = 0,
     this.shiftY = 0,
-    this.radius = K.radiusKartu,
+    this.radius = 24,
     this.pudarBawah = 0,
     this.fallback,
   });
@@ -273,13 +271,10 @@ class _ProfileBackdropState extends State<ProfileBackdrop> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0, 0.45, 0.75, 1],
                     colors: [
-                      Colors.black.withValues(alpha: 0.25),
-                      Colors.black.withValues(alpha: 0.45),
-                      // Zona teks (avatar/nama di bawah): ≥60%.
-                      Colors.black.withValues(alpha: K.scrimProfilDetailMin),
-                      Colors.black.withValues(alpha: 0.78),
+                      Colors.black.withValues(alpha: 0.10),
+                      Colors.black.withValues(alpha: 0.28),
+                      Colors.black.withValues(alpha: 0.48),
                     ],
                   ),
                 ),

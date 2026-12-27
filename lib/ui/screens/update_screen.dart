@@ -254,112 +254,72 @@ class _UpdateScreenState extends State<UpdateScreen>
     }
   }
 
-  /// Banner status permukaan bar: ikon makna + teks membungkus
-  /// (pesan panjang tidak terpotong di font besar).
-  Widget _bannerStatus(IconData ikon, Color makna, String teks) => KyoraSurface(
-    level: KyoraSurfaceLevel.bar,
-    borderRadius: BorderRadius.circular(K.radiusBannerStatus),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    child: Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: makna,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(ikon, size: 15, color: onColor(makna)),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            teks,
-            style: TextStyle(color: K.textPrimary, fontSize: 12.5, height: 1.4),
-          ),
-        ),
-      ],
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final u = _update;
-    final pad = K.paddingLayar(MediaQuery.sizeOf(context).width);
     return PopScope(
       // Gerbang update tidak bisa ditunda dengan tombol kembali.
       canPop: !widget.mandatory,
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: K.background,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: pad + 8, vertical: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: KyoraFaceAvatar(size: 84)),
+                    const KyoraFaceAvatar(size: 84),
                     const SizedBox(height: 16),
-                    Text(
-                      'Kyora update',
+                    const Text(
+                      'Pembaruan Kyora',
                       textAlign: TextAlign.center,
-                      style: KyoraTeks.headline.copyWith(fontSize: 20),
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       u == null
-                          ? 'Kyora is up to date · you have '
+                          ? 'Kyora sudah versi terbaru · you have '
                                 '${AppConfig.appVersion}'
                           : 'Version ${u.version} is ready · you have '
                                 '${AppConfig.appVersion}',
                       textAlign: TextAlign.center,
-                      style: KyoraTeks.caption.copyWith(
-                        fontSize: 11.5,
-                        fontFeatures: KyoraTeks.fiturAngkaTabular,
-                      ),
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
                     ),
                     const SizedBox(height: 18),
-                    KyoraListGroup(
-                      jarakBawah: 12,
-                      baris: [
-                        KyoraListRow(
-                          judul: 'New version',
-                          ikon: KyoraIcons.download,
-                          warnaIkon: K.accentText,
-                          jenis: KyoraJenisBaris.info,
-                          nilai: u?.version ?? AppConfig.appVersion,
-                        ),
-                        KyoraListRow(
-                          judul: 'Installed',
-                          ikon: KyoraIcons.checkCircle,
-                          warnaIkon: K.successText,
-                          jenis: KyoraJenisBaris.info,
-                          nilai: AppConfig.appVersion,
-                        ),
-                      ],
-                    ),
-                    KyoraSurface(
-                      level: KyoraSurfaceLevel.surface1,
-                      borderRadius: BorderRadius.circular(K.radiusKartu),
+                    Container(
+                      width: double.infinity,
                       padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: K.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: K.border),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'What’s new',
-                            style: KyoraTeks.judulBaris.copyWith(fontSize: 13),
+                            style: TextStyle(
+                              color: K.text,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          const SizedBox(height: 4),
                           Text(
                             (u == null || u.notes.trim().isEmpty)
                                 ? 'Fixes and improvements.'
                                 : u.notes,
-                            style: KyoraTeks.caption.copyWith(
-                              fontSize: 12,
-                              height: 1.5,
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 11,
+                              height: 17 / 11,
                             ),
                           ),
                         ],
@@ -369,20 +329,18 @@ class _UpdateScreenState extends State<UpdateScreen>
                     if (u == null) _bagianCek() else _bagianFase(),
                     const SizedBox(height: 14),
                     if (widget.mandatory)
-                      _bannerStatus(
-                        KyoraIcons.info,
-                        K.warning,
+                      const Text(
                         'This update is required. You can use the app again '
                         'after installing it.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: K.muted, fontSize: 10.5),
                       )
                     else
-                      Center(
-                        child: KyoraTombol(
-                          label: 'Later',
-                          jenis: KyoraJenisTombol.teks,
-                          onTap: () => Navigator.of(context).maybePop(),
-                        ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: const Text('Nanti saja'),
                       ),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -395,36 +353,34 @@ class _UpdateScreenState extends State<UpdateScreen>
 
   /// Belum ada info rilis yang lebih baru: periksa/periksa ulang.
   Widget _bagianCek() {
-    if (_checking) {
-      return Column(
-        children: [
+    return Column(
+      children: [
+        if (_checking) ...[
           SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              color: K.accentText,
-              strokeWidth: 2,
-            ),
+            width: 15,
+            height: 15,
+            child: CircularProgressIndicator(color: K.primary, strokeWidth: 2),
           ),
           const SizedBox(height: 10),
-          Text('Checking…', style: KyoraTeks.caption.copyWith(fontSize: 11.5)),
+          const Text(
+            'Memeriksa…',
+            style: TextStyle(color: K.muted, fontSize: 11.5),
+          ),
+        ] else ...[
+          if (_error != null) ...[
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 11.5),
+            ),
+            const SizedBox(height: 12),
+          ],
+          OutlinedButton.icon(
+            onPressed: _check,
+            icon: const Icon(KyoraIcons.refresh, size: 15),
+            label: const Text('Periksa ulang'),
+          ),
         ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_error != null) ...[
-          _bannerStatus(KyoraIcons.info, K.danger, _error!),
-          const SizedBox(height: 12),
-        ],
-        KyoraTombol(
-          label: 'Check again',
-          ikon: KyoraIcons.refresh,
-          jenis: KyoraJenisTombol.sekunder,
-          lebarPenuh: true,
-          onTap: _check,
-        ),
       ],
     );
   }
@@ -435,120 +391,146 @@ class _UpdateScreenState extends State<UpdateScreen>
       case ApkUpdatePhase.mengunduh:
         final persen = _progress;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _bannerStatus(
-              KyoraIcons.download,
-              K.info,
-              persen != null
-                  ? 'Downloading… ${(persen * 100).floor()}%'
-                  : 'Downloading… '
-                        '${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
-            ),
-            const SizedBox(height: 10),
             ClipRRect(
-              borderRadius: BorderRadius.circular(K.radiusPil),
+              borderRadius: BorderRadius.circular(50),
               child: LinearProgressIndicator(
                 value: persen,
                 minHeight: 6,
-                color: K.accent,
-                backgroundColor: K.surface3,
+                color: K.primary,
+                backgroundColor: K.borderFill,
               ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              persen != null
+                  ? 'Mengunduh… ${(persen * 100).floor()}%'
+                  : 'Mengunduh… '
+                        '${(_receivedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
           ],
         );
       case ApkUpdatePhase.siapDipasang:
         if (!(_canInstall ?? false)) {
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _bannerStatus(
-                KyoraIcons.settings,
-                K.warning,
+              const Text(
                 'Android needs install permission first. Kyora opened the '
                 'permission screen for you. Turn it on there and the '
                 'installer will open.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: K.muted, fontSize: 11, height: 17 / 11),
               ),
               const SizedBox(height: 12),
-              KyoraTombol(
-                label: 'Open install permission',
-                ikon: KyoraIcons.settings,
-                lebarPenuh: true,
-                onTap: () => _installer.openInstallPermission(),
+              FilledButton.icon(
+                onPressed: () => _installer.openInstallPermission(),
+                style: _gayaTombol,
+                icon: const Icon(KyoraIcons.settings, size: 15),
+                label: const Text('Open install permission'),
               ),
-              const SizedBox(height: 8),
-              Center(
-                child: KyoraTombol(
-                  label: 'I have allowed it',
-                  jenis: KyoraJenisTombol.teks,
-                  onTap: _sudahDiizinkan,
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: _sudahDiizinkan,
+                child: Text(
+                  'I have allowed it',
+                  style: TextStyle(color: K.primary, fontSize: 12),
                 ),
               ),
               if (_error != null) ...[
-                const SizedBox(height: 8),
-                _bannerStatus(KyoraIcons.info, K.danger, _error!),
+                const SizedBox(height: 4),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: K.rose, fontSize: 11.5),
+                ),
               ],
             ],
           );
         }
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _bannerStatus(
-              KyoraIcons.checkCircle,
-              K.success,
-              'Download done. Opening installer…',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(KyoraIcons.checkCircle, color: K.success, size: 16),
+                const SizedBox(width: 8),
+                const Text(
+                  'Download done. Opening installer…',
+                  style: TextStyle(color: K.success, fontSize: 11.5),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            KyoraTombol(
-              label: 'Install now',
-              ikon: KyoraIcons.download,
-              lebarPenuh: true,
-              onTap: _pasangManual,
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _pasangManual,
+              style: _gayaTombol,
+              child: const Text('Pasang sekarang'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              _bannerStatus(KyoraIcons.info, K.danger, _error!),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: K.rose, fontSize: 11.5),
+              ),
             ],
           ],
         );
       case ApkUpdatePhase.memasang:
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _bannerStatus(
-              KyoraIcons.refresh,
-              K.info,
-              'Waiting for install confirmation…',
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(
+                    color: K.primary,
+                    strokeWidth: 2,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                const Text(
+                  'Menunggu konfirmasi pemasangan…',
+                  style: TextStyle(color: K.muted, fontSize: 11.5),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Center(
-              child: KyoraTombol(
-                label: 'Open the install dialog again',
-                jenis: KyoraJenisTombol.teks,
-                onTap: _pasangManual,
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: _pasangManual,
+              child: Text(
+                'Open the install dialog again',
+                style: TextStyle(color: K.primary, fontSize: 11.5),
               ),
             ),
           ],
         );
       case ApkUpdatePhase.gagal:
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _bannerStatus(
-              KyoraIcons.info,
-              K.danger,
+            Text(
               _error ?? 'Download failed',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.rose, fontSize: 11.5),
             ),
             const SizedBox(height: 12),
-            KyoraTombol(
-              label: 'Try downloading again',
-              ikon: KyoraIcons.download,
-              lebarPenuh: true,
-              onTap: _mulaiUnduh,
+            FilledButton.icon(
+              onPressed: _mulaiUnduh,
+              style: _gayaTombol,
+              icon: const Icon(KyoraIcons.download, size: 15),
+              label: const Text('Try downloading again'),
             ),
           ],
         );
     }
   }
+
+  ButtonStyle get _gayaTombol => FilledButton.styleFrom(
+    backgroundColor: K.aksiIsi,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+  );
 }

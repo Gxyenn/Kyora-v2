@@ -537,16 +537,12 @@ class _ReaderScreenState extends State<ReaderScreen>
         width: double.infinity,
         fit: BoxFit.fitWidth,
         cacheWidth: lebarCachePx.round().clamp(1, 1 << 30),
-        errorBuilder: (_, _, _) => SizedBox(
+        errorBuilder: (_, _, _) => const SizedBox(
           height: 220,
           child: Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                'Halaman unduhan tidak bisa dibaca.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: K.textSecondary, fontSize: 13),
-              ),
+            child: Text(
+              'Halaman unduhan tidak bisa dibaca.',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ),
         ),
@@ -561,13 +557,13 @@ class _ReaderScreenState extends State<ReaderScreen>
       // Cache disk persisten (flutter_cache_manager) + lebar dekode sesuai
       // kualitas, seperti Coil di Kotlin.
       memCacheWidth: lebarCachePx.round().clamp(1, 1 << 30),
-      placeholder: (_, _) => SizedBox(
+      placeholder: (_, _) => const SizedBox(
         height: 420,
         child: Center(
           child: SizedBox(
             width: 28,
             height: 28,
-            child: CircularProgressIndicator(color: K.textPrimary),
+            child: CircularProgressIndicator(color: Colors.white),
           ),
         ),
       ),
@@ -696,7 +692,15 @@ class _ReaderScreenState extends State<ReaderScreen>
   Future<void> _bukaSheet(Widget Function(BuildContext) builder) async {
     _sheetTerbuka = true;
     _bilahTimer?.cancel();
-    await showKyoraSheet<void>(context, tinggiMaks: 0.92, builder: builder);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder: builder,
+    );
     _sheetTerbuka = false;
     if (mounted) _jadwalBilah();
   }
@@ -743,35 +747,58 @@ class _ReaderScreenState extends State<ReaderScreen>
       return;
     }
     var kualitas = pilihanKualitasKomik.first;
-    final pilih = await showKyoraSheet<String>(
-      context,
+    final pilih = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KyoraSheetHeader(
-              judul: 'Unduh chapter ini',
-              subjudul: chapter.title,
-              ikon: KyoraIcons.download,
-              onClose: () => Navigator.pop(ctx),
+        builder: (ctx, setS) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Unduh chapter ini',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  chapter.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: K.muted, fontSize: 12),
+                ),
+                _Pilihan(
+                  'Resolusi',
+                  pilihanKualitasKomik,
+                  pilihanKualitasKomik.indexOf(kualitas),
+                  (i) => setS(() => kualitas = pilihanKualitasKomik[i]),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  keteranganKualitasKomik(kualitas),
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(ctx, kualitas),
+                    child: const Text('Unduh'),
+                  ),
+                ),
+              ],
             ),
-            _Pilihan(
-              'Resolusi',
-              pilihanKualitasKomik,
-              pilihanKualitasKomik.indexOf(kualitas),
-              (i) => setS(() => kualitas = pilihanKualitasKomik[i]),
-            ),
-            const SizedBox(height: 6),
-            Text(keteranganKualitasKomik(kualitas), style: KyoraTeks.caption),
-            const SizedBox(height: 16),
-            KyoraTombol(
-              label: 'Unduh',
-              ikon: KyoraIcons.download,
-              lebarPenuh: true,
-              onTap: () => Navigator.pop(ctx, kualitas),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -797,7 +824,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       poster: detail?.anime.poster ?? chapter.poster,
       quality: pilih,
     );
-    if (mounted) message(context, 'Mengunduh 1 chapter');
+    if (mounted) message(context, 'Downloading 1 chapter');
   }
 
   void _bukaPengaturan() {
@@ -811,83 +838,99 @@ class _ReaderScreenState extends State<ReaderScreen>
               setS(() {});
             }
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                KyoraSheetHeader(
-                  judul: 'Pengaturan baca',
-                  ikon: KyoraIcons.settings,
-                  onClose: () => Navigator.pop(ctx),
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Pengaturan baca',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    _Pilihan(
+                      'Resolusi gambar',
+                      [for (final q in KualitasGambar.values) q.label],
+                      _setelan.kualitas.index,
+                      (i) => ubah(
+                        () => _setelan.kualitas = KualitasGambar.values[i],
+                      ),
+                    ),
+                    _Pilihan(
+                      'Arah baca',
+                      [for (final a in ArahBaca.values) a.label],
+                      _setelan.arah.index,
+                      (i) {
+                        final arahBaru = ArahBaca.values[i];
+                        if (arahBaru == _setelan.arah) return;
+                        // Konten dibuat ulang di halaman kini (Kotlin:
+                        // key(slug, arah)), zoom direset.
+                        _scroll.dispose();
+                        _page.dispose();
+                        _scroll = ScrollController()..addListener(_onScroll);
+                        _page = PageController(initialPage: _halamanKini);
+                        ubah(() {
+                          _setelan.arah = arahBaru;
+                          _skala = 1;
+                          _geserX = 0;
+                          _diAkhir = _halamanKini >= _total - 1;
+                        });
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
+                          if (_vertikal && _halamanKini > 0) {
+                            unawaited(_lompatKeHalaman(_halamanKini));
+                          }
+                          _sinkronAuto();
+                        });
+                      },
+                    ),
+                    _Pilihan(
+                      'Jarak antar halaman',
+                      const ['Rapat', 'Berjarak'],
+                      _setelan.jarak ? 1 : 0,
+                      (i) => ubah(() => _setelan.jarak = i == 1),
+                    ),
+                    _Pilihan(
+                      'Layar tetap menyala',
+                      const ['Mati', 'Nyala'],
+                      _setelan.layarNyala ? 1 : 0,
+                      (i) {
+                        ubah(() => _setelan.layarNyala = i == 1);
+                        unawaited(ReaderKeepAwake.set(_setelan.layarNyala));
+                      },
+                    ),
+                    _Pilihan(
+                      'Auto scroll lanjut chapter',
+                      const ['Mati', 'Nyala'],
+                      _setelan.lanjutOtomatis ? 1 : 0,
+                      (i) => ubah(() => _setelan.lanjutOtomatis = i == 1),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: Text(
+                        'Redupkan layar',
+                        style: TextStyle(
+                          color: Color(0xB3FFFFFF),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    Slider(
+                      value: _setelan.redup,
+                      min: 0,
+                      max: 0.7,
+                      activeColor: K.primary,
+                      onChanged: (v) => ubah(() => _setelan.redup = v),
+                    ),
+                  ],
                 ),
-                _Pilihan(
-                  'Resolusi gambar',
-                  [for (final q in KualitasGambar.values) q.label],
-                  _setelan.kualitas.index,
-                  (i) =>
-                      ubah(() => _setelan.kualitas = KualitasGambar.values[i]),
-                ),
-                _Pilihan(
-                  'Arah baca',
-                  [for (final a in ArahBaca.values) a.label],
-                  _setelan.arah.index,
-                  (i) {
-                    final arahBaru = ArahBaca.values[i];
-                    if (arahBaru == _setelan.arah) return;
-                    // Konten dibuat ulang di halaman kini (Kotlin:
-                    // key(slug, arah)), zoom direset.
-                    _scroll.dispose();
-                    _page.dispose();
-                    _scroll = ScrollController()..addListener(_onScroll);
-                    _page = PageController(initialPage: _halamanKini);
-                    ubah(() {
-                      _setelan.arah = arahBaru;
-                      _skala = 1;
-                      _geserX = 0;
-                      _diAkhir = _halamanKini >= _total - 1;
-                    });
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!mounted) return;
-                      if (_vertikal && _halamanKini > 0) {
-                        unawaited(_lompatKeHalaman(_halamanKini));
-                      }
-                      _sinkronAuto();
-                    });
-                  },
-                ),
-                _Pilihan(
-                  'Jarak antar halaman',
-                  const ['Rapat', 'Berjarak'],
-                  _setelan.jarak ? 1 : 0,
-                  (i) => ubah(() => _setelan.jarak = i == 1),
-                ),
-                _Pilihan(
-                  'Layar tetap menyala',
-                  const ['Mati', 'Nyala'],
-                  _setelan.layarNyala ? 1 : 0,
-                  (i) {
-                    ubah(() => _setelan.layarNyala = i == 1);
-                    unawaited(ReaderKeepAwake.set(_setelan.layarNyala));
-                  },
-                ),
-                _Pilihan(
-                  'Auto scroll lanjut chapter',
-                  const ['Mati', 'Nyala'],
-                  _setelan.lanjutOtomatis ? 1 : 0,
-                  (i) => ubah(() => _setelan.lanjutOtomatis = i == 1),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Text('Redupkan layar', style: KyoraTeks.labelGrup),
-                ),
-                Slider(
-                  value: _setelan.redup,
-                  min: 0,
-                  max: 0.7,
-                  activeColor: K.accent,
-                  onChanged: (v) => ubah(() => _setelan.redup = v),
-                ),
-              ],
+              ),
             );
           },
         ),
@@ -904,54 +947,61 @@ class _ReaderScreenState extends State<ReaderScreen>
     final posisi = urut.indexWhere((e) => e.slug == _slug).clamp(0, 1 << 30);
     unawaited(
       _bukaSheet(
-        (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KyoraSheetHeader(
-              judul: 'Daftar chapter',
-              ikon: KyoraIcons.playlistPlay,
-              onClose: () => Navigator.pop(ctx),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(ctx).height * 0.6,
-              ),
-              child: KyoraSurface(
-                level: KyoraSurfaceLevel.surface1,
-                borderRadius: BorderRadius.circular(K.radiusBaris),
-                child: ListView.builder(
-                  controller: ScrollController(
-                    initialScrollOffset: posisi * 57.0,
+        (ctx) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Daftar chapter',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
-                  itemCount: urut.length,
-                  itemBuilder: (_, i) {
-                    final ep = urut[i];
-                    final aktif = ep.slug == _slug;
-                    return KyoraListRow(
-                      key: ValueKey(ep.slug),
-                      judul: ep.title,
-                      ikon: KyoraIcons.playlistPlay,
-                      jenis: KyoraJenisBaris.aksi,
-                      warnaIkon: aktif ? K.accentText : K.textSecondary,
-                      trailing: aktif
-                          ? Icon(
-                              KyoraIcons.checkCircle,
-                              size: 18,
-                              color: K.accentText,
-                            )
-                          : null,
-                      dividerBawah: i < urut.length - 1,
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        if (!aktif) _pindah(ep.slug);
-                      },
-                    );
-                  },
                 ),
-              ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 420),
+                  child: ListView.builder(
+                    controller: ScrollController(
+                      initialScrollOffset: posisi * 48.0,
+                    ),
+                    itemExtent: 48,
+                    itemCount: urut.length,
+                    itemBuilder: (_, i) {
+                      final ep = urut[i];
+                      final aktif = ep.slug == _slug;
+                      return InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          if (!aktif) _pindah(ep.slug);
+                        },
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            ep.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: aktif ? K.primary : Colors.white,
+                              fontSize: 14,
+                              fontWeight: aktif
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -981,13 +1031,15 @@ class _ReaderScreenState extends State<ReaderScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(KyoraIcons.cloudOff, color: K.textMuted, size: 34),
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: KyoraTeks.bodyKecil,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                     _TombolBaca(
@@ -1003,7 +1055,9 @@ class _ReaderScreenState extends State<ReaderScreen>
                 ),
               )
             else if (_loading || c == null)
-              Center(child: CircularProgressIndicator(color: K.accentText))
+              const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              )
             else if (c.images.isEmpty)
               StatusPanel(
                 title: 'Gambar chapter belum tersedia',
@@ -1028,20 +1082,13 @@ class _ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  /// Bilah atas reader: warna bar solid (tanpa blur live di atas
-  /// halaman yang digulir), judul textPrimary + chapter textMuted.
   Widget _bilahAtas(MediaQueryData mq) {
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
       child: Container(
-        decoration: BoxDecoration(
-          color: K.bar,
-          border: K.edge == null
-              ? null
-              : Border(bottom: BorderSide(color: K.edge!)),
-        ),
+        color: Colors.black.withValues(alpha: 0.8),
         padding: EdgeInsets.fromLTRB(12, mq.padding.top + 8, 12, 8),
         child: Row(
           children: [
@@ -1059,14 +1106,21 @@ class _ReaderScreenState extends State<ReaderScreen>
                     widget.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: KyoraTeks.judulBaris,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   if (_chapter != null)
                     Text(
                       _chapter!.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: KyoraTeks.caption,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 12,
+                      ),
                     ),
                 ],
               ),
@@ -1094,44 +1148,113 @@ class _ReaderScreenState extends State<ReaderScreen>
       left: 12,
       right: 12,
       bottom: mq.padding.bottom + 10,
-      child: DokBacaKyora(
-        halaman: (_tarikSlider?.toInt() ?? _halamanKini) + 1,
-        total: _total,
-        nilaiSlider: (_tarikSlider ?? _halamanKini.toDouble()).clamp(
-          0,
-          (_total - 1).clamp(1, 1 << 30).toDouble(),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(26),
         ),
-        maksSlider: (_total - 1).clamp(1, 1 << 30).toDouble(),
-        onSlider: (v) {
-          setState(() => _tarikSlider = v);
-          _sentuh();
-        },
-        onSliderSelesai: (v) {
-          setState(() => _tarikSlider = null);
-          unawaited(_lompatKeHalaman(v.toInt()));
-        },
-        adaSebelumnya: c.prev.isNotEmpty,
-        adaBerikutnya: c.next.isNotEmpty,
-        adaDaftar: adaDaftar,
-        vertikal: _vertikal,
-        autoJalan: _autoJalan,
-        kecepatan: _setelan.kecepatan,
-        onSebelumnya: () => _pindah(c.prev),
-        onBerikutnya: () => _pindah(c.next),
-        onDaftar: _bukaDaftarChapter,
-        onAuto: () => _aturAuto(!_autoJalan),
-        onKecepatan: () {
-          setState(() => _setelan.kecepatan = _setelan.kecepatan % 5 + 1);
-          _simpanSetelan();
-          _sentuh();
-        },
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: Slider(
+                      value: (_tarikSlider ?? _halamanKini.toDouble()).clamp(
+                        0,
+                        (_total - 1).clamp(1, 1 << 30).toDouble(),
+                      ),
+                      min: 0,
+                      max: (_total - 1).clamp(1, 1 << 30).toDouble(),
+                      activeColor: K.primary,
+                      onChanged: (v) {
+                        setState(() => _tarikSlider = v);
+                        _sentuh();
+                      },
+                      onChangeEnd: (v) {
+                        setState(() => _tarikSlider = null);
+                        unawaited(_lompatKeHalaman(v.toInt()));
+                      },
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 4),
+                  child: Text(
+                    '${(_tarikSlider?.toInt() ?? _halamanKini) + 1}/$_total',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _TombolIkon(
+                  KyoraIcons.skipPrevious,
+                  'Chapter sebelumnya',
+                  c.prev.isNotEmpty,
+                  () => _pindah(c.prev),
+                ),
+                _TombolIkon(
+                  KyoraIcons.playlistPlay,
+                  'Daftar chapter',
+                  adaDaftar,
+                  _bukaDaftarChapter,
+                ),
+                if (_vertikal) ...[
+                  _TombolIkon(
+                    _autoJalan ? KyoraIcons.pause : KyoraIcons.playArrow,
+                    _autoJalan ? 'Hentikan auto scroll' : 'Auto scroll',
+                    true,
+                    () => _aturAuto(!_autoJalan),
+                  ),
+                  // Ketuk untuk berganti kecepatan 1–5; hanya tampil selagi
+                  // auto scroll jalan.
+                  if (_autoJalan)
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        setState(
+                          () => _setelan.kecepatan = _setelan.kecepatan % 5 + 1,
+                        );
+                        _simpanSetelan();
+                        _sentuh();
+                      },
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Center(
+                          child: Text(
+                            '${_setelan.kecepatan}x',
+                            style: TextStyle(
+                              color: K.primary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+                _TombolIkon(
+                  KyoraIcons.skipNext,
+                  'Chapter berikutnya',
+                  c.next.isNotEmpty,
+                  () => _pindah(c.next),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Pilihan pengaturan baca: label grup + chip bersama (terpilih
-/// accentTint + centang), membungkus rapi di layar sempit/font besar.
 class _Pilihan extends StatelessWidget {
   const _Pilihan(this.judul, this.opsi, this.terpilih, this.onPilih);
   final String judul;
@@ -1145,19 +1268,40 @@ class _Pilihan extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 8),
-          child: Text(judul, style: KyoraTeks.labelGrup),
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
+          child: Text(
+            judul,
+            style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 12),
+          ),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            for (var i = 0; i < opsi.length; i++)
-              KyoraChip(
-                label: opsi[i],
-                terpilih: i == terpilih,
-                onTap: () => onPilih(i),
+            for (var i = 0; i < opsi.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(50),
+                  onTap: () => onPilih(i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: i == terpilih ? K.primary : K.secondary,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    child: Text(
+                      opsi[i],
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ),
+            ],
           ],
         ),
       ],
@@ -1180,12 +1324,12 @@ class _TombolIkon extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: aktif ? onTap : null,
         child: SizedBox(
-          width: 48,
-          height: 48,
+          width: 40,
+          height: 40,
           child: Icon(
             ikon,
             size: 22,
-            color: aktif ? K.textPrimary : K.textMuted,
+            color: Colors.white.withValues(alpha: aktif ? 1 : 0.3),
           ),
         ),
       ),
@@ -1207,10 +1351,13 @@ class _TombolBulat extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: K.surface2, shape: BoxShape.circle),
-          child: Icon(ikon, size: 18, color: K.textPrimary),
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(
+            color: K.secondary,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(ikon, size: 18, color: Colors.white),
         ),
       ),
     );
@@ -1225,146 +1372,23 @@ class _TombolBaca extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(K.radiusPil),
+      borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: K.surface2,
-          borderRadius: BorderRadius.circular(K.radiusPil),
+          color: K.secondary,
+          borderRadius: BorderRadius.circular(50),
         ),
-        child: Text(label, style: KyoraTeks.tombol),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }
-}
-
-/// Dok aksi reader (skill §9.1): pil warna bar solid berisi slider
-/// halaman + hitungan tabular, lalu baris aksi chapter/daftar/auto.
-/// Satu-satunya dok di layar baca; bilah atas adalah HUD bar terpisah.
-class DokBacaKyora extends StatelessWidget {
-  const DokBacaKyora({
-    super.key,
-    required this.halaman,
-    required this.total,
-    required this.nilaiSlider,
-    required this.maksSlider,
-    required this.onSlider,
-    required this.onSliderSelesai,
-    required this.adaSebelumnya,
-    required this.adaBerikutnya,
-    required this.adaDaftar,
-    required this.vertikal,
-    required this.autoJalan,
-    required this.kecepatan,
-    required this.onSebelumnya,
-    required this.onBerikutnya,
-    required this.onDaftar,
-    required this.onAuto,
-    required this.onKecepatan,
-  });
-
-  final int halaman, total, kecepatan;
-  final double nilaiSlider, maksSlider;
-  final ValueChanged<double> onSlider, onSliderSelesai;
-  final bool adaSebelumnya, adaBerikutnya, adaDaftar, vertikal, autoJalan;
-  final VoidCallback onSebelumnya, onBerikutnya, onDaftar, onAuto, onKecepatan;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: K.bar,
-      borderRadius: BorderRadius.circular(28),
-      border: K.edge == null ? null : Border.all(color: K.edge!),
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 32,
-                child: Slider(
-                  value: nilaiSlider,
-                  min: 0,
-                  max: maksSlider,
-                  activeColor: K.accent,
-                  onChanged: onSlider,
-                  onChangeEnd: onSliderSelesai,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 10, right: 4),
-              child: Text(
-                '$halaman/$total',
-                maxLines: 1,
-                style: TextStyle(
-                  color: K.textPrimary,
-                  fontSize: 12,
-                  fontFeatures: KyoraTeks.fiturAngkaTabular,
-                ),
-              ),
-            ),
-          ],
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _TombolIkon(
-              KyoraIcons.skipPrevious,
-              'Chapter sebelumnya',
-              adaSebelumnya,
-              onSebelumnya,
-            ),
-            _TombolIkon(
-              KyoraIcons.playlistPlay,
-              'Daftar chapter',
-              adaDaftar,
-              onDaftar,
-            ),
-            if (vertikal) ...[
-              _TombolIkon(
-                autoJalan ? KyoraIcons.pause : KyoraIcons.playArrow,
-                autoJalan ? 'Hentikan auto scroll' : 'Auto scroll',
-                true,
-                onAuto,
-              ),
-              // Ketuk untuk berganti kecepatan 1–5; hanya tampil selagi
-              // auto scroll jalan.
-              if (autoJalan)
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onKecepatan,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: Text(
-                        '${kecepatan}x',
-                        style: TextStyle(
-                          color: K.accentText,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: KyoraTeks.fiturAngkaTabular,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-            _TombolIkon(
-              KyoraIcons.skipNext,
-              'Chapter berikutnya',
-              adaBerikutnya,
-              onBerikutnya,
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
 }

@@ -94,11 +94,10 @@ class BannerGacha extends StatefulWidget {
     required this.mengisi,
     required this.meledak,
     required this.warnaLedak,
-    this.aksen,
+    this.aksen = const Color(0xFF7052E8),
   });
   final bool mengisi, meledak;
-  final Color warnaLedak;
-  final Color? aksen;
+  final Color warnaLedak, aksen;
 
   @override
   State<BannerGacha> createState() => _BannerGachaState();
@@ -132,7 +131,7 @@ class _BannerGachaState extends State<BannerGacha>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(K.radiusKartu),
+    borderRadius: BorderRadius.circular(26),
     child: SizedBox(
       width: double.infinity,
       height: 200,
@@ -143,7 +142,7 @@ class _BannerGachaState extends State<BannerGacha>
             t: putaran.value,
             d: daya.value,
             l: ledak.value,
-            aksen: widget.aksen ?? K.accent,
+            aksen: widget.aksen,
             warnaLedak: widget.warnaLedak,
           ),
         ),
@@ -208,13 +207,9 @@ class _BannerBorderPainter extends CustomPainter {
               ..shader =
                   LinearGradient(
                     colors: [
-                      Color.lerp(
-                        Color.lerp(aksen, Colors.white, .72)!,
-                        Colors.white,
-                        nyala,
-                      )!,
-                      aksen,
-                      Color.lerp(aksen, Colors.black, .28)!,
+                      Color.lerp(const Color(0xFFD9D5FF), Colors.white, nyala)!,
+                      const Color(0xFF7052E8),
+                      const Color(0xFF563AC7),
                     ],
                   ).createShader(
                     Rect.fromPoints(
@@ -235,8 +230,8 @@ class _BannerBorderPainter extends CustomPainter {
             jalur,
             Paint()
               ..color = Color.lerp(
-                Color.lerp(aksen, Colors.black, .72)!,
-                Color.lerp(aksen, Colors.black, .28)!,
+                const Color(0xFF221B6B),
+                const Color(0xFF563AC7),
                 i / lapisan,
               )!,
           );
@@ -288,11 +283,7 @@ class _BannerBorderPainter extends CustomPainter {
           c + _arah(a, luar + h * .05),
           Paint()
             ..strokeWidth = h * .006
-            ..color = Color.lerp(
-              aksen,
-              Colors.white,
-              .8,
-            )!.withValues(alpha: maju * d),
+            ..color = const Color(0xFFE3E0FF).withValues(alpha: maju * d),
         );
       }
     }
@@ -418,13 +409,13 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
     final gaya = _semua[_indeks.clamp(0, _semua.length - 1)];
     final wakil = gaya.value.$2.first;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(K.radiusKartu),
+      borderRadius: BorderRadius.circular(28),
       child: SizedBox(
         width: double.infinity,
         height: 200,
         child: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: wakil),
-          duration: Duration(milliseconds: widget.mengisi ? 200 : 260),
+          duration: Duration(milliseconds: widget.mengisi ? 200 : 800),
           builder: (_, aksen, _) => Stack(
             alignment: Alignment.center,
             children: [
@@ -444,7 +435,7 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                 ),
               ),
               AnimatedSwitcher(
-                duration: Duration(milliseconds: widget.mengisi ? 160 : 240),
+                duration: Duration(milliseconds: widget.mengisi ? 160 : 700),
                 child: Column(
                   key: ValueKey(_indeks),
                   mainAxisSize: MainAxisSize.min,
@@ -463,11 +454,9 @@ class _BannerGachaWarnaState extends State<BannerGachaWarna>
                       child: Text(
                         '${gaya.value.$1} · '
                         '${labelRaritasKode(raritasWarnaNama(gaya.key))}',
-                        style: const TextStyle(
-                          // Di atas artwork banner gelap: putih penuh
-                          // agar kontras caption lolos (§2.3).
-                          color: Colors.white,
-                          fontSize: 12,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .7),
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -648,10 +637,10 @@ class _BannerAltarClanState extends State<BannerAltarClan>
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(K.radiusKartu),
+    borderRadius: BorderRadius.circular(26),
     child: SizedBox(
       width: double.infinity,
-      height: 220,
+      height: 232,
       child: Stack(
         children: [
           Positioned.fill(
@@ -669,19 +658,19 @@ class _BannerAltarClanState extends State<BannerAltarClan>
             ),
           ),
           Positioned(
-            top: 8,
-            right: 8,
+            top: 4,
+            right: 6,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ChipPityKecil(
                   teks: 'L ${widget.pityLeg}/${widget.maxLeg}',
-                  warna: K.premium,
+                  warna: K.gold,
                 ),
                 const SizedBox(width: 6),
                 ChipPityKecil(
                   teks: 'M ${widget.pityMyth}/${widget.maxMyth}',
-                  warna: warnaRarityClan('M'),
+                  warna: const Color(0xFFFF4D6D),
                 ),
               ],
             ),
@@ -746,14 +735,10 @@ class _AltarClanPainter extends CustomPainter {
     canvas.drawPath(
       perisaiPath(1.06),
       Paint()
-        ..shader = LinearGradient(
+        ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Colors.white,
-            K.premium,
-            Color.lerp(K.premium, Colors.black, .45)!,
-          ],
+          colors: [Colors.white, K.gold, Color(0xFF8A5A10)],
         ).createShader(Rect.fromLTRB(c.dx - r, c.dy - r, c.dx + r, c.dy + r)),
     );
     canvas.drawPath(
@@ -766,7 +751,7 @@ class _AltarClanPainter extends CustomPainter {
               colors: [
                 warnaAksen,
                 warnaAksen.withValues(alpha: .55),
-                K.backgroundBottom,
+                const Color(0xFF161229),
               ],
             ).createShader(
               Rect.fromLTRB(c.dx - r, c.dy - r * .85, c.dx + r, c.dy + r * .95),
@@ -784,7 +769,7 @@ class _AltarClanPainter extends CustomPainter {
     );
     final denyut = 1 + .12 * math.sin(t * _tau * 4) + .22 * d;
     _berlian(canvas, c, r * .36 * denyut, Colors.white.withValues(alpha: .9));
-    _berlian(canvas, c, r * .23 * denyut, K.premium);
+    _berlian(canvas, c, r * .23 * denyut, K.gold);
     final yMahkota = c.dy - r * (1.22 + .06 * d);
     final lebarM = r * .52, tinggiM = r * .30;
     canvas.drawPath(
@@ -802,7 +787,7 @@ class _AltarClanPainter extends CustomPainter {
             const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white, K.premium],
+              colors: [Colors.white, K.gold],
             ).createShader(
               Rect.fromLTRB(
                 c.dx - lebarM,
@@ -824,7 +809,7 @@ class _AltarClanPainter extends CustomPainter {
         ..shader = RadialGradient(
           colors: [
             warnaAksen.withValues(alpha: .26 + .28 * d),
-            K.premium.withValues(alpha: .06 + .16 * d),
+            K.gold.withValues(alpha: .06 + .16 * d),
             Colors.transparent,
           ],
         ).createShader(Rect.fromCircle(center: pusat, radius: w * .62)),
@@ -857,7 +842,7 @@ class _AltarClanPainter extends CustomPainter {
           pusat + _arah(sudut, jarakLuar + h * .055),
           Paint()
             ..strokeWidth = h * .0065
-            ..color = (i.isEven ? K.premium : warnaAksen).withValues(
+            ..color = (i.isEven ? K.gold : warnaAksen).withValues(
               alpha: maju * d,
             ),
         );

@@ -6,7 +6,6 @@ import 'package:kyora/state/app_state.dart';
 import 'package:kyora/ui/screens/profile_screen.dart';
 import 'package:kyora/ui/screens/profile_settings_screen.dart';
 import 'package:kyora/ui/theme.dart';
-import 'package:kyora/ui/widgets/kyora_komponen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,9 +92,9 @@ void main() {
     app.userXp = 123456;
     await mount(tester, const ProfileScreen());
 
-    expect(find.text('Bookmark'), findsOneWidget);
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Selesai'), findsOneWidget);
+    expect(find.text('BOOKMARK'), findsOneWidget);
+    expect(find.text('RIWAYAT'), findsOneWidget);
+    expect(find.text('SELESAI'), findsOneWidget);
     // Level hanya di kartu level, tidak dobel di statistik/badge.
     expect(find.text('LEVEL'), findsNothing);
     expect(find.text('EXP'), findsNothing);
@@ -130,13 +129,14 @@ void main() {
     expect(find.text('Edit Profil'), findsOneWidget);
     expect(find.text('@nakama_uji_panjang'), findsWidgets);
 
-    KyoraTombol simpan() =>
-        tester.widget<KyoraTombol>(find.widgetWithText(KyoraTombol, 'Simpan'));
-    expect(simpan().onTap, isNull);
+    FilledButton simpan() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Simpan'),
+    );
+    expect(simpan().onPressed, isNull);
     await tester.ensureVisible(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, 'Nama Baru');
     await tester.pump();
-    expect(simpan().onTap, isNotNull);
+    expect(simpan().onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 

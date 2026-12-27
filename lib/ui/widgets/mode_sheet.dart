@@ -12,8 +12,7 @@ const modeKonten = [
   ('manhua', 'Manhua', 'Baca komik Tiongkok', KyoraIcons.image),
 ];
 
-/// Lembar ganti mode konten (skill §9.2): daftar grup §8, mode aktif
-/// bercentang aksen. Terjangkau dari Home dan semua layar mode.
+/// Popup ganti mode, sama isinya dengan PopupGantiMode di Kyora Kotlin.
 Future<String?> pilihMode(BuildContext context, String kini) =>
     showKyoraSheet<String>(
       context,
@@ -26,26 +25,23 @@ Future<String?> pilihMode(BuildContext context, String kini) =>
             ikon: KyoraIcons.apps,
             onClose: () => Navigator.pop(sheet),
           ),
-          KyoraListGroup(
-            jarakBawah: 0,
-            baris: [
-              for (final (id, label, ket, ikon) in modeKonten)
-                KyoraListRow(
-                  judul: label,
-                  subjudul: ket,
-                  ikon: ikon,
-                  jenis: KyoraJenisBaris.pilihan,
+          for (final (id, label, ket, ikon) in modeKonten)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: id == kini ? K.accent.withValues(alpha: .28) : K.surface,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  leading: Icon(ikon),
+                  title: Text(label),
+                  subtitle: Text(ket),
                   trailing: id == kini
-                      ? Icon(
-                          KyoraIcons.checkCircle,
-                          size: 20,
-                          color: K.accentText,
-                        )
-                      : const SizedBox(width: 20),
+                      ? const Icon(KyoraIcons.checkCircle)
+                      : null,
                   onTap: () => Navigator.pop(sheet, id),
                 ),
-            ],
-          ),
+              ),
+            ),
         ],
       ),
     );
