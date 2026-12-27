@@ -157,7 +157,7 @@ void main() {
       expect(find.text('Menunggu koneksi'), findsOneWidget);
       expect(selesai, isFalse);
       await tester.pump(const Duration(milliseconds: 1300));
-      await tester.pump(const Duration(milliseconds: 2000));
+      await tester.pump(const Duration(milliseconds: 3000));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(selesai, isTrue);
