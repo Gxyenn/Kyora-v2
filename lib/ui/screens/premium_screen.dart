@@ -170,7 +170,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Timer? _ticker;
   String? _kedaluwarsaDitangani;
   Uint8List? _buktiBytes;
-  String _buktiNama = '';
   final _catatan = TextEditingController();
   final Set<String> _qrisTersimpan = {};
   final Set<String> _qrisMenyimpan = {};
@@ -375,7 +374,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
     }
     setState(() {
       _buktiBytes = Uint8List.fromList(bytes);
-      _buktiNama = pick.name;
     });
   }
 
@@ -406,7 +404,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
       if (!mounted) return;
       setState(() {
         _buktiBytes = null;
-        _buktiNama = '';
         _catatan.clear();
         _langkahManual = 0;
       });
