@@ -23,13 +23,6 @@ import '../kyora_icons.dart';
 
 const int _heroSlides = 3;
 
-/// Pasangan gradien pil genre, dipakai bergiliran.
-const List<List<Color>> _warnaGenre = [
-  [Color(0xFF7B3FB5), Color(0xFFC0498F)],
-  [Color(0xFF2876B5), Color(0xFF2F9E9A)],
-  [Color(0xFF5B4BD6), Color(0xFF8B5CF6)],
-  [Color(0xFFB4532A), Color(0xFFC98A1E)],
-];
 const Duration _heroInterval = Duration(milliseconds: 5200);
 
 /// Beranda Kyora — port `HomeScreen.kt`.
@@ -388,12 +381,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   unggulan: true,
                   onTap: _showAllGenres,
                 ),
-                for (final (i, g) in _genres.take(8).indexed)
-                  _GenrePill(
-                    label: g.name,
-                    warna: _warnaGenre[i % _warnaGenre.length],
-                    onTap: () => _openGenre(g),
-                  ),
+                for (final g in _genres.take(8))
+                  _GenrePill(label: g.name, onTap: () => _openGenre(g)),
               ],
             ),
           ),
@@ -550,61 +539,22 @@ class _SkeletonHero extends StatelessWidget {
   );
 }
 
-/// Skeleton rail Update Terbaru seukuran `AnimeRail` asli: tinggi 259,
-/// ubin lebar 130 (poster 2:3 radius 14 + judul 2 baris + sub),
-/// jarak antar ubin 12, mulai dari padding layar.
+/// Skeleton rail Update Terbaru seukuran kartu asli: 130×232 radius 22.
 class _SkeletonRail extends StatelessWidget {
   const _SkeletonRail({required this.pad});
   final double pad;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 259,
-    child: ListView(
+    height: 232,
+    child: ListView.separated(
       scrollDirection: Axis.horizontal,
       physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.only(left: pad),
-      children: [
-        for (var i = 0; i < 3; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
-          const SizedBox(
-            width: 130,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AspectRatio(aspectRatio: 2 / 3, child: Skeleton(radius: 14)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 32,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Skeleton(height: 12, radius: 4),
-                            SizedBox(height: 8),
-                            FractionallySizedBox(
-                              widthFactor: 0.65,
-                              child: Skeleton(height: 12, radius: 4),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      FractionallySizedBox(
-                        widthFactor: 0.4,
-                        child: Skeleton(height: 12, radius: 4),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
+      padding: EdgeInsets.symmetric(horizontal: pad),
+      itemCount: 3,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (_, _) =>
+          const Skeleton(width: 130, height: 232, radius: 22),
     ),
   );
 }
@@ -1016,58 +966,50 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre bergradien. Pil "All Genres" memakai gradien aksen.
+/// Satu pil genre: padding 12/8, teks 12.5 SemiBold. Pil unggulan
+/// "All Genres" berikon petak + isian aksen 16%; pil biasa permukaan
+/// kartu tanpa panah (chip bukan baris navigasi).
 class _GenrePill extends StatelessWidget {
   const _GenrePill({
     required this.label,
     required this.onTap,
-    this.warna,
     this.unggulan = false,
   });
 
   final String label;
   final VoidCallback onTap;
-  final List<Color>? warna;
   final bool unggulan;
 
   @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(14);
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: warna == null ? K.primaryBrush : K.kilapBrush(warna!),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (unggulan) ...[
-                  const Icon(KyoraIcons.apps, size: 13, color: Colors.white),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) => Material(
+    color: unggulan ? K.accent.withValues(alpha: .16) : K.surface,
+    borderRadius: BorderRadius.circular(50),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(50),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (unggulan) ...[
+              Icon(KyoraIcons.apps, size: 13, color: K.accent),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: unggulan ? K.accent : K.secondaryText,
+                fontSize: 12.5,
+                fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
+              ),
             ),
-          ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.

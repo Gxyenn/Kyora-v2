@@ -321,7 +321,7 @@ void main() {
     final dock = tester.widget<Material>(dockFinder);
     final rect = tester.getRect(dockFinder);
     expect(dock.shape, isNull);
-    expect(dock.color, const Color(0xFF211E31));
+    expect(dock.color, K.sheetSurface);
     expect(dock.borderRadius, BorderRadius.circular(26));
     expect(rect.left, dimens.navBarPaddingH);
     expect(size.width - rect.right, dimens.navBarPaddingH);

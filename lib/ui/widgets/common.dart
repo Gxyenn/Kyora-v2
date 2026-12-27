@@ -488,6 +488,86 @@ class Tag extends StatelessWidget {
   );
 }
 
+/// Port `KartuUpdate` Kotlin: kartu radius 22, poster penuh setinggi 174,
+/// lencana episode di kiri bawah, judul dua baris di dalam kartu.
+class KartuUpdate extends StatelessWidget {
+  const KartuUpdate(this.anime, {super.key, required this.onTap});
+  final Anime anime;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ep = episodeBadgeText(anime.episode);
+    return Semantics(
+      button: true,
+      label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: ColoredBox(
+            color: K.kartuTipis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 174,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Poster(anime.poster, label: judul(anime)),
+                      if (ep != null)
+                        Positioned(
+                          left: 9,
+                          bottom: 9,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .65),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                    child: Text(
+                      judul(anime),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 12,
+                        height: 15.5 / 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class AnimeRail extends StatelessWidget {
   const AnimeRail(
     this.items, {
@@ -500,12 +580,12 @@ class AnimeRail extends StatelessWidget {
   final ValueChanged<Anime> onOpen;
   final bool ranked;
 
-  /// Bungkus tiap ubin dengan kartu membulat (dipakai Beranda).
+  /// Pakai [KartuUpdate] (rail Update Terbaru di Beranda).
   final bool berkartu;
   @override
   Widget build(BuildContext context) => SizedBox(
     // Lebar 130: poster 2:3 = 195, judul 2 baris + subjudul di bawahnya.
-    height: 259,
+    height: berkartu ? 232 : 259,
     child: ListView.separated(
       padding: EdgeInsets.symmetric(
         horizontal: KyoraDimensScope.of(context).paddingLayar,
@@ -513,20 +593,15 @@ class AnimeRail extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(width: 12),
-      itemBuilder: (_, i) => Container(
+      itemBuilder: (_, i) => SizedBox(
         width: 130,
-        padding: berkartu ? const EdgeInsets.all(4) : EdgeInsets.zero,
-        decoration: berkartu
-            ? BoxDecoration(
-                color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(18),
-              )
-            : null,
-        child: AnimeTile(
-          items[i],
-          onTap: () => onOpen(items[i]),
-          rank: ranked ? i + 1 : null,
-        ),
+        child: berkartu
+            ? KartuUpdate(items[i], onTap: () => onOpen(items[i]))
+            : AnimeTile(
+                items[i],
+                onTap: () => onOpen(items[i]),
+                rank: ranked ? i + 1 : null,
+              ),
       ),
     ),
   );

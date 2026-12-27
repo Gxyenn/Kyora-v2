@@ -54,7 +54,7 @@ class KyoraNavBar extends StatelessWidget {
               ],
             ),
             child: Material(
-              color: const Color(0xFF211E31),
+              color: K.sheetSurface,
               borderRadius: BorderRadius.circular(26),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
