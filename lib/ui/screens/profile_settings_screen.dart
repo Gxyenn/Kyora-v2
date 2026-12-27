@@ -15,6 +15,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_backdrop.dart';
 import '../widgets/tag_user.dart';
+import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
 import 'background_adjust_screen.dart';
 import 'image_crop_screen.dart';
