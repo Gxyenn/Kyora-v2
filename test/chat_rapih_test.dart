@@ -117,9 +117,13 @@ void main() {
         expect(find.byTooltip('Tema obrolan'), findsNothing);
         expect(find.text('Halo semua'), findsOneWidget);
         expect(find.byType(BarInputChat), findsOneWidget);
-        expect(find.byTooltip('Stiker & GIF'), findsOneWidget);
-        expect(find.byTooltip('Foto'), findsOneWidget);
-        expect(find.byTooltip('Gift Premium'), findsOneWidget);
+        expect(find.byTooltip('Tambah'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tambah'));
+        await tester.pumpAndSettle();
+        expect(find.text('Stiker & GIF'), findsOneWidget);
+        expect(find.text('Foto'), findsOneWidget);
+        // Tamu tanpa Premium tidak ditawari gift.
+        expect(find.text('Gift Premium'), findsNothing);
 
         // Gelembung orang lain memakai token kaca tipis, tanpa gradien.
         final gelembung = tester

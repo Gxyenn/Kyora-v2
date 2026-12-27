@@ -16,7 +16,7 @@ export 'kyora_logo.dart';
 void message(BuildContext context, Object error) {
   ScaffoldMessenger.of(
     context,
-  ).showSnackBar(SnackBar(content: Text(friendlyError(error))));
+  ).showSnackBar(SnackBar(content: Text(error is String ? error : friendlyError(error))));
 }
 
 Future<T?> openPage<T>(BuildContext context, Widget page) =>

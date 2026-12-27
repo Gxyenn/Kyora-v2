@@ -43,7 +43,6 @@ class ChatDock extends StatelessWidget {
     decoration: BoxDecoration(
       color: K.chatBar,
       borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: K.hairlineSoft),
       boxShadow: const [
         BoxShadow(color: Colors.black54, blurRadius: 14, offset: Offset(0, 4)),
       ],
@@ -90,6 +89,40 @@ class TombolChat extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Satu pilihan di menu tombol +.
+typedef AksiTambah = ({IconData ikon, String label, VoidCallback onTap});
+
+/// Tombol + di bar input: diketuk memunculkan pilihan di atasnya.
+class TombolTambahChat extends StatelessWidget {
+  const TombolTambahChat({super.key, required this.aksi, this.aktif = true});
+  final List<AksiTambah> aksi;
+  final bool aktif;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    alignmentOffset: const Offset(0, 8),
+    style: MenuStyle(
+      backgroundColor: const WidgetStatePropertyAll(K.sheetSurface),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    ),
+    menuChildren: [
+      for (final a in aksi)
+        MenuItemButton(
+          leadingIcon: Icon(a.ikon, size: K.ikonMenu, color: K.accent),
+          onPressed: a.onTap,
+          child: Text(a.label, style: const TextStyle(color: K.text)),
+        ),
+    ],
+    builder: (context, menu, _) => TombolChat(
+      KyoraIcons.plus,
+      'Tambah',
+      aktif ? () => menu.isOpen ? menu.close() : menu.open() : null,
+    ),
+  );
 }
 
 /// Tombol kirim chat: satu-satunya aksen berwarna di bar input.

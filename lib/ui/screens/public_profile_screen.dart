@@ -518,8 +518,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Kirim gift Premium',
+              if (context.read<AppState>().user?.isPremium ?? false)
+                IconButton(
+                  tooltip: 'Kirim gift Premium',
                 onPressed: _busy
                     ? null
                     : () async {

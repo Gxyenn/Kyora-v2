@@ -70,7 +70,6 @@ BoxDecoration _kartu({double radius = K.radiusKartu, Color? warna}) =>
     BoxDecoration(
       color: warna ?? K.kartuTipis,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: K.hairlineSoft),
     );
 
 enum _TabPremium {
@@ -370,8 +369,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
     if (pick == null || !mounted) return;
     final bytes = await pick.readAsBytes();
     if (!mounted) return;
-    if (bytes.length > 5 * 1024 * 1024) {
-      message(context, const AppFailure('Ukuran bukti maksimal 5 MB.'));
+    if (bytes.length > 4 * 1024 * 1024) {
+      message(context, const AppFailure('Ukuran bukti maksimal 4 MB.'));
       return;
     }
     setState(() {
@@ -386,8 +385,11 @@ class _PremiumScreenState extends State<PremiumScreen> {
     setState(() => _busy = true);
     try {
       final cloud = context.read<AppState>().cloud;
-      final mime = _buktiNama.toLowerCase().endsWith('.png')
+      // Jenis dibaca dari isi berkas: server menolak bila tidak cocok.
+      final mime = bytes.length > 12 && bytes[0] == 0x89 && bytes[1] == 0x50
           ? 'image/png'
+          : bytes.length > 12 && bytes[0] == 0x52 && bytes[8] == 0x57
+          ? 'image/webp'
           : 'image/jpeg';
       final url = await cloud.uploadMedia(bytes, mime, 'bukti');
       try {
@@ -516,7 +518,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
       decoration: BoxDecoration(
         color: K.success.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(K.radiusListCard),
-        border: Border.all(color: K.hairlineSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -566,7 +567,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
       decoration: BoxDecoration(
         color: K.kartuTipis,
         borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: K.hairlineSoft),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -913,7 +913,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(K.radiusListCard),
-              border: Border.all(color: K.hairlineSoft),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Column(
@@ -1615,15 +1614,15 @@ class _PremiumScreenState extends State<PremiumScreen> {
               fillColor: K.input,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(K.radiusInput),
-                borderSide: const BorderSide(color: K.hairline),
+                borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(K.radiusInput),
-                borderSide: const BorderSide(color: K.hairline),
+                borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(K.radiusInput),
-                borderSide: BorderSide(color: K.accent),
+                borderSide: BorderSide.none,
               ),
             ),
           ),
@@ -1722,7 +1721,6 @@ class _PremiumScreenState extends State<PremiumScreen> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: K.hairlineSoft),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(

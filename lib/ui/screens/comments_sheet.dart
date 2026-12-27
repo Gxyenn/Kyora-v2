@@ -766,7 +766,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
         12,
       ),
       children: [
-        if (user != null) ...[
+        if (user != null && user.isPremium) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(

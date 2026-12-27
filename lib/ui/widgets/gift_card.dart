@@ -33,11 +33,32 @@ class _GiftCardState extends State<GiftCard> {
   GiftStatus? _status;
   bool _loading = true, _claiming = false;
   String? _error;
+  Timer? _poll, _hitung;
+  int _bukaPada = 0;
+
+  int get _tunggu {
+    final ms = _bukaPada - DateTime.now().millisecondsSinceEpoch;
+    return ms <= 0 ? 0 : (ms + 999) ~/ 1000;
+  }
 
   @override
   void initState() {
     super.initState();
     _load();
+    _poll = Timer.periodic(const Duration(seconds: 15), (t) {
+      if (_status?.selesai == true) {
+        t.cancel();
+      } else {
+        _load();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _hitung?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -50,9 +71,19 @@ class _GiftCardState extends State<GiftCard> {
         _status = map[widget.giftId];
         _loading = false;
         _error = _status == null ? 'Giveaway tidak ditemukan.' : null;
+        _bukaPada =
+            DateTime.now().millisecondsSinceEpoch + (_status?.claimInMs ?? 0);
       });
+      _hitung?.cancel();
+      if (_tunggu > 0) {
+        _hitung = Timer.periodic(const Duration(seconds: 1), (t) {
+          if (_tunggu == 0) t.cancel();
+          if (mounted) setState(() {});
+        });
+      }
     } catch (e) {
       if (!mounted) return;
+      // Penyegaran berkala yang gagal tidak mengganti kartu yang sudah tampil.
       setState(() {
         _error = friendlyError(e);
         _loading = false;
@@ -235,7 +266,7 @@ class _GiftCardState extends State<GiftCard> {
                 )
               else if (bisaKlaim)
                 FilledButton(
-                  onPressed: _claiming ? null : _claim,
+                  onPressed: _claiming || _tunggu > 0 ? null : _claim,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 34),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -249,7 +280,7 @@ class _GiftCardState extends State<GiftCard> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Klaim'),
+                      : Text(_tunggu > 0 ? 'Klaim · $_tunggu' : 'Klaim'),
                 )
               else if (s.claimClosed)
                 const Tooltip(
@@ -286,6 +317,7 @@ class _GiftDialogState extends State<GiftDialog> {
   final _target = TextEditingController();
   int _days = 1;
   int _slots = 1;
+  final _hari = TextEditingController(text: '1');
   bool _sending = false;
   String? _error;
   List<ChatPerson> _results = [];
@@ -295,6 +327,7 @@ class _GiftDialogState extends State<GiftDialog> {
   void dispose() {
     _message.dispose();
     _target.dispose();
+    _hari.dispose();
     super.dispose();
   }
 
@@ -314,6 +347,12 @@ class _GiftDialogState extends State<GiftDialog> {
     final targetId = widget.fixedTarget ?? _picked?.id ?? '';
     if (personal && targetId.isEmpty) {
       setState(() => _error = 'Pilih akun penerima terlebih dahulu.');
+      return;
+    }
+    // Pribadi tanpa batas (pagar teknis server), giveaway maks 30 hari.
+    final maks = personal ? 36500 : 30;
+    if (_days < 1 || _days > maks) {
+      setState(() => _error = 'Jumlah hari harus 1–$maks.');
       return;
     }
     setState(() {
@@ -346,6 +385,8 @@ class _GiftDialogState extends State<GiftDialog> {
   @override
   Widget build(BuildContext context) {
     final personal = widget.contextKind == 'profil';
+    final dibagikan = _days * (personal ? 1 : _slots);
+    final biaya = dibagikan + (dibagikan + 1) ~/ 2;
     return AlertDialog(
       backgroundColor: K.sheetSurface,
       title: Text(personal ? 'Gift Premium pribadi' : 'Giveaway Premium'),
@@ -356,11 +397,15 @@ class _GiftDialogState extends State<GiftDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Setengah hari Premium yang dibagikan dipotong dari masa aktif pemberi.',
-                style: TextStyle(color: K.muted, fontSize: 11, height: 1.35),
+              Text(
+                'Premium kamu terpotong $biaya hari (termasuk potongan 50%).',
+                style: const TextStyle(
+                  color: K.muted,
+                  fontSize: 11,
+                  height: 1.35,
+                ),
               ),
-              if (personal) ...[
+              if (personal && widget.fixedTarget == null) ...[
                 const SizedBox(height: 12),
                 TextField(
                   controller: _target,
@@ -408,9 +453,22 @@ class _GiftDialogState extends State<GiftDialog> {
                     ChoiceChip(
                       label: Text('$d hari'),
                       selected: _days == d,
-                      onSelected: (_) => setState(() => _days = d),
+                      onSelected: (_) => setState(() {
+                        _days = d;
+                        _hari.text = '$d';
+                      }),
                     ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _hari,
+                keyboardType: TextInputType.number,
+                onChanged: (v) =>
+                    setState(() => _days = int.tryParse(v.trim()) ?? 0),
+                decoration: InputDecoration(
+                  labelText: personal ? 'Jumlah hari' : 'Jumlah hari (maks 30)',
+                ),
               ),
               if (!personal) ...[
                 const SizedBox(height: 12),
@@ -427,7 +485,7 @@ class _GiftDialogState extends State<GiftDialog> {
                       onPressed: _slots > 1
                           ? () => setState(() => _slots--)
                           : null,
-                      icon: const Icon(KyoraIcons.close, size: 16),
+                      icon: const Text('−', style: TextStyle(fontSize: 20)),
                     ),
                     Text(
                       '$_slots',
@@ -446,7 +504,7 @@ class _GiftDialogState extends State<GiftDialog> {
               const SizedBox(height: 10),
               TextField(
                 controller: _message,
-                maxLength: 160,
+                maxLength: 100,
                 decoration: const InputDecoration(
                   labelText: 'Pesan (opsional)',
                   counterText: '',

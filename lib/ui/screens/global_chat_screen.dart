@@ -1136,6 +1136,38 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     ),
   );
 
+  void _bukaStiker() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: K.sheetSurface,
+    builder: (_) => StickerGifSheet(
+      jenisUpload: widget.peer == null ? 'chat_global' : 'chat_pb',
+      onSend: _kirimStiker,
+    ),
+  );
+
+  Future<void> _buatPolling() async {
+    final poll = await showDialog<ChatPoll>(
+      context: context,
+      builder: (_) => const PollDialog(),
+    );
+    if (poll != null) await _kirimPoll(poll);
+  }
+
+  Future<void> _bukaGift() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => GiftDialog(
+        contextKind: widget.peer == null ? 'chat_global' : 'profil',
+        roomId: _roomId ?? '',
+        fixedTarget: widget.peer?.id,
+      ),
+    );
+    if (ok != true || !mounted) return;
+    if (widget.peer != null) message(context, 'Gift Premium terkirim.');
+    await _refresh();
+  }
+
   Widget _composer(double pad) {
     final target = _edit ?? _reply;
     final waiting = _edit == null && _cooldown > 0;
@@ -1220,59 +1252,32 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
         ],
         kiri: [
-          if (_edit == null && !announcement)
-            TombolChat(
-              KyoraIcons.sticker,
-              'Stiker & GIF',
-              _sending
-                  ? null
-                  : () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: K.sheetSurface,
-                      builder: (_) => StickerGifSheet(
-                        jenisUpload: widget.peer == null
-                            ? 'chat_global'
-                            : 'chat_pb',
-                        onSend: _kirimStiker,
-                      ),
-                    ),
-            ),
           if (_edit == null)
-            TombolChat(KyoraIcons.image, 'Foto', _sending ? null : _pilihFoto),
-          if (_edit == null && announcement && owner)
-            TombolChat(
-              KyoraIcons.campaign,
-              'Buat polling',
-              _sending
-                  ? null
-                  : () async {
-                      final poll = await showDialog<ChatPoll>(
-                        context: context,
-                        builder: (_) => const PollDialog(),
-                      );
-                      if (poll != null) await _kirimPoll(poll);
-                    },
-            ),
-          if (_edit == null && !announcement)
-            TombolChat(
-              KyoraIcons.gift,
-              'Gift Premium',
-              _sending
-                  ? null
-                  : () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => GiftDialog(
-                          contextKind: widget.peer == null
-                              ? 'chat_global'
-                              : 'profil',
-                          roomId: _roomId ?? '',
-                          fixedTarget: widget.peer?.id,
-                        ),
-                      );
-                      if (ok == true) await _refresh();
-                    },
+            TombolTambahChat(
+              aktif: !_sending,
+              aksi: [
+                if (!announcement)
+                  (
+                    ikon: KyoraIcons.sticker,
+                    label: 'Stiker & GIF',
+                    onTap: _bukaStiker,
+                  ),
+                (ikon: KyoraIcons.image, label: 'Foto', onTap: _pilihFoto),
+                if (announcement && owner)
+                  (
+                    ikon: KyoraIcons.campaign,
+                    label: 'Buat polling',
+                    onTap: _buatPolling,
+                  ),
+                // Gift hanya untuk akun yang masih punya sisa Premium.
+                if (!announcement &&
+                    (context.read<AppState>().user?.isPremium ?? false))
+                  (
+                    ikon: KyoraIcons.gift,
+                    label: 'Gift Premium',
+                    onTap: _bukaGift,
+                  ),
+              ],
             ),
         ],
       ),
