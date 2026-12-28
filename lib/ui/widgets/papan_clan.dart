@@ -428,9 +428,9 @@ class _PapanClanState extends State<PapanClan> {
   }
 }
 
-/// Baris clan berperingkat (`BarisClanPeringkat` Kotlin): plat pita sudut
-/// kiri membulat 18 ujung kanan meruncing 16, garis aksen kiri, banner clan
-/// + semburat warna, badge 35, nama 14.5, Lv emas + tingkat, sub anggota/EXP.
+/// Baris clan berperingkat: plat pita sudut kiri membulat 18 ujung kanan
+/// meruncing 16, garis aksen kiri, banner clan + semburat warna, badge 35,
+/// nama 14.5, Lv emas + tingkat, anggota, dan EXP sebagai pil kaca kanan.
 class _BarisClanPeringkat extends StatelessWidget {
   const _BarisClanPeringkat({required this.clan, required this.onTap});
 
@@ -565,7 +565,7 @@ class _BarisClanPeringkat extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            '${c.memberCount} anggota · ${formatRupiah(c.totalXp)} EXP',
+                            '${c.memberCount} anggota',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -574,6 +574,27 @@ class _BarisClanPeringkat extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: K.kartuTipis,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Text(
+                        '${formatRupiah(c.totalXp)} EXP',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],

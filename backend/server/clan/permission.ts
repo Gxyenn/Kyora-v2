@@ -73,8 +73,8 @@ export const MATRIKS_IZIN: Readonly<Record<RoleClan, readonly IzinClan[]>> = {
   member: [],
 };
 
-/** Slot Leader per clan: 1 Pemilik + 1 Leader tambahan (sama dengan `kyora_clan_role_quota`). */
-export const SLOT_LEADER_CLAN = 2;
+/** Slot Leader per clan: hanya 1, yaitu Pemilik (sama dengan `kyora_clan_role_quota`). */
+export const SLOT_LEADER_CLAN = 1;
 
 /** Harga satu slot anggota (Kyrstal dari kas clan) dan batas slot tambahan. */
 export const HARGA_SLOT_ANGGOTA = 5000;
@@ -90,8 +90,10 @@ export const bisaKelolaTarget = (actorRole: RoleClan, targetRole: RoleClan): boo
   PERINGKAT_ROLE[actorRole] > PERINGKAT_ROLE[targetRole];
 
 /**
- * Aturan ganti role (sama dengan `kyora_clan_change_role`). Role `leader` hanya bisa diberikan atau
- * dicabut oleh Pemilik clan ([pemilik] = true); selain itu role baru dan target wajib di bawah pelaku.
+ * Aturan ganti role (sama dengan `kyora_clan_change_role`). Slot Leader hanya 1 (Pemilik), jadi
+ * role `leader` tidak pernah diberikan lewat ganti role — berpindah lewat transfer kepemimpinan.
+ * Pemilik tetap boleh menurunkan Leader lama yang kelebihan slot; selain itu role baru dan
+ * target wajib di bawah pelaku.
  */
 export const bisaUbahKeRole = (
   actorRole: RoleClan,
@@ -100,7 +102,7 @@ export const bisaUbahKeRole = (
   pemilik = false,
 ): boolean => {
   if (pemilik && actorRole === "leader") {
-    return newRole !== targetRole;
+    return newRole !== "leader" && newRole !== targetRole;
   }
   return newRole !== "leader" &&
     PERINGKAT_ROLE[actorRole] > PERINGKAT_ROLE[targetRole] &&

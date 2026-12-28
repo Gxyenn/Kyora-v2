@@ -1014,6 +1014,14 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       member: m,
                       weeklyXp: _kontribusi[m.userId]?.weeklyXp ?? 0,
                       totalXp: _kontribusi[m.userId]?.totalXp ?? 0,
+                      totalDonated:
+                          _donasi[m.userId] ??
+                          _kontribusi[m.userId]?.totalDonated ??
+                          0,
+                      clan: p.clan,
+                      levelClan: p.clan.unlockAll
+                          ? p.clan.levelBadge
+                          : p.level,
                       onTap: () {
                         if (_isMyClan && _me != null) {
                           tampilSheetAnggotaClan(

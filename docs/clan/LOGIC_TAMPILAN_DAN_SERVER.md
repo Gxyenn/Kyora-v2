@@ -194,17 +194,17 @@ Role clan yang sah adalah:
 
 | Role | Ranking | Permission utama |
 |---|---:|---|
-| `leader` | 50 | Semua permission clan. 2 slot Leader: 1 Pemilik (`clans.owner_id`) + 1 Leader tambahan. Hanya Pemilik yang boleh mengangkat/menurunkan Leader tambahan, transfer kepemimpinan, dan hapus clan. |
-| `vice` | 40 | `edit_clan`, `invite_member`, `review_requests`, `kick_member`, `change_role`, `post_announcement`, `pin_announcement`, `moderate_chat`; boleh jadi host nobar; boleh Summon/equip gacha. Kuota 1 + level/50. |
-| `admiral` | 30 | `invite_member`, `review_requests`, `kick_member`, `change_role` (Officer & Member), `post_announcement`, `pin_announcement`, `moderate_chat`; kontrol nobar. Kuota 1 + level/10. |
-| `officer` | 20 | `invite_member`, `review_requests`, `kick_member` (Member), `post_announcement`, `moderate_chat`; mulai/kontrol nobar. Kuota 2 + level/5. |
+| `leader` | 50 | Semua permission clan. Hanya 1 Leader, yaitu Pemilik (`clans.owner_id`). Hanya Pemilik yang boleh transfer kepemimpinan dan hapus clan. |
+| `vice` | 40 | `edit_clan`, `invite_member`, `review_requests`, `kick_member`, `change_role`, `post_announcement`, `pin_announcement`, `moderate_chat`; boleh jadi host nobar; boleh Summon/equip gacha. Kuota maks 10. |
+| `admiral` | 30 | `invite_member`, `review_requests`, `kick_member`, `change_role` (Officer & Member), `post_announcement`, `pin_announcement`, `moderate_chat`; kontrol nobar. Kuota maks 15. |
+| `officer` | 20 | `invite_member`, `review_requests`, `kick_member` (Member), `post_announcement`, `moderate_chat`; mulai/kontrol nobar. Kuota maks 20. |
 | `member` | 10 | Tidak memiliki permission pengelolaan. |
 
 Matriks final (berjenjang: role atas ⊇ role bawah) ada di `20270131_kyora_clan_slot_anggota_leader.sql` dan harus sama dengan `permission.ts`. Kick/blacklist langsung berlaku untuk role dengan peringkat lebih rendah dari pelaku. Permission yang digunakan server meliputi `edit_clan`, `edit_settings`, `disband_clan`, `transfer_leader`, `invite_member`, `review_requests`, `kick_member`, `change_role`, `post_announcement`, `pin_announcement`, `manage_wallet`, `buy_cosmetic`, dan `moderate_chat`.
 
 Client boleh menyembunyikan shortcut berdasarkan `myData.role` atau `myData.permissions`, tetapi server tetap wajib memvalidasi setiap request. Menyembunyikan tombol bukan mekanisme keamanan.
 
-Perubahan role memeriksa ranking actor terhadap target dan role baru. Role `leader` hanya bisa diberikan oleh Pemilik clan lewat perubahan role (maks 4 Leader per clan). Transfer leader memakai operasi khusus: hanya Pemilik, Pemilik lama turun menjadi vice, `owner_id` pindah.
+Perubahan role memeriksa ranking actor terhadap target dan role baru. Role `leader` tidak diberikan lewat perubahan role karena slotnya hanya 1 (Pemilik). Transfer leader memakai operasi khusus: hanya Pemilik, Pemilik lama turun ke tingkat tertinggi di bawah Leader yang kuotanya belum penuh (Vice, lalu Admiral, Officer, Member), `owner_id` pindah. Migrasi `20270214_kyora_clan_kuota_role.sql` merapikan clan yang kelebihan jabatan: Leader selain Pemilik otomatis turun menjadi Vice, dan kelebihan Vice/Admiral/Officer turun satu tingkat berjenjang.
 
 Kuota role dihitung SQL melalui `kyora_clan_role_quota`. Validasi kuota tidak boleh diganti dengan hitungan anggota di client.
 
@@ -461,7 +461,7 @@ Sebelum push perubahan clan, pastikan:
 - `.github/workflows/build-apk.yml`
 
 
-## Slot anggota berbayar dan kuota role per level
+## Slot anggota berbayar dan kuota role
 
 Migrasi `20270131_kyora_clan_slot_anggota_leader.sql`.
 
@@ -469,4 +469,4 @@ Migrasi `20270131_kyora_clan_slot_anggota_leader.sql`.
 - Beli slot: `POST /clan/:id/member-slots` `{ "amount": 1..100 }` memanggil `kyora_clan_buy_member_slots`. Harga 5.000 Kyrstal per slot dari kas clan (ledger `member_slot`), izin `manage_wallet` (Leader). Total slot tambahan maksimal 100. Slot yang dibeli tidak hilang saat clan naik level.
 - `GET /clan/config` membawa `member_slot_price`, `member_slot_max_extra`, dan `leader_slots`.
 - `GET /clan/me` membawa `membership.is_owner`; objek clan membawa `owner_id` dan `extra_member_slots`.
-- Kuota role per level (`kyora_clan_role_quota` = `kuota*Level` di `xp.ts`): Leader 4 · Vice `1 + level/50` · Admiral `1 + level/10` · Officer `2 + level/5`. Daftar level (`/clan/:id/levels`) memuat `max_leader`, `max_vice`, `max_admiral`, `max_officer`, `max_members`.
+- Kuota role tetap, tidak mengikuti level (`kyora_clan_role_quota` = `kuota*Level` di `xp.ts`, migrasi `20270214_kyora_clan_kuota_role.sql`): Leader 1 · Vice 10 · Admiral 15 · Officer 20. Daftar level (`/clan/:id/levels`) memuat `max_leader`, `max_vice`, `max_admiral`, `max_officer`, `max_members`.

@@ -602,7 +602,9 @@ class _PesanKeadaan extends StatelessWidget {
   );
 }
 
-/// Kartu peringkat: lencana angka, avatar berbingkai, nama + tag, dan skor.
+/// Kartu peringkat: sejajar dengan baris anggota clan — kartu kaca tanpa
+/// garis tepi, angka peringkat, avatar berbingkai, nama + ID publik,
+/// badge clan + tag, dan skor sebagai pil kaca di kanan.
 /// Diketuk membuka lembar intip; [aktif] menandai baris milik sendiri.
 class _KartuPeringkat extends StatelessWidget {
   const _KartuPeringkat({
@@ -618,127 +620,164 @@ class _KartuPeringkat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gayaTag = data.admin ? data.adminTagStyle : data.devTagStyle;
-    final bentuk = BorderRadius.circular(K.radiusBaris);
-    final rincian = [
-      if (data.publicId.isNotEmpty) '#${data.publicId}',
-      ?data.info,
-    ].join(' · ');
-    final isi = Row(
-      children: [
-        // Kolom tetap: angka dan avatar semua baris sejajar.
-        SizedBox(
-          width: 26,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '${data.rank}',
-              style: const TextStyle(
-                color: K.muted,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        SizedBox(
-          width: 64,
-          height: 64,
-          child: Center(
-            child: AvatarPapan(
-              url: data.avatar,
-              nama: data.nama,
-              size: 40,
-              bingkai: data.bingkai,
-              userId: data.userId,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 3,
-            children: [
-              NamaBercentangPapan(
-                nama: data.nama,
-                centang: data.centang,
-                bingkaiCentang: data.bingkaiCentang,
-                frameId: data.bingkai,
-                fontSize: 14,
-              ),
-              if (rincian.isNotEmpty)
-                Text(
-                  rincian,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
-                ),
-              // Tinggi tetap: semua baris sama tinggi, ada badge atau tidak.
-              SizedBox(
-                height: 20,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    spacing: 5,
-                    children: [
-                      // Pita tag rakitan bebas (delegasi TagUserBanner).
-                      if (data.tag.trim().isNotEmpty)
-                        RoleTag(label: data.tag, styleCode: gayaTag),
-                      // Badge clan (bila diketahui): diketuk masuk clan-nya.
-                      LencanaClanUser(data.userId, tinggi: 18, sentuhMin: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        // Lebar tetap: kolom skor rata kanan dan nama terpotong seragam.
-        SizedBox(
-          width: 88,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 3,
-            children: [
-              for (final (teks, gaya) in [
-                (
-                  data.nilai,
-                  const TextStyle(
-                    color: K.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                (data.satuan, const TextStyle(color: K.muted, fontSize: 10.5)),
-              ])
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(teks, maxLines: 1, style: gaya),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-    return Material(
-      color: aktif
-          ? Color.alphaBlend(K.accent.withValues(alpha: .16), K.card)
-          : K.card,
-      shape: RoundedRectangleBorder(
+    final bentuk = BorderRadius.circular(22);
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: bentuk,
-        side: aktif
-            ? BorderSide(color: K.accent.withValues(alpha: .6))
-            : BorderSide.none,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: aktif
+              ? [
+                  K.accent.withValues(alpha: .20),
+                  K.accent.withValues(alpha: .08),
+                ]
+              : [
+                  Colors.white.withValues(alpha: .07),
+                  Colors.white.withValues(alpha: .03),
+                ],
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
+        borderRadius: bentuk,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: isi,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              // Kolom tetap: angka peringkat semua baris sejajar.
+              SizedBox(
+                width: 26,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${data.rank}',
+                    style: const TextStyle(
+                      color: K.muted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              AvatarPapan(
+                url: data.avatar,
+                nama: data.nama,
+                size: 52,
+                bingkai: data.bingkai,
+                userId: data.userId,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 5,
+                  children: [
+                    Row(
+                      spacing: 5,
+                      children: [
+                        Flexible(
+                          child: NamaBercentangPapan(
+                            nama: data.nama,
+                            centang: data.centang,
+                            bingkaiCentang: data.bingkaiCentang,
+                            frameId: data.bingkai,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        if (data.publicId.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              '#${data.publicId}',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    // Tinggi tetap: semua baris sama tinggi, ada badge atau tidak.
+                    SizedBox(
+                      height: 26,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            // Badge clan (bila diketahui): diketuk masuk clan-nya.
+                            LencanaClanUser(data.userId, tinggi: 26, sentuhMin: 26),
+                            // Pita tag rakitan bebas (delegasi TagUserBanner).
+                            if (data.tag.trim().isNotEmpty)
+                              RoleTag(label: data.tag, styleCode: gayaTag),
+                            if (data.info != null)
+                              Text(
+                                data.info!,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: K.muted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Skor sebagai pil kaca, satuan di bawahnya; lebar tetap
+              // supaya kolom kanan rata dan nama terpotong seragam.
+              SizedBox(
+                width: 92,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 5,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: K.kartuTipis,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          data.nilai,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        data.satuan,
+                        maxLines: 1,
+                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -112,8 +112,9 @@ Deno.test("hierarki role dan permission bekerja tegas", () => {
   assert(bisaUbahKeRole("vice", "member", "officer"));
   assertEquals(bisaUbahKeRole("vice", "member", "vice"), false);
   assertEquals(bisaUbahKeRole("leader", "vice", "leader"), false);
-  // Pemilik boleh mengangkat Leader tambahan; Leader biasa tidak.
-  assert(bisaUbahKeRole("leader", "vice", "leader", true));
+  // Slot Leader hanya 1 (Pemilik): tidak ada Leader tambahan lewat ganti role,
+  // tetapi Pemilik boleh menurunkan Leader lama yang kelebihan slot.
+  assertEquals(bisaUbahKeRole("leader", "vice", "leader", true), false);
   assert(bisaUbahKeRole("leader", "leader", "vice", true));
   assertEquals(bisaUbahKeRole("leader", "leader", "vice", false), false);
 });
@@ -127,8 +128,8 @@ Deno.test("matriks izin berjenjang: role di atas punya semua izin role di bawahn
   }
 });
 
-Deno.test("slot leader 2, kuota role per level, dan harga slot anggota", async () => {
-  assertEquals(SLOT_LEADER_CLAN, 2);
+Deno.test("slot leader 1, kuota role tetap, dan harga slot anggota", async () => {
+  assertEquals(SLOT_LEADER_CLAN, 1);
   assertEquals(HARGA_SLOT_ANGGOTA, 5000);
   const rLv = await tanganiRuteClan(konteks("/clan/00000000-0000-0000-0000-000000000001/levels", "GET", buatDeps({
     rowsFn: (p) => {
@@ -140,14 +141,18 @@ Deno.test("slot leader 2, kuota role per level, dan harga slot anggota", async (
   const lv = (await rLv.json()).data;
   const akhir = lv.groups[lv.groups.length - 1].levels.at(-1);
   assertEquals(akhir.level, 1000);
-  assertEquals(akhir.max_leader, 2);
-  assertEquals(akhir.max_vice, 21);
-  assertEquals(akhir.max_admiral, 101);
-  assertEquals(akhir.max_officer, 202);
+  assertEquals(akhir.max_leader, 1);
+  assertEquals(akhir.max_vice, 10);
+  assertEquals(akhir.max_admiral, 15);
+  assertEquals(akhir.max_officer, 20);
   assertEquals(akhir.max_members, 210);
   const sql = await Deno.readTextFile(new URL("../../migrations/20270131_kyora_clan_slot_anggota_leader.sql", import.meta.url));
   assert(sql.includes("v_harga CONSTANT BIGINT := 5000"));
-  assert(sql.includes("WHEN 'leader'  THEN 4"));
+  const kuota = await Deno.readTextFile(new URL("../../migrations/20270214_kyora_clan_kuota_role.sql", import.meta.url));
+  assert(kuota.includes("WHEN 'leader'  THEN 1"));
+  assert(kuota.includes("WHEN 'vice'    THEN 10"));
+  assert(kuota.includes("WHEN 'admiral' THEN 15"));
+  assert(kuota.includes("WHEN 'officer' THEN 20"));
 });
 
 Deno.test("beli slot anggota memanggil RPC dengan jumlah valid dan menolak jumlah salah", async () => {
@@ -726,7 +731,7 @@ Deno.test("Fase 6: daftar level clan dari konstanta backend + kuota wakil", asyn
   const lv1 = d.groups[0].levels[0];
   assertEquals(lv1.level, 1);
   assertEquals(lv1.min_xp, 0);
-  assertEquals(lv1.max_vice, 1);
+  assertEquals(lv1.max_vice, 10);
   assertEquals(lv1.achieved, true);
   const lv3 = d.groups[0].levels[2];
   assertEquals(lv3.min_xp, 3000);

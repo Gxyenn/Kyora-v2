@@ -443,13 +443,13 @@ class ClanConfigData {
       createMinLevel = intOf(j['create_min_level'], 20),
       memberSlotPrice = intOf(j['member_slot_price'], 5000),
       memberSlotMaxExtra = intOf(j['member_slot_max_extra'], 1000),
-      leaderSlots = intOf(j['leader_slots'], 2);
+      leaderSlots = intOf(j['leader_slots'], 1);
   const ClanConfigData({
     this.createCostKyrstal = 1000,
     this.createMinLevel = 20,
     this.memberSlotPrice = 5000,
     this.memberSlotMaxExtra = 1000,
-    this.leaderSlots = 2,
+    this.leaderSlots = 1,
   });
   final int createCostKyrstal, createMinLevel;
   final int memberSlotPrice, memberSlotMaxExtra, leaderSlots;
@@ -1596,22 +1596,44 @@ List<Clan> urutDaftarClan(List<Clan> items, String filter) {
 /// Kapasitas anggota dari level (`kapasitasAnggotaClan` Kotlin).
 int kapasitasAnggotaClan(int level) => 10 + (level.clamp(1, 1000) ~/ 5);
 
-/// Kuota Officer/Vice/Admiral dari level (ClanBanner/ClanRoleInfo Kotlin).
-int kuotaOfficerClan(int level) => 2 + (level.clamp(1, 1000) ~/ 5);
-int kuotaViceClan(int level) => 1 + (level.clamp(1, 1000) ~/ 50);
-int kuotaAdmiralClan(int level) => 1 + (level.clamp(1, 1000) ~/ 10);
+/// Kuota jabatan clan tetap, tidak naik mengikuti level: Leader 1,
+/// Vice Leader 10, Admiral 15, Officer 20. Sama dengan
+/// `kyora_clan_role_quota` di SQL; parameter level dipertahankan supaya
+/// pemanggil lama tidak berubah.
+int kuotaOfficerClan(int _level) => 20;
+int kuotaViceClan(int _level) => 10;
+int kuotaAdmiralClan(int _level) => 15;
 
-/// Slot Leader per clan: 1 Pemilik + 1 Leader tambahan.
-const slotLeaderClan = 2;
+/// Slot Leader per clan: hanya 1, yaitu Pemilik. Leader berpindah lewat
+/// transfer kepemimpinan, bukan diangkat sebagai Leader tambahan.
+const slotLeaderClan = 1;
 
-/// Role yang boleh diberikan (`roleBisaDiberikan` Kotlin): di bawah pelaku,
-/// Leader hanya oleh Pemilik.
-List<String> roleBisaDiberikanClan(String? roleSaya, {bool pemilik = false}) =>
+/// Role yang boleh diberikan: di bawah pelaku. Leader tidak pernah
+/// diberikan lewat ganti role karena slotnya hanya untuk Pemilik.
+List<String> roleBisaDiberikanClan(String? roleSaya) =>
     [
       for (final r in const ['member', 'officer', 'admiral', 'vice'])
         if (peringkatJabatanClan(roleSaya) > peringkatJabatanClan(r)) r,
-      if (pemilik && roleSaya == 'leader') 'leader',
     ];
+
+/// Grade personal dari total donasi Kyrstal, sama dengan
+/// `kyora_clan_grade_for_donation`: grade n butuh 50·n² kumulatif,
+/// maksimal 30 (XXX).
+int gradeClanDariDonasi(int totalDonated) {
+  var grade = 0;
+  while (grade < 30 && totalDonated >= 50 * (grade + 1) * (grade + 1)) {
+    grade++;
+  }
+  return grade;
+}
+
+/// Angka romawi grade 0–30 untuk label "Grade XIX".
+String romawiGradeClan(int grade) {
+  const puluhan = ['', 'X', 'XX', 'XXX'];
+  const satuan = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+  final g = grade.clamp(0, 30);
+  return g == 0 ? '0' : '${puluhan[g ~/ 10]}${satuan[g % 10]}';
+}
 
 /// Tab Kelola Clan mengikuti izin (`KelolaClanTab` Kotlin), urutan tetap:
 /// Badge, Aktivitas, Profil, Join, Persetujuan, Role, Slot, Tinjauan,

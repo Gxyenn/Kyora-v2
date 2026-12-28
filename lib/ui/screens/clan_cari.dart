@@ -12,7 +12,7 @@ const filterClan = [
   ('new', 'Baru'),
 ];
 
-/// Baris daftar clan (`KartuClanBrowse` Kotlin): nomor 24, badge 35,
+/// Baris daftar clan: kartu kaca sejajar baris anggota, nomor 24, badge 35,
 /// nama 14.5, Lv emas + tingkat, anggota/min level, pil status kanan.
 /// Pil hanya penanda: diketuk membuka detail (gabung dari detail).
 class BarisClan extends StatelessWidget {
@@ -39,11 +39,20 @@ class BarisClan extends StatelessWidget {
     };
     final pilLabel = milikku ? 'Clanmu' : label;
     final pilWarna = milikku ? K.accent : warna;
-    return Material(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(20),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: .07),
+            Colors.white.withValues(alpha: .03),
+          ],
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

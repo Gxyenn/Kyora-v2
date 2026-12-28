@@ -368,7 +368,7 @@ void main() {
     });
 
     testWidgets(
-      'baris anggota tanpa badge clan (Kotlin) + kontributor dari seeding',
+      'baris anggota + kontributor sama-sama menampilkan badge clan',
       (tester) async {
         final clan = Clan.fromJson(clanJson());
         seedLencanaAnggotaClan(clan, ['u2']);
@@ -404,10 +404,15 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.text('KYR'), findsOneWidget);
+        // Baris anggota dan kontributor sama-sama membawa badge clan.
+        expect(find.text('KYR'), findsNWidgets(2));
+        expect(find.text('OFFICER'), findsOneWidget);
+        expect(find.text('#1'), findsOneWidget);
+        // Baris anggota dan kontributor sama-sama membawa pil Grade.
+        expect(find.text('Grade 0'), findsNWidgets(2));
         expect(tester.takeException(), isNull);
 
-        // Ketuk badge kontributor membuka clan.
+        // Ketuk badge membuka clan.
         await tester.tap(find.byType(PlatClanKetuk).first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));

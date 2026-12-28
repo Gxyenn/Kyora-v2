@@ -102,14 +102,24 @@ void main() {
       expect(kapasitasAnggotaClan(5000), 210);
     });
 
-    test('kuota jabatan', () {
-      expect(kuotaOfficerClan(1), 2);
-      expect(kuotaOfficerClan(100), 22);
-      expect(kuotaViceClan(1), 1);
-      expect(kuotaViceClan(100), 3);
-      expect(kuotaAdmiralClan(1), 1);
-      expect(kuotaAdmiralClan(100), 11);
-      expect(slotLeaderClan, 2);
+    test('kuota jabatan tetap', () {
+      expect(kuotaOfficerClan(1), 20);
+      expect(kuotaOfficerClan(1000), 20);
+      expect(kuotaViceClan(1), 10);
+      expect(kuotaViceClan(1000), 10);
+      expect(kuotaAdmiralClan(1), 15);
+      expect(kuotaAdmiralClan(1000), 15);
+      expect(slotLeaderClan, 1);
+    });
+
+    test('grade dari total donasi', () {
+      expect(gradeClanDariDonasi(0), 0);
+      expect(gradeClanDariDonasi(49), 0);
+      expect(gradeClanDariDonasi(50), 1);
+      expect(gradeClanDariDonasi(50 * 19 * 19), 19);
+      expect(gradeClanDariDonasi(999999999), 30);
+      expect(romawiGradeClan(19), 'XIX');
+      expect(romawiGradeClan(30), 'XXX');
     });
   });
 
@@ -126,10 +136,10 @@ void main() {
       expect(roleBisaDiberikanClan('leader'), isNot(contains('leader')));
     });
 
-    test('pemilik yang leader bisa memberi leader', () {
+    test('pemilik yang leader tidak bisa memberi leader tambahan', () {
       expect(
-        roleBisaDiberikanClan('leader', pemilik: true),
-        contains('leader'),
+        roleBisaDiberikanClan('leader'),
+        isNot(contains('leader')),
       );
     });
 
@@ -179,7 +189,7 @@ void main() {
       expect(cfg.createMinLevel, 20);
       expect(cfg.memberSlotPrice, 5000);
       expect(cfg.memberSlotMaxExtra, 1000);
-      expect(cfg.leaderSlots, 2);
+      expect(cfg.leaderSlots, 1);
     });
 
     test('Clan membaca slot tambahan & pemilik', () {

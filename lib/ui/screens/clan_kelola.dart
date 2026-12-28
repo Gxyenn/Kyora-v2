@@ -295,8 +295,12 @@ class _ClanKelolaState extends State<ClanKelola> {
 
   Widget _judulBagian(String teks) => JudulKelola(teks);
 
-  Widget _avatar(String url, double ukuran, [String userId = '']) =>
-      FramedAvatar(url: url, size: ukuran, userId: userId);
+  Widget _avatar(
+    String url,
+    double ukuran, [
+    String userId = '',
+    String frameId = '',
+  ]) => FramedAvatar(url: url, size: ukuran, frameId: frameId, userId: userId);
 
   // -------------------------------------------------------------------------
   // Badge + Emblem & Warna (KelolaBadge/KelolaEmblemWarna)
@@ -364,7 +368,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ),
                 ),
               Text(
-                'Lv.$levelAsli: maks ${kapasitasAnggotaClan(levelAsli)} anggota · ${kuotaOfficerClan(levelAsli)} officer (+1 tiap 5 level, maks ${kapasitasAnggotaClan(1000)} anggota & ${kuotaOfficerClan(1000)} officer di Lv.1000)',
+                'Lv.$levelAsli: maks ${kapasitasAnggotaClan(levelAsli)} anggota (+1 tiap 5 level, maks ${kapasitasAnggotaClan(1000)} anggota di Lv.1000)',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: K.gold,
@@ -1107,13 +1111,13 @@ class _ClanKelolaState extends State<ClanKelola> {
       spacing: 8,
       children: [
         Text(
-          'Kuota Level $level: $slotLeaderClan Leader ($jumlahLeader terisi) · ${kuotaViceClan(level)} Vice Leader · ${kuotaAdmiralClan(level)} Admiral · ${kuotaOfficerClan(level)} Officer.',
+          'Kuota jabatan: maks $slotLeaderClan Leader ($jumlahLeader terisi) · ${kuotaViceClan(level)} Vice Leader · ${kuotaAdmiralClan(level)} Admiral · ${kuotaOfficerClan(level)} Officer.',
           style: const TextStyle(color: K.muted, fontSize: 13),
         ),
         if (_pemilik)
-          Text(
-            'Sebagai Pemilik, kamu bisa mengangkat sampai ${slotLeaderClan - 1} Leader tambahan.',
-            style: const TextStyle(color: K.muted, fontSize: 13),
+          const Text(
+            'Leader hanya Pemilik. Kepemimpinan berpindah lewat transfer di tab Lainnya.',
+            style: TextStyle(color: K.muted, fontSize: 13),
           ),
         if (dapatDiatur.isEmpty)
           const KosongKelola(
@@ -1130,18 +1134,35 @@ class _ClanKelolaState extends State<ClanKelola> {
               children: [
                 Row(
                   children: [
-                    _avatar(m.avatarUrl, 42, m.userId),
-                    const SizedBox(width: 8),
+                    _avatar(m.avatarUrl, 48, m.userId, m.avatarFrame),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        m.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            m.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (m.publicId.isNotEmpty)
+                            Text(
+                              '#${m.publicId}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1152,10 +1173,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final target in roleBisaDiberikanClan(
-                      _role,
-                      pemilik: _pemilik,
-                    ))
+                    for (final target in roleBisaDiberikanClan(_role))
                       ChipPilihClan(
                         labelRoleClan(target),
                         aktif: m.role == target,
@@ -1882,9 +1900,9 @@ class _ClanKelolaState extends State<ClanKelola> {
           for (final m in lain)
             Material(
               color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(22),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(22),
                 onTap: () => setState(() {
                   _calon = m;
                   _paham = false;
@@ -1893,22 +1911,42 @@ class _ClanKelolaState extends State<ClanKelola> {
                   padding: const EdgeInsets.all(10),
                   child: Row(
                     children: [
-                      _avatar(m.avatarUrl, 34, m.userId),
+                      _avatar(m.avatarUrl, 46, m.userId, m.avatarFrame),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 4,
                           children: [
-                            Text(
-                              m.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            Row(
+                              spacing: 5,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    m.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: K.text,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                if (m.publicId.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      '#${m.publicId}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: K.muted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             ChipRoleClan(m.role),
                           ],
@@ -1941,7 +1979,7 @@ class _ClanKelolaState extends State<ClanKelola> {
         ),
         Row(
           children: [
-            _avatar(calon.avatarUrl, 44, calon.userId),
+            _avatar(calon.avatarUrl, 48, calon.userId, calon.avatarFrame),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1978,7 +2016,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
               const Expanded(
                 child: Text(
-                  'Saya paham kepemimpinan akan berpindah dan saya turun menjadi Officer.',
+                  'Saya paham kepemimpinan akan berpindah dan saya turun menjadi Vice Leader, atau jabatan di bawahnya bila kuota Vice penuh.',
                   style: TextStyle(color: K.text, fontSize: 13.5),
                 ),
               ),

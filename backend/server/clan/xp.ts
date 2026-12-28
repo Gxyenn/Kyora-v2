@@ -113,22 +113,21 @@ export function maxMembersUntukLevel(level: number): number {
   return 10 + Math.floor(lv / 5);
 }
 
-/** Kuota officer per level — sama dengan `kyora_clan_role_quota(p_level, 'officer')` = 2 + level/5. */
-export function kuotaOfficerLevel(level: number): number {
-  const lv = Math.max(1, Math.min(Math.floor(level), LEVEL_MAKS));
-  return 2 + Math.floor(lv / 5);
+/**
+ * Kuota jabatan tetap, tidak naik mengikuti level — sama dengan
+ * `kyora_clan_role_quota`: Leader 1, Vice Leader 10, Admiral 15, Officer 20.
+ * Parameter level dipertahankan supaya pemanggil lama tidak berubah.
+ */
+export function kuotaOfficerLevel(_level: number): number {
+  return 20;
 }
 
-/** Kuota Vice Leader per level — sama dengan `kyora_clan_role_quota(p_level, 'vice')` = 1 + level/50. */
-export function kuotaViceLevel(level: number): number {
-  const lv = Math.max(1, Math.min(Math.floor(level), LEVEL_MAKS));
-  return 1 + Math.floor(lv / 50);
+export function kuotaViceLevel(_level: number): number {
+  return 10;
 }
 
-/** Kuota Admiral per level — sama dengan `kyora_clan_role_quota(p_level, 'admiral')` = 1 + level/10. */
-export function kuotaAdmiralLevel(level: number): number {
-  const lv = Math.max(1, Math.min(Math.floor(level), LEVEL_MAKS));
-  return 1 + Math.floor(lv / 10);
+export function kuotaAdmiralLevel(_level: number): number {
+  return 15;
 }
 
 /** Daftar tingkat clan turunan dari kurva XP & ambang badge yang sama dengan SQL. */
