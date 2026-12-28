@@ -11,7 +11,6 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
-import '../widgets/kyora_komponen.dart';
 import '../widgets/papan_intip.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
