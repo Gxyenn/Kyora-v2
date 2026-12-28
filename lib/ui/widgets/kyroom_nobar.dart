@@ -14,6 +14,7 @@ import '../../state/kyroom_session.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'pemutar_ui.dart';
 
 /// Panel video nobar di Kyroom. Pemutar milik [KyroomSession] (bertahan
 /// saat halaman diperkecil ke mini player); panel ini hanya permukaan
@@ -47,7 +48,6 @@ class _PanelNobarState extends State<PanelNobar> {
   Timer? _timerHud;
   Timer? _timerSeekHud;
   Timer? _timerTahan;
-  double? _geser;
   String? _hudLabel;
   double _hudNilai = 0;
   IconData? _hudIkon;
@@ -267,13 +267,7 @@ class _PanelNobarState extends State<PanelNobar> {
     final didukung = await SystemControls.isPipSupported();
     if (!mounted) return;
     if (!didukung) {
-      final url = sesi.streamNobar?.url ?? '';
-      final ok = url.isEmpty
-          ? false
-          : await SystemControls.openVideoExternal(url);
-      if (!ok && mounted) {
-        message(context, 'Picture-in-Picture tidak didukung di perangkat ini.');
-      }
+      message(context, 'Picture-in-Picture tidak didukung di perangkat ini.');
       return;
     }
     _pipAkanMasukAt = DateTime.now();
@@ -671,9 +665,187 @@ class _PanelNobarState extends State<PanelNobar> {
     );
   }
 
+  /// Susunan sama dengan pemutar Watch: pil judul + tombol atas, tombol
+  /// putar di tengah, dan pil waktu + seekbar di bawah. Kendali putar hanya
+  /// untuk pemegang kendali room.
+  List<Widget> _kontrolPemutar(
+    NobarPlayer p,
+    int pos,
+    int total,
+    Episode? sebelum,
+    Episode? berikut,
+  ) {
+    const celah = SizedBox(width: 6);
+    final gayaWaktu = TextStyle(
+      fontSize: 10.5,
+      fontWeight: FontWeight.w500,
+      color: Colors.white.withValues(alpha: .9),
+    );
+    return [
+      Positioned(
+        top: 8,
+        left: 12,
+        right: 12,
+        child: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PilJudul(
+                  teks: 'Nobar',
+                  onTap: () => widget.besar
+                      ? widget.onBesar(false)
+                      : Navigator.maybePop(context),
+                ),
+              ),
+            ),
+            if (widget.besar) ...[
+              celah,
+              TombolPemutar(
+                label: 'Kunci layar',
+                icon: KyoraIcons.lock,
+                ukuran: 32,
+                onTap: () => setState(() {
+                  _kunci = true;
+                  _kontrol = false;
+                }),
+              ),
+            ],
+            if (sesi.daftarEpisode.isNotEmpty) ...[
+              celah,
+              TombolPemutar(
+                label: 'Daftar episode',
+                icon: KyoraIcons.playlistPlay,
+                ukuran: 32,
+                onTap: _daftarEpisode,
+              ),
+            ],
+            celah,
+            TombolPemutar(
+              label: 'Picture-in-Picture',
+              icon: KyoraIcons.pictureInPictureAlt,
+              ukuran: 32,
+              onTap: _masukPip,
+            ),
+            celah,
+            PilPemutar(
+              label: 'Ukuran layar',
+              icon: KyoraIcons.aspectRatio,
+              teks: _fill ? 'FILL' : 'FIT',
+              onTap: () => setState(() => _fill = !_fill),
+            ),
+            celah,
+            TombolPemutar(
+              label: 'Resolusi',
+              icon: KyoraIcons.highQuality,
+              ukuran: 32,
+              onTap: _pengaturan,
+            ),
+            if (sesi.sayaHost) ...[
+              celah,
+              TombolPemutar(
+                label: 'Close video',
+                icon: KyoraIcons.close,
+                ukuran: 32,
+                onTap: sesi.hentikanNobar,
+              ),
+            ],
+          ],
+        ),
+      ),
+      if (pegang)
+        Positioned.fill(
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TombolPemutar(
+                  label: 'Episode sebelumnya',
+                  icon: KyoraIcons.skipPrevious,
+                  ukuran: 48,
+                  ikon: 28,
+                  onTap: sebelum == null
+                      ? null
+                      : () => sesi.pindahEpisode(sebelum),
+                ),
+                const SizedBox(width: 30),
+                TombolPemutar(
+                  label: sesi.inginMain ? 'Jeda' : 'Putar',
+                  icon: sesi.inginMain
+                      ? KyoraIcons.pause
+                      : KyoraIcons.playArrow,
+                  ukuran: 64,
+                  ikon: 27,
+                  onTap: () {
+                    sesi.togglePutarNobar();
+                    _tampilKontrol();
+                  },
+                ),
+                const SizedBox(width: 30),
+                TombolPemutar(
+                  label: 'Episode berikutnya',
+                  icon: KyoraIcons.skipNext,
+                  ukuran: 48,
+                  ikon: 28,
+                  onTap: berikut == null
+                      ? null
+                      : () => sesi.pindahEpisode(berikut),
+                ),
+              ],
+            ),
+          ),
+        ),
+      Positioned(
+        bottom: 8,
+        left: 12,
+        right: 12,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: .42),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Text(_jam(pos), style: gayaWaktu),
+              const SizedBox(width: 11),
+              Expanded(
+                child: IgnorePointer(
+                  ignoring: !pegang,
+                  child: SeekBarPemutar(
+                    position: Duration(milliseconds: pos),
+                    duration: p.duration,
+                    bufferedFraction: 0,
+                    onSeek: (target) {
+                      sesi.cariNobar(target.inMilliseconds);
+                      _tampilKontrol();
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Text(total > 0 ? _jam(total) : '--:--', style: gayaWaktu),
+              celah,
+              TombolPemutar(
+                label: 'Fullscreen',
+                icon: widget.besar
+                    ? KyoraIcons.fullscreenExit
+                    : KyoraIcons.fullscreen,
+                ukuran: 30,
+                ikon: 18,
+                latar: false,
+                onTap: () => widget.onBesar(!widget.besar),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   Widget _pemutar(NobarPlayer p) {
     final total = p.duration.inMilliseconds;
-    final pos = (_geser?.round() ?? p.position.inMilliseconds).clamp(0, total);
+    final pos = p.position.inMilliseconds.clamp(0, total);
     final sebelum = sesi.episodeTetangga(-1);
     final berikut = sesi.episodeTetangga(1);
     final cue = _cues.isEmpty ? '' : cueAt(_cues, p.position);
@@ -728,11 +900,11 @@ class _PanelNobarState extends State<PanelNobar> {
               _ubahSeret(d, batas.maxHeight);
             },
           ),
-          if (p.buffering && sesi.galatNobar == null)
+          if (p.buffering && sesi.galatNobar == null && !(tampilKontrol && pegang))
             const Center(child: CircularProgressIndicator()),
           if (!pegang && sesi.namaPengendali.isNotEmpty && tampilKontrol)
             Positioned(
-              top: 8,
+              top: 46,
               left: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -890,131 +1062,7 @@ class _PanelNobarState extends State<PanelNobar> {
                 }, ukuran: 24),
               ),
             ),
-          if (tampilKontrol)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: ColoredBox(
-                color: const Color(0x66000000),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (pegang)
-                      SizedBox(
-                        height: 24,
-                        child: Slider(
-                          value: pos.toDouble(),
-                          max: total <= 0 ? 1 : total.toDouble(),
-                          onChanged: (x) => setState(() => _geser = x),
-                          onChangeEnd: (x) {
-                            _geser = null;
-                            sesi.cariNobar(x.round());
-                            _tampilKontrol();
-                          },
-                        ),
-                      )
-                    else
-                      LinearProgressIndicator(
-                        value: total <= 0 ? 0 : pos / total,
-                        minHeight: 2,
-                      ),
-                    Row(
-                      children: [
-                        if (pegang) ...[
-                          _tombol(
-                            KyoraIcons.skipPrevious,
-                            'Previous episode',
-                            sebelum == null
-                                ? null
-                                : () => sesi.pindahEpisode(sebelum),
-                          ),
-                          _tombol(
-                            KyoraIcons.replay10,
-                            'Back 10 seconds',
-                            () => _seekBy(-10),
-                          ),
-                          _tombol(
-                            sesi.inginMain
-                                ? KyoraIcons.pause
-                                : KyoraIcons.playArrow,
-                            sesi.inginMain ? 'Pause' : 'Play',
-                            () {
-                              sesi.togglePutarNobar();
-                              _tampilKontrol();
-                            },
-                            ukuran: 24,
-                          ),
-                          _tombol(
-                            KyoraIcons.forward10,
-                            'Forward 10 seconds',
-                            () => _seekBy(10),
-                          ),
-                          _tombol(
-                            KyoraIcons.skipNext,
-                            'Next episode',
-                            berikut == null
-                                ? null
-                                : () => sesi.pindahEpisode(berikut),
-                          ),
-                        ],
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Text(
-                              '${_jam(pos)} / ${_jam(total)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (sesi.daftarEpisode.isNotEmpty)
-                          _tombol(
-                            KyoraIcons.playlistPlay,
-                            'Daftar episode',
-                            _daftarEpisode,
-                          ),
-                        _tombol(
-                          KyoraIcons.aspectRatio,
-                          _fill ? 'FIT' : 'FILL',
-                          () => setState(() => _fill = !_fill),
-                        ),
-                        _tombol(
-                          KyoraIcons.pictureInPictureAlt,
-                          'Picture-in-Picture',
-                          _masukPip,
-                        ),
-                        _tombol(Icons.tune_rounded, 'Quality', _pengaturan),
-                        if (widget.besar)
-                          _tombol(KyoraIcons.lock, 'Kunci layar', () {
-                            setState(() {
-                              _kunci = true;
-                              _kontrol = false;
-                            });
-                          }),
-                        _tombol(
-                          widget.besar
-                              ? KyoraIcons.fullscreenExit
-                              : KyoraIcons.fullscreen,
-                          'Fullscreen',
-                          () => widget.onBesar(!widget.besar),
-                        ),
-                        if (sesi.sayaHost)
-                          _tombol(
-                            KyoraIcons.close,
-                            'Close video',
-                            sesi.hentikanNobar,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          if (tampilKontrol) ..._kontrolPemutar(p, pos, total, sebelum, berikut),
         ],
       ),
     );

@@ -6,12 +6,12 @@ import '../../data/premium_popup.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 
-/// Aksen popup, selaras dengan ungu bawaan Kyora.
-const _aksen = Color(0xFF7052E8);
-const _aksenTerang = Color(0xFFB9C0FF);
-const _aksenUjung = Color(0xFF5B8CFF);
-const _logamTerkunci = Color(0xFF7F86A8);
-const _keyhole = Color(0xFF1B1636);
+/// Seluruh warna popup diturunkan dari tema aksen yang dipilih.
+Color get _aksen => K.accent;
+Color get _aksenTerang => Color.lerp(K.accent, Colors.white, .5)!;
+Color get _aksenUjung => K.primaryBrush.colors.last;
+Color get _logamTerkunci => Color.lerp(K.muted, K.sheetSurface, .25)!;
+Color get _keyhole => Color.lerp(K.accent, Colors.black, .75)!;
 
 const _daftarKeuntungan = <(IconData, String)>[
   (KyoraIcons.speed, '3× XP per menit'),
@@ -260,35 +260,47 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
         ],
       ),
       const SizedBox(height: 16),
-      // Satu panel untuk semua keuntungan, teks boleh dua baris.
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: K.kartuTipis,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          children: [
-            for (var i = 0; i < _daftarKeuntungan.length; i += 2)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    Expanded(child: _selKeuntungan(_daftarKeuntungan[i])),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: i + 1 < _daftarKeuntungan.length
-                          ? _selKeuntungan(_daftarKeuntungan[i + 1])
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
+      // Ubin keuntungan muncul bergantian.
+      for (var i = 0; i < _daftarKeuntungan.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _ubin(i)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: i + 1 < _daftarKeuntungan.length
+                      ? _ubin(i + 1)
+                      : const SizedBox.shrink(),
                 ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
-      ),
     ],
   );
+
+  Widget _ubin(int i) {
+    final muncul = Curves.easeOutCubic.transform(
+      _fase(_anim.value, .76 + i * .02, .86 + i * .02),
+    );
+    return Opacity(
+      opacity: muncul,
+      child: Transform.translate(
+        offset: Offset(0, (1 - muncul) * 14),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _aksen.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: _selKeuntungan(_daftarKeuntungan[i]),
+        ),
+      ),
+    );
+  }
 
   Widget _tombol(bool bisaTutup) => SizedBox(
     width: double.infinity,
@@ -393,6 +405,22 @@ class _SegelGembokPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: c, radius: 112 * s)),
     );
 
+    // Gelombang kejut dan konfeti: sekali jalan, habis di akhir animasi.
+    if (rayakan > 0 && rayakan < 1) {
+      for (final tunda in const [0.0, .25]) {
+        final g = ((rayakan - tunda) / (1 - tunda)).clamp(0.0, 1.0);
+        if (g <= 0) continue;
+        canvas.drawCircle(
+          c,
+          (60 + 80 * Curves.easeOutCubic.transform(g)) * s,
+          Paint()
+            ..color = _aksenTerang.withValues(alpha: .6 * (1 - g))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4 * (1 - g) * s,
+        );
+      }
+    }
+
     // Sinar berputar setelah terbuka.
     if (buka > 0) {
       final alfa = .55 * buka * (1 - .55 * rayakan);
@@ -451,10 +479,13 @@ class _SegelGembokPainter extends CustomPainter {
       c,
       56 * s,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF2E2658), Color(0xFF16112F)],
+          colors: [
+            Color.lerp(_aksen, K.sheetSurface, .62)!,
+            Color.lerp(_aksen, K.sheetSurface, .88)!,
+          ],
         ).createShader(Rect.fromCircle(center: c, radius: 56 * s)),
     );
     canvas.drawCircle(
@@ -483,7 +514,7 @@ class _SegelGembokPainter extends CustomPainter {
     // Percikan deterministik.
     if (rayakan > 0 && rayakan < 1) {
       final ease = 1 - (1 - rayakan) * (1 - rayakan);
-      const warna = [_aksen, _aksenTerang, Colors.white, _aksenUjung];
+      final warna = [_aksen, _aksenTerang, Colors.white, _aksenUjung];
       for (var i = 0; i < 34; i++) {
         final sudut = i * 137.5 * math.pi / 180;
         final laju = (54 + (i * 53 % 74)) * s;

@@ -20,6 +20,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
+import '../widgets/pemutar_ui.dart';
 import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
@@ -1506,17 +1507,34 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               key: ValueKey(_episode.slug),
               episodeSlug: _episode.slug,
             ),
-            if (_video?.streams.isNotEmpty ?? false)
-              FilledButton.tonalIcon(
-                onPressed: () => unawaited(_unduhEpisode()),
-                style: FilledButton.styleFrom(
-                  backgroundColor: K.kartuTipis,
-                  foregroundColor: K.text,
-                  minimumSize: const Size(0, 44),
-                ),
-                icon: const Icon(Icons.arrow_downward, size: 20),
-                label: const Text('Download'),
+            if (_video?.streams.isNotEmpty ?? false) ...[
+              _aksi(
+                DownloadManager.instance.byEpisode(_episode.slug)?.done ?? false
+                    ? Icons.check_rounded
+                    : Icons.arrow_downward,
+                'Download',
+                () => unawaited(_unduhEpisode()),
               ),
+              if ((_video?.servers.length ?? 0) > 1)
+                _aksi(
+                  Icons.dns_outlined,
+                  'Server ${_video!.selectedServer}',
+                  () => _settings(bagian: 'server'),
+                ),
+              _aksi(
+                KyoraIcons.highQuality,
+                _stream?.quality.isNotEmpty ?? false
+                    ? _stream!.quality
+                    : 'Resolusi',
+                () => _settings(bagian: 'resolusi'),
+              ),
+              if (_tracks.isNotEmpty)
+                _aksi(
+                  KyoraIcons.subtitles,
+                  'Subtitle',
+                  () => _settings(bagian: 'subtitle'),
+                ),
+            ],
           ],
         ),
         if (anime.poster.isNotEmpty ||
@@ -1621,12 +1639,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   aktif: _episode.slug,
                   entryFor: app.entryFor,
                   onPilih: _switchEpisode,
-                  onDownload: (_video?.streams.isNotEmpty ?? false)
-                      ? () => unawaited(_unduhEpisode())
-                      : null,
-                  unduhanSiap:
-                      DownloadManager.instance.byEpisode(_episode.slug)?.done ??
-                      false,
                 ),
               ],
             ),
@@ -1643,6 +1655,20 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       ],
     );
   }
+
+  /// Pil aksi di bawah judul: bentuk dan warnanya seragam.
+  Widget _aksi(IconData ikon, String label, VoidCallback onTap) =>
+      FilledButton.tonalIcon(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: K.kartuTipis,
+          foregroundColor: K.text,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+        ),
+        icon: Icon(ikon, size: 18),
+        label: Text(label),
+      );
 
   Widget _tag(String teks) => Container(
     constraints: const BoxConstraints(maxWidth: 190),
@@ -1978,7 +2004,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           right: 12,
                           child: Row(
                             children: [
-                              _PilJudul(
+                              PilJudul(
                                 teks:
                                     'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
                                 onTap: () {
@@ -1991,7 +2017,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               ),
                               const Spacer(),
                               if (_fullscreen) ...[
-                                _Bulat(
+                                TombolPemutar(
                                   label: 'Kunci layar',
                                   icon: KyoraIcons.lock,
                                   ukuran: 32,
@@ -1999,7 +2025,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 ),
                                 const SizedBox(width: 6),
                                 if (widget.detail.episodes.isNotEmpty) ...[
-                                  _Bulat(
+                                  TombolPemutar(
                                     label: 'Daftar episode',
                                     icon: KyoraIcons.playlistPlay,
                                     ukuran: 32,
@@ -2008,26 +2034,19 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   const SizedBox(width: 6),
                                 ],
                               ],
-                              _Pil(
+                              PilPemutar(
                                 label: 'Ukuran layar',
                                 icon: KyoraIcons.aspectRatio,
                                 teks: _fill ? 'FILL' : 'FIT',
                                 onTap: _cycleAspect,
                               ),
                               const SizedBox(width: 6),
-                              _Pil(
+                              PilPemutar(
                                 label: 'Kecepatan tetap',
                                 icon: KyoraIcons.speed,
                                 teks: '${formatKecepatanPlayer(_speed)}×',
                                 aktif: (_speed - 1).abs() > 0.01,
                                 onTap: _kecepatanSheet,
-                              ),
-                              const SizedBox(width: 6),
-                              _Bulat(
-                                label: 'Resolusi',
-                                icon: KyoraIcons.settings,
-                                ukuran: 32,
-                                onTap: _settings,
                               ),
                             ],
                           ),
@@ -2037,7 +2056,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                _Bulat(
+                                TombolPemutar(
                                   label: 'Episode sebelumnya',
                                   icon: KyoraIcons.skipPrevious,
                                   ukuran: 48,
@@ -2076,7 +2095,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                                 const SizedBox(width: 30),
-                                _Bulat(
+                                TombolPemutar(
                                   label: 'Episode berikutnya',
                                   icon: KyoraIcons.skipNext,
                                   ukuran: 48,
@@ -2114,7 +2133,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 ),
                                 const SizedBox(width: 11),
                                 Expanded(
-                                  child: _SeekBarPlayer(
+                                  child: SeekBarPemutar(
                                     position: position,
                                     duration: duration,
                                     bufferedFraction: fraksiBuffered(
@@ -2137,7 +2156,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                _Bulat(
+                                TombolPemutar(
                                   label: 'Layar penuh',
                                   icon: _fullscreen
                                       ? KyoraIcons.fullscreenExit
@@ -2307,7 +2326,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   top: 0,
                   bottom: 0,
                   child: Center(
-                    child: _Bulat(
+                    child: TombolPemutar(
                       label: 'Buka kunci',
                       icon: KyoraIcons.lockOpen,
                       ukuran: 40,
@@ -2375,7 +2394,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   /// Sheet resolusi persis `ResolusiSheet` Kotlin: Server (termasuk yang
   /// tidak tersedia, nonaktif), Resolusi + keterangan, Subtitle.
-  void _settings() {
+  void _settings({String? bagian}) {
+    bool tampil(String nama) => bagian == null || bagian == nama;
     _hideTimer?.cancel();
     final streams = [...?_video?.streams]
       ..sort(
@@ -2398,7 +2418,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (servers.length > 1) ...[
+              if (servers.length > 1 && tampil('server')) ...[
                 const Text(
                   'Server',
                   style: TextStyle(
@@ -2473,6 +2493,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 15),
               ],
+              if (tampil('resolusi')) ...[
               const Text(
                 'Resolusi',
                 style: TextStyle(
@@ -2502,7 +2523,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 9),
               ],
-              if (_tracks.isNotEmpty) ...[
+              ],
+              if (_tracks.isNotEmpty && tampil('subtitle')) ...[
                 const SizedBox(height: 6),
                 const Text(
                   'Subtitle',
@@ -2693,30 +2715,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             children: [
               Row(
                 children: [
-                  Tooltip(
-                    message: 'Unduh episode ini',
-                    child: Material(
-                      color: K.accent.withValues(alpha: .20),
-                      borderRadius: BorderRadius.circular(13),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () {
-                          Navigator.pop(dialogContext);
-                          unawaited(_unduhEpisode());
-                        },
-                        child: const SizedBox(
-                          width: 46,
-                          height: 41,
-                          child: Icon(
-                            KyoraIcons.download,
-                            color: Colors.white,
-                            size: 17,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2952,15 +2950,11 @@ class _StripEpisode extends StatefulWidget {
     required this.aktif,
     required this.entryFor,
     required this.onPilih,
-    this.onDownload,
-    this.unduhanSiap = false,
   });
   final List<Episode> episodes;
   final String aktif;
   final WatchEntry? Function(String slug) entryFor;
   final ValueChanged<Episode>? onPilih;
-  final VoidCallback? onDownload;
-  final bool unduhanSiap;
 
   @override
   State<_StripEpisode> createState() => _StripEpisodeState();
@@ -2973,7 +2967,7 @@ class _StripEpisodeState extends State<_StripEpisode> {
 
   double _posisi() {
     final i = widget.episodes.indexWhere((e) => e.slug == widget.aktif);
-    return i < 2 ? 0 : (i - 2) * 57.0;
+    return i < 2 ? 0 : (i - 2) * 60.0;
   }
 
   @override
@@ -2996,125 +2990,64 @@ class _StripEpisodeState extends State<_StripEpisode> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 56,
-    child: Row(
-      children: [
-        if (widget.onDownload != null) ...[
-          Tooltip(
-            message: 'Download this episode',
-            child: Material(
-              color: widget.unduhanSiap
-                  ? K.violet.withValues(alpha: .26)
-                  : K.kartuTipis,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: widget.onDownload,
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Icon(
-                    KyoraIcons.download,
-                    color: widget.unduhanSiap ? K.violet : K.primary,
-                    size: 20,
+    height: 52,
+    child: ListView.separated(
+      controller: _gulir,
+      scrollDirection: Axis.horizontal,
+      itemCount: widget.episodes.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (context, i) {
+        final ep = widget.episodes[i];
+        final aktif = ep.slug == widget.aktif;
+        final entry = widget.entryFor(ep.slug);
+        // Semua ubin seukuran; bedanya hanya isi dan garis progres.
+        final progres = entry == null
+            ? 0.0
+            : entry.completed
+            ? 1.0
+            : entry.progress;
+        return Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            width: 52,
+            decoration: BoxDecoration(
+              color: aktif ? null : K.kartuTipis,
+              gradient: aktif ? K.primaryBrush : null,
+            ),
+            child: InkWell(
+              onTap: widget.onPilih == null ? null : () => widget.onPilih!(ep),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Text(
+                    ep.label,
+                    style: TextStyle(
+                      color: aktif ? Colors.white : K.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
+                  if (!aktif && progres > 0)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 7,
+                      child: LinearProgressIndicator(
+                        value: progres,
+                        minHeight: 3,
+                        borderRadius: BorderRadius.circular(2),
+                        color: K.accent,
+                        backgroundColor: K.accent.withValues(alpha: .2),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 9),
-        ],
-        Expanded(
-          child: ListView.separated(
-            controller: _gulir,
-            scrollDirection: Axis.horizontal,
-            itemCount: widget.episodes.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 9),
-            itemBuilder: (context, i) {
-              final ep = widget.episodes[i];
-              final aktif = ep.slug == widget.aktif;
-              final entry = widget.entryFor(ep.slug);
-              final selesai = entry?.completed == true;
-              final sisi = aktif ? 52.0 : 48.0;
-              return Center(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : K.motion,
-                  curve: Curves.easeOutBack,
-                  width: sisi,
-                  height: sisi,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    fit: StackFit.expand,
-                    children: [
-                      Material(
-                        color: aktif
-                            ? K.accent.withValues(alpha: .38)
-                            : selesai
-                            ? K.accent.withValues(alpha: .26)
-                            : K.surface,
-                        borderRadius: BorderRadius.circular(15),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: widget.onPilih == null
-                              ? null
-                              : () => widget.onPilih!(ep),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              if (entry != null && !selesai && !aktif)
-                                SizedBox(
-                                  width: sisi - 4,
-                                  height: sisi - 4,
-                                  child: CircularProgressIndicator(
-                                    value: entry.progress,
-                                    strokeWidth: 2.5,
-                                    strokeCap: StrokeCap.round,
-                                    color: K.accent,
-                                    backgroundColor: K.accent.withValues(
-                                      alpha: .16,
-                                    ),
-                                  ),
-                                ),
-                              Text(
-                                ep.label,
-                                style: TextStyle(
-                                  color: aktif ? Colors.white : K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (selesai && !aktif)
-                        Positioned(
-                          top: -3,
-                          right: -3,
-                          child: Container(
-                            width: 16,
-                            height: 16,
-                            decoration: BoxDecoration(
-                              gradient: K.primaryBrush,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              KyoraIcons.checkCircle,
-                              size: 11,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+        );
+      },
     ),
   );
 }
@@ -3185,150 +3118,6 @@ class _BarisPilihan extends StatelessWidget {
 }
 
 /// Pil judul + kembali persis TopControls Kotlin.
-class _PilJudul extends StatelessWidget {
-  const _PilJudul({required this.teks, required this.onTap});
-  final String teks;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Kembali',
-    child: Material(
-      color: Colors.black.withValues(alpha: .42),
-      borderRadius: BorderRadius.circular(50),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 136),
-          padding: const EdgeInsets.fromLTRB(5, 5, 11, 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  KyoraIcons.arrowBack,
-                  color: Colors.white,
-                  size: 14,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  teks,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Tombol bulat gelap di atas video — port `CircleIconButton` & `SideButton`.
-class _Bulat extends StatelessWidget {
-  const _Bulat({
-    required this.label,
-    required this.icon,
-    required this.ukuran,
-    required this.onTap,
-    this.ikon,
-    this.latar = true,
-  });
-  final String label;
-  final IconData icon;
-  final double ukuran;
-  final double? ikon;
-  final bool latar;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onTap,
-    padding: EdgeInsets.zero,
-    style: IconButton.styleFrom(
-      backgroundColor: latar
-          ? Colors.black.withValues(alpha: .42)
-          : Colors.transparent,
-      disabledBackgroundColor: Colors.black.withValues(alpha: .42),
-      foregroundColor: Colors.white,
-      disabledForegroundColor: Colors.white.withValues(alpha: .22),
-      minimumSize: Size.square(ukuran),
-      fixedSize: Size.square(ukuran),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    ),
-    icon: Icon(icon, size: ikon ?? ukuran * .48),
-  );
-}
-
-/// Pil ikon + teks di atas video.
-class _Pil extends StatelessWidget {
-  const _Pil({
-    required this.label,
-    required this.icon,
-    required this.teks,
-    required this.onTap,
-    this.aktif = false,
-  });
-  final String label, teks;
-  final IconData icon;
-  final bool aktif;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: label,
-    child: Material(
-      color: aktif
-          ? K.accent.withValues(alpha: .88)
-          : Colors.black.withValues(alpha: .46),
-      borderRadius: BorderRadius.circular(50),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: Colors.white),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  teks,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// Hasil menyiapkan controller baru: siap dipasang, gagal biasa, atau
 /// ditolak karena HLS terenkripsi.
 class _HasilSiap {
@@ -3377,204 +3166,6 @@ class _PilError extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Seekbar port `SeekBar` Kotlin: tinggi 26, rel putih 0.20, buffered
-/// putih 0.30, progres aksen, tebal 4 (6 saat digeser), radius 3, thumb
-/// putih 13 (18 saat digeser) dengan pendar aksen 0.22.
-class _SeekBarPlayer extends StatefulWidget {
-  const _SeekBarPlayer({
-    required this.position,
-    required this.duration,
-    required this.bufferedFraction,
-    required this.onSeek,
-  });
-  final Duration position, duration;
-  final double bufferedFraction;
-  final ValueChanged<Duration> onSeek;
-
-  @override
-  State<_SeekBarPlayer> createState() => _SeekBarPlayerState();
-}
-
-class _SeekBarPlayerState extends State<_SeekBarPlayer> {
-  double _dragFraction = -1;
-  // Gelembung waktu tujuan: mengikuti jari, bertahan 1200ms setelah
-  // jari diangkat (GelembungWaktu Kotlin, lebar 68, offset -42).
-  double? _pratinjau;
-  bool _gelembungTampil = false;
-  Timer? _gelembungTimer;
-
-  @override
-  void dispose() {
-    _gelembungTimer?.cancel();
-    super.dispose();
-  }
-
-  void _tampilPratinjau(double fraction) {
-    _gelembungTimer?.cancel();
-    _pratinjau = fraction;
-    _gelembungTampil = true;
-  }
-
-  void _sembunyiPratinjau() {
-    _gelembungTimer?.cancel();
-    _gelembungTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) setState(() => _gelembungTampil = false);
-    });
-  }
-
-  double get _progress => widget.duration.inMilliseconds > 0
-      ? (widget.position.inMilliseconds / widget.duration.inMilliseconds).clamp(
-          0.0,
-          1.0,
-        )
-      : 0;
-
-  void _seekFraction(double fraction) {
-    if (widget.duration <= Duration.zero) return;
-    widget.onSeek(
-      Duration(
-        milliseconds: (widget.duration.inMilliseconds * fraction.clamp(0, 1))
-            .round(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = _dragFraction >= 0 ? _dragFraction : _progress;
-    final dragging = _dragFraction >= 0;
-    final tebal = dragging ? 6.0 : 4.0;
-    final thumb = dragging ? 18.0 : 13.0;
-    return Semantics(
-      slider: true,
-      value: '${(shown * 100).round()}%',
-      onIncrease: () => _seekFraction(shown + 0.05),
-      onDecrease: () => _seekFraction(shown - 0.05),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          double fractionAt(double dx) =>
-              width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _seekFraction(fractionAt(d.localPosition.dx)),
-            onHorizontalDragStart: (d) => setState(() {
-              _dragFraction = fractionAt(d.localPosition.dx);
-              _tampilPratinjau(_dragFraction);
-            }),
-            onHorizontalDragUpdate: (d) => setState(() {
-              _dragFraction = (_dragFraction + d.delta.dx / width).clamp(
-                0.0,
-                1.0,
-              );
-              _tampilPratinjau(_dragFraction);
-            }),
-            onHorizontalDragEnd: (_) {
-              if (_dragFraction >= 0) _seekFraction(_dragFraction);
-              setState(() => _dragFraction = -1);
-              _sembunyiPratinjau();
-            },
-            onHorizontalDragCancel: () {
-              setState(() => _dragFraction = -1);
-              _sembunyiPratinjau();
-            },
-            child: SizedBox(
-              height: 26,
-              child: Stack(
-                alignment: Alignment.centerLeft,
-                clipBehavior: Clip.none,
-                children: [
-                  if (_pratinjau != null && _gelembungTampil)
-                    Positioned(
-                      left: (_pratinjau! * width - 34).clamp(
-                        0.0,
-                        width - 68 < 0 ? 0.0 : width - 68,
-                      ),
-                      top: -42,
-                      child: Container(
-                        width: 68,
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .80),
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Text(
-                          formatWaktuPlayer(
-                            Duration(
-                              milliseconds:
-                                  (widget.duration.inMilliseconds * _pratinjau!)
-                                      .round(),
-                            ),
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Container(
-                    height: tebal,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .20),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: widget.bufferedFraction,
-                    child: Container(
-                      height: tebal,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .30),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: shown,
-                    child: Container(
-                      height: tebal,
-                      decoration: BoxDecoration(
-                        color: K.accent,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: (shown * width - (thumb + 10) / 2).clamp(
-                      0.0,
-                      width - thumb - 10 < 0 ? 0.0 : width - thumb - 10,
-                    ),
-                    child: Container(
-                      width: thumb + 10,
-                      height: thumb + 10,
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .22),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Container(
-                        width: thumb,
-                        height: thumb,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
 
 /// Kapsul penanda tahan 2x — port `PenandaTahan` Kotlin: hitam 0.66,
