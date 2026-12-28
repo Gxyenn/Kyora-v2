@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'ikon_edit.dart';
 import 'common.dart';
 
 /// Panel stiker & GIF untuk chat: satu koleksi pribadi per akun (server
@@ -147,18 +148,52 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
     final koleksi = <String>{..._stiker, ...simpananLama}.toList();
     return Column(
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(18, 12, 18, 6),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Stiker & GIF · hanya kamu yang lihat',
-              style: TextStyle(
-                color: K.muted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              const KyoraEditIcon(EditIkon.stiker, size: 30),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Stiker & GIF',
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Ketuk untuk kirim · tahan untuk hapus',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: K.muted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: K.accent.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Text(
+                  '${_stiker.length}/$_maks',
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(child: _gridStiker(koleksi)),
@@ -190,32 +225,31 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
             onTap: _tambahStiker,
             child: Container(
               decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(16),
+                gradient: K.primaryBrush,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (_uploading)
                     const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   else
-                    const Icon(KyoraIcons.plus, color: K.text, size: 22),
+                    const Icon(KyoraIcons.plus, color: Colors.white, size: 24),
                   const SizedBox(height: 4),
                   const Text(
                     'Buat',
                     style: TextStyle(
-                      color: K.text,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
                     ),
-                  ),
-                  Text(
-                    '${_stiker.length}/$_maks',
-                    style: const TextStyle(color: K.muted, fontSize: 9),
                   ),
                 ],
               ),
@@ -226,10 +260,14 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
         return GestureDetector(
           onTap: () => _kirim(url),
           onLongPress: () => _hapusStiker(url),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: ColoredBox(
-              color: K.surface,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: K.kartuTipis,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
               child: Image.network(
                 url,
                 fit: BoxFit.cover,
@@ -332,52 +370,139 @@ class _PopupStikerState extends State<_PopupStiker> {
 
   @override
   Widget build(BuildContext context) => Dialog(
-    backgroundColor: K.sheetSurface,
+    backgroundColor: Colors.transparent,
     insetPadding: const EdgeInsets.all(32),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    child: SizedBox(
-      width: 240,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: 'Tutup',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(KyoraIcons.close, size: 18, color: K.muted),
-              ),
-            ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.network(
-                resolveMediaUrl(widget.url),
-                width: 160,
-                height: 160,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: K.surface,
-                  child: const SizedBox(width: 160, height: 160),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _menyimpan || _tersimpan ? null : _simpan,
-                icon: Icon(
-                  _tersimpan
-                      ? Icons.check_circle_rounded
-                      : KyoraIcons.bookmarkBorder,
-                  size: 17,
-                ),
-                label: Text(_tersimpan ? 'Tersimpan' : 'Simpan'),
-              ),
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: .85, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 280),
+      curve: Curves.easeOutBack,
+      builder: (context, skala, anak) =>
+          Transform.scale(scale: skala, child: anak),
+      child: Container(
+        width: 280,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: K.sheetSurface,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: K.accent.withValues(alpha: .28),
+              blurRadius: 36,
             ),
           ],
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                children: [
+                  Container(
+                    height: 210,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: RadialGradient(
+                        colors: [
+                          K.accent.withValues(alpha: .34),
+                          K.accent.withValues(alpha: .05),
+                        ],
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(22),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        resolveMediaUrl(widget.url),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: IconButton(
+                      tooltip: 'Tutup',
+                      onPressed: () => Navigator.pop(context),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black.withValues(alpha: .35),
+                      ),
+                      icon: const Icon(
+                        KyoraIcons.close,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _tersimpan
+                    ? 'Sudah ada di koleksimu'
+                    : 'Simpan ke koleksi stikermu?',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: K.muted, fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: _tersimpan ? null : K.primaryBrush,
+                    color: _tersimpan
+                        ? K.success.withValues(alpha: .18)
+                        : null,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(50),
+                      onTap: _menyimpan || _tersimpan ? null : _simpan,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (_menyimpan)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          else if (_tersimpan)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 19,
+                              color: K.success,
+                            )
+                          else
+                            const KyoraEditIcon(EditIkon.simpan, size: 22),
+                          const SizedBox(width: 8),
+                          Text(
+                            _tersimpan ? 'Tersimpan' : 'Simpan',
+                            style: TextStyle(
+                              color: _tersimpan ? K.success : Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

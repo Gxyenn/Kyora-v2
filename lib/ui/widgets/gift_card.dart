@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'ikon_edit.dart';
 
 /// Kartu giveaway/gift Premium — status dari `/premium/gift?ids=`, klaim, dan info.
 class GiftCard extends StatefulWidget {
@@ -166,137 +167,238 @@ class _GiftCardState extends State<GiftCard> {
     }
     final habis = s.selesai;
     final bisaKlaim = !s.mine && !habis && !s.claimClosed;
-    return Container(
-      padding: EdgeInsets.all(widget.compact ? 10 : 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            K.accent.withValues(alpha: .34),
-            K.gold.withValues(alpha: .18),
-            K.surface,
-          ],
+    final kecil = widget.compact;
+    final porsi = s.slots <= 0 ? 0.0 : (s.claimed / s.slots).clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: habis
+                ? const [Color(0xFF2A2838), Color(0xFF1B1A24)]
+                : const [
+                    Color(0xFF7C5CFC),
+                    Color(0xFF4C2FA8),
+                    Color(0xFF241A4D),
+                  ],
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: K.accent.withValues(alpha: .22),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(KyoraIcons.gift, color: K.gold, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'GIFT PREMIUM',
-                      style: TextStyle(
-                        color: K.gold,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .8,
+        child: Stack(
+          children: [
+            const Positioned.fill(child: CustomPaint(painter: _HiasanGift())),
+            Padding(
+              padding: EdgeInsets.all(kecil ? 12 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: kecil ? 46 : 56,
+                        height: kecil ? 46 : 56,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFFFD766), Color(0xFFE08A0B)],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: K.gold.withValues(alpha: .45),
+                              blurRadius: 18,
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: KyoraEditIcon(
+                            EditIkon.hadiah,
+                            size: kecil ? 28 : 34,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'GIFT PREMIUM',
+                              style: TextStyle(
+                                color: Color(0xFFFFD766),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.6,
+                              ),
+                            ),
+                            Text(
+                              '${s.days} hari Premium',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: kecil ? 17 : 20,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (s.own && s.selesai && widget.onDelete != null)
+                        IconButton(
+                          tooltip: 'Hapus giveaway',
+                          onPressed: widget.onDelete,
+                          icon: const KyoraEditIcon(
+                            EditIkon.hapus,
+                            size: 22,
+                            warna: K.rose,
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (s.message.isNotEmpty) ...[
+                    const SizedBox(height: 10),
                     Text(
-                      '${s.days} hari Premium · ${s.slots} slot',
+                      s.message,
                       style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        fontSize: 12,
+                        height: 1.35,
                       ),
                     ),
                   ],
-                ),
-              ),
-              if (s.own && s.selesai && widget.onDelete != null)
-                IconButton(
-                  tooltip: 'Hapus giveaway',
-                  onPressed: widget.onDelete,
-                  icon: const Icon(
-                    KyoraIcons.deleteSweep,
-                    color: K.rose,
-                    size: 18,
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(50),
+                    child: LinearProgressIndicator(
+                      value: porsi,
+                      minHeight: 6,
+                      color: const Color(0xFFFFD766),
+                      backgroundColor: Colors.white.withValues(alpha: .16),
+                    ),
                   ),
-                ),
-            ],
-          ),
-          if (s.message.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              s.message,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 11.5,
-                height: 1.35,
+                  const SizedBox(height: 6),
+                  Text(
+                    habis
+                        ? 'Selesai · ${s.claimed}/${s.slots} diklaim'
+                        : 'Diklaim ${s.claimed}/${s.slots}',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                  if (s.mine)
+                    _barisStatus(
+                      Icons.check_circle_rounded,
+                      'Sudah kamu klaim',
+                      K.success,
+                    )
+                  else if (s.own)
+                    _barisStatus(KyoraIcons.person, 'Kamu pemberi', Colors.white)
+                  else if (bisaKlaim) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _claiming || _tunggu > 0 ? null : _claim,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF241A4D),
+                          disabledBackgroundColor: Colors.white.withValues(
+                            alpha: .22,
+                          ),
+                          disabledForegroundColor: Colors.white,
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        child: _claiming
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                _tunggu > 0 ? 'Klaim · $_tunggu' : 'Klaim',
+                              ),
+                      ),
+                    ),
+                  ] else if (s.claimClosed)
+                    const Tooltip(
+                      message: 'Sisa Premium sudah mencapai batas klaim',
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Icon(
+                          KyoraIcons.lock,
+                          color: Colors.white70,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  habis
-                      ? 'Selesai · ${s.claimed}/${s.slots} diklaim'
-                      : 'Diklaim ${s.claimed}/${s.slots}',
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
-                ),
-              ),
-              if (s.mine)
-                const Text(
-                  'Sudah kamu klaim',
-                  style: TextStyle(
-                    color: K.success,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                )
-              else if (s.own)
-                const Text(
-                  'Kamu pemberi',
-                  style: TextStyle(color: K.muted, fontSize: 10.5),
-                )
-              else if (bisaKlaim)
-                FilledButton(
-                  onPressed: _claiming || _tunggu > 0 ? null : _claim,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  child: _claiming
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(_tunggu > 0 ? 'Klaim · $_tunggu' : 'Klaim'),
-                )
-              else if (s.claimClosed)
-                const Tooltip(
-                  message: 'Sisa Premium sudah mencapai batas klaim',
-                  child: Icon(KyoraIcons.lock, color: K.muted, size: 16),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _barisStatus(IconData ikon, String teks, Color warna) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: 15, color: warna),
+        const SizedBox(width: 6),
+        Text(
+          teks,
+          style: TextStyle(
+            color: warna,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Lingkaran cahaya dan kilau empat sudut di latar kartu gift.
+class _HiasanGift extends CustomPainter {
+  const _HiasanGift();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final halo = Paint()..color = Colors.white.withValues(alpha: .07);
+    canvas.drawCircle(Offset(size.width - 18, 8), 58, halo);
+    canvas.drawCircle(Offset(size.width - 18, 8), 34, halo);
+    final kilau = Paint()..color = Colors.white.withValues(alpha: .5);
+    for (final (x, y, r) in [
+      (size.width - 26, 20.0, 7.0),
+      (size.width - 62, 44.0, 3.5),
+      (size.width * .55, 10.0, 3.0),
+    ]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, y - r)
+          ..quadraticBezierTo(x, y, x + r, y)
+          ..quadraticBezierTo(x, y, x, y + r)
+          ..quadraticBezierTo(x, y, x - r, y)
+          ..quadraticBezierTo(x, y, x, y - r),
+        kilau,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HiasanGift old) => false;
 }
 
 /// Dialog buat gift pribadi atau giveaway Premium.

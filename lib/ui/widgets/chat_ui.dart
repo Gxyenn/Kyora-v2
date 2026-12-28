@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'ikon_edit.dart';
 
 /// Komponen chat Kyora — satu bahasa visual untuk chat global, DM, clan,
 /// Clan Hall, Kyroom, catur, dan komentar.
@@ -698,37 +699,93 @@ class _PanelBawahChatState extends State<PanelBawahChat>
   }
 }
 
-/// Daftar lampiran tombol + di dalam panel bawah (bukan popup).
+/// Ubin lampiran tombol + di dalam panel bawah (bukan popup).
 class _PanelLampiran extends StatelessWidget {
   const _PanelLampiran({required this.aksi});
   final List<AksiTambah> aksi;
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    children: [
-      for (final a in aksi)
-        InkWell(
-          onTap: a.onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: K.chatAksiIsi,
-                  child: Icon(a.ikon, size: K.ikonMenu, color: K.accent),
+  // final, bukan const: IconData meng-override ==.
+  static final _gaya = <IconData, (EditIkon, List<Color>)>{
+    KyoraIcons.sticker: (
+      EditIkon.stiker,
+      [Color(0xFFB794F6), Color(0xFF7C5CFC)],
+    ),
+    KyoraIcons.image: (EditIkon.foto, [Color(0xFF60A5FA), Color(0xFF2563EB)]),
+    KyoraIcons.campaign: (
+      EditIkon.polling,
+      [Color(0xFF2DD4BF), Color(0xFF0D9488)],
+    ),
+    KyoraIcons.gift: (EditIkon.hadiah, [Color(0xFFFBBF24), Color(0xFFD97706)]),
+  };
+
+  Widget _ubin(AksiTambah a) {
+    final gaya = _gaya[a.ikon];
+    final warna = gaya?.$2 ?? [K.accent, K.accent];
+    return InkWell(
+      onTap: a.onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(21),
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: warna,
                 ),
-                const SizedBox(width: 14),
-                Text(
-                  a.label,
-                  style: const TextStyle(color: K.text, fontSize: 14),
-                ),
-              ],
+                boxShadow: [
+                  BoxShadow(
+                    color: warna.last.withValues(alpha: .35),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: gaya == null
+                    ? Icon(a.ikon, size: 26, color: Colors.white)
+                    : KyoraEditIcon(gaya.$1, size: 32),
+              ),
             ),
-          ),
+            const SizedBox(height: 9),
+            Text(
+              a.label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
-    ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+    child: Column(
+      children: [
+        for (var i = 0; i < aksi.length; i += 4)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var j = i; j < i + 4; j++)
+                Expanded(
+                  child: j < aksi.length ? _ubin(aksi[j]) : const SizedBox(),
+                ),
+            ],
+          ),
+      ],
+    ),
   );
 }

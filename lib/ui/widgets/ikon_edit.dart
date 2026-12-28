@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Ikon layar Edit Profil.
+/// Ikon gambar sendiri untuk Edit Profil, chat, dan kartu gift.
 enum EditIkon {
   profil,
   border,
@@ -21,6 +21,10 @@ enum EditIkon {
   kunci,
   pensil,
   salin,
+  stiker,
+  polling,
+  hadiah,
+  simpan,
 }
 
 /// Ikon gambar sendiri, sebahasa dengan ikon navbar: garis saat diam, terisi
@@ -328,6 +332,67 @@ class _PelukisEdit extends CustomPainter {
         kotak(const Rect.fromLTRB(3.5, 3.5, 15, 15), 3);
         final geser = 3 * muncul;
         kotak(Rect.fromLTWH(6 + geser, 6 + geser, 11.5, 11.5), 3);
+      case EditIkon.stiker:
+        // Stiker berwajah dengan sudut yang terkelupas.
+        bentuk(
+          Path()
+            ..moveTo(12, 3)
+            ..cubicTo(-.5, 3, -.5, 21, 12, 21)
+            ..lineTo(21, 12)
+            ..cubicTo(21, 6.5, 17, 3, 12, 3)
+            ..close(),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 21)
+            ..quadraticBezierTo(12, 12, 21, 12),
+          garis,
+        );
+        canvas.drawCircle(const Offset(7.8, 9.5), 1.3 * muncul, titik);
+        canvas.drawCircle(const Offset(13.5, 8.5), 1.3 * muncul, titik);
+        canvas.drawArc(
+          const Rect.fromLTRB(7, 9.5, 12, 15.5),
+          math.pi * .2,
+          math.pi * .6 * g,
+          false,
+          garis,
+        );
+      case EditIkon.polling:
+        // Tiga batang yang tumbuh bergantian.
+        for (var i = 0; i < 3; i++) {
+          final p = Curves.easeOutBack.transform(
+            Interval(i * .15, .6 + i * .15).transform(g),
+          );
+          final tinggi = const [9.0, 16.0, 12.0][i] * p;
+          kotak(Rect.fromLTWH(3.5 + i * 6.3, 21 - tinggi, 4.4, tinggi), 2);
+        }
+        kilau(const Offset(19, 4.5), 2.8 * muncul);
+      case EditIkon.hadiah:
+        // Kado yang tutupnya melompat.
+        kotak(const Rect.fromLTRB(5, 11.5, 19, 21), 2.5);
+        canvas.translate(0, -lompat.abs() * 3.5);
+        kotak(const Rect.fromLTRB(3.5, 7.5, 20.5, 11.5), 1.8);
+        canvas.drawLine(const Offset(12, 7.5), const Offset(12, 20), garis);
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 7.5)
+            ..cubicTo(3, 6, 7, -1, 12, 7.5)
+            ..cubicTo(17, -1, 21, 6, 12, 7.5),
+          garis,
+        );
+      case EditIkon.simpan:
+        // Pita penanda yang jatuh, berbintang.
+        canvas.translate(0, -6 * (1 - Curves.bounceOut.transform(g)));
+        bentuk(
+          Path()
+            ..moveTo(6, 3.5)
+            ..lineTo(18, 3.5)
+            ..lineTo(18, 20.5)
+            ..lineTo(12, 16.5)
+            ..lineTo(6, 20.5)
+            ..close(),
+        );
+        kilau(const Offset(12, 9.5), 3.6 * muncul);
     }
     canvas.restore();
   }
