@@ -9,6 +9,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import 'common.dart';
 import 'ikon_edit.dart';
 
@@ -538,7 +539,12 @@ class _GiftDialogState extends State<GiftDialog> {
                         label: p.name,
                       ),
                     ),
-                    title: Text(p.name),
+                    title: NamaWarna(
+p.name,
+id: idWarnaNama(p.avatarFrame),
+cadangan: K.text,
+ukuran: 14,
+),
                     subtitle: (p.handle.isNotEmpty || p.publicId.isNotEmpty)
                         ? Text(
                             [

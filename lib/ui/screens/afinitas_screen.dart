@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/afinitas_orbit.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
@@ -570,7 +571,12 @@ class _SheetTambahAfinitasState extends State<_SheetTambahAfinitas> {
                         frameId: p.avatarFrame,
                         userId: p.id,
                       ),
-                      title: Text(p.name),
+                      title: NamaWarna(
+p.name,
+id: idWarnaNama(p.avatarFrame),
+cadangan: K.text,
+ukuran: 15,
+),
                       subtitle: p.publicId.isEmpty
                           ? null
                           : Text('#${p.publicId}'),

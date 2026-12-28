@@ -7,6 +7,7 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_atur.dart';
@@ -239,12 +240,12 @@ class SettingsScreen extends StatelessWidget {
                     frameId: user.avatarFrame,
                     userId: user.id,
                   ),
-                  title: Text(
-                    user.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
+                  title: NamaWarna(
+user.name,
+id: idWarnaNama(user.avatarFrame),
+cadangan: K.text,
+ukuran: 16,
+),
                   subtitle: const Text('Ubah foto, nama, dan hiasan'),
                   trailing: const Icon(KyoraIcons.chevronRight),
                   onTap: () => openPage(context, const ProfileSettingsScreen()),

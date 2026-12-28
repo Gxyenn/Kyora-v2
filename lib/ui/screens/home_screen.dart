@@ -8,6 +8,7 @@ import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
@@ -326,11 +327,6 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
               child: _HomeHeader(
               user: app.user,
-              historyCount: app.historyMode
-                  .map((e) => e.animeSlug)
-                  .toSet()
-                  .length,
-              bookmarkCount: app.bookmarksMode.length,
               onProfile: widget.onProfile,
               unread: _unread,
               onChat: _openChatManager,
@@ -786,12 +782,18 @@ final ButtonStyle _gayaTombolHeader = IconButton.styleFrom(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
 );
 
+/// Sapaan header beranda menurut jam perangkat.
+String sapaanWaktu(DateTime waktu) => switch (waktu.hour) {
+  >= 4 && < 11 => 'Selamat pagi',
+  >= 11 && < 15 => 'Selamat siang',
+  >= 15 && < 18 => 'Selamat sore',
+  _ => 'Selamat malam',
+};
+
 /// Header beranda — port `HomeHeader` di `HomeScreen.kt`.
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.user,
-    required this.historyCount,
-    required this.bookmarkCount,
     required this.onProfile,
     required this.unread,
     required this.onChat,
@@ -800,8 +802,6 @@ class _HomeHeader extends StatelessWidget {
   });
 
   final UserProfile? user;
-  final int historyCount;
-  final int bookmarkCount;
   final VoidCallback onProfile;
   final int unread;
   final Future<void> Function() onChat;
@@ -836,31 +836,18 @@ class _HomeHeader extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        nama,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
+                      NamaWarna(
+nama,
+id: idWarnaNama(user?.avatarFrame ?? ''),
+cadangan: K.text,
+ukuran: 18,
+),
                       const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          _MiniStat(
-                            icon: KyoraIcons.history,
-                            label: '$historyCount',
-                          ),
-                          const SizedBox(width: 10),
-                          _MiniStat(
-                            icon: KyoraIcons.bookmark,
-                            label: '$bookmarkCount',
-                          ),
-                        ],
-                      ),
+                      Text(
+sapaanWaktu(DateTime.now()),
+maxLines: 1,
+style: const TextStyle(color: K.muted, fontSize: 12),
+),
                     ],
                   ),
                 ),
@@ -961,29 +948,6 @@ class _TombolHeaderState extends State<_TombolHeader> {
         ),
       ),
     ),
-  );
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 12, color: K.muted),
-      const SizedBox(width: 3),
-      Text(
-        label,
-        style: const TextStyle(
-          color: K.muted,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    ],
   );
 }
 

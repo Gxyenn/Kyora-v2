@@ -1163,17 +1163,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              _namaBaru.isEmpty ? user.name : _namaBaru,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            child: NamaWarna(
+_namaBaru.isEmpty ? user.name : _namaBaru,
+id: idWarnaNama(user.avatarFrame),
+cadangan: K.text,
+ukuran: 19,
+textAlign: TextAlign.center,
+),
           ),
           if (user.handle.isNotEmpty)
             Text(

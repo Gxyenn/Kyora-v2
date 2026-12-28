@@ -11,6 +11,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_ui.dart';
@@ -1140,16 +1141,12 @@ class _ClanKelolaState extends State<ClanKelola> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 2,
                         children: [
-                          Text(
-                            m.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          NamaWarna(
+m.name,
+id: idWarnaNama(m.avatarFrame),
+cadangan: K.text,
+ukuran: 14,
+),
                           if (m.publicId.isNotEmpty)
                             Text(
                               '#${m.publicId}',
@@ -1911,16 +1908,12 @@ class _ClanKelolaState extends State<ClanKelola> {
                               spacing: 5,
                               children: [
                                 Flexible(
-                                  child: Text(
-                                    m.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.text,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                                  child: NamaWarna(
+m.name,
+id: idWarnaNama(m.avatarFrame),
+cadangan: K.text,
+ukuran: 14,
+),
                                 ),
                                 if (m.publicId.isNotEmpty)
                                   Flexible(
@@ -1967,16 +1960,12 @@ class _ClanKelolaState extends State<ClanKelola> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    calon.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  NamaWarna(
+calon.name,
+id: idWarnaNama(calon.avatarFrame),
+cadangan: K.text,
+ukuran: 14,
+),
                   Text(
                     'Akan menjadi Leader clan ${clan.name}.',
                     maxLines: 2,

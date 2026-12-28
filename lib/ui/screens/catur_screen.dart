@@ -16,6 +16,7 @@ import '../../data/suara_pcm.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/warna_nama.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/suara_widgets.dart';
 import '../widgets/tag_user.dart';
@@ -1105,16 +1106,12 @@ class _KartuAjakan extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    p?.nama ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _teksCatur,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  NamaWarna(
+p?.nama ?? '',
+id: idWarnaNama(p?.bingkai ?? ''),
+cadangan: _teksCatur,
+ukuran: 13,
+),
                   const Text(
                     'Custom Chess Invite · 10 min',
                     style: TextStyle(color: _redupCatur, fontSize: 11),
@@ -2082,6 +2079,14 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
     );
   }
 
+  /// Bingkai (pembawa warna nama) pengirim chat, dicari dari isi ruang.
+  String _bingkaiPemain(String id) {
+    for (final p in [_room.tuan, _room.tamu, ..._room.penonton]) {
+      if (p != null && p.id == id) return p.bingkai;
+    }
+    return '';
+  }
+
   Widget _panelChat(List<PesanGame> pesanChat) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -2104,14 +2109,12 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          p.nama,
-                          style: TextStyle(
-                            color: _emasCatur,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        NamaWarna(
+p.nama,
+id: idWarnaNama(_bingkaiPemain(p.dari)),
+cadangan: _emasCatur,
+ukuran: 10,
+),
                         Text(
                           p.teks,
                           style: const TextStyle(
@@ -3199,16 +3202,12 @@ class _LayarVsState extends State<_LayarVs>
           userId: p?.id ?? '',
         ),
         const SizedBox(height: 6),
-        Text(
-          p?.nama ?? '-',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        NamaWarna(
+p?.nama ?? '-',
+id: idWarnaNama(p?.bingkai ?? ''),
+cadangan: Colors.white,
+ukuran: 12,
+),
       ],
     ),
   );
