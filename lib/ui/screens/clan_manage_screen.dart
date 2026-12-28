@@ -108,8 +108,10 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
   }
 }
 
-/// Bilah tab ringkas: chip ikon+label yang bisa digeser, ditambah tombol
-/// "Semua" untuk membuka halaman penuh seluruh tab.
+/// Bilah tab Kelola gaya baru: pil ikon + label yang bisa digeser,
+/// aktif tint aksen, ditambah pil "Semua" seukuran untuk membuka
+/// halaman penuh seluruh tab. Satu bahasa visual dengan tab komentar
+/// dan sheet pemutar.
 class _BilahTabKelola extends StatelessWidget {
   const _BilahTabKelola({
     required this.tabs,
@@ -122,131 +124,91 @@ class _BilahTabKelola extends StatelessWidget {
   final ValueChanged<String> onPilih;
   final VoidCallback onSemua;
 
-  @override
-  Widget build(BuildContext context) {
-    final diam = MediaQuery.disableAnimationsOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final (kode, label) in tabs)
-                    Semantics(
-                      button: true,
-                      selected: aktif == kode,
-                      label: 'Tab $label',
-                      child: AnimatedContainer(
-                        duration: diam
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        constraints: const BoxConstraints.tightFor(
-                          width: 78,
-                          height: 58,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          color: aktif == kode ? null : K.kartuTipis,
-                          gradient: aktif == kode
-                              ? LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [K.accent, K.action],
-                                )
-                              : null,
-                        ),
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () => onPilih(kode),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 7,
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                spacing: 4,
-                                children: [
-                                  Icon(
-                                    _ikonTab[kode] ?? Icons.tune_rounded,
-                                    size: 19,
-                                    color: aktif == kode
-                                        ? Colors.white
-                                        : K.accent,
-                                  ),
-                                  Text(
-                                    label,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: aktif == kode
-                                          ? Colors.white
-                                          : K.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+  Widget _pil({
+    required IconData ikon,
+    required String label,
+    required bool terpilih,
+    required VoidCallback onTap,
+    required String semantics,
+  }) => Semantics(
+    button: true,
+    selected: terpilih,
+    label: semantics,
+    child: Material(
+      color: terpilih
+          ? K.accent.withValues(alpha: .26)
+          : Colors.white.withValues(alpha: .05),
+      borderRadius: BorderRadius.circular(50),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 7,
+            children: [
+              Icon(
+                ikon,
+                size: 17,
+                color: terpilih ? Colors.white : K.accent,
               ),
-            ),
-          ),
-          Semantics(
-            button: true,
-            label: 'Tampilkan semua tab',
-            child: Material(
-              color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: onSemua,
-                child: SizedBox(
-                  width: 56,
-                  height: 58,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 4,
-                    children: [
-                      Icon(Icons.grid_view_rounded, size: 19, color: K.accent),
-                      const Text(
-                        'Semua',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          color: K.muted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: terpilih ? Colors.white : K.muted,
+                  fontSize: 12.5,
+                  fontWeight: terpilih ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+    child: Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final (kode, label) in tabs)
+                  _pil(
+                    ikon: _ikonTab[kode] ?? Icons.tune_rounded,
+                    label: label,
+                    terpilih: aktif == kode,
+                    onTap: () => onPilih(kode),
+                    semantics: 'Tab $label',
+                  ),
+              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+        _pil(
+          ikon: Icons.grid_view_rounded,
+          label: 'Semua',
+          terpilih: false,
+          onTap: onSemua,
+          semantics: 'Tampilkan semua tab',
+        ),
+      ],
+    ),
+  );
 }
 
-/// Halaman penuh "Semua Tab Kelola": semua tab yang diizinkan tampil
-/// sebagai kartu, ketuk untuk membuka tabnya sebagai halaman penuh.
+/// Halaman penuh "Semua Tab Kelola": daftar baris kaca, ketuk untuk
+/// membuka tabnya sebagai halaman penuh.
 class _SemuaTabKelola extends StatelessWidget {
   const _SemuaTabKelola({
     required this.tabs,
@@ -264,12 +226,13 @@ class _SemuaTabKelola extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: Row(
           children: [
             const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
                 children: [
                   Text(
                     'Semua Tab Kelola',
@@ -277,11 +240,11 @@ class _SemuaTabKelola extends StatelessWidget {
                       color: K.text,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
+                      letterSpacing: -.2,
                     ),
                   ),
-                  SizedBox(height: 2),
                   Text(
-                    'Pilih bagian untuk dibuka sebagai halaman penuh',
+                    'Pilih bagian untuk dibuka',
                     style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 ],
@@ -292,10 +255,10 @@ class _SemuaTabKelola extends StatelessWidget {
               button: true,
               label: 'Sembunyikan semua tab',
               child: Material(
-                color: K.secondary,
+                color: Colors.white.withValues(alpha: .06),
                 borderRadius: BorderRadius.circular(50),
+                clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(50),
                   onTap: onTutup,
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 13, vertical: 9),
@@ -303,7 +266,11 @@ class _SemuaTabKelola extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: 5,
                       children: [
-                        Icon(Icons.visibility_off_rounded, size: 16, color: K.text),
+                        Icon(
+                          Icons.visibility_off_rounded,
+                          size: 16,
+                          color: K.text,
+                        ),
                         Text(
                           'Sembunyikan',
                           style: TextStyle(
@@ -322,105 +289,100 @@ class _SemuaTabKelola extends StatelessWidget {
         ),
       ),
       Expanded(
-        child: GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            mainAxisExtent: 112,
-          ),
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
           itemCount: tabs.length,
           itemBuilder: (_, i) {
             final (kode, label) = tabs[i];
             final terpilih = kode == aktif;
-            return Semantics(
-              button: true,
-              label: 'Buka tab $label',
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: terpilih
-                        ? K.accent.withValues(alpha: .22)
-                        : K.kartuTipis,
-                  ),
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Semantics(
+                button: true,
+                selected: terpilih,
+                label: 'Buka tab $label',
+                child: Material(
+                  color: terpilih
+                      ? K.accent.withValues(alpha: .18)
+                      : Colors.white.withValues(alpha: .05),
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
                     onTap: () => onPilih(kode),
                     child: Padding(
-                      padding: const EdgeInsets.all(13),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        spacing: 12,
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: K.accent.withValues(alpha: .18),
-                                  borderRadius: BorderRadius.circular(12),
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: K.accent.withValues(alpha: .16),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Icon(
+                              _ikonTab[kode] ?? Icons.tune_rounded,
+                              size: 19,
+                              color: K.accent,
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
+                              children: [
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                                child: Icon(
-                                  _ikonTab[kode] ?? Icons.tune_rounded,
-                                  size: 19,
-                                  color: K.accent,
+                                Text(
+                                  _ketTab[kode] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (terpilih)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: K.success.withValues(alpha: .16),
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                              child: const Text(
+                                'Aktif',
+                                style: TextStyle(
+                                  color: K.success,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              const Spacer(),
-                              if (terpilih)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: K.success.withValues(alpha: .18),
-                                    borderRadius: BorderRadius.circular(50),
-                                  ),
-                                  child: const Text(
-                                    'Aktif',
-                                    style: TextStyle(
-                                      color: K.success,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                )
-                              else
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: K.muted.withValues(alpha: .7),
-                                ),
-                            ],
-                          ),
-                          const Spacer(),
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                            )
+                          else
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 19,
+                              color: K.muted.withValues(alpha: .7),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _ketTab[kode] ?? '',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
-                              height: 1.25,
-                            ),
-                          ),
                         ],
                       ),
                     ),

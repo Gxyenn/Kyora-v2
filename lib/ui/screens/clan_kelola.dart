@@ -274,23 +274,34 @@ class _ClanKelolaState extends State<ClanKelola> {
     labelText: label,
     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
     filled: true,
-    fillColor: K.kartuTipis,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+    fillColor: Colors.white.withValues(alpha: .05),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
+    ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: K.hairline),
+      borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: K.accent, width: 1.5),
+      borderSide: BorderSide.none,
     ),
   );
 
-  /// Kartu bagian Kelola yang mengikuti aksen aktif, tanpa garis tepi.
+  /// Kartu bagian Kelola: kaca gradasi putih tipis, tanpa garis tepi —
+  /// sama dengan kartu list anggota/komentar.
   BoxDecoration _dekorKartu() => BoxDecoration(
-    borderRadius: BorderRadius.circular(20),
-    color: K.accent.withValues(alpha: .13),
+    borderRadius: BorderRadius.circular(22),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: .07),
+        Colors.white.withValues(alpha: .03),
+      ],
+    ),
   );
 
   Widget _judulBagian(String teks) => JudulKelola(teks);
@@ -877,7 +888,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               : _berbayar
               ? 'Simpan · 10.000 Kyr'
               : 'Simpan',
-          latar: bisaSimpan ? K.action : K.kartuTipis,
+          latar: bisaSimpan ? K.accent.withValues(alpha: .26) : K.kartuTipis,
           teks: bisaSimpan ? Colors.white : K.muted,
           lebarPenuh: true,
           onTap: () async {
@@ -911,10 +922,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(14),
-              ),
+              decoration: _dekorKartu(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -972,12 +980,21 @@ class _ClanKelolaState extends State<ClanKelola> {
                       child: Row(
                         children: [
                           Container(
-                            width: 16,
-                            height: 16,
+                            width: 21,
+                            height: 21,
                             decoration: BoxDecoration(
-                              color: pilihan == kode ? K.accent : K.secondary,
+                              color: pilihan == kode
+                                  ? K.accent
+                                  : Colors.white.withValues(alpha: .08),
                               shape: BoxShape.circle,
                             ),
+                            child: pilihan == kode
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    color: Colors.white,
+                                    size: 14,
+                                  )
+                                : null,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1475,10 +1492,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: _dekorKartu(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -1581,10 +1595,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           for (final c in _candidates)
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: _dekorKartu(),
               child: Row(
                 children: [
                   _avatar(c.avatarUrl, 46, c.id),
@@ -1706,10 +1717,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             for (final u in _hasilHitam)
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: K.kartuTipis,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: _dekorKartu(),
                 child: Row(
                   children: [
                     _avatar(textOf(u['avatar_url']), 38, textOf(u['user_id'])),
@@ -1818,10 +1826,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           for (final b in _blacklist)
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: _dekorKartu(),
               child: Row(
                 children: [
                   _avatar(textOf(b['avatar_url']), 38, textOf(b['user_id'])),

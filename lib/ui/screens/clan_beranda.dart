@@ -1722,7 +1722,7 @@ class SegmentedTabClan extends StatelessWidget {
                 height: 38,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: K.action,
+                    color: K.accent.withValues(alpha: .26),
                     borderRadius: BorderRadius.circular(50),
                   ),
                 ),
@@ -1795,7 +1795,7 @@ class TombolPilLebarClan extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = aktif ? Colors.white : Colors.white.withValues(alpha: .6);
     return Material(
-      color: K.action.withValues(alpha: aktif ? 1 : .32),
+      color: K.accent.withValues(alpha: aktif ? .26 : .10),
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
@@ -1848,7 +1848,7 @@ class TombolKecilClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: latar ?? K.action,
+    color: latar ?? K.accent.withValues(alpha: .26),
     borderRadius: BorderRadius.circular(50),
     child: InkWell(
       borderRadius: BorderRadius.circular(50),
@@ -1891,7 +1891,7 @@ class ChipPilihClan extends StatelessWidget {
     duration: const Duration(milliseconds: 220),
     constraints: const BoxConstraints(minHeight: 32),
     decoration: BoxDecoration(
-      color: aktif ? K.action : K.kartuTipis,
+      color: aktif ? K.accent.withValues(alpha: .26) : K.kartuTipis,
       borderRadius: BorderRadius.circular(50),
     ),
     child: InkWell(
@@ -2722,7 +2722,7 @@ class JudulKelola extends StatelessWidget {
   );
 }
 
-/// Kartu bagian Kelola: kaca tipis dengan sorot aksen aktif dan garis halus.
+/// Kartu bagian Kelola: kaca gradasi putih tipis, tanpa garis tepi.
 class KartuKelola extends StatelessWidget {
   const KartuKelola({
     super.key,
@@ -2737,16 +2737,15 @@ class KartuKelola extends StatelessWidget {
     width: double.infinity,
     padding: padding,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          K.accent.withValues(alpha: .16),
+          Colors.white.withValues(alpha: .07),
           Colors.white.withValues(alpha: .03),
         ],
       ),
-      border: Border.all(color: K.accent.withValues(alpha: .22)),
     ),
     child: child,
   );
@@ -2764,8 +2763,7 @@ class KosongKelola extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
     decoration: BoxDecoration(
       color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: K.hairline),
+      borderRadius: BorderRadius.circular(22),
     ),
     child: Column(
       spacing: 8,
