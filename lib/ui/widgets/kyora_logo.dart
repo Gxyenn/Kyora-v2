@@ -52,88 +52,38 @@ class _MarkPainter extends CustomPainter {
   _MarkPainter(this.rakit, this.gambar);
   final double rakit, gambar;
 
-  /// Animasi logo: garis digambar → diisi warna → dua bilah menyatu →
-  /// gelombang hentakan → kilau menyapu.
+  /// Animasi logo splash: kosong sampai komet bertabrakan, lalu garis bilah
+  /// ditempa dan terisi warna. [gambar] mengikuti 2.200 ms gerakan masuk.
   void _animasi(Canvas canvas, Size size) {
     final t = gambar;
+    if (t < .327) return;
     final (atas, bawah) = bilahKyora(Offset.zero & size);
     final kotak = atas.getBounds().expandToInclude(bawah.getBounds());
     final gradien = const LinearGradient(
       colors: [kBilahAwal, kBilahAkhir],
     ).createShader(kotak);
-    final gores = _fase(t, 0, .42, Curves.easeInOutCubic);
-    final isi = _fase(t, .34, .56, Curves.easeInOutCubic);
-    final satu = _fase(t, .52, .72, Curves.easeInOutBack);
-    final pisah = (1 - satu) * size.width * .2;
+    final gores = _fase(t, .327, .564, Curves.easeOutCubic);
+    final isi = _fase(t, .477, .668);
 
-    final hentak = _fase(t, .70, .96, Curves.easeOutCubic);
-    if (hentak > 0 && hentak < 1) {
-      canvas.drawCircle(
-        kotak.center,
-        size.width * (.25 + .65 * hentak),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3 * (1 - hentak)
-          ..color = kBilahAwal.withValues(alpha: .7 * (1 - hentak)),
-      );
-    }
-
-    for (final (bilah, arah) in [(atas, -1.0), (bawah, 1.0)]) {
-      canvas.save();
-      canvas.translate(arah * pisah, arah * pisah);
+    for (final bilah in [atas, bawah]) {
       if (isi > 0) {
-        // Warna naik mengisi bilah dari bawah ke atas.
-        final b = bilah.getBounds();
-        canvas.save();
-        canvas.clipPath(bilah);
-        canvas.drawRect(
-          Rect.fromLTRB(b.left, b.bottom - b.height * isi, b.right, b.bottom),
-          Paint()..shader = gradien,
+        canvas.drawPath(
+          bilah,
+          Paint()
+            ..color = Color.fromRGBO(0, 0, 0, isi)
+            ..shader = gradien,
         );
-        canvas.restore();
       }
+      if (isi >= 1) continue;
       final pena = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.5
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
-        ..color = kBilahAwal.withValues(alpha: 1 - _fase(t, .48, .62));
+        ..color = const Color(0xFFDDD6FF).withValues(alpha: 1 - isi);
       for (final m in bilah.computeMetrics()) {
         canvas.drawPath(m.extractPath(0, m.length * gores), pena);
-        final ujung = m.getTangentForOffset(m.length * gores)?.position;
-        if (ujung != null && gores > 0 && gores < 1) {
-          canvas.drawCircle(
-            ujung,
-            3.5,
-            Paint()
-              ..color = Colors.white
-              ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 6),
-          );
-        }
       }
-      canvas.restore();
-    }
-
-    final kilau = _fase(t, .74, 1, Curves.easeInOut);
-    if (kilau > 0 && kilau < 1) {
-      canvas.save();
-      canvas.clipPath(Path()..addPath(atas, Offset.zero)..addPath(bawah, Offset.zero));
-      final x = kotak.left - kotak.width + kilau * kotak.width * 3;
-      final pita = Rect.fromLTWH(x, kotak.top, kotak.width * .7, kotak.height);
-      canvas.drawRect(
-        pita,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0),
-              Colors.white.withValues(alpha: .65),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(pita),
-      );
-      canvas.restore();
     }
   }
 

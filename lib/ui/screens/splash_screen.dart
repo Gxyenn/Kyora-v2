@@ -7,13 +7,15 @@ import '../../core/config.dart';
 import '../theme.dart';
 import '../widgets/broadcast_offline.dart' show cekKoneksiInternet;
 import '../widgets/kyora_logo.dart';
+import 'splash_fx.dart';
 
 /// Splash Kyora.
 ///
-/// Animasi logo penuh: kedua bilah digambar garisnya, terisi warna, menyatu
-/// dengan hentakan dan kilau, lalu nama "Kyora" terbuka. Total ±2,2 dtk.
+/// Dua komet bertabrakan dan menempa logo "K", orbit miring muncul, lalu nama
+/// "Kyora" ditulis oleh sapuan cahaya. Total ±2,2 dtk. Efeknya ada di
+/// `splash_fx.dart`.
 /// Keluar: seluruh splash memudar (420 ms) sambil kelompok logo membesar
-/// sangat tipis (1,0 → 1,02) ke layar tujuan yang sudah tersusun di bawahnya.
+/// ke layar tujuan yang sudah tersusun di bawahnya.
 ///
 /// Selama tampil server diperiksa (`/health`, maks. 20 detik) dan koneksi
 /// ditunggu; perilaku gerbang itu tidak berubah. Reduced-motion membuat
@@ -66,13 +68,16 @@ Future<bool> serverSiap() async {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  /// Gerakan masuk tunggal 1.050 ms; logo, nama, dan status adalah
+  /// Gerakan masuk tunggal; komet, logo, nama, dan status adalah
   /// interval-interval di dalamnya, bukan animasi terpisah.
   late final AnimationController _masuk;
   late final AnimationController _keluar;
 
-  /// Putaran indikator muat tipis di bawah (satu arah, pelan).
-  late final AnimationController _indikator;
+  /// Siklus berulang: orbit, debu cahaya, dan kilau logo.
+  late final AnimationController _ulang;
+
+  /// Garis muat: merayap sampai 90%, lalu penuh begitu data siap.
+  late final AnimationController _muat;
   String _status = 'Menghubungkan server';
   bool _hidup = true;
   bool _mulai = false;
@@ -82,16 +87,17 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _masuk = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: Duration(milliseconds: kSplashMasukMs.round()),
     );
     _keluar = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
     );
-    _indikator = AnimationController(
+    _ulang = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 4800),
     );
+    _muat = AnimationController(vsync: this);
     unawaited(_jalan());
   }
 
@@ -100,13 +106,19 @@ class _SplashScreenState extends State<SplashScreen>
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
       _masuk.value = 1;
-      _indikator.stop();
+      _ulang.stop();
+      _muat.value = .5;
     } else if (!_mulai) {
       _mulai = true;
       _masuk.forward();
-      _indikator.repeat();
-    } else if (!_indikator.isAnimating && _keluar.value == 0) {
-      _indikator.repeat();
+      _ulang.repeat();
+      _muat.animateTo(
+        .9,
+        duration: const Duration(seconds: 7),
+        curve: Curves.easeOutCubic,
+      );
+    } else if (!_ulang.isAnimating) {
+      _ulang.repeat();
     }
   }
 
@@ -144,6 +156,9 @@ class _SplashScreenState extends State<SplashScreen>
     }
     if (!mounted) return;
     setState(() => _status = '');
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _muat.animateTo(1, duration: const Duration(milliseconds: 260));
+    }
     final sisa = _splashHold - DateTime.now().difference(mulai);
     if (sisa > Duration.zero) await Future<void>.delayed(sisa);
     if (!mounted) return;
@@ -153,7 +168,6 @@ class _SplashScreenState extends State<SplashScreen>
     await WidgetsBinding.instance.endOfFrame;
     await Future<void>.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
-    _indikator.stop();
     if (MediaQuery.disableAnimationsOf(context)) {
       _keluar.value = 1;
     } else {
@@ -167,7 +181,8 @@ class _SplashScreenState extends State<SplashScreen>
     _hidup = false;
     _masuk.dispose();
     _keluar.dispose();
-    _indikator.dispose();
+    _ulang.dispose();
+    _muat.dispose();
     super.dispose();
   }
 
@@ -180,11 +195,18 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final diam = MediaQuery.disableAnimationsOf(context);
+    final layar = MediaQuery.sizeOf(context);
     return AnimatedBuilder(
-      animation: Listenable.merge([_masuk, _keluar, _indikator]),
+      animation: Listenable.merge([_masuk, _keluar, _ulang, _muat]),
       builder: (context, _) {
         final logoPudar = _interval(0, 0.25);
-        final nama = _interval(0.66, 0.94);
+        final nama = _interval(0.57, 0.9);
+        // Hentakan logo sesaat setelah tabrakan.
+        final hentak = Curves.easeOutBack.transform(
+          const Interval(0.33, 0.62).transform(_masuk.value),
+        );
+        final ujungCahaya = nama * 1.35;
+        final cahaya = Color.lerp(K.accent, Colors.white, 0.45)!;
         final bawah = _interval(0.2, 0.5);
         final keluar = Curves.easeOutCubic.transform(_keluar.value);
         // Splash berada di atas Navigator: tanpa Material, teks mendapat
@@ -202,36 +224,78 @@ class _SplashScreenState extends State<SplashScreen>
                   const KyoraBackdrop(child: SizedBox.expand()),
                   Center(
                     child: Transform.scale(
-                      scale: 1 + 0.02 * keluar,
+                      scale: 1 + 0.12 * keluar,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 32),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Opacity(
-                              opacity: logoPudar,
-                              child: KyoraMark(
-                                size: 150,
-                                gambar: _masuk.value,
+                            SizedBox.square(
+                              dimension: 150,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                      painter: SplashLatarPainter(
+                                        masuk: _masuk.value,
+                                        ulang: _ulang.value,
+                                        layar: layar,
+                                        aksen: K.accent,
+                                      ),
+                                    ),
+                                  ),
+                                  Opacity(
+                                    opacity: logoPudar,
+                                    child: Transform.scale(
+                                      scale: 0.72 + 0.28 * hentak,
+                                      child: KyoraMark(
+                                        size: 150,
+                                        gambar: _masuk.value,
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                      painter: SplashDepanPainter(
+                                        masuk: _masuk.value,
+                                        ulang: _ulang.value,
+                                        aksen: K.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 28),
-                            Opacity(
-                              opacity: nama,
-                              // Nama terbuka dari tengah, huruf merapat.
-                              child: ClipRect(
-                                child: Align(
-                                  widthFactor: nama,
-                                  child: Text(
-                                    'Kyora',
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: TextStyle(
-                                      color: K.text,
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1 + 7 * (1 - nama),
-                                    ),
+                            const SizedBox(height: 36),
+                            Transform.translate(
+                              offset: Offset(0, 12 * (1 - nama)),
+                              // Nama "ditulis" sapuan cahaya dari kiri.
+                              child: ShaderMask(
+                                blendMode: BlendMode.srcIn,
+                                shaderCallback: (kotak) => LinearGradient(
+                                  colors: [
+                                    K.text,
+                                    K.text,
+                                    cahaya,
+                                    cahaya.withValues(alpha: 0),
+                                  ],
+                                  stops: [
+                                    0,
+                                    (ujungCahaya - 0.35).clamp(0.0, 1.0),
+                                    (ujungCahaya - 0.15).clamp(0.0, 1.0),
+                                    ujungCahaya.clamp(0.0, 1.0),
+                                  ],
+                                ).createShader(kotak),
+                                child: const Text(
+                                  'Kyora',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: K.text,
+                                    fontSize: 40,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1,
                                   ),
                                 ),
                               ),
@@ -277,12 +341,10 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                           ),
                           SizedBox(
-                            width: 96,
-                            height: 3,
+                            width: 132,
+                            height: 12,
                             child: CustomPaint(
-                              painter: _IndikatorMuat(
-                                diam ? 0.5 : _indikator.value,
-                              ),
+                              painter: _GarisMuat(_muat.value, K.accent),
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -309,38 +371,52 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-/// Garis muat tipis: jalur putih 12% selebar 96, segmen aksen 38 yang
-/// meluncur satu arah kiri→kanan dengan easeInOut, pelan dan redup.
-class _IndikatorMuat extends CustomPainter {
-  _IndikatorMuat(this.t);
-  final double t;
+/// Garis kemajuan tipis dengan ujung yang menyala.
+class _GarisMuat extends CustomPainter {
+  _GarisMuat(this.nilai, this.aksen);
+  final double nilai;
+  final Color aksen;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final jalur = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(size.height),
-    );
-    canvas.drawRRect(jalur, Paint()..color = K.secondary);
-    const lebarSegmen = 38.0;
-    final geser = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
-    final segmen = Rect.fromLTWH(
-      -lebarSegmen + geser * (size.width + lebarSegmen),
-      0,
-      lebarSegmen,
-      size.height,
-    );
-    canvas.save();
-    canvas.clipRRect(jalur);
+    const tebal = 3.0;
+    final y = (size.height - tebal) / 2;
+    const bulat = Radius.circular(tebal / 2);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(segmen, Radius.circular(size.height)),
-      Paint()..color = K.accent.withValues(alpha: 0.5),
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, y, size.width, tebal), bulat),
+      Paint()..color = K.secondary,
     );
-    canvas.restore();
+    final lebar = size.width * nilai.clamp(0.0, 1.0);
+    if (lebar <= 0) return;
+    final isi = Rect.fromLTWH(0, y, lebar, tebal);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(isi, bulat),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            aksen.withValues(alpha: 0.55),
+            Color.lerp(aksen, Colors.white, 0.45)!,
+          ],
+        ).createShader(isi),
+    );
+    final ujung = Offset(lebar, size.height / 2);
+    final pendar = Rect.fromCircle(center: ujung, radius: size.height / 2);
+    canvas.drawCircle(
+      ujung,
+      size.height / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.7),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(pendar),
+    );
   }
 
   @override
-  bool shouldRepaint(_IndikatorMuat old) => old.t != t;
+  bool shouldRepaint(_GarisMuat old) =>
+      old.nilai != nilai || old.aksen != aksen;
 }
 
 /// Teks polos "Menghubungkan server" dengan titik `...` yang beranimasi halus.
