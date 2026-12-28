@@ -1146,7 +1146,7 @@ class _CommentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = depth > 0;
-    final avatarSize = compact ? 30.0 : 34.0;
+    final avatarSize = compact ? 38.0 : 48.0;
     final roleLabel = comment.authorOwner || comment.authorDeveloper
         ? 'Developer'
         : comment.authorAdmin
@@ -1161,12 +1161,10 @@ class _CommentTile extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 260),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: highlighted
-            ? K.accent.withValues(alpha: .16)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: highlighted ? K.accent.withValues(alpha: .16) : K.kartuTipis,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1185,7 +1183,7 @@ class _CommentTile extends StatelessWidget {
               userId: comment.userId,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1198,10 +1196,8 @@ class _CommentTile extends StatelessWidget {
                           context,
                           PublicProfileScreen(userId: comment.userId),
                         ),
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 5,
-                    runSpacing: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       NamaBercentangUser(
                         nama: comment.authorName,
@@ -1223,9 +1219,15 @@ class _CommentTile extends StatelessWidget {
                         ),
                         avatarFrame: comment.authorAvatarFrame,
                         warna: K.text,
-                        fontSize: compact ? 12 : 12.5,
+                        fontSize: compact ? 14 : 15.5,
                         fontWeight: FontWeight.w700,
                       ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
                       if (roleLabel.isNotEmpty)
                         RoleTag(
                           label: roleLabel,
@@ -1236,6 +1238,8 @@ class _CommentTile extends StatelessWidget {
                         cloud: context.read<AppState>().cloud,
                         userId: comment.userId,
                         developer: comment.authorDeveloper,
+                      ),
+                        ],
                       ),
                     ],
                   ),

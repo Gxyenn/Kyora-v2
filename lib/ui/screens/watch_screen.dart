@@ -18,6 +18,7 @@ import '../../state/kyroom_session.dart';
 import '../../state/mini_player.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
 import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
@@ -1479,36 +1480,44 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              gradient: K.primaryBrush,
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Text(
-              '▶  EPISODE ${_episode.label}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
         Text(
           judul(anime),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 21,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
-            height: 27 / 21,
+            height: 1.2,
           ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Episode ${_episode.label}',
+          style: const TextStyle(color: K.muted, fontSize: 16),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ReaksiEpisode(
+              key: ValueKey(_episode.slug),
+              episodeSlug: _episode.slug,
+            ),
+            if (_video?.streams.isNotEmpty ?? false)
+              FilledButton.tonalIcon(
+                onPressed: () => unawaited(_unduhEpisode()),
+                style: FilledButton.styleFrom(
+                  backgroundColor: K.kartuTipis,
+                  foregroundColor: K.text,
+                  minimumSize: const Size(0, 44),
+                ),
+                icon: const Icon(Icons.arrow_downward, size: 20),
+                label: const Text('Download'),
+              ),
+          ],
         ),
         if (anime.poster.isNotEmpty ||
             sinopsis.isNotEmpty ||

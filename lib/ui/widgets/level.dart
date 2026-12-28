@@ -504,9 +504,11 @@ class LencanaLevelUser extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // Wrap: lencana turun baris bila ruangnya tidak cukup.
+    return Wrap(
       spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [LencanaClanUser(userId), _level()],
     );
   }

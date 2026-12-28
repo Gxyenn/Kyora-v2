@@ -2275,6 +2275,15 @@ CREATE TABLE IF NOT EXISTS public.comment_likes (
 CREATE INDEX IF NOT EXISTS comment_likes_episode_idx ON public.comment_likes (episode_slug);
 ALTER TABLE public.comment_likes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.comment_likes FROM anon, authenticated;
+CREATE TABLE IF NOT EXISTS public.episode_reactions (
+  episode_slug text NOT NULL,
+  user_id      text NOT NULL,
+  value        text NOT NULL CHECK (value IN ('like', 'dislike')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (episode_slug, user_id)
+);
+ALTER TABLE public.episode_reactions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.episode_reactions FROM anon, authenticated;
 NOTIFY pgrst, 'reload schema';
 `;
 
@@ -9038,6 +9047,38 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       // Suka milik komentar yang dihapus ikut dibersihkan (tidak ada FK karena tipe id bebas).
       await rows(`comment_likes?comment_id=eq.${enc(payload.id)}`, { method: "DELETE" }).catch(() => {});
       return ok({ ok: true });
+    }
+
+    // Like / dislike episode. value: "like", "dislike", atau "" untuk membatalkan.
+    if (path === "/comments/reaction" && (method === "GET" || method === "POST")) {
+      const payload = method === "POST" ? await readBody() : {};
+      const episode = String((method === "POST" ? payload.episode : q.get("episode")) ?? "").slice(0, 200);
+      if (!episode) return fail(400, "episode wajib");
+      let sub = String(q.get("sub") ?? "");
+      await siapkanSkemaSuka();
+      if (method === "POST") {
+        const who = await identify(req, payload.sub, payload.email);
+        if (!who) return fail(401, "Login Google diperlukan");
+        sub = who.sub;
+        const value = String(payload.value ?? "");
+        if (value === "like" || value === "dislike") {
+          await rows("episode_reactions?on_conflict=episode_slug,user_id", {
+            method: "POST",
+            headers: { ...MERGE, "Content-Type": "application/json" },
+            body: JSON.stringify({ episode_slug: episode, user_id: sub, value }),
+          });
+        } else {
+          await rows(`episode_reactions?episode_slug=eq.${enc(episode)}&user_id=eq.${enc(sub)}`, { method: "DELETE" });
+        }
+      }
+      const semua = await rows<{ user_id: string; value: string }>(
+        `episode_reactions?select=user_id,value&episode_slug=eq.${enc(episode)}&limit=20000`,
+      );
+      return ok({
+        likes: semua.filter((r) => r.value === "like").length,
+        dislikes: semua.filter((r) => r.value === "dislike").length,
+        mine: semua.find((r) => r.user_id === sub)?.value ?? "",
+      });
     }
 
     // Suka / batal suka sebuah komentar. `liked: true` = suka, `false` = batal.

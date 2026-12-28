@@ -73,6 +73,11 @@ const TABEL: Record<string, Tabel> = {
     kunci: ["comment_id", "user_id"],
     indeks: ["episode_slug"],
   },
+  episode_reactions: {
+    kolom: { ...teks("episode_slug", "user_id", "value"), created_at: "waktu" },
+    kunci: ["episode_slug", "user_id"],
+    indeks: ["episode_slug"],
+  },
   history: {
     kolom: {
       ...teks("user_id", "episode_slug", "anime_slug", "anime_title", "episode_title", "poster"),

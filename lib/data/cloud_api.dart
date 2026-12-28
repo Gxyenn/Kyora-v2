@@ -621,6 +621,29 @@ class CloudApi {
         .toList();
   }
 
+  /// Like/dislike episode. [value] null = hanya membaca; '' = membatalkan.
+  Future<({int likes, int dislikes, String mine})> reaksiEpisode(
+    String episodeSlug, {
+    String? sub,
+    String? value,
+  }) async {
+    final data = objectOf(
+      (await call(
+        value == null ? 'GET' : 'POST',
+        '/comments/reaction',
+        query: value == null ? {'episode': episodeSlug, 'sub': ?sub} : null,
+        body: value == null
+            ? null
+            : {'episode': episodeSlug, 'value': value, 'sub': sub},
+      ))['data'],
+    );
+    return (
+      likes: intOf(data['likes']),
+      dislikes: intOf(data['dislikes']),
+      mine: textOf(data['mine']),
+    );
+  }
+
   Future<int> likeComment(
     String commentId,
     bool liked, {
