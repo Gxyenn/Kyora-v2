@@ -128,7 +128,7 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 56),
           Center(
             child: FramedAvatar(
               url: user.avatar,
@@ -247,7 +247,7 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
             left: 0,
             right: 0,
             top: 0,
-            height: 190,
+            height: 210,
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (kotak) => const LinearGradient(
