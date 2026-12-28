@@ -294,10 +294,10 @@ class KartuBannerPapan extends StatelessWidget {
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: w.withValues(alpha: .36)),
+          border: Border.all(color: K.accent.withValues(alpha: .34)),
           boxShadow: [
             BoxShadow(
-              color: w.withValues(alpha: .12),
+              color: K.accent.withValues(alpha: .18),
               blurRadius: 24,
               offset: const Offset(0, 10),
             ),
@@ -306,9 +306,9 @@ class KartuBannerPapan extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color.alphaBlend(w.withValues(alpha: .30), K.latarAtas),
-              Color.alphaBlend(w.withValues(alpha: .12), K.sheetSurface),
-              Color.alphaBlend(w.withValues(alpha: .06), K.latarBawah),
+              Color.alphaBlend(w.withValues(alpha: .14), K.sheetSurface),
+              Color.alphaBlend(w.withValues(alpha: .05), K.sheetSurface),
+              K.latarBawah,
             ],
             stops: const [0.0, 0.55, 1.0],
           ),
@@ -380,26 +380,6 @@ class _HiasanPapan extends CustomPainter {
               aksen.withValues(alpha: .02),
             ],
           ).createShader(Offset.zero & size),
-      );
-    }
-    final kerlip = Paint()..color = const Color(0x26FFFFFF);
-    for (final (x, y, r) in const [
-      (.15, .20, 4.0),
-      (.84, .16, 4.5),
-      (.64, .08, 3.5),
-      (.91, .70, 3.2),
-      (.08, .72, 3.0),
-    ]) {
-      final c = Offset(w * x, h * y);
-      canvas.drawPath(
-        Path()
-          ..moveTo(c.dx, c.dy - r)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
-          ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
-          ..close(),
-        kerlip,
       );
     }
   }

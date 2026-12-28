@@ -9,23 +9,21 @@ const double tinggiPratinjauPapan = 178;
 /// Pratinjau ringkas papan peringkat: juara 1 besar di kiri, peringkat 2
 /// dan 3 sebagai kartu kaca, peringkat 4 dan 5 sebagai baris rapi.
 class PratinjauPapan extends StatelessWidget {
-  const PratinjauPapan({super.key, required this.baris, this.aksen});
+  const PratinjauPapan({super.key, required this.baris});
   final List<BarisPapan> baris;
-  final Color? aksen;
 
   BarisPapan? _peringkat(int rank) =>
       baris.where((b) => b.rank == rank).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
-    final warna = aksen ?? K.accent;
     return SizedBox(
       height: tinggiPratinjauPapan,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Expanded(flex: 11, child: _Juara(_peringkat(1), aksen: warna)),
+          Expanded(flex: 11, child: _Juara(_peringkat(1))),
           Expanded(
             flex: 16,
             child: Column(
@@ -47,9 +45,8 @@ class PratinjauPapan extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0x0FFFFFFF),
+                    color: const Color(0x0DFFFFFF),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0x18FFFFFF)),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -71,38 +68,28 @@ class PratinjauPapan extends StatelessWidget {
 
 /// Kotak kaca bernuansa medali; isinya mengecil bila font sistem besar.
 class _Kotak extends StatelessWidget {
-  const _Kotak({required this.posisi, required this.child, this.aksen});
+  const _Kotak({required this.posisi, required this.child});
   final int posisi;
   final Widget child;
-  final Color? aksen;
 
   @override
   Widget build(BuildContext context) {
-    final medali = warnaMedali(posisi);
     final juara = posisi == 1;
-    final dasar = Color.alphaBlend(
-      (aksen ?? medali).withValues(alpha: juara ? .10 : .05),
-      K.sheetSurface,
-    );
     return Container(
       padding: EdgeInsets.all(juara ? 10 : 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: medali.withValues(alpha: juara ? .48 : .30)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              medali.withValues(alpha: juara ? .18 : .12),
-              dasar,
-            ),
-            Color.alphaBlend(
-              medali.withValues(alpha: .03),
-              K.latarBawah.withValues(alpha: .88),
-            ),
-          ],
-        ),
+        color: juara ? null : const Color(0x0DFFFFFF),
+        gradient: juara
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  K.gold.withValues(alpha: .14),
+                  const Color(0x0DFFFFFF),
+                ],
+              )
+            : null,
       ),
       child: LayoutBuilder(
         builder: (context, c) => Center(
@@ -117,16 +104,14 @@ class _Kotak extends StatelessWidget {
 }
 
 class _Juara extends StatelessWidget {
-  const _Juara(this.b, {required this.aksen});
+  const _Juara(this.b);
   final BarisPapan? b;
-  final Color aksen;
 
   @override
   Widget build(BuildContext context) {
     final data = b;
     return _Kotak(
       posisi: 1,
-      aksen: aksen,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -135,7 +120,6 @@ class _Juara extends StatelessWidget {
             decoration: BoxDecoration(
               color: K.gold.withValues(alpha: .16),
               borderRadius: BorderRadius.circular(50),
-              border: Border.all(color: K.gold.withValues(alpha: .40)),
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
@@ -234,85 +218,74 @@ class _Runner extends StatelessWidget {
       posisi: posisi,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 38,
-                height: 38,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (data != null)
-                      Container(
-                        padding: const EdgeInsets.all(1.5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: medali.withValues(alpha: .55),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: AvatarPapan(
-                          url: data.avatar,
-                          nama: data.nama,
-                          size: 32,
-                          bingkai: data.bingkai,
-                          userId: data.userId,
-                        ),
-                      ),
-                    Positioned(
-                      right: -1,
-                      bottom: -1,
-                      child: Container(
-                        width: 17,
-                        height: 17,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: medali,
-                          border: Border.all(color: K.sheetSurface, width: 1.5),
-                        ),
-                        child: Text(
-                          '$posisi',
-                          textScaler: TextScaler.noScaling,
-                          style: const TextStyle(
-                            color: Color(0xFF14161C),
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+          SizedBox(
+            width: 38,
+            height: 38,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (data != null)
+                  Container(
+                    padding: const EdgeInsets.all(1.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: medali.withValues(alpha: .55),
+                        width: 1.5,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    data?.nilai ?? '',
-                    maxLines: 1,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                    child: AvatarPapan(
+                      url: data.avatar,
+                      nama: data.nama,
+                      size: 32,
+                      bingkai: data.bingkai,
+                      userId: data.userId,
+                    ),
+                  ),
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 17,
+                    height: 17,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: medali,
+                      border: Border.all(color: K.sheetSurface, width: 1.5),
+                    ),
+                    child: Text(
+                      '$posisi',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(
+                        color: Color(0xFF14161C),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           NamaBercentangPapan(
             nama: data?.nama ?? '—',
             centang: data?.centang,
             bingkaiCentang: data?.bingkaiCentang,
             frameId: data?.bingkai ?? '',
             fontSize: 12,
+            tengah: true,
+          ),
+          Text(
+            data?.nilai ?? '',
+            maxLines: 1,
+            style: TextStyle(
+              color: medali,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),

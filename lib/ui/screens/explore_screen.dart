@@ -598,12 +598,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
 
   static const _label = ['GIVEAWAY', 'LEVEL', 'CLAN'];
 
-  Color _aksen(int tab) => switch (tab) {
-    0 => const Color(0xFF10B981),
-    2 => const Color(0xFFC0353A),
-    _ => K.accent,
-  };
-
   @override
   void initState() {
     super.initState();
@@ -687,7 +681,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
 
   @override
   Widget build(BuildContext context) {
-    final aksen = _aksen(_siap ? _tab : 0);
+    final aksen = K.accent;
     return Listener(
       onPointerDown: (_) {
         _disentuh = true;
@@ -717,7 +711,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: K.gold.withValues(alpha: .16),
-                      border: Border.all(color: K.gold.withValues(alpha: .36)),
                     ),
                     child: const Icon(
                       Icons.emoji_events_rounded,
@@ -764,7 +757,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                     decoration: BoxDecoration(
                       color: aksen.withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(50),
-                      border: Border.all(color: aksen.withValues(alpha: .36)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -879,7 +871,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   style: const TextStyle(color: K.muted, fontSize: 12),
                 ),
               )
-            : PratinjauPapan(baris: baris, aksen: _aksen(indeks));
+            : PratinjauPapan(baris: baris);
       },
     ),
   );
