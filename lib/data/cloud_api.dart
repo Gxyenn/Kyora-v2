@@ -912,14 +912,40 @@ class CloudApi {
         ).then((_) {}, onError: (_) {}),
       );
     }
+    // Identitas pengirim disamakan dengan author Chat Global (bingkai
+    // avatar/border, warna nama, centang, tag peran, public id, badge
+    // clan, hak GIF) — sebelumnya hanya nama & foto yang diteruskan,
+    // jadi semua itu tidak tampil di chat pribadi.
     final mentah = [
       for (final r in rows)
         <String, dynamic>{
           ...r,
           'user_id': r['from_id'],
-          'author': {'name': r['from_name'], 'avatar_url': r['from_avatar']},
+          'author': {
+            'id': r['from_id'],
+            'name': r['from_name'],
+            'avatar_url': r['from_avatar'],
+            'avatar_frame': r['from_avatar_frame'] ?? r['from_frame'],
+            'role': r['from_role'],
+            'tag': r['from_tag'],
+            'public_id': r['from_public_id'],
+            'is_developer': r['from_is_developer'],
+            'is_owner': r['from_is_owner'],
+            'dev_tag_style': r['from_dev_tag_style'],
+            'admin_tag_style': r['from_admin_tag_style'],
+            'premium_aktif': r['from_premium_aktif'],
+            'clan_id': r['from_clan_id'] ?? '',
+            'clan_tag': r['from_clan_tag'] ?? '',
+            'clan_tier': r['from_clan_tier'] ?? '',
+            'clan_color': r['from_clan_color'] ?? '',
+            'clan_emblem': r['from_clan_emblem'] ?? '',
+          },
         },
     ];
+    // Badge clan & hak GIF dibaca dari peta author seperti balasan
+    // Chat Global; balasan mentah server berbentuk from_* datar, jadi
+    // pencatatan dilakukan dari bentuk yang sudah disamakan di atas.
+    if (_ruangSama(uid, generasi)) catatLencanaPengguna(mentah);
     final segar =
         mentah.map(GlobalMessage.fromJson).where((m) => m.id.isNotEmpty && !m.deleted).toList()
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));

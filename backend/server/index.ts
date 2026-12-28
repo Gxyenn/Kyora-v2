@@ -9627,6 +9627,20 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       from_role: r.from_role ?? "",
       from_email: r.from_email ?? "",
       from_tag: r.from_tag ?? "",
+      // Identitas pengirim selengkap author Chat Global, supaya chat
+      // pribadi menampilkan bingkai avatar, centang, tag peran, public
+      // id, dan badge clan yang sama.
+      from_public_id: r.from_public_id ?? "",
+      from_is_developer: !!r.from_is_developer,
+      from_is_owner: !!r.from_is_owner,
+      from_dev_tag_style: r.from_dev_tag_style ?? "",
+      from_admin_tag_style: r.from_admin_tag_style ?? "",
+      from_premium_aktif: !!r.from_premium_aktif,
+      from_clan_id: r.from_clan_id ?? "",
+      from_clan_tag: r.from_clan_tag ?? "",
+      from_clan_tier: r.from_clan_tier ?? "",
+      from_clan_color: r.from_clan_color ?? "",
+      from_clan_emblem: r.from_clan_emblem ?? "",
       is_read: !!r.is_read,
       created_at: ms(r.created_at),
     });
@@ -9643,7 +9657,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       const id = [...new Set(baris.map((r) => String(r?.from_id ?? "")).filter(Boolean))];
       if (!id.length) return;
       const daftar = await rows(
-        `users?select=id,public_id,email,name,username,avatar_url,role,tag,avatar_frame,is_developer&id=in.(${id.map((v) => enc(v)).join(",")})`,
+        `users?select=id,public_id,email,name,username,avatar_url,role,tag,avatar_frame,is_developer,dev_tag_style,admin_tag_style,premium_until&id=in.(${id.map((v) => enc(v)).join(",")})`,
       );
       // deno-lint-ignore no-explicit-any
       const peta = new Map<string, any>((daftar as any[]).map((u) => [String(u.id), u]));
@@ -9658,6 +9672,24 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
         // fotonya — alamat email orang lain bukan informasi yang perlu disebar.
         r.from_email = "";  // alamat email tidak pernah dibuka ke orang lain
         r.from_tag = u.tag ?? "";
+        r.from_public_id = u.public_id ?? "";
+        r.from_is_developer = isDeveloperRow(u);
+        r.from_is_owner = OWNER_EMAILS.has(String(u.email ?? "").trim().toLowerCase());
+        r.from_dev_tag_style = u.dev_tag_style ?? "";
+        r.from_admin_tag_style = u.admin_tag_style ?? "";
+        r.from_premium_aktif = premiumAktifDari(u.premium_until);
+        const badgeClan = badgeClanDari(u.id) as {
+          clan_id?: string;
+          clan_tag?: string;
+          clan_tier?: string;
+          clan_color?: string;
+          clan_emblem?: string;
+        };
+        r.from_clan_id = badgeClan.clan_id ?? "";
+        r.from_clan_tag = badgeClan.clan_tag ?? "";
+        r.from_clan_tier = badgeClan.clan_tier ?? "";
+        r.from_clan_color = badgeClan.clan_color ?? "";
+        r.from_clan_emblem = badgeClan.clan_emblem ?? "";
       }
     }
 
