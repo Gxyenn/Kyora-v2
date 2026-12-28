@@ -188,51 +188,35 @@ class StatusPanel extends StatelessWidget {
   final VoidCallback? onRetry;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(28),
     child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: KyoraGlassPanel(
-          radius: K.radiusKartu,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  shape: BoxShape.circle,
-                  boxShadow: K.bayanganAksen,
-                ),
-                child: Icon(icon, size: 26, color: Colors.white),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: K.muted, height: 1.4),
-                ),
-              ],
-              if (onRetry != null) ...[
-                const SizedBox(height: 18),
-                OutlinedButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(KyoraIcons.refresh, size: 18),
-                  label: Text(action),
-                ),
-              ],
-            ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 42, color: K.accent),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-        ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: K.muted),
+            ),
+          ],
+          if (onRetry != null) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(KyoraIcons.refresh),
+              label: Text(action),
+            ),
+          ],
+        ],
       ),
     ),
   );
@@ -312,36 +296,9 @@ class SectionTitle extends StatelessWidget {
           ),
         ),
         if (onTap != null)
-          KyoraClickable(
-            tight: true,
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(K.radiusPil),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(K.radiusPil),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    action ?? 'Lihat semua',
-                    style: const TextStyle(
-                      color: K.secondaryText,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  const Icon(
-                    KyoraIcons.chevronRight,
-                    size: 15,
-                    color: K.secondaryText,
-                  ),
-                ],
-              ),
-            ),
+          TextButton(
+            onPressed: onTap,
+            child: Text('${action ?? 'Lihat Semua'}  ›'),
           ),
       ],
     ),
@@ -429,7 +386,7 @@ class AnimeTile extends StatelessWidget {
             AspectRatio(
               aspectRatio: 2 / 3,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(14),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -600,61 +557,63 @@ class KartuUpdate extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: KyoraGlassPanel(
-          radius: K.radiusKartu,
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 174,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Poster(anime.poster, label: judul(anime)),
-                    if (ep != null)
-                      Positioned(
-                        left: 9,
-                        bottom: 9,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .65),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: ColoredBox(
+            color: K.kartuTipis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 174,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Poster(anime.poster, label: judul(anime)),
+                      if (ep != null)
+                        Positioned(
+                          left: 9,
+                          bottom: 9,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .65),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                  child: Text(
-                    judul(anime),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 12,
-                      height: 15.5 / 12,
-                      fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                    child: Text(
+                      judul(anime),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 12,
+                        height: 15.5 / 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -857,65 +816,62 @@ class AnimeListRow extends StatelessWidget {
       ),
     );
 
-    return KyoraGlassPanel(
-      radius: K.radiusListCard,
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(K.radiusListCard),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 116),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: 176,
-                    minWidth: double.infinity,
-                  ),
-                  child: isi,
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 116),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: 176,
+                  minWidth: double.infinity,
                 ),
+                child: isi,
               ),
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 116,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Poster(anime.poster, width: 116, label: judul(anime)),
-                    if (index != null)
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 116,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Poster(anime.poster, width: 116, label: judul(anime)),
+                  if (index != null)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.58),
+                          borderRadius: const BorderRadius.only(
+                            bottomRight: Radius.circular(12),
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.58),
-                            borderRadius: const BorderRadius.only(
-                              bottomRight: Radius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            '${index! + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        ),
+                        child: Text(
+                          '${index! + 1}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -459,13 +459,18 @@ class _Header extends StatelessWidget {
     padding: const EdgeInsets.only(top: 10, bottom: 10),
     child: Row(
       children: [
-        KyoraGlassIconButton(
-          icon: KyoraIcons.arrowBack,
-          label: 'Kembali',
-          size: 44,
-          iconSize: 18,
-          bulat: false,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).maybePop(),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(KyoraIcons.arrowBack, color: K.text, size: 18),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -514,10 +519,9 @@ class _Chip extends StatelessWidget {
       constraints: BoxConstraints(minHeight: 36),
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        gradient: aktif ? K.primaryBrush : K.glassGradient,
-        color: aktif ? null : K.kartuTipis,
+        gradient: aktif ? K.primaryBrush : null,
+        color: aktif ? null : K.elevated,
         borderRadius: BorderRadius.circular(50),
-        boxShadow: aktif ? K.bayanganAksen : null,
       ),
       child: Text(
         label,

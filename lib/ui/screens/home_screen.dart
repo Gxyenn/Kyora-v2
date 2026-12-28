@@ -299,9 +299,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final heroItems = _ongoing.take(_heroSlides).toList();
     final ongoingUnik = {for (final a in _ongoing) a.slug: a}.values.toList();
-    final selesaiUnik = {
-      for (final a in _completed) a.slug: a,
-    }.values.take(10).toList();
+    final selesaiUnik = {for (final a in _completed) a.slug: a}.values
+        .take(10)
+        .toList();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -378,7 +378,7 @@ class _HomeScreenState extends State<HomeScreen> {
               spacing: K.space8,
               children: [
                 _GenrePill(
-                  label: 'Semua genre',
+                  label: 'All Genres',
                   unggulan: true,
                   onTap: _showAllGenres,
                 ),
@@ -495,7 +495,7 @@ class _JudulSeksi extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Lihat semua',
+                    'Lihat Semua',
                     style: TextStyle(
                       color: K.secondaryText,
                       fontSize: 13,
@@ -759,6 +759,11 @@ class _Mahkota extends CustomPainter {
   bool shouldRepaint(_Mahkota oldDelegate) => false;
 }
 
+final ButtonStyle _gayaTombolHeader = IconButton.styleFrom(
+  backgroundColor: K.kartuTipis,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+);
+
 /// Header beranda — port `HomeHeader` di `HomeScreen.kt`.
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
@@ -842,25 +847,32 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        KyoraGlassIconButton(
-          icon: KyoraIcons.tukar,
-          label: 'Ganti mode',
-          size: 44,
-          iconSize: K.ikonAksi,
-          onTap: () async {
+        IconButton(
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
+          padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
+          tooltip: 'Ganti mode',
+          onPressed: () async {
             final app = context.read<AppState>();
             final pilih = await pilihMode(context, app.contentMode);
             if (pilih != null) await app.setContentMode(pilih);
           },
+          icon: const Icon(KyoraIcons.tukar, size: K.ikonAksi, color: K.text),
         ),
         const SizedBox(width: 6),
-        KyoraGlassIconButton(
-          icon: KyoraIcons.notif,
-          label: 'Notifikasi',
-          size: 44,
-          iconSize: K.ikonAksi,
-          onTap: onNotifications,
-          badge: Badge(
+        IconButton(
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
+          padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
+          tooltip: 'Notifikasi',
+          onPressed: onNotifications,
+          icon: Badge(
             isLabelVisible: notifUnread > 0,
             backgroundColor: K.rose,
             label: Text(notifUnread > 99 ? '99+' : '$notifUnread'),
@@ -872,13 +884,16 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        KyoraGlassIconButton(
-          icon: KyoraIcons.chatBubble,
-          label: 'Chat',
-          size: 44,
-          iconSize: K.ikonAksi,
-          onTap: onChat,
-          badge: Badge(
+        IconButton(
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
+          padding: EdgeInsets.zero,
+          style: _gayaTombolHeader,
+          tooltip: 'Chat',
+          onPressed: onChat,
+          icon: Badge(
             isLabelVisible: unread > 0,
             backgroundColor: K.rose,
             label: Text(unread > 99 ? '99+' : '$unread'),
@@ -926,40 +941,47 @@ class _KyoraSearchBar extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Cari anime, genre, atau judul',
-    child: KyoraGlassCard(
-      radius: 20,
-      padding: const EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 46),
-        child: Row(
-          children: [
-            const Icon(KyoraIcons.search, color: K.muted, size: 20),
-            const SizedBox(width: 11),
-            const Expanded(
-              child: Text(
-                'Cari anime, genre, atau judul…',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: K.muted, fontSize: 13),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                gradient: K.primaryBrush,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                'Cari',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+    child: Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          padding: EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
+          child: Row(
+            children: [
+              const Icon(KyoraIcons.search, color: K.muted, size: 20),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Text(
+                  'Cari anime, genre, atau judul…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: K.muted, fontSize: 13),
                 ),
               ),
-            ),
-          ],
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  'Cari',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -981,50 +1003,35 @@ class _GenrePill extends StatelessWidget {
   final bool unggulan;
 
   @override
-  Widget build(BuildContext context) {
-    final warna = unggulan ? [K.action, K.glowTop] : K.genreGradient(label);
-    return KyoraClickable(
-      tight: true,
-      onTap: onTap,
+  Widget build(BuildContext context) => Material(
+    color: unggulan ? K.accent.withValues(alpha: .16) : K.surface,
+    borderRadius: BorderRadius.circular(50),
+    child: InkWell(
       borderRadius: BorderRadius.circular(50),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: warna,
-          ),
-          borderRadius: BorderRadius.circular(50),
-          boxShadow: [
-            BoxShadow(
-              color: warna.first.withValues(alpha: .28),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (unggulan) ...[
-              const Icon(KyoraIcons.apps, size: 13, color: Colors.white),
+              Icon(KyoraIcons.apps, size: 13, color: K.accent),
               const SizedBox(width: 6),
             ],
             Text(
               label,
               maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: unggulan ? K.accent : K.secondaryText,
                 fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
               ),
             ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.

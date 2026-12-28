@@ -500,7 +500,7 @@ class _DaftarClanState extends State<_DaftarClan> {
         ),
         TombolPilLebarClan(
           '+ Buat clan · ${ribuan(_config.createCostKyrstal)} Kyrstal',
-          ikon: KyoraIcons.verified,
+          ikon: Icons.shield_rounded,
           onTap: widget.onOpenCreate,
         ),
       ],
@@ -519,7 +519,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           const ClanSkeletonList(rows: 1)
         else if (widget.meError != null)
           ClanStateCard(
-            ikon: KyoraIcons.verified,
+            ikon: Icons.shield_rounded,
             judul: 'Gagal Memuat Clan Saya',
             subjudul: widget.meError!,
             aksiLabel: 'Coba Lagi',
@@ -640,7 +640,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           const ClanSkeletonList(rows: 4)
         else if (_error != null)
           ClanStateCard(
-            ikon: KyoraIcons.verified,
+            ikon: Icons.shield_rounded,
             judul: 'Gagal Memuat Daftar Clan',
             subjudul: _error!,
             aksiLabel: 'Coba Lagi',
@@ -648,7 +648,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           )
         else if (_clans.isEmpty)
           const ClanStateCard(
-            ikon: KyoraIcons.verified,
+            ikon: Icons.shield_rounded,
             judul: 'Clan Tidak Ditemukan',
             subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
           )
@@ -828,7 +828,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
             : me?.role == 'leader'
             ? 'Kamu Leader clan ini'
             : 'Kamu anggota clan ini',
-        ikon: KyoraIcons.verified,
+        ikon: Icons.shield_rounded,
         aktif: false,
         onTap: () {},
       );
@@ -848,7 +848,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     if (d.isMember) {
       tombol = TombolPilLebarClan(
         'Kamu anggota clan ini',
-        ikon: KyoraIcons.verified,
+        ikon: Icons.shield_rounded,
         aktif: false,
         onTap: () {},
       );
@@ -966,7 +966,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: ClanStateCard(
-                ikon: KyoraIcons.verified,
+                ikon: Icons.shield_rounded,
                 judul: 'Profil Clan Gagal Dimuat',
                 subjudul: _error ?? 'Terjadi kesalahan.',
                 aksiLabel: 'Coba Lagi',

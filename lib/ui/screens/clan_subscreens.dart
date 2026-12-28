@@ -761,7 +761,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
               ? Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
                   child: ClanStateCard(
-                    ikon: KyoraIcons.cloudOff,
+                    ikon: Icons.cloud_off_rounded,
                     judul: 'Chat Gagal Dimuat',
                     subjudul: _error!,
                     aksiLabel: 'Coba Lagi',
@@ -772,7 +772,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
               ? Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
                   child: const ClanStateCard(
-                    ikon: KyoraIcons.forum,
+                    ikon: Icons.forum_rounded,
                     judul: 'Belum ada pesan',
                     subjudul: 'Mulai obrolan pertama dengan anggota clanmu.',
                   ),
@@ -2427,20 +2427,29 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                           children: [
                             FilledButton.icon(
                               onPressed: _busy ? null : _donate,
-                              icon: const Icon(KyoraIcons.favorite, size: 17),
+                              icon: const Icon(
+                                Icons.volunteer_activism_rounded,
+                                size: 17,
+                              ),
                               label: const Text('Donasi'),
                             ),
                             if (widget.canSpend) ...[
                               FilledButton.icon(
                                 style: tombolLembut,
                                 onPressed: _busy ? null : _spend,
-                                icon: const Icon(KyoraIcons.shop, size: 17),
+                                icon: const Icon(
+                                  Icons.payments_rounded,
+                                  size: 17,
+                                ),
                                 label: const Text('Pengeluaran'),
                               ),
                               FilledButton.icon(
                                 style: tombolLembut,
                                 onPressed: _busy ? null : _slots,
-                                icon: const Icon(KyoraIcons.groups, size: 17),
+                                icon: const Icon(
+                                  Icons.group_add_rounded,
+                                  size: 17,
+                                ),
                                 label: const Text('Beli slot'),
                               ),
                             ],
@@ -2472,7 +2481,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(
                         t.amount >= 0
-                            ? KyoraIcons.keyboardArrowDown
+                            ? Icons.arrow_downward_rounded
                             : Icons.arrow_upward_rounded,
                         color: t.amount >= 0 ? K.success : K.rose,
                         size: 18,

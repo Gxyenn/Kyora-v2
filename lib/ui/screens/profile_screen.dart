@@ -28,7 +28,7 @@ import '../widgets/verified_badge.dart';
 import '../widgets/warna_nama.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
-const Color _permukaanProfil = Color(0x16FFFFFF);
+const Color _permukaanProfil = Color(0x0DFFFFFF);
 const Color _isianProfil = Color(0x0AFFFFFF);
 
 class ProfileScreen extends StatefulWidget {
@@ -440,13 +440,21 @@ class _PilKaca extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => KyoraGlassIconButton(
-    icon: icon,
-    label: tooltip,
-    onTap: onTap,
-    size: 40,
-    iconSize: 19,
-    color: Colors.black.withValues(alpha: .30),
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: Colors.black.withValues(alpha: .38),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: Colors.white, size: 19),
+        ),
+      ),
+    ),
   );
 }
 
@@ -510,10 +518,8 @@ class _IdentityCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: K.glassGradient,
         color: _permukaanProfil,
-        borderRadius: BorderRadius.circular(K.radiusKartu),
-        boxShadow: K.bayanganLembut,
+        borderRadius: BorderRadius.circular(24),
       ),
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -875,9 +881,10 @@ class _BagianProfil extends StatelessWidget {
             ),
           ),
         ),
-      KyoraGlassPanel(
-        radius: K.radiusKartu,
-        padding: EdgeInsets.zero,
+      Material(
+        color: _permukaanProfil,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             for (var i = 0; i < items.length; i++) ...[
@@ -887,7 +894,7 @@ class _BagianProfil extends StatelessWidget {
                   thickness: 1,
                   indent: 64,
                   endIndent: 12,
-                  color: K.hairlineSoft,
+                  color: _permukaanProfil,
                 ),
               items[i],
             ],
@@ -917,6 +924,7 @@ class _BarisMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final warnaIkon = bahaya ? K.rose : K.accent;
     return Material(
       // Tint bahaya memenuhi baris; radius dipotong permukaan grup.
       color: bahaya ? K.rose.withValues(alpha: 0.09) : Colors.transparent,
@@ -931,15 +939,10 @@ class _BarisMenu extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  gradient: bahaya ? null : K.primaryBrush,
-                  color: bahaya ? K.rose.withValues(alpha: 0.16) : null,
-                  borderRadius: BorderRadius.circular(13),
+                  color: warnaIkon.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  icon,
-                  color: bahaya ? K.rose : Colors.white,
-                  size: K.ikonMenu,
-                ),
+                child: Icon(icon, color: warnaIkon, size: K.ikonMenu),
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -368,12 +368,12 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                 height: _ukuranGelembung,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: K.glassSheetGradient,
+                  color: K.sheetSurface,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: .35),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
@@ -438,7 +438,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
             width: 26,
             height: 54,
             decoration: BoxDecoration(
-              gradient: K.glassSheetGradient,
+              color: K.sheetSurface,
               borderRadius: diKiri
                   ? const BorderRadius.horizontal(right: Radius.circular(16))
                   : const BorderRadius.horizontal(left: Radius.circular(16)),
@@ -527,9 +527,16 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
               width: ukuran.width,
               height: ukuran.height,
               decoration: BoxDecoration(
-                gradient: K.glassSheetGradient,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: K.bayanganPopup,
+                color: K.sheetSurface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withValues(alpha: .14)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .45),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(

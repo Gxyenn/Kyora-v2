@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kyora/ui/kyora_icons.dart';
 import 'package:kyora/ui/widgets/tag_user.dart';
 import 'package:kyora/ui/widgets/verified_badge.dart';
 import 'package:kyora/ui/widgets/warna_nama.dart';
@@ -251,7 +250,7 @@ void main() {
           ),
         );
         expect(find.text('DEVELOPER'), findsOneWidget, reason: bentuk.id);
-        expect(find.byIcon(KyoraIcons.star), findsOneWidget);
+        expect(find.byIcon(Icons.workspace_premium_rounded), findsOneWidget);
       }
     });
 

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -30,242 +29,6 @@ class KyoraDragHandle extends StatelessWidget {
   );
 }
 
-/// Panel kaca gelap Kyora — dasar semua kartu, sheet, popup, dan navbar.
-/// Tanpa border bawaan; [bordered] hanya untuk kasus khusus (fokus/outline).
-/// [blur] dipakai pada permukaan overlay (sheet/popup/navbar), bukan daftar
-/// panjang agar tetap ringan.
-class KyoraGlassPanel extends StatelessWidget {
-  const KyoraGlassPanel({
-    super.key,
-    required this.child,
-    this.padding,
-    this.margin,
-    this.radius = K.radiusKartu,
-    this.borderRadius,
-    this.blur = false,
-    this.strong = false,
-    this.bordered = false,
-    this.gradient,
-    this.boxShadow,
-    this.clipBehavior = Clip.antiAlias,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry? padding, margin;
-  final double radius;
-  final BorderRadius? borderRadius;
-  final bool blur, strong, bordered;
-  final Gradient? gradient;
-  final List<BoxShadow>? boxShadow;
-  final Clip clipBehavior;
-
-  @override
-  Widget build(BuildContext context) {
-    final bentuk = borderRadius ?? BorderRadius.circular(radius);
-    final dekorasi = BoxDecoration(
-      gradient: gradient ?? (strong ? K.glassSheetGradient : K.glassGradient),
-      color: strong ? null : K.kartuTipis,
-      borderRadius: bentuk,
-      border: bordered ? Border.all(color: K.borderKhusus, width: 1) : null,
-      boxShadow: boxShadow ?? (strong ? K.bayanganPopup : null),
-    );
-    Widget isi = DecoratedBox(
-      decoration: dekorasi,
-      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-    );
-    if (blur) {
-      isi = BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: isi,
-      );
-    }
-    final berklip = ClipRRect(
-      borderRadius: bentuk,
-      clipBehavior: clipBehavior,
-      child: isi,
-    );
-    return margin == null ? berklip : Padding(padding: margin!, child: berklip);
-  }
-}
-
-/// Kartu kaca yang bisa diketuk dengan ripple transparan dan press-scale.
-class KyoraGlassCard extends StatelessWidget {
-  const KyoraGlassCard({
-    super.key,
-    required this.child,
-    this.padding,
-    this.margin,
-    this.radius = K.radiusKartu,
-    this.blur = false,
-    this.strong = false,
-    this.bordered = false,
-    this.onTap,
-    this.onLongPress,
-    this.gradient,
-    this.boxShadow,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry? padding, margin;
-  final double radius;
-  final bool blur, strong, bordered;
-  final VoidCallback? onTap, onLongPress;
-  final Gradient? gradient;
-  final List<BoxShadow>? boxShadow;
-
-  @override
-  Widget build(BuildContext context) {
-    final panel = KyoraGlassPanel(
-      padding: padding,
-      margin: margin,
-      radius: radius,
-      blur: blur,
-      strong: strong,
-      bordered: bordered,
-      gradient: gradient,
-      boxShadow: boxShadow,
-      child: onTap == null && onLongPress == null
-          ? child
-          : Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                borderRadius: BorderRadius.circular(radius),
-                child: child,
-              ),
-            ),
-    );
-    return panel;
-  }
-}
-
-/// Tombol ikon kaca seragam: bulat/kotak membulat, tanpa border, ikon
-/// KyoraIcons. Aktif memakai gradien aksen + pendar halus.
-class KyoraGlassIconButton extends StatelessWidget {
-  const KyoraGlassIconButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.size = 44,
-    this.iconSize = K.ikonAksi,
-    this.aktif = false,
-    this.bulat = true,
-    this.color,
-    this.gradient,
-    this.badge,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  final double size, iconSize;
-  final bool aktif, bulat;
-  final Color? color;
-  final Gradient? gradient;
-  final Widget? badge;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: label,
-    child: Semantics(
-      button: true,
-      label: label,
-      child: KyoraClickable(
-        tight: true,
-        enabled: onTap != null,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(bulat ? 50 : 16),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: bulat ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: bulat ? null : BorderRadius.circular(16),
-            color: gradient == null && !aktif ? (color ?? K.kacaIsi) : null,
-            gradient: gradient ?? (aktif ? K.primaryBrush : null),
-            boxShadow: aktif ? K.bayanganAksen : null,
-          ),
-          alignment: Alignment.center,
-          child:
-              badge ??
-              Icon(
-                icon,
-                size: iconSize,
-                color: onTap == null
-                    ? K.muted.withValues(alpha: .45)
-                    : (color == null && !aktif ? K.text : Colors.white),
-              ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Chip/pil kaca seragam: aktif bergradien aksen, idle kaca transparan.
-class KyoraGlassPill extends StatelessWidget {
-  const KyoraGlassPill({
-    super.key,
-    required this.label,
-    this.icon,
-    this.selected = false,
-    this.onTap,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-    this.fontSize = 12.5,
-  });
-
-  final String label;
-  final IconData? icon;
-  final bool selected;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
-  final double fontSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final isi = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        gradient: selected ? K.primaryBrush : K.glassGradient,
-        color: selected ? null : K.kartuTipis,
-        borderRadius: BorderRadius.circular(K.radiusPil),
-        boxShadow: selected ? K.bayanganAksen : null,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(
-              icon,
-              size: 15,
-              color: selected ? Colors.white : K.secondaryText,
-            ),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: selected ? Colors.white : K.secondaryText,
-              fontSize: fontSize,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) return isi;
-    return KyoraClickable(
-      tight: true,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(K.radiusPil),
-      child: isi,
-    );
-  }
-}
-
 /// Tombol X bulat popup/sheet: 36, isian KyoraSecondary, ikon 18.
 class KyoraTombolTutup extends StatelessWidget {
   const KyoraTombolTutup({
@@ -288,7 +51,7 @@ class KyoraTombolTutup extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: const BoxDecoration(
-          color: K.kacaIsi,
+          color: K.secondary,
           shape: BoxShape.circle,
         ),
         child: const Icon(KyoraIcons.close, size: 18, color: K.text),
@@ -412,16 +175,15 @@ class KyoraAlertDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final keputusan = labelKonfirmasi != null;
     return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
+      backgroundColor: K.sheetSurface,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(K.radiusPopup),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: KyoraGlassPanel(
-          strong: true,
-          blur: true,
-          radius: K.radiusPopup,
+        child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -437,8 +199,8 @@ class KyoraAlertDialog extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: K.text,
                       ),
                     ),
@@ -456,8 +218,8 @@ class KyoraAlertDialog extends StatelessWidget {
                 Text(
                   isi!,
                   style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 19 / 12.5,
+                    fontSize: 12,
+                    height: 18 / 12,
                     color: K.muted,
                   ),
                 ),
@@ -520,8 +282,7 @@ class _TombolPopup extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        gradient: latar == K.biruPopup ? K.primaryBrush : null,
-        color: latar == K.biruPopup ? null : latar,
+        color: latar,
         borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
@@ -595,8 +356,7 @@ class KyoraSheetHeader extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             gradient: K.primaryBrush,
-            borderRadius: BorderRadius.circular(13),
-            boxShadow: K.bayanganAksen,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(ikon, size: 17, color: Colors.white),
         ),
@@ -610,7 +370,7 @@ class KyoraSheetHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: K.text,
                 ),
@@ -647,12 +407,12 @@ Future<T?> showKyoraSheet<T>(
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
+  // Pegangan sudah digambar di bawah; matikan bawaan tema agar tidak dobel.
   showDragHandle: false,
   isDismissible: bisaDitutup,
   enableDrag: bisaDitutup,
-  barrierColor: Colors.black.withValues(alpha: 0.64),
-  backgroundColor: Colors.transparent,
-  elevation: 0,
+  barrierColor: Colors.black.withValues(alpha: 0.6),
+  backgroundColor: K.sheetSurface,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(K.radiusSheet)),
   ),
@@ -674,19 +434,12 @@ Future<T?> showKyoraSheet<T>(
       top: false,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: KyoraGlassPanel(
-          strong: true,
-          blur: true,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(K.radiusSheet),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const KyoraDragHandle(),
-              Flexible(child: isi),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const KyoraDragHandle(),
+            Flexible(child: isi),
+          ],
         ),
       ),
     );

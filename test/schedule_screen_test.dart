@@ -108,7 +108,7 @@ void main() {
       )
       .position;
 
-  testWidgets('membuka hari ini: judul, label Hari ini, badge, kartu', (
+  testWidgets('membuka hari ini: judul, label Today, badge, kartu', (
     tester,
   ) async {
     await siapkan();
@@ -116,17 +116,15 @@ void main() {
     await mount(tester);
     await tester.pumpAndSettle();
 
-    expect(find.text('Jadwal rilis'), findsOneWidget);
-    expect(find.text('$_hariIni · Hari ini'), findsOneWidget);
+    expect(find.text('Release Schedule'), findsOneWidget);
+    expect(find.text('$_hariIni · Today'), findsOneWidget);
     expect(find.text('3 judul'), findsOneWidget);
     expect(find.text('$_hariIni Judul 0'), findsOneWidget);
     // Jam tayang tampil sebagai chip tanggal di kartu.
     expect(find.text('19:00 WIB'), findsWidgets);
   });
 
-  testWidgets('ketuk kapsul pindah hari, label Hari ini hilang', (
-    tester,
-  ) async {
+  testWidgets('ketuk kapsul pindah hari, label Today hilang', (tester) async {
     await siapkan();
     catalog.handler = () async => _seminggu();
     await mount(tester);
@@ -141,7 +139,7 @@ void main() {
 
     expect(find.text(lain), findsOneWidget);
     expect(find.text('$lain Judul 0'), findsOneWidget);
-    expect(find.text('$_hariIni · Hari ini'), findsNothing);
+    expect(find.text('$_hariIni · Today'), findsNothing);
   });
 
   testWidgets('strip tidak tergulir melewati ujung untuk hari terakhir', (
@@ -174,29 +172,32 @@ void main() {
     await mount(tester);
     await tester.pumpAndSettle();
 
-    final judulY = tester.getTopLeft(find.text('Jadwal rilis')).dy;
+    final judulY = tester.getTopLeft(find.text('Release Schedule')).dy;
     final kartu = find.text('$_hariIni Judul 0');
 
     // Seret ke atas sedikit: seluruh delta dimakan header.
     await tester.drag(kartu, const Offset(0, -60));
     await tester.pumpAndSettle();
     expect(posisiVertikal(tester).pixels, 0);
-    expect(tester.getTopLeft(find.text('Jadwal rilis')).dy, lessThan(judulY));
+    expect(
+      tester.getTopLeft(find.text('Release Schedule')).dy,
+      lessThan(judulY),
+    );
 
     // Seret jauh: header habis, daftar ikut bergerak.
     await tester.drag(kartu, const Offset(0, -400));
     await tester.pumpAndSettle();
     final pixels = posisiVertikal(tester).pixels;
     expect(pixels, greaterThan(0));
-    expect(tester.getTopLeft(find.text('Jadwal rilis')).dy, lessThan(0));
+    expect(tester.getTopLeft(find.text('Release Schedule')).dy, lessThan(0));
 
     // Seret ke bawah sedikit: header muncul dulu, daftar diam.
-    final judulYTerlipat = tester.getTopLeft(find.text('Jadwal rilis')).dy;
+    final judulYTerlipat = tester.getTopLeft(find.text('Release Schedule')).dy;
     await tester.drag(find.byType(AnimeListRow).first, const Offset(0, 60));
     await tester.pumpAndSettle();
     expect(posisiVertikal(tester).pixels, pixels);
     expect(
-      tester.getTopLeft(find.text('Jadwal rilis')).dy,
+      tester.getTopLeft(find.text('Release Schedule')).dy,
       greaterThan(judulYTerlipat),
     );
   });
@@ -216,7 +217,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tester.getTopLeft(find.text('Jadwal rilis')).dy, lessThan(0));
+    expect(tester.getTopLeft(find.text('Release Schedule')).dy, lessThan(0));
     expect(posisiVertikal(tester).pixels, greaterThan(0));
   });
 
@@ -241,7 +242,7 @@ void main() {
     await tester.tap(find.text('Coba Lagi'));
     await tester.pumpAndSettle();
     expect(catalog.calls, 2);
-    expect(find.text('$_hariIni · Hari ini'), findsOneWidget);
+    expect(find.text('$_hariIni · Today'), findsOneWidget);
   });
 
   testWidgets('jadwal kosong dan hari kosong', (tester) async {
@@ -269,7 +270,7 @@ void main() {
     catalog.handler = () async => const [];
     await mount(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Rilis terbaru'), findsOneWidget);
+    expect(find.text('Rilis Terbaru'), findsOneWidget);
     expect(
       find.text('Belum ada rilis chapter dalam 7 hari terakhir.'),
       findsOneWidget,
@@ -283,12 +284,12 @@ void main() {
     await mount(tester);
     await tester.pump();
 
-    expect(find.text('Jadwal rilis'), findsOneWidget);
+    expect(find.text('Release Schedule'), findsOneWidget);
     expect(find.byType(Skeleton), findsWidgets);
     expect(find.byType(AnimeListSkeleton), findsOneWidget);
 
     tahan.complete(_seminggu());
     await tester.pumpAndSettle();
-    expect(find.text('$_hariIni · Hari ini'), findsOneWidget);
+    expect(find.text('$_hariIni · Today'), findsOneWidget);
   });
 }

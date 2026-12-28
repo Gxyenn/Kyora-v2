@@ -46,15 +46,15 @@ const List<Aksen> katalogAksen = [
   Aksen(
     id: 'kyora',
     nama: 'Kyora (bawaan)',
-    primary: 0xFF8A6CFF,
-    glowTop: 0xFF3D2A9E,
-    glowBottom: 0xFF7C5CFF,
-    actionFrom: 0xFF7C5CFF,
-    actionTo: 0xFFA58CFF,
-    bannerFrom: 0x667C5CFF,
-    bannerTo: 0x269E86FF,
-    chatFrom: 0x997C5CFF,
-    chatTo: 0x409E86FF,
+    primary: 0xFF7052E8,
+    glowTop: 0xFF432CA8,
+    glowBottom: 0xFF7052E8,
+    actionFrom: 0xFF7052E8,
+    actionTo: 0x40FFFFFF,
+    bannerFrom: 0x667052E8,
+    bannerTo: 0x26FFFFFF,
+    chatFrom: 0x997052E8,
+    chatTo: 0x40FFFFFF,
   ),
   Aksen(
     id: 'hutan',
@@ -180,19 +180,18 @@ class ThemeController extends ValueNotifier<Aksen> {
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Latar & permukaan — bahasa glass gelap ungu-navy (referensi pengguna).
-  // Nama token lama dipertahankan agar seluruh layar ikut selaras.
-  static const Color latarAtas = Color(0xFF1B1640);
-  static const Color latarAtasTengah = Color(0xFF17133A);
-  static const Color latarTengah = Color(0xFF13102D);
-  static const Color latarBawah = Color(0xFF0F0D1F);
-  static const Color sheetSurface = Color(0xE614122A);
+  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog)
+  static const Color latarAtas = Color(0xFF1C1A24);
+  static const Color latarAtasTengah = Color(0xFF1A1822);
+  static const Color latarTengah = Color(0xFF16151D);
+  static const Color latarBawah = Color(0xFF111017);
+  static const Color sheetSurface = Color(0xFF141319);
   static const Color kacaDialog = sheetSurface;
-  static const Color glassSurface = Color(0xFF1E1944);
-  static const Color glassNavSurface = Color(0xD91A1638);
+  static const Color glassSurface = latarAtas;
+  static const Color glassNavSurface = latarAtas;
 
-  /// KyoraCard / KyoraKartuTipis: kaca putih lembut 8%.
-  static const Color kartuTipis = Color(0x16FFFFFF);
+  /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
+  static const Color kartuTipis = Color(0x0DFFFFFF);
   static const Color card = kartuTipis;
 
   /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
@@ -200,7 +199,7 @@ abstract final class K {
   static const Color mutedSurface = secondary;
 
   /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
-  static const Color borderFill = Color(0x26FFFFFF);
+  static const Color borderFill = Color(0x24FFFFFF);
   static const Color glassSurfaceSoft = borderFill;
   static const Color surfaceTint = Color(0x14FFFFFF);
   static const Color input = Color(0x1AFFFFFF);
@@ -209,61 +208,21 @@ abstract final class K {
   static const Color panelGelap = Color(0x1AFFFFFF);
   static const Color panelIsi = Color(0x14FFFFFF);
   static const Color panelGaris = Color(0x1FFFFFFF);
-  static const Color hairline = Color(0x14FFFFFF);
-  static const Color hairlineSoft = Color(0x0AFFFFFF);
+  static const Color hairline = Color(0x1FFFFFFF);
+  static const Color hairlineSoft = Color(0x0FFFFFFF);
   static const Color sheetBorder = hairline;
   static const Color glassBorder = hairline;
   static const Color kacaGaris = hairline;
 
-  /// Garis khusus: hanya untuk fokus/outline/tombol bergaris, bukan default kartu.
-  static const Color borderKhusus = Color(0x33FFFFFF);
-
   /// KyoraGarisForm: garis lembut khusus kontrol form (checkbox/kolom).
   static const Color garisForm = Color(0x40FFFFFF);
 
-  // --- Bahasa glass terpadu ---
-  /// Isian kaca transparan untuk kartu & baris (tanpa blur, hemat GPU).
-  static const Color glassFill = Color(0x14FFFFFF);
-  static const Color glassFillStrong = Color(0x1FFFFFFF);
-  static const Color glassSheet = Color(0xE614122A);
-  static const Color glassPopup = Color(0xF014122A);
-  static const Color glassHighlight = Color(0x24FFFFFF);
-
-  /// Gradien kaca lembut kiri-atas ke kanan-bawah (sheen tipis, tanpa border).
-  static const LinearGradient glassGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0x1FFFFFFF), Color(0x0AFFFFFF)],
-  );
-
-  /// Gradien permukaan sheet/popup/navbar yang lebih pekat agar teks terbaca.
-  static const LinearGradient glassSheetGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xF21E1942), Color(0xF2100E24)],
-  );
-
-  /// Bayangan lembut kartu & elemen melayang (tanpa garis tepi).
-  static const List<BoxShadow> bayanganLembut = [
-    BoxShadow(color: Color(0x380A071C), blurRadius: 24, offset: Offset(0, 10)),
-  ];
-  static const List<BoxShadow> bayanganPopup = [
-    BoxShadow(color: Color(0x66080518), blurRadius: 40, offset: Offset(0, 18)),
-  ];
-  static List<BoxShadow> get bayanganAksen => [
-    BoxShadow(
-      color: action.withValues(alpha: 0.42),
-      blurRadius: 20,
-      offset: const Offset(0, 8),
-    ),
-  ];
-
   // Teks. `muted` = KyoraMutedForeground setelah turunkanWarnaPermukaan()
   // (nilai awal 0xFFA1ADC4 selalu ditimpa 0xFFAAB4C8 saat tema dimuat).
-  static const Color text = Color(0xFFF7F4FF);
+  static const Color text = Color(0xFFF5F4F8);
   static const Color cardForeground = text;
-  static const Color secondaryText = Color(0xFFDDD6F5);
-  static const Color muted = Color(0xFFA9A0C7);
+  static const Color secondaryText = Color(0xFFD8D4E4);
+  static const Color muted = Color(0xFFAAB4C8);
   static const Color primaryForeground = Color(0xFFFFFFFF);
   static const Color accentForeground = Color(0xFF1A1030);
 
@@ -276,7 +235,7 @@ abstract final class K {
   /// Merah tombol popup bahaya (`KyoraAlertDialog(bahaya = true)`).
   static const Color destructiveDeep = Color(0xFFDC2626);
   static const Color admin = Color(0xFF1D9BF0);
-  static const Color member = Color(0xFFA9A0C7);
+  static const Color member = Color(0xFF9C97AC);
 
   // Alias lama yang dipakai luas di layar.
   static Color get background => latarTengah;
@@ -315,7 +274,7 @@ abstract final class K {
   static LinearGradient get primaryBrush => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color.lerp(action, Colors.white, 0.18)!, action],
+    colors: [Color.lerp(action, Colors.white, 0.06)!, action],
   );
 
   /// KyoraIkonBrush: gradien ikon aksen terang → aksen pekat.
@@ -352,26 +311,6 @@ abstract final class K {
     if (h >= 0x80000000) h -= 0x100000000;
     final palet = paletGradien;
     return palet[(h & 0x7fffffff) % palet.length];
-  }
-
-  /// Gradien chip genre yang hidup namun tetap senada dengan glass gelap.
-  static const List<List<Color>> _paletGenre = [
-    [Color(0xFFFF6B6B), Color(0xFFD93D5A)],
-    [Color(0xFF2EC4B6), Color(0xFF158F86)],
-    [Color(0xFFFFC857), Color(0xFFE09F1F)],
-    [Color(0xFF5B8DEF), Color(0xFF3562C4)],
-    [Color(0xFFB36BFF), Color(0xFF7C3AED)],
-    [Color(0xFFFF8A5B), Color(0xFFD95B2E)],
-    [Color(0xFF43D6A0), Color(0xFF1F9E73)],
-    [Color(0xFF6EC6FF), Color(0xFF2C8BD1)],
-  ];
-
-  static List<Color> genreGradient(String seed) {
-    var h = 0;
-    for (final unit in seed.toLowerCase().codeUnits) {
-      h = (31 * h + unit) & 0x7fffffff;
-    }
-    return _paletGenre[h % _paletGenre.length];
   }
 
   // --- Ikon: satu bahasa di semua permukaan utama ---
@@ -419,30 +358,22 @@ abstract final class K {
   static const double space8 = 8;
   static const double space12 = 12;
   static const double space16 = 16;
-  static const double space20 = 20;
   static const double space24 = 24;
-  static const double space28 = 28;
-  static const double space32 = 32;
 
-  // Radius terpadu: kartu besar glass, pill untuk aksi/chip.
-  static const double radiusKecil = 12;
-  static const double radiusInput = 16;
-  static const double radiusBaris = 18;
-  static const double radiusKartu = 24;
-  static const double radiusListCard = 24;
+  // Radius DESIGN.md §3 + token komponen Kotlin.
+  static const double radiusInput = 14;
+  static const double radiusBaris = 16;
+  static const double radiusKartu = 20;
+  static const double radiusListCard = 22;
   static const double radiusPopup = 28;
   static const double radiusSheet = 30;
-  static const double radiusPil = 50;
 
   /// Alias lama; pakai token radius bernama di kode baru.
   static const double space = space24;
-  static const double radius = 20.0;
+  static const double radius = 18.0;
 
-  /// Transisi DESIGN.md §11 + sistem animasi glass.
-  static const Duration motionCepat = Duration(milliseconds: 160);
+  /// Transisi DESIGN.md §11: 140–260 ms.
   static const Duration motion = Duration(milliseconds: 240);
-  static const Duration motionLambat = Duration(milliseconds: 340);
-  static const Curve kurva = Curves.easeOutCubic;
 
   static ThemeData get theme {
     final aksenAktif = aksen;
@@ -634,10 +565,7 @@ abstract final class K {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
-          borderSide: BorderSide(
-            color: K.accent.withValues(alpha: .55),
-            width: 1,
-          ),
+          borderSide: BorderSide.none,
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
@@ -680,8 +608,7 @@ abstract final class K {
         contentTextStyle: TextStyle(color: text),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: sheetSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusPopup),
@@ -700,10 +627,8 @@ abstract final class K {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: glassSheet,
-        modalBackgroundColor: glassSheet,
-        elevation: 0,
-        modalElevation: 0,
+        backgroundColor: sheetSurface,
+        modalBackgroundColor: sheetSurface,
         // Scrim KyoraSheet Kotlin: hitam 60%.
         modalBarrierColor: Color(0x99000000),
         showDragHandle: true,
@@ -736,28 +661,6 @@ class KyoraBackdrop extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(-.75, -.85),
-                radius: 1.15,
-                colors: [Color(0x407A5CFF), Color(0x00000000)],
-              ),
-            ),
-          ),
-        ),
-        const IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(.85, .95),
-                radius: 1.1,
-                colors: [Color(0x2E3B6BFF), Color(0x00000000)],
-              ),
-            ),
-          ),
-        ),
         const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
         RepaintBoundary(child: child),
       ],
@@ -811,7 +714,7 @@ class _Debu {
     frek = 0.15 + r.nextDouble() * 0.3;
     kedip = 0.35 + r.nextDouble() * 0.9;
     fase = r.nextDouble() * 2 * math.pi;
-    alpha = 0.22 + r.nextDouble() * 0.32;
+    alpha = 0.16 + r.nextDouble() * 0.26;
     warna = const [
       Color(0xFFFFFFFF),
       Color(0xFFE6E1FF),
@@ -825,7 +728,7 @@ class _Debu {
 }
 
 final List<_Debu> _daftarDebu = List.generate(
-  42,
+  24,
   (i) => _Debu(math.Random(i * 7919 + 31)),
 );
 

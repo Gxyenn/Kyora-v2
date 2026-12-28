@@ -988,7 +988,7 @@ class _PanelNobarState extends State<PanelNobar> {
                           'Picture-in-Picture',
                           _masukPip,
                         ),
-                        _tombol(KyoraIcons.settings, 'Quality', _pengaturan),
+                        _tombol(Icons.tune_rounded, 'Quality', _pengaturan),
                         if (widget.besar)
                           _tombol(KyoraIcons.lock, 'Kunci layar', () {
                             setState(() {

@@ -75,13 +75,11 @@ bool _qrValid(String payload) {
   return hasil;
 }
 
-/// Kartu kaca lembut bahasa visual Kyora (tanpa border).
+/// Kartu datar hairline bahasa visual Kyora (KyoraKartuTipis + garis tipis).
 BoxDecoration _kartu({double radius = K.radiusKartu, Color? warna}) =>
     BoxDecoration(
-      gradient: warna == null ? K.glassGradient : null,
       color: warna ?? K.kartuTipis,
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: K.bayanganLembut,
     );
 
 enum _TabPremium {
@@ -1729,7 +1727,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
         child: InkWell(
           onTap: () => setState(() => _expandedBenefit = terbuka ? null : b.id),
           child: Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

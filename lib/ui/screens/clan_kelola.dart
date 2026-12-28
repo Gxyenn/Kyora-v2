@@ -2113,7 +2113,7 @@ class _ClanKelolaState extends State<ClanKelola> {
       children: [
         MenuKelolaClan(
           label: 'Info Role',
-          ikon: KyoraIcons.star,
+          ikon: Icons.workspace_premium_rounded,
           sub: 'Tugas & kemampuan tiap role clan',
           onTap: () => tampilInfoRoleClan(context, _role),
         ),

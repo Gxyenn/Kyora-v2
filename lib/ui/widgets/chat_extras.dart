@@ -242,6 +242,7 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
       },
     );
   }
+
 }
 
 /// Lencana kecil "GIF" di sudut gelembung gambar/stiker beranimasi,
@@ -369,7 +370,7 @@ class _PopupStikerState extends State<_PopupStiker> {
                 onPressed: _menyimpan || _tersimpan ? null : _simpan,
                 icon: Icon(
                   _tersimpan
-                      ? KyoraIcons.checkCircle
+                      ? Icons.check_circle_rounded
                       : KyoraIcons.bookmarkBorder,
                   size: 17,
                 ),

@@ -621,9 +621,7 @@ Future<void> tampilPopupAnggotaKyroom(
                     ),
                     const SizedBox(height: 8),
                     _BarisAksiIkon(
-                      ikon: kini.dibisukan
-                          ? KyoraIcons.forum
-                          : KyoraIcons.volumeOff,
+                      ikon: kini.dibisukan ? Icons.mic : Icons.mic_off,
                       teks: kini.dibisukan
                           ? 'Allow to speak'
                           : 'Mute for everyone',

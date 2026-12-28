@@ -596,9 +596,7 @@ class RuangKyroomState extends State<RuangKyroom> {
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             TombolPanggilan(
-                              ikon: sesi.micHidup
-                                  ? KyoraIcons.forum
-                                  : KyoraIcons.volumeOff,
+                              ikon: sesi.micHidup ? Icons.mic : Icons.mic_off,
                               label: sesi.micHidup ? 'Mic on' : 'Mic off',
                               aktif: sesi.micHidup,
                               onTap: () =>
@@ -782,8 +780,8 @@ class _KartuAnggotaState extends State<_KartuAnggota>
                         (widget.tuli || widget.disenyapkan)
                             ? KyoraIcons.volumeOff
                             : mati
-                            ? KyoraIcons.volumeOff
-                            : KyoraIcons.forum,
+                            ? Icons.mic_off
+                            : Icons.mic,
                         color: Colors.white,
                         size: 13,
                       ),
