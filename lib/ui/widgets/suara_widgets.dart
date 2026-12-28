@@ -233,15 +233,16 @@ class TombolPanggilan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = warna ?? K.accent;
-    return Column(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Stack(
           clipBehavior: Clip.none,
           children: [
-            GestureDetector(
-              onTap: onTap,
-              child: Container(
+            Container(
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
@@ -250,7 +251,6 @@ class TombolPanggilan extends StatelessWidget {
                 ),
                 child: Icon(ikon, size: 22, color: aktif ? w : K.text),
               ),
-            ),
             if (lencana > 0)
               Positioned(
                 right: -4,
@@ -289,6 +289,7 @@ class TombolPanggilan extends StatelessWidget {
         ),
         const SizedBox(height: 2),
       ],
+      ),
     );
   }
 }
