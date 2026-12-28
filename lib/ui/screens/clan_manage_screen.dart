@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/clan.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import 'clan_kelola.dart';
 
 /// Kelola Clan (`KelolaClanTab` Kotlin): setiap tab tampil sebagai halaman
@@ -87,13 +88,24 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 120),
-                  child: ClanKelola(
-                    clanId: widget.clanId,
-                    me: widget.me,
-                    tab: _tab,
-                    onChanged: widget.onChanged,
-                    onLeftOrDisbanded: widget.onLeftOrDisbanded,
-                    onOpenGacha: widget.onOpenGacha,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Text(
+                        _ketTab[_tab] ?? '',
+                        style: const TextStyle(color: K.muted, fontSize: 12),
+                      ),
+                      ClanKelola(
+                        key: ValueKey(widget.clanId),
+                        clanId: widget.clanId,
+                        me: widget.me,
+                        tab: _tab,
+                        onChanged: widget.onChanged,
+                        onLeftOrDisbanded: widget.onLeftOrDisbanded,
+                        onOpenGacha: widget.onOpenGacha,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -160,7 +172,7 @@ class _BilahTabKelola extends StatelessWidget {
                 softWrap: false,
                 style: TextStyle(
                   color: terpilih ? Colors.white : K.muted,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: terpilih ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
@@ -275,7 +287,7 @@ class _SemuaTabKelola extends StatelessWidget {
                           'Sembunyikan',
                           style: TextStyle(
                             color: K.text,
-                            fontSize: 11.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -301,11 +313,13 @@ class _SemuaTabKelola extends StatelessWidget {
                 button: true,
                 selected: terpilih,
                 label: 'Buka tab $label',
-                child: Material(
-                  color: terpilih
-                      ? K.accent.withValues(alpha: .18)
-                      : Colors.white.withValues(alpha: .05),
-                  borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  decoration: terpilih
+                      ? GayaClan.kartuUtama()
+                      : GayaClan.kartu(),
+                  child: Material(
+                  type: MaterialType.transparency,
+                  borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => onPilih(kode),
@@ -323,7 +337,7 @@ class _SemuaTabKelola extends StatelessWidget {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: K.accent.withValues(alpha: .16),
-                              borderRadius: BorderRadius.circular(13),
+                              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                             ),
                             child: Icon(
                               _ikonTab[kode] ?? Icons.tune_rounded,
@@ -352,7 +366,7 @@ class _SemuaTabKelola extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 11.5,
+                                    fontSize: 11,
                                   ),
                                 ),
                               ],
@@ -387,6 +401,7 @@ class _SemuaTabKelola extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
                 ),
               ),
             );

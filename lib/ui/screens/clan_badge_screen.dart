@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/lencana_pengguna.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ui.dart';
 
 /// Nama 20 style badge clan (satu style tiap 50 level), sama dengan
@@ -104,7 +105,7 @@ class KartuBadgeClan extends StatelessWidget {
     final peringkat = peringkatBadgeClanDariLevel(level);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -115,7 +116,7 @@ class KartuBadgeClan extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ClanBadgeScreen(
@@ -213,7 +214,7 @@ class ClanBadgeScreen extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -240,7 +241,7 @@ class ClanBadgeScreen extends StatelessWidget {
                     '${romawiPeringkatClan(peringkatBadgeClanDariLevel(level))}'
                     ' · Clan Lv.$level/1000',
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -253,7 +254,7 @@ class ClanBadgeScreen extends StatelessWidget {
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -286,7 +287,7 @@ class ClanBadgeScreen extends StatelessWidget {
               title: Text(
                 namaTingkatClan[i],
                 style: const TextStyle(
-                  fontSize: 14.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),

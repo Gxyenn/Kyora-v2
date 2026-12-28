@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/clan.dart';
 import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ui.dart';
 
 const filterClan = [
@@ -41,7 +42,7 @@ class BarisClan extends StatelessWidget {
     final pilWarna = milikku ? K.accent : warna;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -52,7 +53,7 @@ class BarisClan extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -66,8 +67,8 @@ class BarisClan extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: K.text,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -97,7 +98,7 @@ class BarisClan extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -107,8 +108,8 @@ class BarisClan extends StatelessWidget {
                           'Lv ${clan.level}',
                           style: const TextStyle(
                             color: K.gold,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Flexible(
@@ -118,7 +119,7 @@ class BarisClan extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 11.5,
+                              fontSize: 11,
                             ),
                           ),
                         ),
@@ -148,8 +149,8 @@ class BarisClan extends StatelessWidget {
                   pilLabel,
                   style: TextStyle(
                     color: pilWarna,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

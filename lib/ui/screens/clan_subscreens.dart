@@ -13,6 +13,7 @@ import '../../data/media_upload.dart' show urlGif;
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import '../widgets/level.dart';
 import '../widgets/warna_nama.dart';
 import '../widgets/chat_bubble.dart';
@@ -91,15 +92,15 @@ InputDecoration _kolomIsian(String label) => InputDecoration(
   fillColor: Colors.white.withValues(alpha: .05),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     borderSide: BorderSide.none,
   ),
   enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     borderSide: BorderSide.none,
   ),
   focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     borderSide: BorderSide.none,
   ),
 );
@@ -146,11 +147,11 @@ Widget _barisMenuSheet({
     decoration: bahaya
         ? BoxDecoration(
             color: K.rose.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
           )
         : _dekorKaca(),
     child: InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -161,7 +162,7 @@ Widget _barisMenuSheet({
               height: 36,
               decoration: BoxDecoration(
                 color: warna.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Icon(ikon, size: K.ikonAksi, color: warna),
             ),
@@ -635,7 +636,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
     void profil() => openPage(context, PublicProfileScreen(userId: m.userId));
     Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
       child: Image.network(
         resolveMediaUrl(url),
         width: sisi,
@@ -666,7 +667,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
                   color: K.panelIsi,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,7 +742,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   tag: m.userTag,
                   devTagStyle: m.devTagStyle,
                   adminTagStyle: m.adminTagStyle,
-                  fontSize: 10.5,
+                  fontSize: 11,
                 ),
                 ?_clanRoleChip(m.role),
                 LencanaLevelUser(
@@ -782,7 +783,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                   isPhoto ? caption : m.body,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 13.5,
+                    fontSize: 13,
                     height: 1.4,
                   ),
                   onMention: (h) => bukaProfilMention(context, h),
@@ -795,7 +796,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             widthFactor: 1,
             child: Text(
               '${m.edited ? 'diedit · ' : ''}${_clock(m.createdAt)}',
-              style: const TextStyle(color: K.muted, fontSize: 10.5),
+              style: const TextStyle(color: K.muted, fontSize: 11),
             ),
           ),
         ],
@@ -926,7 +927,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.text,
-                                  fontSize: 11.5,
+                                  fontSize: 11,
                                 ),
                               ),
                             ),
@@ -1173,7 +1174,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
             'Atur tayangan Hall',
             style: TextStyle(
               color: K.text,
-              fontSize: 17,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1206,7 +1207,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                 Container(
                   decoration: _dekorKaca(),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
                     onTap: () => atur(() => play = !play),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
@@ -1374,7 +1375,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                             '${r.episodeTitle} · ${(r.positionSeconds).round()} dtk',
                             style: const TextStyle(
                               color: K.muted,
-                              fontSize: 11.5,
+                              fontSize: 11,
                             ),
                           ),
                         ),
@@ -1406,7 +1407,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                               '${d?.viewers.length ?? 0} penonton',
                               style: const TextStyle(
                                 color: K.muted,
-                                fontSize: 11.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1531,7 +1532,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                                           m.body,
                                           style: const TextStyle(
                                             color: K.text,
-                                            fontSize: 12.5,
+                                            fontSize: 12,
                                             height: 1.35,
                                           ),
                                         ),
@@ -1774,7 +1775,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               label: 'Tutup',
               aksen: _warnaAktif,
               paddingVertikal: 12,
-              fontSize: 13.5,
+              fontSize: 13,
               onClick: () => Navigator.pop(d),
             ),
           ],
@@ -1813,7 +1814,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1822,7 +1823,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                   '${h.isDuplicate ? ' · Kembar +${h.refundKyrstal}' : ' · BARU'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
+                  style: const TextStyle(color: K.muted, fontSize: 11),
                 ),
               ],
             ),
@@ -1837,7 +1838,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               labelRarityClan(h.rarity),
               style: TextStyle(
                 color: warnaR,
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1934,7 +1935,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: K.muted,
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1991,7 +1992,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
       gradient: LinearGradient(
         colors: [_warnaAktif.withValues(alpha: .14), const Color(0x08FFFFFF)],
       ),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
     ),
     child: Row(
       children: [
@@ -2010,7 +2011,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -2111,7 +2112,7 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
             label: 'Oke',
             aksen: widget.warnaAksen,
             paddingVertikal: 12,
-            fontSize: 13.5,
+            fontSize: 13,
             onClick: () {
               widget.suara.hentikanAngin();
               Navigator.pop(context);
@@ -2173,8 +2174,8 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
                   h.isDuplicate ? '+${h.refundKyrstal}' : 'BARU',
                   style: TextStyle(
                     color: h.isDuplicate ? const Color(0xFFC9C4F0) : K.gold,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 if (h.isDuplicate && h.refundKyrstal > 0) ...[
@@ -2257,7 +2258,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               decoration: BoxDecoration(
                 color: w.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -2368,8 +2369,8 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
@@ -2387,7 +2388,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                       child: Text(
                         item.description,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: K.muted, fontSize: 11.5),
+                        style: const TextStyle(color: K.muted, fontSize: 11),
                       ),
                     ),
                   const Padding(
@@ -2677,7 +2678,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                             decoration: BoxDecoration(
                               color: (t.amount >= 0 ? K.success : K.rose)
                                   .withValues(alpha: .14),
-                              borderRadius: BorderRadius.circular(13),
+                              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                             ),
                             child: Icon(
                               t.amount >= 0
@@ -2708,7 +2709,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                   ),
                                 ),
                               ],

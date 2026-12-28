@@ -9,6 +9,7 @@ import '../../data/clan.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_beranda.dart';
@@ -420,7 +421,7 @@ class _DaftarClanState extends State<_DaftarClan> {
     width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -457,7 +458,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: .6,
                 ),
               ),
@@ -469,7 +470,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           style: TextStyle(
             color: K.text.withValues(alpha: .78),
             fontSize: 12,
-            height: 17 / 12,
+            height: 1.4,
           ),
         ),
         Text(
@@ -512,7 +513,7 @@ class _DaftarClanState extends State<_DaftarClan> {
             style: const TextStyle(
               color: K.muted,
               fontSize: 11,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               letterSpacing: .8,
             ),
           ),
@@ -529,15 +530,15 @@ class _DaftarClanState extends State<_DaftarClan> {
                           '${inv.name} [${inv.clanTag}]',
                           style: const TextStyle(
                             color: K.text,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
                           'Diundang oleh ${inv.inviterName} · ${waktuRelatifClan(inv.createdAt)}',
                           style: const TextStyle(
                             color: K.muted,
-                            fontSize: 11.5,
+                            fontSize: 11,
                           ),
                         ),
                       ],
@@ -559,7 +560,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                           style: TextStyle(
                             color: K.success,
                             fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -582,7 +583,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                           style: TextStyle(
                             color: K.destructive,
                             fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -608,15 +609,15 @@ class _DaftarClanState extends State<_DaftarClan> {
               vertical: 14,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               borderSide: BorderSide.none,
             ),
           ),
@@ -888,8 +889,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                         'Tolak',
                         style: TextStyle(
                           color: K.destructive,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -1069,8 +1070,8 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: K.destructive,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1121,15 +1122,15 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
     fillColor: Colors.white.withValues(alpha: .05),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
       borderSide: BorderSide.none,
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
       borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
       borderSide: BorderSide.none,
     ),
   );
