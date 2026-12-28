@@ -394,15 +394,17 @@ class Poster extends StatefulWidget {
 }
 
 class _PosterState extends State<Poster> {
-  /// Batas muat ulang otomatis; jedanya 2, 4, 8, 16, lalu 30 detik.
-  static const _maksUlang = 5;
+  /// Jeda muat ulang 2, 4, 8, 16, lalu tiap 30 detik. Tidak dibatasi:
+  /// selama poster masih tampil di layar, ia terus dicoba sampai berhasil.
 
   /// Unduhan poster tanpa batas waktu bawaan cache gambar: koneksi/CDN
   /// yang macet membuat kartu abu-abu selamanya (retry tidak pernah
   /// jalan karena tidak ada error), padahal membuka detail — satu
   /// gambar, antrean sepi — berhasil. Pengawas ini memutus percobaan
   /// yang tidak selesai lalu mencoba lagi dari cache bersih.
-  static const _batasMuat = Duration(seconds: 20);
+  /// Batasnya melonggar tiap percobaan (20, 40, lalu 60 detik) supaya
+  /// koneksi lambat tidak terus diputus sebelum gambar selesai.
+  Duration get _batasMuat => Duration(seconds: 20 * (_ulang + 1).clamp(1, 3));
   int _ulang = 0;
   bool _tampil = false;
   int? _lebarCache;
@@ -445,7 +447,7 @@ class _PosterState extends State<Poster> {
   }
 
   void _jadwalkanUlang() {
-    if (_tampil || _jadwal != null || _ulang >= _maksUlang) return;
+    if (_tampil || _jadwal != null) return;
     final url = widget.url;
     _jadwal = Timer(Duration(seconds: _ulang < 4 ? 2 << _ulang : 30), () async {
       try {

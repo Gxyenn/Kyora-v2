@@ -12,6 +12,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_kyora.dart';
+import '../widgets/mode_sheet.dart';
 import '../widgets/profil_kartu.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
@@ -825,8 +826,13 @@ class _KartuRiwayat extends StatelessWidget {
     final entry = grup.lanjut;
     final persen = (entry.progress * 100).toInt();
     final komik = CatalogApi.slugKomik(entry.episodeSlug);
+    // Warna pilihan mengikuti mode konten aktif (Anime, Donghua, dst).
+    final mode = context.select<AppState, String>((a) => a.contentMode);
+    final warnaMode = modeKonten
+        .firstWhere((m) => m.$1 == mode, orElse: () => modeKonten.first)
+        .$5;
     return Material(
-      color: selected ? K.accent.withValues(alpha: 0.20) : K.kartuTipis,
+      color: selected ? warnaMode.withValues(alpha: 0.20) : K.kartuTipis,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -971,19 +977,11 @@ class _KartuRiwayat extends StatelessWidget {
                       ? SizedBox(
                           width: 36,
                           height: 36,
-                          child: Center(
-                            child: selected
-                                ? const _CentangGradien(ukuran: 28)
-                                : Container(
-                                    width: 26,
-                                    height: 26,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
+                          child: Checkbox(
+                            value: selected,
+                            activeColor: warnaMode,
+                            checkColor: Colors.white,
+                            onChanged: (_) => onTap(),
                           ),
                         )
                       : Container(
@@ -1020,46 +1018,6 @@ class _KartuRiwayat extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Centang lingkaran gradien penanda terpilih (`CentangGradien` Kotlin).
-class _CentangGradien extends StatelessWidget {
-  const _CentangGradien({required this.ukuran});
-  final double ukuran;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: ukuran,
-    height: ukuran,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: LinearGradient(colors: [K.violetSoft, K.violet, K.violetDeep]),
-      boxShadow: [
-        BoxShadow(color: K.accent.withValues(alpha: 0.5), blurRadius: 8),
-      ],
-    ),
-    child: CustomPaint(painter: _CentangPainter()),
-  );
-}
-
-class _CentangPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cat = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(size.width * 0.28, size.height * 0.54)
-      ..lineTo(size.width * 0.44, size.height * 0.70)
-      ..lineTo(size.width * 0.74, size.height * 0.34);
-    canvas.drawPath(path, cat);
-  }
-
-  @override
-  bool shouldRepaint(_CentangPainter oldDelegate) => false;
 }
 
 /// Bar mode pilih: jumlah terpilih, Semua, Batal, dan Hapus. Hanya

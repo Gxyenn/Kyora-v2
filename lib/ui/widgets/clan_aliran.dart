@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 /// Detak 0..1 berulang untuk warna bergerak Clan. Diam bila animasi
 /// dimatikan di perangkat atau lewat [aktif].
 class DetakClan extends StatefulWidget {
-  const DetakClan({super.key, required this.builder});
+  const DetakClan({
+    super.key,
+    required this.builder,
+    this.durasi = const Duration(seconds: 5),
+  });
+  final Duration durasi;
   final Widget Function(BuildContext context, Animation<double> fase) builder;
 
   /// Sakelar global, dipakai test agar `pumpAndSettle` bisa selesai.
@@ -19,9 +24,17 @@ class _DetakClanState extends State<DetakClan>
     with SingleTickerProviderStateMixin {
   late final AnimationController _jam = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 5),
+    duration: widget.durasi,
     value: .12,
   );
+
+  @override
+  void didUpdateWidget(DetakClan old) {
+    super.didUpdateWidget(old);
+    if (old.durasi == widget.durasi) return;
+    _jam.duration = widget.durasi;
+    if (_jam.isAnimating) _jam.repeat();
+  }
 
   @override
   void didChangeDependencies() {

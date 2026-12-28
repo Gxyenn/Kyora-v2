@@ -21,7 +21,7 @@ class WarnaPoster {
     final netral = hsl.saturation < .12;
     return WarnaPoster(
       dasar: hsl
-          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.3, .55))
+          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.24, .44))
           .withLightness(.15)
           .toColor(),
       aksen: hsl
@@ -121,56 +121,72 @@ Future<WarnaPoster?> muatWarnaPoster(String url) async {
   }
 }
 
-/// Poster yang diburamkan kuat sebagai latar, dilapisi warna dominannya.
+/// Poster yang diburamkan kuat di 40% atas layar, dilapisi warna dominannya
+/// lalu memudar; 60% di bawahnya latar asli Kyora.
 class LatarPoster extends StatelessWidget {
   const LatarPoster({super.key, required this.poster, required this.warna});
   final String poster;
   final WarnaPoster warna;
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: warna.dasar),
-        if (poster.isNotEmpty)
-          ClipRect(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: 32,
-                sigmaY: 32,
-                tileMode: TileMode.clamp,
-              ),
-              // Lebar dekode kecil: hasil buramnya sama, GPU jauh ringan.
-              child: Image(
-                image: ResizeImage(
-                  CachedNetworkImageProvider(
-                    poster,
-                    headers: headerGambarKyora,
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: FractionallySizedBox(
+      widthFactor: 1,
+      heightFactor: .4,
+      child: RepaintBoundary(
+        // Tepi bawah dipudarkan sampai tembus ke latar Kyora.
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0, .6, 1],
+            colors: [Colors.white, Colors.white, Colors.transparent],
+          ).createShader(r),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: warna.dasar),
+              if (poster.isNotEmpty)
+                ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 32,
+                      sigmaY: 32,
+                      tileMode: TileMode.clamp,
+                    ),
+                    // Lebar dekode kecil: hasil buramnya sama, GPU jauh ringan.
+                    child: Image(
+                      image: ResizeImage(
+                        CachedNetworkImageProvider(
+                          poster,
+                          headers: headerGambarKyora,
+                        ),
+                        width: 64,
+                      ),
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
-                  width: 64,
                 ),
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      warna.dasar.withValues(alpha: .58),
+                      warna.dasar.withValues(alpha: .82),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0, .55, 1],
-              colors: [
-                warna.dasar.withValues(alpha: .45),
-                warna.dasar.withValues(alpha: .78),
-                Color.lerp(warna.dasar, K.latarBawah, .7)!,
-              ],
-            ),
+            ],
           ),
         ),
-      ],
+      ),
     ),
   );
 }

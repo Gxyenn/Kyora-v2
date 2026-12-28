@@ -286,145 +286,149 @@ class _MiniPlayerKyroom extends StatelessWidget {
     final tinggiVideo = lebarMiniKyroom * 9 / 16;
     return Transform.translate(
       offset: sesi.geserMini,
-      child: GestureDetector(
-        onPanUpdate: (d) {
-          final ukuran = Size(lebarMiniKyroom, tinggiVideo + 36);
-          final dasar = Offset(
-            area.width - 12 - ukuran.width,
-            area.height - bawah - ukuran.height,
-          );
-          sesi.geserMini = clampGeserDalamLayar(
-            sesi.geserMini + d.delta,
-            dasar: dasar,
-            ukuran: ukuran,
-            layar: area,
-            atas: MediaQuery.paddingOf(context).top,
-            bawah: MediaQuery.paddingOf(context).bottom,
-          );
-          sesi.geserBerubah();
-        },
-        child: Container(
-          width: lebarMiniKyroom,
-          decoration: BoxDecoration(
-            color: K.sheetSurface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                blurRadius: 14,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GestureDetector(
-                onTap: sesi.bukaPenuh,
-                child: SizedBox(
-                  width: lebarMiniKyroom,
-                  height: tinggiVideo,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(
-                        color: Colors.black,
-                        child: p.controller == null
-                            ? const SizedBox.shrink()
-                            : FittedBox(
-                                fit: BoxFit.cover,
-                                child: SizedBox(
-                                  width: p.size.width > 0 ? p.size.width : 160,
-                                  height: p.size.height > 0
-                                      ? p.size.height
-                                      : 90,
-                                  child: VideoPlayer(p.controller!),
+      // Di luar Navigator: tanpa Material, Text bergaris bawah kuning.
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          onPanUpdate: (d) {
+            final ukuran = Size(lebarMiniKyroom, tinggiVideo + 36);
+            final dasar = Offset(
+              area.width - 12 - ukuran.width,
+              area.height - bawah - ukuran.height,
+            );
+            sesi.geserMini = clampGeserDalamLayar(
+              sesi.geserMini + d.delta,
+              dasar: dasar,
+              ukuran: ukuran,
+              layar: area,
+              atas: MediaQuery.paddingOf(context).top,
+              bawah: MediaQuery.paddingOf(context).bottom,
+            );
+            sesi.geserBerubah();
+          },
+          child: Container(
+            width: lebarMiniKyroom,
+            decoration: BoxDecoration(
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: 14,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  onTap: sesi.bukaPenuh,
+                  child: SizedBox(
+                    width: lebarMiniKyroom,
+                    height: tinggiVideo,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(
+                          color: Colors.black,
+                          child: p.controller == null
+                              ? const SizedBox.shrink()
+                              : FittedBox(
+                                  fit: BoxFit.cover,
+                                  child: SizedBox(
+                                    width: p.size.width > 0 ? p.size.width : 160,
+                                    height: p.size.height > 0
+                                        ? p.size.height
+                                        : 90,
+                                    child: VideoPlayer(p.controller!),
+                                  ),
                                 ),
-                              ),
-                      ),
-                      if (!room.sayaHost)
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: _TombolMiniKyroom(
-                            ikon: KyoraIcons.volumeUp,
-                            label: 'Voice only',
-                            ukuran: 26,
-                            ikonUkuran: 14,
-                            onTap: sesi.masukModeSuaraSaja,
-                          ),
                         ),
-                      if (room.sayaPengendali)
-                        Positioned(
-                          bottom: 6,
-                          right: 6,
-                          child: ListenableBuilder(
-                            listenable: p.listenable,
-                            builder: (_, _) => _TombolMiniKyroom(
-                              ikon: sesi.inginMain
-                                  ? KyoraIcons.pause
-                                  : KyoraIcons.playArrow,
-                              label: sesi.inginMain ? 'Pause' : 'Play',
-                              ukuran: 28,
-                              ikonUkuran: 16,
-                              onTap: sesi.togglePutarNobar,
+                        if (!room.sayaHost)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: _TombolMiniKyroom(
+                              ikon: KyoraIcons.volumeUp,
+                              label: 'Voice only',
+                              ukuran: 26,
+                              ikonUkuran: 14,
+                              onTap: sesi.masukModeSuaraSaja,
+                            ),
+                          ),
+                        if (room.sayaPengendali)
+                          Positioned(
+                            bottom: 6,
+                            right: 6,
+                            child: ListenableBuilder(
+                              listenable: p.listenable,
+                              builder: (_, _) => _TombolMiniKyroom(
+                                ikon: sesi.inginMain
+                                    ? KyoraIcons.pause
+                                    : KyoraIcons.playArrow,
+                                label: sesi.inginMain ? 'Pause' : 'Play',
+                                ukuran: 28,
+                                ikonUkuran: 16,
+                                onTap: sesi.togglePutarNobar,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: sesi.bukaPenuh,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          sesi.micHidup ? Icons.mic : Icons.mic_off,
+                          color: sesi.micHidup ? K.accent : K.muted,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            room.nama,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: K.text,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: sesi.bukaPenuh,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        sesi.micHidup ? Icons.mic : Icons.mic_off,
-                        color: sesi.micHidup ? K.accent : K.muted,
-                        size: 17,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          room.nama,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                        if (sesi.belumDibaca > 0) ...[
+                          _lencanaBelumDibaca(
+                            sesi.belumDibaca,
+                            min: 17,
+                            huruf: 9.5,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        GestureDetector(
+                          onTap: () => sesi.keluar(),
+                          child: const Icon(
+                            KyoraIcons.logout,
+                            color: K.rose,
+                            size: 17,
                           ),
                         ),
-                      ),
-                      if (sesi.belumDibaca > 0) ...[
-                        _lencanaBelumDibaca(
-                          sesi.belumDibaca,
-                          min: 17,
-                          huruf: 9.5,
-                        ),
-                        const SizedBox(width: 8),
                       ],
-                      GestureDetector(
-                        onTap: () => sesi.keluar(),
-                        child: const Icon(
-                          KyoraIcons.logout,
-                          color: K.rose,
-                          size: 17,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

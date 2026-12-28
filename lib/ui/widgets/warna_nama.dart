@@ -303,10 +303,34 @@ Color sampelPaletNama(List<Color> warna, double u, double fase) {
   return Color.lerp(warna[i], warna[(i + 1) % n], f)!;
 }
 
+/// Warna huruf ke-[huruf] dari [jumlah] huruf: warna palet berbaris satu per
+/// huruf dan bergeser ke kanan menurut [faseAlir], lalu satu huruf terang
+/// berlari berurutan menurut [faseKilap].
+Color warnaHurufNama(
+  List<Color> warna,
+  int huruf,
+  int jumlah,
+  double faseAlir,
+  double faseKilap,
+  double kilapAlpha,
+) {
+  final n = warna.length;
+  var dasar = warna.first;
+  if (n > 1) {
+    final posisi = (huruf * .5 - faseAlir * n) % n;
+    final i = posisi.floor();
+    dasar = Color.lerp(warna[i % n], warna[(i + 1) % n], posisi - i)!;
+  }
+  // Kepala sorot berjalan melewati ujung kiri dan kanan nama.
+  final kepala = faseKilap * (jumlah + 4) - 2;
+  final dekat = math.max(0.0, 1 - (huruf - kepala).abs() / 1.6);
+  return Color.lerp(dasar, Colors.white, dekat * kilapAlpha)!;
+}
+
 /// Nama pengguna dengan warna/gradasi hasil gacha (`NamaBerwarna` +
-/// `Modifier.warnaNama` Kotlin): palet mengalir kiri→kanan (panjang 1.3×
-/// lebar, tile ulang) ditambah sapuan kilau di atas huruf. Warna polos
-/// (Basic) tetap dapat sapuan kilau. Tanpa warna gacha: [cadangan].
+/// `Modifier.warnaNama` Kotlin): warna berderet per huruf dan berjalan
+/// berurutan (lihat [warnaHurufNama]). Warna polos (Basic) tetap dapat
+/// sorot yang berlari. Tanpa warna gacha: [cadangan].
 class NamaWarna extends StatefulWidget {
   const NamaWarna(
     this.teks, {
@@ -405,92 +429,56 @@ class _NamaWarnaState extends State<NamaWarna>
     );
     final segmen = segmenEmoteNama(widget.teks);
 
-    Widget lapis(double faseAlir, double faseKilap, double lebar) {
-      // Gradasi dasar: stops rata selebar nama persis, warna disampel
-      // siklik menurut fase — pas di semua huruf termasuk descender
-      // (y/g/j/p/q) karena shader-nya setinggi baris penuh.
-      final n = math.max(warna.length, 2);
-      final shaderDasar = LinearGradient(
-        colors: [
-          for (var i = 0; i < n; i++)
-            sampelPaletNama(warna, i / (n - 1), faseAlir),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, lebar, widget.ukuran * 1.15));
-      // Sapuan kilau setinggi baris penuh (dulu setengah, jadi ekor
-      // huruf seperti y tidak kena kilau dan terlihat beda sendiri).
-      final x = (faseKilap * 2.2 - .6) * lebar;
-      final shaderKilap = LinearGradient(
-        colors: [
-          Colors.transparent,
-          Colors.white.withValues(alpha: timing.kilapAlpha),
-          Colors.transparent,
-        ],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        transform: _GeserNama(x, lebar * .45),
-      ).createShader(Rect.fromLTWH(0, 0, lebar * .45, widget.ukuran * 1.15));
+    final jumlah = [
+      for (final (teks, emote) in segmen)
+        if (!emote) teks.characters.length,
+    ].fold(0, (a, b) => a + b);
 
-      RichText teksLapis(Shader shader, {required bool kilap}) => RichText(
+    Widget lapis(double faseAlir, double faseKilap) {
+      var i = 0;
+      return RichText(
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: widget.textAlign ?? TextAlign.start,
+        textScaler: MediaQuery.textScalerOf(context),
         text: TextSpan(
           style: gaya,
           children: [
             for (final (teks, emote) in segmen)
-              TextSpan(
-                text: teks,
-                style: emote
-                    ? TextStyle(
-                        // Emote tampil dengan warna aslinya; di lapis
-                        // kilau dibuat transparan supaya tidak dobel.
-                        color: kilap ? Colors.transparent : widget.cadangan,
-                      )
-                    : TextStyle(foreground: Paint()..shader = shader),
-              ),
+              if (emote)
+                // Emote tampil dengan warna aslinya.
+                TextSpan(
+                  text: teks,
+                  style: TextStyle(color: widget.cadangan),
+                )
+              else
+                for (final huruf in teks.characters)
+                  TextSpan(
+                    text: huruf,
+                    style: TextStyle(
+                      color: warnaHurufNama(
+                        warna,
+                        i++,
+                        jumlah,
+                        faseAlir,
+                        faseKilap,
+                        timing.kilapAlpha,
+                      ),
+                    ),
+                  ),
           ],
         ),
       );
-      return Stack(
-        children: [
-          teksLapis(shaderDasar, kilap: false),
-          Positioned.fill(child: teksLapis(shaderKilap, kilap: true)),
-        ],
-      );
     }
 
-    return LayoutBuilder(
-      builder: (_, batas) {
-        // Lebar teks sebenarnya (atau lebar ruang bila terpotong
-        // ellipsis) supaya gradasi pas selebar nama yang tampil.
-        final pengukur = TextPainter(
-          text: TextSpan(text: widget.teks, style: gaya),
-          maxLines: 1,
-          textDirection: TextDirection.ltr,
-        )..layout();
-        var lebar = pengukur.width;
-        if (batas.maxWidth.isFinite) {
-          lebar = math.min(lebar, batas.maxWidth);
-        }
-        lebar = math.max(lebar, 1);
-        if (!_bergerak) return lapis(.08, .08, lebar);
-        // Fase dari langkah monotonik terkuantisasi 30fps (_detak), bukan
-        // jam dinding: tidak melompat saat jam sistem berubah dan rebuild
-        // dibatasi 30x/detik berapa pun refresh rate layar.
-        final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
-        return lapis(
-          faseWarnaNama(berlalu, timing.alirMs),
-          faseWarnaNama(berlalu, timing.kilapMs),
-          lebar,
-        );
-      },
+    if (!_bergerak) return lapis(0, 0);
+    // Fase dari langkah monotonik terkuantisasi 30fps (_detak), bukan jam
+    // dinding: tidak melompat saat jam sistem berubah dan rebuild dibatasi
+    // 30x/detik berapa pun refresh rate layar.
+    final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
+    return lapis(
+      faseWarnaNama(berlalu, timing.alirMs),
+      faseWarnaNama(berlalu, timing.kilapMs),
     );
   }
-}
-class _GeserNama extends GradientTransform {
-  const _GeserNama(this.dx, this.periode);
-  final double dx, periode;
-  @override
-  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) =>
-      Matrix4.translationValues(dx, 0, 0);
 }

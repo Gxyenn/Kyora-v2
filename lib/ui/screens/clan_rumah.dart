@@ -184,7 +184,6 @@ class _ClanRumahState extends State<ClanRumah> {
                       warnaHex: c.warnaHex,
                       level: tampil,
                       tinggi: 66,
-                      hidup: true,
                     ),
                   ),
                 ),

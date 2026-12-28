@@ -268,7 +268,6 @@ class _HeroClanState extends State<HeroClan> {
                           tier: kodeTierClanDariLevel(levelTampil),
                           level: levelTampil,
                           tinggi: 41,
-                          hidup: true,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
