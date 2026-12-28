@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/cloud_api.dart';
+import '../../data/media_upload.dart' show mungkinBeranimasi;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -66,7 +69,23 @@ class _CommentsSheetState extends State<CommentsSheet> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // Tampil seketika dari cache komentar episode ini (bila pernah
+    // dimuat), lalu disegarkan dari server di latar.
+    final simpan = context.read<AppState>().cloud.cacheKomentar(
+      widget.episodeSlug,
+    );
+    if (simpan != null && simpan.isNotEmpty) {
+      _comments = simpan;
+      _loading = false;
+    }
+    // Panaskan cache koleksi stiker supaya pemilih stiker langsung
+    // tampil saat tombolnya diketuk.
+    unawaited(
+      context.read<AppState>().cloud.stikerDaftar().catchError(
+        (_) => (const <String>[], 30),
+      ),
+    );
+    _load(silent: _comments.isNotEmpty);
     _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (!mounted) return;
       if (_input.text.trim().isEmpty && !_sending) _load(silent: true);
@@ -159,8 +178,11 @@ class _CommentsSheetState extends State<CommentsSheet> {
     });
   }
 
-  Future<void> _send() async {
-    final body = _input.text.trim();
+  Future<void> _send() => _kirimIsi(_input.text.trim());
+
+  /// Kirim komentar teks atau stiker (`#stk <url>` dari koleksi milik
+  /// pengguna): batas per episode, jeda, dan balasan yang sama.
+  Future<void> _kirimIsi(String body) async {
     final app = context.read<AppState>();
     final user = app.user;
     if (body.isEmpty || user == null || _sending) return;
@@ -208,6 +230,24 @@ class _CommentsSheetState extends State<CommentsSheet> {
     }
   }
 
+  /// Pemilih stiker dari koleksi milik pengguna: grid datar tanpa
+  /// kartu kaca, ketuk = kirim sebagai komentar stiker (balasan yang
+  /// sedang dipilih tetap ikut).
+  Future<void> _pilihStiker() async {
+    final app = context.read<AppState>();
+    if (app.user == null || _sending || _cooldown > 0) return;
+    final url = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _PemilihStikerKomentar(cloud: app.cloud),
+    );
+    if (url == null || url.isEmpty || !mounted) return;
+    await _kirimIsi('#stk $url');
+  }
+
   _Suka _stateOf(CommentItem c) => _suka[c.id] ?? _Suka(c.liked, c.likes);
 
   Future<void> _toggleLike(CommentItem c) async {
@@ -249,7 +289,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
     final user = app.user;
     if (user == null) return;
     final total = c.replyCount;
-    final snippet = c.body.length > 110
+    final snippet = c.isSticker
+        ? 'Stiker'
+        : c.body.length > 110
         ? '${c.body.substring(0, 110)}…'
         : c.body;
     final yes = await showKyoraDialog<bool>(
@@ -485,12 +527,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
     if (user == null) {
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: pad),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: K.kartuTipis,
-            borderRadius: BorderRadius.circular(22),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
               Icon(KyoraIcons.lock, color: K.accent, size: 18),
@@ -528,12 +566,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
     if (reached) {
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: pad),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: K.kartuTipis,
-            borderRadius: BorderRadius.circular(22),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
               Icon(
@@ -581,6 +615,17 @@ class _CommentsSheetState extends State<CommentsSheet> {
               textInputAction: TextInputAction.newline,
               onChanged: (_) => setState(() {}),
               onKirim: _send,
+              kiri: [
+                IconButton(
+                  tooltip: 'Kirim stiker',
+                  onPressed: _cooldown > 0 || _sending ? null : _pilihStiker,
+                  icon: Icon(
+                    KyoraIcons.sticker,
+                    size: 22,
+                    color: _cooldown > 0 ? K.muted : K.accent,
+                  ),
+                ),
+              ],
               mengirim: _sending,
               kirimAktif: canSend,
               labelTunggu: _cooldown > 0 ? '$_cooldown' : null,
@@ -588,7 +633,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 if (_replyTo != null)
                   ChatBalasBar(
                     judul: 'Membalas ${_replyTo!.authorName}',
-                    cuplikan: _replyTo!.body,
+                    cuplikan: _replyTo!.isSticker ? 'Stiker' : _replyTo!.body,
                     onBatal: () => setState(() => _replyTo = null),
                   ),
               ],
@@ -643,12 +688,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 const Skeleton(height: 34, width: 34),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: K.kartuTipis,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -985,13 +1026,8 @@ class _TabKomentarGift extends StatelessWidget {
   final ValueChanged<int> onPilih;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 42,
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
-      borderRadius: BorderRadius.circular(50),
-    ),
+  Widget build(BuildContext context) => SizedBox(
+    height: 38,
     child: Row(
       children: [
         for (var i = 0; i < 2; i++)
@@ -1040,12 +1076,8 @@ class _ReplyToggle extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: K.accent.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(8),
-      ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1081,14 +1113,11 @@ class _CommentNote extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: Column(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: Column(
       children: [
         Text(
           title,
@@ -1104,11 +1133,12 @@ class _CommentNote extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: K.muted, fontSize: 11, height: 16 / 11),
         ),
-        if (onRetry != null) ...[
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          if (onRetry != null) ...[
+            const SizedBox(height: 8),
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
@@ -1157,26 +1187,18 @@ class _CommentTile extends StatelessWidget {
     final tagStyle = comment.authorDeveloper || comment.authorOwner
         ? comment.authorDevTagStyle
         : comment.authorAdminTagStyle;
+    // Datar menyatu latar, tanpa kartu kaca per komentar; hanya
+    // sorotan lompatan notifikasi yang diberi tint aksen sesaat.
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 260),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: highlighted
-              ? [
-                  K.accent.withValues(alpha: .20),
-                  K.accent.withValues(alpha: .08),
-                ]
-              : [
-                  Colors.white.withValues(alpha: .07),
-                  Colors.white.withValues(alpha: .03),
-                ],
-        ),
+        borderRadius: BorderRadius.circular(16),
+        color: highlighted
+            ? K.accent.withValues(alpha: .14)
+            : Colors.transparent,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1337,7 +1359,36 @@ class _CommentTile extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 8),
-                if (comment.isGift)
+                if (comment.isSticker)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: CachedNetworkImage(
+                      imageUrl: comment.sticker,
+                      width: 124,
+                      height: 124,
+                      fit: BoxFit.cover,
+                      memCacheWidth: mungkinBeranimasi(comment.sticker)
+                          ? null
+                          : 372,
+                      placeholder: (_, _) => const SizedBox(
+                        width: 124,
+                        height: 124,
+                        child: Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (_, _, _) => const SizedBox(
+                        width: 124,
+                        height: 124,
+                        child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                      ),
+                    ),
+                  )
+                else if (comment.isGift)
                   GiftCard(
                     giftId: comment.giftId,
                     compact: true,
@@ -1407,12 +1458,8 @@ class _ActionLabel extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(50),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1429,6 +1476,155 @@ class _ActionLabel extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// Pemilih stiker komentar: koleksi stiker milik pengguna (cache-first
+/// dari [CloudApi.stikerDaftar], jadi langsung tampil), grid datar
+/// tanpa kartu kaca. Ketuk stiker mengembalikan URL-nya ke pemanggil.
+class _PemilihStikerKomentar extends StatefulWidget {
+  const _PemilihStikerKomentar({required this.cloud});
+  final CloudApi cloud;
+
+  @override
+  State<_PemilihStikerKomentar> createState() =>
+      _PemilihStikerKomentarState();
+}
+
+class _PemilihStikerKomentarState extends State<_PemilihStikerKomentar> {
+  List<String> _stiker = const [];
+  bool _memuat = true;
+  String? _galat;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final (list, _) = await widget.cloud.stikerDaftar();
+      if (!mounted) return;
+      setState(() {
+        _stiker = list;
+        _memuat = false;
+        _galat = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _memuat = false;
+        _galat = friendlyError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bawah = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bawah),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .52,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 14, 18, 4),
+              child: Text(
+                'Stiker kamu',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
+              child: Text(
+                'Ketuk stiker untuk mengirimnya sebagai komentar.',
+                style: TextStyle(color: K.muted, fontSize: 11),
+              ),
+            ),
+            Expanded(child: _isi()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _isi() {
+    if (_memuat && _stiker.isEmpty) {
+      return const Center(
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    if (_galat != null && _stiker.isEmpty) {
+      return _CommentNote(
+        title: 'Stiker belum bisa dimuat',
+        subtitle: _galat!,
+        onRetry: () {
+          setState(() {
+            _memuat = true;
+            _galat = null;
+          });
+          _muat();
+        },
+      );
+    }
+    if (_stiker.isEmpty) {
+      return const _CommentNote(
+        title: 'Belum ada stiker',
+        subtitle:
+            'Simpan stiker dari chat atau buat stiker di panel stiker chat, '
+            'lalu stiker itu bisa dikirim di komentar.',
+      );
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 84,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
+      itemCount: _stiker.length,
+      itemBuilder: (context, i) {
+        final url = _stiker[i];
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(url),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              memCacheWidth: mungkinBeranimasi(url) ? null : 252,
+              placeholder: (_, _) => Container(color: K.elevated),
+              errorWidget: (_, _, _) =>
+                  const Icon(KyoraIcons.brokenImage, color: K.muted),
+            ),
+          ),
+        );
+      },
     );
   }
 }

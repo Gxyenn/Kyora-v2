@@ -498,6 +498,17 @@ class CommentItem {
   bool get edited => updatedAt > createdAt && createdAt > 0;
   bool get isGift => body.trim().startsWith('#gift ');
   String get giftId => isGift ? body.trim().substring(6).trim() : '';
+
+  /// Komentar stiker memakai pola yang sama dengan chat: body `#stk <url>`
+  /// dari koleksi stiker milik pengirim.
+  String get sticker {
+    final t = body.trim();
+    if (!t.startsWith('#stk ')) return '';
+    final url = t.substring(5).trim();
+    return url.startsWith('http') || url.startsWith('/media/') ? url : '';
+  }
+
+  bool get isSticker => sticker.isNotEmpty;
   int get replyCount => replies.fold(0, (total, r) => total + 1 + r.replyCount);
   int get latestActivity => replies.fold(
     createdAt,

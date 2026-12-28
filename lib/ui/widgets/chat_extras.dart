@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -268,10 +269,14 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(15),
-              child: Image.network(
-                url,
+              // Cache gambar persisten: grid stiker tampil seketika
+              // pada pembukaan berikutnya, tidak unduh ulang.
+              child: CachedNetworkImage(
+                imageUrl: url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
+                memCacheWidth: mungkinBeranimasi(url) ? null : 252,
+                placeholder: (_, _) => Container(color: K.elevated),
+                errorWidget: (_, _, _) =>
                     const Icon(KyoraIcons.brokenImage, color: K.muted),
               ),
             ),
@@ -414,10 +419,13 @@ class _PopupStikerState extends State<_PopupStiker> {
                     padding: const EdgeInsets.all(22),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.network(
-                        resolveMediaUrl(widget.url),
+                      child: CachedNetworkImage(
+                        imageUrl: resolveMediaUrl(widget.url),
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Center(
+                        memCacheWidth: mungkinBeranimasi(widget.url)
+                            ? null
+                            : 660,
+                        errorWidget: (_, _, _) => const Center(
                           child: Icon(KyoraIcons.brokenImage, color: K.muted),
                         ),
                       ),

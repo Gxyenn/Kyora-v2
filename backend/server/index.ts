@@ -8996,10 +8996,23 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
         }
       }
 
-      // Kata kasar: ditolak, bukan disensor, supaya jelas dan tidak memberi kesan dibiarkan.
-      const kasar = cariKataKasar(text);
-      if (kasar) {
-        return fail(400, "Komentar memuat kata yang tidak boleh dipakai. Tolong tulis dengan cara lain.");
+      // Komentar stiker memakai pola chat (`#stk <url>`), tetapi hanya
+      // dari koleksi stiker milik pengirim sendiri — bukan URL bebas.
+      const stikerKomentar = text.startsWith("#stk ");
+      let bodySimpan = text;
+      if (stikerKomentar) {
+        const n = normalisasiUrlStiker(text.slice("#stk ".length));
+        if (!n) return fail(400, "Stiker tidak valid.");
+        const koleksi = await daftarStikerAkun(me.id.sub);
+        const milik = koleksi.stiker.some((st) => normalisasiUrlStiker(st.url)?.kunci === n.kunci);
+        if (!milik) return fail(400, "Stiker itu bukan dari koleksi kamu.");
+        bodySimpan = normalisasiMediaDalamPesan(text);
+      } else {
+        // Kata kasar: ditolak, bukan disensor, supaya jelas dan tidak memberi kesan dibiarkan.
+        const kasar = cariKataKasar(text);
+        if (kasar) {
+          return fail(400, "Komentar memuat kata yang tidak boleh dipakai. Tolong tulis dengan cara lain.");
+        }
       }
 
       const inserted = await rows("episode_comments", {
@@ -9010,7 +9023,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
           anime_slug: payload.anime_slug ?? "",
           user_id: me.id.sub,
           parent_id: payload.parent_id || null,
-          body: text,
+          body: bodySimpan,
         }),
       });
       // Beri tahu penulis komentar induk bahwa komentarnya dibalas. Tidak dikirim ke diri sendiri,
@@ -9034,7 +9047,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
             await pushKeUser(
               kepada,
               `${namaTampil(me.row)} membalas komentarmu`,
-              text.slice(0, 150),
+              stikerKomentar ? "Stiker" : text.slice(0, 150),
               {
                 jenis: "komentar",
                 episode: String(payload.episode_slug ?? ""),

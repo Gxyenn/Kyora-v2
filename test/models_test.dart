@@ -464,4 +464,20 @@ void main() {
       'abc',
     );
   });
+  test('komentar stiker dari pola #stk', () {
+    final stiker = CommentItem.fromJson({
+      'id': 's',
+      'body': '#stk https://x/stk.png',
+    });
+    expect(stiker.isSticker, isTrue);
+    expect(stiker.sticker, 'https://x/stk.png');
+    expect(
+      CommentItem.fromJson({'id': 't', 'body': 'halo'}).isSticker,
+      isFalse,
+    );
+    expect(
+      CommentItem.fromJson({'id': 'x', 'body': '#stk bukan-url'}).isSticker,
+      isFalse,
+    );
+  });
 }

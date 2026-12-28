@@ -55,6 +55,28 @@ class CacheDisk {
     }
   }
 
+  /// Tulis dengan cap waktu, untuk data katalog/koleksi yang boleh
+  /// disajikan dari disk selama [bacaSegar] menganggapnya masih segar.
+  void tulisBerumur(String nama, Object isi) {
+    tulis(nama, {
+      'pada': DateTime.now().millisecondsSinceEpoch,
+      'isi': isi,
+    });
+  }
+
+  /// Isi [tulisBerumur] bila umurnya belum melewati [maksUmur]; `null`
+  /// bila tidak ada, bentuknya lain, atau sudah basi. Entri basi tetap
+  /// disimpan (ditindih tulisan berikutnya), hanya tidak disajikan.
+  Object? bacaSegar(String nama, Duration maksUmur) {
+    final isi = baca(nama);
+    if (isi is! Map) return null;
+    final pada = isi['pada'];
+    if (pada is! num) return null;
+    final umur = DateTime.now().millisecondsSinceEpoch - pada.toInt();
+    if (umur < 0 || umur > maksUmur.inMilliseconds) return null;
+    return isi['isi'];
+  }
+
   /// Hapus semua entri akun ini yang namanya diawali [awalanNama].
   void hapus(String awalanNama) {
     final kunci = _kunci(awalanNama);

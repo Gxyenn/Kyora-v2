@@ -76,6 +76,27 @@ class CloudApi {
   List<GlobalRoom>? _cacheRooms;
   List<ChatPerson>? _cacheThreads;
 
+  // Cache pintar data yang jarang berubah / mahal dimuat ulang:
+  // koleksi stiker (disk 7 hari + segarkan latar), info Kyrstal/gacha
+  // (memori 20 detik, dibuang tiap mutasi), status gift per id (memori
+  // 10 detik, hanya id yang belum ada yang diminta), dan daftar
+  // komentar per episode (memori, untuk tampil seketika lalu segar).
+  // Saldo/status transaksi tidak pernah disajikan basi melewati TTL
+  // pendek itu, dan mutasi selalu membuang cache terkait.
+  (List<String>, int)? _cacheStiker;
+  DateTime? _cacheStikerPada;
+  Future<(List<String>, int)>? _stikerPending;
+  KyrstalInfo? _cacheKyrstal;
+  DateTime? _cacheKyrstalPada;
+  Future<KyrstalInfo>? _kyrstalPending;
+  final CacheLru<String, GiftStatus> _cacheGift = CacheLru(
+    maksEntri: 60,
+    ttl: const Duration(seconds: 10),
+  );
+  final CacheLru<String, List<CommentItem>> _cacheKomentar = CacheLru(
+    maksEntri: 8,
+  );
+
   /// Salinan cache pesan global satu room (cache-first), `null` bila
   /// belum pernah dimuat di ruang akun ini.
   List<GlobalMessage>? cachePesanGlobal(String roomId) =>
@@ -106,7 +127,18 @@ class CloudApi {
     _cacheClan.bersihkan();
     _cacheRooms = null;
     _cacheThreads = null;
+    _cacheStiker = null;
+    _cacheStikerPada = null;
+    _cacheKyrstal = null;
+    _cacheKyrstalPada = null;
+    _cacheGift.bersihkan();
+    _cacheKomentar.bersihkan();
   }
+
+  /// Daftar komentar episode dari cache memori (tampil seketika saat
+  /// sheet dibuka lagi), `null` bila belum pernah dimuat.
+  List<CommentItem>? cacheKomentar(String episodeSlug) =>
+      _cacheKomentar.ambil(episodeSlug);
 
   /// Akses cache clan untuk ekstensi di `clan.dart` (satu ruang akun).
   /// Nilainya `ClanChatPage` dari clan.dart; bertipe [Object] di sini
@@ -641,10 +673,12 @@ class CloudApi {
       ))['data'],
     );
     // Server sudah mengirim pohon; parser rekursif di model menangani cabang.
-    return rows
+    final hasil = rows
         .map(CommentItem.fromJson)
         .where((c) => c.id.isNotEmpty)
         .toList();
+    _cacheKomentar.simpan(episodeSlug, hasil);
+    return hasil;
   }
 
   /// Like/dislike episode. [value] null = hanya membaca; '' = membatalkan.
@@ -1080,19 +1114,66 @@ class CloudApi {
 
   /* ---------------------------------------------------------------- stiker/GIF ---- */
 
-  Future<(List<String>, int)> stikerDaftar() async {
-    final data = objectOf((await call('GET', '/stiker'))['data']);
-    final urls = objectsOf(
-      data['stiker'],
-    ).map((e) => textOf(e['url'])).where((e) => e.isNotEmpty).toList();
-    return (urls, intOf(data['maks'], 30));
+  /// Koleksi stiker milik akun, cache-first: memori/disk (7 hari)
+  /// disajikan seketika supaya panel stiker tidak menunggu server,
+  /// lalu disegarkan di latar bila salinan memori sudah >10 menit.
+  /// [segar] memaksa ambil dari server (sesudah tambah/hapus).
+  Future<(List<String>, int)> stikerDaftar({bool segar = false}) async {
+    if (!segar) {
+      final memori = _cacheStiker;
+      if (memori != null) {
+        final pada = _cacheStikerPada;
+        if (pada == null ||
+            DateTime.now().difference(pada) > const Duration(minutes: 10)) {
+          unawaited(_segarkanStiker().catchError((_) => memori));
+        }
+        return memori;
+      }
+      final disk = cacheDisk.bacaSegar('stiker', const Duration(days: 7));
+      if (disk is Map) {
+        final urls = (disk['urls'] as List? ?? const [])
+            .map((e) => '$e')
+            .where((e) => e.isNotEmpty)
+            .toList();
+        final hasil = (urls, intOf(disk['maks'], 30));
+        _cacheStiker = hasil;
+        unawaited(_segarkanStiker().catchError((_) => hasil));
+        return hasil;
+      }
+    }
+    return _segarkanStiker();
   }
 
-  Future<void> stikerTambah(String url) =>
-      call('POST', '/stiker', body: {'url': url});
+  Future<(List<String>, int)> _segarkanStiker() {
+    return _stikerPending ??= () async {
+      try {
+        final data = objectOf((await call('GET', '/stiker'))['data']);
+        final urls = objectsOf(
+          data['stiker'],
+        ).map((e) => textOf(e['url'])).where((e) => e.isNotEmpty).toList();
+        final hasil = (urls, intOf(data['maks'], 30));
+        _cacheStiker = hasil;
+        _cacheStikerPada = DateTime.now();
+        cacheDisk.tulisBerumur('stiker', {
+          'urls': urls,
+          'maks': hasil.$2,
+        });
+        return hasil;
+      } finally {
+        _stikerPending = null;
+      }
+    }();
+  }
 
-  Future<void> stikerHapus(String url) =>
-      call('DELETE', '/stiker', body: {'url': url});
+  Future<void> stikerTambah(String url) async {
+    await call('POST', '/stiker', body: {'url': url});
+    await _segarkanStiker();
+  }
+
+  Future<void> stikerHapus(String url) async {
+    await call('DELETE', '/stiker', body: {'url': url});
+    await _segarkanStiker();
+  }
 
   /* ------------------------------------------------------------ polling chat ---- */
 
@@ -1201,25 +1282,61 @@ class CloudApi {
 
   /* ------------------------------------------------------------------- Kyrstal ---- */
 
-  Future<KyrstalInfo> kyrstalInfo() async =>
-      KyrstalInfo.fromJson(objectOf((await call('GET', '/kyrstal'))['data']));
+  /// Info Kyrstal/gacha (saldo, kolam border & warna, peluang): cache
+  /// memori 20 detik + gabung permintaan bersamaan, supaya pindah-pindah
+  /// layar gacha/koleksi/profil tidak memukul server berulang. Setiap
+  /// mutasi (tarik, pasang, kirim) membuang cache ini, jadi saldo yang
+  /// tampil tidak pernah basi sesudah aksi pengguna sendiri.
+  Future<KyrstalInfo> kyrstalInfo({bool segar = false}) async {
+    final pada = _cacheKyrstalPada;
+    if (!segar &&
+        _cacheKyrstal != null &&
+        pada != null &&
+        DateTime.now().difference(pada) < const Duration(seconds: 20)) {
+      return _cacheKyrstal!;
+    }
+    return _kyrstalPending ??= () async {
+      try {
+        final hasil = KyrstalInfo.fromJson(
+          objectOf((await call('GET', '/kyrstal'))['data']),
+        );
+        _cacheKyrstal = hasil;
+        _cacheKyrstalPada = DateTime.now();
+        return hasil;
+      } finally {
+        _kyrstalPending = null;
+      }
+    }();
+  }
 
-  Future<HasilGacha> kyrstalGacha(int jumlah, {bool warna = false}) async =>
-      HasilGacha.fromJson(
-        objectOf(
-          (await call(
-            'POST',
-            '/kyrstal/gacha',
-            body: {'jumlah': jumlah, if (warna) 'jenis': 'warna'},
-          ))['data'],
-        ),
-      );
+  void _buangCacheKyrstal() {
+    _cacheKyrstal = null;
+    _cacheKyrstalPada = null;
+  }
 
-  Future<void> kyrstalPasang(String id, {List<String>? warnaHex}) =>
-      call('POST', '/kyrstal/equip', body: {'id': id, 'warna': ?warnaHex});
+  Future<HasilGacha> kyrstalGacha(int jumlah, {bool warna = false}) async {
+    final hasil = HasilGacha.fromJson(
+      objectOf(
+        (await call(
+          'POST',
+          '/kyrstal/gacha',
+          body: {'jumlah': jumlah, if (warna) 'jenis': 'warna'},
+        ))['data'],
+      ),
+    );
+    _buangCacheKyrstal();
+    return hasil;
+  }
 
-  Future<void> kyrstalPasangWarna(String id) =>
-      call('POST', '/kyrstal/equip-warna', body: {'id': id});
+  Future<void> kyrstalPasang(String id, {List<String>? warnaHex}) async {
+    await call('POST', '/kyrstal/equip', body: {'id': id, 'warna': ?warnaHex});
+    _buangCacheKyrstal();
+  }
+
+  Future<void> kyrstalPasangWarna(String id) async {
+    await call('POST', '/kyrstal/equip-warna', body: {'id': id});
+    _buangCacheKyrstal();
+  }
 
   Future<(String, int)> kyrstalGift(String target, int jumlah) async {
     final data = objectOf(
@@ -1229,6 +1346,7 @@ class CloudApi {
         body: {'target': target, 'jumlah': jumlah},
       ))['data'],
     );
+    _buangCacheKyrstal();
     return (textOf(data['nama']), intOf(data['saldo']));
   }
 
@@ -1264,23 +1382,49 @@ class CloudApi {
     ),
   );
 
+  /// Status gift per id di-cache memori 10 detik: banyak kartu gift di
+  /// satu layar (komentar/chat) berbagi hasil yang sama dan polling
+  /// berkala tidak memukul server untuk id yang baru saja diambil.
+  /// Hanya id yang belum ada/basi yang diminta, tetap satu permintaan.
   Future<Map<String, GiftStatus>> statusGiftBanyak(List<String> ids) async {
     if (ids.isEmpty) return const {};
-    final data = objectOf(
-      (await call(
-        'GET',
-        '/premium/gift',
-        query: {'ids': ids.join(',')},
-      ))['data'],
-    );
-    return data.map((k, v) => MapEntry(k, GiftStatus.fromJson(objectOf(v))));
+    final hasil = <String, GiftStatus>{};
+    final kurang = <String>[];
+    for (final id in ids.toSet()) {
+      final simpan = _cacheGift.ambil(id);
+      if (simpan != null) {
+        hasil[id] = simpan;
+      } else {
+        kurang.add(id);
+      }
+    }
+    if (kurang.isNotEmpty) {
+      final data = objectOf(
+        (await call(
+          'GET',
+          '/premium/gift',
+          query: {'ids': kurang.join(',')},
+        ))['data'],
+      );
+      data.forEach((k, v) {
+        final status = GiftStatus.fromJson(objectOf(v));
+        _cacheGift.simpan(k, status);
+        hasil[k] = status;
+      });
+    }
+    return hasil;
   }
 
-  Future<HasilKlaimGift> klaimGift(String id) async => HasilKlaimGift.fromJson(
-    objectOf(
-      (await call('POST', '/premium/gift/claim', body: {'id': id}))['data'],
-    ),
-  );
+  Future<HasilKlaimGift> klaimGift(String id) async {
+    final hasil = HasilKlaimGift.fromJson(
+      objectOf(
+        (await call('POST', '/premium/gift/claim', body: {'id': id}))['data'],
+      ),
+    );
+    // Status gift ini berubah karena klaim: jangan sajikan salinan lama.
+    _cacheGift.hapus(id);
+    return hasil;
+  }
 
   /* ------------------------------------------------------------------- Premium ---- */
 
