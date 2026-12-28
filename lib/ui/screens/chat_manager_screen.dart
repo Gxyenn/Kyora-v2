@@ -344,6 +344,13 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         ),
         const SizedBox(width: 8),
         UbinPesan(
+          ikon: IkonPesan.atur,
+          tooltip: 'Pengaturan chat',
+          size: ubin,
+          onTap: _pengaturanChat,
+        ),
+        const SizedBox(width: 8),
+        UbinPesan(
           ikon: IkonPesan.bacaSemua,
           tooltip: 'Tandai semua dibaca',
           size: ubin,

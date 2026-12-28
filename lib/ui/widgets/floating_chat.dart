@@ -105,6 +105,10 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
   bool _menyeret = false;
   Offset _fraksiIkon = const Offset(1, 1);
   Offset _fraksiJendela = const Offset(1, 1);
+
+  /// Perbesaran jendela pilihan pengguna; jendela dan isinya ikut bersama.
+  double _zoom = 1;
+  static const _kunciZoom = 'chat_popup_zoom';
   String? _uid;
   String _tandaTerakhir = '';
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -116,6 +120,7 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
     final app = context.read<AppState>();
     _uid = app.user?.id;
     _muatFraksi(app);
+    _zoom = (app.preferences.getDouble(_kunciZoom) ?? 1).clamp(.65, 1.25);
     _refreshUnread();
     _timerUnread = Timer.periodic(
       const Duration(seconds: 20),
@@ -482,14 +487,32 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
     );
   }
 
+  void _simpanZoom() {
+    setState(() => _menyeret = false);
+    unawaited(
+      context.read<AppState>().preferences.setDouble(_kunciZoom, _zoom),
+    );
+    _sentuh();
+  }
+
   List<Widget> _jendela(BuildContext context, Size layar) {
     final clearance = _clearance(_fraksiJendela.dx);
-    final ukuran = ukuranJendelaPopupChat(layar, clearanceBawah: clearance);
+    final dasar = ukuranJendelaPopupChat(layar, clearanceBawah: clearance);
+    // Satu faktor untuk lebar, tinggi, dan isi, dibatasi ruang layar.
+    final zoom = math.min(
+      _zoom,
+      math.min(
+        (layar.width - _margin * 2) / dasar.width,
+        math.max(1.0, (layar.height - clearance - 28) / dasar.height),
+      ),
+    );
+    final ukuran = dasar * zoom;
+    final diKiri = _fraksiJendela.dx < .5;
     final ruang = Size(
       math.max(0, layar.width - _margin * 2 - ukuran.width),
       math.max(0, layar.height - clearance - 10 - 8 - ukuran.height),
     );
-    final skala = skalaIsiPopupChat(ukuran.width);
+    final skala = skalaIsiPopupChat(dasar.width) * zoom;
     // Border 1px tiap sisi mengurangi ruang isi jendela.
     final isiLebar = ukuran.width - 2;
     final isiTinggi = ukuran.height - 18 - 2;
@@ -541,28 +564,65 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  // Gagang seret: tahan lalu geser untuk memindahkan
-                  // jendela; dilepas menempel ke tepi terdekat.
-                  GestureDetector(
-                    key: const Key('gagang-popup-chat'),
-                    behavior: HitTestBehavior.opaque,
-                    onPanUpdate: (d) => _geserJendela(d.delta, ruang),
-                    onPanEnd: (_) => _lepasJendela(),
-                    onPanCancel: _lepasJendela,
-                    child: SizedBox(
-                      width: isiLebar,
-                      height: 18,
-                      child: Center(
-                        child: Container(
-                          width: 34,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .32),
-                            borderRadius: BorderRadius.circular(50),
+                  // Gagang tengah memindahkan jendela; sudut dalam
+                  // diseret untuk mengubah ukuran.
+                  Stack(
+                    children: [
+                      GestureDetector(
+                        key: const Key('gagang-popup-chat'),
+                        behavior: HitTestBehavior.opaque,
+                        onPanUpdate: (d) => _geserJendela(d.delta, ruang),
+                        onPanEnd: (_) => _lepasJendela(),
+                        onPanCancel: _lepasJendela,
+                        child: SizedBox(
+                          width: isiLebar,
+                          height: 18,
+                          child: Center(
+                            child: Container(
+                              width: 34,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .32),
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      Positioned(
+                        left: diKiri ? null : 0,
+                        right: diKiri ? 0 : null,
+                        top: 0,
+                        child: GestureDetector(
+                          key: const Key('ukuran-popup-chat'),
+                          behavior: HitTestBehavior.opaque,
+                          onPanUpdate: (d) {
+                            final luar =
+                                (diKiri ? d.delta.dx : -d.delta.dx) -
+                                d.delta.dy;
+                            setState(() {
+                              _menyeret = true;
+                              _zoom = (zoom + luar / dasar.width).clamp(
+                                .65,
+                                1.25,
+                              );
+                            });
+                            _sentuh();
+                          },
+                          onPanEnd: (_) => _simpanZoom(),
+                          onPanCancel: _simpanZoom,
+                          child: const SizedBox(
+                            width: 40,
+                            height: 18,
+                            child: Icon(
+                              Icons.open_in_full_rounded,
+                              size: 13,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   SizedBox(
                     width: isiLebar,

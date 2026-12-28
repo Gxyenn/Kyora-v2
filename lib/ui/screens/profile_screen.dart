@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -43,8 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await showKyoraDialog<bool>(
       context,
       judul: 'Keluar dari akun?',
-      isi:
-          'Koleksi dan riwayatmu tetap tersimpan di akun, jadi tidak ada yang hilang. Untuk kembali, kamu perlu masuk lagi dengan Google.',
+      isi: 'Koleksi dan riwayatmu tetap tersimpan di akun, jadi tidak ada yang hilang. Untuk kembali, kamu perlu masuk lagi dengan Google.',
       labelKonfirmasi: 'Keluar',
       bahaya: true,
     );
@@ -163,10 +163,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ] else ...[
                   KartuIdentitas(
                     user: user,
-                    onLihat: () => openPage(
-                      context,
-                      PublicProfileScreen(userId: user.id),
-                    ),
+                    onLihat: () =>
+                        openPage(context, PublicProfileScreen(userId: user.id)),
                     onEdit: () =>
                         openPage(context, const ProfileSettingsScreen()),
                     onPengaturan: _openSettings,
@@ -493,19 +491,6 @@ class _CollectionScreenState extends State<CollectionScreen>
     return hasil == true;
   }
 
-  Future<void> _deleteGroup(HistoryGroup grup) async {
-    final app = context.read<AppState>();
-    final kata = app.appModeLabel.toLowerCase();
-    final yes = await _confirmHapus(
-      'Delete this $kata from history?',
-      'History of “${grup.lanjut.animeTitle}” will be removed from Library '
-          'and from the History tab in your profile Activity. '
-          'Your level and XP stay the same.',
-    );
-    if (!yes || !mounted) return;
-    await app.deleteHistoryAnime(grup.animeSlug);
-  }
-
   Future<void> _deleteSelected() async {
     final app = context.read<AppState>();
     final yes = await _confirmHapus(
@@ -516,55 +501,6 @@ class _CollectionScreenState extends State<CollectionScreen>
     if (!yes || !mounted) return;
     await app.deleteHistoryAnimes({..._selected});
     if (mounted) _exitSelection();
-  }
-
-  /// Popup tahan-lama pada kartu riwayat: pilih beberapa, atau hapus
-  /// yang ini.
-  Future<void> _popupAksi(HistoryGroup grup) async {
-    final hasil = await showDialogHalus<String>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
-      builder: (dialog) => _DialogKoleksi(
-        judul: grup.lanjut.animeTitle,
-        anak: Column(
-          spacing: 8,
-          children: [
-            _BarisAksiRiwayat(
-              icon: KyoraIcons.checkCircle,
-              label: 'Select',
-              warna: K.text,
-              onTap: () => Navigator.pop(dialog, 'pilih'),
-            ),
-            _BarisAksiRiwayat(
-              icon: KyoraIcons.deleteSweep,
-              label: 'Delete this history',
-              warna: K.rose,
-              onTap: () => Navigator.pop(dialog, 'hapus'),
-            ),
-          ],
-        ),
-        tombol: [
-          (
-            label: 'Close',
-            latar: K.biruPopup,
-            teks: K.muted,
-            bold: false,
-            hasil: 'tutup',
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (hasil == 'pilih') {
-      setState(() {
-        _selecting = true;
-        _selected
-          ..clear()
-          ..add(grup.animeSlug);
-      });
-    } else if (hasil == 'hapus') {
-      await _deleteGroup(grup);
-    }
   }
 
   Widget _keadaanKosong(AppState app, {required bool bookmark}) {
@@ -725,13 +661,10 @@ class _CollectionScreenState extends State<CollectionScreen>
                                       : _openHistory(grup.lanjut),
                                   onLongPress: () {
                                     HapticFeedback.heavyImpact();
-                                    if (_selecting) {
-                                      setState(
-                                        () => _selected.add(grup.animeSlug),
-                                      );
-                                    } else {
-                                      _popupAksi(grup);
-                                    }
+                                    setState(() {
+                                      _selecting = true;
+                                      _selected.add(grup.animeSlug);
+                                    });
                                   },
                                 );
                               },
@@ -1129,51 +1062,6 @@ class _CentangPainter extends CustomPainter {
   bool shouldRepaint(_CentangPainter oldDelegate) => false;
 }
 
-/// Baris aksi pada popup tahan-lama riwayat.
-class _BarisAksiRiwayat extends StatelessWidget {
-  const _BarisAksiRiwayat({
-    required this.icon,
-    required this.label,
-    required this.warna,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final Color warna;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: K.panelIsi,
-    borderRadius: BorderRadius.circular(16),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: warna),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: warna,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// Bar mode pilih: jumlah terpilih, Semua, Batal, dan Hapus. Hanya
 /// tampil saat memilih.
 class _BarPilihRiwayat extends StatelessWidget {
@@ -1293,52 +1181,55 @@ class _StateMessageKoleksi extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: K.kartuTipis,
-            borderRadius: BorderRadius.circular(18),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: K.kartuTipis,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(icon, size: 24, color: K.muted),
           ),
-          child: Icon(icon, size: 24, color: K.muted),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          title,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 11.5),
-        ),
-        if (actionLabel != null && onAction != null) ...[
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: onAction,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-              decoration: BoxDecoration(
-                gradient: K.primaryBrush,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: K.muted, fontSize: 11.5),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: onAction,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
       ),
     ),
   );
