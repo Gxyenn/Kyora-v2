@@ -5,7 +5,6 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import 'clan_gaya.dart';
 import 'common.dart';
-import 'kyora_komponen.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
 
