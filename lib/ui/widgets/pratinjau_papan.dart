@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'avatar_frame.dart';
 import 'podium_papan.dart';
 
 /// Tinggi isi pratinjau banner Explore.
@@ -139,14 +140,26 @@ class _Juara extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          // Ruang cukup untuk bingkai avatar (meluber 1/0,82× foto)
+          // supaya border peringkat 1 tidak terpotong.
           SizedBox(
-            height: 54,
+            height: 60,
             width: double.infinity,
             child: Center(
               child: data == null
                   ? null
+                  : data.emblemClan != null
+                  ? data.emblemClan!(44)
                   : data.lencanaClan != null && data.avatar.isEmpty
                   ? FittedBox(fit: BoxFit.scaleDown, child: data.lencanaClan)
+                  : frameById(data.bingkai) != null
+                  ? AvatarPapan(
+                      url: data.avatar,
+                      nama: data.nama,
+                      size: 46,
+                      bingkai: data.bingkai,
+                      userId: data.userId,
+                    )
                   : Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
@@ -219,29 +232,43 @@ class _Runner extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Ruang cukup untuk bingkai avatar supaya border peringkat
+          // 2-3 tidak terpotong cincin medali/kotaknya.
           SizedBox(
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 if (data != null)
-                  Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: medali.withValues(alpha: .55),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: AvatarPapan(
-                      url: data.avatar,
-                      nama: data.nama,
-                      size: 32,
-                      bingkai: data.bingkai,
-                      userId: data.userId,
-                    ),
+                  Center(
+                    child: data.emblemClan != null
+                        ? data.emblemClan!(30)
+                        : frameById(data.bingkai) != null
+                        ? AvatarPapan(
+                            url: data.avatar,
+                            nama: data.nama,
+                            size: 32,
+                            bingkai: data.bingkai,
+                            userId: data.userId,
+                          )
+                        : Container(
+                            padding: const EdgeInsets.all(1.5),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: medali.withValues(alpha: .55),
+                                width: 1.5,
+                              ),
+                            ),
+                          child: AvatarPapan(
+                            url: data.avatar,
+                            nama: data.nama,
+                            size: 32,
+                            bingkai: data.bingkai,
+                            userId: data.userId,
+                          ),
+                        ),
                   ),
                 Positioned(
                   right: -1,
@@ -324,29 +351,34 @@ class _Baris extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
+          // Peringkat 4-5 tetap menampilkan border avatar (ruang 26
+          // untuk bingkai 20/0,82) dan warna nama seperti 1-3; papan
+          // Clan menampilkan emblemnya saja.
           SizedBox(
-            width: 20,
-            height: 20,
+            width: 26,
+            height: 26,
             child: data == null
                 ? null
-                : AvatarPapan(
-                    url: data.avatar,
-                    nama: data.nama,
-                    size: 20,
-                    userId: data.userId,
+                : Center(
+                    child: data.emblemClan != null
+                        ? data.emblemClan!(19)
+                        : AvatarPapan(
+                            url: data.avatar,
+                            nama: data.nama,
+                            size: 20,
+                            bingkai: data.bingkai,
+                            userId: data.userId,
+                          ),
                   ),
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              data?.nama ?? '—',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            child: NamaBercentangPapan(
+              nama: data?.nama ?? '—',
+              centang: data?.centang,
+              bingkaiCentang: data?.bingkaiCentang,
+              frameId: data?.bingkai ?? '',
+              fontSize: 12,
             ),
           ),
           const SizedBox(width: 4),

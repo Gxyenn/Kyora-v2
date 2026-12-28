@@ -1021,15 +1021,14 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         avatar: e.logoUrl,
         nilai: 'Lv.${e.level}',
         keterangan: '${e.memberCount} anggota',
-        lencanaClan: e.rank == 1
-            ? PlatClan(
-                tag: e.tag,
-                emblem: e.equippedEmblemIcon,
-                warna: warnaHexClan(e.equippedColorHex),
-                level: e.level,
-                tinggi: 46,
-              )
-            : null,
+        // Pratinjau Clan menampilkan emblemnya saja di peringkat 1-5,
+        // bukan plat badge/tag dan bukan huruf awal nama clan.
+        emblemClan: (ukuran) => MedaliEmblem(
+          emblem: e.equippedEmblemIcon,
+          warna: warnaHexClan(e.equippedColorHex),
+          level: e.level,
+          ukuran: ukuran,
+        ),
       ),
   ];
 }

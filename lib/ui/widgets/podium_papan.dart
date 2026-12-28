@@ -92,6 +92,7 @@ class BarisPapan {
     this.centang,
     this.bingkaiCentang,
     this.lencanaClan,
+    this.emblemClan,
     this.onTap,
     this.userId = '',
     this.tagClan = '',
@@ -112,6 +113,10 @@ class BarisPapan {
 
   /// Badge clan lengkung (khusus papan Clan); menggantikan avatar+cincin.
   final Widget? lencanaClan;
+
+  /// Emblem clan saja (tanpa plat/tag), dibangun menurut ukuran slotnya;
+  /// dipakai pratinjau Explore untuk peringkat 1-5 papan Clan.
+  final Widget Function(double ukuran)? emblemClan;
   final VoidCallback? onTap;
 }
 
