@@ -869,7 +869,7 @@ class _TabKoleksi extends StatelessWidget {
 }
 
 /// Kartu riwayat satu anime — port `HistoryRow` Kotlin: poster penuh
-/// sampai tepi kiri (lebar 84, tinggi min 112), lencana persen, judul,
+/// sampai tepi kiri (lebar 92, tinggi min 124), lencana persen, judul,
 /// episode lanjut, bilah progres, tombol putar/penanda pilih.
 class _KartuRiwayat extends StatelessWidget {
   const _KartuRiwayat({
@@ -904,9 +904,9 @@ class _KartuRiwayat extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 84,
+                width: 92,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 112),
+                  constraints: const BoxConstraints(minHeight: 124),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -924,7 +924,7 @@ class _KartuRiwayat extends StatelessWidget {
                       else
                         Poster(
                           entry.poster,
-                          width: 84,
+                          width: 92,
                           label: entry.animeTitle,
                         ),
                       Positioned(
