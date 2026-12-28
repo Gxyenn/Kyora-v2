@@ -863,15 +863,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     'HUBUNGAN',
                   ),
                 ),
-                Expanded(
-                  child: _stat(
-                    // Ikut mode bila aktivitasnya terlihat.
-                    (_activity?.visible ?? false)
-                        ? '${_activity!.comments.length}'
-                        : '${p.comments}',
-                    'KOMENTAR',
-                  ),
-                ),
+                Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
               ],
             ),
             const SizedBox(height: 14),
