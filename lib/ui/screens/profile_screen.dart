@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -15,8 +14,6 @@ import 'profile_settings_screen.dart';
 import 'public_profile_screen.dart';
 import 'detail_screen.dart';
 import 'downloads_screen.dart';
-import 'panel_trx_screen.dart';
-import 'system_screen.dart';
 import 'settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
@@ -126,9 +123,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final app = context.watch<AppState>();
     final user = app.user;
     final pad = KyoraDimensScope.of(context).paddingLayar;
-    final isStaff =
-        user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
-    final isOwner = user != null && AppConfig.isOwner(user.email);
     final unduhan = UbinMenu(
       ikon: IkonKyora.unduhan,
       warna: const [Color(0xFFFBBF24), Color(0xFFD97706)],
@@ -182,23 +176,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     judul: 'LAINNYA',
                     ubin: [
                       unduhan,
-                      if (isOwner)
-                        UbinMenu(
-                          ikon: IkonKyora.transaksi,
-                          warna: const [Color(0xFF34D399), Color(0xFF059669)],
-                          judul: 'Panel Transaksi',
-                          keterangan: 'Verifikasi Premium',
-                          onTap: () =>
-                              openPage(context, const PanelTrxScreen()),
-                        ),
-                      if (isStaff)
-                        UbinMenu(
-                          ikon: IkonKyora.masukan,
-                          warna: const [Color(0xFF94A3B8), Color(0xFF475569)],
-                          judul: 'Masukan pengguna',
-                          keterangan: 'Saran & laporan bug',
-                          onTap: () => openPage(context, const SystemScreen()),
-                        ),
                       UbinMenu(
                         ikon: IkonKyora.keluar,
                         warna: const [Color(0xFFFB7185), Color(0xFFE11D48)],

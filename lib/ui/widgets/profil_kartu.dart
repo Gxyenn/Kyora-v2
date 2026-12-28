@@ -552,8 +552,8 @@ class MenuSosial extends StatelessWidget {
       UbinMenu(
         ikon: IkonKyora.family,
         warna: const [Color(0xFFB794F6), Color(0xFF7C5CFC)],
-        judul: 'Family',
-        keterangan: 'Marga, level family & anggota',
+        judul: 'Clan',
+        keterangan: 'Level clan & anggota',
         onTap: () => openPage(context, const ClanScreen()),
       ),
       UbinMenu(

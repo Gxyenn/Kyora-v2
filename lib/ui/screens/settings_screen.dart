@@ -14,8 +14,10 @@ import '../widgets/level.dart';
 import '../widgets/mode_sheet.dart';
 import 'feedback_screen.dart';
 import 'onboarding_screen.dart';
+import 'panel_trx_screen.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
+import 'system_screen.dart';
 
 const Color _permukaan = Color(0x0DFFFFFF);
 const Color _isian = Color(0x0AFFFFFF);
@@ -216,6 +218,9 @@ class SettingsScreen extends StatelessWidget {
     final premiumAktif =
         (user?.premiumUntil ?? 0) > DateTime.now().millisecondsSinceEpoch;
     final xp = (user?.isDeveloper ?? false) ? xpEternal : app.userXp;
+    final isStaff =
+        user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
+    final isOwner = user != null && AppConfig.isOwner(user.email);
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: SafeArea(
@@ -460,6 +465,23 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ]),
+            if (isStaff || isOwner)
+              _Kelompok('PENGELOLAAN', [
+                if (isOwner)
+                  _Baris(
+                    ikon: AturIkon.premium,
+                    judul: 'Panel Transaksi',
+                    keterangan: 'Verifikasi Premium',
+                    onTap: () => openPage(context, const PanelTrxScreen()),
+                  ),
+                if (isStaff)
+                  _Baris(
+                    ikon: AturIkon.masukan,
+                    judul: 'Masukan pengguna',
+                    keterangan: 'Saran & laporan bug',
+                    onTap: () => openPage(context, const SystemScreen()),
+                  ),
+              ]),
             _Kelompok('APLIKASI', [
               if (user != null) ...[
                 _Baris(
