@@ -398,6 +398,7 @@ class ClanEntry {
     this.inviterName = '',
     this.requesterName = '',
     this.targetAvatar = '',
+    this.frame = '',
   ]);
   final String id, name, avatarUrl, note;
 
@@ -405,6 +406,9 @@ class ClanEntry {
   /// tag + pengundang undangan masuk, pengaju permintaan kick.
   final String username, createdAt, clanTag, inviterName, requesterName;
   final String targetAvatar;
+
+  /// Kode bingkai avatar, pembawa warna nama (`nc=…`).
+  final String frame;
 }
 
 /// Status clan saya (`ClanMeData` Kotlin).
@@ -474,6 +478,11 @@ extension ClanManageApi on CloudApi {
         textOf(j['message']),
         textOf(j['username']),
         textOf(j['created_at']),
+        '',
+        '',
+        '',
+        '',
+        textOf(j['avatar_frame']),
       ),
   ];
 
@@ -497,6 +506,7 @@ extension ClanManageApi on CloudApi {
         '',
         textOf(j['requester_name']),
         textOf(j['target_avatar']),
+        textOf(j['target_avatar_frame']),
       ),
   ];
 
@@ -516,6 +526,12 @@ extension ClanManageApi on CloudApi {
         textOf(j['avatar_url']),
         '',
         textOf(j['username']),
+        '',
+        '',
+        '',
+        '',
+        '',
+        textOf(j['avatar_frame']),
       ),
   ];
 

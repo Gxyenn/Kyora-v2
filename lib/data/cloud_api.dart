@@ -1873,8 +1873,10 @@ class SaranTag {
     required this.handle,
     this.nama = '',
     this.avatarUrl = '',
+    this.frame = '',
   });
   final String id;
+  final String frame;
 
   /// Nama tag tanpa `@`.
   final String handle;
@@ -1894,6 +1896,7 @@ List<SaranTag> parseSaranTag(Object? data) => [
         handle: textOf(e['handle'], textOf(e['username'])),
         nama: textOf(e['nama'], textOf(e['name'])),
         avatarUrl: textOf(e['avatar_url']),
+        frame: textOf(e['avatar_frame']),
       ),
 ];
 

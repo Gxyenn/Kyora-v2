@@ -1337,6 +1337,7 @@ ukuran: 14,
   Widget _kartuOrang({
     required String nama,
     required String avatar,
+    String frame = '',
     required String sub,
     String? pesan,
     required List<Widget> tombol,
@@ -1350,22 +1351,18 @@ ukuran: 14,
       children: [
         Row(
           children: [
-            _avatar(avatar, 44),
+            _avatar(avatar, 44, '', frame),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    nama,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  NamaWarna(
+nama,
+id: idWarnaNama(frame),
+cadangan: K.text,
+ukuran: 14,
+),
                   Text(
                     sub,
                     maxLines: 1,
@@ -1409,6 +1406,7 @@ ukuran: 14,
           _kartuOrang(
             nama: r.name,
             avatar: r.avatarUrl,
+            frame: r.frame,
             sub: [
               if (r.username.isNotEmpty) '@${r.username}',
               waktuRelatifClan(r.createdAt),
@@ -1478,22 +1476,18 @@ ukuran: 14,
               children: [
                 Row(
                   children: [
-                    _avatar(r.targetAvatar, 34),
+                    _avatar(r.targetAvatar, 34, '', r.frame),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            r.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          NamaWarna(
+r.name,
+id: idWarnaNama(r.frame),
+cadangan: K.text,
+ukuran: 14,
+),
                           Text(
                             'Diajukan oleh ${r.requesterName} · ${waktuRelatifClan(r.createdAt)}',
                             maxLines: 1,
@@ -1578,22 +1572,18 @@ ukuran: 14,
               decoration: _dekorKartu(),
               child: Row(
                 children: [
-                  _avatar(c.avatarUrl, 46, c.id),
+                  _avatar(c.avatarUrl, 46, c.id, c.frame),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        NamaWarna(
+c.name,
+id: idWarnaNama(c.frame),
+cadangan: K.text,
+ukuran: 15,
+),
                         if (c.username.isNotEmpty)
                           Text(
                             '@${c.username}',
@@ -1700,22 +1690,23 @@ ukuran: 14,
                 decoration: _dekorKartu(),
                 child: Row(
                   children: [
-                    _avatar(textOf(u['avatar_url']), 38, textOf(u['user_id'])),
+                    _avatar(
+textOf(u['avatar_url']),
+38,
+textOf(u['user_id']),
+textOf(u['avatar_frame']),
+),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            textOf(u['name'], 'Pengguna'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          NamaWarna(
+textOf(u['name'], 'Pengguna'),
+id: idWarnaNama(textOf(u['avatar_frame'])),
+cadangan: K.text,
+ukuran: 14,
+),
                           Text(
                             [
                                   if (textOf(u['username']).isNotEmpty)
@@ -1810,22 +1801,23 @@ ukuran: 14,
               decoration: _dekorKartu(),
               child: Row(
                 children: [
-                  _avatar(textOf(b['avatar_url']), 38, textOf(b['user_id'])),
+                  _avatar(
+textOf(b['avatar_url']),
+38,
+textOf(b['user_id']),
+textOf(b['avatar_frame']),
+),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          textOf(b['name'], 'Pengguna'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        NamaWarna(
+textOf(b['name'], 'Pengguna'),
+id: idWarnaNama(textOf(b['avatar_frame'])),
+cadangan: K.text,
+ukuran: 14,
+),
                         Text(
                           '${textOf(b['reason']).isNotEmpty ? '${textOf(b['reason'])} · ' : ''}${waktuRelatifClan(textOf(b['created_at']))}',
                           maxLines: 1,

@@ -44,6 +44,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
           name: u ? String(u.name ?? "Pengguna") : "Pengguna",
           username: u?.username ? String(u.username) : null,
           avatar_url: u ? String(u.avatar_url ?? "") : "",
+          avatar_frame: u ? String(u.avatar_frame ?? "") : "",
         };
       });
       return deps.ok({ items });
@@ -246,7 +247,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
       if (kata.length < 2) return deps.ok({ items: [] });
 
       const ditemukan = await deps.rows(
-        `users?select=id,name,username,avatar_url&or=(id.eq.${enc(kata)},username.ilike.*${enc(kata)}*,name.ilike.*${enc(kata)}*)&limit=15`,
+        `users?select=id,name,username,avatar_url,avatar_frame&or=(id.eq.${enc(kata)},username.ilike.*${enc(kata)}*,name.ilike.*${enc(kata)}*)&limit=15`,
       );
       const rendah = kata.toLowerCase();
       // deno-lint-ignore no-explicit-any
@@ -285,6 +286,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
             name: String(u.name ?? "Pengguna"),
             username: u.username ? String(u.username) : null,
             avatar_url: String(u.avatar_url ?? ""),
+            avatar_frame: String(u.avatar_frame ?? ""),
             role: peran,
             blacklisted: sudah,
             can_blacklist: bisa,
@@ -316,6 +318,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
           name: u ? String(u.name ?? "") : "Pengguna",
           username: u?.username ? String(u.username) : null,
           avatar_url: u ? String(u.avatar_url ?? "") : "",
+          avatar_frame: u ? String(u.avatar_frame ?? "") : "",
           reason: String(r.reason ?? ""),
           banned_by: String(r.banned_by ?? ""),
           created_at: String(r.created_at),
@@ -419,6 +422,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
           target_id: String(r.target_id),
           target_name: tgtU ? String(tgtU.name ?? "Pengguna") : "Pengguna",
           target_avatar: tgtU ? String(tgtU.avatar_url ?? "") : "",
+          target_avatar_frame: tgtU ? String(tgtU.avatar_frame ?? "") : "",
           reason: String(r.reason ?? ""),
           created_at: String(r.created_at),
         };
@@ -564,6 +568,7 @@ export const penanganMembership: PenanganRute = async (k: KonteksClan) => {
           name: u ? String(u.name ?? "") : "Pengguna",
           username: u?.username ? String(u.username) : null,
           avatar_url: u ? String(u.avatar_url ?? "") : "",
+          avatar_frame: u ? String(u.avatar_frame ?? "") : "",
           message: String(r.message ?? ""),
           status: String(r.status),
           created_at: String(r.created_at),

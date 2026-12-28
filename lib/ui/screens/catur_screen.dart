@@ -1040,15 +1040,12 @@ class _PanelCustomState extends State<_PanelCustom> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            Text(
-                              u.nama,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: _redupCatur,
-                                fontSize: 11,
-                              ),
-                            ),
+                            NamaWarna(
+u.nama,
+id: idWarnaNama(u.frame),
+cadangan: _redupCatur,
+ukuran: 11,
+),
                           ],
                         ),
                       ),

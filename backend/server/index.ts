@@ -8456,7 +8456,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       }
       const cocok = kata ? `&handle=ilike.${enc(kata + "*")}` : "&handle=not.is.null";
       const hasil = await rows(
-        `users?select=id,handle,username,name,avatar_url&handle=not.is.null${cocok}${batasId}&id=neq.${enc(me.sub)}&order=handle.asc&limit=3`,
+        `users?select=id,handle,username,name,avatar_url,avatar_frame&handle=not.is.null${cocok}${batasId}&id=neq.${enc(me.sub)}&order=handle.asc&limit=3`,
       );
       return ok(
         // deno-lint-ignore no-explicit-any
@@ -8465,6 +8465,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
           handle: u.handle,
           nama: String(u.username || u.name || ""),
           avatar_url: proxyAvatar(u.avatar_url),
+          avatar_frame: String(u.avatar_frame ?? ""),
         })),
       );
     }
