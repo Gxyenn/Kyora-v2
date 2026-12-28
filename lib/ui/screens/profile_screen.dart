@@ -9,11 +9,12 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/mode_sheet.dart';
-import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
-import '../widgets/clan_badge.dart';
 import '../widgets/level.dart';
-import '../widgets/profile_backdrop.dart';
+import '../widgets/profil_kartu.dart';
+import 'premium_screen.dart';
+import 'profile_settings_screen.dart';
+import 'public_profile_screen.dart';
 import 'detail_screen.dart';
 import 'feedback_screen.dart';
 import 'downloads_screen.dart';
@@ -23,9 +24,6 @@ import 'onboarding_screen.dart';
 import 'settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
-import '../widgets/tag_user.dart';
-import '../widgets/verified_badge.dart';
-import '../widgets/warna_nama.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
 const Color _permukaanProfil = Color(0x0DFFFFFF);
@@ -194,7 +192,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final app = context.read<AppState>();
     await _dialogInput(
       judul: 'Atur @username',
-      awal: app.user?.handle ?? '',
+      // Belum punya handle: isi dengan saran yang sama seperti di kartu.
+      awal: app.user?.handle.isNotEmpty ?? false
+          ? app.user!.handle
+          : saranHandle(app.user?.name ?? ''),
       label: 'Username tanpa @',
       bantuan:
           '3–20 karakter huruf kecil (a–z) dan angka. Ganti maks 1×/7 hari.',
@@ -293,26 +294,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
                 ],
                 if (user != null) ...[
-                  _IdentityCard(
+                  KartuIdentitas(
                     user: user,
                     xp: xp,
-                    bookmarkCount: app.bookmarksMode.length,
-                    watchedCount: app.historyMode
+                    onLihat: () => openPage(
+                      context,
+                      PublicProfileScreen(userId: user.id),
+                    ),
+                    onEdit: () =>
+                        openPage(context, const ProfileSettingsScreen()),
+                    onPengaturan: _openSettings,
+                    onPremium: () => openPage(context, const PremiumScreen()),
+                    onAturHandle: _editHandle,
+                  ),
+                  const SizedBox(height: 20),
+                  const MenuSosial(),
+                  const SizedBox(height: 20),
+                  _KartuStatistik(
+                    bookmark: app.bookmarksMode.length,
+                    riwayat: app.historyMode
                         .map((e) => e.animeSlug)
                         .toSet()
                         .length,
-                    completedCount: app.historyMode
-                        .where((e) => e.completed)
-                        .length,
-                    onAturHandle: _editHandle,
-                    onOpenBookmarks: () =>
+                    selesai: app.historyMode.where((e) => e.completed).length,
+                    onBookmark: () =>
                         openPage(context, const CollectionScreen()),
-                    onOpenHistory: () => openPage(
+                    onRiwayat: () => openPage(
                       context,
                       const CollectionScreen(history: true),
                     ),
-                    onGantiMode: _pilihModeKonten,
-                    onOpenSettings: _openSettings,
                   ),
                   if (xp != null) ...[
                     const SizedBox(height: 12),
@@ -326,6 +336,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _BagianProfil(
                   judul: 'Aktivitas',
                   items: [
+                    if (user != null)
+                      _BarisMenu(
+                        icon: KyoraIcons.tukar,
+                        title: 'Ganti mode',
+                        subtitle: 'Pindah jenis konten',
+                        onTap: _pilihModeKonten,
+                      ),
                     _BarisMenu(
                       icon: KyoraIcons.download,
                       title: 'Unduhan',
@@ -429,385 +446,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-class _PilKaca extends StatelessWidget {
-  const _PilKaca({
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
+/// Ringkasan koleksi: Bookmark, Riwayat, Selesai.
+class _KartuStatistik extends StatelessWidget {
+  const _KartuStatistik({
+    required this.bookmark,
+    required this.riwayat,
+    required this.selesai,
+    required this.onBookmark,
+    required this.onRiwayat,
   });
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
+  final int bookmark, riwayat, selesai;
+  final VoidCallback onBookmark, onRiwayat;
 
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: Colors.black.withValues(alpha: .38),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, color: Colors.white, size: 19),
-        ),
-      ),
+  Widget _kolom(int nilai, String label, VoidCallback onTap) => Expanded(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: _AngkaRingkas(nilai: '$nilai', label: label),
     ),
   );
-}
-
-/// Kartu identitas utama — port `IdentityCard` di `ProfileScreen.kt`.
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
-    required this.user,
-    required this.xp,
-    required this.bookmarkCount,
-    required this.watchedCount,
-    required this.completedCount,
-    required this.onAturHandle,
-    required this.onOpenBookmarks,
-    required this.onOpenHistory,
-    required this.onGantiMode,
-    required this.onOpenSettings,
-  });
-
-  final UserProfile user;
-  final int? xp;
-  final int bookmarkCount;
-  final int watchedCount;
-  final int completedCount;
-  final VoidCallback onAturHandle;
-  final VoidCallback onOpenBookmarks;
-  final VoidCallback onOpenHistory;
-  final VoidCallback onGantiMode;
-  final VoidCallback onOpenSettings;
-
-  String _teksBergabung(int epochMs) {
-    const bulan = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final tgl = DateTime.fromMillisecondsSinceEpoch(epochMs);
-    final hari = DateTime.now().difference(tgl).inDays.clamp(0, 999999) + 1;
-    return 'Bergabung ${tgl.day} ${bulan[tgl.month - 1]} ${tgl.year} · $hari hari';
-  }
 
   @override
-  Widget build(BuildContext context) {
-    final warnaLencana = warnaCentang(
-      developer: user.isDeveloper,
-      admin: user.isAdmin,
-      premium: user.isPremium,
-      tag: user.tag,
-      devTagStyle: user.devTagStyle,
-      adminTagStyle: user.adminTagStyle,
-    );
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: _permukaanProfil,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 176,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProfileBackdrop(
-                  url: user.background,
-                  blur: user.backgroundBlur,
-                  type: user.backgroundType,
-                  scale: user.backgroundScale,
-                  shiftX: user.backgroundShiftX,
-                  shiftY: user.backgroundShiftY,
-                ),
-                Positioned(
-                  right: 12,
-                  top: 12,
-                  child: Row(
-                    children: [
-                      _PilKaca(
-                        tooltip: 'Ganti mode',
-                        icon: KyoraIcons.tukar,
-                        onTap: onGantiMode,
-                      ),
-                      const SizedBox(width: 8),
-                      _PilKaca(
-                        tooltip: 'Pengaturan',
-                        icon: KyoraIcons.settings,
-                        onTap: onOpenSettings,
-                      ),
-                    ],
-                  ),
-                ),
-                // Pudar bawah agar avatar menyatu lembut dengan sampul.
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    height: 88,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          // Warna akhir = permukaan kartu di atas latar,
-                          // supaya tidak ada garis sambungan di bawah avatar.
-                          Color.alphaBlend(_permukaanProfil, K.latarTengah),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: FramedAvatar(
-                      url: user.avatar,
-                      size: 96,
-                      frameId: user.avatarFrame,
-                      badgeColor: warnaLencana,
-                      userId: user.id,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: NamaWarna(
-                    user.name,
-                    id: idWarnaNama(user.avatarFrame),
-                    cadangan: K.text,
-                    ukuran: 22,
-                    fontWeight: FontWeight.w800,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                if (warnaLencana != null) ...[
-                  const SizedBox(width: 6),
-                  CentangUser(
-                    warna: warnaLencana,
-                    ukuran: 19,
-                    bingkai: bingkaiCentangUntuk(
-                      developer: user.isDeveloper,
-                      admin: user.isAdmin,
-                      tag: user.tag,
-                      devTagStyle: user.devTagStyle,
-                      adminTagStyle: user.adminTagStyle,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(50),
-                    onTap: onAturHandle,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        user.handle.isNotEmpty
-                            ? '@${user.handle}'
-                            : 'Atur @username',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: user.handle.isEmpty ? K.accent : K.muted,
-                          fontSize: 12.5,
-                          fontWeight: user.handle.isEmpty
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (user.publicId.isNotEmpty) ...[
-                  const Text(
-                    '·',
-                    style: TextStyle(color: K.muted, fontSize: 12.5),
-                  ),
-                  Flexible(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: user.publicId));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('ID #${user.publicId} disalin.'),
-                          ),
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          '#${user.publicId}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.muted,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              LencanaPeranUser(
-                developer: user.isDeveloper,
-                admin: user.isAdmin,
-                tag: user.tag,
-                devTagStyle: user.devTagStyle,
-                adminTagStyle: user.adminTagStyle,
-                fontSize: 11,
-                tampilkanSemua: true,
-              ),
-              LencanaClanUser(user.id),
-            ],
-          ),
-          if (user.bio.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                user.bio,
-                textAlign: TextAlign.center,
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 13,
-                  height: 18 / 13,
-                ),
-              ),
-            ),
-          ],
-          if (user.createdAt > 0) ...[
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    KyoraIcons.calendarMonth,
-                    size: 13,
-                    color: K.muted,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      _teksBergabung(user.createdAt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: _isianProfil,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onOpenBookmarks,
-                      child: _AngkaRingkas(
-                        nilai: '$bookmarkCount',
-                        label: 'BOOKMARK',
-                      ),
-                    ),
-                  ),
-                  const _GarisStatistik(),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onOpenHistory,
-                      child: _AngkaRingkas(
-                        nilai: '$watchedCount',
-                        label: 'RIWAYAT',
-                      ),
-                    ),
-                  ),
-                  const _GarisStatistik(),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onOpenHistory,
-                      child: _AngkaRingkas(
-                        nilai: '$completedCount',
-                        label: 'SELESAI',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    decoration: BoxDecoration(
+      color: _permukaanProfil,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        _kolom(bookmark, 'BOOKMARK', onBookmark),
+        const _GarisStatistik(),
+        _kolom(riwayat, 'RIWAYAT', onRiwayat),
+        const _GarisStatistik(),
+        _kolom(selesai, 'SELESAI', onRiwayat),
+      ],
+    ),
+  );
 }
 
 class _AngkaRingkas extends StatelessWidget {

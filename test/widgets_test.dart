@@ -267,9 +267,15 @@ void main() {
       ),
     );
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
-    expect(find.text('0'), findsNWidgets(3));
-    expect(find.text('Atur @username'), findsOneWidget);
-    expect(find.text('Aktivitas'), findsOneWidget);
+    expect(find.text('Klaim @username'), findsOneWidget);
+    expect(find.text('@nakama'), findsOneWidget);
+    expect(find.text('t******st@example.test'), findsOneWidget);
+    expect(find.text('Lihat Profile'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Aktivitas'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Menu'), findsNothing);
     for (final label in [
       'Afinitas',

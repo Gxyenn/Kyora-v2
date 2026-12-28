@@ -24,8 +24,15 @@ import 'system_screen.dart';
 /// Chat Manager — port `ChatManagerScreen.kt`: cari orang, teman dan
 /// permintaan, room global, serta percakapan pribadi.
 class ChatManagerScreen extends StatefulWidget {
-  const ChatManagerScreen({super.key, this.embedded = false, this.onClose});
+  const ChatManagerScreen({
+    super.key,
+    this.embedded = false,
+    this.onClose,
+    this.tampilanAwal = 0,
+  });
   final bool embedded;
+  /// 0 = Umum, 1 = Permintaan, 2 = Teman.
+  final int tampilanAwal;
   final VoidCallback? onClose;
   @override
   State<ChatManagerScreen> createState() => _ChatManagerScreenState();
@@ -44,7 +51,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   bool _loading = true;
   bool _busy = false;
   /// 0 = Umum, 1 = Permintaan, 2 = Teman.
-  int _tampilan = 0;
+  late int _tampilan = widget.tampilanAwal;
   ChatPerson? _developer;
   int _systemUnread = 0;
 

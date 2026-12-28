@@ -92,6 +92,13 @@ void main() {
     app.userXp = 123456;
     await mount(tester, const ProfileScreen());
 
+    expect(find.text('Lihat Profile'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('BOOKMARK'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('BOOKMARK'), findsOneWidget);
     expect(find.text('RIWAYAT'), findsOneWidget);
     expect(find.text('SELESAI'), findsOneWidget);
