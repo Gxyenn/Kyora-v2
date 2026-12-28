@@ -685,7 +685,7 @@ class _SkeletonClanState extends State<_SkeletonClan>
                 color: const Color(0x1AFFFFFF).withValues(
                   alpha: (0x1A / 255) * _denyut.value.clamp(0.6, 1.0),
                 ),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
               ),
             ),
         ],
@@ -694,8 +694,8 @@ class _SkeletonClanState extends State<_SkeletonClan>
   );
 }
 
-/// Kartu keadaan clan (`ClanStateCard` Kotlin): radius 24, ikon podium di
-/// lingkaran aksen 16%, judul 15, sub 12.5, tombol pil aksen penuh.
+/// Kartu keadaan clan: kaca gradasi putih tipis radius 22 tanpa border,
+/// ikon podium di lingkaran tint aksen, tombol pil tint aksen.
 class _KartuKeadaanClan extends StatelessWidget {
   const _KartuKeadaanClan({
     required this.title,
@@ -715,8 +715,15 @@ class _KartuKeadaanClan extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0x0DFFFFFF),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: .07),
+            Colors.white.withValues(alpha: .03),
+          ],
+        ),
       ),
       child: Column(
         children: [
@@ -752,7 +759,7 @@ class _KartuKeadaanClan extends StatelessWidget {
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 14),
             Material(
-              color: K.action,
+              color: K.accent.withValues(alpha: .26),
               borderRadius: BorderRadius.circular(50),
               clipBehavior: Clip.antiAlias,
               child: InkWell(

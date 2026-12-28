@@ -102,9 +102,18 @@ class KartuBadgeClan extends StatelessWidget {
     final warna = warnaHexClan(warnaHex, warnaTierClan(i));
     final berikut = i < 19 ? levelAwalStyleClan(i + 1) : null;
     final peringkat = peringkatBadgeClanDariLevel(level);
-    return Material(
-      color: warna.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(22),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            warna.withValues(alpha: .14),
+            Colors.white.withValues(alpha: .03),
+          ],
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
         onTap: () => Navigator.of(context).push(
@@ -148,6 +157,7 @@ class KartuBadgeClan extends StatelessWidget {
                           ? 1
                           : (level - i * 50).clamp(0, 50) / 50,
                       color: warna,
+                      backgroundColor: Colors.white.withValues(alpha: .08),
                       minHeight: 7,
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -203,8 +213,15 @@ class ClanBadgeScreen extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
               decoration: BoxDecoration(
-                color: warnaAktif.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    warnaAktif.withValues(alpha: .14),
+                    Colors.white.withValues(alpha: .03),
+                  ],
+                ),
               ),
               child: Column(
                 children: [
@@ -233,10 +250,26 @@ class ClanBadgeScreen extends StatelessWidget {
           }
           final i = n - 1;
           final terbuka = level >= levelAwalStyleClan(i);
-          return Card(
-            color: i == aktif ? warnaTierClan(i).withValues(alpha: .18) : null,
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  i == aktif
+                      ? warnaTierClan(i).withValues(alpha: .18)
+                      : Colors.white.withValues(alpha: .07),
+                  Colors.white.withValues(alpha: .03),
+                ],
+              ),
+            ),
             child: ExpansionTile(
               shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+              childrenPadding: const EdgeInsets.only(bottom: 8),
               initiallyExpanded: i == aktif,
               leading: Opacity(
                 opacity: terbuka ? 1 : .4,
@@ -250,13 +283,24 @@ class ClanBadgeScreen extends StatelessWidget {
                   tinggi: 36,
                 ),
               ),
-              title: Text(namaTingkatClan[i]),
+              title: Text(
+                namaTingkatClan[i],
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               subtitle: Text(
                 i == aktif
                     ? 'Aktif'
                     : terbuka
                     ? 'Terbuka'
                     : 'Terbuka di Lv.${levelAwalStyleClan(i)}',
+                style: TextStyle(
+                  color: i == aktif ? K.accent : K.muted,
+                  fontSize: 12,
+                  fontWeight: i == aktif ? FontWeight.w700 : FontWeight.w400,
+                ),
               ),
               children: [for (var r = 0; r < 5; r++) _barisPeringkat(i, r)],
             ),

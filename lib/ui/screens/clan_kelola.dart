@@ -1535,7 +1535,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                     Expanded(
                       child: TombolKecilClan(
                         'Setujui Kick',
-                        latar: K.destructive,
+                        latar: K.destructive.withValues(alpha: .26),
+                        teks: K.destructive,
                         lebarPenuh: true,
                         onTap: () => _kirim(
                           () => context.read<AppState>().cloud.reviewClanKick(
@@ -1773,7 +1774,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                     else if (u['can_blacklist'] == true)
                       TombolKecilClan(
                         'Blacklist',
-                        latar: K.destructive,
+                        latar: K.destructive.withValues(alpha: .26),
+                        teks: K.destructive,
                         onTap: () async {
                           final nama = textOf(u['name'], 'Pengguna');
                           if (!await _yakin(
@@ -2046,7 +2048,10 @@ class _ClanKelolaState extends State<ClanKelola> {
             Expanded(
               child: TombolKecilClan(
                 'Pindahkan Leader',
-                latar: _paham ? K.destructive : K.secondary,
+                latar: _paham
+                    ? K.destructive.withValues(alpha: .26)
+                    : K.secondary,
+                teks: _paham ? K.destructive : Colors.white,
                 lebarPenuh: true,
                 onTap: () async {
                   if (!_paham) return;
@@ -2109,7 +2114,8 @@ class _ClanKelolaState extends State<ClanKelola> {
           ),
           TombolKecilClan(
             'Hapus clan ${c.name}',
-            latar: K.destructive,
+            latar: K.destructive.withValues(alpha: .26),
+            teks: K.destructive,
             lebarPenuh: true,
             onTap: () async {
               if (!await _yakin(
@@ -2136,7 +2142,8 @@ class _ClanKelolaState extends State<ClanKelola> {
           ),
           TombolKecilClan(
             'Keluar dari ${c.name}',
-            latar: K.destructive,
+            latar: K.destructive.withValues(alpha: .26),
+            teks: K.destructive,
             lebarPenuh: true,
             onTap: () async {
               if (!await _yakin('Keluar dari clan ${c.name}?')) return;

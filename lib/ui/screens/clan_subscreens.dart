@@ -25,7 +25,8 @@ import '../widgets/gacha_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
-import 'clan_beranda.dart' show ClanSkeletonList, ClanStateCard;
+import 'clan_beranda.dart'
+    show ClanSkeletonList, ClanStateCard, JudulKelola, KosongKelola;
 import 'episode_open.dart';
 import 'public_profile_screen.dart';
 
@@ -69,6 +70,121 @@ String _relatif(String iso) {
   return '${t.day} ${bulan[t.month - 1]} ${t.year}';
 }
 
+/// Dekorasi kartu kaca seragam: gradasi putih tipis, tanpa garis tepi.
+BoxDecoration _dekorKaca([double radius = 22]) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.white.withValues(alpha: .07),
+      Colors.white.withValues(alpha: .03),
+    ],
+  ),
+);
+
+/// Kolom isian seragam: tanpa garis tepi, isi putih tipis, radius 16.
+InputDecoration _kolomIsian(String label) => InputDecoration(
+  labelText: label,
+  labelStyle: const TextStyle(color: K.muted, fontSize: 13),
+  filled: true,
+  fillColor: Colors.white.withValues(alpha: .05),
+  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide.none,
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide.none,
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: BorderSide.none,
+  ),
+);
+
+/// Tombol pil tint: aksen alpha .26 (atau latar lembut bila [lembut]),
+/// bukan isian warna penuh.
+Widget _tombolPil({
+  required String label,
+  IconData? ikon,
+  bool lembut = false,
+  required VoidCallback? onPressed,
+}) {
+  final gaya = FilledButton.styleFrom(
+    backgroundColor: lembut
+        ? Colors.white.withValues(alpha: .08)
+        : K.accent.withValues(alpha: .26),
+    foregroundColor: lembut ? K.secondaryText : Colors.white,
+    disabledBackgroundColor: Colors.white.withValues(alpha: .05),
+    disabledForegroundColor: K.muted,
+    shape: const StadiumBorder(),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+  );
+  return ikon == null
+      ? FilledButton(style: gaya, onPressed: onPressed, child: Text(label))
+      : FilledButton.icon(
+          style: gaya,
+          onPressed: onPressed,
+          icon: Icon(ikon, size: 17),
+          label: Text(label),
+        );
+}
+
+/// Baris pilihan sheet: kartu kaca radius 22, ikon dalam kotak tint;
+/// baris berbahaya memakai tint merah.
+Widget _barisMenuSheet({
+  required IconData ikon,
+  required String label,
+  bool bahaya = false,
+  required VoidCallback onTap,
+}) {
+  final warna = bahaya ? K.rose : K.secondaryText;
+  return Container(
+    decoration: bahaya
+        ? BoxDecoration(
+            color: K.rose.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(22),
+          )
+        : _dekorKaca(),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: warna.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(ikon, size: K.ikonAksi, color: warna),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: bahaya ? K.rose : K.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Chat Clan
 // ---------------------------------------------------------------------------
@@ -87,7 +203,7 @@ Widget? _clanRoleChip(String role) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: tint.withValues(alpha: .16),
+      color: tint.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(50),
     ),
     child: Text(
@@ -385,81 +501,65 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
       context: context,
       backgroundColor: K.sheetSurface,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                KyoraIcons.reply,
-                size: K.ikonAksi,
-                color: K.secondaryText,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              _barisMenuSheet(
+                ikon: KyoraIcons.reply,
+                label: 'Balas',
+                onTap: () => Navigator.pop(sheet, 'reply'),
               ),
-              title: const Text('Balas'),
-              onTap: () => Navigator.pop(sheet, 'reply'),
-            ),
-            ListTile(
-              leading: const Icon(
-                KyoraIcons.person,
-                size: K.ikonAksi,
-                color: K.secondaryText,
+              _barisMenuSheet(
+                ikon: KyoraIcons.person,
+                label: 'Lihat profil ${m.name}',
+                onTap: () => Navigator.pop(sheet, 'profile'),
               ),
-              title: Text('Lihat profil ${m.name}'),
-              onTap: () => Navigator.pop(sheet, 'profile'),
-            ),
-            if ((m.isSticker && !mine) ||
-                (m.isPhoto &&
-                    urlGif(
-                      m.body
-                          .trim()
-                          .split('\n')
-                          .first
-                          .substring(6)
-                          .split('|')
-                          .first
-                          .trim(),
-                    )))
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.bookmarkBorder,
-                  size: K.ikonAksi,
-                  color: K.secondaryText,
+              if ((m.isSticker && !mine) ||
+                  (m.isPhoto &&
+                      urlGif(
+                        m.body
+                            .trim()
+                            .split('\n')
+                            .first
+                            .substring(6)
+                            .split('|')
+                            .first
+                            .trim(),
+                      )))
+                _barisMenuSheet(
+                  ikon: KyoraIcons.bookmarkBorder,
+                  label: 'Simpan ke koleksi',
+                  onTap: () => Navigator.pop(sheet, 'simpanStiker'),
                 ),
-                title: const Text('Simpan ke koleksi'),
-                onTap: () => Navigator.pop(sheet, 'simpanStiker'),
-              ),
-            if (m.canEditBy(me))
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.edit,
-                  size: K.ikonAksi,
-                  color: K.secondaryText,
+              if (m.canEditBy(me))
+                _barisMenuSheet(
+                  ikon: KyoraIcons.edit,
+                  label: 'Edit',
+                  onTap: () => Navigator.pop(sheet, 'edit'),
                 ),
-                title: const Text('Edit'),
-                onTap: () => Navigator.pop(sheet, 'edit'),
-              ),
-            if (mine)
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.deleteSweep,
-                  size: K.ikonAksi,
-                  color: K.rose,
+              if (mine)
+                _barisMenuSheet(
+                  ikon: KyoraIcons.deleteSweep,
+                  label: 'Hapus pesan',
+                  bahaya: true,
+                  onTap: () => Navigator.pop(sheet, 'delete'),
                 ),
-                title: const Text('Hapus pesan'),
-                onTap: () => Navigator.pop(sheet, 'delete'),
-              ),
-            if (!mine && widget.canModerate) ...[
-              ListTile(
-                leading: const Icon(
-                  KyoraIcons.deleteSweep,
-                  size: K.ikonAksi,
-                  color: K.rose,
+              if (!mine && widget.canModerate)
+                _barisMenuSheet(
+                  ikon: KyoraIcons.deleteSweep,
+                  label: 'Hapus (moderasi)',
+                  bahaya: true,
+                  onTap: () => Navigator.pop(sheet, 'delete'),
                 ),
-                title: const Text('Hapus (moderasi)'),
-                onTap: () => Navigator.pop(sheet, 'delete'),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -535,7 +635,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     final showAuthor = i <= 0 || _messages[i - 1].userId != m.userId;
     void profil() => openPage(context, PublicProfileScreen(userId: m.userId));
     Widget gambar(String url, double sisi, BoxFit fit) => ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: Image.network(
         resolveMediaUrl(url),
         width: sisi,
@@ -566,7 +666,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
                   color: K.panelIsi,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -810,10 +910,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       Container(
                         margin: const EdgeInsets.only(bottom: 6),
                         padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                        decoration: BoxDecoration(
-                          color: K.chatAksiIsi,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                        decoration: _dekorKaca(16),
                         child: Row(
                           children: [
                             const Icon(
@@ -1065,51 +1162,93 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
       builder: (d) => StatefulBuilder(
         builder: (context, atur) => AlertDialog(
           backgroundColor: K.sheetSurface,
-          title: const Text('Atur tayangan Hall'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
+          title: const Text(
+            'Atur tayangan Hall',
+            style: TextStyle(
+              color: K.text,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              spacing: 10,
               children: [
                 TextField(
                   controller: animeTitle,
-                  decoration: const InputDecoration(labelText: 'Judul anime'),
+                  decoration: _kolomIsian('Judul anime'),
                 ),
                 TextField(
                   controller: animeSlug,
-                  decoration: const InputDecoration(labelText: 'Slug anime'),
+                  decoration: _kolomIsian('Slug anime'),
                 ),
                 TextField(
                   controller: episodeTitle,
-                  decoration: const InputDecoration(labelText: 'Judul episode'),
+                  decoration: _kolomIsian('Judul episode'),
                 ),
                 TextField(
                   controller: episodeSlug,
-                  decoration: const InputDecoration(labelText: 'Slug episode'),
+                  decoration: _kolomIsian('Slug episode'),
                 ),
                 TextField(
                   controller: pos,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Posisi (detik)',
-                  ),
+                  decoration: _kolomIsian('Posisi (detik)'),
                 ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Sedang diputar'),
-                  value: play,
-                  onChanged: (v) => atur(() => play = v),
+                Container(
+                  decoration: _dekorKaca(),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () => atur(() => play = !play),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Sedang diputar',
+                              style: TextStyle(
+                                color: K.text,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: play,
+                            onChanged: (v) => atur(() => play = v),
+                            activeTrackColor: K.accent.withValues(alpha: .26),
+                            activeThumbColor: Colors.white,
+                            inactiveTrackColor: Colors.white.withValues(
+                              alpha: .08,
+                            ),
+                            inactiveThumbColor: K.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(
+            _tombolPil(
+              label: 'Batal',
+              lembut: true,
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Batal'),
             ),
-            FilledButton(
+            _tombolPil(
+              label: 'Simpan',
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('Simpan'),
             ),
           ],
         ),
@@ -1164,18 +1303,27 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
         ],
       ),
       body: _loading
-          ? const LoadingPage()
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              children: const [ClanSkeletonList(rows: 3)],
+            )
           : _error != null
-          ? StatusPanel(title: _error!, onRetry: _load)
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ClanStateCard(
+                ikon: Icons.cloud_off_rounded,
+                judul: 'Clan Hall Gagal Dimuat',
+                subjudul: _error!,
+                aksiLabel: 'Coba Lagi',
+                onAksi: _load,
+              ),
+            )
           : Column(
               children: [
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: K.surface,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+                  padding: const EdgeInsets.all(16),
+                  decoration: _dekorKaca(),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1198,12 +1346,23 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                             ),
                           ),
                           if (r != null && r.isPlaying)
-                            const Text(
-                              'LIVE',
-                              style: TextStyle(
-                                color: K.rose,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: K.rose.withValues(alpha: .14),
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                              child: const Text(
+                                'LIVE',
+                                style: TextStyle(
+                                  color: K.rose,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .8,
+                                ),
                               ),
                             ),
                         ],
@@ -1223,22 +1382,33 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                       Row(
                         children: [
                           if (r != null && r.episodeSlug.isNotEmpty)
-                            FilledButton.icon(
+                            _tombolPil(
+                              label: 'Tonton',
+                              ikon: KyoraIcons.playArrow,
                               onPressed: () => openEpisodeSlug(
                                 context,
                                 r.episodeSlug,
                                 animeSlug: r.animeSlug,
                                 animeTitle: r.animeTitle,
                               ),
-                              icon: const Icon(KyoraIcons.playArrow, size: 18),
-                              label: const Text('Tonton'),
                             ),
                           const Spacer(),
-                          Text(
-                            '${d?.viewers.length ?? 0} penonton',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11.5,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: K.kartuTipis,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Text(
+                              '${d?.viewers.length ?? 0} penonton',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -1274,9 +1444,15 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                 ),
                 Expanded(
                   child: (d?.messages ?? const []).isEmpty
-                      ? const StatusPanel(
-                          title: 'Chat Hall kosong',
-                          subtitle: 'Sapa penonton lain saat nobar.',
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: ClanStateCard(
+                              ikon: Icons.forum_rounded,
+                              judul: 'Chat Hall kosong',
+                              subjudul: 'Sapa penonton lain saat nobar.',
+                            ),
+                          ),
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(
@@ -1585,10 +1761,10 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           children: [
             if (info.history.isEmpty)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text(
+                padding: EdgeInsets.only(bottom: 6),
+                child: KosongKelola(
                   'Belum ada riwayat tempa di clan ini.',
-                  style: TextStyle(color: K.muted, fontSize: 12.5),
+                  ikon: KyoraIcons.history,
                 ),
               )
             else
@@ -1614,12 +1790,9 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         : warnaR;
     final penarik = h.actorName.isEmpty ? '' : '${h.actorName} · ';
     return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0x0FFFFFFF),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: _dekorKaca(),
       child: Row(
         children: [
           VisualItemGachaClan(
@@ -1654,12 +1827,19 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
               ],
             ),
           ),
-          Text(
-            labelRarityClan(h.rarity),
-            style: TextStyle(
-              color: warnaR,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: warnaR.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: Text(
+              labelRarityClan(h.rarity),
+              style: TextStyle(
+                color: warnaR,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -1693,11 +1873,12 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         : info == null
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: StatusPanel(
-              title: 'Gacha Clan Gagal Dimuat',
-              subtitle: _error ?? 'Terjadi kesalahan.',
-              action: 'Coba Lagi',
-              onRetry: _muat,
+            child: ClanStateCard(
+              ikon: Icons.cloud_off_rounded,
+              judul: 'Gacha Clan Gagal Dimuat',
+              subjudul: _error ?? 'Terjadi kesalahan.',
+              aksiLabel: 'Coba Lagi',
+              onAksi: _muat,
             ),
           )
         : ListView(
@@ -1808,7 +1989,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [_warnaAktif.withValues(alpha: .16), const Color(0x08FFFFFF)],
+        colors: [_warnaAktif.withValues(alpha: .14), const Color(0x08FFFFFF)],
       ),
       borderRadius: BorderRadius.circular(22),
     ),
@@ -1818,14 +1999,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Kas clan',
-                style: TextStyle(
-                  color: K.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const JudulKelola('KAS CLAN'),
               const SizedBox(height: 4),
               Row(
                 children: [
@@ -2297,7 +2471,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
         controller: c,
         autofocus: true,
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: label),
+        decoration: _kolomIsian(label),
       ),
       labelKonfirmasi: 'Lanjut',
     );
@@ -2337,7 +2511,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
         controller: note,
         autofocus: true,
         maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Catatan'),
+        decoration: _kolomIsian('Catatan'),
       ),
       labelKonfirmasi: 'Simpan',
     );
@@ -2385,9 +2559,21 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
       backgroundColor: K.background,
       appBar: AppBar(title: const Text('Kas Clan')),
       body: _loading
-          ? const LoadingPage()
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              children: const [ClanSkeletonList(rows: 3)],
+            )
           : _error != null
-          ? StatusPanel(title: _error!, onRetry: _load)
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ClanStateCard(
+                ikon: Icons.cloud_off_rounded,
+                judul: 'Kas Clan Gagal Dimuat',
+                subjudul: _error!,
+                aksiLabel: 'Coba Lagi',
+                onAksi: _load,
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
@@ -2395,17 +2581,11 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: K.surface,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    decoration: _dekorKaca(),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Saldo kas clan',
-                          style: TextStyle(color: K.muted, fontSize: 11.5),
-                        ),
+                        const JudulKelola('SALDO KAS CLAN'),
                         const SizedBox(height: 4),
                         Text(
                           '${d!.wallet.balance} Kyrstal',
@@ -2415,42 +2595,57 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Masuk ${d.wallet.totalIn} · Keluar ${d.wallet.totalOut}',
-                          style: const TextStyle(color: K.muted, fontSize: 11),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (label, warna) in [
+                              ('Masuk ${d.wallet.totalIn}', K.success),
+                              ('Keluar ${d.wallet.totalOut}', K.rose),
+                            ])
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: warna.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: warna,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            FilledButton.icon(
+                            _tombolPil(
+                              label: 'Donasi',
+                              ikon: Icons.volunteer_activism_rounded,
                               onPressed: _busy ? null : _donate,
-                              icon: const Icon(
-                                Icons.volunteer_activism_rounded,
-                                size: 17,
-                              ),
-                              label: const Text('Donasi'),
                             ),
                             if (widget.canSpend) ...[
-                              FilledButton.icon(
-                                style: tombolLembut,
+                              _tombolPil(
+                                label: 'Pengeluaran',
+                                ikon: Icons.payments_rounded,
+                                lembut: true,
                                 onPressed: _busy ? null : _spend,
-                                icon: const Icon(
-                                  Icons.payments_rounded,
-                                  size: 17,
-                                ),
-                                label: const Text('Pengeluaran'),
                               ),
-                              FilledButton.icon(
-                                style: tombolLembut,
+                              _tombolPil(
+                                label: 'Beli slot',
+                                ikon: Icons.group_add_rounded,
+                                lembut: true,
                                 onPressed: _busy ? null : _slots,
-                                icon: const Icon(
-                                  Icons.group_add_rounded,
-                                  size: 17,
-                                ),
-                                label: const Text('Beli slot'),
                               ),
                             ],
                           ],
@@ -2459,40 +2654,67 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Riwayat transaksi',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  const JudulKelola('RIWAYAT TRANSAKSI'),
+                  const SizedBox(height: 10),
                   if (d.items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text(
-                        'Belum ada transaksi kas clan.',
-                        style: TextStyle(color: K.muted, fontSize: 12),
-                      ),
+                    const KosongKelola(
+                      'Belum ada transaksi kas clan.',
+                      ikon: KyoraIcons.history,
                     ),
                   for (final t in d.items)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        t.amount >= 0
-                            ? Icons.arrow_downward_rounded
-                            : Icons.arrow_upward_rounded,
-                        color: t.amount >= 0 ? K.success : K.rose,
-                        size: 18,
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                      title: Text(
-                        '${t.txType} · ${t.amount >= 0 ? '+' : ''}${t.amount}',
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      subtitle: Text(
-                        '${t.actorName.isEmpty ? 'Sistem' : t.actorName}${t.note.isEmpty ? '' : ' · ${t.note}'} · ${_relatif(t.createdAt)}',
-                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                      decoration: _dekorKaca(),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: (t.amount >= 0 ? K.success : K.rose)
+                                  .withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Icon(
+                              t.amount >= 0
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.arrow_upward_rounded,
+                              color: t.amount >= 0 ? K.success : K.rose,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${t.txType} · ${t.amount >= 0 ? '+' : ''}${t.amount}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '${t.actorName.isEmpty ? 'Sistem' : t.actorName}${t.note.isEmpty ? '' : ' · ${t.note}'} · ${_relatif(t.createdAt)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],

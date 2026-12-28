@@ -305,7 +305,7 @@ class _SemuaTabKelola extends StatelessWidget {
                   color: terpilih
                       ? K.accent.withValues(alpha: .18)
                       : Colors.white.withValues(alpha: .05),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => onPilih(kode),
