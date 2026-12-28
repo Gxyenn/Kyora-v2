@@ -207,12 +207,14 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                       children: [
                         Icon(KyoraIcons.forum, color: K.accent, size: 20),
                         const SizedBox(width: 8),
-                        const Text(
-                          'No messages yet. Say hi.',
-                          style: TextStyle(
-                            color: K.muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                        const Flexible(
+                          child: Text(
+                            'No messages yet. Say hi.',
+                            style: TextStyle(
+                              color: K.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
