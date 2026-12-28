@@ -15,7 +15,7 @@ import 'common.dart';
 import 'podium_papan.dart';
 
 /// Aksen banner clan (`WARNA_BANNER_CLAN` Kotlin).
-const _biruBannerClan = Color(0xFF38BDF8);
+const _merahBannerClan = Color(0xFFC0353A);
 
 /// 20 style badge clan, style baru tiap 50 level (`URUTAN_TIER_CLAN` Kotlin).
 const _urutanTierClan = [
@@ -280,13 +280,18 @@ class _PapanClanState extends State<PapanClan> {
               BannerTiga(
                 key: const ValueKey('banner-clan'),
                 label: 'CLAN',
-                aksen: _biruBannerClan,
+                aksen: _merahBannerClan,
                 baris: [
                   for (final c in topTiga)
                     BarisPapan(
                       rank: c.rank,
                       nama: c.name,
                       avatar: c.logoUrl,
+                      tagClan: c.tag,
+                      warnaTag: warnaHexClan(
+                        c.equippedColorHex,
+                        warnaClanDariId(c.clanId),
+                      ),
                       nilai: 'Lv.${c.level}',
                       keterangan: '${c.memberCount} anggota',
                       lencanaClan: _badgeClan(

@@ -1007,7 +1007,7 @@ class KyoraRankCardSkeleton extends StatelessWidget {
   );
 }
 
-/// Banner podium kerangka — geometri `BannerTiga`: kepala 22, jarak 12,
+/// Banner podium kerangka — geometri `BannerTiga`: kepala 26, jarak 8,
 /// tiga kartu juara 2 · 1 · 3.
 class KyoraPodiumSkeleton extends StatelessWidget {
   const KyoraPodiumSkeleton({super.key});
@@ -1015,22 +1015,22 @@ class KyoraPodiumSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _kerangka(
     Container(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
       decoration: BoxDecoration(
         color: K.card,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(
-            height: 22,
+            height: 26,
             child: Align(
               alignment: Alignment.centerLeft,
               child: KyoraSkeleton(width: 116, height: 17, radius: 50),
             ),
           ),
-          const SizedBox(height: K.space12),
+          const SizedBox(height: K.space8),
           SizedBox(
             height: tinggiPodiumKartu,
             child: Row(

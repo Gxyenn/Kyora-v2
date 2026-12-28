@@ -8,9 +8,8 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import '../widgets/papan_intip.dart';
 import '../widgets/podium_papan.dart';
-import '../widgets/clan_badge.dart';
+import '../widgets/pratinjau_papan.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
@@ -22,7 +21,7 @@ import 'kyroom_screen.dart';
 import 'kyrstal_screen.dart';
 import 'leaderboard_screen.dart';
 
-/// Explore — port `ExploreScreen.kt`: banner Leaderboard berisi podium
+/// Explore — port `ExploreScreen.kt`: banner pratinjau peringkat
 /// Giveaway/Level/Clan yang bergeser sungguhan dan berganti otomatis,
 /// lalu lima kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
 /// **dalam tab** (navigator bersarang) dan navbar **disembunyikan** selama
@@ -598,12 +597,10 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   bool _menggulir = false;
 
   static const _label = ['GIVEAWAY', 'LEVEL', 'CLAN'];
-  static const _ikon = [KyoraIcons.gift, KyoraIcons.star, KyoraIcons.groups];
-  static const _tinggiPodium = tinggiPodiumKartu;
 
   Color _aksen(int tab) => switch (tab) {
     0 => const Color(0xFF10B981),
-    2 => const Color(0xFF38BDF8),
+    2 => const Color(0xFFC0353A),
     _ => K.accent,
   };
 
@@ -688,15 +685,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
     });
   }
 
-  void _pilihTab(int tab) {
-    if (tab == _tab || !_page.hasClients) return;
-    _page.animateToPage(
-      tab,
-      duration: _durasiPindah,
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final aksen = _aksen(_siap ? _tab : 0);
@@ -720,51 +708,33 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Text(
-                    'LEADERBOARD',
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .8,
-                    ),
-                  ),
-                  Expanded(
+                  const Icon(Icons.emoji_events_rounded, size: 17, color: K.gold),
+                  const SizedBox(width: 6),
+                  Flexible(
                     child: Text(
-                      'See all ›',
+                      'TOP ${_label[_siap ? _tab : 0]}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        color: K.muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
                       ),
                     ),
+                  ),
+                  const Text(
+                    ' ›',
+                    style: TextStyle(color: Color(0x99FFFFFF), fontSize: 16),
                   ),
                 ],
               ),
               const SizedBox(height: K.space12),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: .22),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Expanded(child: _chipTab(i, aktif: _siap && i == _tab)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: K.space8),
               if (!_siap)
                 const SizedBox(
-                  height: _tinggiPodium,
+                  height: tinggiPratinjauPapan,
                   child: Center(
                     child: Text(
                       'Loading…',
@@ -774,7 +744,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                 )
               else ...[
                 SizedBox(
-                  height: _tinggiPodium,
+                  height: tinggiPratinjauPapan,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (n is ScrollStartNotification) {
@@ -811,8 +781,8 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         width: i == _tab ? 18 : 6,
                         decoration: BoxDecoration(
                           color: i == _tab
-                              ? aksen
-                              : K.muted.withValues(alpha: .35),
+                              ? Colors.white
+                              : const Color(0x40FFFFFF),
                           borderRadius: BorderRadius.circular(50),
                         ),
                       ),
@@ -823,44 +793,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _chipTab(int i, {required bool aktif}) {
-    final warna = _aksen(i);
-    final isi = aktif ? warna : K.muted;
-    final chip = AnimatedContainer(
-      duration: _durasiCepat,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-      decoration: BoxDecoration(
-        color: warna.withValues(alpha: aktif ? .20 : 0),
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(_ikon[i], size: 13, color: isi),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              _label[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isi,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (!_siap) return chip;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _pilihTab(i),
-      child: chip,
     );
   }
 
@@ -890,13 +822,12 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   style: const TextStyle(color: K.muted, fontSize: 12),
                 ),
               )
-            : PodiumKartu(baris: baris);
+            : PratinjauPapan(baris: baris);
       },
     ),
   );
 
   BarisPapan _barisPemain({
-    required String papan,
     required int rank,
     required String userId,
     required String nama,
@@ -931,29 +862,12 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
       bingkaiCentang: bingkaiCentang,
       nilai: nilai,
       keterangan: keterangan,
-      // Ketuk pemain = intip; area lain tetap membuka leaderboard.
-      onTap: userId.isEmpty
-          ? null
-          : () => intipPeringkat(
-              context,
-              userId: userId,
-              nama: nama,
-              avatar: avatar,
-              rank: rank,
-              papan: papan,
-              nilai: nilai,
-              keterangan: keterangan,
-              bingkai: bingkai,
-              centang: centang,
-              bingkaiCentang: bingkaiCentang,
-            ),
     );
   }
 
   List<BarisPapan> _barisGiveaway() => [
     for (final e in _giveaway ?? const <GiveawayLeaderEntry>[])
       _barisPemain(
-        papan: 'giveaway',
         rank: e.rank,
         userId: e.userId,
         nama: e.username,
@@ -971,7 +885,6 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
   List<BarisPapan> _barisLevel() => [
     for (final e in _level ?? const <LeaderLevelEntry>[])
       _barisPemain(
-        papan: 'level',
         rank: e.rank,
         userId: e.userId,
         nama: e.username,
@@ -994,14 +907,15 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
         avatar: e.logoUrl,
         nilai: 'Lv.${e.level}',
         keterangan: '${e.memberCount} anggota',
-        lencanaClan: PlatClanKetuk(
-          tag: e.tag,
-          emblem: e.equippedEmblemIcon,
-          warna: warnaHexClan(e.equippedColorHex),
-          level: e.level,
-          tinggi: e.rank == 1 ? 42 : 34,
-          clanId: e.clanId,
-        ),
+        lencanaClan: e.rank == 1
+            ? PlatClan(
+                tag: e.tag,
+                emblem: e.equippedEmblemIcon,
+                warna: warnaHexClan(e.equippedColorHex),
+                level: e.level,
+                tinggi: 46,
+              )
+            : null,
       ),
   ];
 }

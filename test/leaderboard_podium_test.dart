@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/papan_clan.dart';
 import 'package:kyora/ui/widgets/podium_papan.dart';
+import 'package:kyora/ui/widgets/pratinjau_papan.dart';
 
 void main() {
   group('warna peringkat Kotlin (bukan emas/perak/perunggu)', () {
@@ -27,9 +28,9 @@ void main() {
       expect(flexKolomPodium(1), 112);
       expect(flexKolomPodium(2), 92);
       expect(flexKolomPodium(3), 92);
-      expect(tinggiBalokPodium(1), 56);
-      expect(tinggiBalokPodium(2), 42);
-      expect(tinggiBalokPodium(3), 32);
+      expect(tinggiBalokPodium(1), 92);
+      expect(tinggiBalokPodium(2), 62);
+      expect(tinggiBalokPodium(3), 44);
     });
 
     test('kemajuan masuk: tengah dulu, kiri, kanan', () {
@@ -75,7 +76,7 @@ void main() {
     });
   });
 
-  testWidgets('BannerTiga menampilkan TOP 3, nama, nilai, angka balok', (
+  testWidgets('BannerTiga menampilkan judul, nama, nilai, angka balok', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -112,8 +113,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('TOP 3'), findsOneWidget);
-    expect(find.text('LEVEL'), findsOneWidget);
+    expect(find.text('Level Teratas'), findsOneWidget);
+    expect(find.text('Peringkat Level'), findsOneWidget);
     expect(find.text('Satu'), findsOneWidget);
     expect(find.text('Dua'), findsOneWidget);
     expect(find.text('Tiga'), findsOneWidget);
@@ -177,8 +178,46 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('TOP 3'), findsOneWidget);
+    expect(find.text('Giveaway Teratas'), findsOneWidget);
     expect(find.text('567 penerima'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PratinjauPapan 320dp font besar tanpa overflow', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(30),
+              child: PratinjauPapan(
+                baris: [
+                  for (var i = 1; i <= 5; i++)
+                    BarisPapan(
+                      rank: i,
+                      nama: 'NamaSangatPanjangSekali$i',
+                      avatar: '',
+                      nilai: 'Lv.24$i',
+                      keterangan: '2.185 anggota',
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('NamaSangatPanjangSekali5'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
