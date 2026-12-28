@@ -459,15 +459,76 @@ class _TombolBulatPopup extends StatelessWidget {
 
 /// Popup anggota Kyroom: header avatar+nama+senyap-untuk-saya+X, grid
 /// emote lempar, dan kontrol host (port `PopupAnggotaKyroom` Kotlin).
+/// Satu gaya popup untuk semua popup Kyroom: sheet bawah dengan pegangan,
+/// naik mengikuti keyboard.
+Future<T?> sheetKyroom<T>(BuildContext context, WidgetBuilder builder) =>
+    showSheetHalus<T>(
+      context: konteksDialogKyora(context),
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: K.sheetSurface,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+        child: builder(sheet),
+      ),
+    );
+
+/// Isi sheet Kyroom: judul, keterangan atau isian, lalu satu tombol utama.
+class IsiSheetKyroom extends StatelessWidget {
+  const IsiSheetKyroom({
+    super.key,
+    required this.judul,
+    required this.anak,
+    required this.label,
+    required this.onTap,
+    this.bahaya = false,
+  });
+  final String judul, label;
+  final Widget anak;
+  final VoidCallback onTap;
+  final bool bahaya;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          Text(
+            judul,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          anak,
+          FilledButton(
+            onPressed: onTap,
+            style: FilledButton.styleFrom(
+              backgroundColor: bahaya ? K.rose : K.accent,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: Text(label),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Future<void> tampilPopupAnggotaKyroom(
   BuildContext context, {
   required KyroomSession sesi,
   required KyroomMember target,
 }) {
-  return showDialogHalus<void>(
-    context: konteksDialogKyora(context),
-    barrierColor: Colors.black.withValues(alpha: .6),
-    builder: (dialogContext) => ListenableBuilder(
+  return sheetKyroom<void>(
+    context,
+    (dialogContext) => ListenableBuilder(
       listenable: sesi,
       builder: (context, _) {
         final room = sesi.room;
@@ -476,22 +537,14 @@ Future<void> tampilPopupAnggotaKyroom(
           return const SizedBox.shrink();
         }
         final disenyapkan = sesi.suara?.senyap.contains(kini.id) ?? false;
-        return Dialog(
-          backgroundColor: K.sheetSurface,
-          surfaceTintColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(K.radiusPopup),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+        return SafeArea(
+          child: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: KyoraDragHandle()),
                   Row(
                     children: [
                       SizedBox(

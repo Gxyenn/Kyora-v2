@@ -75,6 +75,11 @@ class _KyroomScreenState extends State<KyroomScreen> {
       // Masih di room lain: tinggalkan dulu sampai server melepas
       // membership, kalau tidak buat/gabung kena 409.
       if (sesi.room != null) await sesi.keluarDanTunggu();
+      // Keanggotaan tertinggal (aplikasi ditutup paksa atau permintaan keluar
+      // gagal) tetap dianggap hidup oleh server: lepas dulu.
+      for (final r in await sesi.gateway.rooms()) {
+        if (r.anggota.any((a) => a.saya)) await sesi.gateway.keluar(r.id);
+      }
       final room = await aksi();
       await sesi.mulai(room);
       if (mounted) setState(() => _galat = '');
@@ -86,27 +91,30 @@ class _KyroomScreenState extends State<KyroomScreen> {
   }
 
   Future<void> _buat() async {
-    // Tanpa controller: dialog masih beranimasi tutup setelah Future selesai.
+    // Tanpa controller: sheet masih beranimasi tutup setelah Future selesai.
     var ketikan = '';
-    final nama = await showKyoraDialog<String>(
+    void kirim(BuildContext sheet) {
+      final v = ketikan.trim();
+      if (v.length >= 3) Navigator.pop(sheet, v);
+    }
+
+    final nama = await sheetKyroom<String>(
       context,
-      judul: 'Create Room',
-      labelBatal: 'Cancel',
-      labelKonfirmasi: 'Create',
-      anak: TextField(
-        onChanged: (v) => ketikan = v,
-        autofocus: true,
-        maxLength: 40,
-        decoration: const InputDecoration(
-          hintText: 'Room name',
-          counterText: '',
+      (sheet) => IsiSheetKyroom(
+        judul: 'Create room',
+        label: 'Create',
+        onTap: () => kirim(sheet),
+        anak: TextField(
+          onChanged: (v) => ketikan = v,
+          onSubmitted: (_) => kirim(sheet),
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(
+            hintText: 'Room name (min. 3 letters)',
+            counterText: '',
+          ),
         ),
       ),
-      onKonfirmasi: () {
-        final v = ketikan.trim();
-        // Dialog ada di navigator root; pop biasa malah menutup layar Kyroom.
-        if (v.length >= 3) Navigator.of(context, rootNavigator: true).pop(v);
-      },
     );
     if (nama == null || nama.length < 3 || !mounted) return;
     await _masuk(() => sesi.gateway.buat(nama));
@@ -513,15 +521,20 @@ class RuangKyroomState extends State<RuangKyroom> {
 
   Future<void> _tanyaKeluar() async {
     final room = sesi.room;
-    final yakin = await showKyoraDialog<bool>(
-      konteksDialogKyora(context),
-      judul: 'Leave room?',
-      isi: room != null && room.sayaHost && room.anggota.length > 1
-          ? 'Another member will become the host.'
-          : 'You will stop hearing the chat.',
-      labelBatal: 'Cancel',
-      labelKonfirmasi: 'Leave',
-      bahaya: true,
+    final yakin = await sheetKyroom<bool>(
+      context,
+      (sheet) => IsiSheetKyroom(
+        judul: 'Leave room?',
+        label: 'Leave',
+        bahaya: true,
+        onTap: () => Navigator.pop(sheet, true),
+        anak: Text(
+          room != null && room.sayaHost && room.anggota.length > 1
+              ? 'Another member will become the host.'
+              : 'You will stop hearing the chat.',
+          style: const TextStyle(color: K.muted, fontSize: 13),
+        ),
+      ),
     );
     if (yakin == true) sesi.keluar();
   }
