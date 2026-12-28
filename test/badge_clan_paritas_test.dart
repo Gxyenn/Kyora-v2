@@ -17,6 +17,7 @@ import 'package:kyora/ui/widgets/clan_badge.dart';
 import 'package:kyora/ui/widgets/clan_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kyora/ui/widgets/clan_aliran.dart';
 
 CloudApi cloudPalsu(Map<String, Object?> rute) => CloudApi(
   appToken: 'token-test',
@@ -48,6 +49,8 @@ Map<String, Object?> clanJson({
 };
 
 void main() {
+  setUpAll(() => DetakClan.aktif = false);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -343,7 +346,9 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('badge tampil di ticker Home setinggi 24 sejajar pil level', (tester) async {
+    testWidgets('badge tampil di ticker Home setinggi 24 sejajar pil level', (
+      tester,
+    ) async {
       lencanaClan.value = {
         'u1': (
           tag: 'KYR',

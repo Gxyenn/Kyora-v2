@@ -8,13 +8,14 @@ import '../../data/models.dart' show intOf;
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/clan_aliran.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ikon.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_beranda.dart';
-import 'clan_manage_screen.dart';
 import 'clan_subscreens.dart';
+import 'clan_tab_screen.dart';
 
 const _redup = TextStyle(color: K.muted, fontSize: 11);
 TextStyle _tebal([double ukuran = 14, Color warna = K.text]) =>
@@ -23,14 +24,9 @@ TextStyle _tebal([double ukuran = 14, Color warna = K.text]) =>
 /// Halaman clan milik sendiri: hero, ringkasan, donasi, menu, pengumuman,
 /// lalu tab Anggota / Donasi.
 class ClanRumah extends StatefulWidget {
-  const ClanRumah({
-    super.key,
-    required this.me,
-    required this.onChanged,
-    required this.onPeringkat,
-  });
+  const ClanRumah({super.key, required this.me, required this.onChanged});
   final ClanMe me;
-  final VoidCallback onChanged, onPeringkat;
+  final VoidCallback onChanged;
   @override
   State<ClanRumah> createState() => _ClanRumahState();
 }
@@ -46,7 +42,9 @@ class _ClanRumahState extends State<ClanRumah> {
   String _cari = '', _saring = '';
   int _urut = 0;
 
-  Clan get _clan => _profil?.clan ?? widget.me.clan!;
+  late ClanMe _me = widget.me;
+
+  Clan get _clan => _profil?.clan ?? _me.clan!;
 
   @override
   void initState() {
@@ -66,6 +64,11 @@ class _ClanRumahState extends State<ClanRumah> {
     }
 
     await Future.wait([
+      coba(() async {
+        // Jabatan/izin bisa berubah selagi halaman ini terbuka.
+        final me = await cloud.myClanMe();
+        if (me.clan?.id == id) _me = me;
+      }),
       coba(() async => _profil = await cloud.clanProfile(id)),
       coba(() async => _harian = await cloud.clanDailyReward(id)),
       coba(() async => _laporan = await cloud.clanDonations(id)),
@@ -147,55 +150,56 @@ class _ClanRumahState extends State<ClanRumah> {
     );
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [warna.withValues(alpha: .42), K.kartuTipis],
+      clipBehavior: Clip.antiAlias,
+      decoration: GayaClan.kartu(),
+      child: AliranWarnaClan(
+        warna: warna,
+        asal: const Alignment(-.7, -.1),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              Text(c.name, style: _tebal(24)),
+              Row(
+                spacing: 12,
+                children: [
+                  PlatClan(
+                    tag: c.tag,
+                    emblem: c.emblem,
+                    warna: warna,
+                    warnaHex: c.warnaHex,
+                    level: tampil,
+                    tinggi: 52,
+                    hidup: true,
+                  ),
+                  Chip(label: Text('Level $level', style: _tebal(12))),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(namaTingkatClanDariLevel(level), style: _redup),
+                  ),
+                  if (p != null)
+                    Text(
+                      level >= 1000
+                          ? 'Level maksimum'
+                          : '${ribuan(p.xp)} / ${ribuan(p.nextLevelXp)} XP',
+                      style: _tebal(12),
+                    ),
+                ],
+              ),
+              LinearProgressIndicator(
+                value: p?.progress ?? 0,
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(50),
+                color: K.accent,
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Text(c.name, style: _tebal(24)),
-          Row(
-            spacing: 12,
-            children: [
-              PlatClan(
-                tag: c.tag,
-                emblem: c.emblem,
-                warna: warna,
-                warnaHex: c.warnaHex,
-                level: tampil,
-                tinggi: 52,
-              ),
-              Chip(label: Text('Level $level', style: _tebal(12))),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(namaTingkatClanDariLevel(level), style: _redup),
-              ),
-              if (p != null)
-                Text(
-                  level >= 1000
-                      ? 'Level maksimum'
-                      : '${ribuan(p.xp)} / ${ribuan(p.nextLevelXp)} XP',
-                  style: _tebal(12),
-                ),
-            ],
-          ),
-          LinearProgressIndicator(
-            value: p?.progress ?? 0,
-            minHeight: 7,
-            borderRadius: BorderRadius.circular(50),
-            color: K.accent,
-          ),
-        ],
       ),
     );
   }
@@ -273,58 +277,112 @@ class _ClanRumahState extends State<ClanRumah> {
     );
   }
 
-  Widget _menu() {
-    final c = _clan;
-    final staf =
-        peringkatJabatanClan(widget.me.role) >= peringkatJabatanClan('officer');
-    final daftar = <(String, IkonMenu, VoidCallback)>[
-      (
-        'Chat',
-        IkonMenu.chat,
-        () => openPage(
-          context,
-          ClanChatScreen(clanId: c.id, clanName: c.name, canModerate: staf),
-        ),
+  void _keluarHalaman() {
+    // Tutup halaman menu yang terbuka beserta halaman clan ini.
+    final rute = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (rute != null) {
+      nav.popUntil((r) => r == rute);
+      nav.pop();
+    }
+    widget.onChanged();
+  }
+
+  void _bukaGacha() => openPage(
+    context,
+    ClanGachaScreen(
+      clanId: _clan.id,
+      canManage: _me.role == 'leader' || _me.role == 'vice',
+    ),
+  );
+
+  Future<void> _bukaTab(String kode, String label) async {
+    await openPage(
+      context,
+      ClanTabScreen(
+        clanId: _clan.id,
+        me: _me,
+        tab: kode,
+        judul: label,
+        onChanged: widget.onChanged,
+        onLeftOrDisbanded: _keluarHalaman,
       ),
-      (
-        'Hall',
-        IkonMenu.hall,
-        () => openPage(
-          context,
-          ClanHallScreen(clanId: c.id, clanName: c.name, canHost: staf),
-        ),
-      ),
-      (
-        'Gacha',
-        IkonMenu.gacha,
-        () => openPage(
-          context,
-          ClanGachaScreen(
-            clanId: c.id,
-            canManage: widget.me.role == 'leader' || widget.me.role == 'vice',
-          ),
-        ),
-      ),
-      ('Peringkat', IkonMenu.peringkat, widget.onPeringkat),
-    ];
-    return _kartu(
-      Row(
-        children: [
-          for (final (label, ikon, buka) in daftar)
-            Expanded(
-              child: InkWell(
-                onTap: buka,
-                child: Column(
-                  spacing: 6,
-                  children: [
-                    IkonKyoraClan(ikon),
-                    Text(label, style: _tebal(12)),
-                  ],
-                ),
+    );
+    if (mounted) await _muat();
+  }
+
+  List<(String, String)> get _tabs =>
+      tabKelolaClan(permissions: _me.permissions, role: _me.role);
+
+  /// Empat menu terpenting yang boleh dibuka, tampil sebagai ikon.
+  List<(String, String, IkonMenu)> get _utama {
+    final boleh = {for (final (kode, label) in _tabs) kode: label};
+    return [
+      for (final (kode, ikon) in const [
+        ('persetujuan', IkonMenu.persetujuan),
+        ('undang', IkonMenu.undang),
+        ('role', IkonMenu.role),
+        ('gacha', IkonMenu.gacha),
+        ('badge', IkonMenu.badge),
+        ('aktivitas', IkonMenu.aktivitas),
+      ])
+        if (kode == 'gacha')
+          (kode, 'Gacha', ikon)
+        else if (boleh[kode] != null)
+          (kode, boleh[kode]!, ikon),
+    ].take(4).toList();
+  }
+
+  Widget _menu() => _kartu(
+    Row(
+      children: [
+        for (final (kode, label, ikon) in _utama)
+          Expanded(
+            child: InkWell(
+              onTap: () =>
+                  kode == 'gacha' ? _bukaGacha() : _bukaTab(kode, label),
+              child: Column(
+                spacing: 6,
+                children: [
+                  IkonKyoraClan(ikon),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, style: _tebal(12)),
+                  ),
+                ],
               ),
             ),
-        ],
+          ),
+      ],
+    ),
+  );
+
+  /// Titik tiga pojok kanan atas: menu yang belum ada di baris ikon.
+  Widget _menuLain() {
+    final diIkon = {for (final (kode, _, _) in _utama) kode};
+    return PopupMenuButton<(String, String)>(
+      tooltip: 'Menu clan',
+      icon: const Icon(Icons.more_vert_rounded),
+      position: PopupMenuPosition.under,
+      color: K.sheetSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
       ),
+      onSelected: (t) => _bukaTab(t.$1, t.$2),
+      itemBuilder: (_) => [
+        for (final t in _tabs)
+          if (!diIkon.contains(t.$1))
+            PopupMenuItem(
+              value: t,
+              child: Row(
+                spacing: 12,
+                children: [
+                  Icon(ikonTabClan[t.$1], size: 20, color: Colors.white),
+                  Text(t.$2, style: _tebal(14)),
+                ],
+              ),
+            ),
+      ],
     );
   }
 
@@ -343,9 +401,9 @@ class _ClanRumahState extends State<ClanRumah> {
             clanId: _clan.id,
             member: m,
             kontribusi: _kontribusi[m.userId],
-            roleSaya: widget.me.role,
-            permissions: widget.me.permissions,
-            isOwner: widget.me.isOwner,
+            roleSaya: _me.role,
+            permissions: _me.permissions,
+            isOwner: _me.isOwner,
             onChanged: _muat,
           ),
         ),
@@ -471,31 +529,7 @@ class _ClanRumahState extends State<ClanRumah> {
         : c.description;
     return ScaffoldClan(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Clan'),
-        actions: [
-          IconButton(
-            tooltip: 'Kelola clan',
-            icon: const Icon(Icons.more_vert_rounded),
-            onPressed: () {
-              // Disimpan dulu: halaman ini bisa dibangun ulang saat Kelola.
-              final nav = Navigator.of(context);
-              openPage(
-                context,
-                ClanManageScreen(
-                  clanId: c.id,
-                  me: widget.me,
-                  onChanged: widget.onChanged,
-                  onLeftOrDisbanded: () {
-                    nav.maybePop();
-                    widget.onChanged();
-                  },
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Clan'), actions: [_menuLain()]),
       body: _memuat
           ? const Padding(
               padding: EdgeInsets.all(16),

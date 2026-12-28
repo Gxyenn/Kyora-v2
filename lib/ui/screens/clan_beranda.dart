@@ -11,6 +11,7 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/clan_aliran.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/papan_intip.dart';
 import '../widgets/avatar_frame.dart';
@@ -219,217 +220,225 @@ class _HeroClanState extends State<HeroClan> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: K.kartuTipis, borderRadius: bentuk),
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (clan.bannerUrl.isNotEmpty)
-              SizedBox(
-                height: 92,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      clan.bannerUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x1F000000), Color(0xCC12101F)],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  Row(
+      child: AliranWarnaClan(
+        warna: aksen,
+        asal: const Alignment(-.75, -.4),
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (clan.bannerUrl.isNotEmpty)
+                SizedBox(
+                  height: 92,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      PlatClan(
-                        tag: clan.tag,
-                        emblem: clan.emblem,
-                        warna: aksen,
-                        warnaHex: clan.warnaHex,
-                        tier: kodeTierClanDariLevel(levelTampil),
-                        level: levelTampil,
-                        tinggi: 41,
+                      Image.network(
+                        clan.bannerUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
-                          children: [
-                            Text(
-                              clan.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Text(
-                                  'Lv $level',
-                                  style: const TextStyle(
-                                    color: K.gold,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    ' · ${namaTingkatClanDariLevel(level)} · $policy',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x1F000000), Color(0xCC12101F)],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (clan.description.isNotEmpty) ...[
-                    LayoutBuilder(
-                      builder: (_, c) {
-                        final tp = TextPainter(
-                          text: TextSpan(
-                            text: clan.description,
+                ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    Row(
+                      children: [
+                        PlatClan(
+                          tag: clan.tag,
+                          emblem: clan.emblem,
+                          warna: aksen,
+                          warnaHex: clan.warnaHex,
+                          tier: kodeTierClanDariLevel(levelTampil),
+                          level: levelTampil,
+                          tinggi: 41,
+                          hidup: true,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Text(
+                                clan.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Lv $level',
+                                    style: const TextStyle(
+                                      color: K.gold,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      ' · ${namaTingkatClanDariLevel(level)} · $policy',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: K.muted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (clan.description.isNotEmpty) ...[
+                      LayoutBuilder(
+                        builder: (_, c) {
+                          final tp = TextPainter(
+                            text: TextSpan(
+                              text: clan.description,
+                              style: TextStyle(
+                                color: K.text.withValues(alpha: .78),
+                                fontSize: 12,
+                                height: 1.4,
+                              ),
+                            ),
+                            maxLines: 2,
+                            textDirection: Directionality.of(context),
+                          )..layout(maxWidth: c.maxWidth);
+                          final potong = tp.didExceedMaxLines;
+                          if (potong != _terpotong) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) setState(() => _terpotong = potong);
+                            });
+                          }
+                          return Text(
+                            clan.description,
+                            maxLines: _penuh ? null : 2,
+                            overflow: _penuh
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
                             style: TextStyle(
                               color: K.text.withValues(alpha: .78),
                               fontSize: 12,
                               height: 1.4,
                             ),
-                          ),
-                          maxLines: 2,
-                          textDirection: Directionality.of(context),
-                        )..layout(maxWidth: c.maxWidth);
-                        final potong = tp.didExceedMaxLines;
-                        if (potong != _terpotong) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) setState(() => _terpotong = potong);
-                          });
-                        }
-                        return Text(
-                          clan.description,
-                          maxLines: _penuh ? null : 2,
-                          overflow: _penuh
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: K.text.withValues(alpha: .78),
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        );
-                      },
-                    ),
-                    if (_terpotong || _penuh)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(50),
-                        onTap: () => setState(() => _penuh = !_penuh),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(
-                            _penuh ? 'Sembunyikan' : 'Lihat semua',
-                            style: TextStyle(
-                              color: K.accent,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          );
+                        },
+                      ),
+                      if (_terpotong || _penuh)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(50),
+                          onTap: () => setState(() => _penuh = !_penuh),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              _penuh ? 'Sembunyikan' : 'Lihat semua',
+                              style: TextStyle(
+                                color: K.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                  Row(
-                    spacing: 6,
-                    children: [
-                      _stat('Lv $level', 'Level'),
-                      _stat('${p.memberCount}/${clan.maxMembers}', 'Anggota'),
-                      _stat(ribuan(p.weeklyXp), 'Minggu ini'),
-                      _stat(
-                        p.weeklyRank == null ? '—' : '#${p.weeklyRank}',
-                        'Peringkat',
-                      ),
                     ],
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(50),
-                    child: LinearProgressIndicator(
-                      value: p.progress,
-                      minHeight: 5,
-                      color: K.accent,
-                      backgroundColor: Colors.white.withValues(alpha: .10),
+                    Row(
+                      spacing: 6,
+                      children: [
+                        _stat('Lv $level', 'Level'),
+                        _stat('${p.memberCount}/${clan.maxMembers}', 'Anggota'),
+                        _stat(ribuan(p.weeklyXp), 'Minggu ini'),
+                        _stat(
+                          p.weeklyRank == null ? '—' : '#${p.weeklyRank}',
+                          'Peringkat',
+                        ),
+                      ],
                     ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          xpLabel,
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(50),
+                      child: LinearProgressIndicator(
+                        value: p.progress,
+                        minHeight: 5,
+                        color: K.accent,
+                        backgroundColor: Colors.white.withValues(alpha: .10),
                       ),
-                      Text(
-                        '+${ribuan(p.weeklyXp)} minggu ini',
-                        style: TextStyle(
-                          color: aksen,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (p.topContributors.isNotEmpty)
+                    ),
                     Row(
                       children: [
-                        for (final k in p.topContributors.take(3)) ...[
-                          FramedAvatar(
-                            url: k.avatarUrl,
-                            size: 30,
-                            frameId: k.avatarFrame,
-                            userId: k.userId,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
+                        Expanded(
                           child: Text(
-                            'Kontributor clan',
-                            style: TextStyle(
+                            xpLabel,
+                            style: const TextStyle(
                               color: K.muted,
                               fontSize: 11,
-                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+                        ),
+                        Text(
+                          '+${ribuan(p.weeklyXp)} minggu ini',
+                          style: TextStyle(
+                            color: aksen,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                ],
+                    if (p.topContributors.isNotEmpty)
+                      Row(
+                        children: [
+                          for (final k in p.topContributors.take(3)) ...[
+                            FramedAvatar(
+                              url: k.avatarUrl,
+                              size: 30,
+                              frameId: k.avatarFrame,
+                              userId: k.userId,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Text(
+                              'Kontributor clan',
+                              style: TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2196,107 +2205,115 @@ class BannerClanProfil extends StatelessWidget {
           ],
         ),
       ),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          children: [
-            if (clan.bannerUrl.isNotEmpty)
-              SizedBox(
-                height: 80,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      clan.bannerUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x1F000000), Color(0xCC12101F)],
+      child: AliranWarnaClan(
+        warna: aksen,
+        asal: const Alignment(-.75, -.2),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            children: [
+              if (clan.bannerUrl.isNotEmpty)
+                SizedBox(
+                  height: 80,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        clan.bannerUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x1F000000), Color(0xCC12101F)],
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  spacing: 12,
+                  children: [
+                    Row(
+                      children: [
+                        PlatClan(
+                          tag: clan.tag,
+                          emblem: clan.emblem,
+                          warna: aksen,
+                          warnaHex: clan.warnaHex,
+                          tier: kodeTierClanDariLevel(level),
+                          level: level,
+                          tinggi: 41,
+                          hidup: true,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 3,
+                            children: [
+                              Text(
+                                clan.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Lv $level',
+                                    style: const TextStyle(
+                                      color: K.gold,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      ' · ${namaTingkatClanDariLevel(level)} · $kebijakan',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: K.muted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      spacing: 6,
+                      children: [
+                        stat('Lv $level', 'Level'),
+                        stat(
+                          '${clan.memberCount}/${clan.maxMembers}',
+                          'Anggota',
+                        ),
+                        stat(ribuan(clan.totalXp), 'Total EXP'),
+                      ],
                     ),
                   ],
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                spacing: 12,
-                children: [
-                  Row(
-                    children: [
-                      PlatClan(
-                        tag: clan.tag,
-                        emblem: clan.emblem,
-                        warna: aksen,
-                        warnaHex: clan.warnaHex,
-                        tier: kodeTierClanDariLevel(level),
-                        level: level,
-                        tinggi: 41,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
-                          children: [
-                            Text(
-                              clan.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Text(
-                                  'Lv $level',
-                                  style: const TextStyle(
-                                    color: K.gold,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    ' · ${namaTingkatClanDariLevel(level)} · $kebijakan',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    spacing: 6,
-                    children: [
-                      stat('Lv $level', 'Level'),
-                      stat('${clan.memberCount}/${clan.maxMembers}', 'Anggota'),
-                      stat(ribuan(clan.totalXp), 'Total EXP'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

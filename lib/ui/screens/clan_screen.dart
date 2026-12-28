@@ -63,9 +63,8 @@ AksiGabungClan aksiGabungClan({
 bool clanPenuh(Clan clan) =>
     clan.maxMembers > 0 && clan.memberCount >= clan.maxMembers;
 
-/// Hub Clan (`ClanHubScreen` Kotlin): judul Clan/Kelola Clan/Gacha Clan,
-/// tombol + Buat Clan bila belum punya clan, tab Daftar Clan/Clan Saya/
-/// Gacha bila sudah anggota. Kembali: Kelola → tutup, tab lain → Daftar.
+/// Hub Clan: selalu membuka peringkat clan lebih dulu. Anggota masuk ke
+/// clannya lewat banner di atas; yang belum punya clan bisa membuat.
 class ClanScreen extends StatefulWidget {
   const ClanScreen({super.key});
   @override
@@ -151,36 +150,12 @@ class _ClanScreenState extends State<ClanScreen> {
   @override
   Widget build(BuildContext context) {
     final me = _me;
-    if (me?.clan != null) {
-      return ClanRumah(
-        key: ValueKey('rumah-$_refresh'),
-        me: me!,
-        onChanged: _segarkan,
-        onPeringkat: () => openPage(
-          context,
-          ScaffoldClan(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(title: const Text('Cari Clan')),
-            body: _DaftarClan(
-              me: me,
-              meLoading: false,
-              meError: null,
-              config: _config,
-              onRetryMe: _segarkan,
-              onOpenCreate: _buatClan,
-              onOpenClanKu: () => Navigator.of(context).maybePop(),
-              onChanged: _segarkan,
-            ),
-          ),
-        ),
-      );
-    }
     return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Cari Clan'),
+        title: const Text('Peringkat Clan'),
         actions: [
-          if (!_meLoading)
+          if (!_meLoading && me?.clan == null)
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
@@ -197,10 +172,17 @@ class _ClanScreenState extends State<ClanScreen> {
         config: _config,
         onRetryMe: _segarkan,
         onOpenCreate: _buatClan,
-        onOpenClanKu: () {},
+        onOpenClanKu: _bukaClanKu,
         onChanged: _segarkan,
       ),
     );
+  }
+
+  Future<void> _bukaClanKu() async {
+    final me = _me;
+    if (me?.clan == null) return;
+    await openPage(context, ClanRumah(me: me!, onChanged: _segarkan));
+    if (mounted) _segarkan();
   }
 }
 

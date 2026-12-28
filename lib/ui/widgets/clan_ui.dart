@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'clan_aliran.dart';
+
 import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
@@ -313,10 +315,9 @@ String ribuan(int n) =>
 
 /// Pembaca path SVG (M L H V C S Q T A Z) untuk gambar emblem.
 Path bacaPath(String d) {
-  final t = RegExp(r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)')
-      .allMatches(d)
-      .map((m) => m[0]!)
-      .toList();
+  final t = RegExp(
+    r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
+  ).allMatches(d).map((m) => m[0]!).toList();
   final p = Path()..fillType = PathFillType.evenOdd;
   var i = 0;
   var cmd = '';
@@ -875,8 +876,9 @@ void _gambarMotif(
         pusat,
         r * .76,
         Paint()
-          ..shader = RadialGradient(colors: [Colors.white, terang, warna])
-              .createShader(Rect.fromCircle(center: pusat, radius: r * .76)),
+          ..shader = RadialGradient(
+            colors: [Colors.white, terang, warna],
+          ).createShader(Rect.fromCircle(center: pusat, radius: r * .76)),
       );
   }
 }
@@ -1491,7 +1493,11 @@ class PlatClan extends StatelessWidget {
     this.tinggi = 56,
     this.tier = '',
     this.warnaHex,
+    this.hidup = false,
   });
+
+  /// `true`: warna dan kilau badge bergerak.
+  final bool hidup;
   final String tag, emblem, tier;
   final Color warna;
   final String? warnaHex;
@@ -1561,18 +1567,36 @@ class PlatClan extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: CustomPaint(
-              painter: _PlatClanPainter(
-                indeksStyle: _indeksStyle,
-                levelOrnamen: _levelOrnamen,
-                motif: _motifEmblem(emblem, _indeksStyle),
-                warnaDasar: _warnaDasar,
-                gaya: _gaya,
-                ornamen: ornamen,
-                ekstraKiri: ekstraKiri,
-                fase: _faseDiam,
-              ),
-            ),
+            child: hidup
+                ? DetakClan(
+                    builder: (_, detak) => AnimatedBuilder(
+                      animation: detak,
+                      builder: (_, _) => CustomPaint(
+                        painter: _PlatClanPainter(
+                          indeksStyle: _indeksStyle,
+                          levelOrnamen: _levelOrnamen,
+                          motif: _motifEmblem(emblem, _indeksStyle),
+                          warnaDasar: _warnaDasar,
+                          gaya: _gaya,
+                          ornamen: ornamen,
+                          ekstraKiri: ekstraKiri,
+                          fase: detak.value,
+                        ),
+                      ),
+                    ),
+                  )
+                : CustomPaint(
+                    painter: _PlatClanPainter(
+                      indeksStyle: _indeksStyle,
+                      levelOrnamen: _levelOrnamen,
+                      motif: _motifEmblem(emblem, _indeksStyle),
+                      warnaDasar: _warnaDasar,
+                      gaya: _gaya,
+                      ornamen: ornamen,
+                      ekstraKiri: ekstraKiri,
+                      fase: _faseDiam,
+                    ),
+                  ),
           ),
           Positioned(
             left: ekstraKiri + diameter + jarakTag + tinggi * .04,
@@ -1607,7 +1631,7 @@ class PlatClan extends StatelessWidget {
   }
 }
 
-/// Pose tetap badge: tidak ada animasi.
+/// Pose badge saat diam.
 const _faseDiam = .12;
 
 class _PlatClanPainter extends CustomPainter {

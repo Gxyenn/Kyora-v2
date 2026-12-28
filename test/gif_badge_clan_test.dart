@@ -16,6 +16,7 @@ import 'package:kyora/ui/widgets/clan_badge.dart';
 import 'package:kyora/ui/widgets/common.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kyora/ui/widgets/clan_aliran.dart';
 
 Uint8List _bytes(String kepala, [int ukuran = 64]) {
   final b = Uint8List(ukuran);
@@ -24,6 +25,8 @@ Uint8List _bytes(String kepala, [int ukuran = 64]) {
 }
 
 void main() {
+  setUpAll(() => DetakClan.aktif = false);
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
