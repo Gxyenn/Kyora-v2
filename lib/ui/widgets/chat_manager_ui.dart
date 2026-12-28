@@ -40,26 +40,33 @@ class _PelukisIkonPesan extends CustomPainter {
   final IkonPesan jenis;
   final Color warna;
 
+  // Dua lapis seperti ikon navbar aktif: dasar aksen, lalu bentuk putih yang
+  // detailnya berlubang sehingga tampak berwarna aksen.
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.saveLayer(Offset.zero & size, Paint());
+    _gambar(canvas, size, true);
+    _gambar(canvas, size, false);
+  }
+
+  void _gambar(Canvas canvas, Size size, bool dasar) {
+    dasar ? canvas.save() : canvas.saveLayer(Offset.zero & size, Paint());
     canvas.scale(size.width / 24, size.height / 24);
     final garis = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = warna
-      ..blendMode = BlendMode.xor;
-    final isi = Paint()..color = warna;
+      ..color = dasar ? Colors.transparent : warna
+      ..blendMode = dasar ? BlendMode.srcOver : BlendMode.xor;
+    final isi = Paint()..color = dasar ? K.action : warna;
     final tepi = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeJoin = StrokeJoin.round
-      ..color = warna;
+      ..color = dasar ? Colors.transparent : warna;
     final penuh = Paint()
-      ..color = warna
-      ..blendMode = BlendMode.xor;
+      ..color = dasar ? Colors.transparent : warna
+      ..blendMode = dasar ? BlendMode.srcOver : BlendMode.xor;
 
     void bentuk(Path p) {
       canvas.drawPath(p, isi);

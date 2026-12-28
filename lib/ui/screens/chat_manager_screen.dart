@@ -294,13 +294,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   /// Tombol tulis: kembali ke atas lalu fokus ke kolom cari.
-  Future<void> _tulisPesan() async {
-    _pilihTampilan(2);
-    if (_gulir.hasClients) _gulir.jumpTo(0);
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted) _fokusCari.requestFocus();
-  }
-
   Widget _header(double pad, double ubin) => Padding(
     padding: EdgeInsets.fromLTRB(pad, 10, pad, 6),
     child: Row(
@@ -440,7 +433,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   Widget build(BuildContext context) {
     final dimens = KyoraDimensScope.of(context);
     final pad = dimens.paddingLayar;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -486,33 +478,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                 ),
               ],
             ),
-            if (!keyboard)
-              Positioned(
-                right: pad,
-                bottom: 16,
-                child: Tooltip(
-                  message: 'Tulis pesan',
-                  child: Material(
-                    color: K.action,
-                    elevation: 6,
-                    borderRadius: BorderRadius.circular(20),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: _tulisPesan,
-                      child: const SizedBox.square(
-                        dimension: 56,
-                        child: Center(
-                          child: GambarIkonPesan(
-                            IkonPesan.tulis,
-                            size: 26,
-                            warna: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
