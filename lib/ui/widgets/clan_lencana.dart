@@ -112,126 +112,411 @@ const ikonTukangClan = <List<String>>[
   ],
 ];
 
-/// Logam bingkai, naik tiap 4 style: besi, tembaga, perak, emas, platina.
-const _logam = <(Color, Color, Color)>[
-  (Color(0xFFD5DAE1), Color(0xFF8B93A1), Color(0xFF4B5261)),
-  (Color(0xFFF6C9A0), Color(0xFFC07A45), Color(0xFF71401F)),
-  (Color(0xFFFFFFFF), Color(0xFFBCC7D8), Color(0xFF66748C)),
-  (Color(0xFFFFEFA8), Color(0xFFEDAE1C), Color(0xFF8F5607)),
-  (Color(0xFFFFFFFF), Color(0xFFFFD766), Color(0xFF8C6BE0)),
+/// Ukiran gelap di atas ikon (alur, sekrup, pegangan), satu per style.
+const ukiranTukangClan = <List<String>>[
+  ['M7.5 5 H16.5 V5.8 H7.5 Z', 'M11.6 9 H12.4 V16 H11.6 Z'],
+  [
+    'M11 3.6 H13 V6.4 H11 Z',
+    'M10 12.3 L14 11 V11.8 L10 13.1 Z',
+    'M10 16.3 L14 15 V15.8 L10 17.1 Z',
+  ],
+  ['M10 4 H10.9 V10 H10 Z', 'M13.1 4 H14 V10 H13.1 Z'],
+  [
+    'M8.6 4 H9.6 V9 H8.6 Z',
+    'M9.5 15 H13.5 V16 H9.5 Z',
+    'M9.5 17.5 H13.5 V18.5 H9.5 Z',
+  ],
+  ['M12 11.5 A1.3 1.3 0 1 0 12 14.1 A1.3 1.3 0 1 0 12 11.5 Z'],
+  ['M11.3 13 H12.7 V18 H11.3 Z'],
+  ['M3.5 10 H14.5 V10.9 H3.5 Z', 'M17 8 H18 V9 H17 Z', 'M17 15 H18 V16 H17 Z'],
+  ['M11 10.5 A1.5 1.5 0 1 0 11 13.5 A1.5 1.5 0 1 0 11 10.5 Z'],
+  [
+    'M6 10.6 H18 V11.4 H6 Z',
+    'M9.6 14 H10.3 V18 H9.6 Z',
+    'M13.7 14 H14.4 V18 H13.7 Z',
+  ],
+  ['M11.5 13 H12.5 V19 H11.5 Z'],
+  ['M11 17 H14 V18 H11 Z', 'M11 19 H14 V20 H11 Z'],
+  ['M10.5 8 H13.5 V9 H10.5 Z', 'M10.5 19 H13.5 V20 H10.5 Z'],
+  ['M6 7 H9 V8 H6 Z', 'M6 9.5 H9 V10.5 H6 Z'],
+  ['M5 14.5 H19 V15.5 H5 Z'],
+  [
+    'M12 6.5 A6 6 0 1 0 12 18.5 A6 6 0 1 0 12 6.5 Z '
+        'M12 7.3 A5.2 5.2 0 1 0 12 17.7 A5.2 5.2 0 1 0 12 7.3 Z',
+  ],
+  ['M5 7.2 H19 V8 H5 Z'],
+  [
+    'M18 17.5 A1 1 0 1 0 18 19.5 A1 1 0 1 0 18 17.5 Z',
+    'M6 18 A1 1 0 1 0 6 20 A1 1 0 1 0 6 18 Z',
+  ],
+  ['M12 5.8 A1.2 1.2 0 1 0 12 8.2 A1.2 1.2 0 1 0 12 5.8 Z'],
+  ['M8 3 H9 V10 H8 Z', 'M15 3 H16 V10 H15 Z'],
+  ['M7 15.5 H17 V16.3 H7 Z', 'M12 6 L13.2 8 L12 10 L10.8 8 Z'],
 ];
 
-/// Medali badge level: statis, tanpa animasi. Medali bulat dengan sayap di
-/// kiri dan mahkota di puncak; makin tinggi style, helai sayap, ujung
-/// mahkota, dan logamnya (tiap 4 style) makin mewah. [peringkat] I–V tampil
-/// sebagai titik. [isiTengah] menggantikan ikon perkakas (logo gacha).
+/// Ruang tambahan di kiri medali; sayap makin panjang tiap style.
+double ruangSayapClan(double tinggi, int style) =>
+    tinggi * (.1 + .2 * style.clamp(0, 19) / 19);
+
+/// Panjang pita tambahan di kanan tag; bertambah tiap style.
+double ekorPitaClan(double tinggi, int style) =>
+    tinggi * (.2 + .6 * style.clamp(0, 19) / 19);
+
+Color _terang(Color w) => Color.lerp(w, Colors.white, .65)!;
+Color _gelap(Color w) => Color.lerp(w, Colors.black, .5)!;
+Color _pekat(Color w) => Color.lerp(w, Colors.black, .82)!;
+
+Paint _garis(Color warna, double tebal) => Paint()
+  ..style = PaintingStyle.stroke
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round
+  ..strokeWidth = tebal
+  ..color = warna;
+
+Path _ketupat(Offset o, double lebar, double tinggi) => Path()
+  ..addPolygon([
+    o.translate(0, -tinggi),
+    o.translate(lebar, 0),
+    o.translate(0, tinggi),
+    o.translate(-lebar, 0),
+  ], true);
+
+/// Permata dua sisi: terang di kiri, gelap di kanan.
+void _permata(Canvas canvas, Offset o, double r, Color warna) {
+  final bentuk = _ketupat(o, r * .75, r);
+  canvas.drawPath(bentuk, Paint()..color = _gelap(warna));
+  canvas.drawPath(
+    Path()..addPolygon([
+      o.translate(0, -r),
+      o.translate(0, r),
+      o.translate(-r * .75, 0),
+    ], true),
+    Paint()..color = _terang(warna),
+  );
+  canvas.drawPath(bentuk, _garis(Colors.white, r * .14));
+}
+
+/// Bentuk pita utama; ujungnya bergilir lima macam: runcing, ekor walet,
+/// bertingkat, bilah lengkung, dan kristal.
+Path pitaClan({
+  required int style,
+  required double kiri,
+  required double ujung,
+  required double cy,
+  required double tinggi,
+}) {
+  final atas = cy - tinggi / 2;
+  final bawah = cy + tinggi / 2;
+  final d = tinggi * .45;
+  final p = Path()..moveTo(kiri, atas);
+  switch (style % 5) {
+    case 0:
+      p
+        ..lineTo(ujung - d, atas)
+        ..lineTo(ujung, cy)
+        ..lineTo(ujung - d, bawah);
+    case 1:
+      p
+        ..lineTo(ujung, atas)
+        ..lineTo(ujung - d * .7, cy)
+        ..lineTo(ujung, bawah);
+    case 2:
+      p
+        ..lineTo(ujung - d, atas)
+        ..lineTo(ujung - d, atas + tinggi * .2)
+        ..lineTo(ujung, cy)
+        ..lineTo(ujung - d, bawah - tinggi * .2)
+        ..lineTo(ujung - d, bawah);
+    case 3:
+      p
+        ..lineTo(ujung - d * 1.2, atas)
+        ..quadraticBezierTo(ujung - d * .5, atas, ujung, cy)
+        ..quadraticBezierTo(ujung - d * .5, bawah, ujung - d * 1.2, bawah);
+    default:
+      p
+        ..lineTo(ujung - d, atas)
+        ..lineTo(ujung - d * .35, atas + tinggi * .12)
+        ..lineTo(ujung, cy)
+        ..lineTo(ujung - d * .35, bawah - tinggi * .12)
+        ..lineTo(ujung - d, bawah);
+  }
+  return p
+    ..lineTo(kiri, bawah)
+    ..close();
+}
+
+/// Lapisan ekor di belakang pita, mulai style ke-4.
+void gambarEkorClan(
+  Canvas canvas, {
+  required int style,
+  required double kiri,
+  required double ujung,
+  required double cy,
+  required double tinggi,
+  required Color warna,
+}) {
+  if (style < 3) return;
+  final x = ujung + tinggi * .28;
+  final ekor = Path()
+    ..addPolygon([
+      Offset(kiri, cy - tinggi * .34),
+      Offset(x, cy - tinggi * .34),
+      Offset(x - tinggi * .24, cy),
+      Offset(x, cy + tinggi * .34),
+      Offset(kiri, cy + tinggi * .34),
+    ], true);
+  canvas.drawPath(ekor, Paint()..color = _gelap(warna));
+  canvas.drawPath(ekor, _garis(_terang(warna), tinggi * .035));
+}
+
+/// Motif, garis tepi, dan permata pita. Motif berganti tiap 4 style: polos,
+/// garis miring, sirip, ketupat, lalu pancaran.
+void gambarHiasanPitaClan(
+  Canvas canvas, {
+  required int style,
+  required Path pita,
+  required double kiri,
+  required double ujung,
+  required double cy,
+  required double tinggi,
+  required Color warna,
+}) {
+  final atas = cy - tinggi / 2;
+  final bawah = cy + tinggi / 2;
+  final motif = _garis(Colors.white.withValues(alpha: .2), tinggi * .05);
+  canvas.save();
+  canvas.clipPath(pita);
+  switch (style ~/ 4) {
+    case 1:
+      for (var x = kiri; x < ujung; x += tinggi * .28) {
+        canvas.drawLine(Offset(x, bawah), Offset(x + tinggi * .4, atas), motif);
+      }
+    case 2:
+      for (var x = kiri; x < ujung; x += tinggi * .32) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, atas)
+            ..lineTo(x + tinggi * .24, cy)
+            ..lineTo(x, bawah),
+          motif,
+        );
+      }
+    case 3:
+      for (var x = kiri; x < ujung; x += tinggi * .34) {
+        canvas.drawPath(_ketupat(Offset(x, cy), tinggi * .17, tinggi * .3), motif);
+      }
+    case 4:
+      for (var i = -4; i <= 4; i++) {
+        canvas.drawLine(
+          Offset(kiri, cy),
+          Offset(ujung, cy + i * tinggi * .34),
+          motif,
+        );
+      }
+  }
+  // Kilap kaca di separuh atas.
+  canvas.drawRect(
+    Rect.fromLTRB(kiri, atas, ujung, cy - tinggi * .08),
+    Paint()..color = Colors.white.withValues(alpha: .13),
+  );
+  canvas.restore();
+  if (style >= 2) {
+    canvas.drawPath(pita, _garis(_terang(warna), tinggi * .06));
+  }
+  if (style >= 12) {
+    for (final y in [atas + tinggi * .14, bawah - tinggi * .14]) {
+      canvas.drawLine(
+        Offset(kiri, y),
+        Offset(ujung - tinggi * .6, y),
+        _garis(_terang(warna).withValues(alpha: .8), tinggi * .03),
+      );
+    }
+  }
+  if (style >= 6) {
+    _permata(
+      canvas,
+      Offset(ujung - tinggi * .34, cy),
+      tinggi * (style >= 16 ? .2 : .15),
+      warna,
+    );
+  }
+}
+
+/// Medali badge level: statis, seluruhnya mengikuti [warna] badge. Bingkai
+/// berganti tiap 4 style; sayap, mahkota, paku, dan liontin bertambah
+/// bertahap. [isiTengah] menggantikan ikon perkakas (logo gacha).
 void gambarMedaliLevel(
   Canvas canvas, {
   required Offset pusat,
   required double r,
   required int style,
-  required int peringkat,
   required Color warna,
   required Path Function(String) bacaPath,
   void Function()? isiTengah,
 }) {
   final s = style.clamp(0, 19);
-  final (terang, tengah, gelap) = _logam[s ~/ 4];
+  final terang = _terang(warna);
+  final gelap = _gelap(warna);
+  final pekat = _pekat(warna);
   final kotak = Rect.fromCircle(center: pusat, radius: r * 1.25);
   Paint logam([bool balik = false]) => Paint()
     ..shader = LinearGradient(
       begin: balik ? Alignment.bottomRight : Alignment.topLeft,
       end: balik ? Alignment.topLeft : Alignment.bottomRight,
-      colors: [terang, tengah, gelap],
+      colors: [terang, warna, gelap],
     ).createShader(kotak);
   Offset di(double x, double y) => pusat + Offset(x * r, y * r);
 
-  // Sayap melengkung di kiri: 0 sampai 4 helai.
-  final helai = s < 2 ? 0 : (s < 6 ? 2 : (s < 12 ? 3 : 4));
-  for (var i = 0; i < helai; i++) {
-    final y = -.5 + i * (1.2 / math.max(1, helai - 1));
-    final panjang = 1.3 - i * .06;
-    canvas.drawPath(
-      Path()
-        ..moveTo(di(-.6, y - .2).dx, di(-.6, y - .2).dy)
+  // Sayap: 0 sampai 5 bulu, makin panjang; selang-seling lengkung dan bilah.
+  final bulu = s < 2 ? 0 : (s < 6 ? 2 : (s < 10 ? 3 : (s < 15 ? 4 : 5)));
+  final panjang = 1.25 + .5 * s / 19;
+  for (var i = bulu - 1; i >= 0; i--) {
+    final t = i / math.max(1, bulu - 1);
+    final y = -.5 + t;
+    final x = -(panjang - .28 * t);
+    final ujung = di(x, y - .34);
+    final Path p;
+    if (s.isEven) {
+      p = Path()
+        ..moveTo(di(-.6, y - .18).dx, di(-.6, y - .18).dy)
         ..quadraticBezierTo(
-          di(-1.2, y - .1).dx,
-          di(-1.2, y - .1).dy,
-          di(-panjang, y - .42).dx,
-          di(-panjang, y - .42).dy,
+          di(-1.1, y - .08).dx,
+          di(-1.1, y - .08).dy,
+          ujung.dx,
+          ujung.dy,
         )
         ..quadraticBezierTo(
-          di(-panjang, y + .24).dx,
-          di(-panjang, y + .24).dy,
-          di(-.6, y + .26).dx,
-          di(-.6, y + .26).dy,
+          di(x + .02, y + .18).dx,
+          di(x + .02, y + .18).dy,
+          di(-.6, y + .24).dx,
+          di(-.6, y + .24).dy,
         )
-        ..close(),
-      logam(),
+        ..close();
+    } else {
+      p = Path()
+        ..addPolygon([
+          di(-.6, y - .2),
+          ujung,
+          di(x * .82, y - .06),
+          di(x * .9, y + .06),
+          di(-.6, y + .22),
+        ], true);
+    }
+    canvas.drawPath(p, logam());
+    canvas.drawPath(p, _garis(pekat, r * .045));
+    canvas.drawLine(
+      di(-.7, y + .02),
+      Offset.lerp(di(-.7, y + .02), ujung, .7)!,
+      _garis(terang, r * .035),
     );
   }
 
-  canvas.drawCircle(pusat, r * 1.04, logam());
-  canvas.drawCircle(pusat, r * .9, logam(true));
+  Path segi(int n, double luar, [double? dalam]) {
+    final titik = dalam == null ? n : n * 2;
+    return Path()..addPolygon([
+      for (var i = 0; i < titik; i++)
+        pusat +
+            Offset.fromDirection(
+              -math.pi / 2 + i * 2 * math.pi / titik,
+              r * (dalam != null && i.isOdd ? dalam : luar),
+            ),
+    ], true);
+  }
+
+  final bingkai = switch (s ~/ 4) {
+    0 => Path()..addOval(Rect.fromCircle(center: pusat, radius: r * 1.03)),
+    1 => segi(6, 1.13),
+    2 => segi(8, 1.12),
+    3 => segi(12, 1.16, 1.0),
+    _ => segi(16, 1.22, 1.0),
+  };
+  canvas.drawPath(bingkai, logam());
+  canvas.drawPath(bingkai, _garis(pekat, r * .06));
+  canvas.drawCircle(pusat, r * .9, Paint()..color = gelap);
+  canvas.drawCircle(pusat, r * .84, logam(true));
   canvas.drawCircle(
     pusat,
-    r * .78,
+    r * .74,
     Paint()
       ..shader = RadialGradient(
-        colors: [
-          Color.lerp(warna, const Color(0xFF1A162D), .55)!,
-          const Color(0xFF110E1C),
-        ],
-      ).createShader(kotak),
+        center: const Alignment(0, -.35),
+        colors: [Color.lerp(warna, Colors.black, .6)!, pekat],
+      ).createShader(Rect.fromCircle(center: pusat, radius: r * .74)),
   );
+  canvas.drawArc(
+    Rect.fromCircle(center: pusat, radius: r * .79),
+    math.pi * 1.1,
+    math.pi * .55,
+    false,
+    _garis(Colors.white.withValues(alpha: .75), r * .045),
+  );
+  // Paku keling: 0, 2, 4, lalu 6 di tiap kelompok bingkai.
+  final paku = (s % 4) * 2;
+  for (var i = 0; i < paku; i++) {
+    final o = pusat +
+        Offset.fromDirection(math.pi / 2 + (i + .5) * 2 * math.pi / paku, r * .92);
+    canvas.drawCircle(o, r * .085, Paint()..color = pekat);
+    canvas.drawCircle(o, r * .048, Paint()..color = Colors.white);
+  }
 
-  // Mahkota: mulai style ke-2, lima ujung mulai style 10.
-  if (s >= 1) {
-    final ujung = s >= 9 ? 5 : 3;
-    final lebar = s >= 9 ? .82 : .66;
-    const dasar = -.74, puncak = -1.25, lembah = -.95;
-    final titik = <Offset>[di(-lebar * .8, dasar)];
+  // Liontin di bawah medali.
+  if (s >= 10) {
+    _permata(canvas, di(0, 1.02), r * .22, warna);
+    if (s >= 15) {
+      _permata(canvas, di(-.36, .98), r * .14, warna);
+      _permata(canvas, di(.36, .98), r * .14, warna);
+    }
+  }
+
+  // Mahkota: 3, 5, lalu 7 ujung.
+  if (s >= 4) {
+    final ujung = s < 8 ? 3 : (s < 14 ? 5 : 7);
+    final lebar = s < 8 ? .5 : (s < 14 ? .66 : .82);
+    final jarak = 2 * lebar / (ujung - 1);
+    final titik = <Offset>[di(-lebar * .82, -.8)];
     for (var i = 0; i < ujung; i++) {
-      final x = -lebar + i * 2 * lebar / (ujung - 1);
-      titik.add(di(x, i == ujung ~/ 2 ? puncak : puncak + .12));
-      if (i < ujung - 1) titik.add(di(x + lebar / (ujung - 1), lembah));
+      final x = -lebar + i * jarak;
+      final dariTengah = (i - ujung ~/ 2).abs() / (ujung ~/ 2);
+      titik.add(di(x, -1.25 + .14 * dariTengah));
+      if (i < ujung - 1) titik.add(di(x + jarak / 2, -.96));
     }
-    titik.add(di(lebar * .8, dasar));
-    canvas.drawPath(Path()..addPolygon(titik, true), logam());
-    if (s >= 4) {
-      canvas.drawCircle(
-        di(0, -.9),
-        r * .09,
-        Paint()..color = const Color(0xFFE5484D),
-      );
-    }
+    titik.add(di(lebar * .82, -.8));
+    final mahkota = Path()..addPolygon(titik, true);
+    canvas.drawPath(mahkota, logam());
+    canvas.drawPath(mahkota, _garis(pekat, r * .045));
+    canvas.drawLine(
+      di(-lebar * .75, -.89),
+      di(lebar * .75, -.89),
+      _garis(terang, r * .05),
+    );
+    if (s >= 12) _permata(canvas, di(0, -1.04), r * .15, warna);
   }
 
   if (isiTengah != null) {
     isiTengah();
-  } else {
-    final sisi = r * 1.16;
-    canvas.save();
-    canvas.translate(pusat.dx - sisi / 2, pusat.dy - sisi / 2);
-    canvas.scale(sisi / 24);
-    final isi = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Colors.white, Color.lerp(warna, Colors.white, .45)!],
-      ).createShader(const Rect.fromLTWH(0, 0, 24, 24));
-    for (final d in ikonTukangClan[s]) {
-      canvas.drawPath(bacaPath(d), isi);
-    }
-    canvas.restore();
+    return;
   }
-
-  // Titik peringkat I–V di tepi bawah bingkai.
-  final n = peringkat.clamp(1, 5);
-  for (var i = 0; i < n; i++) {
-    final a = math.pi / 2 - (i - (n - 1) / 2) * .34;
-    final o = pusat + Offset.fromDirection(a, r * 1.02);
-    canvas.drawCircle(o, r * .12, Paint()..color = const Color(0xFF110E1C));
-    canvas.drawCircle(o, r * .075, Paint()..color = terang);
+  final sisi = r * 1.04;
+  canvas.save();
+  canvas.translate(pusat.dx - sisi / 2, pusat.dy - sisi / 2);
+  canvas.scale(sisi / 24);
+  canvas.save();
+  canvas.translate(.8, 1.1);
+  for (final d in ikonTukangClan[s]) {
+    canvas.drawPath(bacaPath(d), Paint()..color = Colors.black54);
   }
+  canvas.restore();
+  final isi = Paint()
+    ..shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Colors.white, terang],
+    ).createShader(const Rect.fromLTWH(0, 0, 24, 24));
+  for (final d in ikonTukangClan[s]) {
+    canvas.drawPath(bacaPath(d), isi);
+  }
+  for (final d in ukiranTukangClan[s]) {
+    canvas.drawPath(bacaPath(d), Paint()..color = gelap);
+  }
+  canvas.restore();
 }

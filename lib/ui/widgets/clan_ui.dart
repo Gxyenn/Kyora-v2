@@ -938,7 +938,6 @@ class PlatClan extends StatelessWidget {
       ? indeksStyleClanDariLevel(level)
       : indeksStyleClanDariKode(tier);
 
-  int get _levelOrnamen => level > 0 ? level : levelAwalStyleClan(_indeksStyle);
 
   _GayaWarna? get _gaya => _gayaWarnaClan[warnaHex?.trim().toUpperCase()];
 
@@ -963,7 +962,6 @@ class PlatClan extends StatelessWidget {
 
   _PlatClanPainter _pelukis(double? fase) => _PlatClanPainter(
     style: _indeksStyle,
-    peringkat: peringkatBadgeClanDariLevel(_levelOrnamen),
     logo: _logo.isEmpty ? '' : _motifEmblem(_logo, _indeksStyle),
     warnaDasar: _warnaDasar,
     gaya: _gaya,
@@ -978,7 +976,8 @@ class PlatClan extends StatelessWidget {
       math.min(6, tagTampil.isEmpty ? 4 : tagTampil.length),
     );
     final diameter = tinggi * .8;
-    final ekstraKiri = tinggi * .1;
+    final ekstraKiri = ruangSayapClan(tinggi, _indeksStyle);
+    final ekor = ekorPitaClan(tinggi, _indeksStyle);
     final jarakTag = tinggi * .01;
     // Lebar pita pas isi: diukur dari teks tag yang benar-benar tampil,
     // bukan perkiraan per huruf yang menyisakan ruang kosong di kanan
@@ -999,7 +998,7 @@ class PlatClan extends StatelessWidget {
     )..layout();
     final lebarTeks = math.max(tinggi * .72, pengukur.width);
     final lebarTotal =
-        ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44;
+        ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44 + ekor;
     return SizedBox(
       width: lebarTotal,
       height: tinggi,
@@ -1023,7 +1022,7 @@ class PlatClan extends StatelessWidget {
           ),
           Positioned(
             left: ekstraKiri + diameter + jarakTag + tinggi * .04,
-            right: tinggi * .28,
+            right: tinggi * .28 + ekor,
             top: 0,
             bottom: 0,
             child: Center(
@@ -1057,13 +1056,12 @@ class PlatClan extends StatelessWidget {
 class _PlatClanPainter extends CustomPainter {
   _PlatClanPainter({
     required this.style,
-    required this.peringkat,
     required this.logo,
     required this.warnaDasar,
     required this.gaya,
     required this.fase,
   });
-  final int style, peringkat;
+  final int style;
   final String logo;
   final Color warnaDasar;
   final _GayaWarna? gaya;
@@ -1073,23 +1071,30 @@ class _PlatClanPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final h = size.height, w = size.width;
     final r = h * .4;
-    final cx = h * .1 + r;
+    final cx = ruangSayapClan(h, style) + r;
     final cy = h * .5;
     final pusat = Offset(cx, cy);
 
-    // Pita di kanan medali.
     final tinggiPita = h * .58;
     final atas = cy - tinggiPita / 2;
-    final bawah = cy + tinggiPita / 2;
-    final ujung = w - h * .04;
-    final bahu = ujung - tinggiPita * .44;
-    final pita = Path()
-      ..moveTo(cx, atas)
-      ..lineTo(bahu, atas)
-      ..lineTo(ujung, cy)
-      ..lineTo(bahu, bawah)
-      ..lineTo(cx, bawah)
-      ..close();
+    // Sisakan tempat untuk lapisan ekor di kanan.
+    final ujung = w - h * .2;
+    final pita = pitaClan(
+      style: style,
+      kiri: cx,
+      ujung: ujung,
+      cy: cy,
+      tinggi: tinggiPita,
+    );
+    gambarEkorClan(
+      canvas,
+      style: style,
+      kiri: cx,
+      ujung: ujung,
+      cy: cy,
+      tinggi: tinggiPita,
+      warna: warnaDasar,
+    );
     final g = gaya;
     final panjang = math.max(1.0, ujung - cx);
     final isi = Paint()
@@ -1109,6 +1114,16 @@ class _PlatClanPainter extends CustomPainter {
               ],
             ).createShader(Rect.fromLTWH(cx, atas, panjang, tinggiPita));
     canvas.drawPath(pita, isi);
+    gambarHiasanPitaClan(
+      canvas,
+      style: style,
+      pita: pita,
+      kiri: cx,
+      ujung: ujung,
+      cy: cy,
+      tinggi: tinggiPita,
+      warna: warnaDasar,
+    );
     if (g != null) {
       if (g.denyut) {
         final denyut = math.sin(fase * 2 * math.pi) * .5 + .5;
@@ -1125,36 +1140,12 @@ class _PlatClanPainter extends CustomPainter {
         g.kilau.withValues(alpha: .35 + .65 * kedip),
       );
     }
-    // Garis hias atas-bawah pita (perak mulai style 4, emas mulai style 12)
-    // dan permata ketupat di ujungnya.
-    if (style >= 4) {
-      final garis = Paint()
-        ..strokeWidth = math.max(.8, h * .035)
-        ..color = style >= 12
-            ? const Color(0xFFF5B301)
-            : const Color(0xFFD5DAE1);
-      for (final y in [atas + tinggiPita * .12, bawah - tinggiPita * .12]) {
-        canvas.drawLine(Offset(cx, y), Offset(bahu, y), garis);
-      }
-      final p = Offset(ujung - tinggiPita * .28, cy);
-      final rp = tinggiPita * .13;
-      canvas.drawPath(
-        Path()..addPolygon([
-          p.translate(0, -rp),
-          p.translate(rp, 0),
-          p.translate(0, rp),
-          p.translate(-rp, 0),
-        ], true),
-        Paint()..color = const Color(0xFFF5B301),
-      );
-    }
 
     gambarMedaliLevel(
       canvas,
       pusat: pusat,
       r: r,
       style: style,
-      peringkat: peringkat,
       warna: warnaDasar,
       bacaPath: bacaPath,
       isiTengah: logo.isEmpty
@@ -1166,7 +1157,6 @@ class _PlatClanPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PlatClanPainter o) =>
       o.style != style ||
-      o.peringkat != peringkat ||
       o.logo != logo ||
       o.warnaDasar != warnaDasar ||
       o.gaya != gaya ||
