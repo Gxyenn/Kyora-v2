@@ -26,6 +26,8 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
   AffinityState? _state;
   bool _loading = true, _busy = false;
   int _tab = 0;
+  // Arah geser isi: 1 ke tab kanan, -1 ke tab kiri.
+  int _arah = 1;
   String? _error;
 
   @override
@@ -36,7 +38,8 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      // Muat ulang tidak mengosongkan isi yang sudah tampil.
+      _loading = _state == null;
       _error = null;
     });
     try {
@@ -279,6 +282,95 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     ];
   }
 
+  void _pilihTab(int i) {
+    if (i == _tab) return;
+    setState(() {
+      _arah = i > _tab ? 1 : -1;
+      _tab = i;
+    });
+  }
+
+  Duration get _lama => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 320);
+
+  /// Pil tab dengan penanda yang meluncur ke tab terpilih.
+  Widget _bilahTab() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: SizedBox(
+      height: 34,
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: _lama,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(_tab - 1.0, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / 3,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _pilihTab(i),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: _lama,
+                        style: DefaultTextStyle.of(context).style.copyWith(
+                          color: _tab == i ? Colors.white : K.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        child: Text(const ['Aktif', 'Masuk', 'Keluar'][i]),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Saklar yang hanya muncul di tab yang relevan.
+  Widget _saklar(String judul, bool nilai, ValueChanged<bool>? onChanged) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Material(
+          color: K.surface,
+          borderRadius: BorderRadius.circular(18),
+          child: SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            title: Text(judul, style: const TextStyle(fontSize: 13.5)),
+            value: nilai,
+            onChanged: onChanged,
+          ),
+        ),
+      );
+
+  void _aturPreferensi(bool publik, bool permintaan) => _run(
+    () => context.read<AppState>().cloud.setAffinityPreferences(
+      publicEnabled: publik,
+      requestsEnabled: permintaan,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -306,109 +398,72 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _tab = i),
-                        child: Container(
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            gradient: _tab == i ? K.primaryBrush : null,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            ['Aktif', 'Masuk', 'Keluar'][i],
-                            style: TextStyle(
-                              color: _tab == i ? Colors.white : K.muted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            _bilahTab(),
             const SizedBox(height: 14),
-            if (_tab == 0 && state != null && !_loading) ..._peta(state),
-            if (_loading)
-              const AnimeListSkeleton(count: 4)
-            else if (_error != null)
-              StatusPanel(title: _error!, onRetry: _load)
-            else if (list.isEmpty && _tab != 0)
-              StatusPanel(
-                title: _tab == 0
-                    ? 'Belum ada afinitas aktif'
-                    : _tab == 1
-                    ? 'Tidak ada permintaan masuk'
-                    : 'Tidak ada permintaan keluar',
-                subtitle: 'Tekan tombol + untuk mengundang teman.',
-                icon: KyoraIcons.favoriteBorder,
-              )
-            else
-              for (final e in list)
-                _entry(
-                  e,
-                  _tab == 0 ? 'active' : (_tab == 1 ? 'incoming' : 'outgoing'),
-                ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: K.surface,
-                borderRadius: BorderRadius.circular(18),
+            AnimatedSwitcher(
+              duration: _lama,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (sekarang, lama) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...lama, ?sekarang],
               ),
+              transitionBuilder: (child, animasi) {
+                // Isi baru masuk dari arah tab yang dituju, isi lama keluar
+                // ke arah sebaliknya.
+                final masuk = child.key == ValueKey(_tab);
+                return FadeTransition(
+                  opacity: animasi,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: Offset((masuk ? _arah : -_arah) * .18, 0),
+                      end: Offset.zero,
+                    ).animate(animasi),
+                    child: child,
+                  ),
+                );
+              },
               child: Column(
+                key: ValueKey(_tab),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
+                  if (_tab == 0 && state != null && !_loading) ..._peta(state),
+                  if (_loading)
+                    const AnimeListSkeleton(count: 4)
+                  else if (_error != null)
+                    StatusPanel(title: _error!, onRetry: _load)
+                  else if (list.isEmpty && _tab != 0)
+                    StatusPanel(
+                      title: _tab == 1
+                          ? 'Tidak ada permintaan masuk'
+                          : 'Tidak ada permintaan keluar',
+                      subtitle: 'Tekan tombol + untuk mengundang teman.',
+                      icon: KyoraIcons.favoriteBorder,
+                    )
+                  else
+                    for (final e in list)
+                      _entry(
+                        e,
+                        _tab == 0
+                            ? 'active'
+                            : (_tab == 1 ? 'incoming' : 'outgoing'),
+                      ),
+                  if (state != null && _tab == 0)
+                    _saklar(
                       'Tampilkan afinitas di profil',
-                      style: TextStyle(fontSize: 13.5),
+                      state.publicEnabled,
+                      _busy
+                          ? null
+                          : (v) => _aturPreferensi(v, state.requestsEnabled),
                     ),
-                    value: state?.publicEnabled ?? true,
-                    onChanged: state == null || _busy
-                        ? null
-                        : (v) => _run(
-                            () => context
-                                .read<AppState>()
-                                .cloud
-                                .setAffinityPreferences(
-                                  publicEnabled: v,
-                                  requestsEnabled: state.requestsEnabled,
-                                ),
-                          ),
-                  ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
+                  if (state != null && _tab == 1)
+                    _saklar(
                       'Terima permintaan afinitas',
-                      style: TextStyle(fontSize: 13.5),
+                      state.requestsEnabled,
+                      _busy
+                          ? null
+                          : (v) => _aturPreferensi(state.publicEnabled, v),
                     ),
-                    value: state?.requestsEnabled ?? true,
-                    onChanged: state == null || _busy
-                        ? null
-                        : (v) => _run(
-                            () => context
-                                .read<AppState>()
-                                .cloud
-                                .setAffinityPreferences(
-                                  publicEnabled: state.publicEnabled,
-                                  requestsEnabled: v,
-                                ),
-                          ),
-                  ),
                 ],
               ),
             ),
