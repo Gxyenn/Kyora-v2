@@ -1263,10 +1263,9 @@ class _SheetUnduhState extends State<_SheetUnduh> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _KepalaSheet(
-            judul: 'Unduh',
-            subjudul: judul(detail.anime),
-            ikon: KyoraIcons.download,
+          KepalaUnduh(
+            judul: judul(detail.anime),
+            poster: detail.anime.poster,
             onTutup: () => Navigator.pop(context),
           ),
           if (_tersedia.isEmpty)

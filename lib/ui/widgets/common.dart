@@ -405,6 +405,7 @@ class _PosterState extends State<Poster> {
   static const _batasMuat = Duration(seconds: 20);
   int _ulang = 0;
   bool _tampil = false;
+  int? _lebarCache;
   Timer? _jadwal;
   Timer? _pengawas;
 
@@ -449,6 +450,13 @@ class _PosterState extends State<Poster> {
     _jadwal = Timer(Duration(seconds: _ulang < 4 ? 2 << _ulang : 30), () async {
       try {
         await CachedNetworkImage.evictFromCache(url);
+        // Dengan memCacheWidth, gambar di memori berkunci ResizeImage.
+        // Tanpa ini percobaan baru menempel ke unduhan lama yang macet.
+        await ResizeImage.resizeIfNeeded(
+          _lebarCache,
+          null,
+          CachedNetworkImageProvider(url, headers: headerGambarKyora),
+        ).evict();
       } catch (_) {
         // Cache tidak bisa dibersihkan; tetap coba muat lagi.
       }
@@ -518,7 +526,7 @@ class _PosterState extends State<Poster> {
                   // Gambar beranimasi (GIF avatar Premium, foto Google, media
                   // server tanpa ekstensi) jangan di-resize: dekode ukuran
                   // cache membekukan animasinya di bingkai pertama.
-                  memCacheWidth: mungkinBeranimasi(url)
+                  memCacheWidth: _lebarCache = mungkinBeranimasi(url)
                       ? null
                       : (lebarTampil * dpr).round().clamp(1, 900),
                   placeholder: (_, _) => placeholder,
@@ -537,7 +545,7 @@ class _PosterState extends State<Poster> {
                   },
                   errorWidget: (_, _, _) {
                     _jadwalkanUlang();
-                    return _ulang >= _maksUlang ? kosong : placeholder;
+                    return _ulang == 0 ? placeholder : kosong;
                   },
                 );
               },

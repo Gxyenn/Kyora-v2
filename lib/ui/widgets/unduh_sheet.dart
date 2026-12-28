@@ -27,7 +27,71 @@ class JudulUnduh extends StatelessWidget {
   );
 }
 
-/// Pilihan resolusi: satu bilah berisi segmen sama lebar.
+/// Kepala sheet: poster kecil, judul anime, dan tombol tutup.
+class KepalaUnduh extends StatelessWidget {
+  const KepalaUnduh({
+    super.key,
+    required this.judul,
+    required this.poster,
+    required this.onTutup,
+  });
+  final String judul, poster;
+  final VoidCallback onTutup;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Row(
+      spacing: 12,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(width: 46, height: 64, child: Poster(poster)),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              const Text(
+                'Unduh',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                judul,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: K.muted, fontSize: 11.5),
+              ),
+            ],
+          ),
+        ),
+        IconButton.filledTonal(
+          tooltip: 'Tutup',
+          onPressed: onTutup,
+          icon: const Icon(KyoraIcons.close, size: 18),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Keterangan singkat di bawah angka resolusi.
+String _ketResolusi(String k) {
+  final n = int.tryParse(RegExp(r'\d+').stringMatch(k) ?? '');
+  if (n == null) return '';
+  return n <= 480
+      ? 'Hemat'
+      : n <= 720
+      ? 'Jernih'
+      : 'Tajam';
+}
+
+/// Pilihan resolusi: kartu sama lebar, yang terpilih berwarna penuh.
 class PilihanResolusi extends StatelessWidget {
   const PilihanResolusi({
     super.key,
@@ -40,40 +104,50 @@ class PilihanResolusi extends StatelessWidget {
   final ValueChanged<String> onPilih;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: GayaClan.kartu(),
-    child: Row(
-      children: [
-        for (final k in pilihan)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onPilih(k),
-              child: Container(
-                height: 40,
-                alignment: Alignment.center,
-                decoration: k == terpilih
-                    ? GayaClan.kartuUtama(radius: 16)
-                    : null,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    k,
-                    style: TextStyle(
-                      color: k == terpilih ? K.text : K.muted,
-                      fontSize: 13,
-                      fontWeight: k == terpilih
-                          ? FontWeight.w800
-                          : FontWeight.w600,
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      for (final k in pilihan)
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onPilih(k),
+            child: Container(
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                gradient: k == terpilih ? K.primaryBrush : null,
+                color: k == terpilih ? null : K.kartuTipis,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      k,
+                      style: TextStyle(
+                        color: k == terpilih ? Colors.white : K.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                ),
+                  if (_ketResolusi(k).isNotEmpty)
+                    Text(
+                      _ketResolusi(k),
+                      style: TextStyle(
+                        color: k == terpilih ? Colors.white70 : K.muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-      ],
-    ),
+        ),
+    ],
   );
 }
 
@@ -110,13 +184,20 @@ class PetakUnduh extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(
-          episode.label,
-          style: TextStyle(
-            color: aktif ? Colors.white : K.text,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
+        child: Row(
+          spacing: 3,
+          children: [
+            if (aktif)
+              const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+            Text(
+              episode.label,
+              style: TextStyle(
+                color: aktif ? Colors.white : K.text,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -201,17 +282,13 @@ Future<PilihanUnduh?> pilihUnduhan(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                judul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
+              KepalaUnduh(
+                judul: judul,
+                poster: poster,
+                onTutup: () => Navigator.pop(sheet),
               ),
-              const SizedBox(height: 12),
+              const JudulUnduh('Resolusi'),
+              const SizedBox(height: 10),
               PilihanResolusi(
                 pilihan: kualitas,
                 terpilih: q,
