@@ -136,8 +136,8 @@ void main() {
       ),
     );
     expect(find.byType(KyoraMark), findsOneWidget);
-    expect(find.text('Kyora'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 3500));
+    expect(find.text('K'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 5000));
     expect(finished, true);
     await tester.pump();
     await tester.pump();

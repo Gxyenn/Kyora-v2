@@ -43,9 +43,8 @@ void main() {
       MaterialApp(
         theme: K.theme,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(disableAnimations: disableAnimations),
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
           child: child!,
         ),
         home: SplashScreen(
@@ -87,17 +86,16 @@ void main() {
         onSelesai: () => selesai = true,
       );
       expect(find.byType(KyoraMark), findsOneWidget);
-      expect(find.text('Kyora'), findsOneWidget);
-      expect(find.text('Menghubungkan server'), findsOneWidget);
+      expect(find.text('Menghubungkan server'), findsNothing);
       // Awal masuk logo belum terlihat, lalu memudar masuk bertahap.
       expect(opacityLogo(tester), lessThan(0.05));
-      await tester.pump(const Duration(milliseconds: 300));
-      final tengah = opacityLogo(tester);
-      expect(tengah, greaterThan(0.05));
-      expect(tengah, lessThan(1));
-      // Logo sudah penuh terlihat: logo utuh, gerbang masih menunggu health.
-      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(milliseconds: 3400));
+      expect(opacityLogo(tester), inExclusiveRange(0, 1));
+      // Animasi tuntas, server belum: tetap di splash dan tampilkan status.
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump();
       expect(opacityLogo(tester), 1);
+      expect(find.text('Menghubungkan server'), findsOneWidget);
       expect(finished, isFalse);
       // Health menjawab: keluar memudar lalu selesai, tanpa error.
       // Batas loop harus longgar: sisa hold splash (maks 1.150 ms)
@@ -115,6 +113,24 @@ void main() {
       expect(finished, isTrue);
       expect(selesai, isTrue);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('server cepat tetap menunggu animasi tuntas', (tester) async {
+      var selesai = false;
+      var finished = false;
+      await mountSplash(
+        tester,
+        disableAnimations: false,
+        healthCheck: () async => true,
+        onFinished: () => finished = true,
+        onSelesai: () => selesai = true,
+      );
+      await tester.pump(const Duration(milliseconds: 4000));
+      expect(finished, isFalse);
+      for (var i = 0; i < 20 && !selesai; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(selesai, isTrue);
     });
 
     testWidgets('reduced-motion: tampil utuh seketika, gerbang tetap jalan', (
@@ -296,9 +312,7 @@ void main() {
       expect(pil.height, greaterThanOrEqualTo(81));
     });
 
-    testWidgets('podium = BannerTiga, kartu peringkat 66/79', (
-      tester,
-    ) async {
+    testWidgets('podium = BannerTiga, kartu peringkat 66/79', (tester) async {
       final asli = await ukur(
         tester,
         BannerTiga(

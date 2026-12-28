@@ -1179,12 +1179,22 @@ class _ClanKelolaState extends State<ClanKelola> {
   Widget _tabRole() {
     final level = _profil?.level ?? clan.level;
     final saya = context.read<AppState>().user?.id;
-    final dapatDiatur = _anggota.where(
-      (m) =>
-          m.userId != saya &&
-          (peringkatJabatanClan(_role) > peringkatJabatanClan(m.role) ||
-              (_pemilik && m.role == 'leader')),
-    );
+    final dapatDiatur =
+        _anggota
+            .where(
+              (m) =>
+                  m.userId != saya &&
+                  (peringkatJabatanClan(_role) > peringkatJabatanClan(m.role) ||
+                      (_pemilik && m.role == 'leader')),
+            )
+            .toList()
+          ..sort((a, b) {
+            final urut = peringkatJabatanClan(b.role)
+                .compareTo(peringkatJabatanClan(a.role));
+            return urut != 0
+                ? urut
+                : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
     final jumlahLeader = _anggota.where((m) => m.role == 'leader').length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1206,10 +1216,15 @@ class _ClanKelolaState extends State<ClanKelola> {
           ),
         for (final m in dapatDiatur)
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0x1F8A70F2), Color(0x08FFFFFF)],
+              ),
+              border: Border.all(color: const Color(0x1AFFFFFF)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1217,7 +1232,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               children: [
                 Row(
                   children: [
-                    _avatar(m.avatarUrl, 30, m.userId),
+                    _avatar(m.avatarUrl, 42, m.userId),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1416,10 +1431,15 @@ class _ClanKelolaState extends State<ClanKelola> {
     required List<Widget> tombol,
   }) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x1F8A70F2), Color(0x08FFFFFF)],
+      ),
+      border: Border.all(color: const Color(0x1AFFFFFF)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1427,7 +1447,7 @@ class _ClanKelolaState extends State<ClanKelola> {
       children: [
         Row(
           children: [
-            _avatar(avatar, 38),
+            _avatar(avatar, 44),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

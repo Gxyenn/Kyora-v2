@@ -44,63 +44,19 @@ const double _tinggiDesain = 309;
 double skalaBilah(Rect rect) =>
     math.min(rect.width / _lebarDesain, rect.height / _tinggiDesain);
 
-/// Kemajuan fase [awal]..[akhir] dari animasi logo.
-double _fase(double t, double awal, double akhir, [Curve c = Curves.linear]) =>
-    c.transform(((t - awal) / (akhir - awal)).clamp(0.0, 1.0));
-
 class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.rakit, this.gambar);
-  final double rakit, gambar;
-
-  /// Animasi logo splash: kosong sampai komet bertabrakan, lalu garis bilah
-  /// ditempa dan terisi warna. [gambar] mengikuti 2.200 ms gerakan masuk.
-  void _animasi(Canvas canvas, Size size) {
-    final t = gambar;
-    if (t < .327) return;
-    final (atas, bawah) = bilahKyora(Offset.zero & size);
-    final kotak = atas.getBounds().expandToInclude(bawah.getBounds());
-    final gradien = const LinearGradient(
-      colors: [kBilahAwal, kBilahAkhir],
-    ).createShader(kotak);
-    final gores = _fase(t, .327, .564, Curves.easeOutCubic);
-    final isi = _fase(t, .477, .668);
-
-    for (final bilah in [atas, bawah]) {
-      if (isi > 0) {
-        canvas.drawPath(
-          bilah,
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, isi)
-            ..shader = gradien,
-        );
-      }
-      if (isi >= 1) continue;
-      final pena = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFDDD6FF).withValues(alpha: 1 - isi);
-      for (final m in bilah.computeMetrics()) {
-        canvas.drawPath(m.extractPath(0, m.length * gores), pena);
-      }
-    }
-  }
+  _MarkPainter(this.rakit);
+  final double rakit;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (gambar < 1) {
-      _animasi(canvas, size);
-      return;
-    }
     final (atas, bawah) = bilahKyora(Offset.zero & size);
     final a = atas.getBounds();
     final b = bawah.getBounds();
     final paint = Paint()
       ..isAntiAlias = true
-      ..shader = const LinearGradient(
-        colors: [kBilahAwal, kBilahAkhir],
-      ).createShader(Rect.fromPoints(a.topLeft, b.bottomRight));
+      ..shader = const LinearGradient(colors: [kBilahAwal, kBilahAkhir])
+          .createShader(Rect.fromPoints(a.topLeft, b.bottomRight));
     final t = rakit;
     final sisa = 1 - t;
     final alfa = t.clamp(0.0, 1.0);
@@ -123,23 +79,19 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) =>
-      old.rakit != rakit || old.gambar != gambar;
+  bool shouldRepaint(_MarkPainter old) => old.rakit != rakit;
 }
 
 /// Monogram Kyora. [rakit] 0 → 1 mempertemukan kedua bilah dari arah berlawanan.
 class KyoraMark extends StatelessWidget {
-  const KyoraMark({super.key, this.size = 40, this.rakit = 1, this.gambar = 1});
+  const KyoraMark({super.key, this.size = 40, this.rakit = 1});
   final double size;
   final double rakit;
-
-  /// 0 → 1 memutar animasi logo penuh (splash).
-  final double gambar;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: CustomPaint(painter: _MarkPainter(rakit, gambar)),
+    child: CustomPaint(painter: _MarkPainter(rakit)),
   );
 }
 
