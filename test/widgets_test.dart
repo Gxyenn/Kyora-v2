@@ -269,7 +269,7 @@ void main() {
     expect(find.byIcon(KyoraIcons.verified), findsNothing);
     expect(find.text('Klaim @username'), findsOneWidget);
     expect(find.text('@nakama'), findsOneWidget);
-    expect(find.text('t******st@example.test'), findsOneWidget);
+    expect(find.textContaining('@example.test'), findsNothing);
     expect(find.text('Lihat Profile'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Keluar'),
