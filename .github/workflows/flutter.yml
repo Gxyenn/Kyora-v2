@@ -41,7 +41,19 @@ jobs:
             grep -E '(error|warning|info) •' analyze.log | head -n 9 | sed 's/^ */::error::/'
             exit 1
           }
-      - run: flutter test --coverage
+      - name: Run flutter test --coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test --coverage --reporter expanded 2>&1 | tee test.log || {
+            # Tampilkan test yang gagal beserta penyebabnya sebagai anotasi.
+            detail=$(grep -A30 -m1 -E 'EXCEPTION CAUGHT|\[E\]' test.log | head -c 3500)
+            detail="${detail//'%'/'%25'}"
+            detail="${detail//$'\n'/'%0A'}"
+            echo "::error title=Test gagal::$detail"
+            grep -E '\[E\]' test.log | head -n 5 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         continue-on-error: true
