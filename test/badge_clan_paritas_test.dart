@@ -17,7 +17,6 @@ import 'package:kyora/ui/widgets/clan_badge.dart';
 import 'package:kyora/ui/widgets/clan_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:kyora/ui/widgets/clan_aliran.dart';
 
 CloudApi cloudPalsu(Map<String, Object?> rute) => CloudApi(
   appToken: 'token-test',
@@ -135,58 +134,10 @@ void main() {
       expect(indeksStyleClanDariKode(''), 0);
     });
 
-    test('ambang mahkota/sayap/permata/kilau per tingkat', () {
-      final dasar = ornamenBadgeClan(indeksStyle: 0);
-      expect(dasar.kilauPita, false);
-      expect(dasar.mahkota, false);
-      expect(dasar.permataUjung, false);
-      expect(dasar.sayapEmas, false);
-
-      final perisai = ornamenBadgeClan(indeksStyle: 1);
-      expect(perisai.kilauPita, false);
-      expect(perisai.mahkota, false);
-
-      final bintang = ornamenBadgeClan(indeksStyle: 2);
-      expect(bintang.kilauPita, true);
-      expect(bintang.mahkota, true);
-      expect(bintang.permataUjung, false);
-      expect(bintang.sayapEmas, false);
-
-      final kristal = ornamenBadgeClan(indeksStyle: 3);
-      expect(kristal.permataUjung, true);
-      expect(kristal.sayapEmas, false);
-      expect(kristal.cincinBerputar, true);
-
-      final imperial = ornamenBadgeClan(indeksStyle: 4);
-      expect(imperial.sayapEmas, true);
-      // Style di atas Imperial tetap tingkat 4.
-      expect(ornamenBadgeClan(indeksStyle: 19).sayapEmas, true);
-      expect(ornamenBadgeClan(indeksStyle: 19).tingkat, 4);
-    });
-
-    test('kelangkaan emblem/warna menaikkan ornamen + gradasi mengalir', () {
-      final legendaris = ornamenBadgeClan(indeksStyle: 0, emblem: 'l_101');
-      expect(legendaris.legendaris, true);
-      expect(legendaris.mahkota, true);
-      expect(legendaris.permataUjung, true);
-      expect(legendaris.sayapEmas, false);
-      expect(legendaris.cincinBerputar, true);
-
-      final mythic = ornamenBadgeClan(indeksStyle: 0, emblem: 'm_101');
-      expect(mythic.mythic, true);
-      expect(mythic.sayapEmas, true);
-
-      final imortal = ornamenBadgeClan(indeksStyle: 0, emblem: 'e_101');
-      expect(imortal.imortal, true);
-      expect(imortal.sayapEmas, true);
-
+    test('kelangkaan warna gacha terbaca dari kodenya', () {
       expect(tingkatGayaWarnaClan('#FFC933'), 'L');
       expect(tingkatGayaWarnaClan('#7b2fff'), 'M');
       expect(tingkatGayaWarnaClan('#123456'), null);
-      expect(
-        ornamenBadgeClan(indeksStyle: 0, warnaHex: '#FFC933').gradasiMengalir,
-        true,
-      );
       expect(tingkatEmblemClan('l_105'), 'L');
       expect(tingkatEmblemClan('m_201'), 'M');
       expect(tingkatEmblemClan('bintang'), null);

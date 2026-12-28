@@ -3,12 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
-import '../../data/lencana_pengguna.dart';
 import '../../data/models.dart' show intOf;
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
-import '../widgets/clan_aliran.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ikon.dart';
 import '../widgets/clan_ui.dart';
@@ -37,7 +35,7 @@ class _ClanRumahState extends State<ClanRumah> {
   ClanDonationReport? _laporan;
   List<ClanMember> _anggota = const [];
   Map<String, ClanContribution> _kontribusi = const {};
-  bool _memuat = true, _klaimJalan = false, _digulir = false;
+  bool _memuat = true, _klaimJalan = false;
   bool _tabDonasi = false;
   String _cari = '', _saring = '';
   int _urut = 0;
@@ -143,148 +141,32 @@ class _ClanRumahState extends State<ClanRumah> {
   Widget _kyrstal([double ukuran = 16]) =>
       Icon(Icons.diamond_rounded, size: ukuran, color: _biruKyrstal);
 
-  /// Hero tanpa kartu: warna clan mengalir dari badge sampai tepi atas layar.
-  Widget _hero() {
-    final c = _clan;
-    final p = _profil;
-    final level = p?.level ?? c.level;
-    final tampil = c.unlockAll ? c.levelBadge : level;
-    final indeks = indeksStyleClanDariLevel(tampil);
-    final warna = warnaHexClan(c.warnaHex, warnaTierClan(indeks));
-    final tingkat = indeks < 19
-        ? 'Badge ${namaTierClan[indeks]} · '
-              '${namaTierClan[indeks + 1]} di Lv ${levelAwalStyleClan(indeks + 1)}'
-        : 'Badge ${namaTierClan[indeks]}';
-    return AliranWarnaClan(
-      warna: warna,
-      asal: const Alignment(-.65, .25),
-      pudar: true,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          MediaQuery.paddingOf(context).top + kToolbarHeight + 4,
-          16,
-          16,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Text(c.name, style: _tebal(28)),
-            Row(
-              spacing: 14,
-              children: [
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: PlatClan(
-                      tag: c.tag,
-                      emblem: c.emblem,
-                      warna: warna,
-                      warnaHex: c.warnaHex,
-                      level: tampil,
-                      tinggi: 66,
-                    ),
-                  ),
-                ),
-                Material(
-                  color: Colors.white.withValues(alpha: .09),
-                  borderRadius: BorderRadius.circular(50),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _bukaTab('badge', 'Badge'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Text('Level $level', style: _tebal(13)),
-                          const Icon(
-                            Icons.help_outline_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Text(
-                    tingkat,
-                    style: const TextStyle(
-                      color: K.secondaryText,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                if (p != null)
-                  Text(
-                    level >= 1000
-                        ? 'Level maksimum'
-                        : '${ringkasAngkaClan(p.xp)} / '
-                              '${ringkasAngkaClan(p.nextLevelXp)} XP',
-                    style: _tebal(12),
-                  ),
-              ],
-            ),
-            LinearProgressIndicator(
-              value: p?.progress ?? 0,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(50),
-              color: warna,
-              backgroundColor: Colors.white.withValues(alpha: .12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// Kas clan; statistik lainnya sudah ada di banner.
+  Widget _treasury() => _kartu(
+    Row(
+      spacing: 8,
+      children: [
+        _kyrstal(20),
+        const Expanded(child: Text('Treasury', style: _redup)),
+        Text(ribuan(_profil?.walletBalance ?? 0), style: _tebal(17)),
+      ],
+    ),
+  );
 
-  Widget _ringkasan() {
-    Widget kolom(String nilai, String label, {bool kyrstal = false}) =>
-        Expanded(
-          child: Column(
-            spacing: 2,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    if (kyrstal) _kyrstal(),
-                    Text(nilai, style: _tebal(17)),
-                  ],
-                ),
-              ),
-              Text(label, style: _redup),
-            ],
+  /// Banner yang sama dengan saat melihat clan lain. Ketuk untuk info badge.
+  Widget _hero() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: HeroClan(
+      profil:
+          _profil ??
+          ClanProfile(
+            clan: _clan,
+            memberCount: _clan.memberCount,
+            level: _clan.level,
           ),
-        );
-    final c = _clan;
-    final rank = _profil?.weeklyRank;
-    return _kartu(
-      Row(
-        spacing: 8,
-        children: [
-          kolom(
-            '${ribuan(_profil?.memberCount ?? c.memberCount)}/${ribuan(c.maxMembers)}',
-            'Anggota',
-          ),
-          kolom(rank == null ? '—' : '#$rank', 'Peringkat'),
-          kolom(ribuan(_profil?.walletBalance ?? 0), 'Treasury', kyrstal: true),
-        ],
-      ),
-    );
-  }
+      onTap: () => _bukaTab('badge', 'Badge'),
+    ),
+  );
 
   /// Progres grade donasi sendiri; ketuk untuk berdonasi.
   Widget _barisGrade() {
@@ -444,13 +326,11 @@ class _ClanRumahState extends State<ClanRumah> {
     );
   }
 
-  /// Pengumuman tersemat (dengan nama penyemat) dan deskripsi clan.
+  /// Pengumuman clan; yang tersemat menampilkan nama penyemat.
   Widget _pengumuman() {
     final c = _clan;
     final sematan = c.bulletinPinned ? c.bulletinText : '';
-    final isi = c.bulletinPinned
-        ? c.description
-        : (c.bulletinText.isNotEmpty ? c.bulletinText : c.description);
+    final isi = c.bulletinPinned ? '' : c.bulletinText;
     if (sematan.isEmpty && isi.isEmpty) return const SizedBox.shrink();
     final penyemat = [
       for (final m in _anggota)
@@ -649,9 +529,16 @@ class _ClanRumahState extends State<ClanRumah> {
           r,
     ]..sort((a, b) => nilai(b).compareTo(nilai(a)));
     Widget sel(Widget anak) => SizedBox(
-      width: 62,
-      child: Align(alignment: Alignment.centerRight, child: anak),
+      width: 60,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: FittedBox(fit: BoxFit.scaleDown, child: anak),
+        ),
+      ),
     );
+    String angka(int n) => n >= 1000000 ? ringkasAngkaClan(n) : ribuan(n);
     return [
       _kartu(
         Column(
@@ -731,18 +618,22 @@ class _ClanRumahState extends State<ClanRumah> {
                       overflow: TextOverflow.ellipsis,
                       style: _tebal(13),
                     ),
-                    ChipRoleClan(r.role),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: ChipRoleClan(r.role),
+                    ),
                   ],
                 ),
               ),
               sel(
                 Text(
-                  '${r.targetMet ? '✓ ' : ''}${ribuan(r.todayDonated)}',
+                  '${r.targetMet ? '✓ ' : ''}${angka(r.todayDonated)}',
                   style: _tebal(12, r.targetMet ? K.success : K.text),
                 ),
               ),
-              sel(Text(ribuan(r.weekDonated), style: _tebal(12))),
-              sel(Text(ribuan(r.totalDonated), style: _tebal(12))),
+              sel(Text(angka(r.weekDonated), style: _tebal(12))),
+              sel(Text(angka(r.totalDonated), style: _tebal(12))),
             ],
           ),
         ),
@@ -757,9 +648,8 @@ class _ClanRumahState extends State<ClanRumah> {
     );
     return ScaffoldClan(
       backgroundColor: Colors.transparent,
-      dibelakangBar: true,
       appBar: AppBar(
-        backgroundColor: _digulir ? K.latarTengah : Colors.transparent,
+        backgroundColor: Colors.transparent,
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 12),
@@ -778,21 +668,13 @@ class _ClanRumahState extends State<ClanRumah> {
                 child: ClanSkeletonList(rows: 5),
               ),
             )
-          : NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                final digulir = n.metrics.pixels > 24;
-                if (n.depth == 0 && digulir != _digulir) {
-                  setState(() => _digulir = digulir);
-                }
-                return false;
-              },
-              child: RefreshIndicator(
+          : RefreshIndicator(
                 onRefresh: _muat,
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 120),
                   children: [
-                    _hero(),
-                    sisi(_ringkasan()),
+                    sisi(_hero()),
+                    sisi(_treasury()),
                     sisi(_kartuDonasi()),
                     sisi(_menu()),
                     sisi(_pengumuman()),
@@ -824,7 +706,6 @@ class _ClanRumahState extends State<ClanRumah> {
                   ],
                 ),
               ),
-            ),
     );
   }
 }
