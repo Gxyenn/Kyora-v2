@@ -402,7 +402,7 @@ class _PanelNobarState extends State<PanelNobar> {
   void _pengaturan() {
     final video = sesi.videoNobar;
     if (video == null) return;
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,
@@ -509,7 +509,7 @@ class _PanelNobarState extends State<PanelNobar> {
   void _daftarEpisode() {
     final daftar = sesi.daftarEpisode;
     if (daftar.isEmpty) return;
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,

@@ -360,7 +360,7 @@ class RuangKyroomState extends State<RuangKyroom> {
 
   Future<void> _cariNobar() async {
     final pilih =
-        await showModalBottomSheet<
+        await showSheetHalus<
           ({String eps, String judul, String animeSlug})
         >(
           context: konteksDialogKyora(context),

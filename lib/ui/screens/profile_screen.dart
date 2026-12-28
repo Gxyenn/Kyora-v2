@@ -466,7 +466,7 @@ class _CollectionScreenState extends State<CollectionScreen>
   /// Konfirmasi hapus riwayat (satu anime atau terpilih). Level/XP tidak
   /// ikut terhapus.
   Future<bool> _confirmHapus(String judul, String isi) async {
-    final hasil = await showDialog<bool>(
+    final hasil = await showDialogHalus<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogKoleksi(
@@ -521,7 +521,7 @@ class _CollectionScreenState extends State<CollectionScreen>
   /// Popup tahan-lama pada kartu riwayat: pilih beberapa, atau hapus
   /// yang ini.
   Future<void> _popupAksi(HistoryGroup grup) async {
-    final hasil = await showDialog<String>(
+    final hasil = await showDialogHalus<String>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (dialog) => _DialogKoleksi(

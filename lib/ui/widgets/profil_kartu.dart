@@ -161,7 +161,7 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
           Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
+            spacing: 5,
             runSpacing: 4,
             children: [
               LencanaPeranUser(

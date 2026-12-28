@@ -71,6 +71,16 @@ class PushService {
   /// + segarkan status Premium penerima).
   void Function(PushPayload)? saatGift;
 
+  /// Pesan pribadi masuk saat app di depan: shell menampilkan banner
+  /// balas cepat di dalam app. Mengembalikan true bila banner tampil
+  /// (notifikasi sistem tidak perlu digambar lagi).
+  bool Function(PushPayload)? saatChatMasuk;
+
+  NotifikasiLokal _kotak(SharedPreferences prefs) => NotifikasiLokal(
+    prefs,
+    akun: prefs.getString('kyora_notif_akun') ?? '',
+  );
+
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
     await Firebase.initializeApp();
@@ -257,6 +267,14 @@ class PushService {
     if (p.jenis == 'gift') saatGift?.call(p);
     // Notification+data di latar sudah digambar sistem; jangan dobel.
     if (latar && pesan.notification != null) return;
+    // Di depan app: banner balas cepat di dalam app menggantikan
+    // notifikasi sistem untuk pesan pribadi.
+    if (!latar &&
+        p.jenis == 'chat' &&
+        !_ditekan(p) &&
+        (saatChatMasuk?.call(p) ?? false)) {
+      return;
+    }
     await tampilkan(p);
   }
 
@@ -282,7 +300,7 @@ class PushService {
   /// giveaway, permintaan &
   /// peristiwa afinitas/teman, dan update episode/chapter bookmark.
   Future<void> catatLokal(SharedPreferences prefs, PushPayload p) async {
-    final kotak = NotifikasiLokal(prefs);
+    final kotak = _kotak(prefs);
     final judul = p.title.isEmpty ? 'Kyora' : p.title;
     final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : p.body;
     if (p.isUpdate) {
@@ -743,7 +761,7 @@ class PushService {
         }
         berhasil = true;
         // Permintaan selesai: tandai baris lokalnya terbaca.
-        final kotak = NotifikasiLokal(prefs);
+        final kotak = _kotak(prefs);
         final jenisKotak = p.jenis == 'friend' ? 'friend' : 'affinity';
         await kotak.tandaiDibaca('lokal-$jenisKotak-${p.relasi}');
         revisi.value++;

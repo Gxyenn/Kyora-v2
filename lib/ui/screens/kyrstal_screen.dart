@@ -12,6 +12,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/gacha_banner.dart';
 import '../widgets/gacha_ui.dart';
 import '../widgets/warna_nama.dart';
+import '../widgets/kyora_komponen.dart' show showDialogHalus, showSheetHalus;
 
 /// Toko Kyrstal — gacha Border & Warna Nama, cermin `KyrstalScreen.kt`:
 /// tab jenis, kartu saldo, banner beranimasi, tombol summon, popup hasil
@@ -130,7 +131,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
   }
 
   Future<void> _tampilHasil(HasilGacha hasil, {required bool warnaNama}) =>
-      showDialog<void>(
+      showDialogHalus<void>(
         context: context,
         builder: (_) => _PopupHasilPersonal(
           hasil: hasil,
@@ -152,7 +153,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
   void _bukaHadiah() {
     final data = _info;
     if (data == null) return;
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (_) => _tab == 1
           ? _DaftarHadiahWarna(info: data.warna, nama: _namaSaya)
@@ -596,7 +597,7 @@ class _DaftarHadiahBorderState extends State<_DaftarHadiahBorder> {
   }
 
   void _pratinjau(AvatarFrameStyle b) {
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,
@@ -753,7 +754,7 @@ class _DaftarHadiahWarnaState extends State<_DaftarHadiahWarna> {
   }
 
   void _pratinjau(MapEntry<String, (String, List<Color>)> g) {
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,

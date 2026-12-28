@@ -33,32 +33,338 @@ void message(BuildContext context, Object error) {
   );
 }
 
+/// Bahasa gerak Kyora: fade + geser sangat tipis + scale nyaris 1,
+/// kurva easeOutQuart, tanpa pantulan. Dipakai transisi route, tab,
+/// dan animasi masuk konten supaya semuanya terasa satu keluarga.
+const Duration durasiGerakKyora = Duration(milliseconds: 320);
+
+/// Buka halaman dengan transisi premium Kyora (semua halaman yang
+/// dibuka lewat sini terasa sama). Halaman yang ditinggalkan ikut
+/// menyusut sangat tipis lewat animasi sekunder.
 Future<T?> openPage<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(
       PageRouteBuilder<T>(
         transitionDuration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : K.motion,
+            : durasiGerakKyora,
+        reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
         pageBuilder: (context, animation, secondary) => page,
-        transitionsBuilder: (context, animation, secondary, child) =>
-            FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOut,
-              ),
-              child: SlideTransition(
-                position: Tween(begin: const Offset(.035, 0), end: Offset.zero)
-                    .animate(
-                      CurvedAnimation(
-                        parent: animation,
-                        curve: Curves.easeOutCubic,
-                      ),
-                    ),
-                child: child,
+        transitionsBuilder: (context, animation, secondary, child) {
+          final masuk = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutQuart,
+            reverseCurve: Curves.easeInCubic,
+          );
+          final keluar = CurvedAnimation(
+            parent: secondary,
+            curve: Curves.easeOutQuart,
+          );
+          return FadeTransition(
+            opacity: masuk,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(.04, .012),
+                end: Offset.zero,
+              ).animate(masuk),
+              child: ScaleTransition(
+                scale: Tween(begin: .985, end: 1.0).animate(masuk),
+                child: ScaleTransition(
+                  scale: Tween(begin: 1.0, end: .99).animate(keluar),
+                  child: child,
+                ),
               ),
             ),
+          );
+        },
       ),
     );
+
+/// Animasi masuk konten sekali tampil: fade + naik sedikit, berurutan
+/// halus menurut [urutan] (0, 1, 2, …) untuk kelompok utama halaman.
+/// Hanya jalan sekali saat pertama dibangun — rebuild/scroll tidak
+/// mengulang. Reduced-motion: tampil langsung.
+class MasukHalus extends StatefulWidget {
+  const MasukHalus({super.key, this.urutan = 0, required this.child});
+  final int urutan;
+  final Widget child;
+  @override
+  State<MasukHalus> createState() => _MasukHalusState();
+}
+
+class _MasukHalusState extends State<MasukHalus>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 460),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _kontrol.value = 1;
+    } else if (!_kontrol.isAnimating && _kontrol.value == 0) {
+      _kontrol.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final jeda = (widget.urutan.clamp(0, 6) * 45) / 460;
+    final gerak = CurvedAnimation(
+      parent: _kontrol,
+      curve: Interval(jeda, 1, curve: Curves.easeOutQuart),
+    );
+    return FadeTransition(
+      opacity: gerak,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, .035),
+          end: Offset.zero,
+        ).animate(gerak),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Transisi isi tab utama: saat tab menjadi aktif, kontennya masuk
+/// dengan fade + geser tipis searah perpindahan tab + scale 0.98→1.
+/// State tab tetap utuh (IndexedStack), animasi hanya di permukaan.
+class TabMasukHalus extends StatefulWidget {
+  const TabMasukHalus({
+    super.key,
+    required this.aktif,
+    this.arah = 1,
+    required this.child,
+  });
+  final bool aktif;
+
+  /// 1 bila pindah ke tab kanan, -1 ke tab kiri.
+  final int arah;
+  final Widget child;
+  @override
+  State<TabMasukHalus> createState() => _TabMasukHalusState();
+}
+
+class _TabMasukHalusState extends State<TabMasukHalus>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol = AnimationController(
+    vsync: this,
+    duration: durasiGerakKyora,
+    value: 1,
+  );
+  bool _pernahAktif = false;
+
+  void _mainkan() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _kontrol.value = 1;
+      return;
+    }
+    _kontrol.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.aktif && !_pernahAktif) {
+      _pernahAktif = true;
+      _mainkan();
+    }
+  }
+
+  @override
+  void didUpdateWidget(TabMasukHalus old) {
+    super.didUpdateWidget(old);
+    if (widget.aktif && !old.aktif) {
+      _pernahAktif = true;
+      _mainkan();
+    }
+  }
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gerak = CurvedAnimation(
+      parent: _kontrol,
+      curve: Curves.easeOutQuart,
+    );
+    return FadeTransition(
+      opacity: gerak,
+      child: SlideTransition(
+        position: Tween(
+          begin: Offset(.025 * widget.arah, .008),
+          end: Offset.zero,
+        ).animate(gerak),
+        child: ScaleTransition(
+          scale: Tween(begin: .98, end: 1.0).animate(gerak),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Animasi muncul saat item masuk layar ketika scroll: fade + naik
+/// sangat tipis + scale nyaris 1, easeOutQuart ~340ms, bahasa gerak
+/// yang sama dengan [MasukHalus]. Hanya sekali per [penanda] selama
+/// sesi — scroll naik-turun/rebuild tidak mengulang. Item yang masih
+/// di luar viewport (cache daftar) menunggu sampai benar-benar
+/// terlihat; pemeriksaannya satu listener posisi scroll yang dilepas
+/// begitu item muncul, jadi tidak membebani scroll. Setelah selesai
+/// tidak ada lapisan transform/opacity yang tertinggal.
+/// Reduced-motion: tampil langsung.
+class MunculSaatScroll extends StatefulWidget {
+  const MunculSaatScroll({
+    super.key,
+    required this.penanda,
+    this.urutan = 0,
+    required this.child,
+  });
+
+  /// Identitas item (mis. slug anime) untuk penanda sekali jalan.
+  final String penanda;
+
+  /// Urutan sebaris untuk stagger sangat tipis (0, 1, 2, …).
+  final int urutan;
+  final Widget child;
+
+  static final Set<String> _sudahMuncul = {};
+
+  @override
+  State<MunculSaatScroll> createState() => _MunculSaatScrollState();
+}
+
+class _MunculSaatScrollState extends State<MunculSaatScroll>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _kontrol = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+    value: MunculSaatScroll._sudahMuncul.contains(widget.penanda) ? 1 : 0,
+  );
+  ScrollPosition? _posisi;
+  bool _cekTerjadwal = false;
+
+  bool get _sudah => MunculSaatScroll._sudahMuncul.contains(widget.penanda);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sudah || MediaQuery.disableAnimationsOf(context)) {
+      _kontrol.value = 1;
+      _lepasListener();
+    } else if (_kontrol.value == 0 && !_kontrol.isAnimating) {
+      _jadwalkanCek();
+    }
+  }
+
+  @override
+  void didUpdateWidget(MunculSaatScroll old) {
+    super.didUpdateWidget(old);
+    if (old.penanda == widget.penanda) return;
+    _lepasListener();
+    if (_sudah || MediaQuery.disableAnimationsOf(context)) {
+      _kontrol.value = 1;
+    } else {
+      _kontrol.value = 0;
+      _jadwalkanCek();
+    }
+  }
+
+  void _lepasListener() {
+    _posisi?.removeListener(_jadwalkanCek);
+    _posisi = null;
+  }
+
+  void _jadwalkanCek() {
+    if (_cekTerjadwal || !mounted) return;
+    _cekTerjadwal = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cekTerjadwal = false;
+      _cek();
+    });
+  }
+
+  void _cek() {
+    if (!mounted || _sudah || _kontrol.isAnimating) return;
+    final kotak = context.findRenderObject();
+    final gulir = Scrollable.maybeOf(context);
+    var terlihat = true;
+    if (kotak is RenderBox && gulir != null) {
+      final layar = gulir.context.findRenderObject();
+      if (layar is RenderBox && kotak.hasSize && layar.hasSize) {
+        final awal = kotak.localToGlobal(Offset.zero);
+        final layarAwal = layar.localToGlobal(Offset.zero);
+        terlihat =
+            awal.dy < layarAwal.dy + layar.size.height - 8 &&
+            awal.dy + kotak.size.height > layarAwal.dy + 8 &&
+            awal.dx < layarAwal.dx + layar.size.width - 8 &&
+            awal.dx + kotak.size.width > layarAwal.dx + 8;
+      }
+    }
+    if (terlihat) {
+      _mainkan();
+    } else if (_posisi == null && gulir != null) {
+      _posisi = gulir.position..addListener(_jadwalkanCek);
+    }
+  }
+
+  void _mainkan() {
+    _lepasListener();
+    final sudah = MunculSaatScroll._sudahMuncul;
+    sudah.add(widget.penanda);
+    // Jaga penanda tetap ringan selama sesi panjang.
+    if (sudah.length > 800) sudah.removeAll(sudah.take(200).toList());
+    _kontrol.forward();
+  }
+
+  @override
+  void dispose() {
+    _lepasListener();
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _kontrol,
+    builder: (context, child) {
+      if (_kontrol.value >= 1) return child!;
+      final jeda = (widget.urutan.clamp(0, 5) * 35) / 340;
+      final gerak = CurvedAnimation(
+        parent: _kontrol,
+        curve: Interval(jeda, 1, curve: Curves.easeOutQuart),
+      );
+      return FadeTransition(
+        opacity: gerak,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, .045),
+            end: Offset.zero,
+          ).animate(gerak),
+          child: ScaleTransition(
+            scale: Tween(begin: .985, end: 1.0).animate(gerak),
+            child: child,
+          ),
+        ),
+      );
+    },
+    child: RepaintBoundary(child: widget.child),
+  );
+}
 
 class Brand extends StatelessWidget {
   const Brand({super.key, this.small = false, this.subtitle});
@@ -91,10 +397,28 @@ class Poster extends StatefulWidget {
 }
 
 class _PosterState extends State<Poster> {
-  /// Batas muat ulang otomatis; jedanya 2, 4, lalu 8 detik.
-  static const _maksUlang = 3;
+  /// Batas muat ulang otomatis; jedanya 2, 4, 8, 16, lalu 30 detik.
+  static const _maksUlang = 5;
+
+  /// Unduhan poster tanpa batas waktu bawaan cache gambar: koneksi/CDN
+  /// yang macet membuat kartu abu-abu selamanya (retry tidak pernah
+  /// jalan karena tidak ada error), padahal membuka detail — satu
+  /// gambar, antrean sepi — berhasil. Pengawas ini memutus percobaan
+  /// yang tidak selesai lalu mencoba lagi dari cache bersih.
+  static const _batasMuat = Duration(seconds: 20);
   int _ulang = 0;
+  bool _tampil = false;
   Timer? _jadwal;
+  Timer? _pengawas;
+
+  bool get _bisaDimuat =>
+      widget.url.startsWith('http://') || widget.url.startsWith('https://');
+
+  @override
+  void initState() {
+    super.initState();
+    _awasi();
+  }
 
   @override
   void didUpdateWidget(Poster old) {
@@ -103,70 +427,120 @@ class _PosterState extends State<Poster> {
       _jadwal?.cancel();
       _jadwal = null;
       _ulang = 0;
+      _tampil = false;
+      _awasi();
     }
   }
 
   @override
   void dispose() {
     _jadwal?.cancel();
+    _pengawas?.cancel();
     super.dispose();
   }
 
+  void _awasi() {
+    _pengawas?.cancel();
+    _pengawas = null;
+    if (!_bisaDimuat || _tampil) return;
+    _pengawas = Timer(_batasMuat, _jadwalkanUlang);
+  }
+
   void _jadwalkanUlang() {
-    if (_jadwal != null || _ulang >= _maksUlang) return;
+    if (_tampil || _jadwal != null || _ulang >= _maksUlang) return;
     final url = widget.url;
-    _jadwal = Timer(Duration(seconds: 2 << _ulang), () async {
-      try {
-        await CachedNetworkImage.evictFromCache(url);
-      } catch (_) {
-        // Cache tidak bisa dibersihkan; tetap coba muat lagi.
-      }
-      if (!mounted || widget.url != url) return;
-      setState(() {
-        _jadwal = null;
-        _ulang++;
-      });
-    });
+    _jadwal = Timer(
+      Duration(seconds: _ulang < 4 ? 2 << _ulang : 30),
+      () async {
+        try {
+          await CachedNetworkImage.evictFromCache(url);
+        } catch (_) {
+          // Cache tidak bisa dibersihkan; tetap coba muat lagi.
+        }
+        if (!mounted || widget.url != url) return;
+        setState(() {
+          _jadwal = null;
+          _ulang++;
+        });
+        _awasi();
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final url = widget.url;
     final width = widget.width;
-    // Bidang polos tanpa ikon, dipakai saat memuat maupun gagal.
+    // Bidang polos saat memuat; ikon hanya bila memang tidak ada gambar
+    // atau semua percobaan gagal, supaya tidak berkedip saat memuat.
     final placeholder = Container(
       color: K.elevated,
       width: width,
       height: widget.height,
     );
+    final kosong = Container(
+      color: K.elevated,
+      width: width,
+      height: widget.height,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.image_outlined,
+        color: K.muted,
+        size: 26,
+      ),
+    );
     return Semantics(
       image: true,
       label: widget.label,
-      child: url.isEmpty
-          ? placeholder
-          : CachedNetworkImage(
-              key: ValueKey('$url#$_ulang'),
-              imageUrl: url,
-              // Header gambar persis Kotlin (UA browser + Accept tanpa AVIF).
-              httpHeaders: headerGambarKyora,
-              width: width,
-              height: widget.height,
-              fit: widget.fit,
-              fadeInDuration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : K.motion,
-              // Gambar beranimasi (GIF avatar Premium, foto Google, media
-              // server tanpa ekstensi) jangan di-resize: dekode ukuran
-              // cache membekukan animasinya di bingkai pertama.
-              memCacheWidth: mungkinBeranimasi(url)
-                  ? null
-                  : width == null || !width.isFinite
-                  ? 900
-                  : (width * 3).round().clamp(1, 1600),
-              placeholder: (_, _) => placeholder,
-              errorWidget: (_, _, _) {
-                _jadwalkanUlang();
-                return placeholder;
+      child: !_bisaDimuat
+          ? kosong
+          : LayoutBuilder(
+              builder: (context, batas) {
+                // Dekode seukuran tampil, bukan 900px untuk semua:
+                // tile kecil yang didekode 900px membebani memori
+                // gambar dan membuat poster lain ikut terbuang/gagal.
+                final lebarTampil = width != null && width.isFinite
+                    ? width
+                    : batas.maxWidth.isFinite
+                    ? batas.maxWidth
+                    : 300.0;
+                final dpr = MediaQuery.devicePixelRatioOf(context);
+                return CachedNetworkImage(
+                  key: ValueKey('$url#$_ulang'),
+                  imageUrl: url,
+                  // Header gambar persis Kotlin (UA browser + Accept tanpa AVIF).
+                  httpHeaders: headerGambarKyora,
+                  width: width,
+                  height: widget.height,
+                  fit: widget.fit,
+                  fadeInDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : K.motion,
+                  // Gambar beranimasi (GIF avatar Premium, foto Google, media
+                  // server tanpa ekstensi) jangan di-resize: dekode ukuran
+                  // cache membekukan animasinya di bingkai pertama.
+                  memCacheWidth: mungkinBeranimasi(url)
+                      ? null
+                      : (lebarTampil * dpr).round().clamp(1, 900),
+                  placeholder: (_, _) => placeholder,
+                  imageBuilder: (_, penyedia) {
+                    if (!_tampil) {
+                      _tampil = true;
+                      _pengawas?.cancel();
+                      _pengawas = null;
+                    }
+                    return Image(
+                      image: penyedia,
+                      width: width,
+                      height: widget.height,
+                      fit: widget.fit,
+                    );
+                  },
+                  errorWidget: (_, _, _) {
+                    _jadwalkanUlang();
+                    return _ulang >= _maksUlang ? kosong : placeholder;
+                  },
+                );
               },
             ),
     );
@@ -263,7 +637,9 @@ class SectionTitle extends StatelessWidget {
   final String? subtitle, action;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => MunculSaatScroll(
+    penanda: 'judul:$title',
+    child: Padding(
     padding: EdgeInsets.fromLTRB(
       KyoraDimensScope.of(context).paddingLayar,
       28,
@@ -301,6 +677,7 @@ class SectionTitle extends StatelessWidget {
             child: Text('${action ?? 'Lihat Semua'}  ›'),
           ),
       ],
+    ),
     ),
   );
 }
@@ -362,10 +739,19 @@ bool slugKomik(String slug) =>
 /// kotak/bingkai, scrim kaki poster, badge episode + skor di dalam poster,
 /// judul di bawahnya.
 class AnimeTile extends StatelessWidget {
-  const AnimeTile(this.anime, {super.key, required this.onTap, this.rank});
+  const AnimeTile(
+    this.anime, {
+    super.key,
+    required this.onTap,
+    this.rank,
+    this.urutan = 0,
+  });
   final Anime anime;
   final VoidCallback onTap;
   final int? rank;
+
+  /// Urutan sebaris untuk stagger animasi scroll sangat tipis.
+  final int urutan;
   @override
   Widget build(BuildContext context) {
     final ep = episodeBadgeText(anime.episode);
@@ -373,7 +759,10 @@ class AnimeTile extends StatelessWidget {
     final sub = anime.type.trim().isNotEmpty
         ? anime.type.trim()
         : anime.status.trim();
-    return Semantics(
+    return MunculSaatScroll(
+      penanda: 'tile:${anime.slug}',
+      urutan: urutan,
+      child: Semantics(
       button: true,
       label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
       child: GestureDetector(
@@ -494,6 +883,7 @@ class AnimeTile extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -544,14 +934,25 @@ class Tag extends StatelessWidget {
 /// Port `KartuUpdate` Kotlin: kartu radius 22, poster penuh setinggi 174,
 /// lencana episode di kiri bawah, judul dua baris di dalam kartu.
 class KartuUpdate extends StatelessWidget {
-  const KartuUpdate(this.anime, {super.key, required this.onTap});
+  const KartuUpdate(
+    this.anime, {
+    super.key,
+    required this.onTap,
+    this.urutan = 0,
+  });
   final Anime anime;
   final VoidCallback onTap;
+
+  /// Urutan sebaris untuk stagger animasi scroll sangat tipis.
+  final int urutan;
 
   @override
   Widget build(BuildContext context) {
     final ep = episodeBadgeText(anime.episode);
-    return Semantics(
+    return MunculSaatScroll(
+      penanda: 'update:${anime.slug}',
+      urutan: urutan,
+      child: Semantics(
       button: true,
       label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
       child: GestureDetector(
@@ -617,6 +1018,7 @@ class KartuUpdate extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -649,11 +1051,16 @@ class AnimeRail extends StatelessWidget {
       itemBuilder: (_, i) => SizedBox(
         width: 130,
         child: berkartu
-            ? KartuUpdate(items[i], onTap: () => onOpen(items[i]))
+            ? KartuUpdate(
+                items[i],
+                onTap: () => onOpen(items[i]),
+                urutan: i % 4,
+              )
             : AnimeTile(
                 items[i],
                 onTap: () => onOpen(items[i]),
                 rank: ranked ? i + 1 : null,
+                urutan: i % 4,
               ),
       ),
     ),
@@ -686,8 +1093,11 @@ class AnimeRows extends StatelessWidget {
           sliver: SliverList.separated(
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) =>
-                AnimeListRow(anime: items[i], onTap: () => onOpen(items[i])),
+            itemBuilder: (context, i) => AnimeListRow(
+              anime: items[i],
+              onTap: () => onOpen(items[i]),
+              urutan: i % 3,
+            ),
           ),
         ),
         if (footer != null) SliverToBoxAdapter(child: footer),
@@ -708,11 +1118,15 @@ class AnimeListRow extends StatelessWidget {
     required this.anime,
     required this.onTap,
     this.index,
+    this.urutan = 0,
   });
 
   final Anime anime;
   final VoidCallback onTap;
   final int? index;
+
+  /// Urutan untuk stagger animasi scroll sangat tipis.
+  final int urutan;
 
   String? _labelEpisode(Anime a) {
     // Kotlin: totalEpisodes ?: badge episode, lalu suffix " Eps".
@@ -816,7 +1230,10 @@ class AnimeListRow extends StatelessWidget {
       ),
     );
 
-    return Material(
+    return MunculSaatScroll(
+      penanda: 'baris:${anime.slug}',
+      urutan: urutan,
+      child: Material(
       color: K.surface,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
@@ -873,6 +1290,7 @@ class AnimeListRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

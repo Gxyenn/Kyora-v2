@@ -77,9 +77,11 @@ Future<void> bukaClanDariBadge(
   await openPage(context, ClanDetailScreen(clanId: id));
 }
 
-/// Plat clan yang bisa diketuk menuju clan-nya. Area sentuh minimal
-/// 40×40 (padding transparan) tanpa mengubah ukuran visual plat, dan
-/// gestur-nya menang atas ketuk pesan/profil di sekitarnya karena
+/// Plat clan yang bisa diketuk menuju clan-nya. Secara bawaan area
+/// sentuhnya persis ukuran visual plat ([sentuhMin] 0 = setinggi plat)
+/// supaya baris identitas tidak menggelembung/renggang; pemanggil yang
+/// memang punya ruang boleh meminta area sentuh lebih besar. Gestur-nya
+/// menang atas ketuk pesan/profil di sekitarnya karena
 /// [GestureDetector] terdalam yang menerima arena.
 class PlatClanKetuk extends StatelessWidget {
   const PlatClanKetuk({
@@ -93,7 +95,7 @@ class PlatClanKetuk extends StatelessWidget {
     this.userId = '',
     this.tier = '',
     this.warnaHex,
-    this.sentuhMin = 40,
+    this.sentuhMin = 0,
   });
   final String tag, emblem, clanId, userId, tier;
   final Color warna;
@@ -101,8 +103,7 @@ class PlatClanKetuk extends StatelessWidget {
   final int level;
   final double tinggi;
 
-  /// Area sentuh minimal; permukaan ber tinggi tetap (ticker) boleh
-  /// menyamakannya dengan tinggi visual supaya baris tidak melar.
+  /// Area sentuh minimal; 0 berarti persis tinggi visual plat.
   final double sentuhMin;
 
   @override
@@ -113,7 +114,10 @@ class PlatClanKetuk extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => bukaClanDariBadge(context, clanId: clanId, userId: userId),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: sentuhMin, minHeight: sentuhMin),
+        constraints: BoxConstraints(
+          minWidth: sentuhMin > 0 ? sentuhMin : tinggi,
+          minHeight: sentuhMin > 0 ? sentuhMin : tinggi,
+        ),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
@@ -143,7 +147,7 @@ class LencanaClanUser extends StatelessWidget {
     this.userId, {
     super.key,
     this.tinggi = 30,
-    this.sentuhMin = 40,
+    this.sentuhMin = 0,
   });
   final String userId;
   final double tinggi;

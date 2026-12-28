@@ -649,6 +649,54 @@ abstract final class K {
         color: primary,
         linearTrackColor: secondary,
       ),
+      // Route Material biasa (di luar openPage) memakai bahasa gerak
+      // yang sama: fade + geser tipis + scale nyaris 1.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _TransisiHalamanKyora(),
+          TargetPlatform.iOS: _TransisiHalamanKyora(),
+          TargetPlatform.macOS: _TransisiHalamanKyora(),
+          TargetPlatform.windows: _TransisiHalamanKyora(),
+          TargetPlatform.linux: _TransisiHalamanKyora(),
+          TargetPlatform.fuchsia: _TransisiHalamanKyora(),
+        },
+      ),
+    );
+  }
+}
+
+/// Transisi halaman Kyora untuk route Material: fade + geser sangat
+/// tipis + scale 0.985→1, easeOutQuart. Reduced-motion ditangani
+/// MaterialApp lewat disableAnimations (durasi route dipersingkat
+/// sistem), geraknya sendiri tetap sangat tipis.
+class _TransisiHalamanKyora extends PageTransitionsBuilder {
+  const _TransisiHalamanKyora();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final masuk = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutQuart,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: masuk,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(.04, .012),
+          end: Offset.zero,
+        ).animate(masuk),
+        child: ScaleTransition(
+          scale: Tween(begin: .985, end: 1.0).animate(masuk),
+          child: child,
+        ),
+      ),
     );
   }
 }

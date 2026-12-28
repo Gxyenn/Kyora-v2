@@ -327,7 +327,9 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          _SearchField(
+          MasukHalus(
+            urutan: 0,
+            child: _SearchField(
             controller: _text,
             loading: menunggu || (pager?.loading ?? false),
             hasText: _text.text.isNotEmpty,
@@ -337,18 +339,21 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
               _text.clear();
               _changed('');
             },
-            onSubmitted: () {
-              _debounce?.cancel();
-              if (_query.length < 2) return;
-              // Enter: simpan riwayat langsung (Kotlin onSubmit).
-              unawaited(_simpanTerakhir(_query, _modeKonten));
-              _fetch();
-            },
+              onSubmitted: () {
+                _debounce?.cancel();
+                if (_query.length < 2) return;
+                // Enter: simpan riwayat langsung (Kotlin onSubmit).
+                unawaited(_simpanTerakhir(_query, _modeKonten));
+                _fetch();
+              },
+            ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 36,
-            child: ListView(
+          MasukHalus(
+            urutan: 1,
+            child: SizedBox(
+              height: 36,
+              child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
                 _ShortcutChip(
@@ -368,12 +373,15 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                   icon: KyoraIcons.sort,
                   onTap: () => openPage(context, const AzBrowseScreen()),
                 ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: browsing
+            child: MasukHalus(
+              urutan: 2,
+              child: browsing
                 ? _recent.isEmpty
                       ? StatusPanel(
                           title: 'Cari $kata favoritmu',
@@ -413,6 +421,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                       jumlah: pager.items.length,
                     ),
                   ),
+            ),
           ),
         ],
       ),

@@ -496,25 +496,6 @@ class CloudApi {
   Future<Json> remoteSettings() async =>
       objectOf((await call('GET', '/settings'))['data']);
 
-  Future<InboxState> inbox({int limit = 100}) async => InboxState.fromJson(
-    objectOf((await call('GET', '/inbox', query: {'limit': '$limit'}))['data']),
-  );
-
-  Future<void> markInboxRead({
-    List<String> ids = const [],
-    bool all = false,
-  }) async {
-    await call(
-      'POST',
-      '/inbox/read',
-      body: {'all': all, if (ids.isNotEmpty) 'ids': ids},
-    );
-  }
-
-  Future<void> deleteInbox(String id) async {
-    await call('DELETE', '/inbox', body: {'id': id});
-  }
-
   Future<List<Anime>> bookmarks(String sub) async => objectsOf(
     (await call('GET', '/bookmarks', query: {'sub': sub}))['data'],
   ).map(Anime.fromJson).toList();
@@ -784,14 +765,17 @@ class CloudApi {
   /// (maks 50 pesan terbaru, sama dengan batas layar Kotlin). Layar
   /// menampilkan [cachePesanGlobal] dulu, lalu hasil ini menggantikannya
   /// tanpa membangun ulang baris yang tidak berubah.
-  Future<List<GlobalMessage>> globalMessages(String roomId) async {
+  Future<List<GlobalMessage>> globalMessages(
+    String roomId, {
+    int limit = 50,
+  }) async {
     final uid = _cacheUid;
     final generasi = _cacheGenerasi;
     final mentah = objectsOf(
       (await call(
         'GET',
         '/global/messages',
-        query: {'room': roomId, 'limit': '50'},
+        query: {'room': roomId, 'limit': '$limit'},
       ))['data'],
     );
     final segar =
@@ -802,7 +786,7 @@ class CloudApi {
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     // Di luar 50 terbaru, server hanya menambahkan gift yang masih bisa
     // diklaim; itu dipertahankan.
-    final lewat = segar.length - 50;
+    final lewat = segar.length - limit;
     final terbatas = [
       for (var i = 0; i < segar.length; i++)
         if (i >= lewat || segar[i].body.startsWith('#gift ')) segar[i],

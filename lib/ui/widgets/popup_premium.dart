@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/premium_popup.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'kyora_komponen.dart' show showDialogHalus, showSheetHalus;
 
 /// Seluruh warna popup diturunkan dari tema aksen yang dipilih.
 Color get _aksen => K.accent;
@@ -57,7 +58,7 @@ String _ribuan(int v) {
 /// (termasuk halaman Premium saat pembayaran baru lunas), sama seperti
 /// `Dialog` di `MainActivity` Kotlin.
 Future<void> tampilPopupPremium(BuildContext context, PopupPremiumData data) {
-  return showDialog<void>(
+  return showDialogHalus<void>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.black.withValues(alpha: .78),

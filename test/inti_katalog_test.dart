@@ -68,6 +68,19 @@ void main() {
         Anime.fromJson({'poster': '//cdn.test/p.jpg'}).poster,
         'https://cdn.test/p.jpg',
       );
+      // Poster daftar kosong/relatif: pakai field gambar absolut lain
+      // (yang dipakai detail), jangan berhenti di field pertama.
+      expect(
+        Anime.fromJson({
+          'poster': '/uploads/p.jpg',
+          'image': 'https://cdn.test/p.jpg',
+        }).poster,
+        'https://cdn.test/p.jpg',
+      );
+      expect(
+        Anime.fromJson({'poster': '', 'cover_url': 'cdn.test/c.jpg'}).poster,
+        'https://cdn.test/c.jpg',
+      );
     });
 
     test('header gambar tanpa AVIF persis Kotlin', () {

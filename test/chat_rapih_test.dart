@@ -24,7 +24,10 @@ class _CloudChat extends CloudApi {
   ];
 
   @override
-  Future<List<GlobalMessage>> globalMessages(String roomId) async => [
+  Future<List<GlobalMessage>> globalMessages(
+    String roomId, {
+    int limit = 50,
+  }) async => [
     GlobalMessage.fromJson({
       'id': 'm1',
       'user_id': 'orang',

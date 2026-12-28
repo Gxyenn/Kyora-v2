@@ -236,7 +236,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
   Future<void> _pilihStiker() async {
     final app = context.read<AppState>();
     if (app.user == null || _sending || _cooldown > 0) return;
-    final url = await showModalBottomSheet<String>(
+    final url = await showSheetHalus<String>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -813,7 +813,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(
               onPressed: () async {
-                final ok = await showDialog<bool>(
+                final ok = await showDialogHalus<bool>(
                   context: context,
                   builder: (_) => GiftDialog(
                     contextKind: 'komentar',
@@ -1277,10 +1277,10 @@ class _CommentTile extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
+                        spacing: 5,
                         runSpacing: 4,
                         children: [
                       if (roleLabel.isNotEmpty)
@@ -1532,19 +1532,10 @@ class _PemilihStikerKomentarState extends State<_PemilihStikerKomentar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .22),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-              ),
-            ),
+            // Drag handle digambar tema sheet (showDragHandle); jangan
+            // gambar lagi di sini supaya tidak dobel bertumpuk.
             const Padding(
-              padding: EdgeInsets.fromLTRB(18, 14, 18, 4),
+              padding: EdgeInsets.fromLTRB(18, 6, 18, 4),
               child: Text(
                 'Stiker kamu',
                 style: TextStyle(

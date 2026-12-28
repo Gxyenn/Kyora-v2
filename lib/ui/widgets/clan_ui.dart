@@ -1597,10 +1597,27 @@ class _PlatClanState extends State<PlatClan>
     );
     final diameter = tinggi * .8;
     final ekstraKiri = ornamen.sayapEmas ? tinggi * .22 : tinggi * .1;
-    final jarakTag = tinggi * .06;
-    final lebarTeks = tinggi * (.36 * math.max(3, tag.length));
+    final jarakTag = tinggi * .01;
+    // Lebar pita pas isi: diukur dari teks tag yang benar-benar tampil,
+    // bukan perkiraan per huruf yang menyisakan ruang kosong di kanan
+    // tag (membuat badge terlihat renggang dari elemen di sebelahnya).
+    final pengukur = TextPainter(
+      text: TextSpan(
+        text: tag,
+        style: TextStyle(
+          fontSize: math.max(8.5, tinggi * .37),
+          height: 1,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .5,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final lebarTeks = math.max(tinggi * .72, pengukur.width);
     final lebarTotal =
-        ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .62;
+        ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44;
     final diam = MediaQuery.disableAnimationsOf(context) || !_perluAnimasi;
     Widget isi(double fase) => SizedBox(
       width: lebarTotal,

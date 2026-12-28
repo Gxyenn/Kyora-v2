@@ -239,9 +239,6 @@ void main() {
       await api.setActivityPublic(false);
       await api.setAvatarFrame('dev_gold');
       await api.setTagStyle('neon', premium: true);
-      expect((await api.inbox()).unread, 1);
-      await api.markInboxRead(all: true);
-      await api.deleteInbox('i1');
       await api.deleteHistoryEpisode('u1', 'ep-1');
       await api.sendFeedback(
         sub: 'u1',

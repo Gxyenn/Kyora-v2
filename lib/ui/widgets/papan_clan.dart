@@ -307,7 +307,7 @@ class _PapanClanState extends State<PapanClan> {
               ),
               for (final c in sisa)
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(top: 10),
                   child: _BarisClanPeringkat(
                     clan: c,
                     onTap: () => _open(c.clanId),
@@ -329,84 +329,94 @@ class _PapanClanState extends State<PapanClan> {
                 12 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Material(
-                color: K.accent.withValues(alpha: .20),
                 borderRadius: BorderRadius.circular(22),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _open(myClan.id),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        K.primary.withValues(alpha: .38),
+                        const Color(0xFF1E1A36),
+                      ],
                     ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 30,
-                          child: Text(
-                            myRank != null ? '#$myRank' : '★',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: InkWell(
+                    onTap: () => _open(myClan.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 30,
+                            child: Text(
+                              myRank != null ? '#$myRank' : '★',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
-                        ),
-                        _badgeClan(
-                          tag: myClan.tag,
-                          level: myClan.level,
-                          warnaHex: myClan.warnaHex,
-                          emblem: myClan.emblem,
-                          tinggi: 33,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              Text(
-                                'Clan kamu · ${myClan.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  Text(
-                                    'Lv ${myClan.level}',
-                                    style: const TextStyle(
-                                      color: K.gold,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          _badgeClan(
+                            tag: myClan.tag,
+                            level: myClan.level,
+                            warnaHex: myClan.warnaHex,
+                            emblem: myClan.emblem,
+                            tinggi: 33,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
+                              children: [
+                                Text(
+                                  'Clan kamu · ${myClan.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
                                   ),
-                                  Flexible(
-                                    child: Text(
-                                      ' · ${namaTingkatLevelClan(myClan.level)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Lv ${myClan.level}',
                                       style: const TextStyle(
-                                        color: K.muted,
+                                        color: K.gold,
                                         fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    Flexible(
+                                      child: Text(
+                                        ' · ${namaTingkatLevelClan(myClan.level)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: K.muted,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const Icon(
-                          KyoraIcons.chevronRight,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ],
+                          const Icon(
+                            KyoraIcons.chevronRight,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -418,10 +428,9 @@ class _PapanClanState extends State<PapanClan> {
   }
 }
 
-/// Baris clan berperingkat datar menyatu latar: plat pita sudut kiri
-/// membulat 18 ujung kanan meruncing 16 dipertahankan sebagai bentuk
-/// ketuk, garis aksen kiri, badge 35, nama 14.5, Lv emas + tingkat,
-/// anggota, dan EXP sebagai teks kanan.
+/// Baris clan berperingkat: plat pita sudut kiri membulat 18 ujung kanan
+/// meruncing 16, garis aksen kiri, banner clan + semburat warna, badge 35,
+/// nama 14.5, Lv emas + tingkat, anggota, dan EXP sebagai pil kaca kanan.
 class _BarisClanPeringkat extends StatelessWidget {
   const _BarisClanPeringkat({required this.clan, required this.onTap});
 
@@ -437,11 +446,42 @@ class _BarisClanPeringkat extends StatelessWidget {
     return ClipPath(
       clipper: const _BentukPlatClan(),
       child: Material(
-        color: Colors.transparent,
+        color: const Color(0x0DFFFFFF),
         child: InkWell(
           onTap: onTap,
           child: Stack(
             children: [
+              Positioned.fill(
+                child: c.bannerUrl.isNotEmpty
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Poster(c.bannerUrl, label: c.name),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xCC0D0B14),
+                                  const Color(0x990D0B14),
+                                  warna.withValues(alpha: 0.24),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              warna.withValues(alpha: 0.14),
+                              warna.withValues(alpha: 0.04),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
               Positioned(
                 left: 0,
                 top: 0,
@@ -462,7 +502,7 @@ class _BarisClanPeringkat extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 11, 26, 11),
+                padding: const EdgeInsets.fromLTRB(14, 12, 26, 12),
                 child: Row(
                   children: [
                     SizedBox(
@@ -537,14 +577,24 @@ class _BarisClanPeringkat extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '${formatRupiah(c.totalXp)} EXP',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: K.kartuTipis,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Text(
+                        '${formatRupiah(c.totalXp)} EXP',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -584,8 +634,8 @@ class _BentukPlatClan extends CustomClipper<Path> {
   bool shouldReclip(_BentukPlatClan oldClipper) => false;
 }
 
-/// Skeleton daftar clan datar: 5 baris rangka (peringkat + plat + garis
-/// teks) menyatu latar, berdenyut 1.100 ms bolak-balik.
+/// Skeleton daftar clan (`ClanSkeletonList(5)` Kotlin): 5 balok 74 radius
+/// 20 berjarak 10, berdenyut 1.100 ms bolak-balik.
 class _SkeletonClan extends StatefulWidget {
   const _SkeletonClan();
 
@@ -621,49 +671,31 @@ class _SkeletonClanState extends State<_SkeletonClan>
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 16),
     child: AnimatedBuilder(
       animation: _denyut,
-      builder: (context, _) {
-        final warna = Colors.white.withValues(
-          alpha: (0x1A / 255) * _denyut.value.clamp(0.6, 1.0),
-        );
-        Widget balok(double lebar, double tinggi) => Container(
-          width: lebar,
-          height: tinggi,
-          decoration: BoxDecoration(
-            color: warna,
-            borderRadius: BorderRadius.circular(8),
-          ),
-        );
-        return Column(
-          spacing: 22,
-          children: [
-            for (var i = 0; i < 5; i++)
-              Row(
-                spacing: 12,
-                children: [
-                  balok(22, 14),
-                  balok(64, 32),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 7,
-                      children: [balok(130, 13), balok(84, 11)],
-                    ),
-                  ),
-                  balok(52, 12),
-                ],
+      builder: (context, _) => Column(
+        spacing: 10,
+        children: [
+          for (var i = 0; i < 5; i++)
+            Container(
+              height: 74,
+              decoration: BoxDecoration(
+                // WARNA_SKELETON 0x1AFFFFFF, alpha dikali denyut (min 0.6).
+                color: const Color(0x1AFFFFFF).withValues(
+                  alpha: (0x1A / 255) * _denyut.value.clamp(0.6, 1.0),
+                ),
+                borderRadius: BorderRadius.circular(22),
               ),
-          ],
-        );
-      },
+            ),
+        ],
+      ),
     ),
   );
 }
 
-/// Keadaan clan datar menyatu latar: ikon podium di lingkaran tint
-/// aksen, teks tengah, tombol pil tint aksen.
+/// Kartu keadaan clan: kaca gradasi putih tipis radius 22 tanpa border,
+/// ikon podium di lingkaran tint aksen, tombol pil tint aksen.
 class _KartuKeadaanClan extends StatelessWidget {
   const _KartuKeadaanClan({
     required this.title,
@@ -678,66 +710,81 @@ class _KartuKeadaanClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
-    child: Column(
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: K.accent.withValues(alpha: 0.16),
-          ),
-          child: CustomPaint(
-            size: const Size(26, 26),
-            painter: _IkonPodium(K.accent),
-          ),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: .07),
+            Colors.white.withValues(alpha: .03),
+          ],
         ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: K.accent.withValues(alpha: 0.16),
+            ),
+            child: CustomPaint(
+              size: const Size(26, 26),
+              painter: _IkonPodium(K.accent),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 12.5),
-        ),
-        if (actionLabel != null && onAction != null) ...[
-          const SizedBox(height: 14),
-          Material(
-            color: K.accent.withValues(alpha: .26),
-            borderRadius: BorderRadius.circular(50),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onAction,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 9,
-                ),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: K.muted, fontSize: 12.5),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            Material(
+              color: K.accent.withValues(alpha: .26),
+              borderRadius: BorderRadius.circular(50),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onAction,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 9,
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
-  ),
-);
+      ),
+    ),
+  );
 }
 
 /// Ikon podium bergaris (`ClanIcons.LeaderboardPodium` Kotlin, kanvas 24).

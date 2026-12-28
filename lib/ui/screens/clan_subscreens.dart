@@ -70,12 +70,25 @@ String _relatif(String iso) {
   return '${t.day} ${bulan[t.month - 1]} ${t.year}';
 }
 
+/// Dekorasi kartu kaca seragam: gradasi putih tipis, tanpa garis tepi.
+BoxDecoration _dekorKaca([double radius = 22]) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.white.withValues(alpha: .07),
+      Colors.white.withValues(alpha: .03),
+    ],
+  ),
+);
+
 /// Kolom isian seragam: tanpa garis tepi, isi putih tipis, radius 16.
 InputDecoration _kolomIsian(String label) => InputDecoration(
   labelText: label,
   labelStyle: const TextStyle(color: K.muted, fontSize: 13),
   filled: true,
-  fillColor: Colors.white.withValues(alpha: .04),
+  fillColor: Colors.white.withValues(alpha: .05),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(16),
@@ -120,8 +133,8 @@ Widget _tombolPil({
         );
 }
 
-/// Baris pilihan sheet datar menyatu latar sheet: ikon dalam kotak tint
-/// kecil; baris berbahaya memakai tint merah.
+/// Baris pilihan sheet: kartu kaca radius 22, ikon dalam kotak tint;
+/// baris berbahaya memakai tint merah.
 Widget _barisMenuSheet({
   required IconData ikon,
   required String label,
@@ -129,14 +142,18 @@ Widget _barisMenuSheet({
   required VoidCallback onTap,
 }) {
   final warna = bahaya ? K.rose : K.secondaryText;
-  return Material(
-    color: bahaya ? K.rose.withValues(alpha: .10) : Colors.transparent,
-    borderRadius: BorderRadius.circular(16),
-    clipBehavior: Clip.antiAlias,
+  return Container(
+    decoration: bahaya
+        ? BoxDecoration(
+            color: K.rose.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(22),
+          )
+        : _dekorKaca(),
     child: InkWell(
+      borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             Container(
@@ -480,7 +497,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   Future<void> _menu(ClanChatMessage m) async {
     final me = context.read<AppState>().user?.id;
     final mine = m.userId == me;
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showSheetHalus<String>(
       context: context,
       backgroundColor: K.sheetSurface,
       showDragHandle: true,
@@ -492,7 +509,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            spacing: 2,
+            spacing: 8,
             children: [
               _barisMenuSheet(
                 ikon: KyoraIcons.reply,
@@ -712,7 +729,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 5,
               runSpacing: 4,
@@ -734,7 +751,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 6),
           ],
           if (isSticker)
             GestureDetector(
@@ -893,10 +910,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       Container(
                         margin: const EdgeInsets.only(bottom: 6),
                         padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .04),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+                        decoration: _dekorKaca(16),
                         child: Row(
                           children: [
                             const Icon(
@@ -1002,24 +1016,37 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Chat ${widget.clanName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+        title: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                K.action.withValues(alpha: .24),
+                K.gold.withValues(alpha: .10),
+              ],
             ),
-            if (_online > 0)
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                '$_online online',
-                style: const TextStyle(color: K.muted, fontSize: 11),
+                'Chat ${widget.clanName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-          ],
+              if (_online > 0)
+                Text(
+                  '$_online online',
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+            ],
+          ),
         ),
       ),
       body: isi,
@@ -1130,7 +1157,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
       text: '${(r?.positionSeconds ?? 0).round()}',
     );
     var play = r?.isPlaying ?? false;
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (context, atur) => AlertDialog(
@@ -1176,34 +1203,37 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                   keyboardType: TextInputType.number,
                   decoration: _kolomIsian('Posisi (detik)'),
                 ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => atur(() => play = !play),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 6, 0, 6),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Sedang diputar',
-                            style: TextStyle(
-                              color: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                Container(
+                  decoration: _dekorKaca(),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () => atur(() => play = !play),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Sedang diputar',
+                              style: TextStyle(
+                                color: K.text,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                        Switch.adaptive(
-                          value: play,
-                          onChanged: (v) => atur(() => play = v),
-                          activeTrackColor: K.accent.withValues(alpha: .26),
-                          activeThumbColor: Colors.white,
-                          inactiveTrackColor: Colors.white.withValues(
-                            alpha: .08,
+                          Switch.adaptive(
+                            value: play,
+                            onChanged: (v) => atur(() => play = v),
+                            activeTrackColor: K.accent.withValues(alpha: .26),
+                            activeThumbColor: Colors.white,
+                            inactiveTrackColor: Colors.white.withValues(
+                              alpha: .08,
+                            ),
+                            inactiveThumbColor: K.muted,
                           ),
-                          inactiveThumbColor: K.muted,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1290,13 +1320,13 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
             )
           : Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: const EdgeInsets.all(16),
+                  decoration: _dekorKaca(),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const JudulKelola('TAYANGAN'),
-                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Icon(KyoraIcons.liveTv, color: K.accent, size: 18),
@@ -1310,9 +1340,8 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: K.text,
-                                fontSize: 16,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -.2,
                               ),
                             ),
                           ),
@@ -1364,12 +1393,22 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                               ),
                             ),
                           const Spacer(),
-                          Text(
-                            '${d?.viewers.length ?? 0} penonton',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: K.kartuTipis,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Text(
+                              '${d?.viewers.length ?? 0} penonton',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -1401,13 +1440,6 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
                         ),
                       ],
                     ],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 14, 16, 2),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: JudulKelola('CHAT HALL'),
                   ),
                 ),
                 Expanded(
@@ -1687,7 +1719,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
       });
       // Info/kas dimuat ulang sejajar popup seperti `muatUlang++` Kotlin.
       unawaited(_muat());
-      await showDialog<void>(
+      await showDialogHalus<void>(
         context: context,
         builder: (_) => _PopupHasilClan(
           hasil: hasil,
@@ -1712,7 +1744,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   void _bukaRiwayat() {
     final info = _info;
     if (info == null) return;
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (d) => PopupGacha(
         judul: 'Riwayat Tempa',
@@ -1757,8 +1789,10 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         ? warnaHexClan(h.colorHex, warnaR)
         : warnaR;
     final penarik = h.actorName.isEmpty ? '' : '${h.actorName} · ';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: _dekorKaca(),
       child: Row(
         children: [
           VisualItemGachaClan(
@@ -1816,7 +1850,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   void _bukaHadiah() {
     final info = _info;
     if (info == null) return;
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (_) => _DaftarHadiahClan(
         info: info,
@@ -1951,8 +1985,14 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     );
   }
 
-  Widget _kartuKas() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
+  Widget _kartuKas() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: [_warnaAktif.withValues(alpha: .14), const Color(0x08FFFFFF)],
+      ),
+      borderRadius: BorderRadius.circular(22),
+    ),
     child: Row(
       children: [
         Expanded(
@@ -2279,7 +2319,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
               ? widget.bentukAktif
               : (item.icon.isNotEmpty ? item.icon : item.symbol))
         : widget.bentukAktif;
-    showDialog<void>(
+    showDialogHalus<void>(
       context: context,
       builder: (d) => Dialog(
         backgroundColor: Colors.transparent,
@@ -2539,82 +2579,81 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const JudulKelola('SALDO KAS CLAN'),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${d!.wallet.balance} Kyrstal',
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -.5,
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: _dekorKaca(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const JudulKelola('SALDO KAS CLAN'),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${d!.wallet.balance} Kyrstal',
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        spacing: 28,
-                        children: [
-                          for (final (label, nilai, warna) in [
-                            ('MASUK', d.wallet.totalIn, K.success),
-                            ('KELUAR', d.wallet.totalOut, K.rose),
-                          ])
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 2,
-                              children: [
-                                Text(
-                                  label,
-                                  style: const TextStyle(
-                                    color: K.muted,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: .8,
-                                  ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (label, warna) in [
+                              ('Masuk ${d.wallet.totalIn}', K.success),
+                              ('Keluar ${d.wallet.totalOut}', K.rose),
+                            ])
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
                                 ),
-                                Text(
-                                  '$nilai',
+                                decoration: BoxDecoration(
+                                  color: warna.withValues(alpha: .12),
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: Text(
+                                  label,
                                   style: TextStyle(
                                     color: warna,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ],
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _tombolPil(
-                            label: 'Donasi',
-                            ikon: Icons.volunteer_activism_rounded,
-                            onPressed: _busy ? null : _donate,
-                          ),
-                          if (widget.canSpend) ...[
-                            _tombolPil(
-                              label: 'Pengeluaran',
-                              ikon: Icons.payments_rounded,
-                              lembut: true,
-                              onPressed: _busy ? null : _spend,
-                            ),
-                            _tombolPil(
-                              label: 'Beli slot',
-                              ikon: Icons.group_add_rounded,
-                              lembut: true,
-                              onPressed: _busy ? null : _slots,
-                            ),
+                              ),
                           ],
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _tombolPil(
+                              label: 'Donasi',
+                              ikon: Icons.volunteer_activism_rounded,
+                              onPressed: _busy ? null : _donate,
+                            ),
+                            if (widget.canSpend) ...[
+                              _tombolPil(
+                                label: 'Pengeluaran',
+                                ikon: Icons.payments_rounded,
+                                lembut: true,
+                                onPressed: _busy ? null : _spend,
+                              ),
+                              _tombolPil(
+                                label: 'Beli slot',
+                                ikon: Icons.group_add_rounded,
+                                lembut: true,
+                                onPressed: _busy ? null : _slots,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   const JudulKelola('RIWAYAT TRANSAKSI'),
                   const SizedBox(height: 10),
                   if (d.items.isEmpty)
@@ -2623,8 +2662,13 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                       ikon: KyoraIcons.history,
                     ),
                   for (final t in d.items)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: _dekorKaca(),
                       child: Row(
                         children: [
                           Container(
@@ -2649,12 +2693,12 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  t.txType,
+                                  '${t.txType} · ${t.amount >= 0 ? '+' : ''}${t.amount}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.text,
-                                    fontSize: 13.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -2664,21 +2708,10 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.muted,
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                   ),
                                 ),
                               ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${t.amount >= 0 ? '+' : ''}${t.amount}',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              color: t.amount >= 0 ? K.success : K.rose,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],

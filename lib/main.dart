@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/title_pref.dart';
 import 'data/download_service.dart';
+import 'data/push_payload.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
 import 'state/kyroom_session.dart';
@@ -643,11 +644,216 @@ class _ShellState extends State<_Shell> with RestorationMixin {
 
   @override
   void dispose() {
+    if (PushService.instance.saatChatMasuk == _tampilChatMasuk) {
+      PushService.instance.saatChatMasuk = null;
+    }
+    _timerChatMasuk?.cancel();
+    _kolomBalas.dispose();
     _tab.dispose();
     super.dispose();
   }
 
+  /// Arah perpindahan tab terakhir, untuk geseran tipis transisi tab.
+  int _arahTab = 1;
+
+  /// Banner balas cepat pesan pribadi yang masuk saat app di depan.
+  PushPayload? _chatMasuk;
+  Timer? _timerChatMasuk;
+  bool _balasTerbuka = false;
+  bool _mengirimBalas = false;
+  final _kolomBalas = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    PushService.instance.saatChatMasuk = _tampilChatMasuk;
+  }
+
+  bool _tampilChatMasuk(PushPayload payload) {
+    if (!mounted || payload.dari.isEmpty) return false;
+    _timerChatMasuk?.cancel();
+    setState(() {
+      _chatMasuk = payload;
+      _balasTerbuka = false;
+      _kolomBalas.clear();
+    });
+    _jadwalTutupChat();
+    return true;
+  }
+
+  void _jadwalTutupChat() {
+    _timerChatMasuk?.cancel();
+    _timerChatMasuk = Timer(const Duration(seconds: 7), () {
+      if (mounted && !_balasTerbuka) {
+        setState(() => _chatMasuk = null);
+      }
+    });
+  }
+
+  void _tutupChatMasuk() {
+    _timerChatMasuk?.cancel();
+    setState(() {
+      _chatMasuk = null;
+      _balasTerbuka = false;
+      _kolomBalas.clear();
+    });
+  }
+
+  Future<void> _kirimBalasChat() async {
+    final payload = _chatMasuk;
+    final teks = _kolomBalas.text.trim();
+    if (payload == null || teks.isEmpty || _mengirimBalas) return;
+    setState(() => _mengirimBalas = true);
+    try {
+      await context.read<AppState>().cloud.sendDirectMessage(
+        payload.dari,
+        teks,
+      );
+      if (!mounted) return;
+      _tutupChatMasuk();
+      message(context, 'Balasan terkirim');
+    } catch (e) {
+      // Gagal: banner tetap terbuka supaya teks tidak hilang.
+      if (mounted) message(context, e);
+    } finally {
+      if (mounted) setState(() => _mengirimBalas = false);
+    }
+  }
+
+  Widget _bannerChatMasuk(PushPayload payload) {
+    final nama = payload.nama.isEmpty ? 'Pesan baru' : payload.nama;
+    return Material(
+      color: K.elevated,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 8,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 19,
+                  backgroundColor: K.surface,
+                  backgroundImage: payload.avatar.startsWith('http')
+                      ? NetworkImage(payload.avatar)
+                      : null,
+                  child: payload.avatar.startsWith('http')
+                      ? null
+                      : Text(
+                          nama.characters.first.toUpperCase(),
+                          style: const TextStyle(
+                            color: K.text,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      _tutupChatMasuk();
+                      bukaTujuanPush(
+                        context,
+                        payload,
+                        context.read<AppState>(),
+                      );
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          payload.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!_balasTerbuka)
+                  TextButton(
+                    onPressed: () {
+                      _timerChatMasuk?.cancel();
+                      setState(() => _balasTerbuka = true);
+                    },
+                    child: const Text(
+                      'Balas',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: _tutupChatMasuk,
+                  icon: const Icon(Icons.close, size: 18, color: K.muted),
+                ),
+              ],
+            ),
+            if (_balasTerbuka) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _kolomBalas,
+                      autofocus: true,
+                      maxLines: 3,
+                      minLines: 1,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _kirimBalasChat(),
+                      style: const TextStyle(color: K.text, fontSize: 13.5),
+                      decoration: InputDecoration(
+                        hintText: 'Balas $nama…',
+                        hintStyle: const TextStyle(color: K.muted),
+                        filled: true,
+                        fillColor: K.input,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Kirim balasan',
+                    onPressed: _mengirimBalas ? null : _kirimBalasChat,
+                    icon: _mengirimBalas
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.send, color: K.accent, size: 20),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   void select(int value) => setState(() {
+    if (value != _tab.value) _arahTab = value > _tab.value ? 1 : -1;
     _tab.value = value;
     visited.add(value);
   });
@@ -694,9 +900,12 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                       key: ValueKey(app.contentMode),
                       index: tab,
                       children: [
-                        TickerMode(
-                          enabled: tab == 0,
-                          child: HomeScreen(
+                        TabMasukHalus(
+                          aktif: tab == 0,
+                          arah: _arahTab,
+                          child: TickerMode(
+                            enabled: tab == 0,
+                            child: HomeScreen(
                             onSearch: () => openPage(
                               context,
                               const KyoraBackdrop(
@@ -705,37 +914,54 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                                 ),
                               ),
                             ),
-                            onProfile: () => select(4),
+                              onProfile: () => select(4),
+                            ),
                           ),
                         ),
                         visited.contains(1)
-                            ? TickerMode(
-                                enabled: tab == 1,
+                            ? TabMasukHalus(
+                                aktif: tab == 1,
+                                arah: _arahTab,
+                                child: TickerMode(
+                                  enabled: tab == 1,
                                 child: ExploreScreen(
                                   onSubLayar: (sub) {
                                     if (mounted && sub != _exploreSubLayar) {
                                       setState(() => _exploreSubLayar = sub);
                                     }
-                                  },
+                                    },
+                                  ),
                                 ),
                               )
                             : const SizedBox.shrink(),
                         visited.contains(2)
-                            ? TickerMode(
-                                enabled: tab == 2,
-                                child: const ScheduleScreen(),
+                            ? TabMasukHalus(
+                                aktif: tab == 2,
+                                arah: _arahTab,
+                                child: TickerMode(
+                                  enabled: tab == 2,
+                                  child: const ScheduleScreen(),
+                                ),
                               )
                             : const SizedBox.shrink(),
                         visited.contains(3)
-                            ? TickerMode(
-                                enabled: tab == 3,
-                                child: const CollectionScreen(embedded: true),
+                            ? TabMasukHalus(
+                                aktif: tab == 3,
+                                arah: _arahTab,
+                                child: TickerMode(
+                                  enabled: tab == 3,
+                                  child: const CollectionScreen(embedded: true),
+                                ),
                               )
                             : const SizedBox.shrink(),
                         visited.contains(4)
-                            ? TickerMode(
-                                enabled: tab == 4,
-                                child: const ProfileScreen(),
+                            ? TabMasukHalus(
+                                aktif: tab == 4,
+                                arah: _arahTab,
+                                child: TickerMode(
+                                  enabled: tab == 4,
+                                  child: const ProfileScreen(),
+                                ),
                               )
                             : const SizedBox.shrink(),
                       ],
@@ -765,6 +991,13 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                       );
                     },
                   ),
+                  if (_chatMasuk != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      top: 8,
+                      child: _bannerChatMasuk(_chatMasuk!),
+                    ),
                   if (app.xpPopup != null)
                     XpPopupOverlay(
                       gain: app.xpPopup!,

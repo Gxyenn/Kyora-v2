@@ -2020,7 +2020,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         : intOf(user.data['name_change_available_at']) -
               DateTime.now().millisecondsSinceEpoch;
     final terkunci = !_pemilik(user) && sisa > 0;
-    final tersimpan = await showDialog<bool>(
+    final tersimpan = await showDialogHalus<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogIsianProfil(
@@ -2057,7 +2057,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ? 0
         : intOf(user.data['handle_change_available_at']) -
               DateTime.now().millisecondsSinceEpoch;
-    final tersimpan = await showDialog<bool>(
+    final tersimpan = await showDialogHalus<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogIsianProfil(
@@ -2089,7 +2089,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   Future<void> _dialogBio(UserProfile user) async {
     final app = context.read<AppState>();
     final bioAwal = user.bio;
-    final tersimpan = await showDialog<bool>(
+    final tersimpan = await showDialogHalus<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       builder: (_) => _DialogIsianProfil(

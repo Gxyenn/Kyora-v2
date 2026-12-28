@@ -692,7 +692,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   Future<void> _bukaSheet(Widget Function(BuildContext) builder) async {
     _sheetTerbuka = true;
     _bilahTimer?.cancel();
-    await showModalBottomSheet<void>(
+    await showSheetHalus<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: K.sheetSurface,
@@ -747,7 +747,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       return;
     }
     var kualitas = pilihanKualitasKomik.first;
-    final pilih = await showModalBottomSheet<String>(
+    final pilih = await showSheetHalus<String>(
       context: context,
       backgroundColor: K.sheetSurface,
       shape: const RoundedRectangleBorder(

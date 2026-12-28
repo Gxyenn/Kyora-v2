@@ -73,10 +73,6 @@ class FakeCloud extends CloudApi {
   Future<void> presencePing() async {}
 
   @override
-  Future<InboxState> inbox({int limit = 100}) async =>
-      InboxState.fromJson({'items': const []});
-
-  @override
   Future<void> unregisterDevice({String? token}) async {
     tokenUnregister = token;
   }

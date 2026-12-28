@@ -46,6 +46,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     PushService.instance.revisi.addListener(_muatLokal);
+    // Isi notifikasi murni dari penyimpanan lokal: tampil seketika,
+    // sinkronisasi peristiwa baru jalan di latar.
+    _items = context.read<AppState>().kotakNotifikasi.muat();
+    _loading = false;
     _load();
   }
 
@@ -68,7 +72,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _load() async {
     final app = context.read<AppState>();
     final cloud = app.cloud;
-    await app.imporLegacySekali();
     await Future.wait([
       app.sinkronBalasanKomentar(),
       app.periksaPermintaanMasuk(),

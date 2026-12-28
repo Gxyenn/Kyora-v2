@@ -221,6 +221,15 @@ void main() {
       expect(kotak.belumDibaca, 0);
     });
 
+    test('kotak terpisah per akun, lama pindah sekali', () async {
+      await balas('k1');
+      final akunA = NotifikasiLokal(prefs, akun: 'a');
+      expect(akunA.muat(), hasLength(1));
+      final akunB = NotifikasiLokal(prefs, akun: 'b');
+      expect(akunB.muat(), isEmpty);
+      expect(akunA.muat(), hasLength(1));
+    });
+
     test('impor legacy dedup', () async {
       const lama = [
         InboxItem(id: 'srv1', kind: 'reply', title: 'x', createdAt: 2),

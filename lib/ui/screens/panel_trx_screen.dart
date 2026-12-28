@@ -233,7 +233,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     TextInputType? keyboard,
   }) async {
     final ctrl = TextEditingController(text: initial);
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -303,7 +303,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
 
   Future<void> _hapusTerpilih() async {
     if (_terpilih.isEmpty || _busy) return;
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -336,7 +336,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Future<void> _cabutPelanggan(PremiumSubscriber sub) async {
     final hari = TextEditingController();
     final alasan = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -432,7 +432,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     );
     final hari = TextEditingController();
     final jam = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -570,7 +570,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     final hari = TextEditingController();
     final harga = TextEditingController();
     final bonus = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -667,7 +667,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
   Future<void> _hapusPaket(Json p) async {
     final id = textOf(p['id']);
     if (id.isEmpty) return;
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -703,7 +703,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     final kGift = TextEditingController(
       text: '${intOf(r['kyrstal_per_level_gift'], 25)}',
     );
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -833,7 +833,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
     var alasan = '';
     if (!setuju) {
       final ctrl = TextEditingController();
-      final ok = await showDialog<bool>(
+      final ok = await showDialogHalus<bool>(
         context: context,
         builder: (d) => AlertDialog(
           backgroundColor: K.sheetSurface,

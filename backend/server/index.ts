@@ -9724,44 +9724,10 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
     /** Kunci percakapan: pasangan id yang diurutkan, jadi kedua arah memakai kunci yang sama. */
     const threadKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-    // Sisa notifikasi komentar **lama** (peninggalan sebelum notifikasi dipindahkan ke perangkat).
-    //
-    // Sejak notifikasi balasan komentar tidak lagi disimpan di database, endpoint ini bukan lagi
-    // sumber isi lonceng: aplikasi menyimpan kabar itu sendiri di perangkat (`NotifikasiLokal`,
-    // diisi dari push `jenis: "komentar"`). Yang dikembalikan di sini hanyalah baris lama yang
-    // masih ada di tabel — dipakai aplikasi untuk **memindahkannya sekali** ke daftar lokal,
-    // supaya notifikasi yang sudah terlanjur ada tidak mendadak hilang dari lonceng.
-    //
-    // Baris lama sengaja tidak dihapus: penghapusan massal diam-diam bukan sesuatu yang pantas
-    // dilakukan server, dan salah satu pengguna bisa saja masih memerlukannya.
-    //
-    // Hanya `kind=reply` yang lolos. Pesan chat (`kind=chat`) sengaja dikeluarkan: percakapan
-    // pribadi punya tempatnya sendiri di Chat Manager.
-    if (path === "/inbox" && method === "GET") {
-      const me = await identify(req, q.get("sub"), q.get("email"));
-      if (!me) return fail(401, "Login Google diperlukan");
-      const limit = Math.min(Number(q.get("limit") ?? 100) || 100, 200);
-      const found = await rows(
-        `inbox?user_id=eq.${enc(me.sub)}&kind=eq.reply&select=*&order=created_at.desc&limit=${limit}`,
-      );
-      // Nama & foto pengirim diambil dari tabel pengguna, bukan hanya yang tersimpan di baris
-      // pesan. Kalau dulu dikirim saat namanya masih kosong, daftar bisa menampilkan "Pengguna"
-      // padahal nama aslinya sudah ada.
-      // deno-lint-ignore no-explicit-any
-      await lengkapiPengirim(found as any[], false);
-      const belum = await rows(
-        `inbox?user_id=eq.${enc(me.sub)}&kind=eq.reply&is_read=eq.false&select=id&limit=200`,
-      );
-      // deno-lint-ignore no-explicit-any
-      const items = (found as any[]).map(mapInbox);
-      // Sisa notifikasi balasan lama dipindah ke perangkat oleh aplikasi; setelah dikirim,
-      // barisnya dihapus dari database supaya notifikasi komentar tidak lagi tersimpan di DB.
-      if (items.length) {
-        await rows(`inbox?user_id=eq.${enc(me.sub)}&kind=eq.reply`, { method: "DELETE" }).catch(() => {});
-      }
-      // deno-lint-ignore no-explicit-any
-      return ok({ items, unread: (belum as any[]).length });
-    }
+    // Daftar notifikasi TIDAK lagi disimpan/dibaca dari server: isi
+    // lonceng murni penyimpanan lokal perangkat. Server hanya mengirim
+    // push peristiwa (FCM) dan endpoint deteksi ringan (balasan komentar,
+    // permintaan teman/afinitas) yang hasilnya ditulis app ke lokal.
 
     // Satu percakapan utuh dengan seseorang (kedua arah).
     if (path === "/inbox/thread" && method === "GET") {

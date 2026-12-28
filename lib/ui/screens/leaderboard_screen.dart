@@ -709,7 +709,7 @@ class _KartuPeringkat extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Row(
-                          spacing: 6,
+                          spacing: 5,
                           children: [
                             // Badge clan (bila diketahui): diketuk masuk clan-nya.
                             LencanaClanUser(data.userId, tinggi: 26, sentuhMin: 26),

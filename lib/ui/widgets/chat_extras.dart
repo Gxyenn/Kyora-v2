@@ -324,7 +324,7 @@ String _kunciStiker(String url) =>
 /// tanda "Tersimpan" bila sudah ada, dan tombol tutup.
 Future<void> tampilkanPopupStiker(BuildContext context, String url) async {
   if (url.trim().isEmpty) return;
-  await showDialog<void>(
+  await showDialogHalus<void>(
     context: context,
     builder: (_) =>
         _PopupStiker(url: url, cloud: context.read<AppState>().cloud),

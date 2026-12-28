@@ -646,7 +646,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
+          spacing: 5,
           runSpacing: 4,
           children: [
             if (punyaPeran)
@@ -686,12 +686,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 level: intOf(p.data['clan_tier']) < 1
                     ? 1
                     : intOf(p.data['clan_tier']),
-                tinggi: 26,
+                tinggi: 24,
                 clanId: textOf(p.data['clan_id']),
                 userId: p.id,
               )
             else
-              LencanaClanUser(p.id, tinggi: 26),
+              LencanaClanUser(p.id, tinggi: 24),
             levelChip,
           ],
         ),
@@ -1019,7 +1019,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         onTap: _busy
             ? null
             : () async {
-                final sent = await showDialog<bool>(
+                final sent = await showDialogHalus<bool>(
                   context: context,
                   builder: (_) =>
                       GiftDialog(contextKind: 'profil', fixedTarget: p.id),
@@ -1494,7 +1494,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _mintaAfinitas(PublicProfile p) async {
-    final kind = await showDialog<AffinityKind>(
+    final kind = await showDialogHalus<AffinityKind>(
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -1552,7 +1552,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _konfirmasiAkhiri(PublicProfile p, AffinityEntry pair) async {
-    final yakin = await showDialog<bool>(
+    final yakin = await showDialogHalus<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: K.sheetSurface,
@@ -1930,7 +1930,7 @@ class _BarisMuteState extends State<_BarisMute> {
   }
 
   Future<void> _bukaDialog() async {
-    final hasil = await showDialog<(int, String, String)>(
+    final hasil = await showDialogHalus<(int, String, String)>(
       context: context,
       builder: (_) => _DialogMute(nama: widget.profile.displayName),
     );

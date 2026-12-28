@@ -199,7 +199,15 @@ class AppState extends ChangeNotifier {
   bool get notificationsEnabled =>
       notifPref && PushService.instance.izinDiberikan;
   bool get replyPushEnabled => notificationsEnabled;
-  NotifikasiLokal get kotakNotifikasi => NotifikasiLokal(preferences);
+  NotifikasiLokal get kotakNotifikasi {
+    final id = user?.id ?? '';
+    // Push latar membaca akun aktif dari prefs untuk kotak yang sama.
+    if (id.isNotEmpty &&
+        preferences.getString('kyora_notif_akun') != id) {
+      preferences.setString('kyora_notif_akun', id);
+    }
+    return NotifikasiLokal(preferences, akun: id);
+  }
   int notifUnread = 0;
   bool appDiDepan = true;
 
@@ -491,7 +499,6 @@ class AppState extends ChangeNotifier {
       _aturBerkala();
       unawaited(refreshUpdateCepat());
       unawaited(sinkronNotifikasi());
-      unawaited(imporLegacySekali());
       await segarkanBadgeNotifikasi();
       notifyListeners();
     }
@@ -589,7 +596,6 @@ class AppState extends ChangeNotifier {
       _aturBerkala();
       unawaited(refreshUpdateCepat());
       unawaited(sinkronNotifikasi());
-      unawaited(imporLegacySekali());
     } catch (e) {
       // Gagal memilih akun/token tidak menghapus sesi lama yang masih sah.
       authError = friendlyError(e);
@@ -2072,21 +2078,6 @@ class AppState extends ChangeNotifier {
     if (lokal != notifUnread) {
       notifUnread = lokal;
       notifyListeners();
-    }
-  }
-
-  /// Impor sekali baris legacy /inbox ke kotak lokal. GET /inbox
-  /// menghapus baris reply lama di server setelah dibaca, jadi ini
-  /// hanya boleh jalan satu kali.
-  Future<void> imporLegacySekali() async {
-    if (user == null || kotakNotifikasi.imporSelesai) return;
-    try {
-      final state = await cloud.inbox(limit: 100);
-      await kotakNotifikasi.imporLama(state.items);
-      await kotakNotifikasi.tandaiImporSelesai();
-      await segarkanBadgeNotifikasi();
-    } catch (_) {
-      // Gagal jaringan: coba lagi buka app berikutnya.
     }
   }
 

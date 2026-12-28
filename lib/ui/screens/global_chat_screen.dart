@@ -996,6 +996,12 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         if (widget.peer != null)
           PopupMenuButton<String>(
             tooltip: 'Menu percakapan',
+            popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+                ? const AnimationStyle(duration: Duration.zero)
+                : const AnimationStyle(
+                    duration: Duration(milliseconds: 260),
+                    curve: Curves.easeOutQuart,
+                  ),
             icon: const Icon(
               KyoraIcons.moreVert,
               size: K.ikonAksi,
@@ -1256,7 +1262,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 5,
               runSpacing: 4,
@@ -1280,7 +1286,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 6),
           ],
           for (final url in msg.images)
             Padding(
@@ -1535,7 +1541,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     );
   }
 
-  void _viewImage(String url) => showDialog<void>(
+  void _viewImage(String url) => showDialogHalus<void>(
     context: context,
     builder: (dialog) => GestureDetector(
       onTap: () => Navigator.pop(dialog),
@@ -1584,7 +1590,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<void> _buatPolling() async {
-    final poll = await showDialog<ChatPoll>(
+    final poll = await showDialogHalus<ChatPoll>(
       context: context,
       builder: (_) => const PollDialog(),
     );
@@ -1592,7 +1598,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<void> _bukaGift() async {
-    final ok = await showDialog<bool>(
+    final ok = await showDialogHalus<bool>(
       context: context,
       builder: (_) => GiftDialog(
         contextKind: widget.peer == null ? 'chat_global' : 'profil',

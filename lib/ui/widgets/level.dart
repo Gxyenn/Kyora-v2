@@ -402,8 +402,8 @@ class LencanaLevel extends StatelessWidget {
     final radius = BorderRadius.circular(50);
     final skala = besar ? 1.24 : skalaLencanaLevel(idx);
     final huruf = (besar ? 12.5 : 10.0) * (skala >= 1.15 ? 1.1 : 1.0);
-    final ukuranEmblem = (besar ? 22.0 : 16.0) * skala;
-    final padKanan = (besar ? 11.0 : 8.0) + (idx >= 6 ? 2.0 : 0.0);
+    final ukuranEmblem = math.min((besar ? 22.0 : 16.0) * skala, besar ? 23.0 : 18.0);
+    final padKanan = (besar ? 9.0 : 7.0) + (idx >= 6 ? 1.0 : 0.0);
 
     return Semantics(
       button: true,
@@ -454,23 +454,23 @@ class LencanaLevel extends StatelessWidget {
                           )
                         : null,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      besar ? 4 : 3,
-                      idx >= 6 ? 3 : 2,
-                      padKanan,
-                      idx >= 6 ? 3 : 2,
-                    ),
+                  // Tinggi tetap (24 / 30 besar) supaya sejajar persis
+                  // dengan badge clan di sebelahnya di baris identitas.
+                  child: SizedBox(
+                    height: besar ? 30 : 24,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(besar ? 4 : 3, 0, padKanan, 0),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         EmblemLevel(level: level, ukuran: ukuranEmblem),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 3),
                         Text(
                           'Lv.$level',
                           style: TextStyle(
                             color: Color.lerp(t.aksen, Colors.white, .55),
                             fontSize: huruf,
+                            height: 1,
                             fontWeight: FontWeight.w800,
                             shadows: idx >= 6
                                 ? [Shadow(color: t.warna, blurRadius: 8)]
@@ -490,6 +490,7 @@ class LencanaLevel extends StatelessWidget {
                           ),
                         ],
                       ],
+                      ),
                     ),
                   ),
                 ),
@@ -532,10 +533,15 @@ class LencanaLevelUser extends StatelessWidget {
   Widget build(BuildContext context) {
     // Wrap: lencana turun baris bila ruangnya tidak cukup.
     return Wrap(
-      spacing: 6,
+      spacing: 5,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [LencanaClanUser(userId), _level()],
+      children: [
+        // Badge setinggi pil level (24 / 30 besar): menempel pas,
+        // garis tengah sejajar, tanpa ruang kosong di antaranya.
+        LencanaClanUser(userId, tinggi: besar ? 30 : 24),
+        _level(),
+      ],
     );
   }
 

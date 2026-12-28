@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
+import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
@@ -26,15 +27,18 @@ class _ChatTickerState extends State<ChatTicker> {
   GlobalMessage? _latest;
   String? _roomId;
   int? _xp;
-  String? _xpUntuk;
   Timer? _timer;
   bool _busy = false;
+  final _xpCache = <String, int?>{};
 
   @override
   void initState() {
     super.initState();
     _pulihkan();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    // Polling ringan 4 dtk (hanya 10 pesan terakhir) + muat seketika
+    // begitu push chat masuk, supaya banner tidak terasa tertinggal.
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) => _load());
+    ChatAktif.sinyal.addListener(_load);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -53,6 +57,7 @@ class _ChatTickerState extends State<ChatTicker> {
 
   @override
   void dispose() {
+    ChatAktif.sinyal.removeListener(_load);
     _timer?.cancel();
     super.dispose();
   }
@@ -78,25 +83,32 @@ class _ChatTickerState extends State<ChatTicker> {
       if (id == null) return;
       final list = (await cloud.globalMessages(
         id,
+        limit: 10,
       )).where((m) => !m.deleted).toList();
       if (!mounted || list.isEmpty) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      if (list.last.id != _latest?.id ||
-          list.last.body != _latest?.body ||
-          list.last.id != _xpUntuk) {
+      if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
         final latest = list.last;
-        int? xp;
-        try {
-          xp = await cloud.fetchXp(latest.userId);
-        } catch (_) {
-          // Tanpa XP, banner tetap tampil tanpa level.
-        }
-        if (!mounted) return;
+        // Tampilkan pesan terbaru SEGERA; level/XP menyusul di latar
+        // (dulu banner menunggu fetchXp selesai, terasa lambat).
         setState(() {
           _latest = latest;
-          _xpUntuk = latest.id;
-          _xp = latest.authorDeveloper ? xpEternal : xp;
+          _xp = latest.authorDeveloper
+              ? xpEternal
+              : _xpCache[latest.userId];
         });
+        if (!latest.authorDeveloper &&
+            !_xpCache.containsKey(latest.userId)) {
+          try {
+            final xp = await cloud.fetchXp(latest.userId);
+            _xpCache[latest.userId] = xp;
+            if (mounted && _latest?.id == latest.id) {
+              setState(() => _xp = xp);
+            }
+          } catch (_) {
+            // Tanpa XP, banner tetap tampil tanpa level.
+          }
+        }
       }
     } catch (_) {
       // Ticker hanya pelengkap; dicoba lagi pada putaran berikutnya.
@@ -116,7 +128,20 @@ class _ChatTickerState extends State<ChatTicker> {
         onTap: widget.onOpen,
         child: SizedBox(
           height: 84,
-          child: chat == null
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeOutQuart,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.12),
+                  end: Offset.zero,
+                ).animate(anim),
+                child: child,
+              ),
+            ),
+            child: chat == null
               ? const Center(
                   child: Text(
                     'Obrolan Global',
@@ -167,7 +192,7 @@ class _ChatTickerState extends State<ChatTicker> {
                                   ),
                                 ],
                               ),
-                              // Level + badge clan (tinggi 22, persis ticker
+                              // Level + badge clan (tinggi 24 sejajar pil level,
                               // Kotlin) + peran; badge dari store karena
                               // payload ticker tidak membawa field clan.
                               ValueListenableBuilder(
@@ -196,8 +221,8 @@ class _ChatTickerState extends State<ChatTicker> {
                                         if (adaClan) ...[
                                           LencanaClanUser(
                                             chat.userId,
-                                            tinggi: 22,
-                                            sentuhMin: 22,
+                                            tinggi: 24,
+                                            sentuhMin: 24,
                                           ),
                                           const SizedBox(width: 5),
                                         ],
@@ -237,6 +262,7 @@ class _ChatTickerState extends State<ChatTicker> {
                       ],
                     ),
                   ),
+          ),
         ),
       ),
     );

@@ -300,6 +300,115 @@ class _TombolPopup extends StatelessWidget {
   );
 }
 
+
+/// Bahasa gerak popup Kyora: fade + scale tipis + naik sedikit,
+/// easeOutQuart, tanpa pantulan — sama keluarga dengan transisi
+/// halaman/tab. Reduced-motion: muncul seketika.
+const Duration durasiPopupKyora = Duration(milliseconds: 300);
+
+/// Gaya animasi bottom sheet Kyora: naik halus easeOutQuart,
+/// turun easeInCubic; barrier ikut fade mengikuti route.
+AnimationStyle gayaAnimasiSheetKyora(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? const AnimationStyle(
+        duration: Duration.zero,
+        reverseDuration: Duration.zero,
+      )
+    : const AnimationStyle(
+        duration: Duration(milliseconds: 380),
+        reverseDuration: Duration(milliseconds: 300),
+        curve: Curves.easeOutQuart,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+/// Dialog/popup tengah dengan animasi muncul Kyora. Pengganti
+/// [showDialog] di seluruh aplikasi supaya semua popup terasa sama.
+Future<T?> showDialogHalus<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+  String? barrierLabel,
+  bool useRootNavigator = true,
+  RouteSettings? routeSettings,
+  Offset? anchorPoint,
+}) {
+  final diam = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor ?? Colors.black.withValues(alpha: .6),
+    barrierLabel:
+        barrierLabel ??
+        MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    transitionDuration: diam ? Duration.zero : durasiPopupKyora,
+    pageBuilder: (ctx, _, _) => builder(ctx),
+    transitionBuilder: (_, animation, _, child) {
+      final gerak = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutQuart,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: gerak,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, .02),
+            end: Offset.zero,
+          ).animate(gerak),
+          child: ScaleTransition(
+            scale: Tween(begin: .96, end: 1.0).animate(gerak),
+            child: child,
+          ),
+        ),
+      );
+    },
+    useRootNavigator: useRootNavigator,
+    routeSettings: routeSettings,
+    anchorPoint: anchorPoint,
+  );
+}
+
+/// Bottom sheet dengan animasi muncul Kyora. Pengganti
+/// [showModalBottomSheet] di seluruh aplikasi; isi, bentuk, dan
+/// drag handle pemanggil tidak berubah (tetap satu handle).
+Future<T?> showSheetHalus<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  Color? backgroundColor,
+  ShapeBorder? shape,
+  bool? showDragHandle,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  Color? barrierColor,
+  bool useRootNavigator = false,
+  bool useSafeArea = false,
+  BoxConstraints? constraints,
+  double? elevation,
+  Clip? clipBehavior,
+  RouteSettings? routeSettings,
+  Offset? anchorPoint,
+}) => showModalBottomSheet<T>(
+  context: context,
+  builder: builder,
+  isScrollControlled: isScrollControlled,
+  backgroundColor: backgroundColor,
+  shape: shape,
+  showDragHandle: showDragHandle,
+  isDismissible: isDismissible,
+  enableDrag: enableDrag,
+  barrierColor: barrierColor,
+  useRootNavigator: useRootNavigator,
+  useSafeArea: useSafeArea,
+  constraints: constraints,
+  elevation: elevation,
+  clipBehavior: clipBehavior,
+  routeSettings: routeSettings,
+  anchorPoint: anchorPoint,
+  sheetAnimationStyle: gayaAnimasiSheetKyora(context),
+);
+
 /// Tampilkan [KyoraAlertDialog]; scrim hitam 60% seperti Kotlin.
 Future<T?> showKyoraDialog<T>(
   BuildContext context, {
@@ -312,7 +421,7 @@ Future<T?> showKyoraDialog<T>(
   bool bisaDitutup = true,
   VoidCallback? onKonfirmasi,
   bool konfirmasiAktif = true,
-}) => showDialog<T>(
+}) => showDialogHalus<T>(
   context: context,
   barrierDismissible: bisaDitutup,
   barrierColor: Colors.black.withValues(alpha: 0.6),
@@ -411,7 +520,7 @@ Future<T?> showKyoraSheet<T>(
   required WidgetBuilder builder,
   double tinggiMaks = 0,
   bool bisaDitutup = true,
-}) => showModalBottomSheet<T>(
+}) => showSheetHalus<T>(
   context: context,
   isScrollControlled: true,
   // Pegangan sudah digambar di bawah; matikan bawaan tema agar tidak dobel.

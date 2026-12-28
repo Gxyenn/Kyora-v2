@@ -82,7 +82,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     } catch (_) {}
     if (!mounted) return;
     final pilihan =
-        await showModalBottomSheet<({ChatPerson user, AffinityKind kind})>(
+        await showSheetHalus<({ChatPerson user, AffinityKind kind})>(
           context: context,
           isScrollControlled: true,
           backgroundColor: K.sheetSurface,
@@ -95,7 +95,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
   /// Akhiri hubungan aktif selalu lewat dialog konfirmasi + jeda 24 jam
   /// (Kotlin AfinitasScreen.kt:158-172).
   Future<void> _akhiri(AffinityEntry e) async {
-    final yakin = await showDialog<bool>(
+    final yakin = await showDialogHalus<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: K.sheetSurface,

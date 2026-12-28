@@ -12,9 +12,36 @@ import 'models.dart';
 /// memakai nama yang sama dengan Kotlin (`kyora_notifikasi_lokal.*`) supaya
 /// perilaku dan catatan dedup-nya identik.
 class NotifikasiLokal {
-  NotifikasiLokal(this.prefs);
+  NotifikasiLokal(this.prefs, {String akun = ''}) : _akun = akun.trim();
 
   final SharedPreferences prefs;
+
+  /// Pemilik kotak. Kunci penyimpanan dipisah per akun supaya ganti
+  /// akun tidak membocorkan notifikasi akun sebelumnya. Kotak lama
+  /// (tanpa akun) dipindahkan sekali ke akun pertama yang membacanya.
+  final String _akun;
+
+  String _k(String dasar) => _akun.isEmpty ? dasar : '$dasar.$_akun';
+
+  void _pindahkanLama() {
+    if (_akun.isEmpty) return;
+    for (final dasar in [
+      kunci,
+      kunciImpor,
+      kunciImporSelesai,
+      kunciPermintaan,
+      kunciBalasanSejak,
+    ]) {
+      if (prefs.containsKey(_k(dasar)) || !prefs.containsKey(dasar)) {
+        continue;
+      }
+      final v = prefs.get(dasar);
+      if (v is String) prefs.setString(_k(dasar), v);
+      if (v is bool) prefs.setBool(_k(dasar), v);
+      if (v is int) prefs.setInt(_k(dasar), v);
+      prefs.remove(dasar);
+    }
+  }
 
   static const namaPrefs = 'kyora_notifikasi_lokal';
   static const kunci = '$namaPrefs.items';
@@ -29,8 +56,9 @@ class NotifikasiLokal {
   static final _acak = Random();
 
   List<InboxItem> muat() {
+    _pindahkanLama();
     try {
-      final mentah = prefs.getString(kunci);
+      final mentah = prefs.getString(_k(kunci));
       if (mentah == null) return const [];
       final arr = jsonDecode(mentah);
       if (arr is! List) return const [];
@@ -45,7 +73,7 @@ class NotifikasiLokal {
   }
 
   Future<void> simpan(List<InboxItem> items) => prefs.setString(
-    kunci,
+    _k(kunci),
     jsonEncode([for (final i in items.take(maks)) i.toJson()]),
   );
 
@@ -227,14 +255,14 @@ class NotifikasiLokal {
     return dipotong;
   }
 
-  int? get balasanSejak => prefs.getInt(kunciBalasanSejak);
+  int? get balasanSejak => prefs.getInt(_k(kunciBalasanSejak));
 
   Future<void> simpanBalasanSejak(int ms) =>
-      prefs.setInt(kunciBalasanSejak, ms);
+      prefs.setInt(_k(kunciBalasanSejak), ms);
 
-  bool get imporSelesai => prefs.getBool(kunciImporSelesai) ?? false;
+  bool get imporSelesai => prefs.getBool(_k(kunciImporSelesai)) ?? false;
 
-  Future<void> tandaiImporSelesai() => prefs.setBool(kunciImporSelesai, true);
+  Future<void> tandaiImporSelesai() => prefs.setBool(_k(kunciImporSelesai), true);
 
   Future<List<InboxItem>> tandaiDibaca(String id) => _ubah(
     (daftar) => [
@@ -258,7 +286,7 @@ class NotifikasiLokal {
 
   List<String> _muatDaftarId(String key) {
     try {
-      final mentah = prefs.getString(key);
+      final mentah = prefs.getString(_k(key));
       if (mentah == null) return const [];
       final arr = jsonDecode(mentah);
       if (arr is! List) return const [];
@@ -275,7 +303,7 @@ class NotifikasiLokal {
   List<String> _muatImpor() => _muatDaftarId(kunciImpor);
 
   Future<void> _simpanPermintaan(List<String> ids) => prefs.setString(
-    kunciPermintaan,
+    _k(kunciPermintaan),
     jsonEncode(
       ids.length <= maksPermintaan
           ? ids
@@ -284,7 +312,7 @@ class NotifikasiLokal {
   );
 
   Future<void> _simpanImpor(List<String> ids) => prefs.setString(
-    kunciImpor,
+    _k(kunciImpor),
     jsonEncode(
       ids.length <= maksImpor ? ids : ids.sublist(ids.length - maksImpor),
     ),

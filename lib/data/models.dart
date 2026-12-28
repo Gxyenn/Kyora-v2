@@ -121,6 +121,29 @@ List<Genre> parseGenreFleksibel(dynamic value) {
   return const [];
 }
 
+/// Poster dari payload katalog: sebagian sumber daftar mengirim `poster`
+/// kosong/relatif padahal field gambar lain berisi URL absolut yang sama
+/// seperti yang dipakai detail — ambil yang pertama benar-benar bisa
+/// dimuat (http/https), jangan berhenti di field pertama yang terisi.
+String _posterDari(Json json) {
+  var cadangan = '';
+  for (final kunci in const [
+    'poster',
+    'poster_url',
+    'image',
+    'image_url',
+    'cover',
+    'cover_url',
+    'thumbnail',
+    'banner',
+  ]) {
+    final url = normalisasiPoster(textOf(json[kunci]));
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    if (cadangan.isEmpty) cadangan = url;
+  }
+  return cadangan;
+}
+
 class Anime {
   const Anime({
     required this.slug,
@@ -148,7 +171,7 @@ class Anime {
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
     title: textOf(json['title'], 'Tanpa judul'),
     titleEnglish: textOf(json['title_english']),
-    poster: normalisasiPoster(textOf(json['poster'])),
+    poster: _posterDari(json),
     type: textOf(json['type']),
     // API baru memakai `format` (TV/Movie/ONA…) sebagai pengganti `quality`.
     quality: textOf(json['quality'], textOf(json['format'])),

@@ -446,7 +446,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   }
 
   void _bukaRiwayat(PremiumInfo info) {
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: context,
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,

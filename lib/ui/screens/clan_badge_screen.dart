@@ -82,7 +82,7 @@ class _Medali extends CustomPainter {
   bool shouldRepaint(_Medali old) => old.i != i;
 }
 
-/// Baris datar badge aktif beserta progres ke style berikutnya. [tag], [emblem],
+/// Kartu badge aktif beserta progres ke style berikutnya. [tag], [emblem],
 /// dan [warnaHex] adalah identitas clan terpasang untuk preview persis;
 /// kosong berarti preview memakai tag `CLAN` + emblem/warna tier.
 class KartuBadgeClan extends StatelessWidget {
@@ -102,10 +102,20 @@ class KartuBadgeClan extends StatelessWidget {
     final warna = warnaHexClan(warnaHex, warnaTierClan(i));
     final berikut = i < 19 ? levelAwalStyleClan(i + 1) : null;
     final peringkat = peringkatBadgeClanDariLevel(level);
-    return Material(
-      color: Colors.transparent,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            warna.withValues(alpha: .14),
+            Colors.white.withValues(alpha: .03),
+          ],
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ClanBadgeScreen(
@@ -117,7 +127,7 @@ class KartuBadgeClan extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               PlatClan(
@@ -147,7 +157,7 @@ class KartuBadgeClan extends StatelessWidget {
                           ? 1
                           : (level - i * 50).clamp(0, 50) / 50,
                       color: warna,
-                      backgroundColor: Colors.white.withValues(alpha: .06),
+                      backgroundColor: Colors.white.withValues(alpha: .08),
                       minHeight: 7,
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -198,49 +208,40 @@ class ClanBadgeScreen extends StatelessWidget {
         itemCount: 21,
         itemBuilder: (_, n) {
           if (n == 0) {
-            // Badge aktif terpasang: kepala datar, plat besar di tengah.
-            return Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 18),
+            // Badge aktif terpasang (Kotlin: tinggi 62 di kartu Kelola).
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    warnaAktif.withValues(alpha: .14),
+                    Colors.white.withValues(alpha: .03),
+                  ],
+                ),
+              ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: PlatClan(
-                      tag: tag,
-                      emblem: emblem,
-                      warna: warnaAktif,
-                      warnaHex: warnaHex,
-                      tier: kodeTierClan[aktif],
-                      level: level,
-                      tinggi: 72,
-                    ),
+                  PlatClan(
+                    tag: tag,
+                    emblem: emblem,
+                    warna: warnaAktif,
+                    warnaHex: warnaHex,
+                    tier: kodeTierClan[aktif],
+                    level: level,
+                    tinggi: 62,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text(
                     '${namaTingkatClan[aktif]} '
-                    '${romawiPeringkatClan(peringkatBadgeClanDariLevel(level))}',
-                    textAlign: TextAlign.center,
+                    '${romawiPeringkatClan(peringkatBadgeClanDariLevel(level))}'
+                    ' · Clan Lv.$level/1000',
                     style: const TextStyle(
-                      color: K.text,
-                      fontSize: 17,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -.2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Clan Lv.$level/1000',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted, fontSize: 12.5),
-                  ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'STYLE & PERINGKAT',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .8,
                     ),
                   ),
                 ],
@@ -249,16 +250,25 @@ class ClanBadgeScreen extends StatelessWidget {
           }
           final i = n - 1;
           final terbuka = level >= levelAwalStyleClan(i);
-          return Material(
-            color: i == aktif
-                ? K.accent.withValues(alpha: .14)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  i == aktif
+                      ? warnaTierClan(i).withValues(alpha: .18)
+                      : Colors.white.withValues(alpha: .07),
+                  Colors.white.withValues(alpha: .03),
+                ],
+              ),
+            ),
             child: ExpansionTile(
               shape: const Border(),
               collapsedShape: const Border(),
-              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
               childrenPadding: const EdgeInsets.only(bottom: 8),
               initiallyExpanded: i == aktif,
               leading: Opacity(
@@ -285,15 +295,11 @@ class ClanBadgeScreen extends StatelessWidget {
                     ? 'Aktif'
                     : terbuka
                     ? 'Terbuka'
-                    : 'Terkunci · Lv.${levelAwalStyleClan(i)}',
+                    : 'Terbuka di Lv.${levelAwalStyleClan(i)}',
                 style: TextStyle(
-                  color: i == aktif
-                      ? K.success
-                      : terbuka
-                      ? K.accent
-                      : K.muted,
+                  color: i == aktif ? K.accent : K.muted,
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: i == aktif ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),
               children: [for (var r = 0; r < 5; r++) _barisPeringkat(i, r)],
@@ -311,11 +317,8 @@ class ClanBadgeScreen extends StatelessWidget {
         ? levelAwalStyleClan(i)
         : awalStyle + r * 10;
     final terbuka = level >= lvMulai;
-    final aktif =
-        i == indeksStyleClanDariLevel(level) &&
-        r + 1 == peringkatBadgeClanDariLevel(level);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
         children: [
           Opacity(
@@ -346,34 +349,10 @@ class ClanBadgeScreen extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: aktif
-                  ? K.success.withValues(alpha: .15)
-                  : terbuka
-                  ? K.accent.withValues(alpha: .15)
-                  : Colors.white.withValues(alpha: .05),
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Text(
-              aktif
-                  ? 'Aktif'
-                  : terbuka
-                  ? 'Terbuka'
-                  : 'Terkunci',
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                color: aktif
-                    ? K.success
-                    : terbuka
-                    ? K.accent
-                    : K.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+          Icon(
+            terbuka ? KyoraIcons.checkCircle : KyoraIcons.lock,
+            size: 18,
+            color: terbuka ? K.success : K.muted,
           ),
         ],
       ),

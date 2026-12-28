@@ -2323,7 +2323,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         ),
       );
     final servers = _video?.servers ?? const <VideoServer>[];
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -2518,7 +2518,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       (1.75, 'Lebih cepat'),
       (2, 'Maksimal'),
     ];
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -2593,7 +2593,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   void _episodeSheet() {
     _hideTimer?.cancel();
     final episodes = widget.detail.episodes;
-    showModalBottomSheet<void>(
+    showSheetHalus<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

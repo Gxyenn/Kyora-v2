@@ -464,7 +464,7 @@ Future<void> tampilPopupAnggotaKyroom(
   required KyroomSession sesi,
   required KyroomMember target,
 }) {
-  return showDialog<void>(
+  return showDialogHalus<void>(
     context: konteksDialogKyora(context),
     barrierColor: Colors.black.withValues(alpha: .6),
     builder: (dialogContext) => ListenableBuilder(

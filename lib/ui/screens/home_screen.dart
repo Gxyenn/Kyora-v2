@@ -320,9 +320,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
-            child: _HomeHeader(
+          MasukHalus(
+            urutan: 0,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
+              child: _HomeHeader(
               user: app.user,
               historyCount: app.historyMode
                   .map((e) => e.animeSlug)
@@ -333,30 +335,43 @@ class _HomeScreenState extends State<HomeScreen> {
               unread: _unread,
               onChat: _openChatManager,
               notifUnread: app.notifUnread,
-              onNotifications: _openNotifications,
+                onNotifications: _openNotifications,
+              ),
             ),
           ),
           const SizedBox(height: K.space16),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: _KyoraSearchBar(onTap: widget.onSearch),
+          MasukHalus(
+            urutan: 1,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: _KyoraSearchBar(onTap: widget.onSearch),
+            ),
           ),
           const SizedBox(height: K.space12),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: ChatTicker(onOpen: _openChat),
+          MasukHalus(
+            urutan: 2,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: ChatTicker(onOpen: _openChat),
+            ),
           ),
           if (heroItems.isNotEmpty) ...[
             const SizedBox(height: K.space12),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
+            MasukHalus(
+              urutan: 3,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
+              ),
             ),
           ] else if (_loadingOngoing) ...[
             const SizedBox(height: K.space12),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: const _SkeletonHero(),
+            MasukHalus(
+              urutan: 3,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: const _SkeletonHero(),
+              ),
             ),
           ],
           if (app.user != null) ...[
