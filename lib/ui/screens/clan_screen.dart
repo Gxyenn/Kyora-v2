@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
-import '../../data/lencana_pengguna.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -153,7 +152,7 @@ class _ClanScreenState extends State<ClanScreen> {
     return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Peringkat Clan'),
+        title: const Text('Cari Clan'),
         actions: [
           if (!_meLoading && me?.clan == null)
             Padding(
@@ -367,25 +366,67 @@ class _DaftarClanState extends State<_DaftarClan> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
-    final podium =
-        _filter == 'level' && _query.text.trim().isEmpty && _clans.length >= 3;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+    final daftar = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
-        if (_punyaClan)
-          BannerClanProfil(clan: me!.clan!, onTap: widget.onOpenClanKu)
-        else if (widget.meLoading)
-          const ClanSkeletonList(rows: 1)
-        else if (widget.meError != null)
-          ClanStateCard(
-            ikon: Icons.shield_rounded,
-            judul: 'Gagal Memuat Clan Saya',
-            subjudul: widget.meError!,
-            aksiLabel: 'Coba Lagi',
-            onAksi: widget.onRetryMe,
-          )
-        else
-          _onboarding(),
+        TextField(
+          controller: _query,
+          onChanged: _cari,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            hintText: 'Nama clan atau tag',
+            hintStyle: const TextStyle(color: K.muted, fontSize: 13),
+            filled: true,
+            fillColor: Colors.white.withValues(alpha: .05),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          spacing: 8,
+          children: [
+            for (final f in filterClan)
+              ChipPilihClan(
+                f.$2,
+                aktif: _filter == f.$1,
+                onTap: () {
+                  setState(() => _filter = f.$1);
+                  _muat();
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (!_punyaClan) ...[
+          if (widget.meLoading)
+            const ClanSkeletonList(rows: 1)
+          else if (widget.meError != null)
+            ClanStateCard(
+              ikon: Icons.shield_rounded,
+              judul: 'Gagal Memuat Clan Saya',
+              subjudul: widget.meError!,
+              aksiLabel: 'Coba Lagi',
+              onAksi: widget.onRetryMe,
+            )
+          else
+            _onboarding(),
+          const SizedBox(height: 14),
+        ],
         if (!_punyaClan && _invites.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
@@ -471,46 +512,23 @@ class _DaftarClanState extends State<_DaftarClan> {
             ),
           ],
         ],
-        const SizedBox(height: 12),
-        TextField(
-          controller: _query,
-          onChanged: _cari,
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            hintText: 'Nama clan atau tag',
-            hintStyle: const TextStyle(color: K.muted, fontSize: 13),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: .05),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
+        if (_invites.isNotEmpty && !_punyaClan) const SizedBox(height: 14),
         Row(
-          spacing: 8,
           children: [
-            for (final f in filterClan)
-              ChipPilihClan(
-                f.$2,
-                aktif: _filter == f.$1,
-                onTap: () {
-                  setState(() => _filter = f.$1);
-                  _muat();
-                },
+            const Expanded(
+              child: Text(
+                'Semua Clan',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (!_loading && _clans.isNotEmpty)
+              Text(
+                '1–${_clans.length}',
+                style: const TextStyle(color: K.muted, fontSize: 12),
               ),
           ],
         ),
@@ -531,23 +549,44 @@ class _DaftarClanState extends State<_DaftarClan> {
             judul: 'Clan Tidak Ditemukan',
             subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
           )
-        else if (podium)
-          _PodiumClan(_clans.sublist(0, 3)),
-        for (var i = podium ? 3 : 0; i < _clans.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
-          BarisClan(
-            _clans[i],
-            nomor: i + 1,
-            milikku: me?.clan?.id == _clans[i].id,
-            onTap: () =>
-                openPage(context, ClanDetailScreen(clanId: _clans[i].id)).then((
-                  _,
-                ) {
-                  widget.onChanged();
-                  _muat();
-                }),
+        else
+          for (var i = 0; i < _clans.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            BarisClan(
+              _clans[i],
+              nomor: i + 1,
+              milikku: me?.clan?.id == _clans[i].id,
+              onTap: () =>
+                  openPage(
+                    context,
+                    ClanDetailScreen(clanId: _clans[i].id),
+                  ).then((_) {
+                    widget.onChanged();
+                    _muat();
+                  }),
+            ),
+          ],
+      ],
+    );
+    final clanKu = me?.clan;
+    if (clanKu == null) return daftar;
+    final posisi = _filter == 'level' && _query.text.trim().isEmpty
+        ? _clans.indexWhere((c) => c.id == clanKu.id) + 1
+        : 0;
+    return Column(
+      children: [
+        Expanded(child: daftar),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+            child: BarisClanKu(
+              clanKu,
+              posisi: posisi,
+              onTap: widget.onOpenClanKu,
+            ),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -1111,84 +1150,4 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
       ],
     );
   }
-}
-
-/// Podium tiga clan teratas, warna mengikuti aksen Kyora.
-class _PodiumClan extends StatelessWidget {
-  const _PodiumClan(this.tiga);
-  final List<Clan> tiga;
-
-  Widget _kolom(BuildContext context, int i) {
-    final c = tiga[i];
-    return Expanded(
-      child: InkWell(
-        onTap: () => openPage(context, ClanDetailScreen(clanId: c.id)),
-        child: Column(
-          spacing: 4,
-          children: [
-            PlatClan(
-              tag: c.tag,
-              emblem: c.emblem,
-              warna: warnaTierClan(indeksStyleClanDariLevel(c.levelBadge)),
-              warnaHex: c.warnaHex,
-              level: c.levelBadge,
-              tinggi: i == 0 ? 46 : 36,
-            ),
-            Text(
-              c.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
-              ),
-            ),
-            Text(
-              'Lv ${c.level}',
-              style: const TextStyle(
-                color: K.gold,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              '${c.memberCount}/${c.maxMembers}',
-              style: const TextStyle(color: K.muted, fontSize: 11),
-            ),
-            Container(
-              height: const [72.0, 50.0, 34.0][i],
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: i == 0 ? .34 : .2),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14),
-                ),
-              ),
-              child: Text(
-                '${i + 1}',
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-    margin: const EdgeInsets.only(bottom: 12),
-    decoration: GayaClan.kartu(),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [_kolom(context, 1), _kolom(context, 0), _kolom(context, 2)],
-    ),
-  );
 }

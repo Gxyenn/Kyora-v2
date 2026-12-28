@@ -111,7 +111,16 @@ abstract final class GayaClan {
 
 /// Kerangka halaman Clan: [Scaffold] dengan tema Clan.
 class ScaffoldClan extends StatelessWidget {
-  const ScaffoldClan({super.key, this.appBar, this.body, this.backgroundColor});
+  const ScaffoldClan({
+    super.key,
+    this.appBar,
+    this.body,
+    this.backgroundColor,
+    this.bawah,
+    this.dibelakangBar = false,
+  });
+  final Widget? bawah;
+  final bool dibelakangBar;
   final PreferredSizeWidget? appBar;
   final Widget? body;
   final Color? backgroundColor;
@@ -122,6 +131,8 @@ class ScaffoldClan extends StatelessWidget {
     child: Scaffold(
       appBar: appBar,
       body: body,
+      bottomNavigationBar: bawah,
+      extendBodyBehindAppBar: dibelakangBar,
       backgroundColor: backgroundColor,
     ),
   );

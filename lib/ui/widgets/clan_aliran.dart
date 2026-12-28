@@ -51,20 +51,28 @@ class AliranWarnaClan extends StatelessWidget {
     required this.warna,
     required this.child,
     this.asal = Alignment.centerLeft,
+    this.pudar = false,
   });
+
+  /// `true`: warna memudar ke bawah (hero tanpa kartu).
+  final bool pudar;
   final Color warna;
   final Alignment asal;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DetakClan(
-    builder: (_, fase) =>
-        CustomPaint(painter: _PelukisAliran(fase, warna, asal), child: child),
+    builder: (_, fase) => CustomPaint(
+      painter: _PelukisAliran(fase, warna, asal, pudar),
+      child: child,
+    ),
   );
 }
 
 class _PelukisAliran extends CustomPainter {
-  _PelukisAliran(this.fase, this.warna, this.asal) : super(repaint: fase);
+  _PelukisAliran(this.fase, this.warna, this.asal, this.pudar)
+    : super(repaint: fase);
+  final bool pudar;
   final Animation<double> fase;
   final Color warna;
   final Alignment asal;
@@ -80,7 +88,7 @@ class _PelukisAliran extends CustomPainter {
     final kotak = Offset.zero & size;
     final pusat = asal.withinRect(kotak);
     final jauh = math.sqrt(size.width * size.width + size.height * size.height);
-    canvas.save();
+    canvas.saveLayer(kotak, Paint());
     canvas.clipRect(kotak);
     canvas.drawRect(
       kotak,
@@ -109,9 +117,23 @@ class _PelukisAliran extends CustomPainter {
           ).createShader(Rect.fromCircle(center: pusat, radius: radius)),
       );
     }
+    if (pudar) {
+      canvas.drawRect(
+        kotak,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0, .55, 1],
+          ).createShader(kotak),
+      );
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PelukisAliran o) => o.warna != warna || o.asal != asal;
+  bool shouldRepaint(_PelukisAliran o) =>
+      o.warna != warna || o.asal != asal || o.pudar != pudar;
 }

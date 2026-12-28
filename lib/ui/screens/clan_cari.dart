@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/clan.dart';
 import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
+import '../widgets/clan_aliran.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ui.dart';
 
@@ -65,9 +66,15 @@ class BarisClan extends StatelessWidget {
                   child: Text(
                     '$nomor',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 13,
+                    style: TextStyle(
+                      // Tiga teratas: emas, perak, perunggu.
+                      color: switch (nomor) {
+                        1 => K.gold,
+                        2 => const Color(0xFFCBD5E1),
+                        3 => const Color(0xFFD9995B),
+                        _ => K.text,
+                      },
+                      fontSize: (nomor ?? 9) <= 3 ? 18 : 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -155,6 +162,93 @@ class BarisClan extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris "Clan kamu" yang menempel di bawah daftar.
+class BarisClanKu extends StatelessWidget {
+  const BarisClanKu(
+    this.clan, {
+    super.key,
+    required this.posisi,
+    required this.onTap,
+  });
+  final Clan clan;
+
+  /// Urutan di daftar level; 0 bila tidak diketahui.
+  final int posisi;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = warnaHexClan(
+      clan.warnaHex,
+      warnaTierClan(indeksStyleClanDariLevel(clan.levelBadge)),
+    );
+    final bentuk = BorderRadius.circular(GayaClan.radiusKartu);
+    return Material(
+      color: K.sheetSurface,
+      borderRadius: bentuk,
+      clipBehavior: Clip.antiAlias,
+      child: AliranWarnaClan(
+        warna: warna,
+        asal: const Alignment(-.6, 0),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              spacing: 12,
+              children: [
+                if (posisi > 0)
+                  Text(
+                    '#$posisi',
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                PlatClan(
+                  tag: clan.tag,
+                  emblem: clan.emblem,
+                  warna: warna,
+                  warnaHex: clan.warnaHex,
+                  tier: kodeTierClanDariLevel(clan.levelBadge),
+                  level: clan.levelBadge,
+                  tinggi: 35,
+                  hidup: true,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Clan kamu · ${clan.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Lv ${clan.level} · ${namaTingkatClanDariLevel(clan.level)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: K.gold, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
           ),
         ),
       ),

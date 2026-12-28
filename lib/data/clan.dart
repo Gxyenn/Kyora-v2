@@ -26,6 +26,8 @@ class Clan {
       tagCooldownUntil = textOf(j['tag_cooldown_until']),
       bannerUrl = textOf(j['banner_url']),
       bulletinText = textOf(j['bulletin_text']),
+      bulletinPinned = j['bulletin_pinned'] == true,
+      bulletinUpdatedBy = textOf(j['bulletin_updated_by']),
       joinPolicy = textOf(j['join_policy'], switch (textOf(
         j['membership_type'],
         'public',
@@ -60,6 +62,10 @@ class Clan {
   final String bannerUrl, bulletinText, joinPolicy;
   final int totalXp, badgeLevel;
   final bool unlockAll;
+
+  /// Pengumuman disematkan & ID pengubah terakhirnya.
+  final bool bulletinPinned;
+  final String bulletinUpdatedBy;
 
   /// Slot dibeli, target donasi harian & pemilik (`ClanSummary` Kotlin).
   final int extraMemberSlots, dailyTargetPct;
@@ -1626,11 +1632,10 @@ const slotLeaderClan = 1;
 
 /// Role yang boleh diberikan: di bawah pelaku. Leader tidak pernah
 /// diberikan lewat ganti role karena slotnya hanya untuk Pemilik.
-List<String> roleBisaDiberikanClan(String? roleSaya) =>
-    [
-      for (final r in const ['member', 'officer', 'admiral', 'vice'])
-        if (peringkatJabatanClan(roleSaya) > peringkatJabatanClan(r)) r,
-    ];
+List<String> roleBisaDiberikanClan(String? roleSaya) => [
+  for (final r in const ['member', 'officer', 'admiral', 'vice'])
+    if (peringkatJabatanClan(roleSaya) > peringkatJabatanClan(r)) r,
+];
 
 /// Grade personal dari total donasi Kyrstal, sama dengan
 /// `kyora_clan_grade_for_donation`: grade n butuh 50·n² kumulatif,
