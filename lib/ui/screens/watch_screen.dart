@@ -1606,10 +1606,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         style: FilledButton.styleFrom(
           backgroundColor: K.kartuTipis,
           foregroundColor: K.text,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          textStyle: const TextStyle(fontSize: 12.5),
         ),
-        icon: Icon(ikon, size: 20),
+        icon: Icon(ikon, size: 17),
         label: Text(label),
       );
 
@@ -1621,13 +1624,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.only(right: 18),
+        padding: const EdgeInsets.only(right: 14),
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
-              padding: const EdgeInsets.all(6),
+              width: 40,
+              height: 40,
+              padding: const EdgeInsets.all(5),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: .08),
@@ -1639,14 +1642,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   nilai,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Text(label, style: const TextStyle(color: K.text, fontSize: 14)),
+            const SizedBox(width: 10),
+            Text(label, style: const TextStyle(color: K.text, fontSize: 12.5)),
           ],
         ),
       ),
@@ -2826,7 +2829,7 @@ class _StripEpisodeState extends State<_StripEpisode> {
         final ep = widget.episodes[i];
         final aktif = ep.slug == widget.aktif;
         final entry = widget.entryFor(ep.slug);
-        // Semua ubin seukuran; bedanya hanya isi dan garis progres.
+        // Semua ubin seukuran; bedanya hanya isi dan cincin progres.
         final progres = entry == null
             ? 0.0
             : entry.completed
@@ -2854,17 +2857,18 @@ class _StripEpisodeState extends State<_StripEpisode> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  // Progres tonton: cincin di dalam ubin bulat.
                   if (!aktif && progres > 0)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: 7,
-                      child: LinearProgressIndicator(
-                        value: progres,
-                        minHeight: 3,
-                        borderRadius: BorderRadius.circular(2),
-                        color: K.accent,
-                        backgroundColor: K.accent.withValues(alpha: .2),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: CircularProgressIndicator(
+                          value: progres,
+                          strokeWidth: 3,
+                          strokeCap: StrokeCap.round,
+                          color: K.accent,
+                          backgroundColor: K.accent.withValues(alpha: .18),
+                        ),
                       ),
                     ),
                 ],

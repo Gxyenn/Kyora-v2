@@ -60,12 +60,12 @@ class _ReaksiEpisodeState extends State<ReaksiEpisode> {
     return InkWell(
       onTap: () => _kirim(aktif ? '' : jenis),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            Icon(aktif ? isi : ikon, size: 20, color: warna),
-            const SizedBox(width: 8),
-            Text('$jumlah', style: TextStyle(color: warna, fontSize: 14)),
+            Icon(aktif ? isi : ikon, size: 17, color: warna),
+            const SizedBox(width: 6),
+            Text('$jumlah', style: TextStyle(color: warna, fontSize: 12.5)),
           ],
         ),
       ),
@@ -81,7 +81,7 @@ class _ReaksiEpisodeState extends State<ReaksiEpisode> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _tombol('like', Icons.thumb_up_outlined, Icons.thumb_up, _likes),
-        Container(width: 1, height: 24, color: K.borderFill),
+        Container(width: 1, height: 20, color: K.borderFill),
         _tombol(
           'dislike',
           Icons.thumb_down_outlined,
