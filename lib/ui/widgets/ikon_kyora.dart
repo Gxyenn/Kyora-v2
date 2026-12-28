@@ -22,7 +22,7 @@ enum IkonKyora {
   gerigi,
 }
 
-/// Ikon Beranda dan Profil bergaya garis Tabler.
+/// Ikon Beranda dan Profil terisi Tabler, segaya navbar.
 class GambarIkonKyora extends StatelessWidget {
   const GambarIkonKyora(
     this.jenis, {
@@ -36,26 +36,26 @@ class GambarIkonKyora extends StatelessWidget {
   final double size;
   final Color warna;
 
-  /// Tidak dipakai lagi: ikon garis tanpa isian.
+  /// Tidak dipakai lagi: warna isian mengikuti [warna].
   final Color? isi;
 
   @override
   Widget build(BuildContext context) => IkonTabler(switch (jenis) {
-    IkonKyora.obrolan => Tabler.messageCircle,
-    IkonKyora.lonceng => Tabler.bell,
-    IkonKyora.tukar => Tabler.arrowsExchange,
-    IkonKyora.teman => Tabler.users,
-    IkonKyora.family => Tabler.homeHeart,
-    IkonKyora.pasangan => Tabler.hearts,
-    IkonKyora.pesan => Tabler.mailHeart,
-    IkonKyora.kyroom => Tabler.headphones,
-    IkonKyora.koleksi => Tabler.book,
-    IkonKyora.unduhan => Tabler.download,
-    IkonKyora.keluar => Tabler.logout,
-    IkonKyora.transaksi => Tabler.receipt,
-    IkonKyora.masukan => Tabler.inbox,
-    IkonKyora.profil => Tabler.idBadge,
-    IkonKyora.pensil => Tabler.pencil,
-    IkonKyora.gerigi => Tabler.settings,
+    IkonKyora.obrolan => Tabler.obrolan,
+    IkonKyora.lonceng => Tabler.lonceng,
+    IkonKyora.tukar => Tabler.tukar,
+    IkonKyora.teman => Tabler.orang,
+    IkonKyora.family => Tabler.rumah,
+    IkonKyora.pasangan => Tabler.hati,
+    IkonKyora.pesan => Tabler.surat,
+    IkonKyora.kyroom => Tabler.headphone,
+    IkonKyora.koleksi => Tabler.buku,
+    IkonKyora.unduhan => Tabler.unduh,
+    IkonKyora.keluar => Tabler.keluar,
+    IkonKyora.transaksi => Tabler.struk,
+    IkonKyora.masukan => Tabler.lapor,
+    IkonKyora.profil => Tabler.orang,
+    IkonKyora.pensil => Tabler.pensil,
+    IkonKyora.gerigi => Tabler.gerigi,
   }, size: size, warna: warna);
 }

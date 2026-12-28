@@ -28,18 +28,18 @@ class GambarIkonPesan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IkonTabler(switch (jenis) {
-    IkonPesan.kembali => Tabler.arrowLeft,
-    IkonPesan.tutup => Tabler.x,
-    IkonPesan.obrolan => Tabler.messages,
-    IkonPesan.bacaSemua => Tabler.checks,
-    IkonPesan.kyroom => Tabler.headphones,
-    IkonPesan.atur => Tabler.adjustments,
-    IkonPesan.teman => Tabler.usersGroup,
-    IkonPesan.cari => Tabler.search,
-    IkonPesan.tulis => Tabler.send,
-    IkonPesan.pengumuman => Tabler.speakerphone,
-    IkonPesan.room => Tabler.messageDots,
-    IkonPesan.sistem => Tabler.shieldCheck,
+    IkonPesan.kembali => Tabler.kembali,
+    IkonPesan.tutup => Tabler.tutup,
+    IkonPesan.obrolan => Tabler.pesan,
+    IkonPesan.bacaSemua => Tabler.centang,
+    IkonPesan.kyroom => Tabler.headphone,
+    IkonPesan.atur => Tabler.atur,
+    IkonPesan.teman => Tabler.orang,
+    IkonPesan.cari => Tabler.cari,
+    IkonPesan.tulis => Tabler.kirim,
+    IkonPesan.pengumuman => Tabler.lapor,
+    IkonPesan.room => Tabler.pesanTitik,
+    IkonPesan.sistem => Tabler.perisai,
   }, size: size, warna: warna ?? K.text);
 }
 
