@@ -13,7 +13,6 @@ import '../theme.dart';
 import 'avatar_frame.dart';
 import 'common.dart';
 import 'ikon_kyora.dart';
-import 'level.dart';
 import 'profile_backdrop.dart';
 import 'tag_user.dart';
 import 'verified_badge.dart';
@@ -25,11 +24,6 @@ const Color _pil = Color(0x14FFFFFF);
 /// Tombol di atas sampul dibuat lebih gelap supaya tetap terbaca.
 const Color _pilSampul = Color(0x66000000);
 const Color _ungu = Color(0xFF6C63FF);
-
-/// Huruf rank per tier level: Stone = F, Bronze = E, dan seterusnya.
-const List<String> _hurufRank = [
-  'F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'EX', //
-];
 
 /// "gxyenndev@gmail.com" menjadi "g******ev@gmail.com".
 String samarkanEmail(String email) {
@@ -47,13 +41,12 @@ String saranHandle(String nama) {
   return s.length > 20 ? s.substring(0, 20) : s;
 }
 
-/// Kartu identitas: tombol atas, avatar + rank, nama, email, Premium, dan
+/// Kartu identitas: tombol atas, avatar, nama, email, Premium, dan
 /// ajakan klaim @username.
 class KartuIdentitas extends StatefulWidget {
   const KartuIdentitas({
     super.key,
     required this.user,
-    required this.xp,
     required this.onLihat,
     required this.onEdit,
     required this.onPengaturan,
@@ -62,7 +55,6 @@ class KartuIdentitas extends StatefulWidget {
   });
 
   final UserProfile user;
-  final int? xp;
   final VoidCallback onLihat, onEdit, onPengaturan, onPremium, onAturHandle;
 
   @override
@@ -78,7 +70,6 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
   Widget build(BuildContext context) {
     final user = widget.user;
     final app = context.read<AppState>();
-    final xp = user.isDeveloper ? xpEternal : widget.xp;
     final warnaLencana = warnaCentang(
       developer: user.isDeveloper,
       admin: user.isAdmin,
@@ -119,21 +110,12 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
           ),
           const SizedBox(height: 20),
           Center(
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: FramedAvatar(
-                    url: user.avatar,
-                    size: 120,
-                    frameId: user.avatarFrame,
-                    badgeColor: warnaLencana,
-                    userId: user.id,
-                  ),
-                ),
-                if (xp != null) _LencanaRank(xp: xp),
-              ],
+            child: FramedAvatar(
+              url: user.avatar,
+              size: 120,
+              frameId: user.avatarFrame,
+              badgeColor: warnaLencana,
+              userId: user.id,
             ),
           ),
           const SizedBox(height: 6),
@@ -288,59 +270,6 @@ class _TombolPil extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _LencanaRank extends StatelessWidget {
-  const _LencanaRank({required this.xp});
-  final int xp;
-
-  @override
-  Widget build(BuildContext context) {
-    final idx = indeksTier(levelDariXp(xp));
-    final tier = daftarTier[idx];
-    return Semantics(
-      button: true,
-      label: 'Rank ${_hurufRank[idx]}',
-      child: GestureDetector(
-        onTap: () => tampilkanPopupLevel(context, xp),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 62),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [tier.warna, const Color(0xFF3F4556)],
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _hurufRank[idx],
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  height: 1.1,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const Text(
-                'RANK',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 7,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _KartuPremium extends StatelessWidget {

@@ -125,7 +125,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final user = app.user;
-    final xp = app.userXp;
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final isStaff =
         user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
@@ -166,7 +165,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ] else ...[
                   KartuIdentitas(
                     user: user,
-                    xp: xp,
                     onLihat: () => openPage(
                       context,
                       PublicProfileScreen(userId: user.id),
