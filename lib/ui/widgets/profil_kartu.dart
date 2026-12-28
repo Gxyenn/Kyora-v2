@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -26,15 +27,6 @@ const Color _pil = Color(0x14FFFFFF);
 /// Tombol di atas sampul dibuat lebih gelap supaya tetap terbaca.
 const Color _pilSampul = Color(0x66000000);
 const Color _ungu = Color(0xFF6C63FF);
-
-/// "gxyenndev@gmail.com" menjadi "g******ev@gmail.com".
-String samarkanEmail(String email) {
-  final at = email.indexOf('@');
-  if (at < 1) return email;
-  final nama = email.substring(0, at);
-  final ekor = nama.length > 3 ? nama.substring(nama.length - 2) : '';
-  return '${nama[0]}******$ekor${email.substring(at)}';
-}
 
 /// Saran @username dari nama: hanya a-z dan angka, 3 sampai 20 karakter.
 String saranHandle(String nama) {
@@ -64,8 +56,6 @@ class KartuIdentitas extends StatefulWidget {
 }
 
 class _KartuIdentitasState extends State<KartuIdentitas> {
-  bool _tampilEmail = false;
-
   @override
   void initState() {
     super.initState();
@@ -192,31 +182,21 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
               ),
             ],
           ),
-          if (user.email.isNotEmpty)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          if (user.publicId.isNotEmpty || user.handle.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            // Ketuk untuk menyalin.
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
               children: [
-                Flexible(
-                  child: Text(
-                    _tampilEmail ? user.email : samarkanEmail(user.email),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 13),
-                  ),
-                ),
-                IconButton(
-                  tooltip: _tampilEmail
-                      ? 'Sembunyikan email'
-                      : 'Tampilkan email',
-                  onPressed: () => setState(() => _tampilEmail = !_tampilEmail),
-                  icon: Icon(
-                    _tampilEmail ? Icons.visibility_off : Icons.visibility,
-                    color: K.muted,
-                    size: 18,
-                  ),
-                ),
+                if (user.publicId.isNotEmpty)
+                  _ChipSalin('ID ${user.publicId}', salin: user.publicId),
+                if (user.handle.isNotEmpty)
+                  _ChipSalin('@${user.handle}', salin: '@${user.handle}'),
               ],
             ),
+          ],
           const Divider(height: 24, thickness: 1, color: K.hairline),
           _KartuPremium(user: user, onTap: widget.onPremium),
           if (klaim) ...[
@@ -271,6 +251,39 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
       ),
     );
   }
+}
+
+class _ChipSalin extends StatelessWidget {
+  const _ChipSalin(this.label, {required this.salin});
+  final String label, salin;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _pil,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () async {
+        await Clipboard.setData(ClipboardData(text: salin));
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Disalin')));
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _TombolPil extends StatelessWidget {
