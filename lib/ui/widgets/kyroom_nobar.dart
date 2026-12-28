@@ -42,7 +42,6 @@ class _PanelNobarState extends State<PanelNobar> {
   bool _kunci = false;
   bool _fill = false;
   bool _diPip = false;
-  DateTime? _pipAkanMasukAt;
   Timer? _timerSembunyi;
   Timer? _timerHud;
   Timer? _timerSeekHud;
@@ -80,7 +79,7 @@ class _PanelNobarState extends State<PanelNobar> {
     SystemControls.pasangHandlerPip(
       onModeChanged: _tanganiModePip,
       onAction: _tanganiAksiPip,
-      onWillEnter: () => _pipAkanMasukAt = DateTime.now(),
+      onWillEnter: () {},
     );
     unawaited(
       SystemControls.isInPip().then((diPip) {
@@ -186,15 +185,8 @@ class _PanelNobarState extends State<PanelNobar> {
 
   /* ------------------------------------------------------------------- PiP */
 
-  bool get _sedangMasukPip =>
-      _diPip ||
-      (_pipAkanMasukAt != null &&
-          DateTime.now().difference(_pipAkanMasukAt!) <
-              const Duration(seconds: 3));
-
   void _tanganiModePip(bool diPip) {
     if (!mounted) return;
-    _pipAkanMasukAt = null;
     setState(() {
       _diPip = diPip;
       _kontrol = !diPip;

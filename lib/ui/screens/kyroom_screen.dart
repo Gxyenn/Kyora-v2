@@ -610,7 +610,7 @@ class RuangKyroomState extends State<RuangKyroom> {
                                     color: K.kartuTipis,
                                     borderRadius: BorderRadius.circular(50),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
@@ -618,8 +618,8 @@ class RuangKyroomState extends State<RuangKyroom> {
                                         color: K.accent,
                                         size: 16,
                                       ),
-                                      SizedBox(width: 6),
-                                      Text(
+                                      const SizedBox(width: 6),
+                                      const Text(
                                         'Pick anime',
                                         style: TextStyle(
                                           color: Colors.white,
