@@ -207,8 +207,8 @@ class _BilahTabKelola extends StatelessWidget {
   );
 }
 
-/// Halaman penuh "Semua Tab Kelola": daftar baris kaca, ketuk untuk
-/// membuka tabnya sebagai halaman penuh.
+/// Halaman penuh "Semua Tab Kelola": daftar baris datar menyatu latar
+/// (aktif tint aksen), ketuk untuk membuka tabnya sebagai halaman penuh.
 class _SemuaTabKelola extends StatelessWidget {
   const _SemuaTabKelola({
     required this.tabs,
@@ -296,23 +296,23 @@ class _SemuaTabKelola extends StatelessWidget {
             final (kode, label) = tabs[i];
             final terpilih = kode == aktif;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 2),
               child: Semantics(
                 button: true,
                 selected: terpilih,
                 label: 'Buka tab $label',
                 child: Material(
                   color: terpilih
-                      ? K.accent.withValues(alpha: .18)
-                      : Colors.white.withValues(alpha: .05),
-                  borderRadius: BorderRadius.circular(22),
+                      ? K.accent.withValues(alpha: .16)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => onPilih(kode),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+                        horizontal: 8,
+                        vertical: 10,
                       ),
                       child: Row(
                         spacing: 12,
@@ -322,7 +322,7 @@ class _SemuaTabKelola extends StatelessWidget {
                             height: 40,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: K.accent.withValues(alpha: .16),
+                              color: K.accent.withValues(alpha: .14),
                               borderRadius: BorderRadius.circular(13),
                             ),
                             child: Icon(

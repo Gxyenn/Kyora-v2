@@ -12,8 +12,8 @@ const filterClan = [
   ('new', 'Baru'),
 ];
 
-/// Baris daftar clan: kartu kaca sejajar baris anggota, nomor 24, badge 35,
-/// nama 14.5, Lv emas + tingkat, anggota/min level, pil status kanan.
+/// Baris daftar clan datar menyatu latar: peringkat, plat badge, nama,
+/// Lv emas + tingkat, anggota/min level, pil status kanan — tanpa kartu.
 /// Pil hanya penanda: diketuk membuka detail (gabung dari detail).
 class BarisClan extends StatelessWidget {
   const BarisClan(
@@ -39,39 +39,29 @@ class BarisClan extends StatelessWidget {
     };
     final pilLabel = milikku ? 'Clanmu' : label;
     final pilWarna = milikku ? K.accent : warna;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white.withValues(alpha: .07),
-            Colors.white.withValues(alpha: .03),
-          ],
-        ),
-      ),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
           child: Row(
             children: [
               if (nomor != null) ...[
                 SizedBox(
-                  width: 24,
+                  width: 22,
                   child: Text(
                     '$nomor',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: K.text,
+                    style: TextStyle(
+                      color: nomor! <= 3 ? K.gold : K.muted,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
               ],
               PlatClan(
                 tag: clan.tag,
@@ -83,9 +73,9 @@ class BarisClan extends StatelessWidget {
                 warnaHex: clan.warnaHex,
                 tier: kodeTierClanDariLevel(clan.levelBadge),
                 level: clan.levelBadge,
-                tinggi: 35,
+                tinggi: 38,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +87,7 @@ class BarisClan extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -137,8 +127,8 @@ class BarisClan extends StatelessWidget {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: 10,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
                   color: pilWarna.withValues(alpha: .16),

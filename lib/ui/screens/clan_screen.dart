@@ -416,73 +416,59 @@ class _DaftarClanState extends State<_DaftarClan> {
     }
   }
 
-  Widget _onboarding() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.white.withValues(alpha: .07),
-          Colors.white.withValues(alpha: .03),
+  Widget _onboarding() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 10,
+    children: [
+      const JudulKelola('MULAI'),
+      Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Bikin clan sendiri',
+              style: TextStyle(
+                color: K.text,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: K.accent.withValues(alpha: .22),
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: const Text(
+              'TAG',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .6,
+              ),
+            ),
+          ),
         ],
       ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 10,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Bikin clan sendiri',
-                style: TextStyle(
-                  color: K.text,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .26),
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: const Text(
-                'TAG',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .6,
-                ),
-              ),
-            ),
-          ],
+      Text(
+        'Pilih nama & tag (maks 5 huruf). Tag tampil di samping nama semua anggota clan. Makin aktif anggota, makin tinggi level clan dan makin keren efek tagnya.',
+        style: TextStyle(
+          color: K.text.withValues(alpha: .78),
+          fontSize: 12,
+          height: 17 / 12,
         ),
-        Text(
-          'Pilih nama & tag (maks 5 huruf). Tag tampil di samping nama semua anggota clan. Makin aktif anggota, makin tinggi level clan dan makin keren efek tagnya.',
-          style: TextStyle(
-            color: K.text.withValues(alpha: .78),
-            fontSize: 12,
-            height: 17 / 12,
-          ),
-        ),
-        Text(
-          'Syarat buat clan: Level ${_config.createMinLevel} dan ${ribuan(_config.createCostKyrstal)} Kyrstal. Keluar/dikeluarkan dari clan punya jeda 24 jam.',
-          style: const TextStyle(color: K.muted, fontSize: 11),
-        ),
-        TombolPilLebarClan(
-          '+ Buat clan · ${ribuan(_config.createCostKyrstal)} Kyrstal',
-          ikon: Icons.shield_rounded,
-          onTap: widget.onOpenCreate,
-        ),
-      ],
-    ),
+      ),
+      Text(
+        'Syarat buat clan: Level ${_config.createMinLevel} dan ${ribuan(_config.createCostKyrstal)} Kyrstal. Keluar/dikeluarkan dari clan punya jeda 24 jam.',
+        style: const TextStyle(color: K.muted, fontSize: 11),
+      ),
+      TombolPilLebarClan(
+        '+ Buat clan · ${ribuan(_config.createCostKyrstal)} Kyrstal',
+        ikon: Icons.shield_rounded,
+        onTap: widget.onOpenCreate,
+      ),
+    ],
   );
 
   @override
@@ -492,7 +478,14 @@ class _DaftarClanState extends State<_DaftarClan> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       children: [
         if (_punyaClan)
-          BannerClanProfil(clan: me!.clan!, onTap: widget.onOpenClanKu)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const JudulKelola('CLAN SAYA'),
+              const SizedBox(height: 8),
+              BannerClanProfil(clan: me!.clan!, onTap: widget.onOpenClanKu),
+            ],
+          )
         else if (widget.meLoading)
           const ClanSkeletonList(rows: 1)
         else if (widget.meError != null)
@@ -506,19 +499,12 @@ class _DaftarClanState extends State<_DaftarClan> {
         else
           _onboarding(),
         if (!_punyaClan && _invites.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            'UNDANGAN MASUK (${_invites.length})',
-            style: const TextStyle(
-              color: K.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: .8,
-            ),
-          ),
+          const SizedBox(height: 26),
+          JudulKelola('UNDANGAN MASUK (${_invites.length})'),
           for (final inv in _invites) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             KartuKelola(
+              padding: EdgeInsets.zero,
               child: Row(
                 children: [
                   Expanded(
@@ -593,7 +579,7 @@ class _DaftarClanState extends State<_DaftarClan> {
             ),
           ],
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 26),
         TextField(
           controller: _query,
           onChanged: _cari,
@@ -601,22 +587,23 @@ class _DaftarClanState extends State<_DaftarClan> {
           decoration: InputDecoration(
             hintText: 'Nama clan atau tag',
             hintStyle: const TextStyle(color: K.muted, fontSize: 13),
+            prefixIcon: const Icon(KyoraIcons.search, size: 18, color: K.muted),
             filled: true,
-            fillColor: Colors.white.withValues(alpha: .05),
+            fillColor: Colors.white.withValues(alpha: .04),
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
+              horizontal: 18,
+              vertical: 12,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
           ),
@@ -636,7 +623,7 @@ class _DaftarClanState extends State<_DaftarClan> {
               ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         if (_loading)
           const ClanSkeletonList(rows: 4)
         else if (_error != null)
@@ -655,7 +642,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           )
         else
           for (var i = 0; i < _clans.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
+            if (i > 0) const SizedBox(height: 2),
             BarisClan(
               _clans[i],
               nomor: i + 1,
@@ -878,7 +865,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                   () => cloud.respondClanInvite(d.pendingInviteId, false),
                 ),
                 child: const SizedBox(
-                  height: 50,
+                  height: 48,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -978,9 +965,9 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
               children: [
                 HeroClan(profil: p),
-                const SizedBox(height: 10),
+                const SizedBox(height: 18),
                 _tombolStatus(),
-                const SizedBox(height: 10),
+                const SizedBox(height: 26),
                 Row(
                   children: [
                     const Expanded(child: JudulKelola('ANGGOTA CLAN')),
@@ -991,7 +978,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 if (_members.isEmpty)
                   const KosongKelola('Belum ada anggota.')
                 else
@@ -1037,7 +1024,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                       },
                     ),
                 if (_isMyClan) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 18),
                   Material(
                     color: K.destructive.withValues(alpha: .14),
                     borderRadius: BorderRadius.circular(50),
@@ -1118,18 +1105,18 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
     counterText: '',
     filled: true,
-    fillColor: Colors.white.withValues(alpha: .05),
+    fillColor: Colors.white.withValues(alpha: .04),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide.none,
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide.none,
     ),
   );

@@ -123,8 +123,9 @@ Widget _tagUser({
   fontSize: fontSize,
 );
 
-/// Hero clan (`HeroClanCard` Kotlin): cover 92 + gradasi, plat, statistik
-/// level/anggota/XP mingguan/peringkat, avatar kontributor teratas, progress.
+/// Hero clan datar menyatu latar: banner (bila ada) radius 22, plat + nama
+/// besar + meta, statistik angka bersih, avatar kontributor tumpuk, dan
+/// progress EXP tipis — tanpa kartu.
 class HeroClan extends StatefulWidget {
   const HeroClan({super.key, required this.profil, this.onTap});
   final ClanProfile profil;
@@ -165,6 +166,8 @@ class _HeroClanState extends State<HeroClan> {
 
   Widget _stat(String nilai, String label) => Expanded(
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 1,
       children: [
         Text(
           nilai,
@@ -172,7 +175,7 @@ class _HeroClanState extends State<HeroClan> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -182,9 +185,9 @@ class _HeroClanState extends State<HeroClan> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.muted,
-            fontSize: 10,
+            fontSize: 9.5,
             fontWeight: FontWeight.w700,
-            letterSpacing: .6,
+            letterSpacing: .7,
           ),
         ),
       ],
@@ -210,230 +213,211 @@ class _HeroClanState extends State<HeroClan> {
     final xpLabel = level >= 1000
         ? 'Level maksimum tercapai'
         : '${ribuan(p.xp)} / ${ribuan(p.nextLevelXp)} EXP ke Lv ${level + 1}';
-    final bentuk = BorderRadius.circular(22);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: bentuk,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            aksen.withValues(alpha: .16),
-            aksen.withValues(alpha: .05),
-            K.kartuTipis,
-          ],
-        ),
-      ),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(22),
         onTap: widget.onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
           children: [
             if (clan.bannerUrl.isNotEmpty)
-              SizedBox(
-                height: 92,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      clan.bannerUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x1F000000), Color(0xCC12101F)],
-                        ),
-                      ),
-                    ),
-                  ],
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Image.network(
+                  clan.bannerUrl,
+                  height: 100,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  Row(
+            Row(
+              children: [
+                PlatClan(
+                  tag: clan.tag,
+                  emblem: clan.emblem,
+                  warna: aksen,
+                  warnaHex: clan.warnaHex,
+                  tier: kodeTierClanDariLevel(levelTampil),
+                  level: levelTampil,
+                  tinggi: 44,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
                     children: [
-                      PlatClan(
-                        tag: clan.tag,
-                        emblem: clan.emblem,
-                        warna: aksen,
-                        warnaHex: clan.warnaHex,
-                        tier: kodeTierClanDariLevel(levelTampil),
-                        level: levelTampil,
-                        tinggi: 41,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
-                          children: [
-                            Text(
-                              clan.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Text(
-                                  'Lv $level',
-                                  style: const TextStyle(
-                                    color: K.gold,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    ' · ${namaTingkatClanDariLevel(level)} · $policy',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                      Text(
+                        clan.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ],
-                  ),
-                  if (clan.description.isNotEmpty) ...[
-                    LayoutBuilder(
-                      builder: (_, c) {
-                        final tp = TextPainter(
-                          text: TextSpan(
-                            text: clan.description,
-                            style: TextStyle(
-                              color: K.text.withValues(alpha: .78),
-                              fontSize: 12,
-                              height: 17 / 12,
-                            ),
-                          ),
-                          maxLines: 2,
-                          textDirection: Directionality.of(context),
-                        )..layout(maxWidth: c.maxWidth);
-                        final potong = tp.didExceedMaxLines;
-                        if (potong != _terpotong) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) setState(() => _terpotong = potong);
-                          });
-                        }
-                        return Text(
-                          clan.description,
-                          maxLines: _penuh ? null : 2,
-                          overflow: _penuh
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: K.text.withValues(alpha: .78),
-                            fontSize: 12,
-                            height: 17 / 12,
-                          ),
-                        );
-                      },
-                    ),
-                    if (_terpotong || _penuh)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(50),
-                        onTap: () => setState(() => _penuh = !_penuh),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(
-                            _penuh ? 'Sembunyikan' : 'Lihat semua',
-                            style: TextStyle(
-                              color: K.accent,
-                              fontSize: 12,
+                      Row(
+                        children: [
+                          Text(
+                            'Lv $level',
+                            style: const TextStyle(
+                              color: K.gold,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ),
-                      ),
-                  ],
-                  Row(
-                    spacing: 6,
-                    children: [
-                      _stat('Lv $level', 'Level'),
-                      _stat('${p.memberCount}/${clan.maxMembers}', 'Anggota'),
-                      _stat(ribuan(p.weeklyXp), 'Minggu ini'),
-                      _stat(
-                        p.weeklyRank == null ? '—' : '#${p.weeklyRank}',
-                        'Peringkat',
-                      ),
-                    ],
-                  ),
-                  if (p.topContributors.isNotEmpty)
-                    Row(
-                      children: [
-                        for (final k in p.topContributors.take(3)) ...[
-                          FramedAvatar(
-                            url: k.avatarUrl,
-                            size: 30,
-                            frameId: k.avatarFrame,
-                            userId: k.userId,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Text(
-                            'Kontributor clan',
-                            style: TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                          Flexible(
+                            child: Text(
+                              ' · ${namaTingkatClanDariLevel(level)} · $policy',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(50),
-                    child: LinearProgressIndicator(
-                      value: p.progress,
-                      minHeight: 5,
-                      color: K.accent,
-                      backgroundColor: Colors.white.withValues(alpha: .10),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          xpLabel,
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                      ),
-                      Text(
-                        '+${ribuan(p.weeklyXp)} minggu ini',
-                        style: TextStyle(
-                          color: aksen,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        ],
                       ),
                     ],
+                  ),
+                ),
+              ],
+            ),
+            if (clan.description.isNotEmpty) ...[
+              LayoutBuilder(
+                builder: (_, c) {
+                  final tp = TextPainter(
+                    text: TextSpan(
+                      text: clan.description,
+                      style: TextStyle(
+                        color: K.text.withValues(alpha: .78),
+                        fontSize: 12,
+                        height: 17 / 12,
+                      ),
+                    ),
+                    maxLines: 2,
+                    textDirection: Directionality.of(context),
+                  )..layout(maxWidth: c.maxWidth);
+                  final potong = tp.didExceedMaxLines;
+                  if (potong != _terpotong) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() => _terpotong = potong);
+                    });
+                  }
+                  return Text(
+                    clan.description,
+                    maxLines: _penuh ? null : 2,
+                    overflow: _penuh
+                        ? TextOverflow.visible
+                        : TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: K.text.withValues(alpha: .78),
+                      fontSize: 12,
+                      height: 17 / 12,
+                    ),
+                  );
+                },
+              ),
+              if (_terpotong || _penuh)
+                InkWell(
+                  borderRadius: BorderRadius.circular(50),
+                  onTap: () => setState(() => _penuh = !_penuh),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(
+                      _penuh ? 'Sembunyikan' : 'Lihat semua',
+                      style: TextStyle(
+                        color: K.accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            Row(
+              spacing: 6,
+              children: [
+                _stat('Lv $level', 'Level'),
+                _stat('${p.memberCount}/${clan.maxMembers}', 'Anggota'),
+                _stat(ribuan(p.weeklyXp), 'Minggu ini'),
+                _stat(
+                  p.weeklyRank == null ? '—' : '#${p.weeklyRank}',
+                  'Peringkat',
+                ),
+              ],
+            ),
+            if (p.topContributors.isNotEmpty)
+              Row(
+                children: [
+                  SizedBox(
+                    width:
+                        28.0 +
+                        (p.topContributors.take(3).length - 1) * 18.0,
+                    height: 28,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (
+                          var i = 0;
+                          i < p.topContributors.take(3).length;
+                          i++
+                        )
+                          Positioned(
+                            left: i * 18.0,
+                            child: FramedAvatar(
+                              url: p.topContributors[i].avatarUrl,
+                              size: 28,
+                              frameId: p.topContributors[i].avatarFrame,
+                              userId: p.topContributors[i].userId,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Kontributor clan',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(50),
+              child: LinearProgressIndicator(
+                value: p.progress,
+                minHeight: 4,
+                color: aksen,
+                backgroundColor: Colors.white.withValues(alpha: .08),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    xpLabel,
+                    style: const TextStyle(color: K.muted, fontSize: 11),
+                  ),
+                ),
+                Text(
+                  '+${ribuan(p.weeklyXp)} minggu ini',
+                  style: TextStyle(
+                    color: aksen,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -464,20 +448,6 @@ Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
   );
 }
 
-/// Dekorasi kartu kaca baris anggota/kontributor: gradasi putih tipis,
-/// tanpa garis tepi.
-BoxDecoration _dekorKacaBarisClan() => BoxDecoration(
-  borderRadius: BorderRadius.circular(22),
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      Colors.white.withValues(alpha: .07),
-      Colors.white.withValues(alpha: .03),
-    ],
-  ),
-);
-
 /// Pil Grade romawi dari total donasi (maks XXX).
 Widget _pilGradeClan(int grade) {
   final warna = grade >= 20
@@ -500,64 +470,57 @@ Widget _pilGradeClan(int grade) {
   );
 }
 
-/// Pil statistik kaca di kanan baris: ikon + angka ringkas.
-Widget _pilStatistikClan(
+/// Baris statistik datar di kanan baris: ikon + angka ringkas, tanpa pil.
+Widget _barisStatistikClan(
   IconData ikon,
   Color warnaIkon,
   int nilai,
   String label,
 ) => Semantics(
   label: '$label ${ribuan(nilai)}',
-  child: Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 4,
-      children: [
-        Icon(ikon, size: 14, color: warnaIkon),
-        Flexible(
-          child: Text(
-            ringkasAngkaClan(nilai),
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ],
-    ),
-  ),
-);
-
-/// Kolom dua pil statistik kanan baris: donasi Kyrstal + total XP.
-Widget _kolomStatistikClan(int totalDonated, int totalXp) => SizedBox(
-  width: 78,
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 6,
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 4,
     children: [
-      _pilStatistikClan(
-        Icons.diamond_rounded,
-        const Color(0xFF4FB8FF),
-        totalDonated,
-        'Donasi Kyrstal',
+      Icon(ikon, size: 14, color: warnaIkon),
+      Text(
+        ringkasAngkaClan(nilai),
+        maxLines: 1,
+        softWrap: false,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
       ),
-      _pilStatistikClan(KyoraIcons.star, K.gold, totalXp, 'Total XP kontribusi'),
     ],
   ),
 );
 
-/// Baris kontributor teratas: sejajar dengan baris anggota — avatar besar
-/// dengan pil peringkat di bawahnya, badge clan + tag, pil Grade, dan pil
-/// statistik donasi/total XP di kanan.
+/// Kolom dua baris statistik kanan: donasi Kyrstal + total XP, rata kanan
+/// selebar isinya supaya nama di tengah dapat ruang lebih.
+Widget _kolomStatistikClan(int totalDonated, int totalXp) => Column(
+  crossAxisAlignment: CrossAxisAlignment.end,
+  spacing: 7,
+  children: [
+    _barisStatistikClan(
+      Icons.diamond_rounded,
+      const Color(0xFF4FB8FF),
+      totalDonated,
+      'Donasi Kyrstal',
+    ),
+    _barisStatistikClan(
+      KyoraIcons.star,
+      K.gold,
+      totalXp,
+      'Total XP kontribusi',
+    ),
+  ],
+);
+
+/// Baris kontributor teratas datar: avatar berbingkai dengan pil peringkat
+/// di bawahnya, badge clan + tag, pil Grade, dan statistik donasi/total XP
+/// ringkas di kanan — tanpa kartu per baris.
 class BarisKontributorClan extends StatelessWidget {
   const BarisKontributorClan({
     super.key,
@@ -578,26 +541,25 @@ class BarisKontributorClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = kontributor;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: _dekorKacaBarisClan(),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
           child: Row(
             children: [
               SizedBox(
-                width: 62,
-                height: 68,
+                width: 56,
+                height: 62,
                 child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.topCenter,
                   children: [
                     FramedAvatar(
                       url: k.avatarUrl,
-                      size: 58,
+                      size: 52,
                       frameId: k.avatarFrame,
                       userId: k.userId,
                     ),
@@ -677,9 +639,9 @@ class BarisKontributorClan extends StatelessWidget {
   }
 }
 
-/// Baris anggota clan: kartu kaca berisi avatar besar dengan pil jabatan
-/// menempel di bawahnya, nama + ID publik, badge clan + pil level, pil
-/// Grade dari total donasi, dan pil statistik donasi/total XP di kanan.
+/// Baris anggota clan datar: avatar berbingkai dengan pil jabatan menempel
+/// di bawahnya, nama + ID publik, badge clan + pil level, pil Grade dari
+/// total donasi, dan statistik donasi/total XP ringkas di kanan.
 class BarisAnggotaClan extends StatelessWidget {
   const BarisAnggotaClan({
     super.key,
@@ -724,26 +686,25 @@ class BarisAnggotaClan extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = member;
     final grade = gradeClanDariDonasi(totalDonated);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: _dekorKacaBarisClan(),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
           child: Row(
             children: [
               SizedBox(
-                width: 62,
-                height: 68,
+                width: 56,
+                height: 62,
                 child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.topCenter,
                   children: [
                     FramedAvatar(
                       url: m.avatarUrl,
-                      size: 58,
+                      size: 52,
                       frameId: m.avatarFrame,
                       userId: m.userId,
                     ),
@@ -937,37 +898,34 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
     teks,
     style: const TextStyle(
       color: K.muted,
-      fontSize: 11.5,
-      fontWeight: FontWeight.w900,
-      letterSpacing: 1,
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.1,
     ),
   );
-  Widget kartu((String, String, String, Color) info, bool utama) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          info.$4.withValues(alpha: utama ? .28 : .16),
-          info.$4.withValues(alpha: utama ? .10 : .05),
-        ],
-      ),
-    ),
+  Widget kartu((String, String, String, Color) info, bool utama) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
         Row(
           children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: info.$4,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 labelRoleClan(info.$1),
-                style: const TextStyle(
+                style: TextStyle(
                   color: K.text,
-                  fontSize: 20,
+                  fontSize: utama ? 20 : 16,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -1055,14 +1013,14 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             label('ROLE DIPILIH'),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             kartu(milik, true),
-            const SizedBox(height: 12),
+            const SizedBox(height: 24),
             label('URUTAN ROLE LAINNYA'),
             for (final r in lainnya) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
               kartu(r, false),
             ],
           ],
@@ -1381,22 +1339,23 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
           decoration: InputDecoration(
             hintText: 'Cari pelaku atau target...',
             hintStyle: const TextStyle(color: K.muted, fontSize: 13.5),
+            prefixIcon: const Icon(KyoraIcons.search, size: 18, color: K.muted),
             filled: true,
-            fillColor: Colors.white.withValues(alpha: .05),
+            fillColor: Colors.white.withValues(alpha: .04),
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
+              horizontal: 18,
+              vertical: 12,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(50),
               borderSide: BorderSide.none,
             ),
           ),
@@ -1428,10 +1387,11 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                 )
               : ListView.separated(
                   itemCount: _items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 16),
                   itemBuilder: (_, i) {
                     final a = _items[i];
                     return KartuKelola(
+                      padding: EdgeInsets.zero,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1607,29 +1567,29 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
                     errorText: _kurang ? '' : null,
                     filled: true,
-                    fillColor: Colors.white.withValues(alpha: .05),
+                    fillColor: Colors.white.withValues(alpha: .04),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                     errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                     focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -1717,7 +1677,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
 // Komponen bersama hub clan (ClanUiKit/ClanSubScreens/ClanBanner Kotlin)
 // ---------------------------------------------------------------------------
 
-/// Segmented tab pill (`SegmentedTabClan` Kotlin): track kaca, pil ungu
+/// Segmented tab pill: track tint sangat tipis menyatu latar, pil aksen
 /// meluncur membal (spring damping .72 stiffness 380), tinggi 38 + pad 4.
 class SegmentedTabClan extends StatelessWidget {
   const SegmentedTabClan({
@@ -1736,7 +1696,7 @@ class SegmentedTabClan extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: K.kartuTipis,
+        color: Colors.white.withValues(alpha: .04),
         borderRadius: BorderRadius.circular(50),
       ),
       child: LayoutBuilder(
@@ -1752,7 +1712,7 @@ class SegmentedTabClan extends StatelessWidget {
                 height: 38,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .26),
+                    color: K.accent.withValues(alpha: .22),
                     borderRadius: BorderRadius.circular(50),
                   ),
                 ),
@@ -1807,7 +1767,7 @@ class _SpringCurve extends Curve {
   }
 }
 
-/// Tombol pill lebar 50 (`TombolPilLebar` Kotlin); nonaktif redup 32%.
+/// Tombol pill lebar tint aksen, tinggi 48; nonaktif redup.
 class TombolPilLebarClan extends StatelessWidget {
   const TombolPilLebarClan(
     this.label, {
@@ -1825,13 +1785,13 @@ class TombolPilLebarClan extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = aktif ? Colors.white : Colors.white.withValues(alpha: .6);
     return Material(
-      color: K.accent.withValues(alpha: aktif ? .26 : .10),
+      color: K.accent.withValues(alpha: aktif ? .22 : .08),
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
         onTap: aktif ? onTap : null,
         child: SizedBox(
-          height: 50,
+          height: 48,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Row(
@@ -1878,7 +1838,7 @@ class TombolKecilClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: latar ?? K.accent.withValues(alpha: .26),
+    color: latar ?? K.accent.withValues(alpha: .22),
     borderRadius: BorderRadius.circular(50),
     child: InkWell(
       borderRadius: BorderRadius.circular(50),
@@ -1921,7 +1881,9 @@ class ChipPilihClan extends StatelessWidget {
     duration: const Duration(milliseconds: 220),
     constraints: const BoxConstraints(minHeight: 32),
     decoration: BoxDecoration(
-      color: aktif ? K.accent.withValues(alpha: .26) : K.kartuTipis,
+      color: aktif
+          ? K.accent.withValues(alpha: .22)
+          : Colors.white.withValues(alpha: .04),
       borderRadius: BorderRadius.circular(50),
     ),
     child: InkWell(
@@ -1946,21 +1908,19 @@ class ChipPilihClan extends StatelessWidget {
   );
 }
 
-/// Skeleton daftar clan (`ClanSkeletonList` Kotlin): baris 74 radius 22.
+/// Skeleton daftar clan datar: baris avatar + dua garis, tanpa balok kartu.
 class ClanSkeletonList extends StatelessWidget {
   const ClanSkeletonList({super.key, this.rows = 4});
   final int rows;
 
   @override
   Widget build(BuildContext context) => Column(
-    spacing: 10,
+    spacing: 22,
     children: [
       for (var i = 0; i < rows; i++)
-        Container(
-          height: 74,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: _dekorKacaBarisClan(),
-          child: const Row(
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Row(
             children: [
               Skeleton(width: 46, height: 46, radius: 15),
               SizedBox(width: 12),
@@ -1982,7 +1942,8 @@ class ClanSkeletonList extends StatelessWidget {
   );
 }
 
-/// Kartu keadaan kosong/error (`ClanStateCard` Kotlin).
+/// Keadaan kosong/error datar: ikon lingkaran tint + judul/subjudul + aksi,
+/// tanpa kotak latar.
 class ClanStateCard extends StatelessWidget {
   const ClanStateCard({
     super.key,
@@ -1998,11 +1959,8 @@ class ClanStateCard extends StatelessWidget {
   final VoidCallback? onAksi;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.symmetric(vertical: 12),
-    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-    decoration: _dekorKacaBarisClan(),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
     child: Column(
       children: [
         Container(
@@ -2040,15 +1998,13 @@ class ClanStateCard extends StatelessWidget {
   );
 }
 
-/// Banner info (`BannerInfoClan` Kotlin).
+/// Banner info datar: ikon + teks menyatu latar, tanpa kotak.
 class BannerInfoClan extends StatelessWidget {
   const BannerInfoClan(this.teks, {super.key});
   final String teks;
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: _dekorKacaBarisClan(),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2069,7 +2025,8 @@ class BannerInfoClan extends StatelessWidget {
   );
 }
 
-/// Baris menu kelola (`MenuKelola` Kotlin): ikon 34 radius 13, chevron.
+/// Baris menu kelola datar: ikon kotak tint kecil 34 radius 13, label +
+/// subjudul, chevron — tanpa kartu per menu.
 class MenuKelolaClan extends StatelessWidget {
   const MenuKelolaClan({
     super.key,
@@ -2087,19 +2044,14 @@ class MenuKelolaClan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = bahaya ? K.destructive : K.accent;
-    return Container(
-      decoration: bahaya
-          ? BoxDecoration(
-              color: K.destructive.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(22),
-            )
-          : _dekorKacaBarisClan(),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
           child: Row(
             children: [
               Container(
@@ -2145,8 +2097,8 @@ class MenuKelolaClan extends StatelessWidget {
   }
 }
 
-/// Banner clan ringkas (`BannerClanProfil` Kotlin): cover 80, badge 41,
-/// stat Level/Anggota/Total EXP.
+/// Banner clan saya ringkas datar (tab Daftar): plat + nama + meta dan
+/// statistik Level/Anggota/Total EXP menyatu latar, tanpa cover/kartu.
 class BannerClanProfil extends StatelessWidget {
   const BannerClanProfil({super.key, required this.clan, this.onTap});
   final Clan clan;
@@ -2166,6 +2118,8 @@ class BannerClanProfil extends StatelessWidget {
     };
     Widget stat(String nilai, String label) => Expanded(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 1,
         children: [
           Text(
             nilai,
@@ -2173,7 +2127,7 @@ class BannerClanProfil extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.text,
-              fontSize: 14,
+              fontSize: 13.5,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -2183,129 +2137,97 @@ class BannerClanProfil extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.muted,
-              fontSize: 10,
+              fontSize: 9.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: .6,
+              letterSpacing: .7,
             ),
           ),
         ],
       ),
     );
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            aksen.withValues(alpha: .16),
-            aksen.withValues(alpha: .05),
-            K.kartuTipis,
-          ],
-        ),
-      ),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        child: Column(
-          children: [
-            if (clan.bannerUrl.isNotEmpty)
-              SizedBox(
-                height: 80,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      clan.bannerUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x1F000000), Color(0xCC12101F)],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                spacing: 12,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      PlatClan(
-                        tag: clan.tag,
-                        emblem: clan.emblem,
-                        warna: aksen,
-                        warnaHex: clan.warnaHex,
-                        tier: kodeTierClanDariLevel(level),
-                        level: level,
-                        tinggi: 41,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 3,
+                  PlatClan(
+                    tag: clan.tag,
+                    emblem: clan.emblem,
+                    warna: aksen,
+                    warnaHex: clan.warnaHex,
+                    tier: kodeTierClanDariLevel(level),
+                    level: level,
+                    tinggi: 40,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        Text(
+                          clan.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Row(
                           children: [
                             Text(
-                              clan.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              'Lv $level',
                               style: const TextStyle(
-                                color: K.text,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                                color: K.gold,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Row(
-                              children: [
-                                Text(
-                                  'Lv $level',
-                                  style: const TextStyle(
-                                    color: K.gold,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                            Flexible(
+                              child: Text(
+                                ' · ${namaTingkatClanDariLevel(level)} · $kebijakan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: K.muted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                Flexible(
-                                  child: Text(
-                                    ' · ${namaTingkatClanDariLevel(level)} · $kebijakan',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  Row(
-                    spacing: 6,
-                    children: [
-                      stat('Lv $level', 'Level'),
-                      stat('${clan.memberCount}/${clan.maxMembers}', 'Anggota'),
-                      stat(ribuan(clan.totalXp), 'Total EXP'),
-                    ],
-                  ),
+                  if (onTap != null)
+                    const Icon(
+                      KyoraIcons.chevronRight,
+                      size: 18,
+                      color: K.muted,
+                    ),
                 ],
               ),
-            ),
-          ],
+              Row(
+                spacing: 6,
+                children: [
+                  stat('Lv $level', 'Level'),
+                  stat('${clan.memberCount}/${clan.maxMembers}', 'Anggota'),
+                  stat(ribuan(clan.totalXp), 'Total EXP'),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2437,32 +2359,39 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
     if (mounted) setState(() => _mengklaim = false);
   }
 
-  Widget _shortcut(String label, IconData ikon, VoidCallback onTap) => Expanded(
-    child: Container(
-      decoration: _dekorKacaBarisClan(),
+  /// Pil tint ringkas ikon + label sebaris (Donasi/Kelola).
+  Widget _shortcut(
+    String label,
+    IconData ikon,
+    Color warna,
+    VoidCallback onTap,
+  ) => Expanded(
+    child: Material(
+      color: warna.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(50),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: SizedBox(
-          height: 68,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(ikon, size: 20, color: K.accent),
-                const SizedBox(height: 5),
-                Text(
+          height: 44,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 7,
+            children: [
+              Icon(ikon, size: 18, color: warna),
+              Flexible(
+                child: Text(
                   label,
                   maxLines: 1,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 11.5,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: warna,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2473,9 +2402,10 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
     final diklaim = st['claimed'] == true;
     final tunggu = intOf(st['claim_wait_seconds']);
     return KartuKelola(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
+        spacing: 8,
         children: [
           Row(
             children: [
@@ -2618,33 +2548,39 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       children: [
         HeroClan(profil: tampil, onTap: widget.onOpenDetail),
-        const SizedBox(height: 10),
+        const SizedBox(height: 18),
         Row(
           spacing: 8,
           children: [
-            _shortcut('Donasi', Icons.account_balance_wallet_rounded, () async {
-              final ok = await tampilDialogDonasiClan(
-                context,
-                clanId: clan.id,
-                statusHarian: _harian,
-              );
-              if (ok && mounted) {
-                await _muat();
-                widget.onChanged();
-              }
-            }),
+            _shortcut(
+              'Donasi',
+              Icons.account_balance_wallet_rounded,
+              K.gold,
+              () async {
+                final ok = await tampilDialogDonasiClan(
+                  context,
+                  clanId: clan.id,
+                  statusHarian: _harian,
+                );
+                if (ok && mounted) {
+                  await _muat();
+                  widget.onChanged();
+                }
+              },
+            ),
             _shortcut(
               bisaKelola ? 'Kelola' : 'Menu',
               Icons.hub_rounded,
+              K.accent,
               widget.onOpenKelola,
             ),
           ],
         ),
         if (_harian != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 18),
           _kartuHarian(_harian!, level),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 26),
         Row(
           children: [
             const Expanded(child: JudulKelola('ANGGOTA CLAN')),
@@ -2655,7 +2591,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         if (_memuat)
           const ClanSkeletonList(rows: 3)
         else if (_anggota.isEmpty)
@@ -2689,12 +2625,12 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
 }
 
 // ---------------------------------------------------------------------------
-// Komponen UI bersama panel Kelola Clan: judul bagian, kartu aksen, dan
-// keadaan kosong yang konsisten. Semua warna mengikuti aksen aktif (K.*)
-// sehingga otomatis menyesuaikan saat pengguna mengganti warna aplikasi.
+// Komponen UI bersama clan, bahasa datar menyatu latar: pemisah bagian
+// adalah jarak + label uppercase muted kecil, bukan kartu. Semua warna
+// mengikuti aksen aktif (K.*).
 // ---------------------------------------------------------------------------
 
-/// Judul kecil bagian di panel Kelola (huruf kapital, muted, rapat).
+/// Label bagian: uppercase muted kecil, pemisah datar antar bagian.
 class JudulKelola extends StatelessWidget {
   const JudulKelola(this.teks, {super.key});
   final String teks;
@@ -2704,14 +2640,15 @@ class JudulKelola extends StatelessWidget {
     teks,
     style: const TextStyle(
       color: K.muted,
-      fontSize: 12,
-      fontWeight: FontWeight.w900,
-      letterSpacing: .8,
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.1,
     ),
   );
 }
 
-/// Kartu bagian Kelola: kaca gradasi putih tipis, tanpa garis tepi.
+/// Wadah bagian datar: tanpa latar kotak, isi menyatu latar halaman.
+/// Nama/API dipertahankan; [padding] tetap dihormati pemanggil.
 class KartuKelola extends StatelessWidget {
   const KartuKelola({
     super.key,
@@ -2722,38 +2659,21 @@ class KartuKelola extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
+  Widget build(BuildContext context) => Padding(
     padding: padding,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Colors.white.withValues(alpha: .07),
-          Colors.white.withValues(alpha: .03),
-        ],
-      ),
-    ),
-    child: child,
+    child: SizedBox(width: double.infinity, child: child),
   );
 }
 
-/// Keadaan kosong ringkas di panel Kelola: ikon dalam lingkaran aksen + pesan.
+/// Keadaan kosong datar: ikon dalam lingkaran tint aksen + pesan, tanpa kotak.
 class KosongKelola extends StatelessWidget {
   const KosongKelola(this.pesan, {super.key, this.ikon = Icons.inbox_rounded});
   final String pesan;
   final IconData ikon;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-    decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(22),
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
     child: Column(
       spacing: 8,
       children: [
