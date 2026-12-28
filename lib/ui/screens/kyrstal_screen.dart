@@ -12,7 +12,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/gacha_banner.dart';
 import '../widgets/gacha_ui.dart';
 import '../widgets/warna_nama.dart';
-import '../widgets/kyora_komponen.dart' show showDialogHalus, showSheetHalus;
+import '../widgets/kyora_komponen.dart' show showDialogHalus;
 
 /// Toko Kyrstal — gacha Border & Warna Nama, cermin `KyrstalScreen.kt`:
 /// tab jenis, kartu saldo, banner beranimasi, tombol summon, popup hasil

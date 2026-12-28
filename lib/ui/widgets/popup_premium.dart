@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/premium_popup.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import 'kyora_komponen.dart' show showDialogHalus, showSheetHalus;
+import 'kyora_komponen.dart' show showDialogHalus;
 
 /// Seluruh warna popup diturunkan dari tema aksen yang dipilih.
 Color get _aksen => K.accent;
