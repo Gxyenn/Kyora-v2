@@ -31,6 +31,7 @@ class CommentsSheet extends StatefulWidget {
     required this.animeSlug,
     this.inline = false,
     this.sorotAwal,
+    this.onModeBalasan,
   });
   final String episodeSlug, animeSlug;
 
@@ -39,6 +40,9 @@ class CommentsSheet extends StatefulWidget {
 
   /// Komentar tujuan lompatan dari notifikasi balasan.
   final String? sorotAwal;
+
+  /// Dipanggil saat halaman Balasan dibuka/ditutup.
+  final ValueChanged<bool>? onModeBalasan;
 
   @override
   State<CommentsSheet> createState() => _CommentsSheetState();
@@ -52,7 +56,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
   final Map<String, GlobalKey> _commentKeys = {};
   List<CommentItem> _comments = [];
   final Map<String, _Suka> _suka = {};
-  final Set<String> _collapsed = {};
+
+  /// Id komentar induk yang halaman Balasan-nya sedang terbuka.
+  String? _utasId;
+  LocalHistoryEntry? _riwayatUtas;
   final Set<String> _likeBusy = {};
   CommentItem? _replyTo;
   bool _loading = true;
@@ -94,6 +101,16 @@ class _CommentsSheetState extends State<CommentsSheet> {
 
   @override
   void dispose() {
+    // Pindah episode/layar penuh saat Balasan terbuka: lepas entri riwayat
+    // dan kembalikan halaman Tonton setelah frame ini selesai.
+    final riwayat = _riwayatUtas;
+    final lapor = widget.onModeBalasan;
+    if (riwayat != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        riwayat.remove();
+        lapor?.call(false);
+      });
+    }
     _refreshTimer?.cancel();
     _cooldownTimer?.cancel();
     _highlightTimer?.cancel();
@@ -124,6 +141,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
         _loading = false;
         _error = null;
       });
+      // Komentar induk sudah dihapus: tutup halaman Balasan.
+      if (_utasId != null && _utas == null) _riwayatUtas?.remove();
       final sorot = widget.sorotAwal;
       if (!_sudahSorot && sorot != null && sorot.isNotEmpty) {
         _sudahSorot = true;
@@ -178,6 +197,39 @@ class _CommentsSheetState extends State<CommentsSheet> {
     });
   }
 
+  CommentItem? get _utas {
+    for (final c in _comments) {
+      if (c.id == _utasId) return c;
+    }
+    return null;
+  }
+
+  /// Buka halaman Balasan; tombol kembali HP menutupnya lebih dulu.
+  void _bukaUtas(CommentItem c) {
+    if (_utasId != null) return;
+    final riwayat = LocalHistoryEntry(onRemove: _lepasUtas);
+    _riwayatUtas = riwayat;
+    ModalRoute.of(context)?.addLocalHistoryEntry(riwayat);
+    _input.clear();
+    setState(() {
+      _utasId = c.id;
+      _replyTo = null;
+    });
+    widget.onModeBalasan?.call(true);
+  }
+
+  void _lepasUtas() {
+    _riwayatUtas = null;
+    if (!mounted) return;
+    _focus.unfocus();
+    _input.clear();
+    setState(() {
+      _utasId = null;
+      _replyTo = null;
+    });
+    widget.onModeBalasan?.call(false);
+  }
+
   Future<void> _send() => _kirimIsi(_input.text.trim());
 
   /// Kirim komentar teks atau stiker (`#stk <url>` dari koleksi milik
@@ -189,7 +241,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
     if (_cooldown > 0) return;
     final mine = _countMine(_comments, user.id);
     if (mine >= _limitFor(user)) return;
-    final target = _replyTo;
+    final target = _replyTo ?? _utas;
     setState(() => _sending = true);
     try {
       await app.cloud.postComment(
@@ -211,9 +263,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
       );
       if (!mounted) return;
       _input.clear();
-      if (target != null) {
-        _openPathTo(target.id);
-      }
       setState(() {
         _sending = false;
         _replyTo = null;
@@ -322,6 +371,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       await app.cloud.deleteComment(c.id, sub: user.id, email: user.email);
       if (!mounted) return;
       if (_replyTo?.id == c.id) setState(() => _replyTo = null);
+      if (_utasId == c.id) _riwayatUtas?.remove();
       await _load(silent: true);
     } catch (e) {
       if (mounted) _snack(friendlyError(e));
@@ -360,13 +410,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
     return '${d.day} ${_bulan[d.month - 1]} ${d.year}';
   }
 
-  void _openPathTo(String id) {
-    final path = _pathTo(_comments, id);
-    for (final ancestor in path) {
-      _collapsed.remove(ancestor);
-    }
-  }
-
   List<String> _pathTo(List<CommentItem> list, String id) {
     for (final c in list) {
       if (c.id == id) return [c.id];
@@ -377,7 +420,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 
   void _highlight(String id) {
-    _openPathTo(id);
+    final jalur = _pathTo(_comments, id);
+    if (jalur.length > 1 && _utasId == null) {
+      _bukaUtas(_comments.firstWhere((c) => c.id == jalur.first));
+    }
     _highlightTimer?.cancel();
     if (mounted) {
       setState(() => _highlightId = id);
@@ -424,8 +470,15 @@ class _CommentsSheetState extends State<CommentsSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final tinggi = MediaQuery.sizeOf(context).height * 0.78;
     final inline = widget.inline;
+    final pad = inline ? 0.0 : 16.0;
     final daftarGift = _comments.where((c) => c.isGift).toList();
     final daftarKomentar = _comments.where((c) => !c.isGift).toList();
+    final utas = _utas;
+    final isi = utas != null
+        ? _buildUtas(app, user, utas)
+        : _tab == 0
+        ? _buildList(daftarKomentar)
+        : _buildGiftList(daftarGift);
     return Padding(
       padding: EdgeInsets.only(bottom: inline ? 0 : bottom),
       child: SizedBox(
@@ -435,90 +488,165 @@ class _CommentsSheetState extends State<CommentsSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                inline ? 0 : 16,
-                0,
-                inline ? 0 : 8,
-                10,
-              ),
+              padding: EdgeInsets.fromLTRB(pad, 0, inline ? 0 : 8, 14),
               child: Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(10),
+                  if (utas != null) ...[
+                    IconButton(
+                      tooltip: 'Kembali ke komentar',
+                      onPressed: () => _riwayatUtas?.remove(),
+                      icon: const Icon(KyoraIcons.arrowBack, color: K.text),
                     ),
-                    child: Icon(
-                      _tab == 1 ? KyoraIcons.gift : KyoraIcons.chatBubble,
-                      color: K.accent,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 6),
+                  ],
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _tab == 1 ? 'Gift' : 'Komentar',
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.2,
-                          ),
-                        ),
-                        Text(
-                          _tab == 1
-                              ? 'Giveaway Premium di episode ini'
-                              : 'Bahas episode ini bersama yang lain',
-                          style: const TextStyle(color: K.muted, fontSize: 9.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_tab == 0 && daftarKomentar.isNotEmpty)
-                    Text(
-                      '${_countAll(daftarKomentar)}',
-                      style: TextStyle(
-                        color: K.accent,
-                        fontSize: 12,
+                    child: Text(
+                      utas != null
+                          ? 'Balasan'
+                          : _tab == 1
+                          ? 'Gift (${daftarGift.length})'
+                          : 'Komentar (${_countAll(daftarKomentar)})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -.3,
                       ),
                     ),
+                  ),
                   if (!inline)
                     IconButton(
                       tooltip: 'Tutup',
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      onPressed: () {
+                        _riwayatUtas?.remove();
+                        Navigator.of(context).maybePop();
+                      },
                       icon: const Icon(KyoraIcons.close, size: 20),
                     ),
                 ],
               ),
             ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: inline ? 0 : 16),
-              child: _TabKomentarGift(
-                aktif: _tab,
-                onPilih: (value) => setState(() => _tab = value),
+            if (utas == null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _chip('Terbaru', _tab == 0 && !_populer, () {
+                      setState(() {
+                        _tab = 0;
+                        _populer = false;
+                      });
+                    }),
+                    _chip('Populer', _tab == 0 && _populer, () {
+                      setState(() {
+                        _tab = 0;
+                        _populer = true;
+                      });
+                    }),
+                    _chip('Gift', _tab == 1, () => setState(() => _tab = 1)),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            if (_tab == 0) _buildComposer(app, user, inline),
-            if (_tab == 0) const SizedBox(height: 16),
-            if (_tab == 0)
-              if (inline)
-                _buildList(daftarKomentar)
-              else
-                Expanded(child: _buildList(daftarKomentar))
-            else if (inline)
-              _buildGiftList(daftarGift)
-            else
-              Expanded(child: _buildGiftList(daftarGift)),
+            if (utas == null && _tab == 0) ...[
+              _buildComposer(app, user, inline),
+              const SizedBox(height: 16),
+            ],
+            if (inline) isi else Expanded(child: isi),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _chip(String label, bool aktif, VoidCallback onTap) => Semantics(
+    button: true,
+    selected: aktif,
+    child: Material(
+      color: aktif ? K.accent : K.kartuTipis,
+      borderRadius: BorderRadius.circular(50),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: aktif ? Colors.white : K.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Halaman Balasan: komentar induk, kolom balas, lalu semua balasan.
+  Widget _buildUtas(AppState app, UserProfile? user, CommentItem induk) {
+    final balasan = <(CommentItem, CommentItem)>[];
+    void kumpulkan(CommentItem p) {
+      for (final r in p.replies) {
+        balasan.add((r, p));
+        kumpulkan(r);
+      }
+    }
+
+    kumpulkan(induk);
+    balasan.sort((a, b) => a.$1.createdAt.compareTo(b.$1.createdAt));
+    final samping = widget.inline ? 0.0 : 16.0;
+    return ListView(
+      shrinkWrap: widget.inline,
+      physics: widget.inline ? const NeverScrollableScrollPhysics() : null,
+      padding: const EdgeInsets.only(bottom: 12),
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: samping),
+          child: _tile(induk, onReply: () => _focusComposer(induk)),
+        ),
+        const SizedBox(height: 12),
+        _buildComposer(app, user, widget.inline),
+        const SizedBox(height: 16),
+        for (final (r, p) in balasan)
+          Padding(
+            padding: EdgeInsets.fromLTRB(samping, 0, samping, 10),
+            child: _tile(
+              r,
+              onReply: () => _focusComposer(r),
+              replyToName: p.id == induk.id ? null : p.authorName,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tile(
+    CommentItem c, {
+    required VoidCallback onReply,
+    String? replyToName,
+  }) {
+    final viewer = context.read<AppState>().user;
+    // Persis Kotlin: hanya pemilik komentar atau akun ber-role admin
+    // yang bisa menghapus.
+    final canDelete =
+        c.userId.isNotEmpty &&
+        (c.userId == viewer?.id || (viewer?.isAdmin ?? false));
+    return _CommentTile(
+      key: _keyFor(c.id),
+      comment: c,
+      waktu: _waktu(c.createdAt),
+      replyToName: replyToName,
+      suka: _stateOf(c),
+      canDelete: canDelete,
+      highlighted: _highlightId == c.id,
+      onLike: () => _toggleLike(c),
+      onReply: onReply,
+      onDelete: () => _delete(c),
+      onJumpTo: c.parentId.isEmpty ? null : () => _highlight(c.parentId),
     );
   }
 
@@ -594,9 +722,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
     }
     final hint = _cooldown > 0
         ? 'Tunggu $_cooldown dtk…'
-        : _replyTo != null
-        ? 'Tulis balasan untuk ${_replyTo!.authorName}…'
-        : 'Tulis komentar untuk episode ini…';
+        : _utasId != null
+        ? 'Balas..'
+        : 'Komentar..';
     final canSend =
         _input.text.trim().isNotEmpty && !_sending && _cooldown <= 0;
     return Column(
@@ -606,36 +734,104 @@ class _CommentsSheetState extends State<CommentsSheet> {
           padding: EdgeInsets.symmetric(horizontal: pad),
           child: KeyedSubtree(
             key: _composerKey,
-            child: BarInputChat(
-              controller: _input,
-              focusNode: _focus,
-              petunjuk: hint,
-              maxLength: 2000,
-              maxLines: 6,
-              textInputAction: TextInputAction.newline,
-              onChanged: (_) => setState(() {}),
-              onKirim: _send,
-              kiri: [
-                IconButton(
-                  tooltip: 'Kirim stiker',
-                  onPressed: _cooldown > 0 || _sending ? null : _pilihStiker,
-                  icon: Icon(
-                    KyoraIcons.sticker,
-                    size: 22,
-                    color: _cooldown > 0 ? K.muted : K.accent,
-                  ),
-                ),
-              ],
-              mengirim: _sending,
-              kirimAktif: canSend,
-              labelTunggu: _cooldown > 0 ? '$_cooldown' : null,
-              atas: [
-                if (_replyTo != null)
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_replyTo != null && _replyTo!.id != _utasId)
                   ChatBalasBar(
                     judul: 'Membalas ${_replyTo!.authorName}',
                     cuplikan: _replyTo!.isSticker ? 'Stiker' : _replyTo!.body,
                     onBatal: () => setState(() => _replyTo = null),
                   ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.only(left: 16, right: 4),
+                        decoration: BoxDecoration(
+                          color: K.kartuTipis,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _input,
+                                focusNode: _focus,
+                                minLines: 1,
+                                maxLines: 6,
+                                maxLength: 2000,
+                                textInputAction: TextInputAction.newline,
+                                onChanged: (_) => setState(() {}),
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 14,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: hint,
+                                  hintStyle: const TextStyle(color: K.muted),
+                                  counterText: '',
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Kirim stiker',
+                              onPressed: _cooldown > 0 || _sending
+                                  ? null
+                                  : _pilihStiker,
+                              icon: const Icon(
+                                KyoraIcons.sticker,
+                                size: 22,
+                                color: K.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      button: true,
+                      label: 'Kirim komentar',
+                      child: Material(
+                        color: canSend ? K.accent : K.kartuTipis,
+                        borderRadius: BorderRadius.circular(14),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: canSend ? _send : null,
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: Center(
+                              child: _sending
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.send_rounded,
+                                      color: canSend ? Colors.white : K.muted,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -715,44 +911,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
       );
     }
     final widgets = <Widget>[];
-    widgets.add(
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Row(
-          children: [
-            for (final populer in const [false, true]) ...[
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _populer = populer),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _populer == populer
-                        ? K.accent.withValues(alpha: .28)
-                        : Colors.white.withValues(alpha: .06),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Text(
-                    populer ? 'Populer' : 'Terbaru',
-                    style: TextStyle(
-                      color: _populer == populer ? K.text : K.muted,
-                      fontSize: 11.5,
-                      fontWeight: _populer == populer
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-          ],
-        ),
-      ),
-    );
     for (final comment in daftar) {
       widgets.add(_buildThread(comment));
     }
@@ -834,272 +992,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
     );
   }
 
-  Widget _buildThread(CommentItem comment) {
-    final viewer = context.read<AppState>().user;
-    // Persis Kotlin: hanya pemilik komentar atau akun ber-role admin
-    // (isAdminViewer) yang bisa menghapus; Developer/pemilik non-admin
-    // tidak ditawari tombol hapus di UI.
-    final canDelete =
-        comment.userId.isNotEmpty &&
-        (comment.userId == viewer?.id || (viewer?.isAdmin ?? false));
-    final expanded = !_collapsed.contains(comment.id);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _CommentTile(
-            key: _keyFor(comment.id),
-            comment: comment,
-            waktu: _waktu(comment.createdAt),
-            depth: 0,
-            suka: _stateOf(comment),
-            canDelete: canDelete,
-            highlighted: _highlightId == comment.id,
-            onLike: () => _toggleLike(comment),
-            onReply: () => _focusComposer(comment),
-            onDelete: () => _delete(comment),
-            onJumpTo: comment.parentId.isEmpty
-                ? null
-                : () => _highlight(comment.parentId),
-          ),
-          if (comment.replies.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Padding(
-              padding: const EdgeInsets.only(left: 44),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _ReplyToggle(
-                  expanded: expanded,
-                  count: comment.replyCount,
-                  onTap: () => setState(() {
-                    if (expanded) {
-                      _collapsed.add(comment.id);
-                    } else {
-                      _collapsed.remove(comment.id);
-                    }
-                  }),
-                ),
-              ),
-            ),
-            if (expanded)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: _buildReplies(comment, 0),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReplies(CommentItem parent, int depth) {
-    final viewer = context.read<AppState>().user;
-    final menjorok = depth < 2;
-    final color = depth.isEven ? K.accent : K.action;
-    final alpha = (0.42 - depth * 0.09).clamp(0.2, 0.42);
-    final rows = <Widget>[];
-    for (var i = 0; i < parent.replies.length; i++) {
-      final reply = parent.replies[i];
-      final last = i == parent.replies.length - 1;
-      final expanded = !_collapsed.contains(reply.id);
-      final canDelete =
-          reply.userId.isNotEmpty &&
-          (reply.userId == viewer?.id || (viewer?.isAdmin ?? false));
-      final content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _CommentTile(
-            key: _keyFor(reply.id),
-            comment: reply,
-            waktu: _waktu(reply.createdAt),
-            depth: depth + 1,
-            replyToName: parent.authorName,
-            suka: _stateOf(reply),
-            canDelete: canDelete,
-            highlighted: _highlightId == reply.id,
-            onLike: () => _toggleLike(reply),
-            onReply: () => _focusComposer(reply),
-            onDelete: () => _delete(reply),
-            onJumpTo: reply.parentId.isEmpty
-                ? null
-                : () => _highlight(reply.parentId),
-          ),
-          if (reply.replies.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(left: menjorok ? 16 : 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _ReplyToggle(
-                  expanded: expanded,
-                  count: reply.replyCount,
-                  onTap: () => setState(() {
-                    if (expanded) {
-                      _collapsed.add(reply.id);
-                    } else {
-                      _collapsed.remove(reply.id);
-                    }
-                  }),
-                ),
-              ),
-            ),
-          if (expanded && reply.replies.isNotEmpty)
-            _buildReplies(reply, depth + 1),
-          const SizedBox(height: 4),
-        ],
-      );
-      rows.add(
-        Padding(
-          padding: EdgeInsets.only(left: menjorok ? 17 : 0),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (menjorok)
-                  SizedBox(
-                    width: 17,
-                    child: CustomPaint(
-                      painter: _SikuPainter(
-                        color: color.withValues(alpha: alpha),
-                        last: last,
-                      ),
-                    ),
-                  ),
-                Expanded(child: content),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
-    );
-  }
-}
-
-class _SikuPainter extends CustomPainter {
-  _SikuPainter({required this.color, required this.last});
-  final Color color;
-  final bool last;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final x = 1.0;
-    final y = 14.0;
-    final r = 6.0;
-    final path = Path()
-      ..moveTo(x, 0)
-      ..lineTo(x, y - r)
-      ..quadraticBezierTo(x, y, x + r, y)
-      ..lineTo(size.width, y);
-    canvas.drawPath(path, paint);
-    canvas.drawCircle(
-      Offset(size.width, y),
-      2.2,
-      Paint()..color = color.withValues(alpha: (color.a + .25).clamp(0.0, 0.9)),
-    );
-    if (!last) {
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(x, size.height),
-        Paint()
-          ..color = color.withValues(alpha: color.a * .7)
-          ..strokeWidth = 2,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SikuPainter old) =>
-      old.color != color || old.last != last;
-}
-
-class _TabKomentarGift extends StatelessWidget {
-  const _TabKomentarGift({required this.aktif, required this.onPilih});
-  final int aktif;
-  final ValueChanged<int> onPilih;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 38,
-    child: Row(
-      children: [
-        for (var i = 0; i < 2; i++)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onPilih(i),
-              child: AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: aktif == i
-                      ? K.accent.withValues(alpha: .28)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  i == 0 ? 'Komentar' : 'Gift',
-                  style: TextStyle(
-                    color: aktif == i ? K.text : K.muted,
-                    fontSize: 12,
-                    fontWeight: aktif == i ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _ReplyToggle extends StatelessWidget {
-  const _ReplyToggle({
-    required this.expanded,
-    required this.count,
-    required this.onTap,
-  });
-  final bool expanded;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedRotation(
-            turns: expanded ? .25 : 0,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            child: Icon(KyoraIcons.chevronRight, size: 13, color: K.accent),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            expanded ? 'Sembunyikan $count balasan' : 'Lihat $count balasan',
-            style: TextStyle(
-              color: K.accent,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    ),
+  Widget _buildThread(CommentItem comment) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: _tile(comment, onReply: () => _bukaUtas(comment)),
   );
 }
 
@@ -1118,21 +1013,25 @@ class _CommentNote extends StatelessWidget {
     child: SizedBox(
       width: double.infinity,
       child: Column(
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 11, height: 16 / 11),
-        ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 11,
+              height: 16 / 11,
+            ),
+          ),
           if (onRetry != null) ...[
             const SizedBox(height: 8),
             TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
@@ -1154,7 +1053,6 @@ class _CommentTile extends StatelessWidget {
     super.key,
     required this.comment,
     required this.waktu,
-    required this.depth,
     required this.suka,
     required this.canDelete,
     required this.highlighted,
@@ -1166,7 +1064,6 @@ class _CommentTile extends StatelessWidget {
   });
   final CommentItem comment;
   final String waktu;
-  final int depth;
   final String? replyToName;
   final _Suka suka;
   final bool canDelete, highlighted;
@@ -1175,8 +1072,6 @@ class _CommentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = depth > 0;
-    final avatarSize = compact ? 38.0 : 48.0;
     final roleLabel = comment.authorOwner || comment.authorDeveloper
         ? 'Developer'
         : comment.authorAdmin
@@ -1187,65 +1082,54 @@ class _CommentTile extends StatelessWidget {
     final tagStyle = comment.authorDeveloper || comment.authorOwner
         ? comment.authorDevTagStyle
         : comment.authorAdminTagStyle;
-    // Datar menyatu latar, tanpa kartu kaca per komentar; hanya
-    // sorotan lompatan notifikasi yang diberi tint aksen sesaat.
+    void bukaProfil() {
+      if (comment.userId.isEmpty) return;
+      openPage(context, PublicProfileScreen(userId: comment.userId));
+    }
+
+    final balasan = comment.replyCount;
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 260),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         color: highlighted
-            ? K.accent.withValues(alpha: .14)
-            : Colors.transparent,
+            ? Color.alphaBlend(K.accent.withValues(alpha: .18), K.surface)
+            : K.surface,
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Kolom avatar dilebarkan: bingkai besar (sayap/mahkota) meluber
-          // keluar ukuran foto dan tidak boleh menimpa nama.
-          SizedBox(
-            width: compact ? 54 : 66,
-            child: Center(
-              child: GestureDetector(
-                onTap: comment.userId.isEmpty
-                    ? null
-                    : () => openPage(
-                        context,
-                        PublicProfileScreen(userId: comment.userId),
-                      ),
-                child: FramedAvatar(
-                  url: comment.authorAvatar,
-                  size: avatarSize,
-                  frameId: comment.authorAvatarFrame,
-                  userId: comment.userId,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Kolom dilebarkan agar bingkai besar tidak menimpa nama.
+              SizedBox(
+                width: 62,
+                child: Center(
+                  child: GestureDetector(
+                    onTap: bukaProfil,
+                    child: FramedAvatar(
+                      url: comment.authorAvatar,
+                      size: 46,
+                      frameId: comment.authorAvatarFrame,
+                      userId: comment.userId,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: comment.userId.isEmpty
-                      ? null
-                      : () => openPage(
-                          context,
-                          PublicProfileScreen(userId: comment.userId),
-                        ),
+                  onTap: bukaProfil,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: NamaBercentangUser(
-                              nama: comment.authorName,
+                      NamaBercentangUser(
+                        nama: comment.authorName,
                         centang: warnaCentang(
                           developer:
                               comment.authorDeveloper || comment.authorOwner,
@@ -1264,175 +1148,159 @@ class _CommentTile extends StatelessWidget {
                         ),
                         avatarFrame: comment.authorAvatarFrame,
                         warna: K.text,
-                              fontSize: compact ? 14 : 15.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            waktu + (comment.edited ? ' · diedit' : ''),
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 5,
                         runSpacing: 4,
                         children: [
-                      if (roleLabel.isNotEmpty)
-                        RoleTag(
-                          label: roleLabel,
-                          styleCode: tagStyle,
-                          fontSize: 9.5,
-                        ),
-                      LencanaLevelUser(
-                        cloud: context.read<AppState>().cloud,
-                        userId: comment.userId,
-                        developer: comment.authorDeveloper,
-                      ),
+                          LencanaLevelUser(
+                            cloud: context.read<AppState>().cloud,
+                            userId: comment.userId,
+                            developer: comment.authorDeveloper,
+                          ),
+                          if (roleLabel.isNotEmpty)
+                            RoleTag(
+                              label: roleLabel,
+                              styleCode: tagStyle,
+                              fontSize: 9.5,
+                            ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                if (comment.pinned) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        KyoraIcons.person,
-                        size: 9,
-                        color: K.accent.withValues(alpha: .85),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Disematkan',
-                        style: TextStyle(
-                          color: K.accent.withValues(alpha: .85),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .2,
-                        ),
-                      ),
-                    ],
+              ),
+              _ActionLabel(
+                label: suka.likes > 0 ? '${suka.likes}' : '',
+                icon: suka.liked
+                    ? KyoraIcons.favorite
+                    : KyoraIcons.favoriteBorder,
+                ukuranIkon: 20,
+                danger: suka.liked,
+                onTap: onLike,
+              ),
+            ],
+          ),
+          if (comment.pinned) ...[
+            const SizedBox(height: 2),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  KyoraIcons.person,
+                  size: 9,
+                  color: K.accent.withValues(alpha: .85),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  'Disematkan',
+                  style: TextStyle(
+                    color: K.accent.withValues(alpha: .85),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .2,
                   ),
-                ],
-                if (replyToName != null) ...[
-                  const SizedBox(height: 3),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onJumpTo,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(KyoraIcons.reply, size: 10, color: K.accent),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'ke $replyToName',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: K.accent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                if (comment.isSticker)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: comment.sticker,
-                      width: 124,
-                      height: 124,
-                      fit: BoxFit.cover,
-                      memCacheWidth: mungkinBeranimasi(comment.sticker)
-                          ? null
-                          : 372,
-                      placeholder: (_, _) => const SizedBox(
-                        width: 124,
-                        height: 124,
-                        child: Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      ),
-                      errorWidget: (_, _, _) => const SizedBox(
-                        width: 124,
-                        height: 124,
-                        child: Icon(KyoraIcons.brokenImage, color: K.muted),
-                      ),
-                    ),
-                  )
-                else if (comment.isGift)
-                  GiftCard(
-                    giftId: comment.giftId,
-                    compact: true,
-                    onDelete: canDelete ? onDelete : null,
-                  )
-                else
-                  TeksMention(
-                    comment.body,
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: compact ? 14 : 15,
-                      height: 21 / 15,
-                    ),
-                    onMention: (h) => bukaProfilMention(context, h),
-                  ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    _ActionLabel(
-                      label: suka.likes > 0 ? '${suka.likes}' : 'Suka',
-                      icon: suka.liked
-                          ? KyoraIcons.favorite
-                          : KyoraIcons.favoriteBorder,
-                      danger: suka.liked,
-                      onTap: onLike,
-                    ),
-                    _ActionLabel(
-                      label: 'Balas',
-                      icon: KyoraIcons.reply,
-                      onTap: onReply,
-                    ),
-                    if (canDelete && !comment.isGift)
-                      _ActionLabel(
-                        label: 'Hapus',
-                        icon: KyoraIcons.deleteSweep,
-                        danger: true,
-                        onTap: onDelete,
-                      ),
-                  ],
                 ),
               ],
             ),
+          ],
+          if (replyToName != null) ...[
+            const SizedBox(height: 3),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onJumpTo,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: K.accent.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(KyoraIcons.reply, size: 10, color: K.accent),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'ke $replyToName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (comment.isSticker)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: CachedNetworkImage(
+                imageUrl: comment.sticker,
+                width: 124,
+                height: 124,
+                fit: BoxFit.cover,
+                memCacheWidth: mungkinBeranimasi(comment.sticker) ? null : 372,
+                placeholder: (_, _) => const SizedBox(
+                  width: 124,
+                  height: 124,
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+                errorWidget: (_, _, _) => const SizedBox(
+                  width: 124,
+                  height: 124,
+                  child: Icon(KyoraIcons.brokenImage, color: K.muted),
+                ),
+              ),
+            )
+          else if (comment.isGift)
+            GiftCard(
+              giftId: comment.giftId,
+              compact: true,
+              onDelete: canDelete ? onDelete : null,
+            )
+          else
+            TeksMention(
+              comment.body,
+              style: TextStyle(color: K.text, fontSize: 14.5, height: 21 / 15),
+              onMention: (h) => bukaProfilMention(context, h),
+            ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  waktu + (comment.edited ? ' · diedit' : ''),
+                  style: const TextStyle(color: K.muted, fontSize: 12),
+                ),
+              ),
+              if (canDelete && !comment.isGift) ...[
+                _ActionLabel(
+                  label: 'Hapus',
+                  icon: KyoraIcons.deleteSweep,
+                  danger: true,
+                  onTap: onDelete,
+                ),
+                const SizedBox(width: 12),
+              ],
+              _ActionLabel(label: 'Balas ($balasan)', onTap: onReply),
+            ],
           ),
         ],
       ),
@@ -1443,12 +1311,14 @@ class _CommentTile extends StatelessWidget {
 class _ActionLabel extends StatelessWidget {
   const _ActionLabel({
     required this.label,
-    required this.icon,
     required this.onTap,
+    this.icon,
+    this.ukuranIkon = 13,
     this.danger = false,
   });
   final String label;
-  final IconData icon;
+  final IconData? icon;
+  final double ukuranIkon;
   final VoidCallback onTap;
   final bool danger;
 
@@ -1459,12 +1329,12 @@ class _ActionLabel extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
+            if (icon != null) Icon(icon, size: ukuranIkon, color: color),
+            if (icon != null && label.isNotEmpty) const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
@@ -1480,7 +1350,6 @@ class _ActionLabel extends StatelessWidget {
   }
 }
 
-
 /// Pemilih stiker komentar: koleksi stiker milik pengguna (cache-first
 /// dari [CloudApi.stikerDaftar], jadi langsung tampil), grid datar
 /// tanpa kartu kaca. Ketuk stiker mengembalikan URL-nya ke pemanggil.
@@ -1489,8 +1358,7 @@ class _PemilihStikerKomentar extends StatefulWidget {
   final CloudApi cloud;
 
   @override
-  State<_PemilihStikerKomentar> createState() =>
-      _PemilihStikerKomentarState();
+  State<_PemilihStikerKomentar> createState() => _PemilihStikerKomentarState();
 }
 
 class _PemilihStikerKomentarState extends State<_PemilihStikerKomentar> {

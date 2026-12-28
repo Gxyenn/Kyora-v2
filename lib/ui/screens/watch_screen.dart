@@ -74,9 +74,9 @@ HasilKlasifikasiError klasifikasiErrorPlayer(String? deskripsi) {
       'Koneksi ke server video terputus atau terlalu lambat.',
     );
   }
-  final kode = RegExp(
-    r'(?:response code|http)[: ]+(\d{3})',
-  ).firstMatch(d)?.group(1);
+  final kode = RegExp(r'(?:response code|http)[: ]+(\d{3})')
+      .firstMatch(d)
+      ?.group(1);
   if (kode != null ||
       ada([
         'invalidresponsecode',
@@ -246,6 +246,10 @@ class WatchScreen extends StatefulWidget {
 }
 
 class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
+  final ScrollController _gulirHalaman = ScrollController();
+  bool _modeBalasan = false;
+  double _posisiSebelumBalasan = 0;
+
   late Episode _episode;
   late AppState _app;
   VideoPlayerController? _player;
@@ -1319,6 +1323,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _gulirHalaman.dispose();
     _disposed = true;
     _generation++;
     _subtitleGen++;
@@ -1474,124 +1479,149 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final anime = widget.detail.anime;
     final app = context.watch<AppState>();
     final episodes = widget.detail.episodes;
+    final adaStream = _video?.streams.isNotEmpty ?? false;
+    final kualitas = _stream?.quality ?? '';
+    final terunduh =
+        DownloadManager.instance.byEpisode(_episode.slug)?.done ?? false;
     return ListView(
+      controller: _gulirHalaman,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
-        Text(
-          judul(anime),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            height: 1.2,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Episode ${_episode.label}',
-          style: const TextStyle(color: K.muted, fontSize: 16),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ReaksiEpisode(
-              key: ValueKey(_episode.slug),
-              episodeSlug: _episode.slug,
-            ),
-            if (_video?.streams.isNotEmpty ?? false) ...[
-              _aksi(
-                DownloadManager.instance.byEpisode(_episode.slug)?.done ?? false
-                    ? Icons.check_rounded
-                    : Icons.arrow_downward,
-                'Download',
-                () => unawaited(_unduhEpisode()),
-              ),
-              if ((_video?.servers.length ?? 0) > 1)
-                _aksi(
-                  Icons.dns_outlined,
-                  'Server ${_video!.selectedServer}',
-                  () => _settings(bagian: 'server'),
+        // Disembunyikan (bukan dilepas) saat halaman Balasan terbuka supaya
+        // posisi komentar di daftar dan keadaannya tidak hilang.
+        Visibility(
+          visible: !_modeBalasan,
+          maintainState: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                judul(anime),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
                 ),
-              _aksi(
-                KyoraIcons.highQuality,
-                _stream?.quality.isNotEmpty ?? false
-                    ? _stream!.quality
-                    : 'Resolusi',
-                () => _settings(bagian: 'resolusi'),
               ),
-              if (_tracks.isNotEmpty)
-                _aksi(
-                  KyoraIcons.subtitles,
-                  'Subtitle',
-                  () => _settings(bagian: 'subtitle'),
-                ),
-            ],
-          ],
-        ),
-        if (episodes.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              const SizedBox(height: 8),
+              Text(
+                'Episode ${_episode.label}',
+                style: const TextStyle(color: K.text, fontSize: 17),
+              ),
+              const SizedBox(height: 16),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        KyoraIcons.playlistPlay,
-                        color: K.accent,
-                        size: 16,
-                      ),
+                    ReaksiEpisode(
+                      key: ValueKey(_episode.slug),
+                      episodeSlug: _episode.slug,
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Daftar Episode (${episodes.length})',
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
+                    if (adaStream) ...[
+                      const SizedBox(width: 10),
+                      _pilGanti(
+                        kualitas.isNotEmpty ? kualitas : 'HD',
+                        'Ganti',
+                        () => _settings(bagian: 'resolusi'),
                       ),
-                    ),
+                      if ((_video?.servers.length ?? 0) > 1) ...[
+                        const SizedBox(width: 10),
+                        _pilGanti(
+                          'S${_video!.selectedServer}',
+                          'Ganti Server',
+                          () => _settings(bagian: 'server'),
+                        ),
+                      ],
+                      if (_tracks.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        _aksi(
+                          KyoraIcons.subtitles,
+                          'Subtitle',
+                          () => _settings(bagian: 'subtitle'),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
-                const SizedBox(height: 14),
-                _StripEpisode(
-                  episodes: episodes,
-                  aktif: _episode.slug,
-                  entryFor: app.entryFor,
-                  onPilih: _switchEpisode,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (adaStream) ...[
+                    _aksi(
+                      terunduh ? Icons.check_rounded : Icons.arrow_downward,
+                      'Download',
+                      () => unawaited(_unduhEpisode()),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: _StripEpisode(
+                      episodes: episodes,
+                      aktif: _episode.slug,
+                      entryFor: app.entryFor,
+                      onPilih: _switchEpisode,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 26),
+            ],
           ),
-        ],
-        const SizedBox(height: 28),
+        ),
         CommentsSheet(
           key: ValueKey(_episode.slug),
           episodeSlug: _episode.slug,
           animeSlug: widget.detail.anime.slug,
           inline: true,
           sorotAwal: widget.komentarAwal,
+          onModeBalasan: _aturModeBalasan,
         ),
       ],
     );
+  }
+
+  void _aturModeBalasan(bool buka) {
+    if (!mounted || buka == _modeBalasan) return;
+    if (buka && _gulirHalaman.hasClients) {
+      _posisiSebelumBalasan = _gulirHalaman.offset;
+    }
+    setState(() => _modeBalasan = buka);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_gulirHalaman.hasClients) return;
+      _gulirHalaman.jumpTo(
+        buka
+            ? 0
+            : _posisiSebelumBalasan.clamp(
+                0.0,
+                _gulirHalaman.position.maxScrollExtent,
+              ),
+      );
+    });
+  }
+
+  Future<void> _masukPip() async {
+    final value = _player?.value;
+    if (value == null || !value.isInitialized) return;
+    final (rasioW, rasioH) = rasioPip(value.size.width, value.size.height);
+    _pipAkanMasukAt = DateTime.now();
+    final ok = await SystemControls.enterPip(
+      isPlaying: value.isPlaying,
+      hasNext: _adjacent(1) != null,
+      hasPrev: _adjacent(-1) != null,
+      aspectWidth: rasioW,
+      aspectHeight: rasioH,
+    );
+    if (!ok && mounted) {
+      _pipAkanMasukAt = null;
+      message(
+        context,
+        AppFailure('Picture in picture tidak tersedia di HP ini.'),
+      );
+    }
   }
 
   /// Pil aksi di bawah judul: bentuk dan warnanya seragam.
@@ -1601,12 +1631,52 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         style: FilledButton.styleFrom(
           backgroundColor: K.kartuTipis,
           foregroundColor: K.text,
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
         ),
-        icon: Icon(ikon, size: 18),
+        icon: Icon(ikon, size: 20),
         label: Text(label),
       );
+
+  /// Pil dengan bulatan nilai aktif di kiri (kualitas / server).
+  Widget _pilGanti(String nilai, String label, VoidCallback onTap) => Material(
+    color: K.kartuTipis,
+    borderRadius: BorderRadius.circular(50),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 18),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              padding: const EdgeInsets.all(6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .08),
+                shape: BoxShape.circle,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  nilai,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(label, style: const TextStyle(color: K.text, fontSize: 14)),
+          ],
+        ),
+      ),
+    ),
+  );
 
   /// Overlay error persis Kotlin: hitam 0.82, ikon CloudOff 30 putih 0.7,
   /// judul 13 bold, pesan 11 putih 0.65, saran ganti resolusi, lalu pil
@@ -1923,23 +1993,30 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           right: 12,
                           child: Row(
                             children: [
-                              PilJudul(
-                                teks:
-                                    'Ep ${_episode.label} · ${judul(widget.detail.anime)}',
-                                onTap: () {
-                                  if (_fullscreen) {
-                                    _setFullscreen(false);
-                                  } else {
-                                    Navigator.pop(context);
-                                  }
-                                },
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: PilJudul(
+                                    teks:
+                                        'Ep ${_episode.label} - ${judul(widget.detail.anime)}',
+                                    ikon: KyoraIcons.playArrow,
+                                    lebarMaks: 280,
+                                    onTap: () {
+                                      if (_fullscreen) {
+                                        _setFullscreen(false);
+                                      } else {
+                                        Navigator.pop(context);
+                                      }
+                                    },
+                                  ),
+                                ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               if (_fullscreen) ...[
                                 TombolPemutar(
                                   label: 'Kunci layar',
                                   icon: KyoraIcons.lock,
-                                  ukuran: 32,
+                                  ukuran: 36,
                                   onTap: () => setState(() => _locked = true),
                                 ),
                                 const SizedBox(width: 6),
@@ -1947,25 +2024,41 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   TombolPemutar(
                                     label: 'Daftar episode',
                                     icon: KyoraIcons.playlistPlay,
-                                    ukuran: 32,
+                                    ukuran: 36,
                                     onTap: _episodeSheet,
                                   ),
                                   const SizedBox(width: 6),
                                 ],
                               ],
                               PilPemutar(
-                                label: 'Ukuran layar',
-                                icon: KyoraIcons.aspectRatio,
-                                teks: _fill ? 'FILL' : 'FIT',
-                                onTap: _cycleAspect,
-                              ),
-                              const SizedBox(width: 6),
-                              PilPemutar(
                                 label: 'Kecepatan tetap',
                                 icon: KyoraIcons.speed,
                                 teks: '${formatKecepatanPlayer(_speed)}×',
                                 aktif: (_speed - 1).abs() > 0.01,
                                 onTap: _kecepatanSheet,
+                              ),
+                              const SizedBox(width: 6),
+                              TombolPemutar(
+                                label: 'Ukuran layar',
+                                icon: KyoraIcons.aspectRatio,
+                                ukuran: 36,
+                                onTap: _cycleAspect,
+                              ),
+                              const SizedBox(width: 6),
+                              TombolPemutar(
+                                label: 'Picture in picture',
+                                icon: Icons.picture_in_picture_alt_rounded,
+                                ukuran: 36,
+                                onTap: () => unawaited(_masukPip()),
+                              ),
+                              const SizedBox(width: 6),
+                              TombolPemutar(
+                                label: 'Layar penuh',
+                                icon: _fullscreen
+                                    ? KyoraIcons.fullscreenExit
+                                    : KyoraIcons.fullscreen,
+                                ukuran: 36,
+                                onTap: () => _setFullscreen(!_fullscreen),
                               ),
                             ],
                           ),
@@ -2033,8 +2126,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           right: 12,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 4,
+                              horizontal: 16,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: .42),
@@ -2073,17 +2166,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                     fontWeight: FontWeight.w500,
                                     color: Colors.white.withValues(alpha: .9),
                                   ),
-                                ),
-                                const SizedBox(width: 6),
-                                TombolPemutar(
-                                  label: 'Layar penuh',
-                                  icon: _fullscreen
-                                      ? KyoraIcons.fullscreenExit
-                                      : KyoraIcons.fullscreen,
-                                  ukuran: 30,
-                                  ikon: 18,
-                                  latar: false,
-                                  onTap: () => _setFullscreen(!_fullscreen),
                                 ),
                               ],
                             ),
@@ -2415,36 +2497,36 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 15),
               ],
               if (tampil('resolusi')) ...[
-              const Text(
-                'RESOLUSI',
-                style: TextStyle(
-                  color: K.muted,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .8,
-                ),
-              ),
-              const SizedBox(height: 9),
-              if (streams.isEmpty)
-                Text(
-                  'Episode ini tidak menyediakan pilihan resolusi.',
+                const Text(
+                  'RESOLUSI',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: .7),
-                    fontSize: 12,
+                    color: K.muted,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .8,
                   ),
                 ),
-              for (final stream in streams) ...[
-                BarisPilihanPemutar(
-                  label: stream.quality,
-                  keterangan: keteranganKualitasPlayer(stream.quality),
-                  terpilih: stream.url == _stream?.url,
-                  onTap: () {
-                    Navigator.pop(dialogContext);
-                    _quality(stream);
-                  },
-                ),
                 const SizedBox(height: 9),
-              ],
+                if (streams.isEmpty)
+                  Text(
+                    'Episode ini tidak menyediakan pilihan resolusi.',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .7),
+                      fontSize: 12,
+                    ),
+                  ),
+                for (final stream in streams) ...[
+                  BarisPilihanPemutar(
+                    label: stream.quality,
+                    keterangan: keteranganKualitasPlayer(stream.quality),
+                    terpilih: stream.url == _stream?.url,
+                    onTap: () {
+                      Navigator.pop(dialogContext);
+                      _quality(stream);
+                    },
+                  ),
+                  const SizedBox(height: 9),
+                ],
               ],
               if (_tracks.isNotEmpty && tampil('subtitle')) ...[
                 const SizedBox(height: 6),
@@ -2893,7 +2975,7 @@ class _StripEpisodeState extends State<_StripEpisode> {
             : entry.progress;
         return Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(50),
           clipBehavior: Clip.antiAlias,
           child: Ink(
             width: 52,

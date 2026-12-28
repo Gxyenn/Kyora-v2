@@ -10,8 +10,15 @@ import '../theme.dart';
 
 class PilJudul extends StatelessWidget {
   const PilJudul({
-    super.key,required this.teks, required this.onTap});
+    super.key,
+    required this.teks,
+    required this.onTap,
+    this.ikon = KyoraIcons.arrowBack,
+    this.lebarMaks = 136,
+  });
   final String teks;
+  final IconData ikon;
+  final double lebarMaks;
   final VoidCallback onTap;
 
   @override
@@ -24,7 +31,7 @@ class PilJudul extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 136),
+          constraints: BoxConstraints(maxWidth: lebarMaks),
           padding: const EdgeInsets.fromLTRB(5, 5, 11, 5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -36,11 +43,7 @@ class PilJudul extends StatelessWidget {
                   color: Colors.white.withValues(alpha: .12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  KyoraIcons.arrowBack,
-                  color: Colors.white,
-                  size: 14,
-                ),
+                child: Icon(ikon, color: Colors.white, size: 14),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -354,7 +357,6 @@ class _SeekBarPemutarState extends State<SeekBarPemutar> {
   }
 }
 
-
 /// Loading video: cincin aksen berputar dengan ikon play di tengah,
 /// di atas lingkaran kaca gelap. Tanpa logo.
 class LoadingVideo extends StatefulWidget {
@@ -558,7 +560,11 @@ class BarisPilihanPemutar extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: terpilih
-                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 14)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    )
                   : null,
             ),
           ],
