@@ -452,7 +452,7 @@ class _KartuJuara extends StatelessWidget {
           width: double.infinity,
           child: Center(
             child: b?.lencanaClan != null
-                ? OverflowBox(maxWidth: double.infinity, child: b.lencanaClan)
+                ? OverflowBox(maxWidth: double.infinity, child: b?.lencanaClan)
                 : Container(
                     width: ukuran + 8,
                     height: ukuran + 8,
