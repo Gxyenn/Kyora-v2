@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../screens/afinitas_screen.dart';
@@ -13,6 +14,7 @@ import '../theme.dart';
 import 'avatar_frame.dart';
 import 'common.dart';
 import 'ikon_kyora.dart';
+import 'level.dart';
 import 'profile_backdrop.dart';
 import 'tag_user.dart';
 import 'verified_badge.dart';
@@ -64,6 +66,21 @@ class KartuIdentitas extends StatefulWidget {
 class _KartuIdentitasState extends State<KartuIdentitas> {
   bool _tampilEmail = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _muatLencana();
+  }
+
+  /// Balasan profil publik sekaligus mengisi lencana clan milik sendiri.
+  Future<void> _muatLencana() async {
+    try {
+      await context.read<AppState>().cloud.publicProfile(widget.user.id);
+    } catch (_) {
+      // Lencana opsional; kartu tetap tampil tanpanya.
+    }
+  }
+
   String get _kunciTutup => 'klaim_handle_ditutup_${widget.user.id}';
 
   @override
@@ -78,7 +95,10 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
       devTagStyle: user.devTagStyle,
       adminTagStyle: user.adminTagStyle,
     );
-    final klaim = !(app.preferences.getBool(_kunciTutup) ?? false);
+    final klaim =
+        user.handle.isEmpty &&
+        !(app.preferences.getBool(_kunciTutup) ?? false);
+    final developer = user.isDeveloper || AppConfig.isOwner(user.email);
 
     final isi = Padding(
       padding: const EdgeInsets.all(16),
@@ -146,6 +166,30 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
                   ),
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          // Peran, clan, dan level; ketuk untuk membuka detailnya.
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              LencanaPeranUser(
+                developer: developer,
+                admin: user.isAdmin,
+                tag: user.tag,
+                devTagStyle: user.devTagStyle,
+                adminTagStyle: user.adminTagStyle,
+                fontSize: 11,
+                tampilkanSemua: true,
+              ),
+              LencanaLevelUser(
+                cloud: app.cloud,
+                userId: user.id,
+                developer: developer,
+              ),
             ],
           ),
           if (user.email.isNotEmpty)
