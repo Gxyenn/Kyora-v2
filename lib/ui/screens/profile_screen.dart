@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/ikon_kyora.dart';
 import '../widgets/profil_kartu.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
@@ -130,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
     final isOwner = user != null && AppConfig.isOwner(user.email);
     final unduhan = UbinMenu(
-      ikon: Icons.download_rounded,
+      ikon: IkonKyora.unduhan,
       warna: const [Color(0xFFFBBF24), Color(0xFFD97706)],
       judul: 'Unduhan',
       keterangan: 'Tontonan offline',
@@ -185,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       unduhan,
                       if (isOwner)
                         UbinMenu(
-                          ikon: Icons.receipt_long_rounded,
+                          ikon: IkonKyora.transaksi,
                           warna: const [Color(0xFF34D399), Color(0xFF059669)],
                           judul: 'Panel Transaksi',
                           keterangan: 'Verifikasi Premium',
@@ -194,14 +195,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       if (isStaff)
                         UbinMenu(
-                          ikon: Icons.inbox_rounded,
+                          ikon: IkonKyora.masukan,
                           warna: const [Color(0xFF94A3B8), Color(0xFF475569)],
                           judul: 'Masukan pengguna',
                           keterangan: 'Saran & laporan bug',
                           onTap: () => openPage(context, const SystemScreen()),
                         ),
                       UbinMenu(
-                        ikon: Icons.logout_rounded,
+                        ikon: IkonKyora.keluar,
                         warna: const [Color(0xFFFB7185), Color(0xFFE11D48)],
                         judul: 'Keluar',
                         keterangan: 'Keluar dari akun Google ini',

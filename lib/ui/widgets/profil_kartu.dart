@@ -12,6 +12,7 @@ import '../screens/profile_screen.dart' show CollectionScreen;
 import '../theme.dart';
 import 'avatar_frame.dart';
 import 'common.dart';
+import 'ikon_kyora.dart';
 import 'level.dart';
 import 'profile_backdrop.dart';
 import 'tag_user.dart';
@@ -99,20 +100,20 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: _TombolPil(
-                    ikon: Icons.person,
+                    ikon: IkonKyora.profil,
                     label: 'Lihat Profile',
                     onTap: widget.onLihat,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              _TombolPil(ikon: Icons.edit, label: 'Edit', onTap: widget.onEdit),
+              _TombolPil(ikon: IkonKyora.pensil, label: 'Edit', onTap: widget.onEdit),
               const SizedBox(width: 6),
               IconButton(
                 tooltip: 'Pengaturan',
                 onPressed: widget.onPengaturan,
                 style: IconButton.styleFrom(backgroundColor: _pilSampul),
-                icon: const Icon(Icons.settings, color: Colors.white, size: 20),
+                icon: const GambarIkonKyora(IkonKyora.gerigi, size: 22),
               ),
             ],
           ),
@@ -252,7 +253,7 @@ class _TombolPil extends StatelessWidget {
     required this.label,
     required this.onTap,
   });
-  final IconData ikon;
+  final IkonKyora ikon;
   final String label;
   final VoidCallback onTap;
 
@@ -271,7 +272,7 @@ class _TombolPil extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(ikon, size: 17, color: Colors.white),
+              GambarIkonKyora(ikon, size: 19),
               const SizedBox(width: 6),
               Text(
                 label,
@@ -612,7 +613,7 @@ class MenuSosial extends StatelessWidget {
     judul: 'SOSIAL',
     ubin: [
       UbinMenu(
-        ikon: Icons.people_alt_rounded,
+        ikon: IkonKyora.teman,
         warna: const [Color(0xFF2DD4BF), Color(0xFF0D9488)],
         judul: 'Teman',
         keterangan: 'Daftar teman & permintaan pertemanan',
@@ -620,35 +621,35 @@ class MenuSosial extends StatelessWidget {
             openPage(context, const ChatManagerScreen(tampilanAwal: 2)),
       ),
       UbinMenu(
-        ikon: Icons.groups_rounded,
+        ikon: IkonKyora.family,
         warna: const [Color(0xFFB794F6), Color(0xFF7C5CFC)],
         judul: 'Family',
         keterangan: 'Marga, level family & anggota',
         onTap: () => openPage(context, const ClanScreen()),
       ),
       UbinMenu(
-        ikon: Icons.favorite_rounded,
+        ikon: IkonKyora.pasangan,
         warna: const [Color(0xFFF472B6), Color(0xFFDB2777)],
         judul: 'Pasangan',
         keterangan: 'Kartu pasangan & afinitas',
         onTap: () => openPage(context, const AfinitasScreen()),
       ),
       UbinMenu(
-        ikon: Icons.forum_rounded,
+        ikon: IkonKyora.pesan,
         warna: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
         judul: 'Pesan',
         keterangan: 'Obrolan pribadi & umum',
         onTap: () => openPage(context, const ChatManagerScreen()),
       ),
       UbinMenu(
-        ikon: Icons.call_rounded,
+        ikon: IkonKyora.kyroom,
         warna: const [Color(0xFF4ADE80), Color(0xFF16A34A)],
         judul: 'Kyroom',
         keterangan: 'Ngobrol suara bareng',
         onTap: () => openPage(context, const KyroomScreen()),
       ),
       UbinMenu(
-        ikon: Icons.menu_book_rounded,
+        ikon: IkonKyora.koleksi,
         warna: const [Color(0xFFF9A8D4), Color(0xFFE11D74)],
         judul: 'Koleksi',
         keterangan: 'Bookmark & riwayat',
@@ -667,7 +668,7 @@ class UbinMenu extends StatelessWidget {
     required this.keterangan,
     required this.onTap,
   });
-  final IconData ikon;
+  final IkonKyora ikon;
   final List<Color> warna;
   final String judul, keterangan;
   final VoidCallback onTap;
@@ -701,7 +702,13 @@ class UbinMenu extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(ikon, color: Colors.white, size: 22),
+              child: Center(
+                child: GambarIkonKyora(
+                  ikon,
+                  size: 27,
+                  isi: Colors.white.withValues(alpha: .32),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             Text(

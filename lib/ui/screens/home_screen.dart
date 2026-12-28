@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/ikon_kyora.dart';
 import 'browse_screen.dart';
 import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
@@ -860,7 +861,7 @@ class _HomeHeader extends StatelessWidget {
             final pilih = await pilihMode(context, app.contentMode);
             if (pilih != null) await app.setContentMode(pilih);
           },
-          icon: const Icon(KyoraIcons.tukar, size: K.ikonAksi, color: K.text),
+          icon: const GambarIkonKyora(IkonKyora.tukar, size: K.ikonAksi + 3),
         ),
         const SizedBox(width: 6),
         IconButton(
@@ -876,11 +877,12 @@ class _HomeHeader extends StatelessWidget {
             isLabelVisible: notifUnread > 0,
             backgroundColor: K.rose,
             label: Text(notifUnread > 99 ? '99+' : '$notifUnread'),
-            child: const Icon(
-              KyoraIcons.notif,
-              size: K.ikonAksi,
-              color: K.text,
-            ),
+            // Kunci ikut jumlah supaya beranimasi saat ada yang baru.
+              child: GambarIkonKyora(
+                IkonKyora.lonceng,
+                key: ValueKey(notifUnread),
+                size: K.ikonAksi + 4,
+              ),
           ),
         ),
         const SizedBox(width: 6),
@@ -897,11 +899,12 @@ class _HomeHeader extends StatelessWidget {
             isLabelVisible: unread > 0,
             backgroundColor: K.rose,
             label: Text(unread > 99 ? '99+' : '$unread'),
-            child: const Icon(
-              KyoraIcons.chatBubble,
-              size: K.ikonAksi,
-              color: K.text,
-            ),
+            // Kunci ikut jumlah supaya beranimasi saat ada yang baru.
+              child: GambarIkonKyora(
+                IkonKyora.obrolan,
+                key: ValueKey(unread),
+                size: K.ikonAksi + 4,
+              ),
           ),
         ),
       ],
