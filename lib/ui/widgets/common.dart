@@ -198,10 +198,7 @@ class _TabMasukHalusState extends State<TabMasukHalus>
 
   @override
   Widget build(BuildContext context) {
-    final gerak = CurvedAnimation(
-      parent: _kontrol,
-      curve: Curves.easeOutQuart,
-    );
+    final gerak = CurvedAnimation(parent: _kontrol, curve: Curves.easeOutQuart);
     return FadeTransition(
       opacity: gerak,
       child: SlideTransition(
@@ -449,45 +446,47 @@ class _PosterState extends State<Poster> {
   void _jadwalkanUlang() {
     if (_tampil || _jadwal != null || _ulang >= _maksUlang) return;
     final url = widget.url;
-    _jadwal = Timer(
-      Duration(seconds: _ulang < 4 ? 2 << _ulang : 30),
-      () async {
-        try {
-          await CachedNetworkImage.evictFromCache(url);
-        } catch (_) {
-          // Cache tidak bisa dibersihkan; tetap coba muat lagi.
-        }
-        if (!mounted || widget.url != url) return;
-        setState(() {
-          _jadwal = null;
-          _ulang++;
-        });
-        _awasi();
-      },
-    );
+    _jadwal = Timer(Duration(seconds: _ulang < 4 ? 2 << _ulang : 30), () async {
+      try {
+        await CachedNetworkImage.evictFromCache(url);
+      } catch (_) {
+        // Cache tidak bisa dibersihkan; tetap coba muat lagi.
+      }
+      if (!mounted || widget.url != url) return;
+      setState(() {
+        _jadwal = null;
+        _ulang++;
+      });
+      _awasi();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final url = widget.url;
     final width = widget.width;
-    // Bidang polos saat memuat; ikon hanya bila memang tidak ada gambar
+    // Kerangka saat memuat; ikon hanya bila memang tidak ada gambar
     // atau semua percobaan gagal, supaya tidak berkedip saat memuat.
-    final placeholder = Container(
-      color: K.elevated,
-      width: width,
-      height: widget.height,
+    // Kerangka berkilau yang sama dengan Search, sampai gambar tampil.
+    // LimitedBox menjaga ukuran bila induknya tidak membatasi.
+    final placeholder = ExcludeSemantics(
+      child: LimitedBox(
+        maxWidth: 300,
+        maxHeight: 200,
+        child: KyoraSkeleton(
+          width: width,
+          height: widget.height,
+          radius: 0,
+          dasar: const Color(0x24FFFFFF),
+        ),
+      ),
     );
     final kosong = Container(
       color: K.elevated,
       width: width,
       height: widget.height,
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.image_outlined,
-        color: K.muted,
-        size: 26,
-      ),
+      child: const Icon(Icons.image_outlined, color: K.muted, size: 26),
     );
     return Semantics(
       image: true,
@@ -640,44 +639,44 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => MunculSaatScroll(
     penanda: 'judul:$title',
     child: Padding(
-    padding: EdgeInsets.fromLTRB(
-      KyoraDimensScope.of(context).paddingLayar,
-      28,
-      KyoraDimensScope.of(context).paddingLayar - 8,
-      14,
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.2,
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 3),
+      padding: EdgeInsets.fromLTRB(
+        KyoraDimensScope.of(context).paddingLayar,
+        28,
+        KyoraDimensScope.of(context).paddingLayar - 8,
+        14,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  subtitle!,
-                  style: const TextStyle(color: K.muted, fontSize: 12),
+                  title,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.2,
+                  ),
                 ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle!,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-        if (onTap != null)
-          TextButton(
-            onPressed: onTap,
-            child: Text('${action ?? 'Lihat Semua'}  ›'),
-          ),
-      ],
-    ),
+          if (onTap != null)
+            TextButton(
+              onPressed: onTap,
+              child: Text('${action ?? 'Lihat Semua'}  ›'),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -763,126 +762,129 @@ class AnimeTile extends StatelessWidget {
       penanda: 'tile:${anime.slug}',
       urutan: urutan,
       child: Semantics(
-      button: true,
-      label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AspectRatio(
-              aspectRatio: 2 / 3,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  fit: StackFit.expand,
+        button: true,
+        label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 2 / 3,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: K.surface),
+                      Poster(anime.poster, label: judul(anime)),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [.62, 1],
+                            colors: [Color(0x00000000), Color(0xB3000000)],
+                          ),
+                        ),
+                      ),
+                      if (ep != null)
+                        Positioned(
+                          left: 7,
+                          bottom: 7,
+                          child: EpisodeBadge(ep, komik: slugKomik(anime.slug)),
+                        ),
+                      if (skor.isNotEmpty)
+                        Positioned(
+                          right: 7,
+                          top: 7,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .68),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 3,
+                              children: [
+                                const Text(
+                                  '★',
+                                  style: TextStyle(
+                                    color: K.gold,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                                Text(
+                                  formatScore(skor),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (rank != null)
+                        Positioned(
+                          left: 9,
+                          top: 9,
+                          child: Text(
+                            '${rank!}'.padLeft(2, '0'),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white.withValues(alpha: .85),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ColoredBox(color: K.surface),
-                    Poster(anime.poster, label: judul(anime)),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [.62, 1],
-                          colors: [Color(0x00000000), Color(0xB3000000)],
+                    // minLines = 2 di Kotlin: tinggi judul selalu 2 baris.
+                    SizedBox(
+                      height: 32,
+                      child: Text(
+                        judul(anime),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          height: 16 / 12.5,
                         ),
                       ),
                     ),
-                    if (ep != null)
-                      Positioned(
-                        left: 7,
-                        bottom: 7,
-                        child: EpisodeBadge(ep, komik: slugKomik(anime.slug)),
+                    if (sub.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: K.muted, fontSize: 10),
                       ),
-                    if (skor.isNotEmpty)
-                      Positioned(
-                        right: 7,
-                        top: 7,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .68),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 3,
-                            children: [
-                              const Text(
-                                '★',
-                                style: TextStyle(color: K.gold, fontSize: 10.5),
-                              ),
-                              Text(
-                                formatScore(skor),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (rank != null)
-                      Positioned(
-                        left: 9,
-                        top: 9,
-                        child: Text(
-                          '${rank!}'.padLeft(2, '0'),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white.withValues(alpha: .85),
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ),
+                    ],
                   ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // minLines = 2 di Kotlin: tinggi judul selalu 2 baris.
-                  SizedBox(
-                    height: 32,
-                    child: Text(
-                      judul(anime),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        height: 16 / 12.5,
-                      ),
-                    ),
-                  ),
-                  if (sub.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 10),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -953,71 +955,71 @@ class KartuUpdate extends StatelessWidget {
       penanda: 'update:${anime.slug}',
       urutan: urutan,
       child: Semantics(
-      button: true,
-      label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: ColoredBox(
-            color: K.kartuTipis,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 174,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Poster(anime.poster, label: judul(anime)),
-                      if (ep != null)
-                        Positioned(
-                          left: 9,
-                          bottom: 9,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .65),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+        button: true,
+        label: '${judul(anime)}${ep == null ? '' : ', episode $ep'}',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: ColoredBox(
+              color: K.kartuTipis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 174,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Poster(anime.poster, label: judul(anime)),
+                        if (ep != null)
+                          Positioned(
+                            left: 9,
+                            bottom: 9,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: .65),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                    child: Text(
-                      judul(anime),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 12,
-                        height: 15.5 / 12,
-                        fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+                      child: Text(
+                        judul(anime),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 12,
+                          height: 15.5 / 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -1234,63 +1236,63 @@ class AnimeListRow extends StatelessWidget {
       penanda: 'baris:${anime.slug}',
       urutan: urutan,
       child: Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 116),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: 176,
-                  minWidth: double.infinity,
+        color: K.surface,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 116),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 176,
+                    minWidth: double.infinity,
+                  ),
+                  child: isi,
                 ),
-                child: isi,
               ),
-            ),
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 116,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Poster(anime.poster, width: 116, label: judul(anime)),
-                  if (index != null)
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.58),
-                          borderRadius: const BorderRadius.only(
-                            bottomRight: Radius.circular(12),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 116,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Poster(anime.poster, width: 116, label: judul(anime)),
+                    if (index != null)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
                           ),
-                        ),
-                        child: Text(
-                          '${index! + 1}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.58),
+                            borderRadius: const BorderRadius.only(
+                              bottomRight: Radius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            '${index! + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
