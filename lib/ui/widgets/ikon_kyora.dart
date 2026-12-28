@@ -75,20 +75,28 @@ class _PelukisKyora extends CustomPainter {
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
+      ..color = warna
+      ..blendMode = BlendMode.xor;
+    final isi = Paint()..color = warna;
+    final tepi = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.round
       ..color = warna;
-    final isi = Paint()..color = warnaIsi;
-    final titik = Paint()..color = warna;
+    final titik = Paint()
+      ..color = warna
+      ..blendMode = BlendMode.xor;
     final goyang = math.sin(g * math.pi * 3) * (1 - g);
     final muncul = Curves.easeOutBack.transform(g);
 
     void bentuk(Path p) {
       canvas.drawPath(p, isi);
-      canvas.drawPath(p, garis);
+      canvas.drawPath(p, tepi);
     }
 
     void bulat(Offset c, double r) {
       canvas.drawCircle(c, r, isi);
-      canvas.drawCircle(c, r, garis);
+      canvas.drawCircle(c, r, tepi);
     }
 
     void kilau(Offset c, double r) {
@@ -142,7 +150,7 @@ class _PelukisKyora extends CustomPainter {
       )
       ..close();
 
-    canvas.save();
+    canvas.saveLayer(Offset.zero & size, Paint());
     canvas.scale(size.width / 24, size.height / 24);
     switch (jenis) {
       case IkonKyora.obrolan:

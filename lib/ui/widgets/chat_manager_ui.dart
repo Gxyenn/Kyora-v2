@@ -42,20 +42,28 @@ class _PelukisIkonPesan extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
+    canvas.saveLayer(Offset.zero & size, Paint());
     canvas.scale(size.width / 24, size.height / 24);
     final garis = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
+      ..color = warna
+      ..blendMode = BlendMode.xor;
+    final isi = Paint()..color = warna;
+    final tepi = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.round
       ..color = warna;
-    final tipis = Paint()..color = warna.withValues(alpha: .24);
-    final penuh = Paint()..color = warna;
+    final penuh = Paint()
+      ..color = warna
+      ..blendMode = BlendMode.xor;
 
     void bentuk(Path p) {
-      canvas.drawPath(p, tipis);
-      canvas.drawPath(p, garis);
+      canvas.drawPath(p, isi);
+      canvas.drawPath(p, tepi);
     }
 
     void ruas(double x1, double y1, double x2, double y2) =>

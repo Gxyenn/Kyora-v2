@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 
 import '../../core/config.dart';
@@ -73,6 +75,37 @@ class Brand extends StatelessWidget {
   );
 }
 
+/// Pemuat gambar dengan batas waktu: unduhan yang macet dilepas supaya tidak
+/// menahan antrean poster lain.
+class _KlienBerbatas extends http.BaseClient {
+  final _dalam = http.Client();
+  static const _batas = Duration(seconds: 20);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final r = await _dalam.send(request).timeout(_batas);
+    return http.StreamedResponse(
+      r.stream.timeout(_batas),
+      r.statusCode,
+      contentLength: r.contentLength,
+      request: r.request,
+      headers: r.headers,
+      isRedirect: r.isRedirect,
+      persistentConnection: r.persistentConnection,
+      reasonPhrase: r.reasonPhrase,
+    );
+  }
+}
+
+final CacheManager _cachePoster = CacheManager(
+  Config(
+    'posterKyora',
+    stalePeriod: const Duration(days: 30),
+    maxNrOfCacheObjects: 1000,
+    fileService: HttpFileService(httpClient: _KlienBerbatas()),
+  ),
+);
+
 class Poster extends StatefulWidget {
   const Poster(
     this.url, {
@@ -91,8 +124,8 @@ class Poster extends StatefulWidget {
 }
 
 class _PosterState extends State<Poster> {
-  /// Batas muat ulang otomatis; jedanya 2, 4, lalu 8 detik.
-  static const _maksUlang = 3;
+  /// Batas muat ulang otomatis; jedanya 2, 4, 8, 16, lalu 30 detik.
+  static const _maksUlang = 8;
   int _ulang = 0;
   Timer? _jadwal;
 
@@ -115,9 +148,12 @@ class _PosterState extends State<Poster> {
   void _jadwalkanUlang() {
     if (_jadwal != null || _ulang >= _maksUlang) return;
     final url = widget.url;
-    _jadwal = Timer(Duration(seconds: 2 << _ulang), () async {
+    _jadwal = Timer(Duration(seconds: _ulang < 4 ? 2 << _ulang : 30), () async {
       try {
-        await CachedNetworkImage.evictFromCache(url);
+        await CachedNetworkImage.evictFromCache(
+          url,
+          cacheManager: _cachePoster,
+        );
       } catch (_) {
         // Cache tidak bisa dibersihkan; tetap coba muat lagi.
       }
@@ -147,6 +183,7 @@ class _PosterState extends State<Poster> {
           : CachedNetworkImage(
               key: ValueKey('$url#$_ulang'),
               imageUrl: url,
+              cacheManager: _cachePoster,
               // Header gambar persis Kotlin (UA browser + Accept tanpa AVIF).
               httpHeaders: headerGambarKyora,
               width: width,

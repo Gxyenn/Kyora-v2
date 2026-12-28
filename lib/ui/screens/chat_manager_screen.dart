@@ -324,7 +324,9 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                 color: K.surfaceTint,
                 borderRadius: BorderRadius.circular(ubin / 2),
               ),
-              child: Row(
+              child: GestureDetector(
+                onLongPress: _pengaturanChat,
+                child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   GambarIkonPesan(IkonPesan.obrolan, warna: K.accent),
@@ -343,6 +345,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
         ),
@@ -360,13 +363,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             tooltip: 'Kyroom',
             size: ubin,
             onTap: () => openPage(context, const KyroomScreen()),
-          ),
-          const SizedBox(width: 8),
-          UbinPesan(
-            ikon: IkonPesan.atur,
-            tooltip: 'Pengaturan chat',
-            size: ubin,
-            onTap: _pengaturanChat,
           ),
         ],
       ],
@@ -545,14 +541,12 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           },
         ),
       if (_rooms.isEmpty) _empty('Belum ada room'),
-      for (final room in _rooms)
+      for (final room in _rooms.where((r) => !r.isAnnouncement))
         _row(
           key: ValueKey('room-${room.id}'),
-          icon: room.isAnnouncement ? IkonPesan.pengumuman : IkonPesan.room,
+          icon: IkonPesan.room,
           title: room.name,
-          subtitle: room.isAnnouncement
-              ? 'Kabar resmi'
-              : 'Ngobrol bareng semua',
+          subtitle: 'Ngobrol bareng semua',
           unread: room.unread,
           onTap: () => _open(roomId: room.id),
         ),

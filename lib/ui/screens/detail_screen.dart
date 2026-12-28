@@ -33,7 +33,7 @@ class _DetailScreenState extends State<DetailScreen> {
   WarnaPoster _warna = WarnaPoster.bawaan;
   String _episodeQuery = '';
   bool _expanded = false, _newest = false, _bookmarkBusy = false;
-  bool _kisi = false, _semuaEpisode = false, _semuaGenre = false;
+  bool _kisi = false, _semuaGenre = false;
 
   /// 0 = hero utuh, 1 = bilah atas sudah solid.
   final ValueNotifier<double> _gulir = ValueNotifier(0);
@@ -151,10 +151,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final semua = (_newest ? detail.episodes.reversed : detail.episodes)
         .where((e) => '${e.title} ${e.label}'.toLowerCase().contains(kata))
         .toList();
-    final batas = _kisi ? 30 : 12;
-    final tampil = kata.isNotEmpty || _semuaEpisode
-        ? semua
-        : semua.take(batas).toList();
+    final tampil = semua;
 
     Widget isian(Widget child) => SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -258,28 +255,6 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                       ),
               ),
-              if (kata.isEmpty && semua.length > batas)
-                isian(
-                  Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        backgroundColor: K.accent.withValues(alpha: .12),
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () =>
-                          setState(() => _semuaEpisode = !_semuaEpisode),
-                      child: Text(
-                        _semuaEpisode
-                            ? 'Tampilkan lebih sedikit'
-                            : 'Lihat semua · ${semua.length - batas} episode lagi',
-                      ),
-                    ),
-                  ),
-                ),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
             ],
           ),
