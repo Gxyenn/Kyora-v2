@@ -54,6 +54,15 @@ int indeksTier(int level) {
   return idx;
 }
 
+/// Ukuran lencana level bertingkat mengikuti tier: makin tinggi tier,
+/// makin besar emblem, huruf, dan ruangnya (tetap muat di baris sempit).
+double skalaLencanaLevel(int idx) => switch (idx) {
+  >= 9 => 1.28,
+  >= 6 => 1.16,
+  >= 3 => 1.07,
+  _ => 1.0,
+};
+
 String _angka(int v) => v.toString().replaceAllMapped(
   RegExp(r'(\d)(?=(\d{3})+$)'),
   (m) => '${m[1]}.',
@@ -391,7 +400,10 @@ class LencanaLevel extends StatelessWidget {
     final idx = indeksTier(level);
     final t = daftarTier[idx];
     final radius = BorderRadius.circular(50);
-    final huruf = besar ? 12.5 : 10.0;
+    final skala = besar ? 1.24 : skalaLencanaLevel(idx);
+    final huruf = (besar ? 12.5 : 10.0) * (skala >= 1.15 ? 1.1 : 1.0);
+    final ukuranEmblem = (besar ? 22.0 : 16.0) * skala;
+    final padKanan = (besar ? 11.0 : 8.0) + (idx >= 6 ? 2.0 : 0.0);
 
     return Semantics(
       button: true,
@@ -408,7 +420,7 @@ class LencanaLevel extends StatelessWidget {
               final p = fase.value;
               final napas = .5 + .5 * math.sin(p * math.pi * 2);
               final x = -2.0 + p * 6;
-              return DecoratedBox(
+              final isiLencana = DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   gradient: LinearGradient(
@@ -445,14 +457,14 @@ class LencanaLevel extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                       besar ? 4 : 3,
-                      2,
-                      besar ? 11 : 8,
-                      2,
+                      idx >= 6 ? 3 : 2,
+                      padKanan,
+                      idx >= 6 ? 3 : 2,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        EmblemLevel(level: level, ukuran: besar ? 22 : 16),
+                        EmblemLevel(level: level, ukuran: ukuranEmblem),
                         const SizedBox(width: 4),
                         Text(
                           'Lv.$level',
@@ -482,6 +494,18 @@ class LencanaLevel extends StatelessWidget {
                   ),
                 ),
               );
+              // Cincin tipis berkilau untuk tier menengah ke atas.
+              if (idx < 4) return isiLencana;
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: t.aksen.withValues(alpha: .28 + .28 * napas),
+                    width: 1,
+                  ),
+                ),
+                child: isiLencana,
+              );
             },
           ),
         ),
@@ -497,10 +521,12 @@ class LencanaLevelUser extends StatelessWidget {
     required this.cloud,
     required this.userId,
     this.developer = false,
+    this.besar = false,
   });
   final CloudApi cloud;
   final String userId;
   final bool developer;
+  final bool besar;
 
   @override
   Widget build(BuildContext context) {
@@ -514,13 +540,15 @@ class LencanaLevelUser extends StatelessWidget {
   }
 
   Widget _level() {
-    if (developer) return const LencanaLevel(xp: xpEternal);
+    if (developer) return LencanaLevel(xp: xpEternal, besar: besar);
     XpStore.minta(cloud, userId);
     return ValueListenableBuilder<Map<String, int>>(
       valueListenable: XpStore.data,
       builder: (_, peta, _) {
         final xp = peta[userId];
-        return xp == null ? const SizedBox.shrink() : LencanaLevel(xp: xp);
+        return xp == null
+            ? const SizedBox.shrink()
+            : LencanaLevel(xp: xp, besar: besar);
       },
     );
   }

@@ -2560,3 +2560,94 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Komponen UI bersama panel Kelola Clan: judul bagian, kartu aksen, dan
+// keadaan kosong yang konsisten. Semua warna mengikuti aksen aktif (K.*)
+// sehingga otomatis menyesuaikan saat pengguna mengganti warna aplikasi.
+// ---------------------------------------------------------------------------
+
+/// Judul kecil bagian di panel Kelola (huruf kapital, muted, rapat).
+class JudulKelola extends StatelessWidget {
+  const JudulKelola(this.teks, {super.key});
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    teks,
+    style: const TextStyle(
+      color: K.muted,
+      fontSize: 12,
+      fontWeight: FontWeight.w900,
+      letterSpacing: .8,
+    ),
+  );
+}
+
+/// Kartu bagian Kelola: kaca tipis dengan sorot aksen aktif dan garis halus.
+class KartuKelola extends StatelessWidget {
+  const KartuKelola({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          K.accent.withValues(alpha: .16),
+          Colors.white.withValues(alpha: .03),
+        ],
+      ),
+      border: Border.all(color: K.accent.withValues(alpha: .22)),
+    ),
+    child: child,
+  );
+}
+
+/// Keadaan kosong ringkas di panel Kelola: ikon dalam lingkaran aksen + pesan.
+class KosongKelola extends StatelessWidget {
+  const KosongKelola(this.pesan, {super.key, this.ikon = Icons.inbox_rounded});
+  final String pesan;
+  final IconData ikon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+    decoration: BoxDecoration(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: K.hairline),
+    ),
+    child: Column(
+      spacing: 8,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: K.accent.withValues(alpha: .14),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(ikon, size: 20, color: K.accent),
+        ),
+        Text(
+          pesan,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: K.muted, fontSize: 13, height: 18 / 13),
+        ),
+      ],
+    ),
+  );
+}

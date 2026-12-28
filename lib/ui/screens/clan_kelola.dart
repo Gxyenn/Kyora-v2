@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/gacha_koleksi.dart';
 import 'clan_beranda.dart';
 
 /// Isi tab Kelola Clan (`ClanKelola.kt`): satu tab aktif dirender persis
@@ -271,10 +272,36 @@ class _ClanKelolaState extends State<ClanKelola> {
 
   InputDecoration _kolom(String label) => InputDecoration(
     labelText: label,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+    labelStyle: const TextStyle(color: K.muted, fontSize: 13),
+    filled: true,
+    fillColor: K.kartuTipis,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: K.hairline),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: K.accent, width: 1.5),
+    ),
   );
+
+  /// Kartu bagian Kelola yang mengikuti aksen aktif.
+  BoxDecoration _dekorKartu() => BoxDecoration(
+    borderRadius: BorderRadius.circular(20),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        K.accent.withValues(alpha: .16),
+        Colors.white.withValues(alpha: .03),
+      ],
+    ),
+    border: Border.all(color: K.accent.withValues(alpha: .22)),
+  );
+
+  Widget _judulBagian(String teks) => JudulKelola(teks);
 
   Widget _avatar(String url, double ukuran, [String userId = '']) =>
       FramedAvatar(url: url, size: ukuran, userId: userId);
@@ -302,11 +329,8 @@ class _ClanKelolaState extends State<ClanKelola> {
       spacing: 14,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
-          decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(20),
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
+          decoration: _dekorKartu(),
           child: Column(
             spacing: 6,
             children: [
@@ -363,15 +387,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             ],
           ),
         ),
-        const Text(
-          'STYLE BADGE · BARU TIAP 50 LEVEL',
-          style: TextStyle(
-            color: K.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-            letterSpacing: .8,
-          ),
-        ),
+        _judulBagian('STYLE BADGE · BARU TIAP 50 LEVEL'),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -548,25 +564,6 @@ class _ClanKelolaState extends State<ClanKelola> {
     );
   }
 
-  Color _warnaRarity(String rarity) => switch (rarity) {
-    'R' => const Color(0xFF4ADE80),
-    'E' => const Color(0xFFB06BFF),
-    'L' => const Color(0xFFFFC53D),
-    'M' => const Color(0xFFFF4D6D),
-    'I' => const Color(0xFF7DF9FF),
-    _ => const Color(0xFF9CA3C7),
-  };
-
-  String _labelRarity(String rarity) => switch (rarity) {
-    'C' => 'Basic',
-    'R' => 'Langka',
-    'E' => 'Epik',
-    'L' => 'Legendaris',
-    'M' => 'Mythic',
-    'I' => 'Imortal',
-    _ => rarity,
-  };
-
   int _urutanRarity(String rarity) => switch (rarity) {
     'I' => 6,
     'M' => 5,
@@ -590,15 +587,7 @@ class _ClanKelolaState extends State<ClanKelola> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        const Text(
-          'EMBLEM & WARNA',
-          style: TextStyle(
-            color: K.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-            letterSpacing: .8,
-          ),
-        ),
+        _judulBagian('EMBLEM & WARNA'),
         SegmentedTabClan(
           items: const [('emblem', 'Emblem'), ('warna', 'Warna')],
           selected: _jenisEmblem,
@@ -653,137 +642,20 @@ class _ClanKelolaState extends State<ClanKelola> {
     );
   }
 
-  Widget _kartuKoleksi(ClanGachaItem item, bool canManage) {
-    final warnaR = _warnaRarity(item.rarity);
-    final warnaItem = warnaHexClan(item.colorHex, warnaR);
-    final memasang = _memasangId == item.id;
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              warnaR.withValues(alpha: item.equipped ? .22 : .10),
-              Colors.white.withValues(alpha: .03),
-            ],
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: canManage && !item.equipped && _memasangId == null
-              ? () async {
-                  setState(() => _memasangId = item.id);
-                  await _kirim(
-                    () => context.read<AppState>().cloud.clanGachaEquip(
-                      _id,
-                      item.id,
-                    ),
-                    sukses: '${item.name} dipasang untuk seluruh anggota clan!',
-                  );
-                  if (mounted) setState(() => _memasangId = null);
-                }
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            child: Column(
-              spacing: 0,
-              children: [
-                if (item.kind == 'warna')
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: warnaItem,
-                      shape: BoxShape.circle,
-                    ),
-                  )
-                else
-                  MedaliEmblem(
-                    emblem: item.icon.isEmpty ? item.symbol : item.icon,
-                    warna: warnaItem,
-                    ukuran: 44,
-                    tier: kodeTierClanDariLevel(clan.levelBadge),
-                    level: clan.levelBadge,
-                  ),
-                const SizedBox(height: 8),
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '${_labelRarity(item.rarity)} · ${item.kind == 'warna' ? 'Warna' : 'Emblem'}',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: warnaR,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (item.equipped)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: K.success.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: const Text(
-                      'Dipakai',
-                      style: TextStyle(
-                        color: K.success,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  )
-                else if (canManage)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: K.action,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Text(
-                      memasang ? '...' : 'Pasang',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  )
-                else
-                  const Text(
-                    'Dimiliki',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _kartuKoleksi(ClanGachaItem item, bool canManage) => KartuKoleksiClan(
+    item: item,
+    canManage: canManage,
+    memasang: _memasangId == item.id,
+    onPasang: () async {
+      if (_memasangId != null) return;
+      setState(() => _memasangId = item.id);
+      await _kirim(
+        () => context.read<AppState>().cloud.clanGachaEquip(_id, item.id),
+        sukses: '${item.name} dipasang untuk seluruh anggota clan!',
+      );
+      if (mounted) setState(() => _memasangId = null);
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Profil (KelolaProfil)
@@ -1210,22 +1082,14 @@ class _ClanKelolaState extends State<ClanKelola> {
             style: const TextStyle(color: K.muted, fontSize: 13),
           ),
         if (dapatDiatur.isEmpty)
-          const Text(
+          const KosongKelola(
             'Belum ada anggota dengan jabatan di bawahmu untuk diatur.',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            ikon: Icons.workspace_premium_rounded,
           ),
         for (final m in dapatDiatur)
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0x1F8A70F2), Color(0x08FFFFFF)],
-              ),
-              border: Border.all(color: const Color(0x1AFFFFFF)),
-            ),
+            decoration: _dekorKartu(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 6,
@@ -1292,13 +1156,8 @@ class _ClanKelolaState extends State<ClanKelola> {
     final jumlahAman = _slot.clamp(1, sisaBeli < 1 ? 1 : sisaBeli);
     final biaya = _config.memberSlotPrice * jumlahAman;
     final kurang = saldo != null && saldo < biaya;
-    return Container(
-      width: double.infinity,
+    return KartuKelola(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: K.kartuTipis,
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
@@ -1432,15 +1291,7 @@ class _ClanKelolaState extends State<ClanKelola> {
   }) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(20),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0x1F8A70F2), Color(0x08FFFFFF)],
-      ),
-      border: Border.all(color: const Color(0x1AFFFFFF)),
-    ),
+    decoration: _dekorKartu(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -1494,9 +1345,9 @@ class _ClanKelolaState extends State<ClanKelola> {
       );
     }
     if (_requests.isEmpty) {
-      return const Text(
+      return const KosongKelola(
         'Tidak ada permintaan.',
-        style: TextStyle(color: K.muted, fontSize: 13.5),
+        ikon: Icons.how_to_reg_rounded,
       );
     }
     return Column(
@@ -1556,9 +1407,9 @@ class _ClanKelolaState extends State<ClanKelola> {
       );
     }
     if (_kicks.isEmpty) {
-      return const Text(
+      return const KosongKelola(
         'Tidak ada permintaan kick.',
-        style: TextStyle(color: K.muted, fontSize: 13.5),
+        ikon: Icons.fact_check_rounded,
       );
     }
     return Column(
@@ -1662,9 +1513,9 @@ class _ClanKelolaState extends State<ClanKelola> {
             style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else if (_candidates.isEmpty)
-          const Text(
+          const KosongKelola(
             'Belum ada teman yang bisa diundang.',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            ikon: Icons.person_add_rounded,
           )
         else
           for (final c in _candidates)
@@ -1885,15 +1736,7 @@ class _ClanKelolaState extends State<ClanKelola> {
         if (_blacklist.isNotEmpty || _memuat)
           const Padding(
             padding: EdgeInsets.only(top: 6),
-            child: Text(
-              'BLACKLIST',
-              style: TextStyle(
-                color: K.muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                letterSpacing: .8,
-              ),
-            ),
+            child: JudulKelola('BLACKLIST'),
           ),
         if (_memuat && _blacklist.isEmpty)
           const Text(
@@ -1901,9 +1744,9 @@ class _ClanKelolaState extends State<ClanKelola> {
             style: TextStyle(color: K.muted, fontSize: 13.5),
           )
         else if (_blacklist.isEmpty && kata.length < 2)
-          const Text(
+          const KosongKelola(
             'Blacklist kosong.',
-            style: TextStyle(color: K.muted, fontSize: 13.5),
+            ikon: Icons.block_rounded,
           )
         else
           for (final b in _blacklist)

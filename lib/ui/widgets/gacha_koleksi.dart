@@ -261,8 +261,8 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
               child: Center(
                 child: Text(
                   'Tampilkan lebih banyak (${punya.length - _tampil})',
-                  style: const TextStyle(
-                    color: Color(0xFF7052E8),
+                  style: TextStyle(
+                    color: K.accent,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -773,8 +773,8 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
                 child: Center(
                   child: Text(
                     'Tampilkan lebih banyak (${tersaring.length - _tampil})',
-                    style: const TextStyle(
-                      color: Color(0xFF7052E8),
+                    style: TextStyle(
+                      color: K.accent,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -786,7 +786,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
         if (_pesan != null)
           Text(
             _pesan!,
-            style: const TextStyle(color: Color(0xFF7052E8), fontSize: 12),
+            style: TextStyle(color: K.accent, fontSize: 12),
           ),
       ],
     );
@@ -921,7 +921,7 @@ class KartuKoleksiClan extends StatelessWidget {
     final warnaR = warnaRarityClan(item.rarity);
     final warnaItem = warnaHexClan(item.colorHex, warnaR);
     final bisaPasang = canManage && !item.equipped && !memasang;
-    return GestureDetector(
+    final kartu = GestureDetector(
       onTap: bisaPasang ? onPasang : null,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
@@ -1016,5 +1016,10 @@ class KartuKoleksiClan extends StatelessWidget {
         ),
       ),
     );
+    // Efek kilap anime untuk item Epik ke atas, sama seperti pratinjau dan
+    // kartu hasil gacha aslinya.
+    return const ['E', 'L', 'M', 'I'].contains(item.rarity)
+        ? KilapAnime(sudut: 16, warna: warnaR, child: kartu)
+        : kartu;
   }
 }

@@ -64,7 +64,7 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
     final data = _info;
     if (data == null) return K.accent;
     if (_tab == 1) {
-      return wakilWarnaNama(data.warna.terpasang) ?? const Color(0xFFB07CFF);
+      return wakilWarnaNama(data.warna.terpasang) ?? K.accent;
     }
     // Kotlin mencari kode terpasang APA ADANYA di katalog border gacha:
     // kode gabungan (mis. `kb001,nc=vb001` / `gi001,w=...`) tidak ketemu,
