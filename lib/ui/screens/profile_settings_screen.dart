@@ -852,8 +852,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ? Duration.zero
         : const Duration(milliseconds: 300);
     final posisi = label.indexOf(aktif);
+    // Sub-tab (mis. Koleksi/Admin) tidak berikon, jadi lebih pendek.
+    final berikon = label.every(ikon.containsKey);
     return Container(
-      height: 64,
+      height: berikon ? 64 : 44,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: K.kartuTipis,
@@ -891,12 +893,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            KyoraEditIcon(
-                              ikon[nama]!,
-                              size: 24,
-                              aktif: nama == aktif,
-                            ),
-                            const SizedBox(height: 2),
+                            if (berikon) ...[
+                              KyoraEditIcon(
+                                ikon[nama]!,
+                                size: 24,
+                                aktif: nama == aktif,
+                              ),
+                              const SizedBox(height: 2),
+                            ],
                             Text(
                               nama,
                               maxLines: 1,

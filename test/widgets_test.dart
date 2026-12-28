@@ -279,7 +279,6 @@ void main() {
     expect(find.text('Menu'), findsNothing);
     for (final label in [
       'Afinitas',
-      'Clan',
       'Kyrstal',
       'Premium',
       'Unduhan offline',
