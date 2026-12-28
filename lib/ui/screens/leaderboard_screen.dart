@@ -249,7 +249,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
             adminTagStyle: e.adminTagStyle,
             nilai: '${formatRupiah(e.totalDays)} hari',
             satuan: '${formatRupiah(e.recipients)} penerima',
-            info: '${e.giveawayCount}x giveaway/gift',
+            info: '${e.giveawayCount}x gift',
           ),
       ],
     );
@@ -680,40 +680,52 @@ class _KartuPeringkat extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: K.muted, fontSize: 10.5),
                 ),
-              Wrap(
-                spacing: 5,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  // Pita tag rakitan bebas (RoleTag delegasi TagUserBanner).
-                  if (data.tag.trim().isNotEmpty)
-                    RoleTag(label: data.tag, styleCode: gayaTag),
-                  // Badge clan (bila diketahui): diketuk masuk clan-nya.
-                  LencanaClanUser(data.userId, tinggi: 20),
-                ],
+              // Tinggi tetap: semua baris sama tinggi, ada badge atau tidak.
+              SizedBox(
+                height: 20,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    spacing: 5,
+                    children: [
+                      // Pita tag rakitan bebas (delegasi TagUserBanner).
+                      if (data.tag.trim().isNotEmpty)
+                        RoleTag(label: data.tag, styleCode: gayaTag),
+                      // Badge clan (bila diketahui): diketuk masuk clan-nya.
+                      LencanaClanUser(data.userId, tinggi: 18, sentuhMin: 0),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              data.nilai,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              data.satuan,
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: K.muted, fontSize: 10.5),
-            ),
-          ],
+        // Lebar tetap: kolom skor rata kanan dan nama terpotong seragam.
+        SizedBox(
+          width: 88,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 3,
+            children: [
+              for (final (teks, gaya) in [
+                (
+                  data.nilai,
+                  const TextStyle(
+                    color: K.text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                (data.satuan, const TextStyle(color: K.muted, fontSize: 10.5)),
+              ])
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(teks, maxLines: 1, style: gaya),
+                ),
+            ],
+          ),
         ),
       ],
     );

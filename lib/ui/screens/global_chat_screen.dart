@@ -910,15 +910,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          LencanaPeranUser(
-                            developer: peer.isDeveloper || peer.isOwner,
-                            admin: peer.role == 'admin',
-                            tag: peer.tag,
-                            devTagStyle: peer.devTagStyle,
-                            adminTagStyle: peer.adminTagStyle,
-                            fontSize: 10.5,
-                          ),
                         ],
                       ),
                       Row(
@@ -949,8 +940,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             ),
           ),
         ),
-        // Badge clan lawan DM: diketuk masuk clan-nya.
-        LencanaClanUser(peer.id, tinggi: 22),
       ],
     );
   }
