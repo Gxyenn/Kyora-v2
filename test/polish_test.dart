@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/extra_models.dart';
-import 'package:kyora/ui/kyora_icons.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_komponen.dart';
 import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
@@ -64,7 +63,7 @@ void main() {
       );
       expect(find.text('Home'), findsNothing);
 
-      await tester.tap(find.byIcon(KyoraIcons.apps));
+      await tester.tap(find.bySemanticsLabel('Explore'));
       await tester.pumpAndSettle();
       expect(terpilih, 1);
       expect(tester.takeException(), isNull);

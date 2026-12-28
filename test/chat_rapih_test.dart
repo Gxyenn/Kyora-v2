@@ -8,6 +8,7 @@ import 'package:kyora/ui/screens/global_chat_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/chat_ui.dart';
 import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
+import 'package:kyora/ui/widgets/kyora_nav_icon.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -293,29 +294,17 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final ikon = tester
-          .widgetList<Icon>(
-            find.descendant(
-              of: find.byType(KyoraNavBar),
-              matching: find.byType(Icon),
-            ),
-          )
+          .widgetList<KyoraNavIcon>(find.byType(KyoraNavIcon))
           .toList();
-      expect(ikon, hasLength(5));
-      expect(ikon.map((i) => i.icon), [
-        KyoraIcons.home,
-        KyoraIcons.apps,
-        KyoraIcons.calendarMonth,
-        KyoraIcons.bookmark,
-        KyoraIcons.person,
-      ]);
-      // Semua ikon navbar ukuran dimens yang sama (kompak 20dp).
+      expect(ikon.map((i) => i.jenis), NavIkon.values);
+      // Semua ikon navbar satu ukuran (kompak 20dp + 2).
       expect(
-        ikon.every((i) => i.size == KyoraDimens.hitung(320).navBarIkon),
+        ikon.every((i) => i.size == KyoraDimens.hitung(320).navBarIkon + 2),
         isTrue,
       );
       expect(find.text('Home'), findsNothing);
 
-      await tester.tap(find.byIcon(KyoraIcons.person));
+      await tester.tap(find.bySemanticsLabel('Profile'));
       await tester.pump();
       expect(terpilih, 4);
       expect(tester.takeException(), isNull);

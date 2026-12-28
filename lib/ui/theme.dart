@@ -650,7 +650,7 @@ abstract final class K {
 }
 
 /// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
-/// ditambah partikel debu bintang (`BubbleFall.kt`). Tanpa semburat aksen.
+/// ditambah salju yang turun pelan. Tanpa semburat aksen.
 class KyoraBackdrop extends StatelessWidget {
   const KyoraBackdrop({super.key, required this.child});
   final Widget child;
@@ -661,26 +661,26 @@ class KyoraBackdrop extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const IgnorePointer(child: RepaintBoundary(child: _DebuBintang())),
+        const IgnorePointer(child: RepaintBoundary(child: _HujanSalju())),
         RepaintBoundary(child: child),
       ],
     ),
   );
 }
 
-class _DebuBintang extends StatefulWidget {
-  const _DebuBintang();
+class _HujanSalju extends StatefulWidget {
+  const _HujanSalju();
 
   @override
-  State<_DebuBintang> createState() => _DebuBintangState();
+  State<_HujanSalju> createState() => _HujanSaljuState();
 }
 
-class _DebuBintangState extends State<_DebuBintang>
+class _HujanSaljuState extends State<_HujanSalju>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _detik = ValueNotifier(0);
   late final Ticker _ticker = createTicker((lewat) {
-    // Dibatasi 30 fps, sama seperti versi Kotlin.
-    _detik.value = (lewat.inMicroseconds * 30 ~/ 1000000) / 30;
+    // Mengikuti frame layar supaya jatuhnya mulus.
+    _detik.value = lewat.inMicroseconds / 1000000;
   });
 
   @override
@@ -700,40 +700,34 @@ class _DebuBintangState extends State<_DebuBintang>
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(painter: _PelukisDebu(_detik), size: Size.infinite);
+      CustomPaint(painter: _PelukisSalju(_detik), size: Size.infinite);
 }
 
-class _Debu {
-  _Debu(math.Random r) {
+class _Salju {
+  _Salju(math.Random r) {
     x = r.nextDouble();
     awal = r.nextDouble();
+    // Kebanyakan butir kecil (jauh), sedikit yang besar (dekat).
     final u = r.nextDouble();
-    radius = 0.8 + u * u * u * 3.4;
-    kecepatan = 2.5 + r.nextDouble() * 6;
-    ayun = 3 + r.nextDouble() * 9;
-    frek = 0.15 + r.nextDouble() * 0.3;
-    kedip = 0.35 + r.nextDouble() * 0.9;
+    radius = 0.9 + u * u * u * 3.1;
+    kecepatan = 14 + radius * 9 + r.nextDouble() * 8;
+    ayun = 6 + r.nextDouble() * 14;
+    frek = 0.35 + r.nextDouble() * 0.55;
+    putar = (r.nextDouble() - 0.5) * 1.2;
     fase = r.nextDouble() * 2 * math.pi;
-    alpha = 0.16 + r.nextDouble() * 0.26;
-    warna = const [
-      Color(0xFFFFFFFF),
-      Color(0xFFE6E1FF),
-      Color(0xFFC9C2FF),
-      Color(0xFFB4B8FF),
-    ][r.nextInt(4)];
+    alpha = 0.28 + r.nextDouble() * 0.32;
   }
 
-  late final double x, awal, radius, kecepatan, ayun, frek, kedip, fase, alpha;
-  late final Color warna;
+  late final double x, awal, radius, kecepatan, ayun, frek, putar, fase, alpha;
 }
 
-final List<_Debu> _daftarDebu = List.generate(
-  24,
-  (i) => _Debu(math.Random(i * 7919 + 31)),
+final List<_Salju> _daftarSalju = List.generate(
+  64,
+  (i) => _Salju(math.Random(i * 7919 + 31)),
 );
 
-class _PelukisDebu extends CustomPainter {
-  _PelukisDebu(this.detik) : super(repaint: detik);
+class _PelukisSalju extends CustomPainter {
+  _PelukisSalju(this.detik) : super(repaint: detik);
   final ValueNotifier<double> detik;
 
   @override
@@ -741,51 +735,37 @@ class _PelukisDebu extends CustomPainter {
     final t = detik.value;
     final h = size.height;
     if (h <= 0) return;
-    for (final p in _daftarDebu) {
+    for (final p in _daftarSalju) {
       final r = p.radius;
-      final siklus = h + 6 * r;
-      final laju = p.kecepatan * (0.8 + p.radius * 0.14);
-      final y = h + 3 * r - ((p.awal * siklus + t * laju) % siklus);
+      final siklus = h + 8 * r;
+      final y = (p.awal * siklus + t * p.kecepatan) % siklus - 4 * r;
       final x =
           p.x * size.width +
-          (math.sin(t * p.frek + p.fase) +
-                  0.35 * math.sin(t * p.frek * 2.3 + p.fase * 1.7)) *
-              p.ayun;
-      final jarak = (math.min(y + 2 * r, h - y + 2 * r) / (h * 0.16)).clamp(
-        0.0,
-        1.0,
-      );
-      final tepi = jarak * jarak * (3 - 2 * jarak);
-      final kelip = 0.72 + 0.28 * math.sin(t * p.kedip * 0.8 + p.fase);
-      final a = p.alpha * tepi * kelip;
-      if (a <= 0.01) continue;
+          math.sin(t * p.frek + p.fase) * p.ayun +
+          math.sin(t * p.frek * 2.3 + p.fase * 1.7) * p.ayun * 0.3;
+      final warna = const Color(0xFFEEF1FF).withValues(alpha: p.alpha);
       final pusat = Offset(x, y);
-      if (p.radius > 3) {
-        final halo = Rect.fromCircle(center: pusat, radius: r * 3.2);
-        canvas.drawCircle(
-          pusat,
-          r * 3.2,
-          Paint()
-            ..shader = RadialGradient(
-              colors: [
-                p.warna.withValues(alpha: a * 0.6),
-                p.warna.withValues(alpha: a * 0.21),
-                p.warna.withValues(alpha: 0),
-              ],
-              stops: const [0, 0.45, 1],
-            ).createShader(halo),
-        );
+      if (r < 2.9) {
+        canvas.drawCircle(pusat, r, Paint()..color = warna);
+        continue;
       }
-      canvas.drawCircle(
-        pusat,
-        r,
-        Paint()..color = p.warna.withValues(alpha: a),
-      );
+      // Butir terdekat digambar sebagai kristal enam lengan yang berputar.
+      final pena = Paint()
+        ..color = warna
+        ..strokeWidth = 1
+        ..strokeCap = StrokeCap.round;
+      final sudut = t * p.putar + p.fase;
+      for (var i = 0; i < 3; i++) {
+        final a = sudut + i * math.pi / 3;
+        final lengan = Offset(math.cos(a), math.sin(a)) * (r * 1.5);
+        canvas.drawLine(pusat - lengan, pusat + lengan, pena);
+      }
+      canvas.drawCircle(pusat, r * 0.45, Paint()..color = warna);
     }
   }
 
   @override
-  bool shouldRepaint(_PelukisDebu oldDelegate) => false;
+  bool shouldRepaint(_PelukisSalju oldDelegate) => false;
 }
 
 /// Kelas lebar layar Kyora — port `UkuranUi.kt` (KOMPAK/STANDAR/LEBAR/TABLET).

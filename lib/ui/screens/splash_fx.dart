@@ -111,7 +111,7 @@ void _orbit(
   }
 }
 
-/// Lapisan belakang: debu cahaya, pendar, komet, gelombang, orbit belakang.
+/// Lapisan belakang: pendar, komet, gelombang, orbit belakang.
 class SplashLatarPainter extends CustomPainter {
   SplashLatarPainter({
     required this.masuk,
@@ -132,7 +132,6 @@ class SplashLatarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = masuk * kSplashMasukMs;
     final pusat = size.center(Offset.zero);
-    _debu(canvas, pusat, t);
 
     final nyala = _fase(t, _tabrak - 80, 160);
     if (nyala > 0) {
@@ -150,28 +149,6 @@ class SplashLatarPainter extends CustomPainter {
     _komet(canvas, pusat, t, -1);
     _gelombang(canvas, pusat, size.height, t);
     _orbit(canvas, pusat, size.height, t, ulang, aksen, depan: false);
-  }
-
-  /// Butiran cahaya yang naik pelan.
-  void _debu(Canvas canvas, Offset pusat, double t) {
-    final tampil = _fase(t, 100, 900);
-    final warna = _terang(aksen, .45);
-    for (var i = 0; i < 34; i++) {
-      // Tiap butir naik sekali per siklus; muncul dan lenyap dengan pudar,
-      // jadi saat siklus mengulang tidak ada lompatan.
-      final p = (ulang + _acak(i, 1)) % 1.0;
-      final x = (_acak(i, 3) - .5) * layar.width;
-      final y =
-          (_acak(i, 2) - .5) * layar.height - p * (30 + 60 * _acak(i, 4));
-      canvas.drawCircle(
-        pusat + Offset(x, y),
-        .6 + 1.3 * _acak(i, 5),
-        Paint()
-          ..color = warna.withValues(
-            alpha: tampil * math.sin(p * math.pi) * .4,
-          ),
-      );
-    }
   }
 
   /// Komet melengkung menuju pusat logo; ekornya ikut tersedot setelah tiba.

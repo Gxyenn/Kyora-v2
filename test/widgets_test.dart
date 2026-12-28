@@ -17,6 +17,7 @@ import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
 import 'package:kyora/ui/widgets/kyora_nav_bar.dart';
+import 'package:kyora/ui/widgets/kyora_nav_icon.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kyora/ui/kyora_icons.dart';
@@ -327,23 +328,16 @@ void main() {
     expect(size.width - rect.right, dimens.navBarPaddingH);
     expect(size.height - rect.bottom, bottomInset + dimens.navBarPaddingV);
 
-    const tabs = [
-      ('Home', KyoraIcons.home),
-      ('Explore', KyoraIcons.apps),
-      ('Schedule', KyoraIcons.calendarMonth),
-      ('Library', KyoraIcons.bookmark),
-      ('Profile', KyoraIcons.person),
-    ];
+    const tabs = ['Home', 'Explore', 'Schedule', 'Library', 'Profile'];
     for (var i = 0; i < tabs.length; i++) {
-      await tester.tap(find.bySemanticsLabel(tabs[i].$1));
+      await tester.tap(find.bySemanticsLabel(tabs[i]));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       await tester.pumpAndSettle();
       expect(selected, i);
-      for (var j = 0; j < tabs.length; j++) {
-        final (label, icon) = tabs[j];
+      expect(find.byType(KyoraNavIcon), findsNWidgets(5));
+      for (final label in tabs) {
         expect(find.text(label), findsNothing);
-        expect(find.byIcon(icon), findsOneWidget);
       }
     }
     expect(tester.takeException(), null);
