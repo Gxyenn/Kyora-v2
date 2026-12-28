@@ -160,6 +160,13 @@ class _ExploreUtamaState extends State<_ExploreUtama>
     duration: const Duration(milliseconds: 5200),
   );
 
+  /// Animasi masuk banner + kartu, diputar ulang tiap Explore tampil lagi.
+  late final AnimationController _masuk = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  bool _tampil = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -171,14 +178,39 @@ class _ExploreUtamaState extends State<_ExploreUtama>
         c.repeat();
       }
     }
+    // TickerMode mati saat tab lain aktif atau layar ini tertutup sub-layar.
+    final tampil = TickerMode.of(context);
+    if (diam) {
+      _masuk.value = 1;
+    } else if (!tampil) {
+      _masuk.value = 0;
+    } else if (!_tampil) {
+      _masuk.forward(from: 0);
+    }
+    _tampil = tampil;
   }
 
   @override
   void dispose() {
     _faseMenu.dispose();
     _faseKilau.dispose();
+    _masuk.dispose();
     super.dispose();
   }
+
+  /// Kartu kiri meluncur dari kiri, kartu kanan dari kanan, bergantian.
+  Widget _kartu(int i) => _Masuk(
+    animasi: _masuk,
+    mulai: .22 + i * .09,
+    durasi: .42,
+    dari: Offset(i.isEven ? -56 : 56, 28),
+    child: _KartuMenu(
+      _menu[i],
+      _faseMenu,
+      _faseKilau,
+      () => widget.onMenu(_menu[i].judul),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -205,11 +237,18 @@ class _ExploreUtamaState extends State<_ExploreUtama>
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _BannerLeaderboard(
-            onOpen: (tab) => openPage(
-              // Navigator akar: leaderboard layar penuh di atas shell.
-              Navigator.of(context, rootNavigator: true).context,
-              LeaderboardScreen(initialTab: tab),
+          child: _Masuk(
+            animasi: _masuk,
+            mulai: 0,
+            durasi: .6,
+            dari: const Offset(0, -44),
+            skala: .9,
+            child: _BannerLeaderboard(
+              onOpen: (tab) => openPage(
+                // Navigator akar: leaderboard layar penuh di atas shell.
+                Navigator.of(context, rootNavigator: true).context,
+                LeaderboardScreen(initialTab: tab),
+              ),
             ),
           ),
         ),
@@ -230,22 +269,10 @@ class _ExploreUtamaState extends State<_ExploreUtama>
             child: Row(
               spacing: 12,
               children: [
-                Expanded(
-                  child: _KartuMenu(
-                    _menu[i],
-                    _faseMenu,
-                    _faseKilau,
-                    () => widget.onMenu(_menu[i].judul),
-                  ),
-                ),
+                Expanded(child: _kartu(i)),
                 Expanded(
                   child: i + 1 < _menu.length
-                      ? _KartuMenu(
-                          _menu[i + 1],
-                          _faseMenu,
-                          _faseKilau,
-                          () => widget.onMenu(_menu[i + 1].judul),
-                        )
+                      ? _kartu(i + 1)
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -254,6 +281,43 @@ class _ExploreUtamaState extends State<_ExploreUtama>
       ],
     );
   }
+}
+
+/// Satu elemen masuk: memudar sambil meluncur dari [dari] dengan sedikit
+/// pantulan. [mulai] dan [durasi] adalah porsi dari [animasi].
+class _Masuk extends StatelessWidget {
+  const _Masuk({
+    required this.animasi,
+    required this.mulai,
+    required this.durasi,
+    required this.dari,
+    required this.child,
+    this.skala = .85,
+  });
+  final Animation<double> animasi;
+  final double mulai, durasi, skala;
+  final Offset dari;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animasi,
+    child: child,
+    builder: (context, child) {
+      final t = ((animasi.value - mulai) / durasi).clamp(0.0, 1.0);
+      final gerak = Curves.easeOutBack.transform(t);
+      return Opacity(
+        opacity: Curves.easeOut.transform(t),
+        child: Transform.translate(
+          offset: dari * (1 - gerak),
+          child: Transform.scale(
+            scale: skala + (1 - skala) * gerak,
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// Tekan mengecil 0.96 (port `kyoraClickable`).

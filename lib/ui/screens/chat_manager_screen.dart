@@ -745,35 +745,45 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     child: Material(
       color: K.kartuTipis,
       borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
+      // Tanpa pemotong: sayap/mahkota bingkai avatar boleh keluar kotaknya.
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 76),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
             child: Row(
               children: [
-                if (icon != null)
-                  Container(
-                    width: 46,
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: K.action.withValues(alpha: .2),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: GambarIkonPesan(icon, size: 24, warna: K.accent),
-                  )
-                else
-                  FramedAvatar(
-                    url: avatar ?? '',
-                    size: 46,
-                    frameId: frame ?? '',
-                    badgeColor: verified,
-                    userId: userId,
+                // Ruang 64 di sekitar avatar 46 untuk ornamen bingkai.
+                SizedBox.square(
+                  dimension: 64,
+                  child: Center(
+                    child: icon != null
+                        ? Container(
+                            width: 46,
+                            height: 46,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: K.action.withValues(alpha: .2),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: GambarIkonPesan(
+                              icon,
+                              size: 24,
+                              warna: K.accent,
+                            ),
+                          )
+                        : FramedAvatar(
+                            url: avatar ?? '',
+                            size: 46,
+                            frameId: frame ?? '',
+                            badgeColor: verified,
+                            userId: userId,
+                          ),
                   ),
-                const SizedBox(width: 12),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
