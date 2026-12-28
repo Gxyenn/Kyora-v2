@@ -193,6 +193,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     PushService.instance.targetTertunda.addListener(_cobaRoutingPush);
     halamanLuringAktif.addListener(_jadwalEvaluasi);
+    permintaanMuatUlang.addListener(_ulangSplash);
     unawaited(_cekOffline());
     _timerOffline = Timer.periodic(
       const Duration(seconds: 2),
@@ -205,6 +206,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     PushService.instance.targetTertunda.removeListener(_cobaRoutingPush);
     halamanLuringAktif.removeListener(_jadwalEvaluasi);
+    permintaanMuatUlang.removeListener(_ulangSplash);
     _timerOffline?.cancel();
     _timerBroadcast?.cancel();
     super.dispose();

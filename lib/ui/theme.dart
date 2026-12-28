@@ -176,6 +176,10 @@ class ThemeController extends ValueNotifier<Aksen> {
   }
 }
 
+/// Dinaikkan setelah warna aplikasi diganti; gerbang aplikasi lalu memuat
+/// ulang dari splash supaya semua layar memakai warna baru.
+final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
+
 /// Token Kyora — nilai persis `ui/theme/Color.kt` + `StyleStore.kt` Kotlin
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
