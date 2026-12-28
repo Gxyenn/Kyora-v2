@@ -2,47 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Satu sumber gaya untuk seluruh halaman Clan.
-///
-/// Soft ambient glow: permukaan gradasi halus, bayangan lembut, tanpa garis
-/// tepi. Garis berkilau hanya untuk pilihan aktif dan kartu utama.
+/// Satu sumber gaya untuk seluruh halaman Clan: kartu datar, sudut dan jarak
+/// seragam, tanpa garis tepi maupun efek pendar.
 abstract final class GayaClan {
-  static const double radiusKartu = 24;
-  static const double radiusKontrol = 16;
+  static const double radiusKartu = 20;
+  static const double radiusKontrol = 14;
+
+  /// Jarak antar bagian dalam satu halaman.
+  static const double jarak = 12;
   static Color get kilau => K.accent;
 
   static BoxDecoration kartu() => BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.alphaBlend(kilau.withValues(alpha: .13), K.latarTengah),
-        Color.alphaBlend(kilau.withValues(alpha: .04), K.latarTengah),
-      ],
-    ),
+    color: K.kartuTipis,
     borderRadius: BorderRadius.circular(radiusKartu),
-    boxShadow: [
-      BoxShadow(
-        color: kilau.withValues(alpha: .10),
-        blurRadius: 20,
-        spreadRadius: -6,
-        offset: const Offset(0, 8),
-      ),
-    ],
   );
 
   static BoxDecoration kartuUtama({double radius = radiusKartu}) =>
       BoxDecoration(
-        color: Color.alphaBlend(kilau.withValues(alpha: .10), K.latarTengah),
+        color: K.kartuTipis,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: kilau.withValues(alpha: .55)),
-        boxShadow: [
-          BoxShadow(
-            color: kilau.withValues(alpha: .25),
-            blurRadius: 22,
-            spreadRadius: -4,
-          ),
-        ],
       );
 
   /// Tema kontrol (tombol, kolom isian, chip, tab, dialog) halaman Clan.

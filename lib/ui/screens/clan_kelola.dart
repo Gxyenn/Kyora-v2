@@ -323,167 +323,89 @@ class _ClanKelolaState extends State<ClanKelola> {
     final akhirStyle = dilihat >= 19 ? 1000 : (dilihat + 1) * 50 - 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
+      spacing: GayaClan.jarak,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
-          decoration: GayaClan.kartuUtama(),
+        KartuKelola(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            spacing: 6,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: PlatClan(
-                  tag: c.tag,
-                  emblem: c.emblem.isEmpty
-                      ? kodeTierClanDariLevel(level)
-                      : c.emblem,
-                  warna: warnaHexClan(c.warnaHex, warnaTierClan(indeksAktif)),
-                  warnaHex: c.warnaHex.isEmpty
-                      ? warnaTierClanHex[indeksAktif]
-                      : c.warnaHex,
-                  tier: kodeTierClanDariLevel(level),
-                  level: level,
-                  tinggi: 62,
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: PlatClan(
+                    tag: c.tag,
+                    emblem: c.emblem.isEmpty
+                        ? kodeTierClanDariLevel(level)
+                        : c.emblem,
+                    warna: warnaHexClan(c.warnaHex, warnaTierClan(indeksAktif)),
+                    warnaHex: c.warnaHex.isEmpty
+                        ? warnaTierClanHex[indeksAktif]
+                        : c.warnaHex,
+                    tier: kodeTierClanDariLevel(level),
+                    level: level,
+                    tinggi: 62,
+                  ),
                 ),
               ),
-              Text(
-                '${namaTingkatClanDariLevel(level)} ${romawiPeringkatClan(peringkatAktif)} · Clan Lv.$levelAsli/1000',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
+              BarisInfoClan(
+                'Style aktif',
+                '${namaTingkatClanDariLevel(level)} ${romawiPeringkatClan(peringkatAktif)}',
+              ),
+              BarisInfoClan('Level clan', '$levelAsli / 1000'),
+              BarisInfoClan(
+                'Kapasitas',
+                '${kapasitasAnggotaClan(levelAsli)} anggota',
+              ),
+              BarisInfoClan(
+                'Style berikutnya',
+                berikut != null
+                    ? '${namaTierClan[indeksAktif + 1]} di Lv.$berikut'
+                    : 'Sudah tertinggi',
               ),
               if (semuaTerbuka)
                 Text(
                   bisaPilih
-                      ? 'Clan staf: semua badge terbuka. Ketuk style atau peringkat untuk memakainya (Level tetap $levelAsli).'
+                      ? 'Clan staf: semua badge terbuka. Ketuk style atau peringkat untuk memakainya.'
                       : 'Clan staf: semua badge terbuka. Leader atau Vice yang bisa memilih tampilannya.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: K.gold,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: const TextStyle(color: K.gold, fontSize: 12),
                 ),
-              Text(
-                'Lv.$levelAsli: maks ${kapasitasAnggotaClan(levelAsli)} anggota (+1 tiap 5 level, maks ${kapasitasAnggotaClan(1000)} anggota di Lv.1000)',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: K.gold,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                berikut != null
-                    ? 'Style baru ${namaTierClan[indeksAktif + 1]} terbuka di Lv.$berikut (${berikut - level} level lagi)'
-                    : 'Style tertinggi sudah terbuka',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
             ],
           ),
         ),
-        _judulBagian('STYLE BADGE · BARU TIAP 50 LEVEL'),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 8,
-            children: [
-              for (var i = 0; i < 20; i++)
-                Builder(
-                  builder: (_) {
-                    final terbuka =
-                        semuaTerbuka || levelAsli >= levelAwalStyleClan(i);
-                    return Material(
-                      color: dilihat == i
-                          ? K.accent.withValues(alpha: .22)
-                          : K.kartuTipis,
-                      borderRadius: BorderRadius.circular(
-                        GayaClan.radiusKontrol,
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(
-                          GayaClan.radiusKontrol,
-                        ),
+        BagianKelola(
+          'Style Badge',
+          keterangan: 'Style baru terbuka tiap 50 level.',
+          children: [
+            LayoutBuilder(
+              builder: (context, kotak) {
+                final lebar = (kotak.maxWidth - 16) / 3;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < 20; i++)
+                      _ubinStyle(
+                        i,
+                        lebar: lebar,
+                        dipilih: dilihat == i,
+                        aktif: i == indeksAktif,
+                        terbuka:
+                            semuaTerbuka || levelAsli >= levelAwalStyleClan(i),
                         onTap: () {
                           setState(() => _dilihat = i);
                           if (bisaPilih) _pilihBadge(levelAwalStyleClan(i));
                         },
-                        child: Container(
-                          width: 126,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 12,
-                            horizontal: 10,
-                          ),
-                          child: Column(
-                            spacing: 6,
-                            children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: PlatClan(
-                                  tag: c.tag,
-                                  emblem: kodeTierClan[i],
-                                  warna: warnaTierClan(i),
-                                  warnaHex: warnaTierClanHex[i],
-                                  tier: kodeTierClan[i],
-                                  level: levelAwalStyleClan(i),
-                                  tinggi: 36,
-                                ),
-                              ),
-                              Text(
-                                namaTierClan[i],
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                i == indeksAktif
-                                    ? 'Aktif'
-                                    : terbuka
-                                    ? 'Terbuka'
-                                    : 'Lv.${levelAwalStyleClan(i)}',
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: i == indeksAktif
-                                      ? K.success
-                                      : terbuka
-                                      ? K.accent
-                                      : K.muted,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
-                    );
-                  },
-                ),
-            ],
-          ),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
-        Text(
+        _judulBagian(
           'PERINGKAT ${namaTierClan[dilihat].toUpperCase()} · LV ${levelAwalStyleClan(dilihat)}–$akhirStyle',
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: .8,
-          ),
         ),
         for (var r = 1; r <= 5; r++)
           Builder(
@@ -579,6 +501,77 @@ class _ClanKelolaState extends State<ClanKelola> {
       ],
     );
   }
+
+  Widget _ubinStyle(
+    int i, {
+    required double lebar,
+    required bool dipilih,
+    required bool aktif,
+    required bool terbuka,
+    required VoidCallback onTap,
+  }) => Material(
+    color: dipilih ? K.accent.withValues(alpha: .22) : K.kartuTipis,
+    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        width: lebar,
+        height: 104,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 6,
+            children: [
+              SizedBox(
+                height: 40,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: PlatClan(
+                    tag: clan.tag,
+                    emblem: kodeTierClan[i],
+                    warna: warnaTierClan(i),
+                    warnaHex: warnaTierClanHex[i],
+                    tier: kodeTierClan[i],
+                    level: levelAwalStyleClan(i),
+                    tinggi: 36,
+                  ),
+                ),
+              ),
+              Text(
+                namaTierClan[i],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                aktif
+                    ? 'Aktif'
+                    : terbuka
+                    ? 'Terbuka'
+                    : 'Lv.${levelAwalStyleClan(i)}',
+                maxLines: 1,
+                style: TextStyle(
+                  color: aktif
+                      ? K.success
+                      : terbuka
+                      ? K.accent
+                      : K.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   Future<void> _pilihBadge(int lvTampil) async {
     await _kirim(
@@ -784,11 +777,13 @@ class _ClanKelolaState extends State<ClanKelola> {
         (_berbayar || _ubahDesc) && masalah == null && !_menyimpan;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
+      spacing: GayaClan.jarak,
       children: [
-        Row(
+        BagianKelola(
+          'Identitas Clan',
+          keterangan: 'Nama, tag, dan deskripsi yang dilihat semua orang.',
           children: [
-            Flexible(
+            Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -806,99 +801,89 @@ class _ClanKelolaState extends State<ClanKelola> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Profil Clan',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: K.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _nama,
-                maxLines: 1,
-                inputFormatters: [LengthLimitingTextInputFormatter(24)],
-                decoration: _kolom('Nama (3–24)'),
-                onChanged: (_) {
-                  setState(() {});
-                  _jadwalCek();
-                },
-              ),
-            ),
-            SizedBox(
-              width: 104,
-              child: TextField(
-                controller: _tag,
-                maxLines: 1,
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(5),
-                  TextInputFormatter.withFunction(
-                    (_, baru) => baru.copyWith(text: baru.text.toUpperCase()),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _nama,
+                    maxLines: 1,
+                    inputFormatters: [LengthLimitingTextInputFormatter(24)],
+                    decoration: _kolom('Nama (3–24)'),
+                    onChanged: (_) {
+                      setState(() {});
+                      _jadwalCek();
+                    },
                   ),
-                ],
-                decoration: _kolom('Tag'),
-                onChanged: (_) {
-                  setState(() {});
-                  _jadwalCek();
-                },
+                ),
+                SizedBox(
+                  width: 104,
+                  child: TextField(
+                    controller: _tag,
+                    maxLines: 1,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(5),
+                      TextInputFormatter.withFunction(
+                        (_, baru) =>
+                            baru.copyWith(text: baru.text.toUpperCase()),
+                      ),
+                    ],
+                    decoration: _kolom('Tag'),
+                    onChanged: (_) {
+                      setState(() {});
+                      _jadwalCek();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            TextField(
+              controller: _desc,
+              inputFormatters: [LengthLimitingTextInputFormatter(300)],
+              decoration: _kolom('Deskripsi (maks 300)'),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (masalah != null)
+              Text(
+                masalah,
+                style: const TextStyle(color: K.destructive, fontSize: 12),
+              )
+            else if (_berbayar)
+              const Text(
+                'Ganti nama/tag: 10.000 Kyr dari kas clan.',
+                style: TextStyle(color: K.muted, fontSize: 12),
               ),
+            TombolKecilClan(
+              _menyimpan
+                  ? 'Menyimpan...'
+                  : _berbayar
+                  ? 'Simpan · 10.000 Kyr'
+                  : 'Simpan',
+              latar: bisaSimpan
+                  ? K.accent.withValues(alpha: .26)
+                  : K.kartuTipis,
+              teks: bisaSimpan ? Colors.white : K.muted,
+              lebarPenuh: true,
+              onTap: () async {
+                if (!bisaSimpan) return;
+                if (_berbayar &&
+                    !await _yakin(
+                      'Ganti ${_ubahNama && _ubahTag
+                          ? 'nama & tag'
+                          : _ubahNama
+                          ? 'nama'
+                          : 'tag'} clan?',
+                      teks: '10.000 Kyr akan diambil dari kas clan.',
+                      labelYa: 'Bayar 10.000 Kyr',
+                      bahaya: false,
+                    )) {
+                  return;
+                }
+                await _simpanProfil();
+              },
             ),
           ],
-        ),
-        TextField(
-          controller: _desc,
-          inputFormatters: [LengthLimitingTextInputFormatter(300)],
-          decoration: _kolom('Deskripsi (maks 300)'),
-          onChanged: (_) => setState(() {}),
-        ),
-        if (masalah != null)
-          Text(
-            masalah,
-            style: const TextStyle(color: K.destructive, fontSize: 12),
-          )
-        else if (_berbayar)
-          const Text(
-            'Ganti nama/tag: 10.000 Kyr dari kas clan.',
-            style: TextStyle(color: K.muted, fontSize: 12),
-          ),
-        TombolKecilClan(
-          _menyimpan
-              ? 'Menyimpan...'
-              : _berbayar
-              ? 'Simpan · 10.000 Kyr'
-              : 'Simpan',
-          latar: bisaSimpan ? K.accent.withValues(alpha: .26) : K.kartuTipis,
-          teks: bisaSimpan ? Colors.white : K.muted,
-          lebarPenuh: true,
-          onTap: () async {
-            if (!bisaSimpan) return;
-            if (_berbayar &&
-                !await _yakin(
-                  'Ganti ${_ubahNama && _ubahTag
-                      ? 'nama & tag'
-                      : _ubahNama
-                      ? 'nama'
-                      : 'tag'} clan?',
-                  teks: '10.000 Kyr akan diambil dari kas clan.',
-                  labelYa: 'Bayar 10.000 Kyr',
-                  bahaya: false,
-                )) {
-              return;
-            }
-            await _simpanProfil();
-          },
         ),
         if (_reviews.isNotEmpty) ...[
           const JudulKelola('RIWAYAT GANTI NAMA/TAG'),
@@ -939,12 +924,11 @@ class _ClanKelolaState extends State<ClanKelola> {
     final nilai = (_minLevel ?? clan.minLevel).clamp(1, 99995);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
+      spacing: GayaClan.jarak,
       children: [
         if (_boleh('edit_settings'))
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
+          BagianKelola(
+            'Cara Bergabung',
             children: [
               for (final (kode, label, sub) in const [
                 ('open', 'Terbuka', 'Langsung gabung'),
@@ -956,39 +940,27 @@ class _ClanKelolaState extends State<ClanKelola> {
                       ? K.accent.withValues(alpha: .18)
                       : K.kartuTipis,
                   borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                     onTap: () => setState(() => _pilihanKebijakan = kode),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
+                        spacing: 12,
                         children: [
-                          Container(
-                            width: 21,
-                            height: 21,
-                            decoration: BoxDecoration(
-                              color: pilihan == kode
-                                  ? K.accent
-                                  : Colors.white.withValues(alpha: .08),
-                              shape: BoxShape.circle,
-                            ),
-                            child: pilihan == kode
-                                ? const Icon(
-                                    Icons.check_rounded,
-                                    color: Colors.white,
-                                    size: 14,
-                                  )
-                                : null,
+                          Icon(
+                            pilihan == kode
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_off_rounded,
+                            size: 20,
+                            color: pilihan == kode ? K.accent : K.muted,
                           ),
-                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.text,
                                     fontSize: 14,
@@ -997,8 +969,6 @@ class _ClanKelolaState extends State<ClanKelola> {
                                 ),
                                 Text(
                                   sub,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: K.muted,
                                     fontSize: 12,
@@ -1030,17 +1000,12 @@ class _ClanKelolaState extends State<ClanKelola> {
             ],
           ),
         if (_boleh('edit_clan'))
-          Column(
-            spacing: 12,
+          BagianKelola(
+            'Level Minimal',
+            keterangan: 'Syarat level akun untuk bergabung.',
             children: [
-              const Text(
-                'Syarat level minimal akun untuk bergabung.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: K.muted, fontSize: 13),
-              ),
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 14,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TombolKecilClan(
                     '-5',
@@ -1208,122 +1173,104 @@ class _ClanKelolaState extends State<ClanKelola> {
     final jumlahAman = _slot.clamp(1, sisaBeli < 1 ? 1 : sisaBeli);
     final biaya = _config.memberSlotPrice * jumlahAman;
     final kurang = saldo != null && saldo < biaya;
-    return KartuKelola(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
+    return BagianKelola(
+      'Slot Anggota',
+      keterangan: 'Slot yang dibeli menambah kapasitas dan tetap dipakai saat clan naik level.',
+      children: [
+        BarisInfoClan('Anggota', '${c.memberCount} / ${c.maxMembers}'),
+        BarisInfoClan(
+          'Slot dibeli',
+          '${c.extraMemberSlots} / ${_config.memberSlotMaxExtra}',
+        ),
+        BarisInfoClan(
+          'Harga per slot',
+          '${ribuan(_config.memberSlotPrice)} Kyrstal',
+        ),
+        if (saldo != null)
+          BarisInfoClan('Kas clan', '${ribuan(saldo)} Kyrstal'),
+        if (sisaBeli == 0)
           const Text(
-            'Slot Anggota',
-            style: TextStyle(
-              color: K.text,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            'Anggota ${c.memberCount}/${c.maxMembers} · slot dibeli ${c.extraMemberSlots}/${_config.memberSlotMaxExtra}',
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Text(
-            'Kapasitas dasar naik tiap level clan. Slot yang dibeli menambah kapasitas dan tetap dipakai saat clan naik level.',
-            style: TextStyle(color: K.muted, fontSize: 13, height: 1.4),
-          ),
-          Text(
-            'Harga ${ribuan(_config.memberSlotPrice)} Kyrstal per 1 slot, dipotong dari Kas Clan${saldo != null ? ' (saldo ${ribuan(saldo)})' : ''}.',
-            style: const TextStyle(color: K.muted, fontSize: 13, height: 1.4),
-          ),
-          if (sisaBeli == 0)
-            const Text(
-              'Batas slot tambahan sudah tercapai.',
-              style: TextStyle(color: K.muted, fontSize: 13),
-            )
-          else ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final n in const [1, 10, 100, 1000])
-                  if (n <= sisaBeli)
-                    ChipPilihClan(
-                      '$n',
-                      aktif: jumlahAman == n,
-                      onTap: () => setState(() => _slot = n),
-                    ),
-              ],
-            ),
-            Row(
-              spacing: 10,
-              children: [
-                TombolKecilClan(
-                  '−',
-                  latar: K.secondary,
-                  teks: K.text,
-                  onTap: () => setState(
-                    () => _slot = (jumlahAman - 1).clamp(1, sisaBeli),
+            'Batas slot tambahan sudah tercapai.',
+            style: TextStyle(color: K.muted, fontSize: 13),
+          )
+        else ...[
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final n in const [1, 10, 100, 1000])
+                if (n <= sisaBeli)
+                  ChipPilihClan(
+                    '$n',
+                    aktif: jumlahAman == n,
+                    onTap: () => setState(() => _slot = n),
                   ),
-                ),
-                Text(
-                  '$jumlahAman slot',
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                TombolKecilClan(
-                  '+',
-                  latar: K.secondary,
-                  teks: K.text,
-                  onTap: () => setState(
-                    () => _slot = (jumlahAman + 1).clamp(1, sisaBeli),
-                  ),
-                ),
-              ],
-            ),
-            if (kurang)
-              Text(
-                'Kas clan kurang. Butuh ${ribuan(biaya)} Kyrstal.',
-                style: const TextStyle(color: K.destructive, fontSize: 13),
+            ],
+          ),
+          Row(
+            spacing: 10,
+            children: [
+              TombolKecilClan(
+                '−',
+                latar: K.secondary,
+                teks: K.text,
+                onTap: () =>
+                    setState(() => _slot = (jumlahAman - 1).clamp(1, sisaBeli)),
               ),
-            TombolKecilClan(
-              _memprosesSlot
-                  ? 'Memproses…'
-                  : 'Beli $jumlahAman slot · ${ribuan(biaya)} Kyrstal',
-              lebarPenuh: true,
-              onTap: () async {
-                if (_memprosesSlot || kurang) return;
-                if (!await _yakin(
-                  'Beli $jumlahAman slot anggota seharga ${ribuan(biaya)} Kyrstal dari kas clan?',
-                  labelYa: 'Beli',
-                  bahaya: false,
-                )) {
-                  return;
-                }
-                setState(() => _memprosesSlot = true);
-                final ok = await _kirim(
-                  () => context.read<AppState>().cloud.buyClanSlots(
-                    _id,
-                    jumlahAman,
-                  ),
-                );
-                if (ok) {
-                  _pesan(
-                    'Slot anggota bertambah $jumlahAman. Kapasitas ${c.maxMembers + jumlahAman}',
-                  );
-                  setState(() => _slot = 1);
-                }
-                if (mounted) setState(() => _memprosesSlot = false);
-              },
+              Text(
+                '$jumlahAman slot',
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              TombolKecilClan(
+                '+',
+                latar: K.secondary,
+                teks: K.text,
+                onTap: () =>
+                    setState(() => _slot = (jumlahAman + 1).clamp(1, sisaBeli)),
+              ),
+            ],
+          ),
+          if (kurang)
+            Text(
+              'Kas clan kurang. Butuh ${ribuan(biaya)} Kyrstal.',
+              style: const TextStyle(color: K.destructive, fontSize: 13),
             ),
-          ],
+          TombolKecilClan(
+            _memprosesSlot
+                ? 'Memproses…'
+                : 'Beli $jumlahAman slot · ${ribuan(biaya)} Kyrstal',
+            lebarPenuh: true,
+            onTap: () async {
+              if (_memprosesSlot || kurang) return;
+              if (!await _yakin(
+                'Beli $jumlahAman slot anggota seharga ${ribuan(biaya)} Kyrstal dari kas clan?',
+                labelYa: 'Beli',
+                bahaya: false,
+              )) {
+                return;
+              }
+              setState(() => _memprosesSlot = true);
+              final ok = await _kirim(
+                () => context.read<AppState>().cloud.buyClanSlots(
+                  _id,
+                  jumlahAman,
+                ),
+              );
+              if (ok) {
+                _pesan(
+                  'Slot anggota bertambah $jumlahAman. Kapasitas ${c.maxMembers + jumlahAman}',
+                );
+                setState(() => _slot = 1);
+              }
+              if (mounted) setState(() => _memprosesSlot = false);
+            },
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -2040,64 +1987,57 @@ class _ClanKelolaState extends State<ClanKelola> {
           onTap: () => tampilInfoRoleClan(context, _role),
         ),
         if (_pemilik) ...[
-          const JudulKelola('PINDAH PEMILIK CLAN'),
-          _transfer(),
-          const SizedBox(height: 6),
-          const Text(
+          BagianKelola('Pindah Pemilik Clan', children: [_transfer()]),
+          BagianKelola(
             'Hapus Clan',
-            style: TextStyle(
-              color: K.destructive,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-            ),
+            keterangan: 'Menghapus clan beserta seluruh keanggotaannya secara permanen.',
+            children: [
+              TombolKecilClan(
+                'Hapus clan ${c.name}',
+                latar: K.destructive.withValues(alpha: .26),
+                teks: K.destructive,
+                lebarPenuh: true,
+                onTap: () async {
+                  if (!await _yakin(
+                    'Hapus clan ${c.name} secara permanen? Tindakan ini tidak bisa dibatalkan.',
+                  )) {
+                    return;
+                  }
+                  final ok = await _kirim(
+                    () => context
+                        .read<AppState>()
+                        .cloud
+                        .call('POST', '/clan/$_id/disband')
+                        .then((_) {}),
+                    sukses: 'Clan berhasil dihapus',
+                    muatUlang: false,
+                  );
+                  if (ok) widget.onLeftOrDisbanded?.call();
+                },
+              ),
+            ],
           ),
-          const Text(
-            'Menghapus clan secara permanen beserta seluruh keanggotaannya. Tindakan ini tidak bisa dibatalkan.',
-            style: TextStyle(color: K.muted, fontSize: 13),
+        ] else
+          BagianKelola(
+            'Keluar Clan',
+            keterangan: 'Jeda 24 jam untuk kembali ke clan ini setelah keluar.',
+            children: [
+              TombolKecilClan(
+                'Keluar dari ${c.name}',
+                latar: K.destructive.withValues(alpha: .26),
+                teks: K.destructive,
+                lebarPenuh: true,
+                onTap: () async {
+                  if (!await _yakin('Keluar dari clan ${c.name}?')) return;
+                  final ok = await _kirim(
+                    () => context.read<AppState>().cloud.leaveClan(_id),
+                    muatUlang: false,
+                  );
+                  if (ok) widget.onLeftOrDisbanded?.call();
+                },
+              ),
+            ],
           ),
-          TombolKecilClan(
-            'Hapus clan ${c.name}',
-            latar: K.destructive.withValues(alpha: .26),
-            teks: K.destructive,
-            lebarPenuh: true,
-            onTap: () async {
-              if (!await _yakin(
-                'Hapus clan ${c.name} secara permanen? Tindakan ini tidak bisa dibatalkan.',
-              )) {
-                return;
-              }
-              final ok = await _kirim(
-                () => context
-                    .read<AppState>()
-                    .cloud
-                    .call('POST', '/clan/$_id/disband')
-                    .then((_) {}),
-                sukses: 'Clan berhasil dihapus',
-                muatUlang: false,
-              );
-              if (ok) widget.onLeftOrDisbanded?.call();
-            },
-          ),
-        ] else ...[
-          const Text(
-            'Jeda 24 jam khusus untuk kembali ke clan ini setelah keluar.',
-            style: TextStyle(color: K.muted, fontSize: 13),
-          ),
-          TombolKecilClan(
-            'Keluar dari ${c.name}',
-            latar: K.destructive.withValues(alpha: .26),
-            teks: K.destructive,
-            lebarPenuh: true,
-            onTap: () async {
-              if (!await _yakin('Keluar dari clan ${c.name}?')) return;
-              final ok = await _kirim(
-                () => context.read<AppState>().cloud.leaveClan(_id),
-                muatUlang: false,
-              );
-              if (ok) widget.onLeftOrDisbanded?.call();
-            },
-          ),
-        ],
       ],
     );
   }
