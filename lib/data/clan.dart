@@ -1600,9 +1600,9 @@ int kapasitasAnggotaClan(int level) => 10 + (level.clamp(1, 1000) ~/ 5);
 /// Vice Leader 10, Admiral 15, Officer 20. Sama dengan
 /// `kyora_clan_role_quota` di SQL; parameter level dipertahankan supaya
 /// pemanggil lama tidak berubah.
-int kuotaOfficerClan(int _level) => 20;
-int kuotaViceClan(int _level) => 10;
-int kuotaAdmiralClan(int _level) => 15;
+int kuotaOfficerClan(int _) => 20;
+int kuotaViceClan(int _) => 10;
+int kuotaAdmiralClan(int _) => 15;
 
 /// Slot Leader per clan: hanya 1, yaitu Pemilik. Leader berpindah lewat
 /// transfer kepemimpinan, bukan diangkat sebagai Leader tambahan.
