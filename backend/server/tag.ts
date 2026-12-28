@@ -39,6 +39,8 @@ export interface OpsiPushTag {
   tempatId: string;
   pesanId: string;
   namaTempat: string;
+  /** Pemilik pesan yang dibalas; ikut dikabari walau tidak di-tag. */
+  balasKe?: string;
   kecuali?: Set<string>;
   bolehMenerima?: (userIds: string[]) => Promise<Set<string>>;
 }

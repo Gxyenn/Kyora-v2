@@ -278,8 +278,8 @@ class PushService {
     return true;
   }
 
-  /// Catat kabar yang memang disimpan di perangkat (cermin
-  /// KyoraMessagingService): balasan komentar, gift, permintaan &
+  /// Catat kabar yang memang disimpan di perangkat: balasan komentar,
+  /// giveaway, permintaan &
   /// peristiwa afinitas/teman, dan update episode/chapter bookmark.
   Future<void> catatLokal(SharedPreferences prefs, PushPayload p) async {
     final kotak = NotifikasiLokal(prefs);
@@ -308,28 +308,14 @@ class PushService {
           dariPeran: p.peran,
           dariFrame: p.bingkai,
         );
-      case 'gift':
-        await kotak.tambah(
-          judul: judul,
-          isi: isi,
-          slugEpisode: '',
-          komentarId: p.eventId,
-          dariId: p.dari,
-          dariNama: p.nama,
-          dariAvatar: p.avatar,
-          dariPeran: p.peran,
-          dariFrame: p.bingkai,
-        );
-      case 'tag_chat' || 'giveaway_global':
+      case 'giveaway_global':
         // Sedang di room itu (atau giveaway sendiri): tidak perlu dicatat.
         if (_ditekan(p)) return;
-        final tag = p.jenis == 'tag_chat';
         await kotak.tambah(
-          jenis: tag ? 'tag' : 'giveaway',
+          jenis: 'giveaway',
           judul: judul,
           isi: isi,
-          // Tag di clan dibuka lewat layar Clan; selain itu id room.
-          slugEpisode: tag && p.lokasi == 'clan' ? 'clan' : p.room,
+          slugEpisode: p.room,
           pesanId: p.pesan,
           komentarId: p.eventId,
           dariId: p.dari,
@@ -478,13 +464,29 @@ class PushService {
       styleInformation: gaya,
       actions: aksi,
     );
-    await _lokal.show(
+    Future<void> kirim(AndroidNotificationDetails android) => _lokal.show(
       id: p.notifId(),
       title: judul,
       body: isi,
-      notificationDetails: NotificationDetails(android: rincian),
+      notificationDetails: NotificationDetails(android: android),
       payload: p.toJsonString(),
     );
+    try {
+      await kirim(rincian);
+    } on PlatformException {
+      // Ikon/foto bermasalah tidak boleh membuat notifikasi hilang.
+      await kirim(
+        AndroidNotificationDetails(
+          p.channelId,
+          p.sosial ? 'Teman & Afinitas' : 'Kabar Kyora',
+          icon: 'ic_stat_kyora',
+          importance: Importance.high,
+          priority: Priority.high,
+          groupKey: grup,
+          actions: aksi,
+        ),
+      );
+    }
     await _perbaruiRingkasan(judul, isi);
   }
 

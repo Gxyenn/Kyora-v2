@@ -227,11 +227,13 @@ export const penanganChat: PenanganRute = async (k: KonteksClan) => {
         throw tidakValid("Pesan memuat kata yang tidak boleh dipakai. Tolong tulis dengan cara lain.");
       }
       const replyId = body.reply_id ? wajibUuid(body.reply_id, "ID pesan balasan") : null;
+      let balasKe = "";
       if (replyId) {
         const target = await deps.rows(
-          `clan_chat_messages?select=id&id=eq.${enc(replyId)}&clan_id=eq.${enc(clanId)}&deleted_at=is.null&limit=1`,
+          `clan_chat_messages?select=id,user_id&id=eq.${enc(replyId)}&clan_id=eq.${enc(clanId)}&deleted_at=is.null&limit=1`,
         );
         if (!target.length) throw tidakDitemukan("Pesan yang dibalas tidak ditemukan.");
+        balasKe = String(target[0]?.user_id ?? "");
       }
       const nowIso = new Date().toISOString();
       const id = crypto.randomUUID();
@@ -250,9 +252,9 @@ export const penanganChat: PenanganRute = async (k: KonteksClan) => {
       });
       if (deps.sapuMediaClan) void deps.sapuMediaClan();
 
-      // Tag @handle: kabari anggota clan yang disebut (yang sudah mengatur nama tag). Orang di luar
+      // Balasan & tag @handle: kabari pemilik pesan yang dibalas dan anggota clan yang disebut (yang sudah mengatur nama tag). Orang di luar
       // clan tidak pernah dikabari. Gagal kirim tidak menggagalkan pesan.
-      if (deps.kirimPushTag && deps.petaBarisPengguna && /@[a-zA-Z0-9]/.test(bodySimpan)) {
+      if (deps.kirimPushTag && deps.petaBarisPengguna && (balasKe || /@[a-zA-Z0-9]/.test(bodySimpan))) {
         try {
           const [barisPengirim, infoClan] = await Promise.all([
             deps.petaBarisPengguna(me.sub),
@@ -260,6 +262,7 @@ export const penanganChat: PenanganRute = async (k: KonteksClan) => {
           ]);
           await deps.kirimPushTag({
             teks: bodySimpan,
+            balasKe,
             pengirim: { sub: me.sub, row: barisPengirim ?? { id: me.sub, name: me.name }, peran: "" },
             lokasi: "clan",
             tempatId: clanId,

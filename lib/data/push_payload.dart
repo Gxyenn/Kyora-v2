@@ -123,6 +123,7 @@ class PushPayload {
     'afinitas' => 'Afinitas',
     'friend' => 'Permintaan teman',
     'balasan_global' => 'Balasan di Chat Global',
+    'tag_chat' when aksi == 'balas' => 'Balasan di Chat Clan',
     'tag_chat' =>
       lokasi == 'clan'
           ? 'Kamu di-tag di Chat Clan'

@@ -5229,14 +5229,19 @@ function dataPengirim(row: any, peran: string): Record<string, string> {
 async function kirimPushTag(opsi: OpsiPushTag): Promise<void> {
   try {
     const handles = ambilTagDariTeks(opsi.teks);
-    if (!handles.length) return;
+    const balasKe = opsi.balasKe && opsi.balasKe !== opsi.pengirim.sub ? opsi.balasKe : "";
+    if (!handles.length && !balasKe) return;
     // deno-lint-ignore no-explicit-any
-    const ditemukan: any[] = await rows(
-      `users?select=id,handle&handle=in.(${handles.map(enc).join(",")})&limit=${MAKS_TAG_PER_PESAN}`,
-    );
+    const ditemukan: any[] = handles.length
+      ? await rows(
+        `users?select=id,handle&handle=in.(${handles.map(enc).join(",")})&limit=${MAKS_TAG_PER_PESAN}`,
+      )
+      : [];
     let tujuan = ditemukan
       .map((u) => String(u.id))
       .filter((id) => id && id !== opsi.pengirim.sub && !opsi.kecuali?.has(id));
+    // Pemilik pesan yang dibalas cukup dapat satu kabar, walau juga di-tag.
+    if (balasKe && !tujuan.includes(balasKe)) tujuan.push(balasKe);
     if (opsi.bolehMenerima && tujuan.length) {
       const sah = await opsi.bolehMenerima(tujuan);
       tujuan = tujuan.filter((id) => sah.has(id));
@@ -5250,10 +5255,13 @@ async function kirimPushTag(opsi: OpsiPushTag): Promise<void> {
     await Promise.all(tujuan.map((uid) =>
       pushKeUser(
         uid,
-        `${nama} menyebutmu di ${opsi.namaTempat}`,
+        uid === balasKe
+          ? `${nama} membalas pesanmu di ${opsi.namaTempat}`
+          : `${nama} menyebutmu di ${opsi.namaTempat}`,
         cuplikan,
         {
           jenis: "tag_chat",
+          aksi: uid === balasKe ? "balas" : "",
           lokasi: opsi.lokasi,
           // `room` dipakai pelacak notifikasi yang sudah ada; untuk clan berisi id clan.
           room: opsi.tempatId,
