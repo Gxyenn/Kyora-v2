@@ -50,7 +50,7 @@ class CloudPalsu extends CloudApi {
       tagCalls.add('$style:${premium ? 'premium' : 'regular'}');
 
   @override
-  Future<KyrstalInfo> kyrstalInfo() async => info;
+  Future<KyrstalInfo> kyrstalInfo({bool segar = false}) async => info;
 
   @override
   Future<void> kyrstalPasang(String id, {List<String>? warnaHex}) async =>

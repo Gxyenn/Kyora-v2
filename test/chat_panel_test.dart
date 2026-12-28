@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _CloudStiker extends CloudApi {
   @override
-  Future<(List<String>, int)> stikerDaftar() async => (['https://x/s.png'], 30);
+  Future<(List<String>, int)> stikerDaftar({bool segar = false}) async => (['https://x/s.png'], 30);
 }
 
 Widget _bungkus(Widget anak, {double insetBawah = 0}) => MaterialApp(
