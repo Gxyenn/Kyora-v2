@@ -133,7 +133,6 @@ class _BilahTabKelola extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
               child: Row(
                 spacing: 8,
                 children: [
@@ -146,7 +145,10 @@ class _BilahTabKelola extends StatelessWidget {
                         duration: diam
                             ? Duration.zero
                             : const Duration(milliseconds: 220),
-                        constraints: const BoxConstraints(minWidth: 72),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 78,
+                          height: 58,
+                        ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
                           color: aktif == kode ? null : K.kartuTipis,
@@ -157,11 +159,6 @@ class _BilahTabKelola extends StatelessWidget {
                                   colors: [K.accent, K.action],
                                 )
                               : null,
-                          border: Border.all(
-                            color: aktif == kode
-                                ? Colors.white.withValues(alpha: .18)
-                                : K.hairline,
-                          ),
                         ),
                         child: Material(
                           type: MaterialType.transparency,
@@ -169,13 +166,17 @@ class _BilahTabKelola extends StatelessWidget {
                             borderRadius: BorderRadius.circular(18),
                             onTap: () => onPilih(kode),
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 7,
+                              ),
                               child: Column(
-                                spacing: 5,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                spacing: 4,
                                 children: [
                                   Icon(
                                     _ikonTab[kode] ?? Icons.tune_rounded,
-                                    size: 20,
+                                    size: 19,
                                     color: aktif == kode
                                         ? Colors.white
                                         : K.accent,
@@ -183,11 +184,14 @@ class _BilahTabKelola extends StatelessWidget {
                                   Text(
                                     label,
                                     maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: aktif == kode
                                           ? Colors.white
                                           : K.muted,
-                                      fontSize: 11.5,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -207,29 +211,25 @@ class _BilahTabKelola extends StatelessWidget {
             label: 'Tampilkan semua tab',
             child: Material(
               color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 onTap: onSemua,
-                child: Container(
-                  width: 52,
+                child: SizedBox(
+                  width: 56,
                   height: 58,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: K.hairline),
-                  ),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 4,
                     children: [
                       Icon(Icons.grid_view_rounded, size: 19, color: K.accent),
                       const Text(
                         'Semua',
                         maxLines: 1,
+                        softWrap: false,
                         style: TextStyle(
                           color: K.muted,
-                          fontSize: 9.5,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -343,22 +343,9 @@ class _SemuaTabKelola extends StatelessWidget {
                 child: Ink(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    color: terpilih ? null : K.kartuTipis,
-                    gradient: terpilih
-                        ? LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              K.accent.withValues(alpha: .34),
-                              K.action.withValues(alpha: .16),
-                            ],
-                          )
-                        : null,
-                    border: Border.all(
-                      color: terpilih
-                          ? K.accent.withValues(alpha: .55)
-                          : K.hairline,
-                    ),
+                    color: terpilih
+                        ? K.accent.withValues(alpha: .22)
+                        : K.kartuTipis,
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),

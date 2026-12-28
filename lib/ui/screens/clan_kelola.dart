@@ -287,18 +287,10 @@ class _ClanKelolaState extends State<ClanKelola> {
     ),
   );
 
-  /// Kartu bagian Kelola yang mengikuti aksen aktif.
+  /// Kartu bagian Kelola yang mengikuti aksen aktif, tanpa garis tepi.
   BoxDecoration _dekorKartu() => BoxDecoration(
     borderRadius: BorderRadius.circular(20),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        K.accent.withValues(alpha: .16),
-        Colors.white.withValues(alpha: .03),
-      ],
-    ),
-    border: Border.all(color: K.accent.withValues(alpha: .22)),
+    color: K.accent.withValues(alpha: .13),
   );
 
   Widget _judulBagian(String teks) => JudulKelola(teks);
@@ -334,18 +326,21 @@ class _ClanKelolaState extends State<ClanKelola> {
           child: Column(
             spacing: 6,
             children: [
-              PlatClan(
-                tag: c.tag,
-                emblem: c.emblem.isEmpty
-                    ? kodeTierClanDariLevel(level)
-                    : c.emblem,
-                warna: warnaHexClan(c.warnaHex, warnaTierClan(indeksAktif)),
-                warnaHex: c.warnaHex.isEmpty
-                    ? warnaTierClanHex[indeksAktif]
-                    : c.warnaHex,
-                tier: kodeTierClanDariLevel(level),
-                level: level,
-                tinggi: 62,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: PlatClan(
+                  tag: c.tag,
+                  emblem: c.emblem.isEmpty
+                      ? kodeTierClanDariLevel(level)
+                      : c.emblem,
+                  warna: warnaHexClan(c.warnaHex, warnaTierClan(indeksAktif)),
+                  warnaHex: c.warnaHex.isEmpty
+                      ? warnaTierClanHex[indeksAktif]
+                      : c.warnaHex,
+                  tier: kodeTierClanDariLevel(level),
+                  level: level,
+                  tinggi: 62,
+                ),
               ),
               Text(
                 '${namaTingkatClanDariLevel(level)} ${romawiPeringkatClan(peringkatAktif)} · Clan Lv.$levelAsli/1000',
@@ -418,18 +413,24 @@ class _ClanKelolaState extends State<ClanKelola> {
                           child: Column(
                             spacing: 6,
                             children: [
-                              PlatClan(
-                                tag: c.tag,
-                                emblem: kodeTierClan[i],
-                                warna: warnaTierClan(i),
-                                warnaHex: warnaTierClanHex[i],
-                                tier: kodeTierClan[i],
-                                level: levelAwalStyleClan(i),
-                                tinggi: 36,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: PlatClan(
+                                  tag: c.tag,
+                                  emblem: kodeTierClan[i],
+                                  warna: warnaTierClan(i),
+                                  warnaHex: warnaTierClanHex[i],
+                                  tier: kodeTierClan[i],
+                                  level: levelAwalStyleClan(i),
+                                  tinggi: 36,
+                                ),
                               ),
                               Text(
                                 namaTierClan[i],
                                 maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: K.text,
                                   fontSize: 13,
@@ -442,6 +443,10 @@ class _ClanKelolaState extends State<ClanKelola> {
                                     : terbuka
                                     ? 'Terbuka'
                                     : 'Lv.${levelAwalStyleClan(i)}',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: i == indeksAktif
                                       ? K.success
@@ -493,14 +498,20 @@ class _ClanKelolaState extends State<ClanKelola> {
                     ),
                     child: Row(
                       children: [
-                        PlatClan(
-                          tag: c.tag,
-                          emblem: kodeTierClan[dilihat],
-                          warna: warnaTierClan(dilihat),
-                          warnaHex: warnaTierClanHex[dilihat],
-                          tier: kodeTierClan[dilihat],
-                          level: lvMulai,
-                          tinggi: 34,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: PlatClan(
+                              tag: c.tag,
+                              emblem: kodeTierClan[dilihat],
+                              warna: warnaTierClan(dilihat),
+                              warnaHex: warnaTierClanHex[dilihat],
+                              tier: kodeTierClan[dilihat],
+                              level: lvMulai,
+                              tinggi: 34,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -509,6 +520,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                             children: [
                               Text(
                                 '${namaTierClan[dilihat]} ${romawiPeringkatClan(r)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.text,
                                   fontSize: 14,
@@ -517,6 +530,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                               ),
                               Text(
                                 'Mulai Clan Lv.$lvMulai',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: K.muted,
                                   fontSize: 12,
@@ -525,12 +540,15 @@ class _ClanKelolaState extends State<ClanKelola> {
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           aktif
                               ? 'Aktif'
                               : terbuka
                               ? 'Terbuka'
                               : 'Terkunci',
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
                             color: aktif
                                 ? K.success
@@ -764,25 +782,35 @@ class _ClanKelolaState extends State<ClanKelola> {
       children: [
         Row(
           children: [
-            PlatClan(
-              tag: c.tag,
-              emblem: c.emblem,
-              warna: warnaHexClan(
-                c.warnaHex,
-                warnaTierClan(indeksStyleClanDariLevel(c.levelBadge)),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: PlatClan(
+                  tag: c.tag,
+                  emblem: c.emblem,
+                  warna: warnaHexClan(
+                    c.warnaHex,
+                    warnaTierClan(indeksStyleClanDariLevel(c.levelBadge)),
+                  ),
+                  warnaHex: c.warnaHex,
+                  tier: kodeTierClanDariLevel(c.levelBadge),
+                  level: c.levelBadge,
+                  tinggi: 60,
+                ),
               ),
-              warnaHex: c.warnaHex,
-              tier: kodeTierClanDariLevel(c.levelBadge),
-              level: c.levelBadge,
-              tinggi: 60,
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Profil Clan',
-              style: TextStyle(
-                color: K.text,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+            const Expanded(
+              child: Text(
+                'Profil Clan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -948,25 +976,31 @@ class _ClanKelolaState extends State<ClanKelola> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                label,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.text,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                sub,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 12.5,
+                                Text(
+                                  sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: K.muted,
+                                    fontSize: 12.5,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -1101,6 +1135,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                     Expanded(
                       child: Text(
                         m.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
                           fontSize: 14,
@@ -1108,6 +1144,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     ChipRoleClan(m.role),
                   ],
                 ),
@@ -1196,8 +1233,9 @@ class _ClanKelolaState extends State<ClanKelola> {
               style: TextStyle(color: K.muted, fontSize: 13.5),
             )
           else ...[
-            Row(
+            Wrap(
               spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final n in const [1, 10, 100, 1000])
                   if (n <= sisaBeli)
@@ -1437,6 +1475,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                         children: [
                           Text(
                             r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.text,
                               fontSize: 14,
@@ -1445,6 +1485,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                           ),
                           Text(
                             'Diajukan oleh ${r.requesterName} · ${waktuRelatifClan(r.createdAt)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.muted,
                               fontSize: 12,
@@ -1520,10 +1562,10 @@ class _ClanKelolaState extends State<ClanKelola> {
         else
           for (final c in _candidates)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: K.kartuTipis,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 children: [
@@ -1535,6 +1577,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                       children: [
                         Text(
                           c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: K.text,
                             fontSize: 15,
@@ -1544,6 +1588,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                         if (c.username.isNotEmpty)
                           Text(
                             '@${c.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: K.muted,
                               fontSize: 12.5,
@@ -1552,6 +1598,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   TombolKecilClan(
                     'Undang',
                     onTap: () => _kirim(
@@ -1687,6 +1734,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     if (u['blacklisted'] == true)
                       const Text(
                         'Diblacklist',
@@ -1766,6 +1814,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                       children: [
                         Text(
                           textOf(b['name'], 'Pengguna'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: K.text,
                             fontSize: 14,
@@ -1774,11 +1824,14 @@ class _ClanKelolaState extends State<ClanKelola> {
                         ),
                         Text(
                           '${textOf(b['reason']).isNotEmpty ? '${textOf(b['reason'])} · ' : ''}${waktuRelatifClan(textOf(b['created_at']))}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: K.muted, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   TombolKecilClan(
                     'Cabut',
                     latar: K.secondary,
@@ -1849,6 +1902,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                           children: [
                             Text(
                               m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: K.text,
                                 fontSize: 14,
@@ -1888,22 +1943,28 @@ class _ClanKelolaState extends State<ClanKelola> {
           children: [
             _avatar(calon.avatarUrl, 44, calon.userId),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  calon.name,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    calon.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                Text(
-                  'Akan menjadi Leader clan ${clan.name}.',
-                  style: const TextStyle(color: K.muted, fontSize: 13),
-                ),
-              ],
+                  Text(
+                    'Akan menjadi Leader clan ${clan.name}.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: K.muted, fontSize: 13),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
