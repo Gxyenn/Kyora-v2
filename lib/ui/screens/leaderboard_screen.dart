@@ -611,63 +611,73 @@ class _KartuPeringkat extends StatelessWidget {
   Widget build(BuildContext context) {
     final gayaTag = data.admin ? data.adminTagStyle : data.devTagStyle;
     final bentuk = BorderRadius.circular(K.radiusBaris);
+    final rincian = [
+      if (data.publicId.isNotEmpty) '#${data.publicId}',
+      ?data.info,
+    ].join(' · ');
     final isi = Row(
       children: [
-        LencanaPeringkat(data.rank, ukuran: 30),
-        const SizedBox(width: K.space8),
-        AvatarPapan(
-          url: data.avatar,
-          nama: data.nama,
-          size: 42,
-          bingkai: data.bingkai,
-          userId: data.userId,
+        // Kolom tetap: angka dan avatar semua baris sejajar.
+        SizedBox(
+          width: 26,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${data.rank}',
+              style: const TextStyle(
+                color: K.muted,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ),
-        const SizedBox(width: K.space8),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 64,
+          height: 64,
+          child: Center(
+            child: AvatarPapan(
+              url: data.avatar,
+              nama: data.nama,
+              size: 40,
+              bingkai: data.bingkai,
+              userId: data.userId,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
+            spacing: 3,
             children: [
               NamaBercentangPapan(
                 nama: data.nama,
                 centang: data.centang,
                 bingkaiCentang: data.bingkaiCentang,
                 frameId: data.bingkai,
-                fontSize: 14.5,
+                fontSize: 14,
               ),
-              // BarisBadge Kotlin: #id dan tag sebaris, jarak 5, atas 1.
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Wrap(
-                  spacing: 5,
-                  runSpacing: 1.5,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (data.publicId.isNotEmpty)
-                      Text(
-                        '#${data.publicId}',
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: K.muted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    // Pita tag rakitan bebas (RoleTag delegasi TagUserBanner).
-                    if (data.tag.trim().isNotEmpty)
-                      RoleTag(label: data.tag, styleCode: gayaTag),
-                    // Badge clan (bila diketahui): diketuk masuk clan-nya.
-                    LencanaClanUser(data.userId, tinggi: 22),
-                  ],
-                ),
-              ),
-              if (data.info case final teks?)
+              if (rincian.isNotEmpty)
                 Text(
-                  teks,
+                  rincian,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: K.muted, fontSize: 10.5),
                 ),
+              Wrap(
+                spacing: 5,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  // Pita tag rakitan bebas (RoleTag delegasi TagUserBanner).
+                  if (data.tag.trim().isNotEmpty)
+                    RoleTag(label: data.tag, styleCode: gayaTag),
+                  // Badge clan (bila diketahui): diketuk masuk clan-nya.
+                  LencanaClanUser(data.userId, tinggi: 20),
+                ],
+              ),
             ],
           ),
         ),
@@ -680,14 +690,14 @@ class _KartuPeringkat extends StatelessWidget {
               textAlign: TextAlign.end,
               style: const TextStyle(
                 color: K.text,
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),
             Text(
               data.satuan,
               textAlign: TextAlign.end,
-              style: const TextStyle(color: K.muted, fontSize: 11.5),
+              style: const TextStyle(color: K.muted, fontSize: 10.5),
             ),
           ],
         ),
@@ -706,7 +716,10 @@ class _KartuPeringkat extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(12), child: isi),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: isi,
+        ),
       ),
     );
   }
