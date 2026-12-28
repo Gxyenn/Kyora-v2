@@ -1008,66 +1008,6 @@ class _PetakEpisode extends StatelessWidget {
 
 /// Kepala sheet — port `SheetHeader` Kotlin: lencana ikon 34 radius 12
 /// gradien aksen, judul 15 ExtraBold, subjudul 10.5 redup, X 36 opsional.
-class _KepalaSheet extends StatelessWidget {
-  const _KepalaSheet({
-    required this.judul,
-    required this.subjudul,
-    required this.ikon,
-    this.onTutup,
-  });
-  final String judul, subjudul;
-  final IconData ikon;
-  final VoidCallback? onTutup;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                judul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                subjudul,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: K.muted, fontSize: 10.5),
-              ),
-            ],
-          ),
-        ),
-        if (onTutup != null) ...[
-          const SizedBox(width: 8),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTutup,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: K.elevated,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(KyoraIcons.close, color: K.text, size: 18),
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
 /// Pemilih unduhan — port `DownloadPickerSheet` Kotlin: resolusi dari
 /// stream episode acuan (komik: Tajam/Sedang/Hemat), episode/chapter
 /// dipilih ketuk atau tahan-geser rentang, yang sudah terunduh tidak

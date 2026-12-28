@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
-import 'clan_gaya.dart';
 import 'common.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
