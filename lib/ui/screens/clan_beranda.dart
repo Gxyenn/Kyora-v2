@@ -1570,7 +1570,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
     final diklaim = st?['claimed'] == true;
     return AlertDialog(
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.all(Radius.circular(28)),
       ),
       title: const Text('Donasi Kyrstal ke Clan'),
       content: Column(

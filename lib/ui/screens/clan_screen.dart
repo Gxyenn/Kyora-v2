@@ -1139,7 +1139,7 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
     final config = widget.config;
     return AlertDialog(
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.all(Radius.circular(28)),
       ),
       title: const Text('Buat Clan Baru'),
       content: SingleChildScrollView(
