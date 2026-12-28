@@ -751,6 +751,9 @@ void main() {
       gateway.roomKini = room();
       await sesi.mulai(gateway.roomKini!);
       sesi.aturChatTerbuka(true);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       // Pasang persis seperti main.dart: lewat MaterialApp.builder.
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
