@@ -469,7 +469,7 @@ class SettingsScreen extends StatelessWidget {
               _Kelompok('PENGELOLAAN', [
                 if (isOwner)
                   _Baris(
-                    ikon: AturIkon.premium,
+                    ikon: AturIkon.transaksi,
                     judul: 'Panel Transaksi',
                     keterangan: 'Verifikasi Premium',
                     onTap: () => openPage(context, const PanelTrxScreen()),

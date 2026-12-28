@@ -16,6 +16,7 @@ enum AturIkon {
   mode,
   sinkron,
   cache,
+  transaksi,
   masukan,
   kebijakan,
   info,
@@ -217,6 +218,24 @@ class _PelukisAtur extends CustomPainter {
         canvas.drawPath(petir, garis);
         _bintang(canvas, const Offset(20, 18), 2.8 * muncul, titik);
         _bintang(canvas, const Offset(4.5, 5), 2.2 * muncul, titik);
+      case AturIkon.transaksi:
+        // Struk bergerigi yang barisnya tertulis.
+        final struk = Path()
+          ..moveTo(5, 3)
+          ..lineTo(19, 3)
+          ..lineTo(19, 21)
+          ..lineTo(16.7, 19)
+          ..lineTo(14.3, 21)
+          ..lineTo(12, 19)
+          ..lineTo(9.7, 21)
+          ..lineTo(7.3, 19)
+          ..lineTo(5, 21)
+          ..close();
+        canvas.drawPath(struk, isi);
+        canvas.drawPath(struk, garis);
+        canvas.drawLine(const Offset(8.5, 8), Offset(8.5 + 7 * g, 8), garis);
+        canvas.drawLine(const Offset(8.5, 12), Offset(8.5 + 5 * g, 12), garis);
+        _bintang(canvas, const Offset(20.5, 4), 2.6 * muncul, titik);
       case AturIkon.masukan:
         // Pesawat kertas yang meluncur masuk.
         canvas.translate(-5 * (1 - muncul), 5 * (1 - muncul));
