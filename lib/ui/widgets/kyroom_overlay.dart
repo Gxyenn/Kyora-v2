@@ -104,41 +104,45 @@ class _KyroomOverlayState extends State<KyroomOverlay>
     // TextField, Slider, dan Tooltip di room wajib punya leluhur Overlay.
     return Overlay.wrap(
       child: Stack(
-      children: [
-        widget.child,
-        if (room != null && sesi.penuh)
-          Positioned.fill(
-            // Navigator sendiri: popup room harus muncul di atas halaman
-            // room, bukan di navigator aplikasi yang tertutup olehnya.
-            child: HeroControllerScope.none(
-              child: Navigator(
-                key: _navRuang,
-                pages: [
-                  MaterialPage<void>(
-                    child: RuangKyroom(key: _kunciRuang, sesi: sesi),
-                  ),
-                ],
-                onDidRemovePage: (_) {},
+        children: [
+          widget.child,
+          if (room != null && sesi.penuh)
+            Positioned.fill(
+              // Navigator sendiri: popup room harus muncul di atas halaman
+              // room, bukan di navigator aplikasi yang tertutup olehnya.
+              child: HeroControllerScope.none(
+                child: Navigator(
+                  key: _navRuang,
+                  pages: [
+                    MaterialPage<void>(
+                      child: RuangKyroom(key: _kunciRuang, sesi: sesi),
+                    ),
+                  ],
+                  onDidRemovePage: (_) {},
+                ),
+              ),
+            )
+          else if (room != null && sesi.miniNobarAktif)
+            Positioned(
+              right: 12,
+              bottom: bawah,
+              child: _MiniPlayerKyroom(
+                sesi: sesi,
+                area: media.size,
+                bawah: bawah,
+              ),
+            )
+          else if (room != null)
+            Positioned(
+              left: 12,
+              bottom: bawah - 8,
+              child: _BilahKyroom(
+                sesi: sesi,
+                area: media.size,
+                bawah: bawah - 8,
               ),
             ),
-          )
-        else if (room != null && sesi.miniNobarAktif)
-          Positioned(
-            right: 12,
-            bottom: bawah,
-            child: _MiniPlayerKyroom(
-              sesi: sesi,
-              area: media.size,
-              bawah: bawah,
-            ),
-          )
-        else if (room != null)
-          Positioned(
-            left: 12,
-            bottom: bawah - 8,
-            child: _BilahKyroom(sesi: sesi, area: media.size, bawah: bawah - 8),
-          ),
-      ],
+        ],
       ),
     );
   }
@@ -191,68 +195,71 @@ class _BilahKyroomState extends State<_BilahKyroom> {
     final room = sesi.room!;
     return Transform.translate(
       offset: sesi.geserBilah,
-      child: GestureDetector(
-        onTap: sesi.bukaPenuh,
-        onPanUpdate: (d) {
-          final box = _kunci.currentContext?.findRenderObject() as RenderBox?;
-          final ukuran = box?.size ?? const Size(240, 44);
-          final dasar = Offset(12, area.height - bawah - ukuran.height);
-          sesi.geserBilah = clampGeserDalamLayar(
-            sesi.geserBilah + d.delta,
-            dasar: dasar,
-            ukuran: ukuran,
-            layar: area,
-            atas: MediaQuery.paddingOf(context).top,
-            bawah: MediaQuery.paddingOf(context).bottom,
-          );
-          sesi.geserBerubah();
-        },
-        child: Container(
-          key: _kunci,
-          constraints: const BoxConstraints(maxWidth: 240),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: K.sheetSurface,
-            borderRadius: BorderRadius.circular(50),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                blurRadius: 14,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                sesi.micHidup ? Icons.mic : Icons.mic_off,
-                color: K.accent,
-                size: 20,
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  room.nama,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          onTap: sesi.bukaPenuh,
+          onPanUpdate: (d) {
+            final box = _kunci.currentContext?.findRenderObject() as RenderBox?;
+            final ukuran = box?.size ?? const Size(240, 44);
+            final dasar = Offset(12, area.height - bawah - ukuran.height);
+            sesi.geserBilah = clampGeserDalamLayar(
+              sesi.geserBilah + d.delta,
+              dasar: dasar,
+              ukuran: ukuran,
+              layar: area,
+              atas: MediaQuery.paddingOf(context).top,
+              bawah: MediaQuery.paddingOf(context).bottom,
+            );
+            sesi.geserBerubah();
+          },
+          child: Container(
+            key: _kunci,
+            constraints: const BoxConstraints(maxWidth: 240),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: K.sheetSurface,
+              borderRadius: BorderRadius.circular(50),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: 14,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  sesi.micHidup ? Icons.mic : Icons.mic_off,
+                  color: K.accent,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    room.nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              if (sesi.belumDibaca > 0) ...[
-                const SizedBox(width: 8),
-                _lencanaBelumDibaca(sesi.belumDibaca),
+                if (sesi.belumDibaca > 0) ...[
+                  const SizedBox(width: 8),
+                  _lencanaBelumDibaca(sesi.belumDibaca),
+                ],
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: () => sesi.keluar(),
+                  child: const Icon(KyoraIcons.logout, color: K.rose, size: 20),
+                ),
               ],
-              const SizedBox(width: 10),
-              GestureDetector(
-                onTap: () => sesi.keluar(),
-                child: const Icon(KyoraIcons.logout, color: K.rose, size: 20),
-              ),
-            ],
+            ),
           ),
         ),
       ),
