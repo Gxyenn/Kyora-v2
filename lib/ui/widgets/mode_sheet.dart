@@ -44,10 +44,7 @@ class _PopupMode extends StatelessWidget {
   Widget build(BuildContext context) => Dialog(
     backgroundColor: K.sheetSurface,
     insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(28),
-      side: const BorderSide(color: K.borderFill),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 360),
       child: SingleChildScrollView(
