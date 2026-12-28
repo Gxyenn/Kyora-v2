@@ -68,42 +68,27 @@ class _PelukisKyora extends CustomPainter {
   final double g;
   final Color warna, warnaIsi;
 
-  // Dua lapis seperti ikon navbar aktif: dasar aksen, lalu bentuk putih yang
-  // detailnya berlubang sehingga tampak berwarna aksen.
   @override
   void paint(Canvas canvas, Size size) {
-    _gambar(canvas, size, true);
-    _gambar(canvas, size, false);
-  }
-
-  void _gambar(Canvas canvas, Size size, bool dasar) {
     final garis = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = dasar ? Colors.transparent : warna
-      ..blendMode = dasar ? BlendMode.srcOver : BlendMode.xor;
-    final isi = Paint()..color = dasar ? K.action : warna;
-    final tepi = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeJoin = StrokeJoin.round
-      ..color = dasar ? Colors.transparent : warna;
-    final titik = Paint()
-      ..color = dasar ? Colors.transparent : warna
-      ..blendMode = dasar ? BlendMode.srcOver : BlendMode.xor;
+      ..color = warna;
+    final isi = Paint()..color = warnaIsi;
+    final titik = Paint()..color = warna;
     final goyang = math.sin(g * math.pi * 3) * (1 - g);
     final muncul = Curves.easeOutBack.transform(g);
 
     void bentuk(Path p) {
       canvas.drawPath(p, isi);
-      canvas.drawPath(p, tepi);
+      canvas.drawPath(p, garis);
     }
 
     void bulat(Offset c, double r) {
       canvas.drawCircle(c, r, isi);
-      canvas.drawCircle(c, r, tepi);
+      canvas.drawCircle(c, r, garis);
     }
 
     void kilau(Offset c, double r) {
@@ -157,7 +142,7 @@ class _PelukisKyora extends CustomPainter {
       )
       ..close();
 
-    dasar ? canvas.save() : canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
     switch (jenis) {
       case IkonKyora.obrolan:
