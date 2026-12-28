@@ -913,6 +913,7 @@ async function kumpulkanRujukanAktif(): Promise<Set<string>> {
                  row_number() OVER (PARTITION BY m.room_id ORDER BY m.created_at DESC) AS rn
             FROM public.global_messages m
             JOIN public.global_rooms r ON r.id = m.room_id
+           WHERE m.deleted_at IS NULL
         )
         SELECT body AS v FROM ranked
          WHERE deleted_at IS NULL
@@ -967,7 +968,7 @@ async function kumpulkanRujukanAktif(): Promise<Set<string>> {
           : {
             sql: `SELECT body AS v FROM (
                     SELECT body, deleted_at FROM global_messages
-                     WHERE room_id = ?
+                     WHERE room_id = ? AND deleted_at IS NULL
                      ORDER BY created_at DESC LIMIT ?
                   ) WHERE deleted_at IS NULL AND body LIKE '%/media/%'`,
             args: [rid, JENDELA_CHAT_GLOBAL],
@@ -1041,6 +1042,7 @@ async function mediaMasihDirujuk(id: string): Promise<boolean> {
                    row_number() OVER (PARTITION BY m.room_id ORDER BY m.created_at DESC) AS rn
               FROM public.global_messages m
               JOIN public.global_rooms r ON r.id = m.room_id
+             WHERE m.deleted_at IS NULL
           )
           SELECT 1 FROM ranked
            WHERE deleted_at IS NULL AND body LIKE ${pola}
@@ -1080,7 +1082,7 @@ async function mediaMasihDirujuk(id: string): Promise<boolean> {
         const rm = (await rows<any>(`global_rooms?select=kind&id=eq.${enc(rid)}&limit=1`).catch(() => []))[0];
         if (String(rm?.kind ?? "") === "announcement") return true;
         const [top] = await sqldKlien.sql([{
-          sql: "SELECT id FROM global_messages WHERE room_id = ? ORDER BY created_at DESC LIMIT ?",
+          sql: "SELECT id FROM global_messages WHERE room_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT ?",
           args: [rid, JENDELA_CHAT_GLOBAL],
         }]);
         // deno-lint-ignore no-explicit-any
@@ -1184,17 +1186,23 @@ async function hapusBackgroundMediaLama(
 
 /**
  * Chat Global hanya menyimpan 50 pesan terbaru per room; yang lebih lama dihapus permanen.
- * Gift yang masih bisa diklaim dipertahankan. Kegagalan tidak menggagalkan pengiriman.
+ * Pesan yang sudah dihapus pengguna tidak dihitung dalam 50, dan ikut dibuang begitu lebih
+ * lama dari pesan ke-50. Gift yang masih bisa diklaim dipertahankan. Kegagalan tidak menggagalkan pengiriman.
  */
 async function pangkasChatGlobal(roomId: string): Promise<void> {
   try {
     const lama = await rows(
-      `global_messages?select=id,body&room_id=eq.${enc(roomId)}&order=created_at.desc&limit=${JENDELA_CHAT_GLOBAL + 200}`,
+      `global_messages?select=id,body,deleted_at&room_id=eq.${enc(roomId)}&order=created_at.desc&limit=${JENDELA_CHAT_GLOBAL + 200}`,
     );
     const buang: string[] = [];
+    let hidup = 0;
     // deno-lint-ignore no-explicit-any
-    for (const m of (lama as any[]).slice(JENDELA_CHAT_GLOBAL)) {
-      if (!(await giftMasihAktif(m.body))) buang.push(String(m.id));
+    for (const m of lama as any[]) {
+      if (hidup < JENDELA_CHAT_GLOBAL) {
+        if (!m.deleted_at) hidup++;
+        continue;
+      }
+      if (m.deleted_at || !(await giftMasihAktif(m.body))) buang.push(String(m.id));
     }
     if (!buang.length) return;
     await rows(`global_messages?id=in.(${buang.map(enc).join(",")})`, { method: "DELETE" });
@@ -11440,7 +11448,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
     const mapGlobalMessage = (r: any, quoted?: any) => {
       const infoBalasan = quoted
         ? cuplikanGlobalPesan(String(quoted.body ?? ""), !!quoted.deleted_at)
-        : { preview: "", is_foto: false };
+        : { preview: r.reply_id ? "Pesan lama" : "", is_foto: false };
       return {
         id: r.id,
         room_id: r.room_id,
@@ -11608,7 +11616,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       const pesanSasaran = String(q.get("pesan") ?? "").trim();
       await segarkanPeringkatBerkala();
       let found = await rows(
-        `global_messages?room_id=eq.${enc(roomId)}` +
+        `global_messages?room_id=eq.${enc(roomId)}&deleted_at=is.null` +
           `&select=*,author:users(id,public_id,name,username,avatar_url,role,email,tag,is_developer,dev_tag_style,admin_tag_style,avatar_frame,leader_level_rank,leader_donor_rank,leader_giveaway_rank,premium_until,premium_tag_style,last_seen_at)` +
           `&order=created_at.desc&limit=${limit}`,
       );
@@ -11622,7 +11630,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
             found = await rows(
               `global_messages?room_id=eq.${enc(roomId)}` +
                 `&select=*,author:users(id,public_id,name,username,avatar_url,role,email,tag,is_developer,dev_tag_style,admin_tag_style,avatar_frame,leader_level_rank,leader_donor_rank,leader_giveaway_rank,premium_until,premium_tag_style,last_seen_at)` +
-                `&created_at=lte.${enc(waktu)}&order=created_at.desc&limit=${limit}`,
+                `&deleted_at=is.null&created_at=lte.${enc(waktu)}&order=created_at.desc&limit=${limit}`,
             );
           }
         } catch {

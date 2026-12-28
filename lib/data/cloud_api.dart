@@ -766,9 +766,13 @@ class CloudApi {
             .where((m) => m.id.isNotEmpty && !m.deleted)
             .toList()
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final terbatas = segar.length > 50
-        ? segar.sublist(segar.length - 50)
-        : segar;
+    // Di luar 50 terbaru, server hanya menambahkan gift yang masih bisa
+    // diklaim; itu dipertahankan.
+    final lewat = segar.length - 50;
+    final terbatas = [
+      for (var i = 0; i < segar.length; i++)
+        if (i >= lewat || segar[i].isGift) segar[i],
+    ];
     if (!_ruangSama(uid, generasi)) return terbatas;
     final gabung = gabungPerId(
       _cacheGlobal.intip(roomId) ?? const <GlobalMessage>[],
