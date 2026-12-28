@@ -267,7 +267,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Nakama'), findsWidgets);
+      // Nama berwarna dirender sebagai RichText per segmen huruf/emote.
+      expect(find.text('Nakama', findRichText: true), findsWidgets);
     });
 
     testWidgets('lencana peran kosong untuk member/premium', (tester) async {

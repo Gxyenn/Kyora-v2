@@ -583,8 +583,9 @@ void main() {
       await ketuk(tester, find.text('Warna'));
       expect(find.text('Warna Nama'), findsOneWidget);
       expect(find.text('Tanpa warna khusus'), findsOneWidget);
-      expect(find.text('Ceri'), findsWidgets);
-      await ketuk(tester, find.text('Ceri').last);
+      // Nama warna dirender sebagai RichText per segmen huruf/emote.
+      expect(find.text('Ceri', findRichText: true), findsWidgets);
+      await ketuk(tester, find.text('Ceri', findRichText: true).last);
       expect(cloud.pasangWarnaCalls, ['vb003']);
       expect(app.user?.avatarFrame, 'nc=vb003');
       await tester.scrollUntilVisible(
