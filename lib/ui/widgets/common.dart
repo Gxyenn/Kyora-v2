@@ -164,24 +164,9 @@ class _PosterState extends State<Poster> {
                   ? 900
                   : (width * 3).round().clamp(1, 1600),
               placeholder: (_, _) => placeholder,
-              errorWidget: (_, _, galat) {
+              errorWidget: (_, _, _) {
                 _jadwalkanUlang();
-                if (_ulang < _maksUlang) return placeholder;
-                // Gagal terus: tampilkan host dan sebabnya untuk dilaporkan.
-                return Container(
-                  color: K.elevated,
-                  width: width,
-                  height: widget.height,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(6),
-                  child: Text(
-                    '${Uri.tryParse(url)?.host}\n$galat',
-                    maxLines: 6,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: K.muted, fontSize: 9),
-                  ),
-                );
+                return placeholder;
               },
             ),
     );
