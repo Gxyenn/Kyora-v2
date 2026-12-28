@@ -273,7 +273,7 @@ function satuSyarat(tabel: string, kolom: string, isi: string, args: unknown[]):
   const titik = isi.indexOf(".");
   const op = isi.slice(0, titik);
   const v = isi.slice(titik + 1);
-  const banding = ({ eq: "=", neq: "<>", gt: ">", lte: "<=" } as Record<string, string>)[op];
+  const banding = ({ eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" } as Record<string, string>)[op];
   if (banding) {
     args.push(nilai(jenis, buka(v)));
     return `${nama} ${banding} ?`;

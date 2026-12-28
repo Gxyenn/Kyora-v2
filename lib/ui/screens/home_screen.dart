@@ -308,13 +308,18 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: () async {
         await Future.wait([_load(refresh: true), _loadUnread()]);
       },
-      child: ListView(
+      // Column (bukan ListView) supaya banner, ticker chat, dan hero tidak
+      // dibuang saat keluar layar lalu dimuat ulang waktu digulir balik.
+      child: SingleChildScrollView(
         key: const PageStorageKey('home'),
         restorationId: 'home',
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(
           bottom: 24 + MediaQuery.paddingOf(context).bottom,
         ),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Padding(
             padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
             child: _HomeHeader(
@@ -454,6 +459,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -783,9 +789,9 @@ class _HomeHeader extends StatelessWidget {
   final int bookmarkCount;
   final VoidCallback onProfile;
   final int unread;
-  final VoidCallback onChat;
+  final Future<void> Function() onChat;
   final int notifUnread;
-  final VoidCallback onNotifications;
+  final Future<void> Function() onNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -848,68 +854,99 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        IconButton(
-          constraints: const BoxConstraints.tightFor(
-            width: K.sentuhMin,
-            height: K.sentuhMin,
-          ),
-          padding: EdgeInsets.zero,
-          style: _gayaTombolHeader,
+        _TombolHeader(
+          ikon: IkonKyora.tukar,
+          ukuran: K.ikonAksi + 3,
           tooltip: 'Ganti mode',
-          onPressed: () async {
+          onTap: () async {
             final app = context.read<AppState>();
             final pilih = await pilihMode(context, app.contentMode);
             if (pilih != null) await app.setContentMode(pilih);
           },
-          icon: const GambarIkonKyora(IkonKyora.tukar, size: K.ikonAksi + 3),
         ),
         const SizedBox(width: 6),
-        IconButton(
-          constraints: const BoxConstraints.tightFor(
-            width: K.sentuhMin,
-            height: K.sentuhMin,
-          ),
-          padding: EdgeInsets.zero,
-          style: _gayaTombolHeader,
+        _TombolHeader(
+          ikon: IkonKyora.lonceng,
           tooltip: 'Notifikasi',
-          onPressed: onNotifications,
-          icon: Badge(
-            isLabelVisible: notifUnread > 0,
-            backgroundColor: K.rose,
-            label: Text(notifUnread > 99 ? '99+' : '$notifUnread'),
-            // Kunci ikut jumlah supaya beranimasi saat ada yang baru.
-              child: GambarIkonKyora(
-                IkonKyora.lonceng,
-                key: ValueKey(notifUnread),
-                size: K.ikonAksi + 4,
-              ),
-          ),
+          lencana: notifUnread,
+          onTap: onNotifications,
         ),
         const SizedBox(width: 6),
-        IconButton(
-          constraints: const BoxConstraints.tightFor(
-            width: K.sentuhMin,
-            height: K.sentuhMin,
-          ),
-          padding: EdgeInsets.zero,
-          style: _gayaTombolHeader,
+        _TombolHeader(
+          ikon: IkonKyora.obrolan,
           tooltip: 'Chat',
-          onPressed: onChat,
-          icon: Badge(
-            isLabelVisible: unread > 0,
-            backgroundColor: K.rose,
-            label: Text(unread > 99 ? '99+' : '$unread'),
-            // Kunci ikut jumlah supaya beranimasi saat ada yang baru.
-              child: GambarIkonKyora(
-                IkonKyora.obrolan,
-                key: ValueKey(unread),
-                size: K.ikonAksi + 4,
-              ),
-          ),
+          lencana: unread,
+          onTap: onChat,
         ),
       ],
     );
   }
+}
+
+/// Tombol header: ikon bergaris saat diam, terisi selama ditekan dan selama
+/// halaman/lembar yang dibukanya masih tampil.
+class _TombolHeader extends StatefulWidget {
+  const _TombolHeader({
+    required this.ikon,
+    required this.tooltip,
+    required this.onTap,
+    this.ukuran = K.ikonAksi + 4,
+    this.lencana = 0,
+  });
+
+  final IkonKyora ikon;
+  final String tooltip;
+  final Future<void> Function() onTap;
+  final double ukuran;
+  final int lencana;
+
+  @override
+  State<_TombolHeader> createState() => _TombolHeaderState();
+}
+
+class _TombolHeaderState extends State<_TombolHeader> {
+  bool _ditekan = false;
+  bool _terbuka = false;
+
+  void _tekan(bool nilai) {
+    if (mounted) setState(() => _ditekan = nilai);
+  }
+
+  Future<void> _buka() async {
+    setState(() => _terbuka = true);
+    try {
+      await widget.onTap();
+    } finally {
+      if (mounted) setState(() => _terbuka = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _tekan(true),
+    onPointerUp: (_) => _tekan(false),
+    onPointerCancel: (_) => _tekan(false),
+    child: IconButton(
+      constraints: const BoxConstraints.tightFor(
+        width: K.sentuhMin,
+        height: K.sentuhMin,
+      ),
+      padding: EdgeInsets.zero,
+      style: _gayaTombolHeader,
+      tooltip: widget.tooltip,
+      onPressed: _buka,
+      icon: Badge(
+        isLabelVisible: widget.lencana > 0,
+        backgroundColor: K.rose,
+        label: Text(widget.lencana > 99 ? '99+' : '${widget.lencana}'),
+        child: GambarIkonKyora(
+          widget.ikon,
+          size: widget.ukuran,
+          aktif: _ditekan || _terbuka,
+        ),
+      ),
+    ),
+  );
 }
 
 class _MiniStat extends StatelessWidget {

@@ -75,6 +75,24 @@ export function susunBadanPesan(raw: unknown): { body: string; teksUntukFilter: 
   return { body: text, teksUntukFilter: text };
 }
 
+/** Chat clan reset harian: pesan berumur lebih dari 24 jam dihapus permanen. */
+const UMUR_CHAT_CLAN_MS = 24 * 60 * 60 * 1000;
+
+// Dibatasi sekali per menit per clan supaya polling tidak terus menulis ke database.
+const terakhirReset = new Map<string, number>();
+
+async function hapusChatKedaluwarsa(deps: KonteksClan["deps"], clanId: string): Promise<void> {
+  if (Date.now() - (terakhirReset.get(clanId) ?? 0) < 60_000) return;
+  terakhirReset.set(clanId, Date.now());
+  const batas = new Date(Date.now() - UMUR_CHAT_CLAN_MS).toISOString();
+  try {
+    await deps.rows(`clan_chat_messages?clan_id=eq.${enc(clanId)}&created_at=lt.${enc(batas)}`, { method: "DELETE" });
+    if (deps.sapuMediaClan) void deps.sapuMediaClan();
+  } catch (err) {
+    console.warn("[kyora] reset chat clan gagal:", (err as Error).message);
+  }
+}
+
 export const penanganChat: PenanganRute = async (k: KonteksClan) => {
   const { req, path, method, q, deps } = k;
 
@@ -90,6 +108,8 @@ export const penanganChat: PenanganRute = async (k: KonteksClan) => {
 
       const mem = await deps.rows(`clan_members?select=role&clan_id=eq.${enc(clanId)}&user_id=eq.${enc(me.sub)}&limit=1`);
       if (!mem.length) throw dilarang("Hanya anggota clan yang bisa membaca chat.");
+
+      await hapusChatKedaluwarsa(deps, clanId);
 
       const limit = parseLimit(q, 30, 50);
       const cursor = decodeCursor(q.get("cursor"));

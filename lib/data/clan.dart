@@ -931,8 +931,23 @@ bool pesanClanSama(ClanChatMessage a, ClanChatMessage b) =>
 extension ClanChatApi on CloudApi {
   /// Salinan cache halaman pertama chat clan (cache-first), `null` bila
   /// belum pernah dimuat di ruang akun ini.
-  ClanChatPage? cacheClanChatPage(String id) =>
-      cacheClanChat.ambil(id) as ClanChatPage?;
+  ClanChatPage? cacheClanChatPage(String id) {
+    final memori = cacheClanChat.ambil(id) as ClanChatPage?;
+    if (memori != null) return memori;
+    final isi = cacheDisk.baca('c:$id');
+    if (isi is! Map) return null;
+    // Chat clan reset tiap 1 hari: salinan lama tidak ditampilkan lagi.
+    final batas = DateTime.now().subtract(const Duration(hours: 24));
+    final pesan = objectsOf(isi['items']).where((r) {
+      final waktu = DateTime.tryParse(textOf(r['created_at']));
+      return waktu == null || waktu.isAfter(batas);
+    });
+    return ClanChatPage(
+      pesan.map(ClanChatMessage.fromJson).toList(),
+      textOf(isi['next_cursor']),
+      0,
+    );
+  }
 
   Future<ClanChatPage> clanChat(
     String id, {
@@ -973,6 +988,10 @@ extension ClanChatApi on CloudApi {
       segar.onlineCount,
     );
     cacheClanChat.simpan(id, gabung);
+    cacheDisk.tulis('c:$id', {
+      'items': objectsOf(data['items']),
+      'next_cursor': data['next_cursor'],
+    });
     return gabung;
   }
 
@@ -986,11 +1005,13 @@ extension ClanChatApi on CloudApi {
   Future<void> editClanChat(String id, String msgId, String body) async {
     await _clan('PATCH', '/clan/$id/chat/$msgId', body: {'body': body});
     cacheClanChat.hapus(id);
+    cacheDisk.hapus('c:$id');
   }
 
   Future<void> deleteClanChat(String id, String msgId) async {
     await _clan('DELETE', '/clan/$id/chat/$msgId');
     cacheClanChat.hapus(id);
+    cacheDisk.hapus('c:$id');
   }
 
   Future<void> muteClanMember(

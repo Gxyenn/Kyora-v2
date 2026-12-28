@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../core/config.dart';
+import 'cache_disk.dart';
 import 'cache_swr.dart';
 import 'models.dart';
 import 'lencana_pengguna.dart';
@@ -44,7 +45,21 @@ class CloudApi {
     _cacheUid = uid;
     _cacheGenerasi = generasi;
     bersihkanCacheChat();
+    unawaited(cacheDisk.atur(uid));
   }
+
+  /// Lapisan cache di disk (bertahan setelah aplikasi ditutup).
+  final CacheDisk cacheDisk = CacheDisk();
+
+  List<T>? _dariDisk<T>(String nama, T Function(Json j) baca) {
+    final isi = cacheDisk.baca(nama);
+    if (isi is! List) return null;
+    return objectsOf(isi).map(baca).toList();
+  }
+
+  List<GlobalMessage>? _pesanDisk(String nama) =>
+      _dariDisk(nama, GlobalMessage.fromJson)
+        ?..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   bool _ruangSama(String? uid, int generasi) =>
       uid == _cacheUid && generasi == _cacheGenerasi;
@@ -64,19 +79,30 @@ class CloudApi {
   /// Salinan cache pesan global satu room (cache-first), `null` bila
   /// belum pernah dimuat di ruang akun ini.
   List<GlobalMessage>? cachePesanGlobal(String roomId) =>
-      _cacheGlobal.ambil(roomId);
+      _cacheGlobal.ambil(roomId) ?? _pesanDisk('g:$roomId');
 
-  List<GlobalMessage>? cachePesanDm(String peerId) => _cacheDm.ambil(peerId);
+  List<GlobalMessage>? cachePesanDm(String peerId) =>
+      _cacheDm.ambil(peerId) ?? _pesanDisk('d:$peerId');
 
-  List<GlobalRoom>? cacheDaftarRoom() => _cacheRooms;
-  List<ChatPerson>? cacheDaftarChat() => _cacheThreads;
+  List<GlobalRoom>? cacheDaftarRoom() =>
+      _cacheRooms ?? _dariDisk('rooms', GlobalRoom.fromJson);
+  List<ChatPerson>? cacheDaftarChat() =>
+      _cacheThreads ?? _dariDisk('threads', ChatPerson.fromJson);
 
-  void hapusCachePesanDm(String peerId) => _cacheDm.hapus(peerId);
-  void hapusCachePesanGlobal(String roomId) => _cacheGlobal.hapus(roomId);
+  void hapusCachePesanDm(String peerId) {
+    _cacheDm.hapus(peerId);
+    cacheDisk.hapus('d:$peerId');
+  }
+
+  void hapusCachePesanGlobal(String roomId) {
+    _cacheGlobal.hapus(roomId);
+    cacheDisk.hapus('g:$roomId');
+  }
 
   void bersihkanCacheChat() {
     _cacheGlobal.bersihkan();
     _cacheDm.bersihkan();
+    cacheDisk.hapus('d:');
     _cacheClan.bersihkan();
     _cacheRooms = null;
     _cacheThreads = null;
@@ -706,9 +732,8 @@ class CloudApi {
   Future<List<GlobalRoom>> globalRooms() async {
     final uid = _cacheUid;
     final generasi = _cacheGenerasi;
-    final segar = objectsOf(
-      (await call('GET', '/global/rooms'))['data'],
-    ).map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
+    final mentah = objectsOf((await call('GET', '/global/rooms'))['data']);
+    final segar = mentah.map(GlobalRoom.fromJson).where((r) => r.id.isNotEmpty).toList();
     if (!_ruangSama(uid, generasi)) return segar;
     final gabung = gabungPerId(
       _cacheRooms ?? const <GlobalRoom>[],
@@ -717,6 +742,7 @@ class CloudApi {
       sama: ruangGlobalSama,
     );
     _cacheRooms = gabung;
+    cacheDisk.tulis('rooms', mentah);
     return gabung;
   }
 
@@ -727,14 +753,15 @@ class CloudApi {
   Future<List<GlobalMessage>> globalMessages(String roomId) async {
     final uid = _cacheUid;
     final generasi = _cacheGenerasi;
+    final mentah = objectsOf(
+      (await call(
+        'GET',
+        '/global/messages',
+        query: {'room': roomId, 'limit': '50'},
+      ))['data'],
+    );
     final segar =
-        objectsOf(
-              (await call(
-                'GET',
-                '/global/messages',
-                query: {'room': roomId, 'limit': '50'},
-              ))['data'],
-            )
+        mentah
             .map(GlobalMessage.fromJson)
             .where((m) => m.id.isNotEmpty && !m.deleted)
             .toList()
@@ -750,6 +777,11 @@ class CloudApi {
       sama: pesanGlobalSama,
     );
     _cacheGlobal.simpan(roomId, gabung);
+    final dipakai = {for (final m in gabung) m.id};
+    cacheDisk.tulis('g:$roomId', [
+      for (final r in mentah)
+        if (dipakai.contains(textOf(r['id']))) r,
+    ]);
     return gabung;
   }
 
@@ -770,11 +802,13 @@ class CloudApi {
     // Room pemilik pesan tidak diketahui di sini; cache global kecil
     // (8 room) jadi dibuang seluruhnya daripada menyajikan isi lama.
     _cacheGlobal.bersihkan();
+    cacheDisk.hapus('g:');
   }
 
   Future<void> deleteGlobalMessage(String id) async {
     await call('DELETE', '/global/messages', body: {'id': id});
     _cacheGlobal.bersihkan();
+    cacheDisk.hapus('g:');
   }
 
   Future<void> purgeGlobalRoom(String roomId) async {
@@ -783,7 +817,7 @@ class CloudApi {
       '/global/messages',
       body: {'all': true, 'room': roomId},
     );
-    _cacheGlobal.hapus(roomId);
+    hapusCachePesanGlobal(roomId);
   }
 
   Future<void> markGlobalRead(String roomId) async {
@@ -801,9 +835,8 @@ class CloudApi {
   Future<List<ChatPerson>> chatThreads() async {
     final uid = _cacheUid;
     final generasi = _cacheGenerasi;
-    final segar = objectsOf(
-      (await call('GET', '/chat/threads'))['data'],
-    ).map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
+    final mentah = objectsOf((await call('GET', '/chat/threads'))['data']);
+    final segar = mentah.map(ChatPerson.fromJson).where((p) => p.id.isNotEmpty).toList();
     if (!_ruangSama(uid, generasi)) return segar;
     final gabung = gabungPerId(
       _cacheThreads ?? const <ChatPerson>[],
@@ -812,6 +845,7 @@ class CloudApi {
       sama: orangChatSama,
     );
     _cacheThreads = gabung;
+    cacheDisk.tulis('threads', mentah);
     return gabung;
   }
 
@@ -874,18 +908,16 @@ class CloudApi {
         ).then((_) {}, onError: (_) {}),
       );
     }
+    final mentah = [
+      for (final r in rows)
+        <String, dynamic>{
+          ...r,
+          'user_id': r['from_id'],
+          'author': {'name': r['from_name'], 'avatar_url': r['from_avatar']},
+        },
+    ];
     final segar =
-        [
-            for (final r in rows)
-              GlobalMessage.fromJson({
-                ...r,
-                'user_id': r['from_id'],
-                'author': {
-                  'name': r['from_name'],
-                  'avatar_url': r['from_avatar'],
-                },
-              }),
-          ].where((m) => m.id.isNotEmpty && !m.deleted).toList()
+        mentah.map(GlobalMessage.fromJson).where((m) => m.id.isNotEmpty && !m.deleted).toList()
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     if (!_ruangSama(uid, generasi)) return segar;
     final gabung = gabungPerId(
@@ -893,6 +925,15 @@ class CloudApi {
       segar,
       id: (m) => m.id,
       sama: pesanGlobalSama,
+    );
+    final masihAda = {for (final m in segar) m.id};
+    final simpan = [
+      for (final r in mentah)
+        if (masihAda.contains(textOf(r['id']))) r,
+    ];
+    cacheDisk.tulis(
+      'd:$userId',
+      simpan.length > 50 ? simpan.sublist(simpan.length - 50) : simpan,
     );
     // Cache dibatasi 200 pesan terakhir per percakapan (16 percakapan);
     // daftar yang dikembalikan tetap utuh seperti balasan server.
@@ -924,11 +965,13 @@ class CloudApi {
   Future<void> editDirectMessage(String id, String text) async {
     await call('PUT', '/inbox/chat', body: {'id': id, 'text': text});
     _cacheDm.bersihkan();
+    cacheDisk.hapus('d:');
   }
 
   Future<void> deleteDirectMessage(String id) async {
     await call('DELETE', '/inbox', body: {'id': id});
     _cacheDm.bersihkan();
+    cacheDisk.hapus('d:');
   }
 
   Future<void> sendFeedback({
@@ -1081,7 +1124,7 @@ class CloudApi {
   /// (`DELETE /inbox/thread`); pesannya hilang di kedua sisi.
   Future<void> deleteChatThread(String withId) async {
     await call('DELETE', '/inbox/thread', body: {'with': withId});
-    _cacheDm.hapus(withId);
+    hapusCachePesanDm(withId);
     _cacheThreads = _cacheThreads?.where((p) => p.id != withId).toList();
   }
 

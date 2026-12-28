@@ -1183,6 +1183,27 @@ async function hapusBackgroundMediaLama(
 }
 
 /**
+ * Chat Global hanya menyimpan 50 pesan terbaru per room; yang lebih lama dihapus permanen.
+ * Gift yang masih bisa diklaim dipertahankan. Kegagalan tidak menggagalkan pengiriman.
+ */
+async function pangkasChatGlobal(roomId: string): Promise<void> {
+  try {
+    const lama = await rows(
+      `global_messages?select=id,body&room_id=eq.${enc(roomId)}&order=created_at.desc&limit=${JENDELA_CHAT_GLOBAL + 200}`,
+    );
+    const buang: string[] = [];
+    // deno-lint-ignore no-explicit-any
+    for (const m of (lama as any[]).slice(JENDELA_CHAT_GLOBAL)) {
+      if (!(await giftMasihAktif(m.body))) buang.push(String(m.id));
+    }
+    if (!buang.length) return;
+    await rows(`global_messages?id=in.(${buang.map(enc).join(",")})`, { method: "DELETE" });
+  } catch (e) {
+    console.warn("pangkasChatGlobal gagal (diabaikan):", (e as Error).message);
+  }
+}
+
+/**
  * Sapu foto Chat Global (`kind = 'chat_global'`) yang pesannya sudah keluar dari jendela tampil
  * (50 pesan terbaru di room biasa) atau sudah dihapus.
  *
@@ -11782,6 +11803,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       });
       // Pesan baru mendorong pesan lama keluar jendela 50 terbaru: sapu foto Chat Global yang sudah tak terlihat.
       if (room.kind !== "announcement") {
+        await pangkasChatGlobal(roomId);
         void sapuMediaGlobalLuarJendela();
       }
       // Hanya Pengumuman yang mengirim notifikasi; Chat Global tidak.

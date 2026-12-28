@@ -26,14 +26,29 @@ class _ChatTickerState extends State<ChatTicker> {
   GlobalMessage? _latest;
   String? _roomId;
   int? _xp;
+  String? _xpUntuk;
   Timer? _timer;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    _pulihkan();
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Pesan terakhir dari cache langsung tampil sebelum server menjawab.
+  void _pulihkan() {
+    final cloud = context.read<AppState>().cloud;
+    _roomId = cloud
+        .cacheDaftarRoom()
+        ?.where((r) => !r.isAnnouncement)
+        .firstOrNull
+        ?.id;
+    final id = _roomId;
+    if (id == null) return;
+    _latest = cloud.cachePesanGlobal(id)?.lastOrNull;
   }
 
   @override
@@ -66,7 +81,9 @@ class _ChatTickerState extends State<ChatTicker> {
       )).where((m) => !m.deleted).toList();
       if (!mounted || list.isEmpty) return;
       list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
+      if (list.last.id != _latest?.id ||
+          list.last.body != _latest?.body ||
+          list.last.id != _xpUntuk) {
         final latest = list.last;
         int? xp;
         try {
@@ -77,6 +94,7 @@ class _ChatTickerState extends State<ChatTicker> {
         if (!mounted) return;
         setState(() {
           _latest = latest;
+          _xpUntuk = latest.id;
           _xp = latest.authorDeveloper ? xpEternal : xp;
         });
       }
@@ -105,21 +123,7 @@ class _ChatTickerState extends State<ChatTicker> {
                     style: TextStyle(color: K.muted, fontSize: 12),
                   ),
                 )
-              : AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : K.motion,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, .5),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: Padding(
+              : Padding(
                     key: ValueKey(chat.id),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
@@ -233,7 +237,6 @@ class _ChatTickerState extends State<ChatTicker> {
                       ],
                     ),
                   ),
-                ),
         ),
       ),
     );

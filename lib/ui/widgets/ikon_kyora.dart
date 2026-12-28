@@ -30,6 +30,7 @@ class GambarIkonKyora extends StatelessWidget {
     this.size = 24,
     this.warna = Colors.white,
     this.isi,
+    this.aktif = true,
   });
 
   final IkonKyora jenis;
@@ -38,6 +39,9 @@ class GambarIkonKyora extends StatelessWidget {
 
   /// Tidak dipakai lagi: warna isian mengikuti [warna].
   final Color? isi;
+
+  /// `false` = gaya garis, `true` = terisi.
+  final bool aktif;
 
   @override
   Widget build(BuildContext context) => IkonTabler(switch (jenis) {
@@ -57,5 +61,5 @@ class GambarIkonKyora extends StatelessWidget {
     IkonKyora.profil => Tabler.orang,
     IkonKyora.pensil => Tabler.pensil,
     IkonKyora.gerigi => Tabler.gerigi,
-  }, size: size, warna: warna);
+  }, size: size, warna: warna, aktif: aktif);
 }

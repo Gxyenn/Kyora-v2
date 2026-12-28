@@ -1210,23 +1210,28 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
 
     final card = Container(
+      width: announcement ? double.infinity : null,
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * (announcement ? 1 : .72),
       ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      padding: announcement
+          ? const EdgeInsets.all(14)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 8),
       // Tanpa tema obrolan: sendiri dan lawan sama-sama kaca putih tipis;
       // pengumuman kartu rata tengah.
       decoration: announcement
           ? BoxDecoration(
               color: _highlight == msg.id ? K.tagIsi : K.chatBubbleLain,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
             )
           : dekorasiGelembung(dariAku: mine, sorot: _highlight == msg.id),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (msg.replyId.isNotEmpty) _quote(msg),
-          if (showAuthor) ...[
+          if (announcement)
+            _kepalaPengumuman(msg, centang, profil)
+          else if (showAuthor) ...[
             GestureDetector(
               onTap: profil,
               child: Row(
@@ -1303,8 +1308,9 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       borderRadius: BorderRadius.circular(18),
                       child: Poster(
                         url,
-                        width: 220,
-                        height: 220,
+                        width: announcement ? double.infinity : 220,
+                        height: announcement ? 300 : 220,
+                        fit: announcement ? BoxFit.contain : BoxFit.cover,
                         label: urlGif(url) ? 'GIF' : 'Foto',
                       ),
                     ),
@@ -1363,22 +1369,24 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           if (msg.caption.isNotEmpty && !msg.poll.valid && msg.giftId.isEmpty)
             TeksMention(
               msg.caption,
-              style: const TextStyle(
+              style: TextStyle(
                 color: K.text,
-                fontSize: 13.5,
-                height: 1.4,
+                fontSize: announcement ? 14.5 : 13.5,
+                height: announcement ? 1.55 : 1.4,
               ),
               onMention: _bukaMention,
             ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerRight,
-            widthFactor: 1,
-            child: Text(
-              '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
-              style: const TextStyle(color: K.muted, fontSize: 10.5),
+          if (!announcement) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              child: Text(
+                '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
+                style: const TextStyle(color: K.muted, fontSize: 10.5),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -1398,7 +1406,13 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           : null,
     );
     final row = Padding(
-      padding: EdgeInsets.only(top: showAuthor ? 10 : 4),
+      padding: EdgeInsets.only(
+        top: announcement
+            ? 12
+            : showAuthor
+            ? 10
+            : 4,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: announcement
@@ -1429,6 +1443,58 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final key = _keys.putIfAbsent(msg.id, GlobalKey.new);
     return KeyedSubtree(key: key, child: row);
   }
+
+  /// Kepala kartu pengumuman: penulis, centang, dan waktu.
+  Widget _kepalaPengumuman(
+    GlobalMessage msg,
+    Color? centang,
+    VoidCallback profil,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: profil,
+      child: Row(
+        children: [
+          FramedAvatar(
+            url: msg.authorAvatar,
+            size: 38,
+            frameId: msg.authorAvatarFrame,
+            userId: msg.userId,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: NamaWarna(
+                        msg.authorName,
+                        id: idWarnaNama(msg.authorAvatarFrame),
+                        cadangan: K.text,
+                      ),
+                    ),
+                    if (centang != null) ...[
+                      const SizedBox(width: 3),
+                      CentangUser(warna: centang, ukuran: 15),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${msg.edited ? 'diedit · ' : ''}${_lalu(msg.createdAt)}',
+                  style: const TextStyle(color: K.muted, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          Icon(KyoraIcons.campaign, size: 20, color: K.accent),
+        ],
+      ),
+    ),
+  );
 
   Widget _quote(GlobalMessage msg) {
     final asal = _messages.where((m) => m.id == msg.replyId).firstOrNull;
