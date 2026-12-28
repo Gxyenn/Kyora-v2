@@ -117,7 +117,7 @@ void main() {
     expect(find.textContaining('Bookmark ('), findsNothing);
   });
 
-  testWidgets('riwayat satu kartu per anime + popup + mode pilih + hapus', (
+  testWidgets('riwayat satu kartu per anime + tahan pilih + hapus', (
     tester,
   ) async {
     cloud.entries = [
@@ -135,12 +135,9 @@ void main() {
 
     await tester.longPress(find.text('Anime A'));
     await tester.pumpAndSettle();
-    expect(find.text('Select'), findsOneWidget);
-    expect(find.text('Delete this history'), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
+    // Tahan langsung masuk mode pilih, tanpa popup.
+    expect(find.text('Select'), findsNothing);
 
-    await tester.tap(find.text('Select'));
-    await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
     expect(find.text('Select all'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
