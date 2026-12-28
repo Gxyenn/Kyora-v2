@@ -1586,9 +1586,27 @@ class ProfileActivity {
       isPublic = j['is_public'] != false,
       comments = objectsOf(j['comments']).map(ProfileComment.fromJson).toList(),
       history = objectsOf(j['history']).map(WatchEntry.fromJson).toList();
+  ProfileActivity._(this.visible, this.isPublic, this.comments, this.history);
   final bool visible, isPublic;
   final List<ProfileComment> comments;
   final List<WatchEntry> history;
+
+  /// Hanya isi yang cocok dengan mode konten; [modeSlug] menebak mode dari slug.
+  ProfileActivity untukMode(String mode, String Function(String) modeSlug) =>
+      ProfileActivity._(
+        visible,
+        isPublic,
+        [
+          for (final c in comments)
+            if (modeSlug(c.animeSlug.isEmpty ? c.episodeSlug : c.animeSlug) ==
+                mode)
+              c,
+        ],
+        [
+          for (final h in history)
+            if (modeSlug(h.animeSlug) == mode) h,
+        ],
+      );
 }
 
 class InboxItem {

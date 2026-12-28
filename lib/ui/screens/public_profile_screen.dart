@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../data/catalog_api.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../data/moderasi.dart';
@@ -157,7 +158,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       XpStore.minta(cloud, profile.id);
       ProfileActivity? activity;
       try {
-        activity = await cloud.profileActivity(profile.id, limit: 100);
+        activity = (await cloud.profileActivity(
+          profile.id,
+          limit: 100,
+        )).untukMode(app.contentMode, CatalogApi.modeSlug);
       } catch (_) {
         activity = null;
       }
@@ -859,7 +863,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     'HUBUNGAN',
                   ),
                 ),
-                Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
+                Expanded(
+                  child: _stat(
+                    // Ikut mode bila aktivitasnya terlihat.
+                    (_activity?.visible ?? false)
+                        ? '${_activity!.comments.length}'
+                        : '${p.comments}',
+                    'KOMENTAR',
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
