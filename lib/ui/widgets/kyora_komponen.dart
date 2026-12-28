@@ -762,12 +762,31 @@ class KyoraListRowSkeleton extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 5,
                     children: [
+                      // Dua pil kiri mengecil di layar sempit, tidak meluber.
                       const Row(
                         spacing: 5,
                         children: [
-                          KyoraSkeleton(width: 48, height: 18, radius: 9),
-                          KyoraSkeleton(width: 62, height: 18, radius: 9),
-                          Spacer(),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                spacing: 5,
+                                children: [
+                                  KyoraSkeleton(
+                                    width: 48,
+                                    height: 18,
+                                    radius: 9,
+                                  ),
+                                  KyoraSkeleton(
+                                    width: 62,
+                                    height: 18,
+                                    radius: 9,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                           KyoraSkeleton(width: 56, height: 18, radius: 9),
                         ],
                       ),
