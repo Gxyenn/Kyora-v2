@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/gacha_ui.dart';
+import '../widgets/ikon_edit.dart';
 import '../widgets/profile_backdrop.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/warna_nama.dart';
@@ -835,56 +836,91 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     ),
   );
 
-  /// Tab minimalis: kaca transparan, pilihan aktif disemburat aksen
-  /// (`TabEdit` Kotlin).
+  /// Tab geser seperti tab Pesan: pil meluncur, ikon terisi saat aktif.
   Widget _tabEdit(
     List<String> label,
     String aktif,
     ValueChanged<String> pilih,
-  ) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        for (final nama in label) ...[
-          if (nama != label.first) const SizedBox(width: 4),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => pilih(nama)),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+  ) {
+    const ikon = {
+      'Profil': EditIkon.profil,
+      'Border': EditIkon.border,
+      'Warna': EditIkon.warna,
+      'Badge': EditIkon.badge,
+    };
+    final durasi = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
+    final posisi = label.indexOf(aktif);
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: durasi,
+            curve: Curves.easeOutBack,
+            alignment: Alignment(-1 + 2 * posisi / (label.length - 1), 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / label.length,
+              heightFactor: 1,
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: nama == aktif
-                      ? K.accent.withValues(alpha: 0.24)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  nama,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: nama == aktif ? K.text : K.muted,
-                    fontSize: 12.5,
-                    fontWeight: nama == aktif
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
+                  color: K.surfaceTint,
+                  borderRadius: BorderRadius.circular(20),
                 ),
               ),
             ),
           ),
+          Row(
+            children: [
+              for (final nama in label)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: nama == aktif,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => pilih(nama)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            KyoraEditIcon(
+                              ikon[nama]!,
+                              size: 24,
+                              aktif: nama == aktif,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              nama,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: nama == aktif ? K.text : K.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   /// Kartu bagian Edit Profil (`KartuEditProfil` Kotlin).
-  Widget _kartu(IconData ikon, String judul, Widget isi) => Container(
+  Widget _kartu(EditIkon ikon, String judul, Widget isi) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
@@ -896,7 +932,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       children: [
         Row(
           children: [
-            Icon(ikon, size: 20, color: K.accent),
+            _lencana(ikon),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -1019,14 +1055,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                           color: Colors.black.withValues(alpha: 0.42),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          !bolehBackground
-                              ? KyoraIcons.lock
-                              : !adaBanner
-                              ? KyoraIcons.image
-                              : KyoraIcons.edit,
-                          size: 16,
-                          color: bolehBackground ? Colors.white : K.gold,
+                        child: Center(
+                          child: KyoraEditIcon(
+                            !bolehBackground
+                                ? EditIkon.kunci
+                                : !adaBanner
+                                ? EditIkon.foto
+                                : EditIkon.pensil,
+                            size: 19,
+                            warna: bolehBackground ? Colors.white : K.gold,
+                          ),
                         ),
                       ),
                     ),
@@ -1100,10 +1138,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     gradient: K.primaryBrush,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
-                                    KyoraIcons.edit,
-                                    size: 15,
-                                    color: Colors.white,
+                                  child: const Center(
+                                    child: KyoraEditIcon(
+                                      EditIkon.pensil,
+                                      size: 18,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1188,11 +1227,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Icon(
-                      KyoraIcons.contentCopy,
-                      size: 11,
-                      color: K.accent.withValues(alpha: 0.7),
-                      semanticLabel: 'Salin ID',
+                    Semantics(
+                      label: 'Salin ID',
+                      child: KyoraEditIcon(
+                        EditIkon.salin,
+                        size: 14,
+                        warna: K.accent,
+                      ),
                     ),
                   ],
                 ),
@@ -1227,14 +1268,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     child: Column(
       children: [
         _barisEdit(
-          KyoraIcons.person,
+          EditIkon.nama,
           'Nama Tampilan',
           _namaBaru.isEmpty ? user.name : _namaBaru,
           () => _dialogNama(user),
         ),
         const SizedBox(height: 4),
         _barisEdit(
-          KyoraIcons.accountCircle,
+          EditIkon.username,
           'Username',
           user.handle.isNotEmpty ? '@${user.handle}' : 'Belum diatur',
           () {
@@ -1243,7 +1284,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ),
         const SizedBox(height: 4),
         _barisEdit(
-          KyoraIcons.info,
+          EditIkon.bio,
           'Bio',
           user.bio.isNotEmpty ? user.bio : 'Tambah bio',
           () => _dialogBio(user),
@@ -1252,9 +1293,41 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     ),
   );
 
+  /// Lencana miring lembut di belakang ikon, sama dengan halaman Pengaturan.
+  Widget _lencana(EditIkon ikon, {bool bahaya = false}) {
+    final warna = bahaya ? K.rose : K.accent;
+    return SizedBox.square(
+      dimension: 42,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Transform.rotate(
+            angle: -0.2,
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    warna.withValues(alpha: .38),
+                    warna.withValues(alpha: .08),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          KyoraEditIcon(ikon, size: 23),
+        ],
+      ),
+    );
+  }
+
   /// Satu baris menu bersih (`BarisEditProfil` Kotlin).
   Widget _barisEdit(
-    IconData ikon,
+    EditIkon ikon,
     String judul,
     String nilai,
     VoidCallback onTap,
@@ -1265,7 +1338,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
-          Icon(ikon, size: 20, color: K.accent),
+          _lencana(ikon),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1303,7 +1376,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   );
 
   Widget _kartuIkonProfil(List<String> ikonPilihan) => _kartu(
-    KyoraIcons.accountCircle,
+    EditIkon.ikonProfil,
     'Ikon Profil',
     SizedBox(
       height: 58,
@@ -1385,7 +1458,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final berubah = gaya.kode != _tagTersimpan;
     void ubah(GayaTagUser g) => setState(() => _tagDipilih = g);
     return _kartu(
-      KyoraIcons.verified,
+      EditIkon.badge,
       'Gaya Badge',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1585,7 +1658,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final bolehTag = _bolehAturTag(user);
     final peran = _adalahDev(user) ? 'Developer' : 'Admin';
     return _kartu(
-      KyoraIcons.image,
+      EditIkon.border,
       'Border & Bingkai',
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1742,7 +1815,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   /* ---------------------------------------------------------- tab Warna ---- */
 
   Widget _kartuWarna(UserProfile user) => _kartu(
-    KyoraIcons.star,
+    EditIkon.warna,
     'Warna Nama',
     _KoleksiWarnaProfil(
       nama: user.name,
@@ -1757,7 +1830,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   /// Satu baris aksi di popup banner/foto (`AksiSheet` Kotlin).
   Widget _aksiSheet(
-    IconData ikon,
+    EditIkon ikon,
     String judul,
     String ket, {
     bool bahaya = false,
@@ -1775,17 +1848,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: bahaya
-                    ? K.rose.withValues(alpha: 0.16)
-                    : K.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(ikon, size: 17, color: bahaya ? K.rose : K.accent),
-            ),
+            _lencana(ikon, bahaya: bahaya),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -1831,10 +1894,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               const KyoraSheetHeader(
                 judul: 'Banner profil',
                 subjudul: 'Gambar, GIF, atau MP4 di bawah 10 MB',
-                ikon: KyoraIcons.image,
+                gambar: KyoraEditIcon(EditIkon.foto, size: 21),
               ),
               _aksiSheet(
-                KyoraIcons.image,
+                EditIkon.foto,
                 adaBanner ? 'Ganti banner' : 'Unggah banner',
                 'Pilih dari galeri',
                 onTap: () {
@@ -1845,7 +1908,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               if (adaBanner) ...[
                 if (_tipeDipilih != 'image')
                   _aksiSheet(
-                    KyoraIcons.edit,
+                    EditIkon.atur,
                     'Atur ukuran & posisi',
                     _tipeDipilih == 'video'
                         ? 'Video tanpa suara, berulang'
@@ -1856,7 +1919,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     },
                   ),
                 _aksiSheet(
-                  KyoraIcons.settings,
+                  EditIkon.blur,
                   'Efek blur',
                   _tipeDipilih == 'video'
                       ? 'Tidak tersedia untuk video'
@@ -1871,7 +1934,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   },
                 ),
                 _aksiSheet(
-                  KyoraIcons.deleteSweep,
+                  EditIkon.hapus,
                   'Hapus banner',
                   'Kembali ke latar tema',
                   bahaya: true,
@@ -1906,10 +1969,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           const KyoraSheetHeader(
             judul: 'Foto profil',
             subjudul: 'Unggah foto atau pilih ikon',
-            ikon: KyoraIcons.accountCircle,
+            gambar: KyoraEditIcon(EditIkon.ikonProfil, size: 21),
           ),
           _aksiSheet(
-            KyoraIcons.image,
+            EditIkon.foto,
             'Unggah foto',
             'Pilih dari galeri lalu atur posisinya',
             onTap: () {
@@ -1918,7 +1981,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             },
           ),
           _aksiSheet(
-            KyoraIcons.accountCircle,
+            EditIkon.ikonProfil,
             'Pilih ikon profil',
             'Gunakan ikon bawaan aplikasi',
             onTap: () {
@@ -1930,7 +1993,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
             },
           ),
           _aksiSheet(
-            KyoraIcons.deleteSweep,
+            EditIkon.hapus,
             'Hapus foto',
             'Kembali ke foto bawaan akun',
             bahaya: true,

@@ -338,12 +338,16 @@ class KyoraSheetHeader extends StatelessWidget {
     required this.judul,
     this.subjudul,
     this.ikon = KyoraIcons.info,
+    this.gambar,
     this.onClose,
   });
 
   final String judul;
   final String? subjudul;
   final IconData ikon;
+
+  /// Ikon gambar sendiri; menggantikan [ikon] bila diisi.
+  final Widget? gambar;
   final VoidCallback? onClose;
 
   @override
@@ -358,7 +362,9 @@ class KyoraSheetHeader extends StatelessWidget {
             gradient: K.primaryBrush,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(ikon, size: 17, color: Colors.white),
+          child: Center(
+            child: gambar ?? Icon(ikon, size: 17, color: Colors.white),
+          ),
         ),
         const SizedBox(width: 11),
         Expanded(
