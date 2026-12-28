@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/models.dart' show ClanLeaderEntry;
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/papan_clan.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
@@ -366,230 +368,209 @@ class _DaftarClanState extends State<_DaftarClan> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
-    final daftar = ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        TextField(
-          controller: _query,
-          onChanged: _cari,
-          style: const TextStyle(fontSize: 13),
-          decoration: InputDecoration(
-            hintText: 'Nama clan atau tag',
-            hintStyle: const TextStyle(color: K.muted, fontSize: 13),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: .05),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-              borderSide: BorderSide.none,
-            ),
+    final mencari = _filter != 'level' || _query.text.trim().isNotEmpty;
+    final kepala = <Widget>[
+      TextField(
+        controller: _query,
+        onChanged: _cari,
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: 'Nama clan atau tag',
+          hintStyle: const TextStyle(color: K.muted, fontSize: 13),
+          filled: true,
+          fillColor: Colors.white.withValues(alpha: .05),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+            borderSide: BorderSide.none,
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          spacing: 8,
-          children: [
-            for (final f in filterClan)
-              ChipPilihClan(
-                f.$2,
-                aktif: _filter == f.$1,
-                onTap: () {
-                  setState(() => _filter = f.$1);
-                  _muat();
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        if (!_punyaClan) ...[
-          if (widget.meLoading)
-            const ClanSkeletonList(rows: 1)
-          else if (widget.meError != null)
-            ClanStateCard(
-              ikon: Icons.shield_rounded,
-              judul: 'Gagal Memuat Clan Saya',
-              subjudul: widget.meError!,
-              aksiLabel: 'Coba Lagi',
-              onAksi: widget.onRetryMe,
-            )
-          else
-            _onboarding(),
-          const SizedBox(height: 14),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        spacing: 8,
+        children: [
+          for (final f in filterClan)
+            ChipPilihClan(
+              f.$2,
+              aktif: _filter == f.$1,
+              onTap: () {
+                setState(() => _filter = f.$1);
+                _muat();
+              },
+            ),
         ],
-        if (!_punyaClan && _invites.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            'UNDANGAN MASUK (${_invites.length})',
-            style: const TextStyle(
-              color: K.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: .8,
-            ),
-          ),
-          for (final inv in _invites) ...[
-            const SizedBox(height: 12),
-            KartuKelola(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${inv.name} [${inv.clanTag}]',
-                          style: const TextStyle(
-                            color: K.text,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Diundang oleh ${inv.inviterName} · ${waktuRelatifClan(inv.createdAt)}',
-                          style: const TextStyle(color: K.muted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Material(
-                    color: K.success.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(50),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () => _jawabUndangan(inv, true),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          'Terima',
-                          style: TextStyle(
-                            color: K.success,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Material(
-                    color: K.destructive.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(50),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () => _jawabUndangan(inv, false),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          'Tolak',
-                          style: TextStyle(
-                            color: K.destructive,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-        if (_invites.isNotEmpty && !_punyaClan) const SizedBox(height: 14),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Semua Clan',
-                style: TextStyle(
-                  color: K.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (!_loading && _clans.isNotEmpty)
-              Text(
-                '1–${_clans.length}',
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_loading)
-          const ClanSkeletonList(rows: 4)
-        else if (_error != null)
+      ),
+      const SizedBox(height: 14),
+      if (!_punyaClan) ...[
+        if (widget.meLoading)
+          const ClanSkeletonList(rows: 1)
+        else if (widget.meError != null)
           ClanStateCard(
             ikon: Icons.shield_rounded,
-            judul: 'Gagal Memuat Daftar Clan',
-            subjudul: _error!,
+            judul: 'Gagal Memuat Clan Saya',
+            subjudul: widget.meError!,
             aksiLabel: 'Coba Lagi',
-            onAksi: _muat,
-          )
-        else if (_clans.isEmpty)
-          const ClanStateCard(
-            ikon: Icons.shield_rounded,
-            judul: 'Clan Tidak Ditemukan',
-            subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
+            onAksi: widget.onRetryMe,
           )
         else
-          for (var i = 0; i < _clans.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            BarisClan(
-              _clans[i],
-              nomor: i + 1,
-              milikku: me?.clan?.id == _clans[i].id,
-              onTap: () =>
-                  openPage(
-                    context,
-                    ClanDetailScreen(clanId: _clans[i].id),
-                  ).then((_) {
-                    widget.onChanged();
-                    _muat();
-                  }),
-            ),
-          ],
+          _onboarding(),
+        const SizedBox(height: 14),
       ],
-    );
-    final clanKu = me?.clan;
-    if (clanKu == null) return daftar;
-    final posisi = _filter == 'level' && _query.text.trim().isEmpty
-        ? _clans.indexWhere((c) => c.id == clanKu.id) + 1
-        : 0;
-    return Column(
-      children: [
-        Expanded(child: daftar),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-            child: BarisClanKu(
-              clanKu,
-              posisi: posisi,
-              onTap: widget.onOpenClanKu,
-            ),
+      if (!_punyaClan && _invites.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(
+          'UNDANGAN MASUK (${_invites.length})',
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .8,
           ),
         ),
+        for (final inv in _invites) ...[
+          const SizedBox(height: 12),
+          KartuKelola(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${inv.name} [${inv.clanTag}]',
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Diundang oleh ${inv.inviterName} · ${waktuRelatifClan(inv.createdAt)}',
+                        style: const TextStyle(color: K.muted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                Material(
+                  color: K.success.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(50),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(50),
+                    onTap: () => _jawabUndangan(inv, true),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Text(
+                        'Terima',
+                        style: TextStyle(
+                          color: K.success,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Material(
+                  color: K.destructive.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(50),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(50),
+                    onTap: () => _jawabUndangan(inv, false),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Text(
+                        'Tolak',
+                        style: TextStyle(
+                          color: K.destructive,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
+      if (_invites.isNotEmpty && !_punyaClan) const SizedBox(height: 14),
+    ];
+    return PapanClan(
+      kepala: kepala,
+      onClan: _bukaClan,
+      onClanKu: me?.clan == null ? null : widget.onOpenClanKu,
+      ganti: !mencari
+          ? null
+          : [
+              if (_loading)
+                const ClanSkeletonList(rows: 4)
+              else if (_error != null)
+                ClanStateCard(
+                  ikon: Icons.shield_rounded,
+                  judul: 'Gagal Memuat Daftar Clan',
+                  subjudul: _error!,
+                  aksiLabel: 'Coba Lagi',
+                  onAksi: _muat,
+                )
+              else if (_clans.isEmpty)
+                const ClanStateCard(
+                  ikon: Icons.shield_rounded,
+                  judul: 'Clan Tidak Ditemukan',
+                  subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
+                )
+              else
+                for (var i = 0; i < _clans.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: BarisClanPeringkat(
+                      clan: _baris(_clans[i], i + 1),
+                      onTap: () => _bukaClan(_clans[i].id),
+                    ),
+                  ),
+            ],
     );
   }
+
+  void _bukaClan(String id) {
+    openPage(context, ClanDetailScreen(clanId: id)).then((_) {
+      if (!mounted) return;
+      widget.onChanged();
+      _muat();
+    });
+  }
+
+  ClanLeaderEntry _baris(Clan c, int urutan) => ClanLeaderEntry.fromJson({
+    'rank': urutan,
+    'clan_id': c.id,
+    'name': c.name,
+    'tag': c.tag,
+    'banner_url': c.bannerUrl,
+    'equipped_color_hex': c.warnaHex,
+    'equipped_emblem_icon': c.emblem,
+    'level': c.level,
+    'total_xp': c.totalXp,
+    'member_count': c.memberCount,
+  });
 }
 
 /// Detail clan (`ClanDetailView` Kotlin): hero, tombol status/gabung,

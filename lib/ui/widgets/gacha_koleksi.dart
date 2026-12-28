@@ -784,10 +784,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
             ),
         ],
         if (_pesan != null)
-          Text(
-            _pesan!,
-            style: TextStyle(color: K.accent, fontSize: 12),
-          ),
+          Text(_pesan!, style: TextStyle(color: K.accent, fontSize: 12)),
       ],
     );
   }
@@ -902,7 +899,7 @@ class _KoleksiWarnaGachaState extends State<KoleksiWarnaGacha> {
 // ---------------------------------------------------------------------------
 
 /// Satu kartu emblem/warna dimiliki: visual 44, nama, raritas · jenis, dan
-/// pil Dipakai/Pasang/Dimiliki. Ketuk memasang (hanya Leader/Vice, belum
+/// pil Dipakai/Pasang/Dimiliki. Ketuk memasang (hanya Leader, belum
 /// dipakai, dan tidak sedang memasang).
 class KartuKoleksiClan extends StatelessWidget {
   const KartuKoleksiClan({

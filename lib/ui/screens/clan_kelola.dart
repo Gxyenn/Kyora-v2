@@ -312,7 +312,7 @@ class _ClanKelolaState extends State<ClanKelola> {
     final levelAsli = c.level;
     final level = c.levelBadge;
     final semuaTerbuka = c.unlockAll;
-    final bisaPilih = semuaTerbuka && (_role == 'leader' || _role == 'vice');
+    final bisaPilih = semuaTerbuka && _role == 'leader';
     final indeksAktif = indeksStyleClanDariLevel(level);
     final dilihat = (_dilihat ?? indeksAktif).clamp(0, 19);
     final peringkatAktif = peringkatBadgeClanDariLevel(level);
@@ -368,7 +368,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                 Text(
                   bisaPilih
                       ? 'Clan staf: semua badge terbuka. Ketuk style atau peringkat untuk memakainya.'
-                      : 'Clan staf: semua badge terbuka. Leader atau Vice yang bisa memilih tampilannya.',
+                      : 'Clan staf: semua badge terbuka. Hanya Leader yang bisa memilih tampilannya.',
                   style: const TextStyle(color: K.gold, fontSize: 12),
                 ),
             ],
@@ -594,7 +594,7 @@ class _ClanKelolaState extends State<ClanKelola> {
   };
 
   Widget _emblemWarna() {
-    final canManage = _role == 'leader' || _role == 'vice';
+    final canManage = _role == 'leader';
     final tampil =
         _koleksi.where((i) => i.owned && i.kind == _jenisEmblem).toList()
           ..sort((a, b) {
@@ -651,7 +651,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             ),
           if (!canManage)
             const Text(
-              'Hanya Leader atau Vice Leader yang bisa memasang.',
+              'Hanya Leader yang bisa memasang.',
               style: TextStyle(color: K.muted, fontSize: 12),
             ),
         ],
@@ -1065,8 +1065,9 @@ class _ClanKelolaState extends State<ClanKelola> {
             )
             .toList()
           ..sort((a, b) {
-            final urut = peringkatJabatanClan(b.role)
-                .compareTo(peringkatJabatanClan(a.role));
+            final urut = peringkatJabatanClan(
+              b.role,
+            ).compareTo(peringkatJabatanClan(a.role));
             return urut != 0
                 ? urut
                 : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -1175,7 +1176,8 @@ class _ClanKelolaState extends State<ClanKelola> {
     final kurang = saldo != null && saldo < biaya;
     return BagianKelola(
       'Slot Anggota',
-      keterangan: 'Slot yang dibeli menambah kapasitas dan tetap dipakai saat clan naik level.',
+      keterangan:
+          'Slot yang dibeli menambah kapasitas dan tetap dipakai saat clan naik level.',
       children: [
         BarisInfoClan('Anggota', '${c.memberCount} / ${c.maxMembers}'),
         BarisInfoClan(
@@ -1990,7 +1992,8 @@ class _ClanKelolaState extends State<ClanKelola> {
           BagianKelola('Pindah Pemilik Clan', children: [_transfer()]),
           BagianKelola(
             'Hapus Clan',
-            keterangan: 'Menghapus clan beserta seluruh keanggotaannya secara permanen.',
+            keterangan:
+                'Menghapus clan beserta seluruh keanggotaannya secara permanen.',
             children: [
               TombolKecilClan(
                 'Hapus clan ${c.name}',

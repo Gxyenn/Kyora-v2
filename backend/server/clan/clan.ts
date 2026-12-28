@@ -316,7 +316,7 @@ export const penanganClan: PenanganRute = async (k: KonteksClan) => {
       });
     }
 
-    // POST /clan/:id/badge-display — pilih tampilan badge (khusus clan terbuka-semua; Leader/Vice)
+    // POST /clan/:id/badge-display — pilih tampilan badge (khusus clan terbuka-semua; Leader)
     const matchBadgeTampil = path.match(/^\/clan\/([^/]+)\/badge-display$/);
     if (matchBadgeTampil && method === "POST") {
       const me = await deps.identify(req);

@@ -153,7 +153,23 @@ Widget _badgeClan({
 /// dan bar mengambang "Clan kamu". Dipakai tab Clan Leaderboard dan layar
 /// Peringkat Clan.
 class PapanClan extends StatefulWidget {
-  const PapanClan({super.key});
+  const PapanClan({
+    super.key,
+    this.kepala = const [],
+    this.ganti,
+    this.onClan,
+    this.onClanKu,
+  });
+
+  /// Isi di atas banner (pencarian, filter, undangan).
+  final List<Widget> kepala;
+
+  /// Pengganti banner + daftar, mis. saat mencari.
+  final List<Widget>? ganti;
+
+  /// Ketuk clan / bar "Clan kamu"; bawaan membuka detail.
+  final ValueChanged<String>? onClan;
+  final VoidCallback? onClanKu;
 
   @override
   State<PapanClan> createState() => _PapanClanState();
@@ -238,6 +254,10 @@ class _PapanClanState extends State<PapanClan> {
 
   void _open(String clanId) {
     if (clanId.isEmpty) return;
+    if (widget.onClan != null) {
+      widget.onClan!(clanId);
+      return;
+    }
     openPage(context, ClanDetailScreen(clanId: clanId));
   }
 
@@ -262,7 +282,10 @@ class _PapanClanState extends State<PapanClan> {
             myClan != null ? 96 : 24,
           ),
           children: [
-            if (_loading)
+            ...widget.kepala,
+            if (widget.ganti != null)
+              ...widget.ganti!
+            else if (_loading)
               const _SkeletonClan()
             else if (_error != null)
               _KartuKeadaanClan(
@@ -308,7 +331,7 @@ class _PapanClanState extends State<PapanClan> {
               for (final c in sisa)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: _BarisClanPeringkat(
+                  child: BarisClanPeringkat(
                     clan: c,
                     onTap: () => _open(c.clanId),
                   ),
@@ -342,7 +365,7 @@ class _PapanClanState extends State<PapanClan> {
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: InkWell(
-                    onTap: () => _open(myClan.id),
+                    onTap: widget.onClanKu ?? () => _open(myClan.id),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -431,8 +454,12 @@ class _PapanClanState extends State<PapanClan> {
 /// Baris clan berperingkat: plat pita sudut kiri membulat 18 ujung kanan
 /// meruncing 16, garis aksen kiri, banner clan + semburat warna, badge 35,
 /// nama 14.5, Lv emas + tingkat, anggota, dan EXP sebagai pil kaca kanan.
-class _BarisClanPeringkat extends StatelessWidget {
-  const _BarisClanPeringkat({required this.clan, required this.onTap});
+class BarisClanPeringkat extends StatelessWidget {
+  const BarisClanPeringkat({
+    super.key,
+    required this.clan,
+    required this.onTap,
+  });
 
   final ClanLeaderEntry clan;
   final VoidCallback onTap;
