@@ -495,7 +495,7 @@ class IsiSheetKyroom extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
+        spacing: 12,
         children: [
           Text(
             judul,
@@ -514,6 +514,10 @@ class IsiSheetKyroom extends StatelessWidget {
               minimumSize: const Size.fromHeight(48),
             ),
             child: Text(label),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
         ],
       ),
