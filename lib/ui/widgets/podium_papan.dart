@@ -799,11 +799,16 @@ class BannerTiga extends StatelessWidget {
     required this.label,
     required this.aksen,
     required this.baris,
+    this.judul,
+    this.dasar,
   });
 
   final String label;
   final Color aksen;
   final List<BarisPapan> baris;
+
+  /// Pengganti judul dan keterangan urutan bawaan [label].
+  final String? judul, dasar;
 
   @override
   Widget build(BuildContext context) => KartuBannerPapan(
@@ -834,7 +839,7 @@ class BannerTiga extends StatelessWidget {
               const SizedBox(width: K.space8),
               Expanded(
                 child: Text(
-                  judulBannerPapan(label),
+                  judul ?? judulBannerPapan(label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -857,7 +862,7 @@ class BannerTiga extends StatelessWidget {
                   border: Border.all(color: aksen.withValues(alpha: .38)),
                 ),
                 child: Text(
-                  dasarBannerPapan(label),
+                  dasar ?? dasarBannerPapan(label),
                   maxLines: 1,
                   style: TextStyle(
                     color: Color.lerp(aksen, Colors.white, .72),

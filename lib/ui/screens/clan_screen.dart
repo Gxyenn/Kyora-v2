@@ -368,7 +368,23 @@ class _DaftarClanState extends State<_DaftarClan> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
-    final mencari = _filter != 'level' || _query.text.trim().isNotEmpty;
+    final mengetik = _query.text.trim().isNotEmpty;
+    final mencari = _filter != 'level' || mengetik;
+    // Filter selain Level juga berbanner; hasil ketikan tetap daftar biasa.
+    final (judul, dasar, aksen) = switch (_filter) {
+      'members' => (
+        'Anggota Terbanyak',
+        'Jumlah Anggota',
+        const Color(0xFF2563EB),
+      ),
+      'open' => ('Clan Terbuka', 'Bisa Gabung', const Color(0xFF10B981)),
+      'new' => ('Clan Terbaru', 'Baru Dibuat', const Color(0xFF8B5CF6)),
+      _ => (null, null, null),
+    };
+    final baris = [
+      for (var i = 0; i < _clans.length; i++) _baris(_clans[i], i + 1),
+    ];
+    final podium = !mengetik && aksen != null ? 3 : 0;
     final kepala = <Widget>[
       TextField(
         controller: _query,
@@ -538,15 +554,27 @@ class _DaftarClanState extends State<_DaftarClan> {
                   judul: 'Clan Tidak Ditemukan',
                   subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
                 )
-              else
-                for (var i = 0; i < _clans.length; i++)
+              else ...[
+                if (podium > 0) ...[
+                  BannerClanTiga(
+                    clans: baris.take(podium).toList(),
+                    onClan: _bukaClan,
+                    judul: judul,
+                    dasar: dasar,
+                    aksen: aksen!,
+                    utamakanAnggota: _filter == 'members',
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                for (final c in baris.skip(podium))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: BarisClanPeringkat(
-                      clan: _baris(_clans[i], i + 1),
-                      onTap: () => _bukaClan(_clans[i].id),
+                      clan: c,
+                      onTap: () => _bukaClan(c.clanId),
                     ),
                   ),
+              ],
             ],
     );
   }

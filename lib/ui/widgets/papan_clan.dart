@@ -148,6 +148,61 @@ Widget _badgeClan({
   ),
 );
 
+/// Banner podium tiga clan teratas; dipakai papan peringkat dan filter
+/// Cari Clan. [utamakanAnggota] menukar nilai utama Level dengan Anggota.
+class BannerClanTiga extends StatelessWidget {
+  const BannerClanTiga({
+    super.key,
+    required this.clans,
+    required this.onClan,
+    this.judul,
+    this.dasar,
+    this.aksen = _merahBannerClan,
+    this.utamakanAnggota = false,
+  });
+
+  final List<ClanLeaderEntry> clans;
+  final ValueChanged<String> onClan;
+  final String? judul, dasar;
+  final Color aksen;
+  final bool utamakanAnggota;
+
+  @override
+  Widget build(BuildContext context) => BannerTiga(
+    label: 'CLAN',
+    judul: judul,
+    dasar: dasar,
+    aksen: aksen,
+    baris: [
+      for (final c in clans)
+        BarisPapan(
+          rank: c.rank,
+          nama: c.name,
+          avatar: c.logoUrl,
+          tagClan: c.tag,
+          warnaTag: warnaHexClan(
+            c.equippedColorHex,
+            warnaClanDariId(c.clanId),
+          ),
+          nilai: utamakanAnggota
+              ? '${c.memberCount} anggota'
+              : 'Lv.${c.level}',
+          keterangan: utamakanAnggota
+              ? 'Lv.${c.level}'
+              : '${c.memberCount} anggota',
+          lencanaClan: _badgeClan(
+            tag: c.tag,
+            level: c.level,
+            warnaHex: c.equippedColorHex,
+            emblem: c.equippedEmblemIcon,
+            tinggi: c.rank == 1 ? 42 : 34,
+          ),
+          onTap: () => onClan(c.clanId),
+        ),
+    ],
+  );
+}
+
 /// Papan peringkat Clan — port `PapanClan` (`ClanPeringkat.kt`): metrik xp,
 /// periode all, limit 50, banner podium TOP 3, baris peringkat 4 ke bawah,
 /// dan bar mengambang "Clan kamu". Dipakai tab Clan Leaderboard dan layar
@@ -300,33 +355,10 @@ class _PapanClanState extends State<PapanClan> {
                 subtitle: 'Belum ada clan yang masuk papan peringkat saat ini.',
               )
             else ...[
-              BannerTiga(
+              BannerClanTiga(
                 key: const ValueKey('banner-clan'),
-                label: 'CLAN',
-                aksen: _merahBannerClan,
-                baris: [
-                  for (final c in topTiga)
-                    BarisPapan(
-                      rank: c.rank,
-                      nama: c.name,
-                      avatar: c.logoUrl,
-                      tagClan: c.tag,
-                      warnaTag: warnaHexClan(
-                        c.equippedColorHex,
-                        warnaClanDariId(c.clanId),
-                      ),
-                      nilai: 'Lv.${c.level}',
-                      keterangan: '${c.memberCount} anggota',
-                      lencanaClan: _badgeClan(
-                        tag: c.tag,
-                        level: c.level,
-                        warnaHex: c.equippedColorHex,
-                        emblem: c.equippedEmblemIcon,
-                        tinggi: c.rank == 1 ? 42 : 34,
-                      ),
-                      onTap: () => _open(c.clanId),
-                    ),
-                ],
+                clans: topTiga,
+                onClan: _open,
               ),
               for (final c in sisa)
                 Padding(

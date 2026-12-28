@@ -5,7 +5,7 @@ import 'avatar_frame.dart';
 import 'podium_papan.dart';
 
 /// Tinggi isi pratinjau banner Explore.
-const double tinggiPratinjauPapan = 178;
+const double tinggiPratinjauPapan = 226;
 
 /// Pratinjau ringkas papan peringkat: juara 1 besar di kiri, peringkat 2
 /// dan 3 sebagai kartu kaca, peringkat 4 dan 5 sebagai baris rapi.
@@ -143,7 +143,7 @@ class _Juara extends StatelessWidget {
           // Ruang cukup untuk bingkai avatar (meluber 1/0,82× foto)
           // supaya border peringkat 1 tidak terpotong.
           SizedBox(
-            height: 60,
+            height: 84,
             width: double.infinity,
             child: Center(
               child: data == null
@@ -156,7 +156,7 @@ class _Juara extends StatelessWidget {
                   ? AvatarPapan(
                       url: data.avatar,
                       nama: data.nama,
-                      size: 46,
+                      size: 44,
                       bingkai: data.bingkai,
                       userId: data.userId,
                     )
@@ -179,7 +179,7 @@ class _Juara extends StatelessWidget {
                       child: AvatarPapan(
                         url: data.avatar,
                         nama: data.nama,
-                        size: 46,
+                        size: 44,
                         bingkai: data.bingkai,
                         userId: data.userId,
                       ),
@@ -235,8 +235,8 @@ class _Runner extends StatelessWidget {
           // Ruang cukup untuk bingkai avatar supaya border peringkat
           // 2-3 tidak terpotong cincin medali/kotaknya.
           SizedBox(
-            width: 44,
-            height: 44,
+            width: 54,
+            height: 54,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -248,7 +248,7 @@ class _Runner extends StatelessWidget {
                         ? AvatarPapan(
                             url: data.avatar,
                             nama: data.nama,
-                            size: 32,
+                            size: 30,
                             bingkai: data.bingkai,
                             userId: data.userId,
                           )
@@ -264,7 +264,7 @@ class _Runner extends StatelessWidget {
                           child: AvatarPapan(
                             url: data.avatar,
                             nama: data.nama,
-                            size: 32,
+                            size: 30,
                             bingkai: data.bingkai,
                             userId: data.userId,
                           ),
@@ -329,7 +329,7 @@ class _Baris extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = b;
     return SizedBox(
-      height: 29,
+      height: 38,
       child: Row(
         children: [
           Container(
@@ -351,12 +351,11 @@ class _Baris extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
-          // Peringkat 4-5 tetap menampilkan border avatar (ruang 26
-          // untuk bingkai 20/0,82) dan warna nama seperti 1-3; papan
-          // Clan menampilkan emblemnya saja.
+          // Sayap bingkai meluber jauh dari foto, jadi ruangnya dibuat
+          // lebih besar daripada foto supaya tidak terpotong/bertumpuk.
           SizedBox(
-            width: 26,
-            height: 26,
+            width: 36,
+            height: 36,
             child: data == null
                 ? null
                 : Center(
@@ -365,7 +364,7 @@ class _Baris extends StatelessWidget {
                         : AvatarPapan(
                             url: data.avatar,
                             nama: data.nama,
-                            size: 20,
+                            size: 18,
                             bingkai: data.bingkai,
                             userId: data.userId,
                           ),
