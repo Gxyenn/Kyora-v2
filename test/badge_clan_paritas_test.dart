@@ -17,6 +17,7 @@ import 'package:kyora/ui/widgets/clan_badge.dart';
 import 'package:kyora/ui/widgets/clan_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kyora/ui/widgets/clan_aliran.dart';
 
 CloudApi cloudPalsu(Map<String, Object?> rute) => CloudApi(
   appToken: 'token-test',
