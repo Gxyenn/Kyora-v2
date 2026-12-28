@@ -1241,12 +1241,10 @@ class _DialogKoleksi extends StatelessWidget {
   const _DialogKoleksi({
     required this.judul,
     this.isi,
-    this.anak,
     required this.tombol,
   });
   final String judul;
   final String? isi;
-  final Widget? anak;
   final List<
     ({String label, Color latar, Color teks, bool bold, Object? hasil})
   >
@@ -1298,7 +1296,6 @@ class _DialogKoleksi extends StatelessWidget {
                   height: 17 / 12,
                 ),
               ),
-            ?anak,
             const SizedBox(height: 20),
             Row(
               spacing: 10,
