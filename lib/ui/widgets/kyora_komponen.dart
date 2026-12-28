@@ -516,6 +516,8 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
         animation: _fase,
         builder: (_, _) => CustomPaint(
           painter: _PelukisSkeleton(
+            context,
+            MediaQuery.sizeOf(context).width,
             _fase.value,
             widget.borderRadius ?? BorderRadius.circular(widget.radius),
             widget.dasar,
@@ -528,7 +530,15 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
 }
 
 class _PelukisSkeleton extends CustomPainter {
-  _PelukisSkeleton(this.fase, this.radius, this.dasar);
+  _PelukisSkeleton(
+    this.konteks,
+    this.lebarLayar,
+    this.fase,
+    this.radius,
+    this.dasar,
+  );
+  final BuildContext konteks;
+  final double lebarLayar;
   final double fase;
   final BorderRadius radius;
   final Color dasar;
@@ -540,10 +550,14 @@ class _PelukisSkeleton extends CustomPainter {
     canvas.drawRRect(rrect, Paint()..color = dasar);
     canvas.save();
     canvas.clipRRect(rrect);
-    // Satu pita kilau selebar 55% balok melintas kiri→kanan lalu jeda
-    // sebentar di luar balok sebelum putaran berikutnya.
-    final lebarPita = math.max(size.width * 0.55, 1.0);
-    final x = -lebarPita + (size.width + lebarPita * 1.6) * fase;
+    // Satu gelombang kilau menyapu seluruh layar: posisi pita dihitung di
+    // koordinat layar, jadi semua balok di halaman mana pun bergerak serempak.
+    final kotak = konteks.findRenderObject();
+    final asal = kotak is RenderBox && kotak.attached
+        ? kotak.localToGlobal(Offset.zero).dx
+        : 0.0;
+    final lebarPita = math.max(lebarLayar * 0.55, 1.0);
+    final x = -lebarPita + (lebarLayar + lebarPita * 1.6) * fase - asal;
     final rect = Rect.fromLTWH(x, 0, lebarPita, size.height);
     canvas.drawRect(
       rect,

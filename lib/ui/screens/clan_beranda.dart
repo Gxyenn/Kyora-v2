@@ -1782,39 +1782,38 @@ class ChipPilihClan extends StatelessWidget {
 }
 
 /// Skeleton daftar clan (`ClanSkeletonList` Kotlin): baris 74 radius 20.
-class ClanSkeletonList extends StatefulWidget {
+class ClanSkeletonList extends StatelessWidget {
   const ClanSkeletonList({super.key, this.rows = 4});
   final int rows;
-  @override
-  State<ClanSkeletonList> createState() => _ClanSkeletonListState();
-}
-
-class _ClanSkeletonListState extends State<ClanSkeletonList>
-    with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => Column(
     spacing: 10,
     children: [
-      for (var i = 0; i < widget.rows; i++)
-        AnimatedBuilder(
-          animation: _c,
-          builder: (_, _) => Container(
-            height: 74,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .04 + .05 * _c.value),
-              borderRadius: BorderRadius.circular(20),
-            ),
+      for (var i = 0; i < rows; i++)
+        Container(
+          height: 74,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(
+            children: [
+              Skeleton(width: 46, height: 46, radius: 15),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Skeleton(width: 130, height: 13, radius: 6),
+                    SizedBox(height: 9),
+                    Skeleton(width: 90, height: 10, radius: 5),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
     ],

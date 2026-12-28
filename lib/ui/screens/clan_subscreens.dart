@@ -1688,7 +1688,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     final isi = _loading && info == null
         ? const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: AnimeListSkeleton(count: 3),
+            child: ClanSkeletonList(rows: 3),
           )
         : info == null
         ? Padding(

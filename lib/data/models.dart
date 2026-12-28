@@ -1657,6 +1657,12 @@ class InboxItem {
   bool get isAffinity => kind == 'affinity';
   bool get isFriend => kind == 'friend';
 
+  /// Di-tag di chat; [refSlug] id room atau `clan`, [replyId] id pesannya.
+  bool get isTag => kind == 'tag';
+
+  /// Giveaway Premium di Chat Global; [refSlug] id room.
+  bool get isGiveaway => kind == 'giveaway';
+
   /// Kabar episode/chapter baru judul bookmark; [refSlug] slug detail
   /// bertanda mode, [refId] kunci dedup peristiwa update-nya.
   bool get isUpdate => kind == 'update';

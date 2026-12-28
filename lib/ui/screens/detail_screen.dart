@@ -1303,13 +1303,13 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             ),
             SizedBox(height: 10),
             if (_memuatKualitas)
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: K.accent,
-                ),
+              const Row(
+                spacing: 8,
+                children: [
+                  Skeleton(width: 64, height: 36, radius: 18),
+                  Skeleton(width: 64, height: 36, radius: 18),
+                  Skeleton(width: 64, height: 36, radius: 18),
+                ],
               )
             else if (_pilihan.isEmpty)
               const Text('—', style: TextStyle(color: K.muted, fontSize: 14))

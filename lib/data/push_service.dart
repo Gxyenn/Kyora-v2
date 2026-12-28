@@ -320,6 +320,24 @@ class PushService {
           dariPeran: p.peran,
           dariFrame: p.bingkai,
         );
+      case 'tag_chat' || 'giveaway_global':
+        // Sedang di room itu (atau giveaway sendiri): tidak perlu dicatat.
+        if (_ditekan(p)) return;
+        final tag = p.jenis == 'tag_chat';
+        await kotak.tambah(
+          jenis: tag ? 'tag' : 'giveaway',
+          judul: judul,
+          isi: isi,
+          // Tag di clan dibuka lewat layar Clan; selain itu id room.
+          slugEpisode: tag && p.lokasi == 'clan' ? 'clan' : p.room,
+          pesanId: p.pesan,
+          komentarId: p.eventId,
+          dariId: p.dari,
+          dariNama: p.nama,
+          dariAvatar: p.avatar,
+          dariPeran: p.peran,
+          dariFrame: p.bingkai,
+        );
       case 'afinitas':
         if (p.aksi == 'request') {
           await kotak.tambahPermintaan(

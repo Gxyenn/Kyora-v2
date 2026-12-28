@@ -16,6 +16,7 @@ import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
 import 'chat_manager_screen.dart';
+import 'clan_screen.dart';
 import 'detail_screen.dart';
 import 'episode_open.dart';
 import 'global_chat_screen.dart';
@@ -128,6 +129,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
       );
+    } else if (item.isTag && item.refSlug == 'clan') {
+      await openPage(context, const ClanScreen());
+    } else if (item.isTag || item.isGiveaway) {
+      await openPage(
+        context,
+        GlobalChatScreen(
+          roomId: item.refSlug.isEmpty ? null : item.refSlug,
+          pesanAwal: item.replyId.isEmpty ? null : item.replyId,
+        ),
+      );
     } else if (item.isFriend) {
       await openPage(context, const ChatManagerScreen());
     } else if (item.isAffinity) {
@@ -155,14 +166,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   bool _titik(int tab) => switch (tab) {
     0 => _unread > 0,
-    1 => _items.any((i) => i.isReply && !i.isRead),
+    1 => _items.any((i) => (i.isReply || i.isTag) && !i.isRead),
     2 => _items.any((i) => i.isFriend && !i.isRead),
     3 => _items.any((i) => i.isAffinity && !i.isRead),
     _ => false,
   };
 
   List<InboxItem> _untukTab(int tab) => switch (tab) {
-    1 => _items.where((i) => i.isReply).toList(),
+    1 => _items.where((i) => i.isReply || i.isTag).toList(),
     2 => _items.where((i) => i.isFriend).toList(),
     3 => _items.where((i) => i.isAffinity).toList(),
     _ => _items,
@@ -243,7 +254,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: _loading
                   ? ListView(
                       padding: EdgeInsets.fromLTRB(pad, 12, pad, 28),
-                      children: const [AnimeListSkeleton(count: 5)],
+                      children: const [_NotifSkeleton()],
                     )
                   : PageView.builder(
                       controller: _pager,
@@ -507,6 +518,45 @@ class _Pil extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Kerangka seukuran [_NotifTile]: avatar, judul, dan dua baris isi.
+class _NotifSkeleton extends StatelessWidget {
+  const _NotifSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 10,
+    children: [
+      for (var i = 0; i < 6; i++)
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: K.surface,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Skeleton(width: 42, height: 42, radius: 21),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Skeleton(width: 150, height: 13, radius: 6),
+                    SizedBox(height: 10),
+                    Skeleton(height: 11, radius: 5),
+                    SizedBox(height: 7),
+                    Skeleton(width: 120, height: 11, radius: 5),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
   );
 }
 

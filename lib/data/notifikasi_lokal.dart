@@ -64,6 +64,8 @@ class NotifikasiLokal {
     required String dariAvatar,
     required String dariPeran,
     required String dariFrame,
+    String jenis = 'reply',
+    String pesanId = '',
     int? waktu,
   }) async {
     if (komentarId.isNotEmpty) {
@@ -75,7 +77,8 @@ class NotifikasiLokal {
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     final item = InboxItem(
       id: 'lokal-$sekarang-${1000 + _acak.nextInt(9000)}',
-      kind: 'reply',
+      kind: jenis,
+      replyId: pesanId,
       title: judul,
       body: isi,
       refId: komentarId,
