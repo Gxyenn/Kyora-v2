@@ -241,6 +241,68 @@ double faseWarnaNama(Duration berlalu, int periodeMs) {
   return (ms % periodeMs) / periodeMs;
 }
 
+
+/// Apakah rune termasuk emote/emoji (termasuk ZWJ, variation selector,
+/// skin tone, dan bendera) — segmen ini tidak boleh kena shader warna
+/// nama, kalau tidak emote berubah jadi siluet berwarna.
+bool _runeEmote(int r) =>
+    (r >= 0x1F000 && r <= 0x1FAFF) ||
+    (r >= 0x2600 && r <= 0x27BF) ||
+    (r >= 0x2300 && r <= 0x23FF) ||
+    (r >= 0x2B00 && r <= 0x2BFF) ||
+    r == 0xFE0F ||
+    r == 0x200D ||
+    r == 0x20E3 ||
+    r == 0x203C ||
+    r == 0x2049 ||
+    r == 0x3030 ||
+    r == 0x303D ||
+    r == 0x3297 ||
+    r == 0x3299;
+
+/// Pecah nama jadi segmen (teks, emote?): huruf biasa kena warna nama,
+/// emote tampil apa adanya dengan warna aslinya.
+List<(String, bool)> segmenEmoteNama(String teks) {
+  final runes = teks.runes.toList();
+  final hasil = <(String, bool)>[];
+  var awal = 0;
+  bool emoteDi(int i) {
+    final r = runes[i];
+    if (_runeEmote(r)) return true;
+    // Keycap: digit/#/* diikuti variation selector + U+20E3.
+    if ((r >= 0x30 && r <= 0x39) || r == 0x23 || r == 0x2A) {
+      for (var j = i + 1; j < runes.length && j <= i + 2; j++) {
+        if (runes[j] == 0x20E3) return true;
+      }
+    }
+    return false;
+  }
+
+  for (var i = 1; i <= runes.length; i++) {
+    if (i == runes.length || emoteDi(i) != emoteDi(awal)) {
+      hasil.add((
+        String.fromCharCodes(runes.sublist(awal, i)),
+        emoteDi(awal),
+      ));
+      awal = i;
+    }
+  }
+  return hasil;
+}
+
+/// Warna palet pada posisi [u] (0..1 selebar nama) dengan fase alir
+/// [fase]: gradasi selalu pas selebar nama — semua warna palet terbagi
+/// rata ke semua huruf — dan alirannya menggeser warna secara siklik,
+/// bukan mengulang tile yang memotong warna di huruf terakhir.
+Color sampelPaletNama(List<Color> warna, double u, double fase) {
+  if (warna.length < 2) return warna.first;
+  final n = warna.length;
+  final indeks = (u * (n - 1) + fase * n) % n;
+  final i = indeks.floor();
+  final f = indeks - i;
+  return Color.lerp(warna[i], warna[(i + 1) % n], f)!;
+}
+
 /// Nama pengguna dengan warna/gradasi hasil gacha (`NamaBerwarna` +
 /// `Modifier.warnaNama` Kotlin): palet mengalir kiri→kanan (panjang 1.3×
 /// lebar, tile ulang) ditambah sapuan kilau di atas huruf. Warna polos
@@ -278,7 +340,6 @@ class _NamaWarnaState extends State<NamaWarna>
 
   late final Ticker _ticker = createTicker(_detak);
   int _langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
-  double _lebar = 48;
 
   bool get _bergerak =>
       widget.animasi &&
@@ -336,61 +397,96 @@ class _NamaWarnaState extends State<NamaWarna>
   Widget build(BuildContext context) {
     final warna = katalogWarnaNama[widget.id]?.$2;
     if (warna == null) return _teks(widget.cadangan);
-    final polos = warna.length < 2;
     final timing = timingWarnaNama(widget.id);
-    Widget lapis(double faseAlir, double faseKilap) {
-      final dasar = ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (r) {
-          _lebar = math.max(r.width, 48);
-          final panjang = _lebar * 1.3;
-          final palet = polos
-              ? [warna.first, warna.first]
-              : [...warna, warna.first];
-          return LinearGradient(
-            colors: palet,
-            tileMode: TileMode.repeated,
-            transform: _GeserNama(polos ? 0 : faseAlir * panjang, panjang),
-          ).createShader(Rect.fromLTWH(0, 0, panjang, r.height));
-        },
-        child: _teks(Colors.white),
+    final gaya = TextStyle(
+      fontSize: widget.ukuran,
+      fontWeight: widget.berat ?? widget.fontWeight,
+      height: 1.15,
+    );
+    final segmen = segmenEmoteNama(widget.teks);
+
+    Widget lapis(double faseAlir, double faseKilap, double lebar) {
+      // Gradasi dasar: stops rata selebar nama persis, warna disampel
+      // siklik menurut fase — pas di semua huruf termasuk descender
+      // (y/g/j/p/q) karena shader-nya setinggi baris penuh.
+      final n = math.max(warna.length, 2);
+      final shaderDasar = LinearGradient(
+        colors: [
+          for (var i = 0; i < n; i++)
+            sampelPaletNama(warna, i / (n - 1), faseAlir),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, lebar, widget.ukuran * 1.15));
+      // Sapuan kilau setinggi baris penuh (dulu setengah, jadi ekor
+      // huruf seperti y tidak kena kilau dan terlihat beda sendiri).
+      final x = (faseKilap * 2.2 - .6) * lebar;
+      final shaderKilap = LinearGradient(
+        colors: [
+          Colors.transparent,
+          Colors.white.withValues(alpha: timing.kilapAlpha),
+          Colors.transparent,
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        transform: _GeserNama(x, lebar * .45),
+      ).createShader(Rect.fromLTWH(0, 0, lebar * .45, widget.ukuran * 1.15));
+
+      RichText teksLapis(Shader shader, {required bool kilap}) => RichText(
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: widget.textAlign ?? TextAlign.start,
+        text: TextSpan(
+          style: gaya,
+          children: [
+            for (final (teks, emote) in segmen)
+              TextSpan(
+                text: teks,
+                style: emote
+                    ? TextStyle(
+                        // Emote tampil dengan warna aslinya; di lapis
+                        // kilau dibuat transparan supaya tidak dobel.
+                        color: kilap ? Colors.transparent : widget.cadangan,
+                      )
+                    : TextStyle(foreground: Paint()..shader = shader),
+              ),
+          ],
+        ),
       );
-      final x = (faseKilap * 2.2 - .6) * _lebar;
       return Stack(
         children: [
-          dasar,
-          Positioned.fill(
-            child: ShaderMask(
-              blendMode: BlendMode.srcIn,
-              shaderCallback: (r) => LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  Colors.white.withValues(alpha: timing.kilapAlpha),
-                  Colors.transparent,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                transform: _GeserNama(x, _lebar * .45),
-              ).createShader(Rect.fromLTWH(0, 0, _lebar * .45, r.height * .5)),
-              child: _teks(Colors.white),
-            ),
-          ),
+          teksLapis(shaderDasar, kilap: false),
+          Positioned.fill(child: teksLapis(shaderKilap, kilap: true)),
         ],
       );
     }
 
-    if (!_bergerak) return lapis(.08, .08);
-    // Fase dari langkah monotonik terkuantisasi 30fps (_detak), bukan
-    // jam dinding: tidak melompat saat jam sistem berubah dan rebuild
-    // dibatasi 30x/detik berapa pun refresh rate layar.
-    final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
-    return lapis(
-      faseWarnaNama(berlalu, timing.alirMs),
-      faseWarnaNama(berlalu, timing.kilapMs),
+    return LayoutBuilder(
+      builder: (_, batas) {
+        // Lebar teks sebenarnya (atau lebar ruang bila terpotong
+        // ellipsis) supaya gradasi pas selebar nama yang tampil.
+        final pengukur = TextPainter(
+          text: TextSpan(text: widget.teks, style: gaya),
+          maxLines: 1,
+          textDirection: TextDirection.ltr,
+        )..layout();
+        var lebar = pengukur.width;
+        if (batas.maxWidth.isFinite) {
+          lebar = math.min(lebar, batas.maxWidth);
+        }
+        lebar = math.max(lebar, 1);
+        if (!_bergerak) return lapis(.08, .08, lebar);
+        // Fase dari langkah monotonik terkuantisasi 30fps (_detak), bukan
+        // jam dinding: tidak melompat saat jam sistem berubah dan rebuild
+        // dibatasi 30x/detik berapa pun refresh rate layar.
+        final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
+        return lapis(
+          faseWarnaNama(berlalu, timing.alirMs),
+          faseWarnaNama(berlalu, timing.kilapMs),
+          lebar,
+        );
+      },
     );
   }
 }
-
 class _GeserNama extends GradientTransform {
   const _GeserNama(this.dx, this.periode);
   final double dx, periode;

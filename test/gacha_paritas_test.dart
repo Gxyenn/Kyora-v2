@@ -73,6 +73,30 @@ void main() {
     });
   });
 
+  group('segmen emote & sampel palet nama', () {
+    test('emote dipisah dari huruf, keycap ikut emote', () {
+      expect(segmenEmoteNama('Gxyenn'), [('Gxyenn', false)]);
+      expect(segmenEmoteNama('Gxyenn🔥'), [('Gxyenn', false), ('🔥', true)]);
+      expect(segmenEmoteNama('🔥Gxyenn✨'), [
+        ('🔥', true),
+        ('Gxyenn', false),
+        ('✨', true),
+      ]);
+      expect(segmenEmoteNama('A1️⃣B'), [
+        ('A', false),
+        ('1️⃣', true),
+        ('B', false),
+      ]);
+    });
+
+    test('gradasi pas selebar nama: ujung = warna pertama & terakhir', () {
+      const palet = [Color(0xFFFF0000), Color(0xFF00FF00), Color(0xFF0000FF)];
+      expect(sampelPaletNama(palet, 0, 0), palet.first);
+      expect(sampelPaletNama(palet, 1, 0), palet.last);
+      expect(sampelPaletNama(palet, .5, 0), palet[1]);
+    });
+  });
+
   group('warna clan dari id (hashCode Java)', () {
     test('palet floorMod hash', () {
       // hashCode Java: clan1=94742683 (%5=3 emas), abc=96354 (%5=4),
