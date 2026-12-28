@@ -631,7 +631,9 @@ class CloudApi {
       (await call(
         value == null ? 'GET' : 'POST',
         '/comments/reaction',
-        query: value == null ? {'episode': episodeSlug, 'sub': ?sub} : null,
+        query: value == null
+            ? {'episode': episodeSlug, 'sub': ?sub}
+            : const {},
         body: value == null
             ? null
             : {'episode': episodeSlug, 'value': value, 'sub': sub},
