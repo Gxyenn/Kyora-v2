@@ -468,7 +468,6 @@ Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
 /// Dekorasi kartu baris anggota/kontributor, sama dengan kartu lain.
 BoxDecoration _dekorKacaBarisClan() => GayaClan.kartu();
 
-
 /// Pil Grade romawi dari total donasi (maks XXX).
 Widget _pilGradeClan(int grade) {
   final warna = grade >= 20
@@ -541,7 +540,12 @@ Widget _kolomStatistikClan(int totalDonated, int totalXp) => SizedBox(
         totalDonated,
         'Donasi Kyrstal',
       ),
-      _pilStatistikClan(KyoraIcons.star, K.gold, totalXp, 'Total XP kontribusi'),
+      _pilStatistikClan(
+        KyoraIcons.star,
+        K.gold,
+        totalXp,
+        'Total XP kontribusi',
+      ),
     ],
   ),
 );
@@ -1106,162 +1110,158 @@ Future<void> tampilSheetAnggotaClan(
     context,
     tinggiMaks: .85,
     builder: (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 30),
-          Center(
-            child: FramedAvatar(
-              url: member.avatarUrl,
-              size: 84,
-              frameId: member.avatarFrame,
-              userId: member.userId,
-            ),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 30),
+        Center(
+          child: FramedAvatar(
+            url: member.avatarUrl,
+            size: 84,
+            frameId: member.avatarFrame,
+            userId: member.userId,
           ),
-          const SizedBox(height: 34),
+        ),
+        const SizedBox(height: 34),
+        Text(
+          member.name,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        if (member.username.isNotEmpty)
           Text(
-            member.name,
+            '@${member.username}',
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: const TextStyle(color: K.muted, fontSize: 12),
           ),
-          if (member.username.isNotEmpty)
-            Text(
-              '@${member.username}',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: K.muted, fontSize: 12),
+        const SizedBox(height: 8),
+        Center(child: ChipRoleClan(member.role)),
+        const SizedBox(height: 14),
+        Row(
+          spacing: 8,
+          children: [
+            AngkaIntip(
+              'Kontribusi Kyrstal',
+              '${kontribusi?.totalDonated ?? 0}',
+              K.text,
             ),
+            AngkaIntip('Bergabung', waktuRelatifClan(member.joinedAt), K.text),
+          ],
+        ),
+        const SizedBox(height: 8),
+        MenuKelolaClan(
+          label: 'Lihat Profil',
+          ikon: KyoraIcons.person,
+          sub: 'Buka profil publik',
+          onTap: () {
+            Navigator.pop(sheet);
+            openPage(context, PublicProfileScreen(userId: member.userId));
+          },
+        ),
+        if (bisaUbahRole) ...[
           const SizedBox(height: 8),
-          Center(child: ChipRoleClan(member.role)),
-          const SizedBox(height: 14),
-          Row(
-            spacing: 8,
+          const JudulKelola('GANTI ROLE'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              AngkaIntip(
-                'Kontribusi Kyrstal',
-                '${kontribusi?.totalDonated ?? 0}',
-                K.text,
-              ),
-              AngkaIntip(
-                'Bergabung',
-                waktuRelatifClan(member.joinedAt),
-                K.text,
-              ),
+              for (final target in roleBisaDiberikanClan(roleSaya))
+                ChipPilihClan(
+                  labelRoleClan(target),
+                  aktif: member.role == target,
+                  onTap: () async {
+                    if (member.role == target) return;
+                    Navigator.pop(sheet);
+                    try {
+                      await cloud.setClanRole(clanId, member.userId, target);
+                      pesan('Role diperbarui');
+                      onChanged?.call();
+                    } catch (e) {
+                      pesan(e is AppFailure ? e.message : 'Gagal');
+                    }
+                  },
+                ),
             ],
+          ),
+        ],
+        if (member.userId != saya) ...[
+          const SizedBox(height: 8),
+          MenuKelolaClan(
+            label: 'Tambah Teman',
+            ikon: Icons.person_add_rounded,
+            sub: 'Kirim permintaan pertemanan',
+            onTap: () async {
+              Navigator.pop(sheet);
+              try {
+                await cloud.requestFriend(member.userId);
+                pesan('Permintaan teman dikirim');
+              } catch (e) {
+                pesan(e is AppFailure ? e.message : 'Gagal');
+              }
+            },
+          ),
+        ],
+        if (bisaKelola) ...[
+          const SizedBox(height: 8),
+          MenuKelolaClan(
+            label: 'Blacklist dari Clan',
+            ikon: KyoraIcons.lock,
+            sub: 'Dikeluarkan & tak bisa gabung sampai dicabut',
+            bahaya: true,
+            onTap: () async {
+              if (!await yakin(
+                'Blacklist ${member.name}? Dia dikeluarkan dan tidak bisa bergabung lagi sampai blacklist dicabut.',
+              )) {
+                return;
+              }
+              try {
+                await cloud.call(
+                  'POST',
+                  '/clan/$clanId/blacklist',
+                  body: {'user_id': member.userId, 'reason': ''},
+                );
+                pesan('${member.name} diblacklist');
+                onChanged?.call();
+                if (sheet.mounted) Navigator.pop(sheet);
+              } catch (e) {
+                pesan(e is AppFailure ? e.message : 'Gagal');
+              }
+            },
           ),
           const SizedBox(height: 8),
           MenuKelolaClan(
-            label: 'Lihat Profil',
-            ikon: KyoraIcons.person,
-            sub: 'Buka profil publik',
-            onTap: () {
-              Navigator.pop(sheet);
-              openPage(context, PublicProfileScreen(userId: member.userId));
+            label: 'Keluarkan dari Clan',
+            ikon: KyoraIcons.lock,
+            sub: 'Butuh konfirmasi',
+            bahaya: true,
+            onTap: () async {
+              if (!await yakin('Keluarkan ${member.name} dari clan?')) {
+                return;
+              }
+              try {
+                final pending = await cloud.kickClanMember(
+                  clanId,
+                  member.userId,
+                );
+                pesan(
+                  pending
+                      ? 'Permintaan kick dikirim untuk ditinjau Leader'
+                      : 'Anggota dikeluarkan',
+                );
+                onChanged?.call();
+                if (sheet.mounted) Navigator.pop(sheet);
+              } catch (e) {
+                pesan(e is AppFailure ? e.message : 'Gagal');
+              }
             },
           ),
-          if (bisaUbahRole) ...[
-            const SizedBox(height: 8),
-            const JudulKelola('GANTI ROLE'),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final target in roleBisaDiberikanClan(roleSaya))
-                  ChipPilihClan(
-                    labelRoleClan(target),
-                    aktif: member.role == target,
-                    onTap: () async {
-                      if (member.role == target) return;
-                      Navigator.pop(sheet);
-                      try {
-                        await cloud.setClanRole(clanId, member.userId, target);
-                        pesan('Role diperbarui');
-                        onChanged?.call();
-                      } catch (e) {
-                        pesan(e is AppFailure ? e.message : 'Gagal');
-                      }
-                    },
-                  ),
-              ],
-            ),
-          ],
-          if (member.userId != saya) ...[
-            const SizedBox(height: 8),
-            MenuKelolaClan(
-              label: 'Tambah Teman',
-              ikon: Icons.person_add_rounded,
-              sub: 'Kirim permintaan pertemanan',
-              onTap: () async {
-                Navigator.pop(sheet);
-                try {
-                  await cloud.requestFriend(member.userId);
-                  pesan('Permintaan teman dikirim');
-                } catch (e) {
-                  pesan(e is AppFailure ? e.message : 'Gagal');
-                }
-              },
-            ),
-          ],
-          if (bisaKelola) ...[
-            const SizedBox(height: 8),
-            MenuKelolaClan(
-              label: 'Blacklist dari Clan',
-              ikon: KyoraIcons.lock,
-              sub: 'Dikeluarkan & tak bisa gabung sampai dicabut',
-              bahaya: true,
-              onTap: () async {
-                if (!await yakin(
-                  'Blacklist ${member.name}? Dia dikeluarkan dan tidak bisa bergabung lagi sampai blacklist dicabut.',
-                )) {
-                  return;
-                }
-                try {
-                  await cloud.call(
-                    'POST',
-                    '/clan/$clanId/blacklist',
-                    body: {'user_id': member.userId, 'reason': ''},
-                  );
-                  pesan('${member.name} diblacklist');
-                  onChanged?.call();
-                  if (sheet.mounted) Navigator.pop(sheet);
-                } catch (e) {
-                  pesan(e is AppFailure ? e.message : 'Gagal');
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-            MenuKelolaClan(
-              label: 'Keluarkan dari Clan',
-              ikon: KyoraIcons.lock,
-              sub: 'Butuh konfirmasi',
-              bahaya: true,
-              onTap: () async {
-                if (!await yakin('Keluarkan ${member.name} dari clan?')) {
-                  return;
-                }
-                try {
-                  final pending = await cloud.kickClanMember(
-                    clanId,
-                    member.userId,
-                  );
-                  pesan(
-                    pending
-                        ? 'Permintaan kick dikirim untuk ditinjau Leader'
-                        : 'Anggota dikeluarkan',
-                  );
-                  onChanged?.call();
-                  if (sheet.mounted) Navigator.pop(sheet);
-                } catch (e) {
-                  pesan(e is AppFailure ? e.message : 'Gagal');
-                }
-              },
-            ),
-          ],
         ],
+      ],
     ),
   );
 }
@@ -1406,10 +1406,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
                   alignment: Alignment.topLeft,
                   child: Text(
                     _galat!,
-                    style: const TextStyle(
-                      color: K.destructive,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: K.destructive, fontSize: 13),
                   ),
                 )
               : _items.isEmpty
@@ -1604,23 +1601,33 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                       vertical: 14,
                     ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       borderSide: BorderSide.none,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       borderSide: BorderSide.none,
                     ),
                     errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       borderSide: BorderSide.none,
                     ),
                     focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -2474,9 +2481,7 @@ class _ClanSayaBerandaState extends State<ClanSayaBeranda> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: (diklaim ? K.success : K.gold).withValues(
-                    alpha: .14,
-                  ),
+                  color: (diklaim ? K.success : K.gold).withValues(alpha: .14),
                   borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                 ),
                 child: Icon(

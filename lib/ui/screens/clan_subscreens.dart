@@ -1014,7 +1014,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
       ],
     );
     if (widget.tertanam) return isi;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Container(
@@ -1286,7 +1286,7 @@ class _ClanHallScreenState extends State<ClanHallScreen> {
   Widget build(BuildContext context) {
     final d = _data;
     final r = d?.room;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Clan Hall · ${widget.clanName}'),
@@ -1979,7 +1979,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
             ],
           );
     if (widget.tertanam) return isi;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: K.background,
       appBar: AppBar(title: const Text('Gacha Clan')),
       body: isi,
@@ -2556,7 +2556,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
   @override
   Widget build(BuildContext context) {
     final d = _data;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: K.background,
       appBar: AppBar(title: const Text('Kas Clan')),
       body: _loading
@@ -2678,7 +2678,9 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                             decoration: BoxDecoration(
                               color: (t.amount >= 0 ? K.success : K.rose)
                                   .withValues(alpha: .14),
-                              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                              borderRadius: BorderRadius.circular(
+                                GayaClan.radiusKontrol,
+                              ),
                             ),
                             child: Icon(
                               t.amount >= 0

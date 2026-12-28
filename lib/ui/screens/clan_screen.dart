@@ -180,7 +180,7 @@ class _ClanScreenState extends State<ClanScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _kembali();
       },
-      child: Scaffold(
+      child: ScaffoldClan(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(judul),
@@ -536,10 +536,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                         ),
                         Text(
                           'Diundang oleh ${inv.inviterName} · ${waktuRelatifClan(inv.createdAt)}',
-                          style: const TextStyle(
-                            color: K.muted,
-                            fontSize: 11,
-                          ),
+                          style: const TextStyle(color: K.muted, fontSize: 11),
                         ),
                       ],
                     ),
@@ -956,7 +953,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
     final p = _profil;
     final cloud = context.read<AppState>().cloud;
     final online = _members.where((m) => m.online).length;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Clan')),
       body: _loading && p == null
@@ -1006,9 +1003,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                           _kontribusi[m.userId]?.totalDonated ??
                           0,
                       clan: p.clan,
-                      levelClan: p.clan.unlockAll
-                          ? p.clan.levelBadge
-                          : p.level,
+                      levelClan: p.clan.unlockAll ? p.clan.levelBadge : p.level,
                       onTap: () {
                         if (_isMyClan && _me != null) {
                           tampilSheetAnggotaClan(

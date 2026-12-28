@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
+import 'clan_efek.dart';
+import 'clan_gaya.dart';
 
 const emasClan = Color(0xFFF5B301);
 
@@ -311,9 +313,10 @@ String ribuan(int n) =>
 
 /// Pembaca path SVG (M L H V C S Q T A Z) untuk gambar emblem.
 Path bacaPath(String d) {
-  final t = RegExp(
-    r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)',
-  ).allMatches(d).map((m) => m[0]!).toList();
+  final t = RegExp(r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)')
+      .allMatches(d)
+      .map((m) => m[0]!)
+      .toList();
   final p = Path()..fillType = PathFillType.evenOdd;
   var i = 0;
   var cmd = '';
@@ -872,9 +875,8 @@ void _gambarMotif(
         pusat,
         r * .76,
         Paint()
-          ..shader = RadialGradient(
-            colors: [Colors.white, terang, warna],
-          ).createShader(Rect.fromCircle(center: pusat, radius: r * .76)),
+          ..shader = RadialGradient(colors: [Colors.white, terang, warna])
+              .createShader(Rect.fromCircle(center: pusat, radius: r * .76)),
       );
   }
 }
@@ -1514,14 +1516,6 @@ class _PlatClanState extends State<PlatClan>
   _GayaWarna? get _gaya =>
       _gayaWarnaClan[widget.warnaHex?.trim().toUpperCase()];
 
-  bool get _perluAnimasi =>
-      _gaya != null ||
-      ornamenBadgeClan(
-        indeksStyle: _indeksStyle,
-        emblem: widget.emblem,
-        warnaHex: widget.warnaHex ?? '',
-      ).kilauPita;
-
   Duration get _durasi {
     final gaya = _gaya;
     if (gaya != null) return Duration(milliseconds: gaya.durasiMs);
@@ -1535,13 +1529,14 @@ class _PlatClanState extends State<PlatClan>
           ? 2400
           : o.mythic
           ? 3000
-          : 3800,
+          // Makin tinggi style makin lincah.
+          : 4200 - _indeksStyle.clamp(0, 14) * 100,
     );
   }
 
   void _sinkronAnimasi() {
     final diam = MediaQuery.disableAnimationsOf(context);
-    if (diam || !_perluAnimasi) {
+    if (diam) {
       _kontrol?.stop();
       return;
     }
@@ -1618,7 +1613,7 @@ class _PlatClanState extends State<PlatClan>
     final lebarTeks = math.max(tinggi * .72, pengukur.width);
     final lebarTotal =
         ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44;
-    final diam = MediaQuery.disableAnimationsOf(context) || !_perluAnimasi;
+    final diam = MediaQuery.disableAnimationsOf(context);
     Widget isi(double fase) => SizedBox(
       width: lebarTotal,
       height: tinggi,
@@ -1671,9 +1666,11 @@ class _PlatClanState extends State<PlatClan>
     );
     final kontrol = _kontrol;
     if (diam || kontrol == null) return isi(0);
-    return AnimatedBuilder(
-      animation: kontrol,
-      builder: (_, _) => isi(kontrol.value),
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: kontrol,
+        builder: (_, _) => isi(kontrol.value),
+      ),
     );
   }
 }
@@ -1723,6 +1720,17 @@ class _PlatClanPainter extends CustomPainter {
     const perakTua = Color(0xFF94A3B8);
     final warnaTerang = Color.lerp(warnaDasar, Colors.white, .34)!;
     final warnaGelap = Color.lerp(warnaDasar, Colors.black, .28)!;
+
+    efekTierClan(
+      canvas,
+      size,
+      belakang: true,
+      style: indeksStyle,
+      pusat: pusat,
+      r: medaliR,
+      fase: fase,
+      warna: warnaDasar,
+    );
 
     // Sayap emas melengkung di kiri medali (tingkat 4/Imortal/Mythic).
     if (ornamen.sayapEmas) {
@@ -2034,6 +2042,16 @@ class _PlatClanPainter extends CustomPainter {
       Color.lerp(warnaDasar, Colors.white, .18)!,
       denyut,
     );
+    efekTierClan(
+      canvas,
+      size,
+      belakang: false,
+      style: indeksStyle,
+      pusat: pusat,
+      r: medaliR,
+      fase: fase,
+      warna: warnaDasar,
+    );
   }
 
   @override
@@ -2059,10 +2077,7 @@ class KartuClan extends StatelessWidget {
     width: double.infinity,
     margin: const EdgeInsets.only(bottom: 12),
     padding: EdgeInsets.all(padding),
-    decoration: BoxDecoration(
-      color: const Color(0x0DFFFFFF),
-      borderRadius: BorderRadius.circular(18),
-    ),
+    decoration: GayaClan.kartu(),
     child: child,
   );
 }
@@ -2101,7 +2116,7 @@ class IkonClan extends StatelessWidget {
     height: 38,
     decoration: BoxDecoration(
       color: (warna ?? K.accent).withValues(alpha: .18),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     ),
     child: Icon(ikon, size: 19, color: warna ?? K.accent),
   );

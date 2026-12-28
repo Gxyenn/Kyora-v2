@@ -402,9 +402,13 @@ class _ClanKelolaState extends State<ClanKelola> {
                       color: dilihat == i
                           ? K.accent.withValues(alpha: .22)
                           : K.kartuTipis,
-                      borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                      borderRadius: BorderRadius.circular(
+                        GayaClan.radiusKontrol,
+                      ),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                        borderRadius: BorderRadius.circular(
+                          GayaClan.radiusKontrol,
+                        ),
                         onTap: () {
                           setState(() => _dilihat = i);
                           if (bisaPilih) _pilihBadge(levelAwalStyleClan(i));
@@ -617,10 +621,7 @@ class _ClanKelolaState extends State<ClanKelola> {
           onSelect: (k) => setState(() => _jenisEmblem = k),
         ),
         if (_memuat)
-          const Text(
-            'Memuat…',
-            style: TextStyle(color: K.muted, fontSize: 12),
-          )
+          const Text('Memuat…', style: TextStyle(color: K.muted, fontSize: 12))
         else if (_galatKoleksi != null)
           InkWell(
             onTap: _muat,
@@ -1142,11 +1143,11 @@ class _ClanKelolaState extends State<ClanKelola> {
                         spacing: 2,
                         children: [
                           NamaWarna(
-m.name,
-id: idWarnaNama(m.avatarFrame),
-cadangan: K.text,
-ukuran: 14,
-),
+                            m.name,
+                            id: idWarnaNama(m.avatarFrame),
+                            cadangan: K.text,
+                            ukuran: 14,
+                          ),
                           if (m.publicId.isNotEmpty)
                             Text(
                               '#${m.publicId}',
@@ -1235,11 +1236,7 @@ ukuran: 14,
           ),
           Text(
             'Harga ${ribuan(_config.memberSlotPrice)} Kyrstal per 1 slot, dipotong dari Kas Clan${saldo != null ? ' (saldo ${ribuan(saldo)})' : ''}.',
-            style: const TextStyle(
-              color: K.muted,
-              fontSize: 13,
-              height: 1.4,
-            ),
+            style: const TextStyle(color: K.muted, fontSize: 13, height: 1.4),
           ),
           if (sisaBeli == 0)
             const Text(
@@ -1358,11 +1355,11 @@ ukuran: 14,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   NamaWarna(
-nama,
-id: idWarnaNama(frame),
-cadangan: K.text,
-ukuran: 14,
-),
+                    nama,
+                    id: idWarnaNama(frame),
+                    cadangan: K.text,
+                    ukuran: 14,
+                  ),
                   Text(
                     sub,
                     maxLines: 1,
@@ -1483,11 +1480,11 @@ ukuran: 14,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           NamaWarna(
-r.name,
-id: idWarnaNama(r.frame),
-cadangan: K.text,
-ukuran: 14,
-),
+                            r.name,
+                            id: idWarnaNama(r.frame),
+                            cadangan: K.text,
+                            ukuran: 14,
+                          ),
                           Text(
                             'Diajukan oleh ${r.requesterName} · ${waktuRelatifClan(r.createdAt)}',
                             maxLines: 1,
@@ -1579,11 +1576,11 @@ ukuran: 14,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         NamaWarna(
-c.name,
-id: idWarnaNama(c.frame),
-cadangan: K.text,
-ukuran: 15,
-),
+                          c.name,
+                          id: idWarnaNama(c.frame),
+                          cadangan: K.text,
+                          ukuran: 15,
+                        ),
                         if (c.username.isNotEmpty)
                           Text(
                             '@${c.username}',
@@ -1691,22 +1688,22 @@ ukuran: 15,
                 child: Row(
                   children: [
                     _avatar(
-textOf(u['avatar_url']),
-38,
-textOf(u['user_id']),
-textOf(u['avatar_frame']),
-),
+                      textOf(u['avatar_url']),
+                      38,
+                      textOf(u['user_id']),
+                      textOf(u['avatar_frame']),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           NamaWarna(
-textOf(u['name'], 'Pengguna'),
-id: idWarnaNama(textOf(u['avatar_frame'])),
-cadangan: K.text,
-ukuran: 14,
-),
+                            textOf(u['name'], 'Pengguna'),
+                            id: idWarnaNama(textOf(u['avatar_frame'])),
+                            cadangan: K.text,
+                            ukuran: 14,
+                          ),
                           Text(
                             [
                                   if (textOf(u['username']).isNotEmpty)
@@ -1790,10 +1787,7 @@ ukuran: 14,
             style: TextStyle(color: K.muted, fontSize: 13),
           )
         else if (_blacklist.isEmpty && kata.length < 2)
-          const KosongKelola(
-            'Blacklist kosong.',
-            ikon: Icons.block_rounded,
-          )
+          const KosongKelola('Blacklist kosong.', ikon: Icons.block_rounded)
         else
           for (final b in _blacklist)
             Container(
@@ -1802,22 +1796,22 @@ ukuran: 14,
               child: Row(
                 children: [
                   _avatar(
-textOf(b['avatar_url']),
-38,
-textOf(b['user_id']),
-textOf(b['avatar_frame']),
-),
+                    textOf(b['avatar_url']),
+                    38,
+                    textOf(b['user_id']),
+                    textOf(b['avatar_frame']),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         NamaWarna(
-textOf(b['name'], 'Pengguna'),
-id: idWarnaNama(textOf(b['avatar_frame'])),
-cadangan: K.text,
-ukuran: 14,
-),
+                          textOf(b['name'], 'Pengguna'),
+                          id: idWarnaNama(textOf(b['avatar_frame'])),
+                          cadangan: K.text,
+                          ukuran: 14,
+                        ),
                         Text(
                           '${textOf(b['reason']).isNotEmpty ? '${textOf(b['reason'])} · ' : ''}${waktuRelatifClan(textOf(b['created_at']))}',
                           maxLines: 1,
@@ -1901,11 +1895,11 @@ ukuran: 14,
                               children: [
                                 Flexible(
                                   child: NamaWarna(
-m.name,
-id: idWarnaNama(m.avatarFrame),
-cadangan: K.text,
-ukuran: 14,
-),
+                                    m.name,
+                                    id: idWarnaNama(m.avatarFrame),
+                                    cadangan: K.text,
+                                    ukuran: 14,
+                                  ),
                                 ),
                                 if (m.publicId.isNotEmpty)
                                   Flexible(
@@ -1953,11 +1947,11 @@ ukuran: 14,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   NamaWarna(
-calon.name,
-id: idWarnaNama(calon.avatarFrame),
-cadangan: K.text,
-ukuran: 14,
-),
+                    calon.name,
+                    id: idWarnaNama(calon.avatarFrame),
+                    cadangan: K.text,
+                    ukuran: 14,
+                  ),
                   Text(
                     'Akan menjadi Leader clan ${clan.name}.',
                     maxLines: 2,

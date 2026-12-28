@@ -112,7 +112,7 @@ class _ClanManageScreenState extends State<ClanManageScreen> {
             ],
           );
     if (widget.tertanam) return isi;
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Kelola Clan')),
       body: isi,
@@ -161,11 +161,7 @@ class _BilahTabKelola extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 7,
             children: [
-              Icon(
-                ikon,
-                size: 17,
-                color: terpilih ? Colors.white : K.accent,
-              ),
+              Icon(ikon, size: 17, color: terpilih ? Colors.white : K.accent),
               Text(
                 label,
                 maxLines: 1,
@@ -318,90 +314,92 @@ class _SemuaTabKelola extends StatelessWidget {
                       ? GayaClan.kartuUtama()
                       : GayaClan.kartu(),
                   child: Material(
-                  type: MaterialType.transparency,
-                  borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => onPilih(kode),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        spacing: 12,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: K.accent.withValues(alpha: .16),
-                              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                    type: MaterialType.transparency,
+                    borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onPilih(kode),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          spacing: 12,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: K.accent.withValues(alpha: .16),
+                                borderRadius: BorderRadius.circular(
+                                  GayaClan.radiusKontrol,
+                                ),
+                              ),
+                              child: Icon(
+                                _ikonTab[kode] ?? Icons.tune_rounded,
+                                size: 19,
+                                color: K.accent,
+                              ),
                             ),
-                            child: Icon(
-                              _ikonTab[kode] ?? Icons.tune_rounded,
-                              size: 19,
-                              color: K.accent,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 2,
+                                children: [
+                                  Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: K.text,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    _ketTab[kode] ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: K.muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 2,
-                              children: [
-                                Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: K.text,
-                                    fontSize: 14,
+                            if (terpilih)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: K.success.withValues(alpha: .16),
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: const Text(
+                                  'Aktif',
+                                  style: TextStyle(
+                                    color: K.success,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                Text(
-                                  _ketTab[kode] ?? '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: K.muted,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (terpilih)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
+                              )
+                            else
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 19,
+                                color: K.muted.withValues(alpha: .7),
                               ),
-                              decoration: BoxDecoration(
-                                color: K.success.withValues(alpha: .16),
-                                borderRadius: BorderRadius.circular(50),
-                              ),
-                              child: const Text(
-                                'Aktif',
-                                style: TextStyle(
-                                  color: K.success,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            )
-                          else
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 19,
-                              color: K.muted.withValues(alpha: .7),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 ),
               ),
             );

@@ -201,7 +201,7 @@ class ClanBadgeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final aktif = indeksStyleClanDariLevel(level);
     final warnaAktif = warnaHexClan(warnaHex, warnaTierClan(aktif));
-    return Scaffold(
+    return ScaffoldClan(
       backgroundColor: K.background,
       appBar: AppBar(title: const Text('Badge clan')),
       body: ListView.builder(
