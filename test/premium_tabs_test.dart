@@ -141,6 +141,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  testWidgets('etalase: diskon hanya bila server memberi diskon', (
+    tester,
+  ) async {
+    await mount(tester, _info(), skala: 1.0, lebar: 390);
+    expect(find.text('DISKON'), findsOneWidget);
+    // Layar harus dibuat ulang supaya memuat data yang baru.
+    await tester.pumpWidget(const SizedBox());
+    await mount(
+      tester,
+      _info(
+        paket: [
+          {'id': '1m', 'name': '1 Bulan', 'price': 10000, 'duration_days': 30},
+        ],
+      ),
+      skala: 1.0,
+      lebar: 390,
+    );
+    expect(find.text('DISKON'), findsNothing);
+    expect(find.text('FLASH SALE'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('riwayat kosong: tab Riwayat tidak tampil (Kotlin)', (
     tester,
   ) async {
@@ -192,7 +214,7 @@ void main() {
     await tester.pump();
     await tester.tap(tombol);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Pilih Paket Premium'), findsOneWidget);
+    expect(find.text('Pilih Durasi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

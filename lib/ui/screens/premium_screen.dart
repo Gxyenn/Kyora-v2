@@ -15,6 +15,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/premium_etalase.dart';
 
 String _angka(int value) {
   final s = value.abs().toString();
@@ -178,6 +179,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Timer? _pollOrder;
   Timer? _ticker;
   String? _kedaluwarsaDitangani;
+  int _diskonDitangani = 0;
   Uint8List? _buktiBytes;
   final _catatan = TextEditingController();
   final Set<String> _qrisTersimpan = {};
@@ -223,6 +225,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
       final info = await context.read<AppState>().cloud.premiumInfo();
       if (!mounted) return;
       setState(() {
+        _kini = DateTime.now().millisecondsSinceEpoch;
         _info = info;
         _loading = false;
         _error = null;
@@ -268,11 +271,20 @@ class _PremiumScreenState extends State<PremiumScreen> {
       _pollOrder = null;
     }
     final perluDetak =
-        (_info?.active ?? false) || (perluPoll && (order.expiresAt) > 0);
+        (_info?.active ?? false) ||
+        (perluPoll && (order.expiresAt) > 0) ||
+        (_info?.packages.any((p) => p.discountUntil > _kini) ?? false);
     if (perluDetak && _ticker == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         setState(() => _kini = DateTime.now().millisecondsSinceEpoch);
+        // Diskon yang baru habis: muat harga normal dari server, sekali.
+        for (final p in _info?.packages ?? const <PremiumPackage>[]) {
+          if (p.discountUntil > _diskonDitangani && p.discountUntil <= _kini) {
+            _diskonDitangani = p.discountUntil;
+            unawaited(_load());
+          }
+        }
         final o = _order;
         if (o != null &&
             o.status == 'pending' &&
@@ -481,7 +493,8 @@ class _PremiumScreenState extends State<PremiumScreen> {
       },
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('Kyora Premium')),
+        appBar: AppBar(title: _kepala()),
+        bottomNavigationBar: info == null ? null : _bilahBayar(info),
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
@@ -526,6 +539,60 @@ class _PremiumScreenState extends State<PremiumScreen> {
         ),
       ),
     );
+  }
+
+  Widget _kepala() {
+    final nama = context.select<AppState, String>((a) => a.user?.name ?? '');
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Kyora Premium'),
+          if (nama.isNotEmpty)
+            Text(
+              'Halo $nama, pilih paket yang pas buatmu',
+              style: const TextStyle(color: K.muted, fontSize: 12),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Bilah bayar hanya di langkah memilih paket.
+  Widget? _bilahBayar(PremiumInfo info) {
+    final paket = _paketTerpilih(info);
+    final manual = info.modeManual || info.pending;
+    final memilih = manual
+        ? !info.pending && _langkahManual == 0
+        : _lunas == null && !_menungguQris;
+    if (_tab != _TabPremium.paket || !memilih || paket == null) return null;
+    return BilahBayarPremium(
+      paket: paket,
+      loading: _busy,
+      galat: manual ? null : _midtransError,
+      onBayar: () {
+        if (manual) {
+          setState(() => _langkahManual = 1);
+        } else if (info.midtransSiap) {
+          _bayar(paket);
+        } else {
+          setState(
+            () => _midtransError =
+                'Pembayaran Premium belum aktif. Coba lagi nanti.',
+          );
+        }
+      },
+    );
+  }
+
+  bool get _menungguQris {
+    final o = _order;
+    return o != null &&
+        o.status == 'pending' &&
+        (o.qrString.isNotEmpty || o.qrUrl.isNotEmpty);
   }
 
   Widget _kartuAktif(PremiumInfo info) {
@@ -895,276 +962,71 @@ class _PremiumScreenState extends State<PremiumScreen> {
     return _alurMidtrans(info);
   }
 
-  Widget _daftarPaket(PremiumInfo info) => Column(
-    children: [
-      for (final p in info.packages) ...[
-        _kartuPaket(p),
-        const SizedBox(height: 10),
-      ],
-    ],
-  );
+  void _pilihPaket(String id) => setState(() => _selected = id);
 
-  Widget _kartuPaket(PremiumPackage p) {
-    final terpilih = _selected == p.id;
-    final hemat = p.durationDays >= 360;
-    final bonus = p.bonusKyrstal >= 0 ? p.bonusKyrstal : 0;
-    return Semantics(
-      button: true,
-      selected: terpilih,
-      label: 'Paket ${p.name} ${_rupiah(p.price)}',
-      child: Material(
-        color: terpilih ? K.action.withValues(alpha: .22) : K.kartuTipis,
-        borderRadius: BorderRadius.circular(K.radiusListCard),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => _selected = p.id),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(K.radiusListCard),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: terpilih
-                            ? K.action.withValues(alpha: .35)
-                            : Colors.white.withValues(alpha: .12),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: AnimatedScale(
-                        scale: terpilih ? 1 : 0,
-                        duration: K.motion,
-                        child: Container(
-                          width: 11,
-                          height: 11,
-                          decoration: BoxDecoration(
-                            color: K.action,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
+  Widget _etalase(PremiumInfo info) {
+    final paket = _paketTerpilih(info);
+    final diskon = [
+      for (final p in info.packages)
+        if (p.discountPercent > 0 &&
+            p.normalPrice > p.price &&
+            (p.discountUntil == 0 || p.discountUntil > _kini))
+          p,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (paket != null) ...[
+          KartuPaketDipilih(paket: paket),
+          const SizedBox(height: 12),
+        ],
+        if (diskon.isNotEmpty) ...[
+          KartuDiskonPremium(
+            paket: diskon,
+            kini: _kini,
+            terpilih: paket?.id,
+            onPilih: _pilihPaket,
+          ),
+          const SizedBox(height: 16),
+        ],
+        _judulBagian('Pilih Durasi'),
+        const SizedBox(height: 10),
+        GridDurasiPremium(
+          paket: info.packages,
+          terpilih: paket?.id,
+          onPilih: _pilihPaket,
+        ),
+        const SizedBox(height: 18),
+        _judulBagian('Yang kamu dapat'),
+        const SizedBox(height: 6),
+        for (final b in _daftarBenefit)
+          InkWell(
+            onTap: () => setState(() {
+              _expandedBenefit = b.id;
+              _tab = _TabPremium.benefit;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Icon(b.icon, color: K.accent, size: 17),
+                  Expanded(
+                    child: Text(
+                      b.judul,
+                      style: const TextStyle(color: K.text, fontSize: 12.5),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                p.name,
-                                style: const TextStyle(
-                                  color: K.text,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (hemat)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: K.gold.withValues(alpha: .20),
-                                    borderRadius: BorderRadius.circular(50),
-                                  ),
-                                  child: const Text(
-                                    'Paling Hemat',
-                                    style: TextStyle(
-                                      color: K.gold,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${p.durationDays} hari · 3× EXP · +${_angka(bonus)} Kyrstal',
-                            style: const TextStyle(
-                              color: K.muted,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (p.discountPercent > 0 &&
-                                p.normalPrice > p.price) ...[
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 2,
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: K.success.withValues(alpha: .20),
-                                      borderRadius: BorderRadius.circular(50),
-                                    ),
-                                    child: Text(
-                                      '-${p.discountPercent}%',
-                                      style: const TextStyle(
-                                        color: Color(0xFF4ADE80),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    _rupiah(p.normalPrice),
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                      decoration: TextDecoration.lineThrough,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            Text(
-                              _rupiah(p.price),
-                              style: TextStyle(
-                                color: terpilih ? K.accent : K.text,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                AnimatedSize(
-                  duration: K.motion,
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: !terpilih
-                      ? const SizedBox(width: double.infinity)
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 12),
-                            Container(
-                              height: 1,
-                              color: Colors.white.withValues(alpha: .10),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Yang kamu dapat di paket ${p.name}:',
-                              style: const TextStyle(
-                                color: K.text,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final chip in [
-                                  '3× Lipat XP',
-                                  'Centang Biru',
-                                  'Aktif ${p.durationDays} Hari',
-                                  '+${_angka(bonus)} Kyrstal',
-                                ])
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: K.accent.withValues(alpha: .22),
-                                      borderRadius: BorderRadius.circular(50),
-                                    ),
-                                    child: Text(
-                                      chip,
-                                      style: TextStyle(
-                                        color: K.accent,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Setara ${_rupiah(p.durationDays > 0 ? (p.price * 30 / p.durationDays).round() : p.price)}/bln · Durasi ditumpuk jika perpanjang',
-                                    style: const TextStyle(
-                                      color: K.muted,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(50),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      onTap: () => setState(
-                                        () => _tab = _TabPremium.benefit,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 4,
-                                        ),
-                                        child: Text(
-                                          'Detail benefit →',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: K.accent,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                ),
-              ],
+                  ),
+                  const Icon(
+                    KyoraIcons.chevronRight,
+                    color: K.muted,
+                    size: 16,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -1178,54 +1040,23 @@ class _PremiumScreenState extends State<PremiumScreen> {
         ? order
         : null;
     final posisi = _lunas != null ? 3 : (menunggu != null ? 1 : 0);
-    final terpilih = _paketTerpilih(info);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _indikatorLangkah(posisi, const ['Paket', 'Bayar', 'Aktif']),
         const SizedBox(height: 14),
-        _judulBagian(
-          _lunas != null
-              ? 'Premium Aktif'
-              : menunggu != null
-              ? 'Scan & Bayar'
-              : 'Pilih Paket Premium',
-        ),
-        const SizedBox(height: 10),
+        if (_lunas != null || menunggu != null) ...[
+          _judulBagian(_lunas != null ? 'Premium Aktif' : 'Scan & Bayar'),
+          const SizedBox(height: 10),
+        ],
         if (_lunas != null) ...[
           _kartuLunas(_lunas!, info.until),
           const SizedBox(height: 10),
           _tombolUtama('Selesai', onTap: () => setState(() => _lunas = null)),
         ] else if (menunggu != null)
           _panelQrisMidtrans(info, menunggu)
-        else ...[
-          _daftarPaket(info),
-          if (_midtransError != null) ...[
-            Text(
-              _midtransError!,
-              style: const TextStyle(color: Color(0xFFF87171), fontSize: 12),
-            ),
-            const SizedBox(height: 10),
-          ],
-          _tombolUtama(
-            terpilih != null
-                ? 'Lanjut Bayar · ${_rupiah(terpilih.price)}'
-                : 'Pilih paket terlebih dahulu',
-            loading: _busy,
-            onTap: terpilih == null
-                ? null
-                : () {
-                    if (info.midtransSiap) {
-                      _bayar(terpilih);
-                    } else {
-                      setState(
-                        () => _midtransError =
-                            'Pembayaran Premium belum aktif. Coba lagi nanti.',
-                      );
-                    }
-                  },
-          ),
-        ],
+        else
+          _etalase(info),
       ],
     );
   }
@@ -1508,15 +1339,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
-              _daftarPaket(info),
-              _tombolUtama(
-                paket != null
-                    ? 'Lanjut Bayar · ${_rupiah(paket.price)}'
-                    : 'Pilih paket terlebih dahulu',
-                onTap: paket == null
-                    ? null
-                    : () => setState(() => _langkahManual = 1),
-              ),
+              _etalase(info),
             ],
           ),
         },
