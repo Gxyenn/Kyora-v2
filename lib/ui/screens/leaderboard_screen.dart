@@ -426,15 +426,9 @@ class _TabPapan extends StatelessWidget {
 
   static const _label = ['Giveaway', 'Level', 'Clan'];
 
-  Color _warna(int tab) => switch (tab) {
-    0 => _warnaGiveaway,
-    2 => const Color(0xFFC0353A),
-    _ => K.accent,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final aksen = _warna(aktif);
+    final aksen = warnaPapan(aktif);
     return Container(
       height: 44,
       padding: const EdgeInsets.all(4),

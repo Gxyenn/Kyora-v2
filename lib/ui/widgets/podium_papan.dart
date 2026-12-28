@@ -769,6 +769,13 @@ class _KartuJuara extends StatelessWidget {
   }
 }
 
+/// Warna aksen per papan: 0 Giveaway, 1 Level, 2 Clan.
+Color warnaPapan(int tab) => switch (tab) {
+  0 => const Color(0xFF10B981),
+  2 => const Color(0xFFC0353A),
+  _ => K.accent,
+};
+
 /// Judul banner per papan.
 String judulBannerPapan(String label) => switch (label) {
   'CLAN' => 'Clan Teratas',

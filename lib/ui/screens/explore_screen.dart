@@ -681,7 +681,8 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
 
   @override
   Widget build(BuildContext context) {
-    final aksen = K.accent;
+    // Warna latar mengikuti papan yang sama di halaman Leaderboard.
+    final aksen = warnaPapan(_siap ? _tab : 0);
     return Listener(
       onPointerDown: (_) {
         _disentuh = true;

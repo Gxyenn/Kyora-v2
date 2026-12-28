@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/catalog_api.dart';
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -16,6 +18,7 @@ import 'public_profile_screen.dart';
 import 'detail_screen.dart';
 import 'downloads_screen.dart';
 import 'settings_screen.dart';
+import 'reader_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
 
@@ -435,12 +438,23 @@ class _CollectionScreenState extends State<CollectionScreen>
           .where((e) => e.slug == entry.episodeSlug)
           .firstOrNull;
       if (episode == null) {
-        message(context, 'Episode ini sudah tidak tersedia di katalog.');
+        message(
+          context,
+          CatalogApi.slugKomik(entry.episodeSlug)
+              ? 'Chapter ini sudah tidak tersedia di katalog.'
+              : 'Episode ini sudah tidak tersedia di katalog.',
+        );
         return;
       }
       await openPage(
         context,
-        WatchScreen(detail: detail, initialEpisode: episode),
+        CatalogApi.slugKomik(episode.slug)
+            ? ReaderScreen(
+                slug: episode.slug,
+                title: judul(detail.anime),
+                detail: detail,
+              )
+            : WatchScreen(detail: detail, initialEpisode: episode),
       );
     } catch (e) {
       if (mounted) message(context, e);
@@ -564,7 +578,7 @@ class _CollectionScreenState extends State<CollectionScreen>
               ),
               itemCount: 5,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, _) => const Skeleton(height: 168, radius: 22),
+              itemBuilder: (_, _) => const Skeleton(height: 112, radius: 18),
             );
     }
     if (app.syncError != null) {
@@ -647,33 +661,12 @@ class _CollectionScreenState extends State<CollectionScreen>
                   ],
                 ),
               ),
-              // Tab bersih tanpa garis: hanya latar lembut yang terpilih.
-              Container(
-                decoration: BoxDecoration(
-                  color: K.kartuTipis,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    _TabKoleksi(
-                      label: 'Bookmark',
-                      icon: KyoraIcons.bookmark,
-                      selected: !_history,
-                      onTap: () {
-                        _exitSelection();
-                        setState(() => _history = false);
-                      },
-                    ),
-                    _TabKoleksi(
-                      label: 'History',
-                      icon: KyoraIcons.history,
-                      selected: _history,
-                      onTap: () => setState(() => _history = true),
-                    ),
-                  ],
-                ),
+              _TabKoleksi(
+                history: _history,
+                onPilih: (history) {
+                  if (!history) _exitSelection();
+                  setState(() => _history = history);
+                },
               ),
               const SizedBox(height: 16),
             ],
@@ -719,7 +712,7 @@ class _CollectionScreenState extends State<CollectionScreen>
                               ),
                               itemCount: groups.length,
                               separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 10),
                               itemBuilder: (context, i) {
                                 final grup = groups[i];
                                 return _KartuRiwayat(
@@ -794,61 +787,89 @@ class _CollectionScreenState extends State<CollectionScreen>
   }
 }
 
-/// Tab Koleksi tanpa garis: latar gradien lembut saat terpilih,
-/// transparan saat tidak.
+/// Pemilih Bookmark/History: pil solid dengan penanda yang meluncur.
 class _TabKoleksi extends StatelessWidget {
-  const _TabKoleksi({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
+  const _TabKoleksi({required this.history, required this.onPilih});
+  final bool history;
+  final ValueChanged<bool> onPilih;
 
   @override
   Widget build(BuildContext context) {
     final dimens = KyoraDimensScope.of(context);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          constraints: BoxConstraints(minHeight: dimens.tabTinggiMin),
-          decoration: BoxDecoration(
-            gradient: selected ? K.primaryBrush : null,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: selected ? Colors.white : K.muted),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected ? Colors.white : K.muted,
-                    fontSize: dimens.tabFontSp,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+
+    Widget pilihan(String label, IconData icon, bool nilai) {
+      final aktif = history == nilai;
+      final warna = aktif ? Colors.white : K.muted;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: aktif,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onPilih(nilai),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: warna),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: warna,
+                      fontSize: dimens.tabFontSp,
+                      fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      );
+    }
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: K.card,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: history ? Alignment.centerRight : Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: .5,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: K.primaryBrush,
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              pilihan('Bookmark', KyoraIcons.bookmark, false),
+              pilihan('History', KyoraIcons.history, true),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
 /// Kartu riwayat satu anime — port `HistoryRow` Kotlin: poster penuh
-/// sampai tepi kiri (lebar 138, tinggi min 168), lencana persen, judul,
+/// sampai tepi kiri (lebar 84, tinggi min 112), lencana persen, judul,
 /// episode lanjut, bilah progres, tombol putar/penanda pilih.
 class _KartuRiwayat extends StatelessWidget {
   const _KartuRiwayat({
@@ -870,9 +891,10 @@ class _KartuRiwayat extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = grup.lanjut;
     final persen = (entry.progress * 100).toInt();
+    final komik = CatalogApi.slugKomik(entry.episodeSlug);
     return Material(
       color: selected ? K.accent.withValues(alpha: 0.20) : K.kartuTipis,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: membuka && !selecting ? null : onTap,
@@ -882,9 +904,9 @@ class _KartuRiwayat extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 138,
+                width: 84,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 168),
+                  constraints: const BoxConstraints(minHeight: 112),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -902,7 +924,7 @@ class _KartuRiwayat extends StatelessWidget {
                       else
                         Poster(
                           entry.poster,
-                          width: 138,
+                          width: 84,
                           label: entry.animeTitle,
                         ),
                       Positioned(
@@ -953,34 +975,34 @@ class _KartuRiwayat extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         entry.animeTitle,
-                        maxLines: 3,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 17,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          height: 22 / 17,
+                          height: 1.3,
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 3),
                       Text(
                         entry.episodeTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 14),
+                        style: const TextStyle(color: K.muted, fontSize: 12),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(50),
                         child: SizedBox(
-                          height: 5,
+                          height: 4,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -999,10 +1021,10 @@ class _KartuRiwayat extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: 5),
                       Text(
-                        '$persen% ditonton',
-                        style: const TextStyle(color: K.muted, fontSize: 12.5),
+                        '$persen% ${komik ? 'dibaca' : 'ditonton'}',
+                        style: const TextStyle(color: K.muted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1010,12 +1032,12 @@ class _KartuRiwayat extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Padding(
-                padding: const EdgeInsets.only(right: 14),
+                padding: const EdgeInsets.only(right: 10),
                 child: Center(
                   child: selecting
                       ? SizedBox(
-                          width: 46,
-                          height: 46,
+                          width: 36,
+                          height: 36,
                           child: Center(
                             child: selected
                                 ? const _CentangGradien(ukuran: 28)
@@ -1032,25 +1054,27 @@ class _KartuRiwayat extends StatelessWidget {
                           ),
                         )
                       : Container(
-                          width: 46,
-                          height: 46,
+                          width: 36,
+                          height: 36,
                           decoration: BoxDecoration(
                             color: K.accent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: membuka
                               ? const Center(
                                   child: SizedBox(
-                                    width: 22,
-                                    height: 22,
+                                    width: 18,
+                                    height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                     ),
                                   ),
                                 )
                               : Icon(
-                                  KyoraIcons.playArrow,
-                                  size: 24,
+                                  komik
+                                      ? Icons.menu_book_rounded
+                                      : KyoraIcons.playArrow,
+                                  size: 20,
                                   color: K.accent,
                                   semanticLabel: 'Lanjutkan',
                                 ),
@@ -1263,10 +1287,12 @@ class _StateMessageKoleksi extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
-    child: Column(
-      children: [
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
         Container(
           width: 56,
           height: 56,
@@ -1313,6 +1339,7 @@ class _StateMessageKoleksi extends StatelessWidget {
           ),
         ],
       ],
+      ),
     ),
   );
 }
