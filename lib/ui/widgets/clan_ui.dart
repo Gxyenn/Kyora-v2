@@ -1823,20 +1823,6 @@ class _PlatClanPainter extends CustomPainter {
       kilauAtas,
       Paint()..color = Colors.white.withValues(alpha: .16),
     );
-    canvas.drawPath(
-      pita,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.0, h * .042)
-        ..strokeJoin = StrokeJoin.round
-        ..shader = LinearGradient(
-          colors: ornamen.tingkat >= 4
-              ? [emasUtama, Colors.white.withValues(alpha: .85), emasTerang]
-              : ornamen.tingkat >= 2
-              ? [perakTerang, Colors.white, warnaTerang]
-              : [warnaTerang, Colors.white.withValues(alpha: .75)],
-        ).createShader(Rect.fromLTWH(cx, atasY, kananUjung - cx, pitaTinggi)),
-    );
     // Permata ketupat di ujung panah (tingkat ≥3 / mewah).
     if (ornamen.permataUjung) {
       final p = Offset(kananUjung - panahLebar * .62, cy);

@@ -67,13 +67,6 @@ void bingkaiTierClan(
         ),
     ], true);
   canvas.drawPath(bentuk, isi);
-  canvas.drawPath(
-    bentuk,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * .07
-      ..color = Colors.white.withValues(alpha: .7),
-  );
 
   // Paku permata: makin banyak di tiap putaran bentuk.
   for (var i = 0; i < style ~/ 5; i++) {

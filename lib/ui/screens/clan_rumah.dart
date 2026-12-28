@@ -7,6 +7,7 @@ import '../../data/models.dart' show intOf;
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/clan_gaya.dart';
+import '../widgets/clan_ikon.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_beranda.dart';
@@ -274,10 +275,10 @@ class _ClanRumahState extends State<ClanRumah> {
     final c = _clan;
     final staf =
         peringkatJabatanClan(widget.me.role) >= peringkatJabatanClan('officer');
-    final daftar = <(String, IconData, VoidCallback)>[
+    final daftar = <(String, IkonMenu, VoidCallback)>[
       (
         'Chat',
-        Icons.chat_rounded,
+        IkonMenu.chat,
         () => openPage(
           context,
           ClanChatScreen(clanId: c.id, clanName: c.name, canModerate: staf),
@@ -285,7 +286,7 @@ class _ClanRumahState extends State<ClanRumah> {
       ),
       (
         'Hall',
-        Icons.smart_display_rounded,
+        IkonMenu.hall,
         () => openPage(
           context,
           ClanHallScreen(clanId: c.id, clanName: c.name, canHost: staf),
@@ -293,7 +294,7 @@ class _ClanRumahState extends State<ClanRumah> {
       ),
       (
         'Gacha',
-        Icons.style_rounded,
+        IkonMenu.gacha,
         () => openPage(
           context,
           ClanGachaScreen(
@@ -302,7 +303,7 @@ class _ClanRumahState extends State<ClanRumah> {
           ),
         ),
       ),
-      ('Peringkat', Icons.emoji_events_rounded, widget.onPeringkat),
+      ('Peringkat', IkonMenu.peringkat, widget.onPeringkat),
     ];
     return _kartu(
       Row(
@@ -314,15 +315,7 @@ class _ClanRumahState extends State<ClanRumah> {
                 child: Column(
                   spacing: 6,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: K.accent.withValues(alpha: .22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(ikon, color: K.accent),
-                    ),
+                    IkonKyoraClan(ikon),
                     Text(label, style: _tebal(12)),
                   ],
                 ),
