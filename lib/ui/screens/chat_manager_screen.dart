@@ -10,11 +10,13 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/chat_manager_ui.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'global_chat_screen.dart';
+import 'kyroom_screen.dart';
 import 'premium_screen.dart';
 import 'public_profile_screen.dart';
 import 'system_screen.dart';
@@ -31,6 +33,8 @@ class ChatManagerScreen extends StatefulWidget {
 
 class _ChatManagerScreenState extends State<ChatManagerScreen> {
   final _query = TextEditingController();
+  final _fokusCari = FocusNode();
+  final _gulir = ScrollController();
   Timer? _poll;
   List<GlobalRoom> _rooms = [];
   List<ChatPerson> _threads = [];
@@ -39,7 +43,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
-  bool _friendsTab = false;
+  /// 0 = Umum, 1 = Permintaan, 2 = Teman.
+  int _tampilan = 0;
   ChatPerson? _developer;
   int _systemUnread = 0;
 
@@ -67,6 +72,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   void dispose() {
     _poll?.cancel();
     _query.dispose();
+    _fokusCari.dispose();
+    _gulir.dispose();
     super.dispose();
   }
 
@@ -247,103 +254,262 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     await _act(() => cloud.removeFriend(friend.requestId));
   }
 
+  void _pilihTampilan(int tampilan) {
+    setState(() {
+      _tampilan = tampilan;
+      _results = null;
+      _query.clear();
+    });
+  }
+
+  int get _belumDibaca =>
+      _systemUnread +
+      _rooms.fold<int>(0, (n, r) => n + r.unread) +
+      _threads.fold<int>(0, (n, t) => n + t.unread);
+
+  Future<void> _bacaSemua() async {
+    final room = [for (final r in _rooms) if (r.unread > 0) r.id];
+    final orang = [for (final t in _threads) if (t.unread > 0) t.id];
+    if (room.isEmpty && orang.isEmpty) {
+      message(context, 'Tidak ada pesan baru');
+      return;
+    }
+    final cloud = context.read<AppState>().cloud;
+    await _act(() async {
+      for (final id in room) {
+        await cloud.markGlobalRead(id);
+      }
+      // Membuka utas menandai pesannya terbaca.
+      for (final id in orang) {
+        await cloud.directMessages(id);
+      }
+    });
+  }
+
+  /// Tombol tulis: kembali ke atas lalu fokus ke kolom cari.
+  Future<void> _tulisPesan() async {
+    _pilihTampilan(2);
+    if (_gulir.hasClients) _gulir.jumpTo(0);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) _fokusCari.requestFocus();
+  }
+
+  Widget _header(double pad, double ubin) => Padding(
+    padding: EdgeInsets.fromLTRB(pad, 10, pad, 6),
+    child: Row(
+      children: [
+        UbinPesan(
+          ikon: widget.embedded ? IkonPesan.tutup : IkonPesan.kembali,
+          tooltip: widget.embedded ? 'Tutup' : 'Kembali',
+          size: ubin,
+          onTap: widget.embedded
+              ? (widget.onClose ?? () => Navigator.of(context).maybePop())
+              : () => Navigator.of(context).maybePop(),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              height: ubin,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: K.surfaceTint,
+                borderRadius: BorderRadius.circular(ubin / 2),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GambarIkonPesan(IkonPesan.obrolan, warna: K.accent),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Pesan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: K.text,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        UbinPesan(
+          ikon: IkonPesan.bacaSemua,
+          tooltip: 'Tandai semua dibaca',
+          size: ubin,
+          onTap: _bacaSemua,
+        ),
+        if (!widget.embedded) ...[
+          const SizedBox(width: 8),
+          UbinPesan(
+            ikon: IkonPesan.kyroom,
+            tooltip: 'Kyroom',
+            size: ubin,
+            onTap: () => openPage(context, const KyroomScreen()),
+          ),
+          const SizedBox(width: 8),
+          UbinPesan(
+            ikon: IkonPesan.atur,
+            tooltip: 'Pengaturan chat',
+            size: ubin,
+            onTap: _pengaturanChat,
+          ),
+        ],
+      ],
+    ),
+  );
+
+  Widget _barisTab() {
+    final teman = _tampilan == 2;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Tooltip(
+            message: 'Teman',
+            child: Material(
+              color: teman ? K.action : K.action.withValues(alpha: .22),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _pilihTampilan(teman ? 0 : 2),
+                child: SizedBox.square(
+                  dimension: 50,
+                  child: Center(
+                    child: GambarIkonPesan(
+                      IkonPesan.teman,
+                      size: 26,
+                      warna: teman ? Colors.white : K.text,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TabPesan(
+              label: const ['Umum', 'Permintaan'],
+              jumlah: [_belumDibaca, _friends.incoming.length],
+              terpilih: _tampilan,
+              onPilih: _pilihTampilan,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kolomCari() => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: TextField(
+      controller: _query,
+      focusNode: _fokusCari,
+      textInputAction: TextInputAction.search,
+      onSubmitted: (_) => _search(),
+      onChanged: (v) {
+        if (v.isEmpty) setState(() => _results = null);
+      },
+      decoration: InputDecoration(
+        hintText: 'Cari nama atau ID',
+        isDense: true,
+        prefixIcon: IconButton(
+          tooltip: 'Cari',
+          onPressed: _search,
+          icon: const GambarIkonPesan(
+            IkonPesan.cari,
+            size: 20,
+            warna: K.muted,
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final pad = KyoraDimensScope.of(context).paddingLayar;
+    final dimens = KyoraDimensScope.of(context);
+    final pad = dimens.paddingLayar;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: widget.embedded ? 'Tutup' : 'Kembali',
-                    onPressed: widget.embedded
-                        ? (widget.onClose ??
-                              () => Navigator.of(context).maybePop())
-                        : () => Navigator.of(context).maybePop(),
-                    icon: Icon(
-                      widget.embedded ? KyoraIcons.close : KyoraIcons.arrowBack,
-                      color: K.accent,
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _query,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _search(),
-                      onChanged: (v) {
-                        if (v.isEmpty) setState(() => _results = null);
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Cari',
-                        isDense: true,
-                        prefixIcon: IconButton(
-                          tooltip: 'Cari',
-                          onPressed: _search,
-                          icon: const Icon(KyoraIcons.search, size: 20),
+            Column(
+              children: [
+                _header(pad, dimens.kompak ? 40 : 44),
+                if (_busy) const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            controller: _gulir,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.fromLTRB(pad, 8, pad, 96),
+                            children: [
+                              _barisTab(),
+                              _kolomCari(),
+                              if (_error != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Text(
+                                    _error!,
+                                    style: const TextStyle(
+                                      color: K.rose,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ...(_results != null
+                                  ? _searchItems()
+                                  : switch (_tampilan) {
+                                      1 => _requestItems(),
+                                      2 => _friendItems(),
+                                      _ => _chatItems(),
+                                    }),
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            ),
+            if (!keyboard)
+              Positioned(
+                right: pad,
+                bottom: 16,
+                child: Tooltip(
+                  message: 'Tulis pesan',
+                  child: Material(
+                    color: K.action,
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _tulisPesan,
+                      child: const SizedBox.square(
+                        dimension: 56,
+                        child: Center(
+                          child: GambarIkonPesan(
+                            IkonPesan.tulis,
+                            size: 26,
+                            warna: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: _friendsTab ? 'Percakapan' : 'Teman',
-                    onPressed: () => setState(() {
-                      _friendsTab = !_friendsTab;
-                      _results = null;
-                      _query.clear();
-                    }),
-                    icon: Badge(
-                      isLabelVisible: _friends.incoming.isNotEmpty,
-                      backgroundColor: K.rose,
-                      label: Text('${_friends.incoming.length}'),
-                      child: Icon(
-                        _friendsTab ? KyoraIcons.chatBubble : KyoraIcons.groups,
-                        color: K.accent,
-                      ),
-                    ),
-                  ),
-                  if (!widget.embedded)
-                    IconButton(
-                      tooltip: 'Pengaturan chat',
-                      onPressed: _pengaturanChat,
-                      icon: Icon(KyoraIcons.settings, color: K.accent),
-                    ),
-                ],
+                ),
               ),
-            ),
-            if (_busy) const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
-                        children: [
-                          if (_error != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                _error!,
-                                style: const TextStyle(
-                                  color: K.rose,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ...(_results != null
-                              ? _searchItems()
-                              : _friendsTab
-                              ? _friendItems()
-                              : _chatItems()),
-                        ],
-                      ),
-                    ),
-            ),
           ],
         ),
       ),
@@ -360,16 +526,9 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     final dev = _developer;
     final sudahAdaDev = dev == null || _threads.any((t) => t.id == dev.id);
     return [
-      if (_friends.incoming.isNotEmpty)
+      if (staf)
         _row(
-          icon: KyoraIcons.groups,
-          title: '${_friends.incoming.length} permintaan teman',
-          onTap: () => setState(() => _friendsTab = true),
-        ),
-      if (staf) ...[
-        _label('Sistem'),
-        _row(
-          icon: KyoraIcons.campaign,
+          icon: IkonPesan.sistem,
           title: 'System',
           subtitle: 'Masukan pengguna',
           unread: _systemUnread,
@@ -378,15 +537,11 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             if (mounted) await _load();
           },
         ),
-      ],
-      _label('Global'),
       if (_rooms.isEmpty) _empty('Belum ada room'),
       for (final room in _rooms)
         _row(
           key: ValueKey('room-${room.id}'),
-          icon: room.isAnnouncement
-              ? KyoraIcons.campaign
-              : KyoraIcons.chatBubble,
+          icon: room.isAnnouncement ? IkonPesan.pengumuman : IkonPesan.room,
           title: room.name,
           subtitle: room.isAnnouncement
               ? 'Kabar resmi'
@@ -394,7 +549,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           unread: room.unread,
           onTap: () => _open(roomId: room.id),
         ),
-      _label('Pesan'),
       if (dev != null && !sudahAdaDev)
         _personRow(
           dev,
@@ -409,6 +563,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           seksi: 'thread',
           subtitle: _summary(person.last),
           unread: person.unread,
+          waktu: _waktu(person.lastAt),
           onTap: () => _open(peer: person),
         ),
     ];
@@ -428,6 +583,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     String seksi = 'orang',
     String? subtitle,
     int unread = 0,
+    String waktu = '',
     VoidCallback? onTap,
     List<Widget> actions = const [],
   }) => _row(
@@ -468,13 +624,16 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     title: p.name,
     subtitle: subtitle,
     unread: unread,
+    waktu: waktu,
     onTap: onTap,
     actions: actions,
   );
 
-  List<Widget> _friendItems() {
+  List<Widget> _requestItems() {
     final cloud = context.read<AppState>().cloud;
     return [
+      if (_friends.incoming.isEmpty && _friends.outgoing.isEmpty)
+        _empty('Belum ada permintaan'),
       if (_friends.incoming.isNotEmpty) _label('Permintaan masuk'),
       for (final p in _friends.incoming)
         _personRow(
@@ -504,6 +663,11 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             _button('Batal', () => _act(() => cloud.cancelFriend(p.requestId))),
           ],
         ),
+    ];
+  }
+
+  List<Widget> _friendItems() {
+    return [
       _label('Teman · ${_friends.friends.length}'),
       if (_friends.friends.isEmpty) _empty('Belum ada teman'),
       for (final p in _friends.friends)
@@ -570,13 +734,27 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     return body;
   }
 
+  /// Jam untuk hari ini, selain itu tanggal (dd/MM/yy).
+  String _waktu(int cap) {
+    if (cap <= 0) return '';
+    final t = DateTime.fromMillisecondsSinceEpoch(
+      cap < 100000000000 ? cap * 1000 : cap,
+    );
+    final kini = DateTime.now();
+    String dua(int v) => v.toString().padLeft(2, '0');
+    if (t.year == kini.year && t.month == kini.month && t.day == kini.day) {
+      return '${dua(t.hour)}:${dua(t.minute)}';
+    }
+    return '${dua(t.day)}/${dua(t.month)}/${dua(t.year % 100)}';
+  }
+
   Widget _label(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
     child: Text(
       text,
       style: const TextStyle(
         color: K.text,
-        fontSize: 16,
+        fontSize: 13,
         fontWeight: FontWeight.w800,
       ),
     ),
@@ -600,61 +778,118 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     Color? verified,
     BingkaiTagUser? bingkai,
     Widget? lencana,
-    IconData? icon,
+    IkonPesan? icon,
     int unread = 0,
+    String waktu = '',
     VoidCallback? onTap,
     List<Widget> actions = const [],
   }) => Padding(
     key: key,
-    padding: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Material(
-      color: K.surface,
+      color: K.kartuTipis,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        minTileHeight: 72,
+      child: InkWell(
         onTap: onTap,
-        leading: icon != null
-            ? Icon(icon, color: K.accent)
-            : FramedAvatar(
-                url: avatar ?? '',
-                size: 44,
-                frameId: frame ?? '',
-                badgeColor: verified,
-                userId: userId,
-              ),
-        title: Row(
-          children: [
-            Flexible(
-              child: NamaBercentangUser(
-                nama: title,
-                centang: verified,
-                bingkai: bingkai,
-                avatarFrame: frame ?? '',
-                warna: K.text,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 76),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                if (icon != null)
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: K.action.withValues(alpha: .2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: GambarIkonPesan(icon, size: 24, warna: K.accent),
+                  )
+                else
+                  FramedAvatar(
+                    url: avatar ?? '',
+                    size: 46,
+                    frameId: frame ?? '',
+                    badgeColor: verified,
+                    userId: userId,
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: title,
+                              centang: verified,
+                              bingkai: bingkai,
+                              avatarFrame: frame ?? '',
+                              warna: K.text,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (lencana != null) ...[
+                            const SizedBox(width: 6),
+                            // Mengecil bila sempit (jendela popup chat).
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: lencana,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: unread > 0 ? K.text : K.muted,
+                            fontSize: 12,
+                            fontWeight: unread > 0
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (actions.isNotEmpty)
+                  ...actions
+                else if (waktu.isNotEmpty || unread > 0) ...[
+                  const SizedBox(width: 8),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (waktu.isNotEmpty)
+                        Text(
+                          waktu,
+                          style: const TextStyle(color: K.muted, fontSize: 11),
+                        ),
+                      if (unread > 0) ...[
+                        const SizedBox(height: 5),
+                        AngkaPesan(unread),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
             ),
-            if (lencana != null) ...[const SizedBox(width: 6), lencana],
-          ],
+          ),
         ),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-        trailing: actions.isNotEmpty
-            ? Row(mainAxisSize: MainAxisSize.min, children: actions)
-            : unread > 0
-            ? Badge(
-                backgroundColor: K.action,
-                label: Text(unread > 9 ? '9+' : '$unread'),
-              )
-            : null,
       ),
     ),
   );
