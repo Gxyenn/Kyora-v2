@@ -1473,10 +1473,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   Widget _halaman(BuildContext context) {
     final anime = widget.detail.anime;
     final app = context.watch<AppState>();
-    final sinopsis = widget.detail.synopsis
-        .replaceAll(RegExp(r'<[^>]*>'), '')
-        .trim();
-    final rilis = textOf(widget.detail.metadata['aired']);
     final episodes = widget.detail.episodes;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
@@ -1537,64 +1533,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             ],
           ],
         ),
-        if (anime.poster.isNotEmpty ||
-            sinopsis.isNotEmpty ||
-            rilis.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (anime.poster.isNotEmpty) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Poster(
-                      anime.poster,
-                      width: 116,
-                      height: 176,
-                      label: judul(anime),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sinopsis.isEmpty
-                            ? 'No description for this title yet.'
-                            : sinopsis,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.muted,
-                          fontSize: 12.5,
-                          height: 18 / 12.5,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 5,
-                        children: [
-                          if (anime.status.isNotEmpty) _tag(anime.status),
-                          if (anime.score.isNotEmpty) _tag('★ ${anime.score}'),
-                          if (rilis.isNotEmpty) _tag(rilis),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         if (episodes.isNotEmpty) ...[
           const SizedBox(height: 24),
           Container(
@@ -1612,18 +1550,18 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       width: 30,
                       height: 30,
                       decoration: BoxDecoration(
-                        color: K.primary.withValues(alpha: .16),
+                        color: K.accent.withValues(alpha: .16),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         KyoraIcons.playlistPlay,
-                        color: K.primary,
+                        color: K.accent,
                         size: 16,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      'Episode List (${episodes.length})',
+                      'Daftar Episode (${episodes.length})',
                       style: const TextStyle(
                         color: K.text,
                         fontSize: 17,
@@ -1669,25 +1607,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         icon: Icon(ikon, size: 18),
         label: Text(label),
       );
-
-  Widget _tag(String teks) => Container(
-    constraints: const BoxConstraints(maxWidth: 190),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: K.tagIsi,
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Text(
-      teks,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: K.tagTeks,
-        fontSize: 10.5,
-        fontWeight: FontWeight.w500,
-      ),
-    ),
-  );
 
   /// Overlay error persis Kotlin: hitam 0.82, ikon CloudOff 30 putih 0.7,
   /// judul 13 bold, pesan 11 putih 0.65, saran ganti resolusi, lalu pil
@@ -1934,7 +1853,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const KyoraFaceLoading(size: 76),
+                      const LoadingVideo(size: 68),
                       const SizedBox(height: 12),
                       Text(
                         persenBuffer > 0
@@ -2081,7 +2000,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                         height: 64,
                                         child: Center(
                                           child: buffering
-                                              ? const KyoraFaceLoading(size: 42)
+                                              ? const LoadingVideo(size: 40)
                                               : Icon(
                                                   value?.isPlaying == true
                                                       ? KyoraIcons.pause
@@ -2348,7 +2267,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const KyoraFaceLoading(size: 72),
+                          const LoadingVideo(size: 64),
                           const SizedBox(height: 12),
                           Text(
                             'Memuat $_switchingLabel',
@@ -2407,9 +2326,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       backgroundColor: K.sheetSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (dialogContext) => SafeArea(
         child: SingleChildScrollView(
@@ -2420,11 +2340,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             children: [
               if (servers.length > 1 && tampil('server')) ...[
                 const Text(
-                  'Server',
+                  'SERVER',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
+                    color: K.muted,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: .8,
                   ),
                 ),
                 const SizedBox(height: 9),
@@ -2444,8 +2365,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                     server.nomor == _video?.selectedServer);
                             return Material(
                               color: aktif
-                                  ? K.accent
-                                  : Colors.white.withValues(alpha: .07),
+                                  ? K.accent.withValues(alpha: .20)
+                                  : Colors.white.withValues(alpha: .05),
                               borderRadius: BorderRadius.circular(16),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
@@ -2495,11 +2416,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               ],
               if (tampil('resolusi')) ...[
               const Text(
-                'Resolusi',
+                'RESOLUSI',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
+                  color: K.muted,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: .8,
                 ),
               ),
               const SizedBox(height: 9),
@@ -2512,7 +2434,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   ),
                 ),
               for (final stream in streams) ...[
-                _BarisPilihan(
+                BarisPilihanPemutar(
                   label: stream.quality,
                   keterangan: keteranganKualitasPlayer(stream.quality),
                   terpilih: stream.url == _stream?.url,
@@ -2527,15 +2449,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               if (_tracks.isNotEmpty && tampil('subtitle')) ...[
                 const SizedBox(height: 6),
                 const Text(
-                  'Subtitle',
+                  'SUBTITLE',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
+                    color: K.muted,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: .8,
                   ),
                 ),
                 const SizedBox(height: 9),
-                _BarisPilihan(
+                BarisPilihanPemutar(
                   label: 'Matikan',
                   terpilih: _subtitle == null,
                   onTap: () {
@@ -2551,7 +2474,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 9),
                 for (final track in _tracks) ...[
-                  _BarisPilihan(
+                  BarisPilihanPemutar(
                     label: track.label,
                     terpilih: _subtitle?.url == track.url,
                     onTap: () {
@@ -2598,9 +2521,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       backgroundColor: K.sheetSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (dialogContext) => SafeArea(
         child: SingleChildScrollView(
@@ -2609,49 +2533,19 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .20),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(KyoraIcons.speed, color: K.accent, size: 19),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Kecepatan Tetap',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'Tersimpan otomatis selama menonton',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .55),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              const KepalaSheetPemutar(
+                ikon: KyoraIcons.speed,
+                judul: 'Kecepatan Tetap',
+                subjudul: 'Tersimpan otomatis selama menonton',
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: K.accent.withValues(alpha: .12),
-                  border: Border.all(color: K.accent.withValues(alpha: .25)),
+                  color: Colors.white.withValues(alpha: .05),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -2672,7 +2566,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 9),
               for (final (nilai, ket) in opsi) ...[
-                _BarisPilihan(
+                BarisPilihanPemutar(
                   label: '${formatKecepatanPlayer(nilai)}×',
                   keterangan: ket,
                   terpilih: (nilai - _speed).abs() < 0.01,
@@ -2702,9 +2596,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       backgroundColor: K.sheetSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (dialogContext) => SafeArea(
         child: SingleChildScrollView(
@@ -2758,9 +2653,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Container(height: 1, color: Colors.white.withValues(alpha: .09)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               for (var i = 0; i < episodes.length; i += 4)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -2780,19 +2673,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                       clipBehavior: Clip.antiAlias,
                                       child: Ink(
                                         decoration: BoxDecoration(
-                                          gradient: aktif
-                                              ? K.primaryBrush
-                                              : LinearGradient(
-                                                  begin: Alignment.topCenter,
-                                                  end: Alignment.bottomCenter,
-                                                  colors: [
-                                                    Colors.white.withValues(
-                                                      alpha: .07,
-                                                    ),
-                                                    Colors.white.withValues(
-                                                      alpha: .04,
-                                                    ),
-                                                  ],
+                                          color: aktif
+                                              ? K.accent.withValues(alpha: .22)
+                                              : Colors.white.withValues(
+                                                  alpha: .05,
                                                 ),
                                           borderRadius: BorderRadius.circular(
                                             14,
@@ -3013,8 +2897,7 @@ class _StripEpisodeState extends State<_StripEpisode> {
           child: Ink(
             width: 52,
             decoration: BoxDecoration(
-              color: aktif ? null : K.kartuTipis,
-              gradient: aktif ? K.primaryBrush : null,
+              color: aktif ? K.accent.withValues(alpha: .24) : K.kartuTipis,
             ),
             child: InkWell(
               onTap: widget.onPilih == null ? null : () => widget.onPilih!(ep),
@@ -3048,71 +2931,6 @@ class _StripEpisodeState extends State<_StripEpisode> {
           ),
         );
       },
-    ),
-  );
-}
-
-/// Baris pilihan sheet pemutar persis Kotlin: radius 18, aksen bila
-/// terpilih, keterangan kanan, lingkaran centang 20.
-class _BarisPilihan extends StatelessWidget {
-  const _BarisPilihan({
-    required this.label,
-    required this.terpilih,
-    required this.onTap,
-    this.keterangan = '',
-  });
-  final String label;
-  final String keterangan;
-  final bool terpilih;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: terpilih ? K.accent : Colors.white.withValues(alpha: .07),
-    borderRadius: BorderRadius.circular(18),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            if (keterangan.isNotEmpty)
-              Text(
-                keterangan,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: terpilih ? .9 : .5),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            const SizedBox(width: 12),
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: terpilih
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: .10),
-                shape: BoxShape.circle,
-              ),
-              child: terpilih
-                  ? Icon(KyoraIcons.checkCircle, color: K.accent, size: 20)
-                  : null,
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }

@@ -354,3 +354,216 @@ class _SeekBarPemutarState extends State<SeekBarPemutar> {
   }
 }
 
+
+/// Loading video: cincin aksen berputar dengan ikon play di tengah,
+/// di atas lingkaran kaca gelap. Tanpa logo.
+class LoadingVideo extends StatefulWidget {
+  const LoadingVideo({super.key, this.size = 64});
+  final double size;
+
+  @override
+  State<LoadingVideo> createState() => _LoadingVideoState();
+}
+
+class _LoadingVideoState extends State<LoadingVideo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _putar = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _putar.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final diam = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: 'Memuat video',
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .42),
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedBuilder(
+              animation: _putar,
+              builder: (_, _) => CustomPaint(
+                size: Size.square(widget.size * .78),
+                painter: _PelukisCincinLoading(
+                  fase: diam ? .25 : _putar.value,
+                  warna: K.accent,
+                ),
+              ),
+            ),
+            Icon(
+              KyoraIcons.playArrow,
+              color: Colors.white,
+              size: widget.size * .34,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PelukisCincinLoading extends CustomPainter {
+  const _PelukisCincinLoading({required this.fase, required this.warna});
+  final double fase;
+  final Color warna;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rel = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = Colors.white.withValues(alpha: .16);
+    canvas.drawArc(rect, 0, 6.283185307179586, false, rel);
+    final busur = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = warna;
+    canvas.drawArc(rect, fase * 6.283185307179586, 4.2, false, busur);
+  }
+
+  @override
+  bool shouldRepaint(_PelukisCincinLoading old) =>
+      old.fase != fase || old.warna != warna;
+}
+
+/// Kepala sheet pemutar: ikon dalam kotak kaca aksen, judul, subjudul.
+/// Dipakai sheet Watch dan nobar supaya popupnya satu bahasa visual.
+class KepalaSheetPemutar extends StatelessWidget {
+  const KepalaSheetPemutar({
+    super.key,
+    required this.ikon,
+    required this.judul,
+    this.subjudul = '',
+  });
+  final IconData ikon;
+  final String judul, subjudul;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: K.accent.withValues(alpha: .16),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(ikon, color: K.accent, size: 19),
+      ),
+      const SizedBox(width: 11),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 1,
+          children: [
+            Text(
+              judul,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.2,
+              ),
+            ),
+            if (subjudul.isNotEmpty)
+              Text(
+                subjudul,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: K.muted, fontSize: 11.5),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Baris pilihan sheet pemutar: kaca tipis, terpilih tint aksen dengan
+/// lingkaran centang aksen. Tanpa isian aksen penuh dan tanpa garis tepi.
+class BarisPilihanPemutar extends StatelessWidget {
+  const BarisPilihanPemutar({
+    super.key,
+    required this.label,
+    required this.terpilih,
+    required this.onTap,
+    this.keterangan = '',
+    this.aktif = true,
+  });
+  final String label, keterangan;
+  final bool terpilih, aktif;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: terpilih
+        ? K.accent.withValues(alpha: .18)
+        : Colors.white.withValues(alpha: .05),
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: aktif ? onTap : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: aktif ? 1 : .38),
+                  fontSize: 14.5,
+                  fontWeight: terpilih ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+            if (keterangan.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Text(
+                keterangan,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: aktif ? .55 : .3),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(width: 12),
+            Container(
+              width: 21,
+              height: 21,
+              decoration: BoxDecoration(
+                color: terpilih
+                    ? K.accent
+                    : Colors.white.withValues(alpha: .08),
+                shape: BoxShape.circle,
+              ),
+              child: terpilih
+                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 14)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

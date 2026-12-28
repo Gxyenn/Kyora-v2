@@ -406,64 +406,61 @@ class _PanelNobarState extends State<PanelNobar> {
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (s) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(s).height * .72,
+            maxHeight: MediaQuery.sizeOf(s).height * .78,
           ),
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
             children: [
+              const KepalaSheetPemutar(
+                ikon: KyoraIcons.settings,
+                judul: 'Pengaturan Video',
+                subjudul: 'Server, resolusi, subtitle, dan kecepatan',
+              ),
               const _JudulSheet('Server'),
-              for (final sv in video.servers)
-                ListTile(
-                  dense: true,
-                  enabled: sv.streams.isNotEmpty,
-                  title: Text(sv.name),
-                  subtitle: sv.streams.isEmpty
-                      ? const Text('Tidak tersedia')
-                      : null,
-                  trailing: sv.nomor == video.selectedServer
-                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
-                      : null,
-                  onTap: sv.streams.isEmpty
-                      ? null
-                      : () {
-                          Navigator.pop(s);
-                          final hasil = pilihEpisodeServer(
-                            video.withServer(sv.nomor),
-                            context.read<AppState>().quality,
-                            sv.nomor,
-                          );
-                          unawaited(
-                            sesi.gantiSumber(
-                              server: sv.nomor,
-                              stream: hasil.$2,
-                            ),
-                          );
-                        },
+              for (final sv in video.servers) ...[
+                BarisPilihanPemutar(
+                  label: sv.name,
+                  keterangan: sv.streams.isEmpty ? 'Tidak tersedia' : '',
+                  terpilih: sv.nomor == video.selectedServer,
+                  aktif: sv.streams.isNotEmpty,
+                  onTap: () {
+                    Navigator.pop(s);
+                    final hasil = pilihEpisodeServer(
+                      video.withServer(sv.nomor),
+                      context.read<AppState>().quality,
+                      sv.nomor,
+                    );
+                    unawaited(
+                      sesi.gantiSumber(server: sv.nomor, stream: hasil.$2),
+                    );
+                  },
                 ),
+                const SizedBox(height: 8),
+              ],
               const _JudulSheet('Resolusi'),
-              for (final st in video.streams)
-                ListTile(
-                  dense: true,
-                  title: Text(st.quality),
-                  trailing: st.url == sesi.streamNobar?.url
-                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
-                      : null,
+              for (final st in video.streams) ...[
+                BarisPilihanPemutar(
+                  label: st.quality,
+                  terpilih: st.url == sesi.streamNobar?.url,
                   onTap: () {
                     Navigator.pop(s);
                     unawaited(sesi.gantiSumber(stream: st));
                   },
                 ),
+                const SizedBox(height: 8),
+              ],
               const _JudulSheet('Subtitle'),
-              ListTile(
-                dense: true,
-                title: const Text('Mati'),
-                trailing: _subtitle == null
-                    ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
-                    : null,
+              BarisPilihanPemutar(
+                label: 'Mati',
+                terpilih: _subtitle == null,
                 onTap: () {
                   Navigator.pop(s);
                   setState(() {
@@ -472,13 +469,11 @@ class _PanelNobarState extends State<PanelNobar> {
                   });
                 },
               ),
-              for (final t in _tracks)
-                ListTile(
-                  dense: true,
-                  title: Text(t.label),
-                  trailing: _subtitle?.url == t.url
-                      ? Icon(KyoraIcons.playArrow, color: K.accent, size: 18)
-                      : null,
+              const SizedBox(height: 8),
+              for (final t in _tracks) ...[
+                BarisPilihanPemutar(
+                  label: t.label,
+                  terpilih: _subtitle?.url == t.url,
                   onTap: () {
                     Navigator.pop(s);
                     setState(() {
@@ -488,22 +483,21 @@ class _PanelNobarState extends State<PanelNobar> {
                     });
                   },
                 ),
+                const SizedBox(height: 8),
+              ],
               if (pegang) ...[
                 const _JudulSheet('Kecepatan'),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
-                      ChoiceChip(
-                        label: Text('${k}x'),
-                        selected: sesi.room?.nobar?.speed == k,
-                        onSelected: (_) {
-                          Navigator.pop(s);
-                          sesi.aturKecepatanNobar(k);
-                        },
-                      ),
-                  ],
-                ),
+                for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0]) ...[
+                  BarisPilihanPemutar(
+                    label: '${k}x',
+                    terpilih: sesi.room?.nobar?.speed == k,
+                    onTap: () {
+                      Navigator.pop(s);
+                      sesi.aturKecepatanNobar(k);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
               ],
             ],
           ),
@@ -519,6 +513,10 @@ class _PanelNobarState extends State<PanelNobar> {
       context: konteksDialogKyora(context),
       backgroundColor: K.sheetSurface,
       isScrollControlled: true,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (s) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -529,20 +527,17 @@ class _PanelNobarState extends State<PanelNobar> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Text(
-                  'Episode List (${daftar.length})',
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+                child: KepalaSheetPemutar(
+                  ikon: KyoraIcons.playlistPlay,
+                  judul: 'Daftar Episode',
+                  subjudul: '${daftar.length} episode',
                 ),
               ),
               Flexible(
                 child: GridView.builder(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 64,
                     mainAxisSpacing: 8,
@@ -553,10 +548,12 @@ class _PanelNobarState extends State<PanelNobar> {
                     final e = daftar[i];
                     final aktif = e.slug == sesi.room?.nobar?.eps;
                     return Material(
-                      color: aktif ? K.action : K.surface,
-                      borderRadius: BorderRadius.circular(12),
+                      color: aktif
+                          ? K.accent.withValues(alpha: .22)
+                          : Colors.white.withValues(alpha: .05),
+                      borderRadius: BorderRadius.circular(14),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         onTap: pegang && !aktif
                             ? () {
                                 Navigator.pop(s);
@@ -644,8 +641,8 @@ class _PanelNobarState extends State<PanelNobar> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 10),
+                  LoadingVideo(size: 60),
+                  SizedBox(height: 12),
                   Text(
                     'Preparing video…',
                     style: TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -901,7 +898,7 @@ class _PanelNobarState extends State<PanelNobar> {
             },
           ),
           if (p.buffering && sesi.galatNobar == null && !(tampilKontrol && pegang))
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: LoadingVideo(size: 56)),
           if (!pegang && sesi.namaPengendali.isNotEmpty && tampilKontrol)
             Positioned(
               top: 46,
@@ -1074,13 +1071,14 @@ class _JudulSheet extends StatelessWidget {
   final String teks;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 4),
+    padding: const EdgeInsets.only(top: 16, bottom: 9),
     child: Text(
-      teks,
+      teks.toUpperCase(),
       style: const TextStyle(
         color: K.muted,
         fontSize: 11.5,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
+        letterSpacing: .8,
       ),
     ),
   );
@@ -1215,34 +1213,71 @@ class _CariNobarState extends State<CariNobar> {
               ],
             ),
             if (d == null) ...[
-              Wrap(
-                spacing: 8,
+              Row(
                 children: [
                   for (final (kode, label) in const [
                     ('anime', 'Anime'),
                     ('donghua', 'Donghua'),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _mode == kode,
-                      onSelected: (_) {
+                  ]) ...[
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
                         setState(() {
                           _mode = kode;
                           _hasil = const [];
                         });
                         _cari();
                       },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _mode == kode
+                              ? K.accent.withValues(alpha: .24)
+                              : Colors.white.withValues(alpha: .05),
+                          borderRadius: BorderRadius.circular(50),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: _mode == kode ? K.text : K.muted,
+                            fontSize: 12.5,
+                            fontWeight: _mode == kode
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
               TextFormField(
                 initialValue: _kata,
                 onChanged: _ketik,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Search series',
-                  prefixIcon: Icon(KyoraIcons.search, size: 18),
+                  hintStyle: const TextStyle(color: K.muted, fontSize: 13),
+                  prefixIcon: const Icon(KyoraIcons.search, size: 18),
                   isDense: true,
+                  filled: true,
+                  fillColor: Colors.white.withValues(alpha: .05),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(50),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(50),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(50),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ],
@@ -1261,19 +1296,49 @@ class _CariNobarState extends State<CariNobar> {
                       itemCount: _hasil.length,
                       itemBuilder: (_, i) {
                         final a = _hasil[i];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Poster(a.poster, width: 40, height: 56),
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: Colors.white.withValues(alpha: .05),
+                            borderRadius: BorderRadius.circular(18),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => _pilih(a),
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Poster(
+                                        a.poster,
+                                        width: 40,
+                                        height: 56,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        a.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: K.text,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      KyoraIcons.chevronRight,
+                                      color: K.muted,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                          title: Text(
-                            a.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          onTap: () => _pilih(a),
                         );
                       },
                     )
@@ -1288,10 +1353,10 @@ class _CariNobarState extends State<CariNobar> {
                       itemBuilder: (_, i) {
                         final e = d.episodes[i];
                         return Material(
-                          color: K.surface,
-                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.white.withValues(alpha: .05),
+                          borderRadius: BorderRadius.circular(14),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => Navigator.pop(context, (
                               eps: e.slug,
                               judul: '${d.anime.title} - Ep ${e.label}',

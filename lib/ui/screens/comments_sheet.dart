@@ -488,8 +488,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: K.surface,
-            borderRadius: BorderRadius.circular(14),
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Row(
             children: [
@@ -531,8 +531,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: K.surface,
-            borderRadius: BorderRadius.circular(18),
+            color: K.kartuTipis,
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Row(
             children: [
@@ -544,7 +544,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Batas $limit komentar per episode. Premium: 15 komentar.',
+                  'Batas $limit komentar per episode tercapai.',
                   style: const TextStyle(
                     color: K.text,
                     fontSize: 11.5,
@@ -559,7 +559,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
       );
     }
     final hint = _cooldown > 0
-        ? 'Tunggu $_cooldown detik sebelum berkomentar lagi…'
+        ? 'Tunggu $_cooldown dtk…'
         : _replyTo != null
         ? 'Tulis balasan untuk ${_replyTo!.authorName}…'
         : 'Tulis komentar untuk episode ini…';
@@ -600,8 +600,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
           padding: EdgeInsets.symmetric(horizontal: pad + 6),
           child: Text(
             premium
-                ? 'Premium: $mine/$limit komentar di episode ini (batas 15 per episode).'
-                : '$mine/$limit komentar di episode ini. Batas 5 per episode, Premium 15 per episode.',
+                ? 'Premium · $mine/$limit komentar'
+                : '$mine/$limit komentar · Premium maks 15',
             style: const TextStyle(
               color: K.muted,
               fontSize: 11,
@@ -646,8 +646,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: K.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      color: K.kartuTipis,
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1085,7 +1085,7 @@ class _CommentNote extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: K.surface,
+      color: K.kartuTipis,
       borderRadius: BorderRadius.circular(22),
     ),
     child: Column(
@@ -1161,29 +1161,48 @@ class _CommentTile extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 260),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlighted ? K.accent.withValues(alpha: .16) : K.kartuTipis,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: highlighted
+              ? [
+                  K.accent.withValues(alpha: .20),
+                  K.accent.withValues(alpha: .08),
+                ]
+              : [
+                  Colors.white.withValues(alpha: .07),
+                  Colors.white.withValues(alpha: .03),
+                ],
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            onTap: comment.userId.isEmpty
-                ? null
-                : () => openPage(
-                    context,
-                    PublicProfileScreen(userId: comment.userId),
-                  ),
-            child: FramedAvatar(
-              url: comment.authorAvatar,
-              size: avatarSize,
-              frameId: comment.authorAvatarFrame,
-              userId: comment.userId,
+          // Kolom avatar dilebarkan: bingkai besar (sayap/mahkota) meluber
+          // keluar ukuran foto dan tidak boleh menimpa nama.
+          SizedBox(
+            width: compact ? 54 : 66,
+            child: Center(
+              child: GestureDetector(
+                onTap: comment.userId.isEmpty
+                    ? null
+                    : () => openPage(
+                        context,
+                        PublicProfileScreen(userId: comment.userId),
+                      ),
+                child: FramedAvatar(
+                  url: comment.authorAvatar,
+                  size: avatarSize,
+                  frameId: comment.authorAvatarFrame,
+                  userId: comment.userId,
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1199,8 +1218,12 @@ class _CommentTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      NamaBercentangUser(
-                        nama: comment.authorName,
+                      Row(
+                        spacing: 6,
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: comment.authorName,
                         centang: warnaCentang(
                           developer:
                               comment.authorDeveloper || comment.authorOwner,
@@ -1219,10 +1242,20 @@ class _CommentTile extends StatelessWidget {
                         ),
                         avatarFrame: comment.authorAvatarFrame,
                         warna: K.text,
-                        fontSize: compact ? 14 : 15.5,
-                        fontWeight: FontWeight.w700,
+                              fontSize: compact ? 14 : 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            waktu + (comment.edited ? ' · diedit' : ''),
+                            style: const TextStyle(
+                              color: K.muted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 6,
@@ -1303,12 +1336,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 2),
-                Text(
-                  waktu + (comment.edited ? ' · diedit' : ''),
-                  style: const TextStyle(color: K.muted, fontSize: 11),
-                ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 if (comment.isGift)
                   GiftCard(
                     giftId: comment.giftId,
@@ -1325,7 +1353,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     onMention: (h) => bukaProfilMention(context, h),
                   ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -1375,7 +1403,7 @@ class _ActionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? K.rose : K.accent;
+    final color = danger ? K.rose : K.muted;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

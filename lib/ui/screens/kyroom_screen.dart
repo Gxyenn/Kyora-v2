@@ -365,7 +365,11 @@ class RuangKyroomState extends State<RuangKyroom> {
         >(
           context: konteksDialogKyora(context),
           isScrollControlled: true,
+          showDragHandle: true,
           backgroundColor: K.sheetSurface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
           builder: (_) => const CariNobar(),
         );
     if (pilih == null || !mounted) return;
@@ -800,7 +804,23 @@ class _KartuAnggotaState extends State<_KartuAnggota>
             fontWeight: FontWeight.w700,
           ),
           if (widget.host)
-            const Text('Host', style: TextStyle(color: K.muted, fontSize: 10)),
+            Container(
+              margin: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: K.gold.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: const Text(
+                'HOST',
+                style: TextStyle(
+                  color: K.gold,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .6,
+                ),
+              ),
+            ),
         ],
       ),
     );
