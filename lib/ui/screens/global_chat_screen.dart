@@ -19,7 +19,6 @@ import 'clan_subscreens.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/chat_extras.dart';
-import '../widgets/clan_badge.dart';
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
