@@ -771,7 +771,7 @@ class CloudApi {
     final lewat = segar.length - 50;
     final terbatas = [
       for (var i = 0; i < segar.length; i++)
-        if (i >= lewat || segar[i].isGift) segar[i],
+        if (i >= lewat || segar[i].body.startsWith('#gift ')) segar[i],
     ];
     if (!_ruangSama(uid, generasi)) return terbatas;
     final gabung = gabungPerId(
