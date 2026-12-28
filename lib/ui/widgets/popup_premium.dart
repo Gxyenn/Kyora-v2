@@ -6,8 +6,8 @@ import '../../data/premium_popup.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 
-/// Aksen popup, sama dengan `PopupPremium.kt` Kotlin.
-const _aksen = Color(0xFF7B73FE);
+/// Aksen popup, selaras dengan ungu bawaan Kyora.
+const _aksen = Color(0xFF7052E8);
 const _aksenTerang = Color(0xFFB9C0FF);
 const _aksenUjung = Color(0xFF5B8CFF);
 const _logamTerkunci = Color(0xFF7F86A8);
@@ -60,7 +60,7 @@ Future<void> tampilPopupPremium(BuildContext context, PopupPremiumData data) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierColor: Colors.black.withValues(alpha: .45),
+    barrierColor: Colors.black.withValues(alpha: .78),
     builder: (_) => PopupPremiumTerbuka(data: data),
   );
 }
@@ -142,219 +142,75 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
                       child: Opacity(
                         opacity: masuk.clamp(0, 1),
                         child: Container(
+                          clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            color: K.sheetSurface,
                             borderRadius: BorderRadius.circular(28),
+                            // Semua warna harus pekat: gradien menimpa `color`,
+                            // warna transparan membuat halaman tembus.
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                _aksen.withValues(alpha: .20),
-                                _aksen.withValues(alpha: .04),
-                                Colors.transparent,
+                                Color.alphaBlend(
+                                  _aksen.withValues(alpha: .30),
+                                  K.sheetSurface,
+                                ),
+                                K.sheetSurface,
                               ],
-                              stops: const [0, .45, 1],
+                              stops: const [0, .5],
                             ),
-                            border: Border.all(
-                              color: _aksen.withValues(alpha: .35),
-                            ),
+                            border: Border.all(color: K.borderFill),
                           ),
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 168,
-                                  height: 168,
-                                  child: CustomPaint(
-                                    painter: _SegelGembokPainter(
-                                      gemetar: gemetar,
-                                      buka: buka,
-                                      rayakan: _fase(t, .7, 1),
-                                    ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    4,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 144,
+                                        height: 144,
+                                        child: CustomPaint(
+                                          painter: _SegelGembokPainter(
+                                            gemetar: gemetar,
+                                            buka: buka,
+                                            rayakan: _fase(t, .7, 1),
+                                          ),
+                                        ),
+                                      ),
+                                      Opacity(
+                                        opacity: isi,
+                                        child: Transform.translate(
+                                          offset: Offset(0, (1 - isi) * 24),
+                                          child: _isiKartu(data),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                Opacity(
+                              ),
+                              // Tombol menempel di bawah, tidak ikut digulir.
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  12,
+                                  20,
+                                  20,
+                                ),
+                                child: Opacity(
                                   opacity: isi,
-                                  child: Transform.translate(
-                                    offset: Offset(0, (1 - isi) * 24),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'SEGEL TERBUKA',
-                                          style: TextStyle(
-                                            color: _aksenTerang,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 1.8,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        const Text(
-                                          'Premium Aktif!',
-                                          style: TextStyle(
-                                            color: K.text,
-                                            fontSize: 21,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          data.sumber ==
-                                                  SumberPerolehanPremium.gift
-                                              ? 'Temanmu memberimu Premium. '
-                                                    'Fitur Premium kini terbuka.'
-                                              : 'Pembayaranmu sudah disetujui. '
-                                                    'Fitur Premium kini terbuka.',
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: K.muted,
-                                            fontSize: 12,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 8,
-                                          alignment: WrapAlignment.center,
-                                          children: [
-                                            if (data.labelChip.isNotEmpty)
-                                              _chip(data.labelChip),
-                                            if (data.berlakuSampai > 0)
-                                              _chip(
-                                                'Sampai ${_tanggalIndonesia(data.berlakuSampai)}',
-                                              ),
-                                          ],
-                                        ),
-                                        if (data.bonusKyrstal > 0) ...[
-                                          const SizedBox(height: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 5,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: _aksen.withValues(
-                                                alpha: .18,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(50),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  KyoraIcons.star,
-                                                  size: 16,
-                                                  color: _aksenTerang,
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Flexible(
-                                                  child: Text(
-                                                    '+${_ribuan(data.bonusKyrstal)} Kyrstal bonus',
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      color: _aksenTerang,
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                        const SizedBox(height: 12),
-                                        const Text(
-                                          'YANG KINI TERBUKA',
-                                          style: TextStyle(
-                                            color: K.muted,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 1.4,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        for (
-                                          var i = 0;
-                                          i < _daftarKeuntungan.length;
-                                          i += 2
-                                        ) ...[
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: _selKeuntungan(
-                                                  _daftarKeuntungan[i],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child:
-                                                    i + 1 <
-                                                        _daftarKeuntungan.length
-                                                    ? _selKeuntungan(
-                                                        _daftarKeuntungan[i +
-                                                            1],
-                                                      )
-                                                    : const SizedBox.shrink(),
-                                              ),
-                                            ],
-                                          ),
-                                          if (i + 2 < _daftarKeuntungan.length)
-                                            const SizedBox(height: 6),
-                                        ],
-                                        const SizedBox(height: 14),
-                                        SizedBox(
-                                          width: double.infinity,
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
-                                                colors: [_aksen, _aksenUjung],
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(50),
-                                            ),
-                                            child: Material(
-                                              color: Colors.transparent,
-                                              child: InkWell(
-                                                borderRadius:
-                                                    BorderRadius.circular(50),
-                                                onTap: bisaTutup
-                                                    ? () => Navigator.of(
-                                                        context,
-                                                      ).pop()
-                                                    : null,
-                                                child: const Padding(
-                                                  padding: EdgeInsets.symmetric(
-                                                    vertical: 11,
-                                                  ),
-                                                  child: Text(
-                                                    'Mulai Nikmati',
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  child: _tombol(bisaTutup),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -369,48 +225,138 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
     );
   }
 
-  Widget _chip(String teks) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-    decoration: BoxDecoration(
-      color: _aksen.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Text(
-      teks,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: K.text,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
+  Widget _isiKartu(PopupPremiumData data) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Text(
+        'Premium Aktif!',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: K.text,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.4,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        data.sumber == SumberPerolehanPremium.gift
+            ? 'Temanmu memberimu Premium. Fitur Premium kini terbuka.'
+            : 'Pembayaranmu sudah disetujui. Fitur Premium kini terbuka.',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: K.muted, fontSize: 12.5, height: 1.4),
+      ),
+      const SizedBox(height: 14),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        children: [
+          if (data.labelChip.isNotEmpty) _chip(data.labelChip),
+          if (data.berlakuSampai > 0)
+            _chip('Sampai ${_tanggalIndonesia(data.berlakuSampai)}'),
+          if (data.bonusKyrstal > 0)
+            _chip('+${_ribuan(data.bonusKyrstal)} Kyrstal bonus', emas: true),
+        ],
+      ),
+      const SizedBox(height: 16),
+      // Satu panel untuk semua keuntungan, teks boleh dua baris.
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: K.kartuTipis,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < _daftarKeuntungan.length; i += 2)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Expanded(child: _selKeuntungan(_daftarKeuntungan[i])),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: i + 1 < _daftarKeuntungan.length
+                          ? _selKeuntungan(_daftarKeuntungan[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _tombol(bool bisaTutup) => SizedBox(
+    width: double.infinity,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: K.primaryBrush,
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(50),
+          onTap: bisaTutup ? () => Navigator.of(context).pop() : null,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 13),
+            child: Text(
+              'Mulai Nikmati',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );
 
-  Widget _selKeuntungan((IconData, String) item) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-    decoration: BoxDecoration(
-      color: _aksen.withValues(alpha: .13),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      children: [
-        Icon(item.$1, size: 14, color: _aksenTerang),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            item.$2,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-            ),
+  Widget _chip(String teks, {bool emas = false}) {
+    final warna = emas ? const Color(0xFFFFD166) : K.text;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: (emas ? warna : _aksen).withValues(alpha: emas ? .14 : .28),
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: Text(
+        teks,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: warna,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _selKeuntungan((IconData, String) item) => Row(
+    children: [
+      Icon(item.$1, size: 16, color: _aksenTerang),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          item.$2,
+          maxLines: 2,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 11.5,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
           ),
         ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 

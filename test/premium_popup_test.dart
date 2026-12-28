@@ -458,7 +458,6 @@ void main() {
           bonusKyrstal: 1000,
         ),
       );
-      expect(find.text('SEGEL TERBUKA'), findsOneWidget);
       expect(find.text('Premium Aktif!'), findsOneWidget);
       expect(
         find.text('Pembayaranmu sudah disetujui. Fitur Premium kini terbuka.'),
