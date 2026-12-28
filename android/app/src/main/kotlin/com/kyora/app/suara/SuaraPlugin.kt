@@ -249,26 +249,29 @@ class SuaraPlugin(private val activity: Activity) {
         val minBuf = AudioTrack.getMinBufferSize(
             LAJU, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(LAJU * 2 * 160 / 1000)
-        val trek = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    // USAGE_MEDIA membuat suara teman menyatu jernih bersama
-                    // video nobar tanpa mode telepon mono yang cempreng.
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(LAJU)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(minBuf)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .build()
+        // Gagal membuat AudioTrack di thread ini akan mematikan aplikasi.
+        val trek = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        // USAGE_MEDIA membuat suara teman menyatu jernih bersama
+                        // video nobar tanpa mode telepon mono yang cempreng.
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(LAJU)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(minBuf)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .build()
+        }.getOrNull() ?: return
         j.trek = trek
         try {
             var sedangMain = false

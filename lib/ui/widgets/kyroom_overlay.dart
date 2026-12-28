@@ -29,6 +29,7 @@ class KyroomOverlay extends StatefulWidget {
 class _KyroomOverlayState extends State<KyroomOverlay>
     with WidgetsBindingObserver {
   final _kunciRuang = GlobalKey<RuangKyroomState>();
+  final _navRuang = GlobalKey<NavigatorState>();
   int _nomorPesanTerakhir = 0;
   bool? _keepScreenTerakhir;
 
@@ -61,6 +62,9 @@ class _KyroomOverlayState extends State<KyroomOverlay>
   @override
   Future<bool> didPopRoute() async {
     if (sesi.room != null && sesi.penuh) {
+      // Popup di dalam room ditutup lebih dulu.
+      final nav = _navRuang.currentState;
+      if (nav != null && nav.canPop()) return nav.maybePop();
       return _kunciRuang.currentState?.tanganiKembali() ?? false;
     }
     return false;
@@ -96,12 +100,27 @@ class _KyroomOverlayState extends State<KyroomOverlay>
     final room = sesi.room;
     final media = MediaQuery.of(context);
     final bawah = media.padding.bottom + media.viewInsets.bottom + 86;
-    return Stack(
+    // Lapisan ini berada di atas Navigator, jadi tidak punya Overlay bawaan.
+    // TextField, Slider, dan Tooltip di room wajib punya leluhur Overlay.
+    return Overlay.wrap(
+      child: Stack(
       children: [
         widget.child,
         if (room != null && sesi.penuh)
           Positioned.fill(
-            child: RuangKyroom(key: _kunciRuang, sesi: sesi),
+            // Navigator sendiri: popup room harus muncul di atas halaman
+            // room, bukan di navigator aplikasi yang tertutup olehnya.
+            child: HeroControllerScope.none(
+              child: Navigator(
+                key: _navRuang,
+                pages: [
+                  MaterialPage<void>(
+                    child: RuangKyroom(key: _kunciRuang, sesi: sesi),
+                  ),
+                ],
+                onDidRemovePage: (_) {},
+              ),
+            ),
           )
         else if (room != null && sesi.miniNobarAktif)
           Positioned(
@@ -120,6 +139,7 @@ class _KyroomOverlayState extends State<KyroomOverlay>
             child: _BilahKyroom(sesi: sesi, area: media.size, bawah: bawah - 8),
           ),
       ],
+      ),
     );
   }
 }

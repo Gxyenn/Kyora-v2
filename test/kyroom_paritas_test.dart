@@ -746,5 +746,39 @@ void main() {
       await sesi.keluarDanTunggu();
       await tester.pump(const Duration(milliseconds: 80));
     });
+
+    testWidgets('room penuh di atas Navigator punya Overlay', (tester) async {
+      gateway.roomKini = room();
+      await sesi.mulai(gateway.roomKini!);
+      sesi.aturChatTerbuka(true);
+      // Pasang persis seperti main.dart: lewat MaterialApp.builder.
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: MaterialApp(
+            theme: K.theme,
+            builder: (_, child) => KyoraDimensScope(
+              dimens: KyoraDimens.hitung(390),
+              child: KyroomOverlay(sesi: sesi, child: child!),
+            ),
+            home: const Scaffold(body: SizedBox.expand()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // Popup harus di atas room sehingga tombolnya bisa diketuk.
+      sesi.aturChatTerbuka(false);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave room?'), findsNothing);
+      await sesi.keluarDanTunggu();
+      await tester.pump(const Duration(milliseconds: 80));
+    });
   });
 }

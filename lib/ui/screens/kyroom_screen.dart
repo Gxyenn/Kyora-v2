@@ -85,14 +85,15 @@ class _KyroomScreenState extends State<KyroomScreen> {
   }
 
   Future<void> _buat() async {
-    final ctrl = TextEditingController();
+    // Tanpa controller: dialog masih beranimasi tutup setelah Future selesai.
+    var ketikan = '';
     final nama = await showKyoraDialog<String>(
       context,
       judul: 'Create Room',
       labelBatal: 'Cancel',
       labelKonfirmasi: 'Create',
       anak: TextField(
-        controller: ctrl,
+        onChanged: (v) => ketikan = v,
         autofocus: true,
         maxLength: 40,
         decoration: const InputDecoration(
@@ -101,11 +102,11 @@ class _KyroomScreenState extends State<KyroomScreen> {
         ),
       ),
       onKonfirmasi: () {
-        final v = ctrl.text.trim();
-        if (v.length >= 3) Navigator.pop(context, v);
+        final v = ketikan.trim();
+        // Dialog ada di navigator root; pop biasa malah menutup layar Kyroom.
+        if (v.length >= 3) Navigator.of(context, rootNavigator: true).pop(v);
       },
     );
-    ctrl.dispose();
     if (nama == null || nama.length < 3 || !mounted) return;
     await _masuk(() => sesi.gateway.buat(nama));
   }
