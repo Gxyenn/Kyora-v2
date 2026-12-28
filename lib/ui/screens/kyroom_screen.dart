@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../state/kyroom_session.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/clan_gaya.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/kyroom_interaksi.dart';
@@ -118,148 +119,277 @@ class _KyroomScreenState extends State<KyroomScreen> {
     final daftar = _rooms;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Kyroom'),
-        actions: [
-          Padding(
-            padding: EdgeInsets.only(right: pad),
-            child: GestureDetector(
-              onTap: _sibuk ? null : _buat,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Text(
-                  '+ Create',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
+      appBar: AppBar(title: const Text('Kyroom')),
+      body: RefreshIndicator(
+        onRefresh: _muat,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            4,
+            pad,
+            32 + MediaQuery.paddingOf(context).bottom,
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (pesan.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, 4, pad, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
+          children: [
+            _SampulKyroom(onBuat: _sibuk ? null : _buat),
+            if (pesan.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
                 child: Text(
                   pesan,
                   style: const TextStyle(color: K.rose, fontSize: 12),
                 ),
               ),
-            ),
-          Expanded(
-            child: daftar == null || daftar.isEmpty
-                ? Center(
-                    child: Text(
-                      daftar == null
-                          ? 'Loading...'
-                          : 'No rooms yet. Create one.',
-                      style: const TextStyle(color: K.muted, fontSize: 12.5),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Live rooms',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      pad,
-                      4,
-                      pad,
-                      32 + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    itemCount: daftar.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, i) {
-                      final r = daftar[i];
-                      final host = r.anggota
-                          .where((a) => a.id == r.host)
-                          .firstOrNull;
-                      return Material(
-                        color: K.kartuTipis,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: _sibuk
-                              ? null
-                              : () {
-                                  if (sesi.room?.id == r.id) {
-                                    sesi.bukaPenuh();
-                                  } else {
-                                    unawaited(
-                                      _masuk(() => sesi.gateway.gabung(r.id)),
-                                    );
-                                  }
-                                },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 70,
-                                  child: Center(
-                                    child: FramedAvatar(
-                                      url: host?.avatarUrl ?? '',
-                                      size: 40,
-                                      frameId: host?.bingkai ?? '',
-                                      userId: r.host,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        r.nama,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: K.text,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      NamaWarna(
-                                        host?.nama ?? '',
-                                        id: idWarnaNama(host?.bingkai ?? ''),
-                                        cadangan: K.muted,
-                                        ukuran: 12,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  '${r.anggota.length}/${r.maks}',
-                                  style: TextStyle(
-                                    color: K.accent,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
                   ),
+                ),
+                Text(
+                  '${daftar?.length ?? 0}',
+                  style: const TextStyle(color: K.muted, fontSize: 13),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (daftar == null)
+              const _KartuKosong(
+                ikon: Icons.hourglass_top_rounded,
+                judul: 'Loading...',
+                isi: 'Looking for open rooms.',
+              )
+            else if (daftar.isEmpty)
+              const _KartuKosong(
+                ikon: Icons.meeting_room_rounded,
+                judul: 'No rooms yet',
+                isi: 'Create one and your friends can join from this list.',
+              )
+            else
+              for (final r in daftar) ...[
+                _KartuRoom(
+                  room: r,
+                  onTap: _sibuk
+                      ? null
+                      : () {
+                          if (sesi.room?.id == r.id) {
+                            sesi.bukaPenuh();
+                          } else {
+                            unawaited(_masuk(() => sesi.gateway.gabung(r.id)));
+                          }
+                        },
+                ),
+                const SizedBox(height: 8),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu pembuka lobi: penjelasan singkat, fitur, dan tombol buat room.
+class _SampulKyroom extends StatelessWidget {
+  const _SampulKyroom({required this.onBuat});
+  final VoidCallback? onBuat;
+
+  static const _fitur = [
+    (Icons.mic_rounded, 'Voice chat'),
+    (Icons.live_tv_rounded, 'Watch together'),
+    (Icons.emoji_emotions_rounded, 'Emotes'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: GayaClan.kartuUtama(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Hang out in a room',
+          style: TextStyle(
+            color: K.text,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
           ),
-        ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Talk, chat, and watch anime in sync with up to 8 people.',
+          style: TextStyle(color: K.muted, fontSize: 12, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          spacing: 8,
+          children: [
+            for (final (ikon, label) in _fitur)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: GayaClan.kartu(),
+                  child: Column(
+                    spacing: 5,
+                    children: [
+                      Icon(ikon, size: 20, color: K.accent),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: const TextStyle(color: K.text, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        GestureDetector(
+          onTap: onBuat,
+          child: Container(
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: K.primaryBrush,
+              borderRadius: BorderRadius.circular(50),
+            ),
+            child: const Text(
+              '+ Create room',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _KartuKosong extends StatelessWidget {
+  const _KartuKosong({
+    required this.ikon,
+    required this.judul,
+    required this.isi,
+  });
+  final IconData ikon;
+  final String judul, isi;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+    decoration: GayaClan.kartu(),
+    child: Column(
+      children: [
+        Icon(ikon, size: 30, color: K.accent),
+        const SizedBox(height: 10),
+        Text(
+          judul,
+          style: const TextStyle(
+            color: K.text,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          isi,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: K.muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Satu room di lobi: host, nama room, tontonan aktif, dan isi room.
+class _KartuRoom extends StatelessWidget {
+  const _KartuRoom({required this.room, required this.onTap});
+  final KyroomRoom room;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = room.anggota.where((a) => a.id == room.host).firstOrNull;
+    final tonton = room.nobar?.judul ?? '';
+    final penuh = room.anggota.length >= room.maks;
+    return Material(
+      color: K.kartuTipis,
+      borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 70,
+                child: Center(
+                  child: FramedAvatar(
+                    url: host?.avatarUrl ?? '',
+                    size: 40,
+                    frameId: host?.bingkai ?? '',
+                    userId: room.host,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Text(
+                      room.nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    NamaWarna(
+                      host?.nama ?? '',
+                      id: idWarnaNama(host?.bingkai ?? ''),
+                      cadangan: K.muted,
+                      ukuran: 12,
+                    ),
+                    if (tonton.isNotEmpty)
+                      Text(
+                        'Watching $tonton',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: K.accent, fontSize: 11),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                penuh ? 'Full' : '${room.anggota.length}/${room.maks}',
+                style: TextStyle(
+                  color: penuh ? K.rose : K.accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -504,6 +634,20 @@ class RuangKyroomState extends State<RuangKyroom> {
                           onBesar: _aturBesar,
                         ),
                       ),
+                    if (room.nobar == null && !modeKomik)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(pad, 0, pad, 6),
+                        child: GestureDetector(
+                          onTap: room.sayaHost ? _cariNobar : null,
+                          child: _KartuKosong(
+                            ikon: KyoraIcons.liveTv,
+                            judul: 'Nothing is playing',
+                            isi: room.sayaHost
+                                ? 'Tap to pick an anime to watch together.'
+                                : 'The host can start a video for the room.',
+                          ),
+                        ),
+                      ),
                     if (!layarBesar) ...[
                       if (sesi.menyambung)
                         Padding(
@@ -555,8 +699,11 @@ class RuangKyroomState extends State<RuangKyroom> {
                                 crossAxisSpacing: 4,
                                 mainAxisExtent: 148,
                               ),
-                          itemCount: room.anggota.length,
+                          itemCount: math.max(room.maks, room.anggota.length),
                           itemBuilder: (_, i) {
+                            if (i >= room.anggota.length) {
+                              return const _KursiKosong();
+                            }
                             final a = room.anggota[i];
                             final terkena = sesi.emoteAktif
                                 .where((e) => e.emote.ke == a.id)
@@ -673,6 +820,32 @@ class RuangKyroomState extends State<RuangKyroom> {
       ),
     );
   }
+}
+
+/// Tempat yang belum terisi di room.
+class _KursiKosong extends StatelessWidget {
+  const _KursiKosong();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      SizedBox(
+        height: 108,
+        child: Center(
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: K.kartuTipis,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.person_add_rounded, color: K.muted),
+          ),
+        ),
+      ),
+      const Text('Empty', style: TextStyle(color: K.muted, fontSize: 11)),
+    ],
+  );
 }
 
 class _KartuAnggota extends StatefulWidget {

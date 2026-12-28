@@ -13,6 +13,7 @@ import '../../data/unduh_komik.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/unduh_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/series_terkait.dart';
 import '../widgets/warna_poster.dart';
@@ -1287,21 +1288,8 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               style: TextStyle(color: K.muted, fontSize: 12),
             )
           else ...[
-            Row(
-              children: [
-                Icon(KyoraIcons.highQuality, color: K.accent, size: 18),
-                const SizedBox(width: 8),
-                const Text(
-                  'Resolusi',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 10),
+            const JudulUnduh('Resolusi'),
+            const SizedBox(height: 10),
             if (_memuatKualitas)
               const Row(
                 spacing: 8,
@@ -1314,20 +1302,10 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             else if (_pilihan.isEmpty)
               const Text('—', style: TextStyle(color: K.muted, fontSize: 14))
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final q in _pilihan) ...[
-                      _PilKualitas(
-                        label: q,
-                        aktif: q == _kualitas,
-                        onTap: () => setState(() => _kualitas = q),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
+              PilihanResolusi(
+                pilihan: _pilihan,
+                terpilih: _kualitas,
+                onPilih: (q) => setState(() => _kualitas = q),
               ),
             if (_komik) ...[
               const SizedBox(height: 4),
@@ -1412,7 +1390,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                   itemCount: _tersedia.length,
                   itemBuilder: (context, i) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: _BarisPilihUnduh(
+                    child: BarisUnduh(
                       komik: _komik,
                       episode: _tersedia[i],
                       poster: detail.anime.poster,
@@ -1427,208 +1405,16 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               ),
             ),
             const SizedBox(height: 14),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TombolUnduh(
+              label: _terpilih.isNotEmpty
+                  ? 'Unduh ${_terpilih.length} $_satuan'
+                  : 'Unduh',
+              sibuk: _memuatKualitas || _mengantre,
               onTap: aktif ? () => unawaited(_konfirmasi()) : null,
-              child: Container(
-                height: 56,
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                decoration: BoxDecoration(
-                  gradient: aktif ? K.primaryBrush : null,
-                  color: aktif ? null : K.elevated,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      KyoraIcons.download,
-                      color: aktif ? Colors.white : K.muted,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _terpilih.isNotEmpty
-                            ? 'Unduh ${_terpilih.length} $_satuan'
-                            : 'Unduh',
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: aktif ? Colors.white : K.muted,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (_memuatKualitas || _mengantre)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: K.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             ),
           ],
         ],
       ),
     );
   }
-}
-
-/// Pil kualitas — port `PillTab` Kotlin di atas latar KyoraSecondary:
-/// min 44, padding 18/11, terpilih gradien + titik putih 7, font 13.
-class _PilKualitas extends StatelessWidget {
-  const _PilKualitas({
-    required this.label,
-    required this.aktif,
-    required this.onTap,
-  });
-  final String label;
-  final bool aktif;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Container(
-      constraints: BoxConstraints(minHeight: 44),
-      padding: EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-      decoration: BoxDecoration(
-        gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.elevated,
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (aktif) ...[
-            Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              color: aktif ? Colors.white : K.muted,
-              fontSize: 13,
-              fontWeight: aktif ? FontWeight.w700 : FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Baris episode pemilih unduh — persis Kotlin: tinggi 66, radius 16,
-/// padding 6, miniatur 16:10 radius 11 + label EP, lingkaran cek 24.
-class _BarisPilihUnduh extends StatelessWidget {
-  const _BarisPilihUnduh({
-    required this.komik,
-    required this.episode,
-    required this.poster,
-    required this.aktif,
-    required this.onTap,
-  });
-  final bool komik;
-  final Episode episode;
-  final String poster;
-  final bool aktif;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: AnimatedContainer(
-      duration: Duration(milliseconds: 140),
-      height: 66,
-      padding: EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: aktif ? K.accent.withValues(alpha: .18) : K.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          AspectRatio(
-            aspectRatio: 16 / 10,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(11),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Poster(poster),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0x99000000)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 7,
-                    bottom: 5,
-                    child: Text(
-                      '${komik ? 'CH' : 'EP'} ${episode.label}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              episode.title.isEmpty
-                  ? '${komik ? 'Chapter' : 'Episode'} ${episode.label}'
-                  : episode.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 12.5,
-                height: 17 / 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          SizedBox(width: 8),
-          Container(
-            width: 24,
-            height: 24,
-            margin: EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(
-              gradient: aktif ? K.primaryBrush : null,
-              color: aktif ? null : K.elevated,
-              shape: BoxShape.circle,
-            ),
-            child: aktif
-                ? const Icon(
-                    KyoraIcons.checkCircle,
-                    color: Colors.white,
-                    size: 15,
-                  )
-                : null,
-          ),
-        ],
-      ),
-    ),
-  );
 }

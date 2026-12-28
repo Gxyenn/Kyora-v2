@@ -2788,6 +2788,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       ],
       awal: aktif,
       kualitas: sumber.keys.toList(),
+      poster: widget.detail.anime.poster,
     );
     if (pilihan == null || !mounted) return;
     final api = context.read<AppState>().catalog;

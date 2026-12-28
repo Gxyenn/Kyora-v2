@@ -15,6 +15,7 @@ import '../../data/unduh_komik.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/unduh_sheet.dart';
 import '../widgets/common.dart';
 
 /// Reader komik (manga, manhwa, manhua) — paritas `ReaderScreen.kt` Kotlin.
@@ -777,24 +778,23 @@ class _ReaderScreenState extends State<ReaderScreen>
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: K.muted, fontSize: 12),
                 ),
-                _Pilihan(
-                  'Resolusi',
-                  pilihanKualitasKomik,
-                  pilihanKualitasKomik.indexOf(kualitas),
-                  (i) => setS(() => kualitas = pilihanKualitasKomik[i]),
+                const SizedBox(height: 16),
+                const JudulUnduh('Resolusi'),
+                const SizedBox(height: 10),
+                PilihanResolusi(
+                  pilihan: pilihanKualitasKomik,
+                  terpilih: kualitas,
+                  onPilih: (q) => setS(() => kualitas = q),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   keteranganKualitasKomik(kualitas),
                   style: const TextStyle(color: K.muted, fontSize: 11),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(ctx, kualitas),
-                    child: const Text('Unduh'),
-                  ),
+                TombolUnduh(
+                  label: 'Unduh',
+                  onTap: () => Navigator.pop(ctx, kualitas),
                 ),
               ],
             ),
