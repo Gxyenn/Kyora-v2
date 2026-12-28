@@ -33,7 +33,6 @@
         android:roundIcon="@mipmap/ic_launcher_round">
         <activity
             android:name=".MainActivity"
-            android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:exported="true"
             android:launchMode="singleTop"

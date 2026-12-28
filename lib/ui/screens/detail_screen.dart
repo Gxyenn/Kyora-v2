@@ -882,10 +882,7 @@ class _KartuLanjut extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
-              child: const Icon(
-                KyoraIcons.playArrow,
-                color: Color(0xE6000000),
-              ),
+              child: const Icon(KyoraIcons.playArrow, color: Color(0xE6000000)),
             ),
           ],
         ),
@@ -1026,16 +1023,6 @@ class _KepalaSheet extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 16),
     child: Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            gradient: K.primaryBrush,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(ikon, color: Colors.white, size: 17),
-        ),
-        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,10 +1223,12 @@ class _SheetUnduhState extends State<_SheetUnduh> {
     );
   }
 
-  int _indeksDariY(double y) {
+  /// Indeks petak di bawah jari; lebar petak mengikuti lebar grid.
+  int _indeksDari(Offset p, double lebar) {
     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-    // Baris 66 + jarak 8.
-    return ((y + offset) / 74).floor();
+    final kolom = (p.dx / ((lebar + 8) / 5)).floor().clamp(0, 4);
+    // Petak 44 + jarak 8.
+    return ((p.dy + offset) / 52).floor() * 5 + kolom;
   }
 
   void _terapkanRentang() {
@@ -1350,50 +1339,40 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             ),
             const SizedBox(height: 10),
             Flexible(
-              child: GestureDetector(
-                onLongPressStart: (d) {
-                  final i = _indeksDariY(d.localPosition.dy);
-                  if (i < 0 || i >= _tersedia.length) return;
-                  _jangkar = i;
-                  _posisi = i;
-                  _awalRentang = {..._terpilih};
-                  _modePilih = !_awalRentang.contains(_tersedia[i].slug);
-                  HapticFeedback.heavyImpact();
-                  _terapkanRentang();
-                },
-                onLongPressMoveUpdate: (d) {
-                  if (_jangkar < 0) return;
-                  // Ambang 35% baris berikutnya, seperti Kotlin.
-                  final y =
-                      d.localPosition.dy +
-                      (_scroll.hasClients ? _scroll.offset : 0);
-                  var baru = _posisi;
-                  while (baru < _tersedia.length - 1 &&
-                      y > (baru + 1) * 74 + 74 * .35) {
-                    baru++;
-                  }
-                  while (baru > 0 && y < baru * 74 - 74 * .35) {
-                    baru--;
-                  }
-                  if (baru != _posisi) {
-                    _posisi = baru;
-                    HapticFeedback.selectionClick();
+              child: LayoutBuilder(
+                builder: (context, batas) => GestureDetector(
+                  onLongPressStart: (d) {
+                    final i = _indeksDari(d.localPosition, batas.maxWidth);
+                    if (i < 0 || i >= _tersedia.length) return;
+                    _jangkar = i;
+                    _posisi = i;
+                    _awalRentang = {..._terpilih};
+                    _modePilih = !_awalRentang.contains(_tersedia[i].slug);
+                    HapticFeedback.heavyImpact();
                     _terapkanRentang();
-                  }
-                },
-                onLongPressEnd: (_) => _jangkar = _posisi = -1,
-                onLongPressCancel: () => _jangkar = _posisi = -1,
-                child: ListView.builder(
-                  controller: _scroll,
-                  shrinkWrap: true,
-                  itemExtent: 74,
-                  itemCount: _tersedia.length,
-                  itemBuilder: (context, i) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: BarisUnduh(
-                      komik: _komik,
+                  },
+                  onLongPressMoveUpdate: (d) {
+                    if (_jangkar < 0) return;
+                    final baru = _indeksDari(
+                      d.localPosition,
+                      batas.maxWidth,
+                    ).clamp(0, _tersedia.length - 1);
+                    if (baru != _posisi) {
+                      _posisi = baru;
+                      HapticFeedback.selectionClick();
+                      _terapkanRentang();
+                    }
+                  },
+                  onLongPressEnd: (_) => _jangkar = _posisi = -1,
+                  onLongPressCancel: () => _jangkar = _posisi = -1,
+                  child: GridView.builder(
+                    controller: _scroll,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    gridDelegate: gridUnduh,
+                    itemCount: _tersedia.length,
+                    itemBuilder: (context, i) => PetakUnduh(
                       episode: _tersedia[i],
-                      poster: detail.anime.poster,
                       aktif: _terpilih.contains(_tersedia[i].slug),
                       onTap: () => setState(() {
                         final slug = _tersedia[i].slug;

@@ -77,20 +77,23 @@ class PilihanResolusi extends StatelessWidget {
   );
 }
 
-/// Baris episode/chapter: miniatur, judul, tanda pilih. Tinggi tetap 66
-/// (dipakai perhitungan seleksi tahan-geser).
-class BarisUnduh extends StatelessWidget {
-  const BarisUnduh({
+/// Susunan petak episode/chapter (dipakai juga hitungan tahan-geser).
+const gridUnduh = SliverGridDelegateWithFixedCrossAxisCount(
+  crossAxisCount: 5,
+  mainAxisExtent: 44,
+  mainAxisSpacing: 8,
+  crossAxisSpacing: 8,
+);
+
+/// Petak nomor episode/chapter; terpilih diberi warna aksen.
+class PetakUnduh extends StatelessWidget {
+  const PetakUnduh({
     super.key,
-    required this.komik,
     required this.episode,
-    required this.poster,
     required this.aktif,
     required this.onTap,
   });
-  final bool komik;
   final Episode episode;
-  final String poster;
   final bool aktif;
   final VoidCallback onTap;
 
@@ -99,60 +102,22 @@ class BarisUnduh extends StatelessWidget {
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: Container(
-      height: 66,
-      padding: const EdgeInsets.all(6),
-      decoration: aktif
-          ? GayaClan.kartuUtama(radius: GayaClan.radiusKontrol)
-          : BoxDecoration(
-              color: K.kartuTipis,
-              borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
-            ),
-      child: Row(
-        children: [
-          AspectRatio(
-            aspectRatio: 16 / 10,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Poster(poster),
-            ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: aktif ? K.accent : K.kartuTipis,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          episode.label,
+          style: TextStyle(
+            color: aktif ? Colors.white : K.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${komik ? 'Chapter' : 'Episode'} ${episode.label}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (episode.title.isNotEmpty)
-                  Text(
-                    episode.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: K.muted, fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Icon(
-              aktif
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              size: 22,
-              color: aktif ? K.accent : K.muted,
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -236,14 +201,17 @@ Future<PilihanUnduh?> pilihUnduhan(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              KyoraSheetHeader(
-                judul: 'Unduh',
-                subjudul: judul,
-                ikon: KyoraIcons.download,
-                onClose: () => Navigator.pop(sheet),
+              Text(
+                judul,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const JudulUnduh('Resolusi'),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               PilihanResolusi(
                 pilihan: kualitas,
                 terpilih: q,
@@ -266,25 +234,21 @@ Future<PilihanUnduh?> pilihUnduhan(
               ),
               const SizedBox(height: 4),
               Flexible(
-                child: ListView.builder(
+                child: GridView.builder(
                   shrinkWrap: true,
-                  itemExtent: 74,
+                  padding: EdgeInsets.zero,
+                  gridDelegate: gridUnduh,
                   itemCount: episodes.length,
                   itemBuilder: (_, i) {
                     final e = episodes[i];
                     final dipilih = terpilih.contains(e.slug);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: BarisUnduh(
-                        komik: false,
-                        episode: e,
-                        poster: poster,
-                        aktif: dipilih,
-                        onTap: () => set(
-                          () => dipilih
-                              ? terpilih.remove(e.slug)
-                              : terpilih.add(e.slug),
-                        ),
+                    return PetakUnduh(
+                      episode: e,
+                      aktif: dipilih,
+                      onTap: () => set(
+                        () => dipilih
+                            ? terpilih.remove(e.slug)
+                            : terpilih.add(e.slug),
                       ),
                     );
                   },

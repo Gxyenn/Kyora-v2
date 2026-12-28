@@ -303,7 +303,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   // pengguna untuk persenjataan auto-enter saat Home ditekan.
   bool _inPip = false;
   bool _inginMain = true;
-  bool _janganAutoEnter = false;
   DateTime? _pipAkanMasukAt;
   String? _tandaSinkronPlatform;
 
@@ -447,14 +446,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final main = value?.isPlaying ?? false;
     final ukuran = value?.size;
     final (rasioW, rasioH) = rasioPip(ukuran?.width ?? 16, ukuran?.height ?? 9);
-    final autoEnter =
-        !_janganAutoEnter &&
-        bolehAutoEnterPip(
-          inginMain: _inginMain,
-          terinisialisasi: terinisialisasi,
-          adaError: adaError,
-          selesai: selesai,
-        );
+    final autoEnter = bolehAutoEnterPip(
+      inginMain: _inginMain,
+      terinisialisasi: terinisialisasi,
+      adaError: adaError,
+      selesai: selesai,
+    );
     final keepOn = perluKeepScreenOn(
       terinisialisasi: terinisialisasi,
       adaError: adaError,
@@ -483,7 +480,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       if (_brightnessChanged) {
         unawaited(SystemControls.setBrightness(_brightness));
       }
-      _janganAutoEnter = false;
       _pipAkanMasukAt = null;
       _sinkronPlatform(paksa: true);
       return;
@@ -1603,27 +1599,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _masukPip() async {
-    final value = _player?.value;
-    if (value == null || !value.isInitialized) return;
-    final (rasioW, rasioH) = rasioPip(value.size.width, value.size.height);
-    _pipAkanMasukAt = DateTime.now();
-    final ok = await SystemControls.enterPip(
-      isPlaying: value.isPlaying,
-      hasNext: _adjacent(1) != null,
-      hasPrev: _adjacent(-1) != null,
-      aspectWidth: rasioW,
-      aspectHeight: rasioH,
-    );
-    if (!ok && mounted) {
-      _pipAkanMasukAt = null;
-      message(
-        context,
-        AppFailure('Picture in picture tidak tersedia di HP ini.'),
-      );
-    }
-  }
-
   /// Pil aksi di bawah judul: bentuk dan warnanya seragam.
   Widget _aksi(IconData ikon, String label, VoidCallback onTap) =>
       FilledButton.tonalIcon(
@@ -2046,13 +2021,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               ),
                               const SizedBox(width: 6),
                               TombolPemutar(
-                                label: 'Picture in picture',
-                                icon: Icons.picture_in_picture_alt_rounded,
-                                ukuran: 36,
-                                onTap: () => unawaited(_masukPip()),
-                              ),
-                              const SizedBox(width: 6),
-                              TombolPemutar(
                                 label: 'Layar penuh',
                                 icon: _fullscreen
                                     ? KyoraIcons.fullscreenExit
@@ -2396,7 +2364,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Sheet resolusi persis `ResolusiSheet` Kotlin: Server (termasuk yang
   /// tidak tersedia, nonaktif), Resolusi + keterangan, Subtitle.
   void _settings({String? bagian}) {
-    bool tampil(String nama) => bagian == null || bagian == nama;
     _hideTimer?.cancel();
     final streams = [...?_video?.streams]
       ..sort(
@@ -2405,187 +2372,79 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         ),
       );
     final servers = _video?.servers ?? const <VideoServer>[];
-    showSheetHalus<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (dialogContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (servers.length > 1 && tampil('server')) ...[
-                const Text(
-                  'SERVER',
-                  style: TextStyle(
-                    color: K.muted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .8,
-                  ),
+    tampilPengaturanPemutar(
+      context,
+      awal: bagian == 'subtitle'
+          ? 'Subtitle'
+          : bagian == 'server'
+          ? 'Server'
+          : 'Quality',
+      onTutup: () {
+        if (mounted) _scheduleHide();
+      },
+      tab: [
+        (
+          judul: 'Quality',
+          opsi: [
+            for (final stream in streams)
+              (
+                label: stream.quality,
+                terpilih: stream.url == _stream?.url,
+                onTap: () => _quality(stream),
+              ),
+          ],
+        ),
+        if (servers.length > 1)
+          (
+            judul: 'Server',
+            opsi: [
+              for (final sv in servers)
+                (
+                  label: 'Server ${sv.nomor}',
+                  terpilih: sv.nomor == _video?.selectedServer,
+                  onTap: sv.available && sv.streams.isNotEmpty
+                      ? () => _switchServer(sv.nomor)
+                      : null,
                 ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    for (var i = 0; i < servers.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: Builder(
-                          builder: (_) {
-                            final server = servers[i];
-                            final aktif =
-                                server.nomor == _video?.selectedServer;
-                            final pakai =
-                                server.available &&
-                                (server.streams.isNotEmpty ||
-                                    server.nomor == _video?.selectedServer);
-                            return Material(
-                              color: aktif
-                                  ? K.accent.withValues(alpha: .20)
-                                  : Colors.white.withValues(alpha: .05),
-                              borderRadius: BorderRadius.circular(16),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: pakai
-                                    ? () {
-                                        Navigator.pop(dialogContext);
-                                        _switchServer(server.nomor);
-                                      }
-                                    : null,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 11,
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        'Server ${server.nomor}',
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: pakai ? 1 : .4,
-                                          ),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Text(
-                                        pakai ? 'Tersedia' : 'Tidak tersedia',
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: pakai ? .7 : .35,
-                                          ),
-                                          fontSize: 10.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 15),
-              ],
-              if (tampil('resolusi')) ...[
-                const Text(
-                  'RESOLUSI',
-                  style: TextStyle(
-                    color: K.muted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .8,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                if (streams.isEmpty)
-                  Text(
-                    'Episode ini tidak menyediakan pilihan resolusi.',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .7),
-                      fontSize: 12,
-                    ),
-                  ),
-                for (final stream in streams) ...[
-                  BarisPilihanPemutar(
-                    label: stream.quality,
-                    keterangan: keteranganKualitasPlayer(stream.quality),
-                    terpilih: stream.url == _stream?.url,
-                    onTap: () {
-                      Navigator.pop(dialogContext);
-                      _quality(stream);
-                    },
-                  ),
-                  const SizedBox(height: 9),
-                ],
-              ],
-              if (_tracks.isNotEmpty && tampil('subtitle')) ...[
-                const SizedBox(height: 6),
-                const Text(
-                  'SUBTITLE',
-                  style: TextStyle(
-                    color: K.muted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .8,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                BarisPilihanPemutar(
-                  label: 'Matikan',
-                  terpilih: _subtitle == null,
-                  onTap: () {
-                    setState(() {
-                      _subtitleOff = true;
-                      _subtitle = null;
-                      _subtitleGen++;
-                      _cues = const [];
-                      _cueText = '';
-                    });
-                    Navigator.pop(dialogContext);
-                  },
-                ),
-                const SizedBox(height: 9),
-                for (final track in _tracks) ...[
-                  BarisPilihanPemutar(
-                    label: track.label,
-                    terpilih: _subtitle?.url == track.url,
-                    onTap: () {
-                      setState(() {
-                        _subtitleOff = false;
-                        _subtitle = track;
-                        _subtitleGen++;
-                        final cached = _subCache[track.url];
-                        if (cached != null) {
-                          _cues = cached;
-                        } else {
-                          _cues = const [];
-                          _cueText = '';
-                          unawaited(_fetchSubtitle(track, _subtitleGen));
-                        }
-                      });
-                      Navigator.pop(dialogContext);
-                    },
-                  ),
-                  const SizedBox(height: 9),
-                ],
-              ],
             ],
           ),
-        ),
-      ),
-    ).then((_) {
-      if (mounted) _scheduleHide();
-    });
+        if (_tracks.isNotEmpty)
+          (
+            judul: 'Subtitle',
+            opsi: [
+              (
+                label: 'Off',
+                terpilih: _subtitle == null,
+                onTap: () => setState(() {
+                  _subtitleOff = true;
+                  _subtitle = null;
+                  _subtitleGen++;
+                  _cues = const [];
+                  _cueText = '';
+                }),
+              ),
+              for (final track in _tracks)
+                (
+                  label: track.label,
+                  terpilih: _subtitle?.url == track.url,
+                  onTap: () => setState(() {
+                    _subtitleOff = false;
+                    _subtitle = track;
+                    _subtitleGen++;
+                    final cached = _subCache[track.url];
+                    if (cached != null) {
+                      _cues = cached;
+                    } else {
+                      _cues = const [];
+                      _cueText = '';
+                      unawaited(_fetchSubtitle(track, _subtitleGen));
+                    }
+                  }),
+                ),
+            ],
+          ),
+      ],
+    );
   }
 
   /// Sheet kecepatan persis `KecepatanSheet` Kotlin.

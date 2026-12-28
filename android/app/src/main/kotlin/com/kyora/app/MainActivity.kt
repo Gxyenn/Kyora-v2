@@ -385,13 +385,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun pipSupported(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            runCatching {
-                packageManager.hasSystemFeature(
-                    PackageManager.FEATURE_PICTURE_IN_PICTURE,
-                )
-            }.getOrDefault(false)
+    /** Picture-in-picture dimatikan. */
+    private fun pipSupported(): Boolean = false
 
     private fun updatePipPlaybackState(call: io.flutter.plugin.common.MethodCall) {
         pipIsPlaying = call.argument<Boolean>("isPlaying") == true

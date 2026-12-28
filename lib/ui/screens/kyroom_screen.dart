@@ -490,9 +490,7 @@ class RuangKyroomState extends State<RuangKyroom> {
 
   Future<void> _cariNobar() async {
     final pilih =
-        await showSheetHalus<
-          ({String eps, String judul, String animeSlug})
-        >(
+        await showSheetHalus<({String eps, String judul, String animeSlug})>(
           context: konteksDialogKyora(context),
           isScrollControlled: true,
           showDragHandle: true,
@@ -596,20 +594,20 @@ class RuangKyroomState extends State<RuangKyroom> {
                                     vertical: 8,
                                   ),
                                   decoration: BoxDecoration(
-                                    gradient: K.primaryBrush,
+                                    color: K.kartuTipis,
                                     borderRadius: BorderRadius.circular(50),
                                   ),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        KyoraIcons.liveTv,
-                                        color: Colors.white,
+                                        Icons.movie_filter_rounded,
+                                        color: K.accent,
                                         size: 16,
                                       ),
                                       SizedBox(width: 6),
                                       Text(
-                                        'Watch anime',
+                                        'Pick anime',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 12.5,
@@ -625,9 +623,7 @@ class RuangKyroomState extends State<RuangKyroom> {
                       ),
                     if (room.nobar != null)
                       Padding(
-                        padding: layarBesar
-                            ? EdgeInsets.zero
-                            : EdgeInsets.symmetric(horizontal: pad),
+                        padding: EdgeInsets.zero,
                         child: PanelNobar(
                           sesi: sesi,
                           besar: layarBesar,
@@ -687,52 +683,67 @@ class RuangKyroomState extends State<RuangKyroom> {
                           ),
                         ),
                       Expanded(
-                        child: GridView.builder(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: pad,
-                            vertical: 12,
-                          ),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 3,
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 4,
-                                mainAxisExtent: 148,
+                        child: LayoutBuilder(
+                          builder: (context, area) {
+                            final lebar = (area.maxWidth - pad * 2) / 3;
+                            final sisa = room.maks - room.anggota.length;
+                            return Center(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final a in room.anggota)
+                                      SizedBox(
+                                        width: lebar,
+                                        height: 148,
+                                        child: _KartuAnggota(
+                                          key: ValueKey(a.id),
+                                          kunciAvatar: _kunciAvatar.putIfAbsent(
+                                            a.id,
+                                            GlobalKey.new,
+                                          ),
+                                          anggota: a,
+                                          host: a.id == room.host,
+                                          level: a.saya
+                                              ? (suara?.levelSaya ?? 0)
+                                              : (suara?.levelBicara(a.id) ?? 0),
+                                          micLokalHidup: sesi.micHidup,
+                                          tuli:
+                                              a.saya && (suara?.tuli ?? false),
+                                          disenyapkan:
+                                              suara?.senyap.contains(a.id) ??
+                                              false,
+                                          terkenaEmoteId:
+                                              sesi.emoteAktif
+                                                  .where(
+                                                    (e) => e.emote.ke == a.id,
+                                                  )
+                                                  .lastOrNull
+                                                  ?.emote
+                                                  .n ??
+                                              0,
+                                          onTap: a.saya
+                                              ? null
+                                              : () => tampilPopupAnggotaKyroom(
+                                                  context,
+                                                  sesi: sesi,
+                                                  target: a,
+                                                ),
+                                        ),
+                                      ),
+                                    if (sisa > 0)
+                                      SizedBox(
+                                        width: lebar,
+                                        height: 148,
+                                        child: _KursiSisa(sisa),
+                                      ),
+                                  ],
+                                ),
                               ),
-                          itemCount: math.max(room.maks, room.anggota.length),
-                          itemBuilder: (_, i) {
-                            if (i >= room.anggota.length) {
-                              return const _KursiKosong();
-                            }
-                            final a = room.anggota[i];
-                            final terkena = sesi.emoteAktif
-                                .where((e) => e.emote.ke == a.id)
-                                .lastOrNull
-                                ?.emote
-                                .n;
-                            return _KartuAnggota(
-                              key: ValueKey(a.id),
-                              kunciAvatar: _kunciAvatar.putIfAbsent(
-                                a.id,
-                                GlobalKey.new,
-                              ),
-                              anggota: a,
-                              host: a.id == room.host,
-                              level: a.saya
-                                  ? (suara?.levelSaya ?? 0)
-                                  : (suara?.levelBicara(a.id) ?? 0),
-                              micLokalHidup: sesi.micHidup,
-                              tuli: a.saya && (suara?.tuli ?? false),
-                              disenyapkan:
-                                  suara?.senyap.contains(a.id) ?? false,
-                              terkenaEmoteId: terkena ?? 0,
-                              onTap: a.saya
-                                  ? null
-                                  : () => tampilPopupAnggotaKyroom(
-                                      context,
-                                      sesi: sesi,
-                                      target: a,
-                                    ),
                             );
                           },
                         ),
@@ -822,9 +833,10 @@ class RuangKyroomState extends State<RuangKyroom> {
   }
 }
 
-/// Tempat yang belum terisi di room.
-class _KursiKosong extends StatelessWidget {
-  const _KursiKosong();
+/// Satu penanda untuk semua kursi yang masih kosong.
+class _KursiSisa extends StatelessWidget {
+  const _KursiSisa(this.sisa);
+  final int sisa;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -835,15 +847,23 @@ class _KursiKosong extends StatelessWidget {
           child: Container(
             width: 56,
             height: 56,
+            alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: K.kartuTipis,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.person_add_rounded, color: K.muted),
+            child: Text(
+              '+$sisa',
+              style: const TextStyle(
+                color: K.muted,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ),
       ),
-      const Text('Empty', style: TextStyle(color: K.muted, fontSize: 11)),
+      const Text('Open seats', style: TextStyle(color: K.muted, fontSize: 11)),
     ],
   );
 }

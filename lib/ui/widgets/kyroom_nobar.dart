@@ -42,7 +42,6 @@ class _PanelNobarState extends State<PanelNobar> {
   bool _kunci = false;
   bool _fill = false;
   bool _diPip = false;
-  bool _janganAutoEnter = false;
   DateTime? _pipAkanMasukAt;
   Timer? _timerSembunyi;
   Timer? _timerHud;
@@ -234,7 +233,6 @@ class _PanelNobarState extends State<PanelNobar> {
     final main = p?.playing ?? false;
     final (rasioW, rasioH) = rasioPip(p?.size.width ?? 16, p?.size.height ?? 9);
     final autoEnter =
-        !_janganAutoEnter &&
         sesi.penuh &&
         bolehAutoEnterPip(
           inginMain: sesi.inginMain,
@@ -259,31 +257,6 @@ class _PanelNobarState extends State<PanelNobar> {
         aspectHeight: rasioH,
       ),
     );
-  }
-
-  Future<void> _masukPip() async {
-    final p = sesi.pemutar;
-    if (p == null || _sedangMasukPip) return;
-    final didukung = await SystemControls.isPipSupported();
-    if (!mounted) return;
-    if (!didukung) {
-      message(context, 'Picture-in-Picture tidak didukung di perangkat ini.');
-      return;
-    }
-    _pipAkanMasukAt = DateTime.now();
-    final (rasioW, rasioH) = rasioPip(p.size.width, p.size.height);
-    final ok = await SystemControls.enterPip(
-      isPlaying: p.playing,
-      hasNext: pegang && sesi.episodeTetangga(1) != null,
-      hasPrev: pegang && sesi.episodeTetangga(-1) != null,
-      aspectWidth: rasioW,
-      aspectHeight: rasioH,
-    );
-    if (!ok) {
-      _pipAkanMasukAt = null;
-      _janganAutoEnter = true;
-      if (mounted) message(context, 'Gagal masuk Picture-in-Picture.');
-    }
   }
 
   /* --------------------------------------------------------------- gestur */
@@ -399,110 +372,85 @@ class _PanelNobarState extends State<PanelNobar> {
 
   /* ----------------------------------------------------------------- sheet */
 
+  Future<void> _ganti({int? server, VideoStream? stream}) async {
+    final ok = await sesi.gantiSumber(server: server, stream: stream);
+    if (!ok && mounted) message(context, 'Could not load that quality.');
+  }
+
   void _pengaturan() {
     final video = sesi.videoNobar;
     if (video == null) return;
-    showSheetHalus<void>(
-      context: konteksDialogKyora(context),
-      backgroundColor: K.sheetSurface,
-      isScrollControlled: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (s) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(s).height * .78,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-            children: [
-              const KepalaSheetPemutar(
-                ikon: KyoraIcons.settings,
-                judul: 'Pengaturan Video',
-                subjudul: 'Server, resolusi, subtitle, dan kecepatan',
+    tampilPengaturanPemutar(
+      konteksDialogKyora(context),
+      awal: 'Quality',
+      tab: [
+        (
+          judul: 'Quality',
+          opsi: [
+            for (final st in video.streams)
+              (
+                label: st.quality,
+                terpilih: st.url == sesi.streamNobar?.url,
+                onTap: () => unawaited(_ganti(stream: st)),
               ),
-              const _JudulSheet('Server'),
-              for (final sv in video.servers) ...[
-                BarisPilihanPemutar(
-                  label: sv.name,
-                  keterangan: sv.streams.isEmpty ? 'Tidak tersedia' : '',
-                  terpilih: sv.nomor == video.selectedServer,
-                  aktif: sv.streams.isNotEmpty,
-                  onTap: () {
-                    Navigator.pop(s);
-                    final hasil = pilihEpisodeServer(
-                      video.withServer(sv.nomor),
-                      context.read<AppState>().quality,
-                      sv.nomor,
-                    );
-                    unawaited(
-                      sesi.gantiSumber(server: sv.nomor, stream: hasil.$2),
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
-              const _JudulSheet('Resolusi'),
-              for (final st in video.streams) ...[
-                BarisPilihanPemutar(
-                  label: st.quality,
-                  terpilih: st.url == sesi.streamNobar?.url,
-                  onTap: () {
-                    Navigator.pop(s);
-                    unawaited(sesi.gantiSumber(stream: st));
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
-              const _JudulSheet('Subtitle'),
-              BarisPilihanPemutar(
-                label: 'Mati',
-                terpilih: _subtitle == null,
-                onTap: () {
-                  Navigator.pop(s);
-                  setState(() {
-                    _subtitleOff = true;
-                    _pilihSubtitle();
-                  });
-                },
+          ],
+        ),
+        (
+          judul: 'Server',
+          opsi: [
+            for (final sv in video.servers)
+              (
+                label: sv.name,
+                terpilih: sv.nomor == video.selectedServer,
+                onTap: sv.streams.isEmpty
+                    ? null
+                    : () {
+                        final hasil = pilihEpisodeServer(
+                          video.withServer(sv.nomor),
+                          context.read<AppState>().quality,
+                          sv.nomor,
+                        );
+                        unawaited(_ganti(server: sv.nomor, stream: hasil.$2));
+                      },
               ),
-              const SizedBox(height: 8),
-              for (final t in _tracks) ...[
-                BarisPilihanPemutar(
-                  label: t.label,
-                  terpilih: _subtitle?.url == t.url,
-                  onTap: () {
-                    Navigator.pop(s);
-                    setState(() {
-                      _subtitleOff = false;
-                      _subtitle = t;
-                      _pilihSubtitle();
-                    });
-                  },
+          ],
+        ),
+        (
+          judul: 'Subtitle',
+          opsi: [
+            (
+              label: 'Off',
+              terpilih: _subtitle == null,
+              onTap: () => setState(() {
+                _subtitleOff = true;
+                _pilihSubtitle();
+              }),
+            ),
+            for (final t in _tracks)
+              (
+                label: t.label,
+                terpilih: _subtitle?.url == t.url,
+                onTap: () => setState(() {
+                  _subtitleOff = false;
+                  _subtitle = t;
+                  _pilihSubtitle();
+                }),
+              ),
+          ],
+        ),
+        if (pegang)
+          (
+            judul: 'Speed',
+            opsi: [
+              for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0])
+                (
+                  label: '${k}x',
+                  terpilih: sesi.room?.nobar?.speed == k,
+                  onTap: () => sesi.aturKecepatanNobar(k),
                 ),
-                const SizedBox(height: 8),
-              ],
-              if (pegang) ...[
-                const _JudulSheet('Kecepatan'),
-                for (final k in const [0.75, 1.0, 1.25, 1.5, 2.0]) ...[
-                  BarisPilihanPemutar(
-                    label: '${k}x',
-                    terpilih: sesi.room?.nobar?.speed == k,
-                    onTap: () {
-                      Navigator.pop(s);
-                      sesi.aturKecepatanNobar(k);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ],
             ],
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -656,10 +604,7 @@ class _PanelNobarState extends State<PanelNobar> {
             ),
     );
     if (widget.besar || _diPip) return SizedBox.expand(child: isi);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: AspectRatio(aspectRatio: 16 / 9, child: isi),
-    );
+    return AspectRatio(aspectRatio: 16 / 9, child: isi);
   }
 
   /// Susunan sama dengan pemutar Watch: pil judul + tombol atas, tombol
@@ -701,7 +646,7 @@ class _PanelNobarState extends State<PanelNobar> {
               TombolPemutar(
                 label: 'Kunci layar',
                 icon: KyoraIcons.lock,
-                ukuran: 32,
+                ukuran: 36,
                 onTap: () => setState(() {
                   _kunci = true;
                   _kontrol = false;
@@ -713,17 +658,10 @@ class _PanelNobarState extends State<PanelNobar> {
               TombolPemutar(
                 label: 'Daftar episode',
                 icon: KyoraIcons.playlistPlay,
-                ukuran: 32,
+                ukuran: 36,
                 onTap: _daftarEpisode,
               ),
             ],
-            celah,
-            TombolPemutar(
-              label: 'Picture-in-Picture',
-              icon: KyoraIcons.pictureInPictureAlt,
-              ukuran: 32,
-              onTap: _masukPip,
-            ),
             celah,
             PilPemutar(
               label: 'Ukuran layar',
@@ -735,7 +673,7 @@ class _PanelNobarState extends State<PanelNobar> {
             TombolPemutar(
               label: 'Resolusi',
               icon: KyoraIcons.highQuality,
-              ukuran: 32,
+              ukuran: 36,
               onTap: _pengaturan,
             ),
             if (sesi.sayaHost) ...[
@@ -743,7 +681,7 @@ class _PanelNobarState extends State<PanelNobar> {
               TombolPemutar(
                 label: 'Close video',
                 icon: KyoraIcons.close,
-                ukuran: 32,
+                ukuran: 36,
                 onTap: sesi.hentikanNobar,
               ),
             ],
@@ -897,7 +835,9 @@ class _PanelNobarState extends State<PanelNobar> {
               _ubahSeret(d, batas.maxHeight);
             },
           ),
-          if (p.buffering && sesi.galatNobar == null && !(tampilKontrol && pegang))
+          if (p.buffering &&
+              sesi.galatNobar == null &&
+              !(tampilKontrol && pegang))
             const Center(child: LoadingVideo(size: 56)),
           if (!pegang && sesi.namaPengendali.isNotEmpty && tampilKontrol)
             Positioned(
@@ -1059,29 +999,12 @@ class _PanelNobarState extends State<PanelNobar> {
                 }, ukuran: 24),
               ),
             ),
-          if (tampilKontrol) ..._kontrolPemutar(p, pos, total, sebelum, berikut),
+          if (tampilKontrol)
+            ..._kontrolPemutar(p, pos, total, sebelum, berikut),
         ],
       ),
     );
   }
-}
-
-class _JudulSheet extends StatelessWidget {
-  const _JudulSheet(this.teks);
-  final String teks;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 9),
-    child: Text(
-      teks.toUpperCase(),
-      style: const TextStyle(
-        color: K.muted,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w800,
-        letterSpacing: .8,
-      ),
-    ),
-  );
 }
 
 /// Pilih series lalu episode untuk nobar (pengganti isian slug manual).

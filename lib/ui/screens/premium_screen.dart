@@ -449,6 +449,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     showSheetHalus<void>(
       context: context,
       backgroundColor: K.sheetSurface,
+      showDragHandle: false,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

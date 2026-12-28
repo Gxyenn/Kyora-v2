@@ -241,8 +241,10 @@ class VideoNobarPlayer implements NobarPlayer {
   Future<void> dispose() => _controller.dispose();
 }
 
-typedef PembuatPemutarNobar =
-    Future<NobarPlayer> Function(VideoStream stream, EpisodeVideo video);
+typedef PembuatPemutarNobar = Future<NobarPlayer> Function(
+  VideoStream stream,
+  EpisodeVideo video,
+);
 
 Future<NobarPlayer> buatPemutarNobarBawaan(
   VideoStream stream,
@@ -1156,28 +1158,51 @@ class KyroomSession extends ChangeNotifier {
   }
 
   /// Ganti server/kualitas lokal (tidak mengubah sinyal room).
-  Future<void> gantiSumber({int? server, VideoStream? stream}) async {
+  /// Pemutar lama tetap jalan sampai sumber baru siap; bila gagal, tidak ada
+  /// yang berubah dan hasilnya false.
+  Future<bool> gantiSumber({int? server, VideoStream? stream}) async {
     final video = videoNobar;
-    final nobar = room?.nobar;
-    if (video == null || nobar == null) return;
-    final posisi = pemutar?.position ?? Duration.zero;
-    final main = inginMain;
-    if (server != null) {
-      serverNobar = server;
-      videoNobar = video.withServer(server);
-    }
-    if (stream != null) streamNobar = stream;
-    final lama = pemutar;
-    pemutar = null;
-    if (lama != null) unawaited(lama.dispose());
-    await _pastikanPemutar();
-    final p = pemutar;
-    if (p != null) {
-      await p.seekTo(posisi);
-      inginMain = main;
-      if (main && diAplikasi) await p.play();
-    }
+    final eps = room?.nobar?.eps;
+    final st = stream ?? streamNobar;
+    if (video == null || eps == null || st == null || memuatNobar) return true;
+    final videoBaru = server == null ? video : video.withServer(server);
+    final generasi = ++_generasiMuat;
+    bool basi() => generasi != _generasiMuat || room?.nobar?.eps != eps;
+    memuatNobar = true;
     _beriTahu();
+    NobarPlayer? baru;
+    try {
+      baru = await _pembuatPemutar(st, videoBaru);
+      if (basi()) {
+        await baru.dispose();
+        return true;
+      }
+      final lama = pemutar;
+      await baru.setSpeed(room?.nobar?.speed ?? 1);
+      await baru.seekTo(lama?.position ?? Duration.zero);
+      if (basi()) {
+        await baru.dispose();
+        return true;
+      }
+      if (server != null) serverNobar = server;
+      videoNobar = videoBaru;
+      streamNobar = st;
+      pemutar = baru;
+      memuatNobar = false;
+      if (lama != null) unawaited(lama.dispose());
+      if (inginMain && diAplikasi) await baru.play();
+      _beriTahu();
+      return true;
+    } catch (_) {
+      if (baru != null && !identical(baru, pemutar)) {
+        unawaited(baru.dispose());
+      }
+      if (!basi()) {
+        memuatNobar = false;
+        _beriTahu();
+      }
+      return false;
+    }
   }
 
   void cobaLagiNobar() {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart' show formatWaktuPlayer;
 import '../theme.dart';
+import 'kyora_komponen.dart';
 
 /// Kontrol pemutar yang dipakai bersama oleh Watch dan nobar Kyroom.
 
@@ -572,4 +573,98 @@ class BarisPilihanPemutar extends StatelessWidget {
       ),
     ),
   );
+}
+
+typedef OpsiPemutar = ({String label, bool terpilih, VoidCallback? onTap});
+typedef TabPemutar = ({String judul, List<OpsiPemutar> opsi});
+
+/// Popup pengaturan pemutar yang ringkas: deretan tab di atas, hanya isi tab
+/// aktif yang tampil. Dipakai Watch dan nobar.
+void tampilPengaturanPemutar(
+  BuildContext context, {
+  required List<TabPemutar> tab,
+  String awal = '',
+  VoidCallback? onTutup,
+}) {
+  if (tab.isEmpty) return;
+  var aktif = tab.indexWhere((t) => t.judul == awal);
+  if (aktif < 0) aktif = 0;
+  Widget pil(String teks, bool nyala, VoidCallback? onTap, Color latar) =>
+      Material(
+        color: nyala ? K.accent : latar,
+        borderRadius: BorderRadius.circular(50),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Text(
+              teks,
+              style: TextStyle(
+                color: onTap == null ? Colors.white38 : Colors.white,
+                fontSize: 13,
+                fontWeight: nyala ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+  showSheetHalus<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: K.sheetSurface,
+    builder: (sheet) => StatefulBuilder(
+      builder: (sheet, set) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheet).height * .7,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      for (var i = 0; i < tab.length; i++)
+                        pil(
+                          tab[i].judul,
+                          i == aktif,
+                          () => set(() => aktif = i),
+                          Colors.transparent,
+                        ),
+                    ],
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final o in tab[aktif].opsi)
+                      pil(
+                        o.label,
+                        o.terpilih,
+                        o.onTap == null
+                            ? null
+                            : () {
+                                Navigator.pop(sheet);
+                                o.onTap!();
+                              },
+                        Colors.white.withValues(alpha: .07),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  ).then((_) => onTutup?.call());
 }
