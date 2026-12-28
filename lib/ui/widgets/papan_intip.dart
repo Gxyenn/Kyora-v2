@@ -27,7 +27,7 @@ Future<void> intipPeringkat(
     builder: (sheet) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: 8),
+        const SizedBox(height: 30),
         AvatarPapan(
           url: avatar,
           nama: nama,
@@ -35,7 +35,7 @@ Future<void> intipPeringkat(
           bingkai: bingkai,
           userId: userId,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 34),
         NamaBercentangPapan(
           nama: nama,
           fontSize: 18,
@@ -50,9 +50,9 @@ Future<void> intipPeringkat(
         Row(
           spacing: 8,
           children: [
-            _Angka('Peringkat $papan', '#$rank', warnaPeringkat(rank)),
-            _Angka('Skor', nilai, K.text),
-            if (keterangan.isNotEmpty) _Angka('Rincian', keterangan, K.text),
+            AngkaIntip('Peringkat $papan', '#$rank', warnaPeringkat(rank)),
+            AngkaIntip('Skor', nilai, K.text),
+            if (keterangan.isNotEmpty) AngkaIntip('Rincian', keterangan, K.text),
           ],
         ),
         const SizedBox(height: 16),
@@ -73,8 +73,8 @@ Future<void> intipPeringkat(
   }
 }
 
-class _Angka extends StatelessWidget {
-  const _Angka(this.label, this.nilai, this.warna);
+class AngkaIntip extends StatelessWidget {
+  const AngkaIntip(this.label, this.nilai, this.warna, {super.key});
   final String label, nilai;
   final Color warna;
 

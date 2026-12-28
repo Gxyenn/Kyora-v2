@@ -190,17 +190,18 @@ class KyoraAlertDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Center(child: KyoraDragHandle()),
-              const SizedBox(height: 6),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       judul,
-                      maxLines: 1,
+                      textAlign: keputusan ? TextAlign.center : TextAlign.start,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                         color: K.text,
                       ),
                     ),

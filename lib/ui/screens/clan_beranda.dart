@@ -11,6 +11,8 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/kyora_komponen.dart';
+import '../widgets/papan_intip.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
@@ -963,56 +965,54 @@ Future<void> tampilSheetAnggotaClan(
       ) ??
       false;
 
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: K.sheetSurface,
-    builder: (sheet) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+  return showKyoraSheet<void>(
+    context,
+    tinggiMaks: .85,
+    builder: (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: 30),
+          Center(
+            child: FramedAvatar(
+              url: member.avatarUrl,
+              size: 84,
+              frameId: member.avatarFrame,
+              userId: member.userId,
+            ),
+          ),
+          const SizedBox(height: 34),
           Text(
             member.name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
-          Text(
-            'Kontribusi ${kontribusi?.totalDonated ?? 0} Kyrstal',
-            style: const TextStyle(color: K.muted, fontSize: 12.5),
-          ),
-          const SizedBox(height: 12),
+          if (member.username.isNotEmpty)
+            Text(
+              '@${member.username}',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: K.muted, fontSize: 12.5),
+            ),
+          const SizedBox(height: 8),
+          Center(child: ChipRoleClan(member.role)),
+          const SizedBox(height: 14),
           Row(
+            spacing: 8,
             children: [
-              FramedAvatar(
-                url: member.avatarUrl,
-                size: 48,
-                frameId: member.avatarFrame,
-                userId: member.userId,
+              AngkaIntip(
+                'Kontribusi Kyrstal',
+                '${kontribusi?.totalDonated ?? 0}',
+                K.text,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (member.username.isNotEmpty)
-                      Text(
-                        '@${member.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 13),
-                      ),
-                    Text(
-                      'Bergabung ${waktuRelatifClan(member.joinedAt)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 13),
-                    ),
-                  ],
-                ),
+              AngkaIntip(
+                'Bergabung',
+                waktuRelatifClan(member.joinedAt),
+                K.text,
               ),
-              const SizedBox(width: 8),
-              ChipRoleClan(member.role),
             ],
           ),
           const SizedBox(height: 8),
@@ -1135,7 +1135,6 @@ Future<void> tampilSheetAnggotaClan(
             ),
           ],
         ],
-      ),
     ),
   );
 }

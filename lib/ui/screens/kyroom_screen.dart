@@ -96,7 +96,7 @@ class _KyroomScreenState extends State<KyroomScreen> {
         autofocus: true,
         maxLength: 40,
         decoration: const InputDecoration(
-          labelText: 'Room name',
+          hintText: 'Room name',
           counterText: '',
         ),
       ),
