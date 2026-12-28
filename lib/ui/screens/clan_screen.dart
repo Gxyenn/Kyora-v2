@@ -14,7 +14,7 @@ import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import 'clan_beranda.dart';
 import 'clan_cari.dart';
-import 'clan_manage_screen.dart';
+import 'clan_rumah.dart';
 import 'clan_subscreens.dart';
 import 'public_profile_screen.dart';
 
@@ -63,8 +63,6 @@ AksiGabungClan aksiGabungClan({
 bool clanPenuh(Clan clan) =>
     clan.maxMembers > 0 && clan.memberCount >= clan.maxMembers;
 
-enum _TabAtas { beranda, clanku, gacha }
-
 /// Hub Clan (`ClanHubScreen` Kotlin): judul Clan/Kelola Clan/Gacha Clan,
 /// tombol + Buat Clan bila belum punya clan, tab Daftar Clan/Clan Saya/
 /// Gacha bila sudah anggota. Kembali: Kelola → tutup, tab lain → Daftar.
@@ -75,8 +73,6 @@ class ClanScreen extends StatefulWidget {
 }
 
 class _ClanScreenState extends State<ClanScreen> {
-  _TabAtas _tab = _TabAtas.beranda;
-  bool _showKelola = false;
   ClanMe? _me;
   bool _meLoading = true;
   String? _meError;
@@ -106,10 +102,6 @@ class _ClanScreenState extends State<ClanScreen> {
         _me = me;
         _meError = null;
         _meLoading = false;
-        if (me.clan == null) {
-          _tab = _TabAtas.beranda;
-          _showKelola = false;
-        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -156,153 +148,57 @@ class _ClanScreenState extends State<ClanScreen> {
     }
   }
 
-  void _kembali() {
-    if (_showKelola) {
-      setState(() => _showKelola = false);
-    } else if (_me?.clan != null && _tab != _TabAtas.beranda) {
-      setState(() => _tab = _TabAtas.beranda);
-    } else {
-      Navigator.of(context).maybePop();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = _me;
-    final punyaClan = me?.clan != null;
-    final judul = _showKelola && punyaClan
-        ? 'Kelola Clan'
-        : punyaClan && _tab == _TabAtas.gacha
-        ? 'Gacha Clan'
-        : 'Clan';
-    return PopScope(
-      canPop: !_showKelola && !(punyaClan && _tab != _TabAtas.beranda),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _kembali();
-      },
-      child: ScaffoldClan(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: Text(judul),
-          leading: IconButton(
-            tooltip: 'Kembali',
-            icon: const Icon(KyoraIcons.arrowBack),
-            onPressed: _kembali,
+    if (me?.clan != null) {
+      return ClanRumah(
+        key: ValueKey('rumah-$_refresh'),
+        me: me!,
+        onChanged: _segarkan,
+        onPeringkat: () => openPage(
+          context,
+          ScaffoldClan(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(title: const Text('Cari Clan')),
+            body: _DaftarClan(
+              me: me,
+              meLoading: false,
+              meError: null,
+              config: _config,
+              onRetryMe: _segarkan,
+              onOpenCreate: _buatClan,
+              onOpenClanKu: () => Navigator.of(context).maybePop(),
+              onChanged: _segarkan,
+            ),
           ),
-          actions: [
-            if (me?.clan == null && !_meLoading)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: TombolKecilClan('+ Buat Clan', onTap: _buatClan),
-                ),
-              ),
-          ],
         ),
-        body: _showKelola && punyaClan
-            ? ClanManageScreen(
-                key: ValueKey('kelola-$_refresh'),
-                clanId: me!.clan!.id,
-                me: me,
-                tertanam: true,
-                onChanged: _segarkan,
-                onLeftOrDisbanded: () {
-                  setState(() {
-                    _showKelola = false;
-                    _tab = _TabAtas.beranda;
-                  });
-                  _segarkan();
-                },
-                onOpenGacha: () => setState(() {
-                  _showKelola = false;
-                  _tab = _TabAtas.gacha;
-                }),
-              )
-            : Column(
-                children: [
-                  if (punyaClan)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: SegmentedTabClan(
-                        items: const [
-                          ('beranda', 'Daftar Clan'),
-                          ('clanku', 'Clan Saya'),
-                          ('gacha', 'Gacha'),
-                        ],
-                        selected: _tab.name,
-                        onSelect: (kode) => setState(
-                          () => _tab = _TabAtas.values.firstWhere(
-                            (t) => t.name == kode,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: punyaClan
-                        ? AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 320),
-                            switchInCurve: Curves.easeOut,
-                            switchOutCurve: Curves.easeIn,
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: SlideTransition(
-                                position: anim.drive(
-                                  Tween(
-                                    begin: const Offset(0, 1 / 24),
-                                    end: Offset.zero,
-                                  ),
-                                ),
-                                child: child,
-                              ),
-                            ),
-                            child: switch (_tab) {
-                              _TabAtas.beranda => _DaftarClan(
-                                key: ValueKey('daftar-$_refresh'),
-                                me: me,
-                                meLoading: false,
-                                meError: null,
-                                config: _config,
-                                onRetryMe: _segarkan,
-                                onOpenCreate: _buatClan,
-                                onOpenClanKu: () =>
-                                    setState(() => _tab = _TabAtas.clanku),
-                                onChanged: _segarkan,
-                              ),
-                              _TabAtas.clanku => ClanSayaBeranda(
-                                key: ValueKey('saya-$_refresh'),
-                                me: me!,
-                                onOpenDetail: () => openPage(
-                                  context,
-                                  ClanDetailScreen(clanId: me.clan!.id),
-                                ).then((_) => _segarkan()),
-                                onOpenKelola: () =>
-                                    setState(() => _showKelola = true),
-                                onChanged: _segarkan,
-                              ),
-                              _TabAtas.gacha => ClanGachaScreen(
-                                key: ValueKey('gacha-$_refresh'),
-                                clanId: me!.clan!.id,
-                                canManage:
-                                    me.role == 'leader' || me.role == 'vice',
-                                tertanam: true,
-                              ),
-                            },
-                          )
-                        : _DaftarClan(
-                            key: ValueKey('daftar-$_refresh'),
-                            me: me,
-                            meLoading: _meLoading,
-                            meError: _meError,
-                            config: _config,
-                            onRetryMe: _segarkan,
-                            onOpenCreate: _buatClan,
-                            onOpenClanKu: () {},
-                            onChanged: _segarkan,
-                          ),
-                  ),
-                ],
+      );
+    }
+    return ScaffoldClan(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Cari Clan'),
+        actions: [
+          if (!_meLoading)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: TombolKecilClan('+ Buat Clan', onTap: _buatClan),
               ),
+            ),
+        ],
+      ),
+      body: _DaftarClan(
+        key: ValueKey('daftar-$_refresh'),
+        me: me,
+        meLoading: _meLoading,
+        meError: _meError,
+        config: _config,
+        onRetryMe: _segarkan,
+        onOpenCreate: _buatClan,
+        onOpenClanKu: () {},
+        onChanged: _segarkan,
       ),
     );
   }
@@ -489,6 +385,8 @@ class _DaftarClanState extends State<_DaftarClan> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
+    final podium =
+        _filter == 'level' && _query.text.trim().isEmpty && _clans.length >= 3;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       children: [
@@ -651,23 +549,23 @@ class _DaftarClanState extends State<_DaftarClan> {
             judul: 'Clan Tidak Ditemukan',
             subjudul: 'Belum ada clan yang cocok dengan pencarianmu.',
           )
-        else
-          for (var i = 0; i < _clans.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            BarisClan(
-              _clans[i],
-              nomor: i + 1,
-              milikku: me?.clan?.id == _clans[i].id,
-              onTap: () =>
-                  openPage(
-                    context,
-                    ClanDetailScreen(clanId: _clans[i].id),
-                  ).then((_) {
-                    widget.onChanged();
-                    _muat();
-                  }),
-            ),
-          ],
+        else if (podium)
+          _PodiumClan(_clans.sublist(0, 3)),
+        for (var i = podium ? 3 : 0; i < _clans.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          BarisClan(
+            _clans[i],
+            nomor: i + 1,
+            milikku: me?.clan?.id == _clans[i].id,
+            onTap: () =>
+                openPage(context, ClanDetailScreen(clanId: _clans[i].id)).then((
+                  _,
+                ) {
+                  widget.onChanged();
+                  _muat();
+                }),
+          ),
+        ],
       ],
     );
   }
@@ -1231,4 +1129,84 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
       ],
     );
   }
+}
+
+/// Podium tiga clan teratas, warna mengikuti aksen Kyora.
+class _PodiumClan extends StatelessWidget {
+  const _PodiumClan(this.tiga);
+  final List<Clan> tiga;
+
+  Widget _kolom(BuildContext context, int i) {
+    final c = tiga[i];
+    return Expanded(
+      child: InkWell(
+        onTap: () => openPage(context, ClanDetailScreen(clanId: c.id)),
+        child: Column(
+          spacing: 4,
+          children: [
+            PlatClan(
+              tag: c.tag,
+              emblem: c.emblem,
+              warna: warnaTierClan(indeksStyleClanDariLevel(c.levelBadge)),
+              warnaHex: c.warnaHex,
+              level: c.levelBadge,
+              tinggi: i == 0 ? 46 : 36,
+            ),
+            Text(
+              c.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: K.text,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+            Text(
+              'Lv ${c.level}',
+              style: const TextStyle(
+                color: K.gold,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              '${c.memberCount}/${c.maxMembers}',
+              style: const TextStyle(color: K.muted, fontSize: 11),
+            ),
+            Container(
+              height: const [72.0, 50.0, 34.0][i],
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: K.accent.withValues(alpha: i == 0 ? .34 : .2),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(14),
+                ),
+              ),
+              child: Text(
+                '${i + 1}',
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+    margin: const EdgeInsets.only(bottom: 12),
+    decoration: GayaClan.kartu(),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [_kolom(context, 1), _kolom(context, 0), _kolom(context, 2)],
+    ),
+  );
 }

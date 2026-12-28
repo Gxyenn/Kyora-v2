@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/lencana_pengguna.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
-import 'clan_efek.dart';
+import 'clan_bingkai.dart';
 import 'clan_gaya.dart';
 
 const emasClan = Color(0xFFF5B301);
@@ -1481,7 +1481,7 @@ class _Medali extends CustomPainter {
 /// cadangannya motif tier. [tier] menentukan style bila disebut (badge
 /// per-pengguna), [level] menentukan ornamen persis (permukaan clan
 /// langsung); level 0 memakai awal tier.
-class PlatClan extends StatefulWidget {
+class PlatClan extends StatelessWidget {
   const PlatClan({
     super.key,
     required this.tag,
@@ -1498,97 +1498,38 @@ class PlatClan extends StatefulWidget {
   final int level;
   final double tinggi;
 
-  @override
-  State<PlatClan> createState() => _PlatClanState();
-}
+  int get _indeksStyle => tier.trim().isEmpty
+      ? indeksStyleClanDariLevel(level)
+      : indeksStyleClanDariKode(tier);
 
-class _PlatClanState extends State<PlatClan>
-    with SingleTickerProviderStateMixin {
-  AnimationController? _kontrol;
+  int get _levelOrnamen => level > 0 ? level : levelAwalStyleClan(_indeksStyle);
 
-  int get _indeksStyle => widget.tier.trim().isEmpty
-      ? indeksStyleClanDariLevel(widget.level)
-      : indeksStyleClanDariKode(widget.tier);
-
-  int get _levelOrnamen =>
-      widget.level > 0 ? widget.level : levelAwalStyleClan(_indeksStyle);
-
-  _GayaWarna? get _gaya =>
-      _gayaWarnaClan[widget.warnaHex?.trim().toUpperCase()];
-
-  Duration get _durasi {
-    final gaya = _gaya;
-    if (gaya != null) return Duration(milliseconds: gaya.durasiMs);
-    final o = ornamenBadgeClan(
-      indeksStyle: _indeksStyle,
-      emblem: widget.emblem,
-      warnaHex: widget.warnaHex ?? '',
-    );
-    return Duration(
-      milliseconds: o.imortal
-          ? 2400
-          : o.mythic
-          ? 3000
-          // Makin tinggi style makin lincah.
-          : 4200 - _indeksStyle.clamp(0, 14) * 100,
-    );
-  }
-
-  void _sinkronAnimasi() {
-    final diam = MediaQuery.disableAnimationsOf(context);
-    if (diam) {
-      _kontrol?.stop();
-      return;
-    }
-    _kontrol ??= AnimationController(vsync: this, duration: _durasi);
-    _kontrol!.duration = _durasi;
-    if (!_kontrol!.isAnimating) _kontrol!.repeat();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sinkronAnimasi();
-  }
-
-  @override
-  void didUpdateWidget(PlatClan old) {
-    super.didUpdateWidget(old);
-    _sinkronAnimasi();
-  }
-
-  @override
-  void dispose() {
-    _kontrol?.dispose();
-    super.dispose();
-  }
+  _GayaWarna? get _gaya => _gayaWarnaClan[warnaHex?.trim().toUpperCase()];
 
   Color get _warnaDasar {
-    final hex = widget.warnaHex;
+    final hex = warnaHex;
     if (hex != null) {
       return warnaHexClan(hex, warnaTierClan(_indeksStyle));
     }
     // Pemanggil lama: warna cadangan ungu/slate dari `warnaHexClan` berarti
     // belum ada warna gacha, jadi pakai warna tier.
-    if (widget.warna == const Color(0xFF7052E8) ||
-        widget.warna == const Color(0xFF64748B)) {
+    if (warna == const Color(0xFF7052E8) || warna == const Color(0xFF64748B)) {
       return warnaTierClan(_indeksStyle);
     }
-    return widget.warna;
+    return warna;
   }
 
   @override
   Widget build(BuildContext context) {
-    final tinggi = widget.tinggi;
-    final tagTampil = widget.tag.trim().toUpperCase();
-    final tag = (tagTampil.isEmpty ? 'CLAN' : tagTampil).substring(
+    final tagTampil = tag.trim().toUpperCase();
+    final teks = (tagTampil.isEmpty ? 'CLAN' : tagTampil).substring(
       0,
       math.min(6, tagTampil.isEmpty ? 4 : tagTampil.length),
     );
     final ornamen = ornamenBadgeClan(
       indeksStyle: _indeksStyle,
-      emblem: widget.emblem,
-      warnaHex: widget.warnaHex ?? '',
+      emblem: emblem,
+      warnaHex: warnaHex ?? '',
     );
     final diameter = tinggi * .8;
     final ekstraKiri = ornamen.sayapEmas ? tinggi * .22 : tinggi * .1;
@@ -1598,7 +1539,7 @@ class _PlatClanState extends State<PlatClan>
     // tag (membuat badge terlihat renggang dari elemen di sebelahnya).
     final pengukur = TextPainter(
       text: TextSpan(
-        text: tag,
+        text: teks,
         style: TextStyle(
           fontSize: math.max(8.5, tinggi * .37),
           height: 1,
@@ -1613,8 +1554,7 @@ class _PlatClanState extends State<PlatClan>
     final lebarTeks = math.max(tinggi * .72, pengukur.width);
     final lebarTotal =
         ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44;
-    final diam = MediaQuery.disableAnimationsOf(context);
-    Widget isi(double fase) => SizedBox(
+    return SizedBox(
       width: lebarTotal,
       height: tinggi,
       child: Stack(
@@ -1625,12 +1565,12 @@ class _PlatClanState extends State<PlatClan>
               painter: _PlatClanPainter(
                 indeksStyle: _indeksStyle,
                 levelOrnamen: _levelOrnamen,
-                motif: _motifEmblem(widget.emblem, _indeksStyle),
+                motif: _motifEmblem(emblem, _indeksStyle),
                 warnaDasar: _warnaDasar,
                 gaya: _gaya,
                 ornamen: ornamen,
                 ekstraKiri: ekstraKiri,
-                fase: diam ? 0 : fase,
+                fase: _faseDiam,
               ),
             ),
           ),
@@ -1641,7 +1581,7 @@ class _PlatClanState extends State<PlatClan>
             bottom: 0,
             child: Center(
               child: Text(
-                tag,
+                teks,
                 maxLines: 1,
                 softWrap: false,
                 style: TextStyle(
@@ -1664,16 +1604,11 @@ class _PlatClanState extends State<PlatClan>
         ],
       ),
     );
-    final kontrol = _kontrol;
-    if (diam || kontrol == null) return isi(0);
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: kontrol,
-        builder: (_, _) => isi(kontrol.value),
-      ),
-    );
   }
 }
+
+/// Pose tetap badge: tidak ada animasi.
+const _faseDiam = .12;
 
 class _PlatClanPainter extends CustomPainter {
   _PlatClanPainter({
@@ -1721,14 +1656,11 @@ class _PlatClanPainter extends CustomPainter {
     final warnaTerang = Color.lerp(warnaDasar, Colors.white, .34)!;
     final warnaGelap = Color.lerp(warnaDasar, Colors.black, .28)!;
 
-    efekTierClan(
+    bingkaiTierClan(
       canvas,
-      size,
-      belakang: true,
       style: indeksStyle,
       pusat: pusat,
       r: medaliR,
-      fase: fase,
       warna: warnaDasar,
     );
 
@@ -2041,16 +1973,6 @@ class _PlatClanPainter extends CustomPainter {
       medaliR * .66,
       Color.lerp(warnaDasar, Colors.white, .18)!,
       denyut,
-    );
-    efekTierClan(
-      canvas,
-      size,
-      belakang: false,
-      style: indeksStyle,
-      pusat: pusat,
-      r: medaliR,
-      fase: fase,
-      warna: warnaDasar,
     );
   }
 
