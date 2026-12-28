@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/cloud_api.dart';
 import 'package:kyora/data/extra_models.dart';
+import 'package:kyora/data/models.dart';
 import 'package:kyora/state/app_state.dart';
+import 'package:kyora/ui/screens/chat_manager_screen.dart';
 import 'package:kyora/ui/screens/premium_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:provider/provider.dart';
@@ -127,26 +129,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  Future<void> ketukTab(WidgetTester tester, String label) async {
-    // Tab bar di atas daftar: lompat ke atas dulu bila sudah ter-scroll jauh
-    // (anak ListView di luar cache tidak dibangun).
-    final scrollable = find.byType(Scrollable).first;
-    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
-    await tester.pump();
-    final f = find.text(label).first;
-    await tester.ensureVisible(f);
-    await tester.pump();
-    await tester.tap(f);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-  }
-
   testWidgets('etalase: diskon hanya bila server memberi diskon', (
     tester,
   ) async {
     await mount(tester, _info(), skala: 1.0, lebar: 390);
     expect(find.text('DISKON'), findsOneWidget);
-    // Layar harus dibuat ulang supaya memuat data yang baru.
     await tester.pumpWidget(const SizedBox());
     await mount(
       tester,
@@ -163,64 +150,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('riwayat kosong: tab Riwayat tidak tampil (Kotlin)', (
-    tester,
-  ) async {
-    await mount(tester, _info(riwayat: false));
-    expect(find.text('Paket'), findsWidgets);
-    expect(find.text('Benefit'), findsWidgets);
-    expect(find.text('Riwayat'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'tanpa tab Paket/Benefit & stepper, riwayat hanya muncul bila ada riwayat',
+    (tester) async {
+      await mount(tester, _info(riwayat: false));
+      expect(find.byTooltip('Riwayat Pembelian'), findsNothing);
+      expect(find.text('Bukti'), findsNothing);
+      expect(find.text('Review'), findsNothing);
+      expect(tester.takeException(), isNull);
 
-  testWidgets('320dp font besar: switch semua tab bolak-balik tanpa error, '
-      'pilihan paket & benefit terbuka tidak hilang', (tester) async {
-    await mount(tester, _info(), skala: 2.0);
-    expect(tester.takeException(), isNull, reason: 'tab Paket awal');
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester, _info(riwayat: true));
+      expect(find.byTooltip('Riwayat Pembelian'), findsOneWidget);
+      await tester.tap(find.byTooltip('Riwayat Pembelian'));
+      await tester.pumpAndSettle();
+      expect(find.text('Riwayat Pembelianmu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    // Pilih paket 1 Tahun.
-    await tester.ensureVisible(find.text('1 Tahun'));
-    await tester.pump();
-    await tester.tap(find.text('1 Tahun'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.takeException(), isNull);
+  testWidgets(
+    '320dp font besar: pilih paket, scroll ke benefit di bawah & ganti warna tema tanpa error',
+    (tester) async {
+      await mount(tester, _info(), skala: 2.0);
+      expect(tester.takeException(), isNull);
 
-    for (var putaran = 0; putaran < 2; putaran++) {
-      await ketukTab(tester, 'Benefit');
+      await tester.ensureVisible(find.text('1 Tahun'));
+      await tester.pump();
+      await tester.tap(find.text('1 Tahun'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Rp65.000'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      // Ganti tema warna di pengaturan -> UI Premium ikut bereaksi tanpa crash.
+      final awal = ThemeController.instance.value;
+      addTearDown(() => ThemeController.instance.value = awal);
+      for (final aksen in katalogAksen) {
+        ThemeController.instance.value = aksen;
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'aksen ${aksen.id}');
+      }
+
+      // Benefit berada di bagian bawah halaman.
+      await tester.scrollUntilVisible(
+        find.text('Benefit Kyora Premium'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
       expect(find.text('Benefit Kyora Premium'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'tab Benefit');
-      await ketukTab(tester, 'Riwayat');
-      expect(find.textContaining('Riwayat'), findsWidgets);
-      expect(tester.takeException(), isNull, reason: 'tab Riwayat');
-      await ketukTab(tester, 'Paket');
-      expect(find.text('1 Tahun'), findsWidgets);
-      expect(tester.takeException(), isNull, reason: 'kembali ke Paket');
-    }
-    // Paket terpilih tetap 1 Tahun: tombol bayar menyebut harganya.
-    expect(find.textContaining('Rp65.000'), findsWidgets);
-  });
+      expect(find.textContaining('Bonus masuk otomatis'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('benefit: item pertama terbuka, tombol Pilih Paket Sekarang '
-      'balik ke tab Paket', (tester) async {
-    await mount(tester, _info(riwayat: false));
-    await ketukTab(tester, 'Benefit');
-    expect(find.textContaining('Bonus masuk otomatis'), findsOneWidget);
-    final tombol = find.text('Pilih Paket Sekarang');
-    await tester.scrollUntilVisible(
-      tombol,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    await tester.tap(tombol);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Pilih Durasi'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('QRIS manual payload rusak/panjang tidak crash tab Paket', (
-    tester,
-  ) async {
+  testWidgets('QRIS manual payload rusak/panjang tidak crash', (tester) async {
     await mount(
       tester,
       _info(manual: true, midtrans: false, qris: 'x' * 5000),
@@ -232,7 +216,6 @@ void main() {
     await tester.pump();
     await tester.tap(lanjut);
     await tester.pump(const Duration(milliseconds: 300));
-    // Bukan kotak putih kosong: pesan tampil, lanjut upload nonaktif.
     await tester.scrollUntilVisible(
       find.textContaining('QRIS belum tersedia'),
       300,
@@ -242,20 +225,11 @@ void main() {
     expect(find.textContaining('QRIS belum tersedia'), findsOneWidget);
     expect(find.text('Download QRIS'), findsNothing);
     expect(tester.takeException(), isNull);
-    await ketukTab(tester, 'Benefit');
-    await ketukTab(tester, 'Paket');
-    await tester.scrollUntilVisible(
-      find.textContaining('QRIS belum tersedia'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.textContaining('QRIS belum tersedia'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('manual QRIS valid: Paket -> Bayar -> Bukti, state awet '
-      'lewat switch tab', (tester) async {
+  testWidgets('manual QRIS valid: Paket -> Bayar -> Bukti -> Kembali', (
+    tester,
+  ) async {
     await mount(
       tester,
       _info(
@@ -278,9 +252,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Upload Bukti Pembayaran'), findsOneWidget);
     expect(find.text('Pilih Gambar Bukti'), findsOneWidget);
-    await ketukTab(tester, 'Benefit');
-    await ketukTab(tester, 'Paket');
-    expect(find.text('Upload Bukti Pembayaran'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -302,8 +273,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('order Midtrans pending: QR + simpan galeri tampil, '
-      'switch tab aman', (tester) async {
+  testWidgets('order Midtrans pending: QR + simpan galeri tampil', (
+    tester,
+  ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await mount(
       tester,
@@ -324,19 +296,10 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Download QRIS'), findsWidgets);
-    await ketukTab(tester, 'Benefit');
-    await ketukTab(tester, 'Riwayat');
-    await ketukTab(tester, 'Paket');
-    expect(find.textContaining('Download QRIS'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('loading lalu error: coba lagi memuat tab', (tester) async {
-    await mount(tester, _info(riwayat: false));
-    // Ganti ke keadaan error lewat remount dengan cloud galat.
-    cloud.galat = Exception('jaringan putus');
-    // RefreshIndicator sulit dipicu; pakai remount penuh.
-    await tester.pumpWidget(const SizedBox());
+  testWidgets('loading lalu error: coba lagi memuat etalase', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final cloud2 = _Cloud(_info(riwayat: false))
@@ -351,7 +314,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Paket'), findsNothing);
+    expect(find.text('Pilih Durasi'), findsNothing);
     expect(tester.takeException(), isNull);
     cloud2.galat = null;
     final coba = find.textContaining('Coba');
@@ -359,17 +322,45 @@ void main() {
     await tester.tap(coba.first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Paket'), findsWidgets);
+    expect(find.text('Pilih Durasi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('premium aktif: status tampil, tab tetap bisa switch', (
-    tester,
-  ) async {
+  testWidgets('premium aktif: kartu status tampil rapi', (tester) async {
     await mount(tester, _info(aktif: true), skala: 2.0);
     expect(find.textContaining('Premium Aktif'), findsWidgets);
-    await ketukTab(tester, 'Benefit');
-    await ketukTab(tester, 'Paket');
     expect(tester.takeException(), isNull);
+  });
+
+  group('saringHasilCariOrang (Chat Manager)', () {
+    const daftar = [
+      ChatPerson(id: 'u1', name: 'Satu Tampilan', publicId: '1', handle: 'kyora'),
+      ChatPerson(id: 'u10', name: 'Sepuluh', publicId: '10', handle: 'kyoradev'),
+      ChatPerson(id: 'u21', name: 'Kyora Palsu', publicId: '21', handle: ''),
+    ];
+
+    test('ketik 1 hanya mengembalikan ID 1, bukan 10 atau 21', () {
+      final hasil = saringHasilCariOrang(daftar, '1');
+      expect(hasil.map((p) => p.publicId).toList(), ['1']);
+      expect(
+        saringHasilCariOrang(daftar, 'ID 1').map((p) => p.publicId).toList(),
+        ['1'],
+      );
+      expect(saringHasilCariOrang(daftar, '99'), isEmpty);
+    });
+
+    test('cari teks hanya mencocokkan @username (handle), bukan nama tampilan', () {
+      // "Satu" adalah nama tampilan u1, bukan @username -> tidak ketemu.
+      expect(saringHasilCariOrang(daftar, 'Satu'), isEmpty);
+      // "Kyora Palsu" belum punya @username -> tidak pernah ikut muncul.
+      expect(
+        saringHasilCariOrang(daftar, 'kyora').map((p) => p.id).toList(),
+        ['u1'],
+      );
+      expect(
+        saringHasilCariOrang(daftar, '@kyo').map((p) => p.id).toList(),
+        ['u1', 'u10'],
+      );
+    });
   });
 }

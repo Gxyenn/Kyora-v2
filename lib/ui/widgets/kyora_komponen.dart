@@ -1024,7 +1024,7 @@ class KyoraPodiumSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(
-            height: 26,
+            height: 28,
             child: Align(
               alignment: Alignment.centerLeft,
               child: KyoraSkeleton(width: 116, height: 17, radius: 50),

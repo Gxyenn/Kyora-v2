@@ -426,57 +426,71 @@ class _TabPapan extends StatelessWidget {
 
   static const _label = ['Giveaway', 'Level', 'Clan'];
 
+  Color _warna(int tab) => switch (tab) {
+    0 => _warnaGiveaway,
+    2 => const Color(0xFFC0353A),
+    _ => K.accent,
+  };
+
   @override
-  Widget build(BuildContext context) => Container(
-    height: 44,
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: K.card,
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Stack(
-      children: [
-        AnimatedAlign(
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment(aktif - 1.0, 0),
-          child: FractionallySizedBox(
-            widthFactor: 1 / 3,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .24),
-                borderRadius: BorderRadius.circular(50),
+  Widget build(BuildContext context) {
+    final aksen = _warna(aktif);
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: K.card,
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: K.hairlineSoft),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment(aktif - 1.0, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / 3,
+              heightFactor: 1,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                decoration: BoxDecoration(
+                  color: aksen.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(50),
+                  border: Border.all(color: aksen.withValues(alpha: .40)),
+                ),
               ),
             ),
           ),
-        ),
-        Row(
-          children: [
-            for (var i = 0; i < _label.length; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onPilih(i),
-                  child: Center(
-                    child: Text(
-                      _label[i],
-                      style: TextStyle(
-                        color: i == aktif ? K.text : K.muted,
-                        fontSize: 13,
-                        fontWeight: i == aktif
-                            ? FontWeight.w800
-                            : FontWeight.w600,
+          Row(
+            children: [
+              for (var i = 0; i < _label.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onPilih(i),
+                    child: Center(
+                      child: Text(
+                        _label[i],
+                        style: TextStyle(
+                          color: i == aktif
+                              ? Color.lerp(aksen, Colors.white, .80)
+                              : K.muted,
+                          fontSize: 13,
+                          fontWeight: i == aktif
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-      ],
-    ),
-  );
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Memuat: skeleton seukuran podium + kartu peringkat asli, dalam padding

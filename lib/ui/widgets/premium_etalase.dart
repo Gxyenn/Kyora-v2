@@ -6,12 +6,39 @@ import '../theme.dart';
 import 'podium_papan.dart';
 
 /// Etalase halaman Premium: kartu paket terpilih, diskon yang sedang berlaku,
-/// pilihan durasi, dan bilah bayar. Semua angka berasal dari paket server.
-
-const _biru = Color(0xFF2456F5);
-const _biruMuda = Color(0xFF56B2F2);
+/// pilihan durasi, dan bilah bayar. Semua angka berasal dari paket server,
+/// dan pewarnaannya otomatis mengikuti gaya warna di Pengaturan (`K.accent` / `K.action`).
 
 String _rp(int nilai) => 'Rp${formatRupiah(nilai)}';
+
+/// Warna aksen terang yang tetap tajam di atas permukaan gelap.
+Color _aksenTerang() => Color.lerp(K.accent, Colors.white, .16)!;
+
+/// Warna teks di atas tombol/pil berwarna aksen pekat.
+Color _teksDiAtas(Color latar) =>
+    latar.computeLuminance() > .56 ? const Color(0xFF14161C) : Colors.white;
+
+/// Gradien hero kartu paket terpilih mengikuti tema aktif dengan kontras terjaga.
+LinearGradient _gradienHero() {
+  final atas = Color.alphaBlend(
+    K.action.withValues(alpha: .88),
+    K.glowTop,
+  );
+  final tengah = Color.alphaBlend(
+    K.accent.withValues(alpha: .72),
+    K.action,
+  );
+  final bawah = Color.alphaBlend(
+    Colors.black.withValues(alpha: .16),
+    Color.lerp(K.action, K.accent, .45)!,
+  );
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [atas, tengah, bawah],
+    stops: const [0.0, 0.55, 1.0],
+  );
+}
 
 /// Paket pembanding hemat: paket 30 hari, bila tidak ada yang terpendek.
 PremiumPackage? paketPembanding(List<PremiumPackage> paket) {
@@ -33,80 +60,134 @@ class KartuPaketDipilih extends StatelessWidget {
   final PremiumPackage paket;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [_biru, _biruMuda],
+  Widget build(BuildContext context) {
+    final aksen = K.accent;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: _gradienHero(),
+        border: Border.all(color: Colors.white.withValues(alpha: .18)),
+        boxShadow: [
+          BoxShadow(
+            color: K.action.withValues(alpha: .24),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _Pil('PAKET DIPILIH', warna: Color(0x33000000)),
-                  const SizedBox(height: 10),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      paket.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: CustomPaint(
+          painter: _KilauKartuPremium(aksen),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _Pil(
+                            'PAKET DIPILIH',
+                            warna: Color(0x38000000),
+                            garis: Color(0x2EFFFFFF),
+                          ),
+                          const SizedBox(height: 12),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              paket.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -.4,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Aktif ${paket.durationDays} hari, naik level 3× lebih cepat',
+                            style: const TextStyle(
+                              color: Color(0xEBFFFFFF),
+                              fontSize: 12.5,
+                              height: 1.38,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Aktif ${paket.durationDays} hari, naik level 3× lebih cepat',
-                    style: const TextStyle(
-                      color: Color(0xE6FFFFFF),
-                      fontSize: 12.5,
-                      height: 1.35,
+                    const SizedBox(width: 10),
+                    const SizedBox(
+                      width: 92,
+                      height: 96,
+                      child: CustomPaint(painter: _TiketPremium()),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    const _Pil('3× XP'),
+                    const _Pil('Centang biru'),
+                    const _Pil('Foto GIF'),
+                    if (paket.bonusKyrstal > 0)
+                      _Pil('+${formatRupiah(paket.bonusKyrstal)} Kyrstal'),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            const SizedBox(
-              width: 96,
-              height: 100,
-              child: CustomPaint(painter: _TiketPremium()),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            const _Pil('3× XP'),
-            const _Pil('Centang biru'),
-            const _Pil('Foto GIF'),
-            if (paket.bonusKyrstal > 0)
-              _Pil('+${formatRupiah(paket.bonusKyrstal)} Kyrstal'),
+      ),
+    );
+  }
+}
+
+class _KilauKartuPremium extends CustomPainter {
+  const _KilauKartuPremium(this.aksen);
+  final Color aksen;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final pendar = Rect.fromCircle(
+      center: Offset(w * .85, h * .18),
+      radius: w * .52,
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: .16),
+            aksen.withValues(alpha: .06),
+            Colors.transparent,
           ],
-        ),
-      ],
-    ),
-  );
+        ).createShader(pendar),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_KilauKartuPremium old) => old.aksen != aksen;
 }
 
 class _Pil extends StatelessWidget {
-  const _Pil(this.teks, {this.warna = const Color(0x2EFFFFFF)});
+  const _Pil(
+    this.teks, {
+    this.warna = const Color(0x28FFFFFF),
+    this.garis = const Color(0x30FFFFFF),
+  });
   final String teks;
   final Color warna;
+  final Color garis;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -114,6 +195,7 @@ class _Pil extends StatelessWidget {
     decoration: BoxDecoration(
       color: warna,
       borderRadius: BorderRadius.circular(50),
+      border: Border.all(color: garis),
     ),
     child: Text(
       teks,
@@ -121,6 +203,7 @@ class _Pil extends StatelessWidget {
         color: Colors.white,
         fontSize: 11,
         fontWeight: FontWeight.w800,
+        letterSpacing: .2,
       ),
     ),
   );
@@ -135,33 +218,39 @@ class _TiketPremium extends CustomPainter {
     final w = size.width, h = size.height;
     canvas.save();
     canvas.translate(w / 2, h * .6);
-    canvas.rotate(-.28);
+    canvas.rotate(-.26);
     final kotak = Rect.fromCenter(
       center: Offset.zero,
-      width: w * .92,
-      height: h * .5,
+      width: w * .90,
+      height: h * .50,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        kotak.shift(const Offset(-6, 6)),
-        const Radius.circular(12),
+        kotak.shift(const Offset(-5, 6)),
+        const Radius.circular(13),
       ),
-      Paint()..color = const Color(0x66FFFFFF),
+      Paint()..color = const Color(0x45FFFFFF),
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(kotak, const Radius.circular(12)),
+      RRect.fromRectAndRadius(kotak, const Radius.circular(13)),
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFEF08A), Color(0xFFF59E0B)],
         ).createShader(kotak),
     );
     final garis = Paint()
-      ..color = const Color(0x99FFFFFF)
+      ..color = const Color(0xA6FFFFFF)
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 3; i++) {
       final y = -h * .1 + i * h * .1;
-      canvas.drawLine(Offset(-w * .28, y), Offset(w * (.26 - i * .1), y), garis);
+      canvas.drawLine(
+        Offset(-w * .28, y),
+        Offset(w * (.26 - i * .1), y),
+        garis,
+      );
     }
     canvas.restore();
     canvas.save();
@@ -194,6 +283,7 @@ class KartuDiskonPremium extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final aksen = _aksenTerang();
     final urut = [...paket]
       ..sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
     final batas = [
@@ -205,11 +295,14 @@ class KartuDiskonPremium extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0x40FF7A90)),
-        gradient: const LinearGradient(
+        border: Border.all(color: K.accent.withValues(alpha: .36)),
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0x33F43F5E), Color(0x1A7052E8)],
+          colors: [
+            Color.alphaBlend(K.action.withValues(alpha: .22), K.sheetSurface),
+            Color.alphaBlend(K.gold.withValues(alpha: .10), K.sheetSurface),
+          ],
         ),
       ),
       child: Column(
@@ -224,15 +317,16 @@ class KartuDiskonPremium extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(KyoraIcons.speed, color: K.gold, size: 22),
+                  const Icon(KyoraIcons.speed, color: K.gold, size: 20),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       sisa > 0 ? 'FLASH SALE' : 'DISKON',
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w900,
+                        letterSpacing: .4,
                       ),
                     ),
                   ),
@@ -240,7 +334,7 @@ class KartuDiskonPremium extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 2,
+                      vertical: 2.5,
                     ),
                     decoration: BoxDecoration(
                       color: K.gold,
@@ -270,17 +364,25 @@ class KartuDiskonPremium extends StatelessWidget {
                   Expanded(
                     child: Material(
                       color: p.id == terpilih
-                          ? const Color(0x26FFFFFF)
-                          : const Color(0x0DFFFFFF),
-                      borderRadius: BorderRadius.circular(14),
+                          ? K.action.withValues(alpha: .26)
+                          : const Color(0x0FFFFFFF),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: p.id == terpilih
+                              ? aksen.withValues(alpha: .65)
+                              : const Color(0x18FFFFFF),
+                        ),
+                      ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => onPilih(p.id),
                         child: Padding(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(9),
                           child: Column(
+                            spacing: 2,
                             children: [
-                              _Kecil(p.name, _biruMuda, 12, tebal: true),
+                              _Kecil(p.name, aksen, 12, tebal: true),
                               _Kecil(
                                 _rp(p.normalPrice),
                                 K.muted,
@@ -435,16 +537,20 @@ class _KartuDurasi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paket;
+    final aksen = _aksenTerang();
+    final lencana = emas ? K.gold : aksen;
     return Semantics(
       button: true,
       selected: aktif,
       child: Material(
-        color: aktif ? _biru.withValues(alpha: .22) : K.kartuTipis,
+        color: aktif
+            ? Color.alphaBlend(K.action.withValues(alpha: .22), K.sheetSurface)
+            : K.kartuTipis,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: aktif ? _biruMuda : const Color(0x1AFFFFFF),
-            width: aktif ? 2 : 1,
+            color: aktif ? aksen.withValues(alpha: .85) : K.hairline,
+            width: aktif ? 1.8 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -457,18 +563,24 @@ class _KartuDurasi extends StatelessWidget {
               spacing: 4,
               children: [
                 SizedBox(
-                  height: 20,
+                  height: 22,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       if (aktif)
-                        const Icon(
-                          KyoraIcons.checkCircle,
-                          color: _biruMuda,
-                          size: 18,
-                        )
+                        Icon(KyoraIcons.checkCircle, color: aksen, size: 19)
                       else
-                        const SizedBox(width: 18),
+                        Container(
+                          width: 17,
+                          height: 17,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .24),
+                              width: 1.4,
+                            ),
+                          ),
+                        ),
                       if (hemat > 0)
                         Flexible(
                           child: FittedBox(
@@ -476,17 +588,17 @@ class _KartuDurasi extends StatelessWidget {
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
-                                vertical: 2,
+                                vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                color: emas ? K.gold : _biruMuda,
+                                color: lencana,
                                 borderRadius: BorderRadius.circular(50),
                               ),
                               child: Text(
                                 'HEMAT $hemat%',
                                 textScaler: TextScaler.noScaling,
-                                style: const TextStyle(
-                                  color: Color(0xFF14161C),
+                                style: TextStyle(
+                                  color: _teksDiAtas(lencana),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -497,11 +609,12 @@ class _KartuDurasi extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 2),
                 _Kecil(p.name, K.text, 14.5, tebal: true),
                 _Kecil(
                   _rp(p.price),
-                  aktif ? _biruMuda : K.text,
-                  18,
+                  aktif ? aksen : K.text,
+                  18.5,
                   tebal: true,
                 ),
                 if (p.discountPercent > 0 && p.normalPrice > p.price)
@@ -537,76 +650,98 @@ class BilahBayarPremium extends StatelessWidget {
   final String? galat;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: K.sheetSurface,
-    child: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (galat != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  galat!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFF87171),
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _Kecil('Premium · ${paket.name}', K.muted, 11.5),
-                      _Kecil(_rp(paket.price), K.text, 20, tebal: true),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: Material(
-                    color: _biru,
-                    borderRadius: BorderRadius.circular(50),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: loading ? null : onBayar,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 14,
-                        ),
-                        child: loading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const _Kecil(
-                                'Lanjut Bayar →',
-                                Colors.white,
-                                14,
-                                tebal: true,
-                              ),
-                      ),
+  Widget build(BuildContext context) {
+    final warnaTombol = K.action;
+    final warnaTeks = _teksDiAtas(warnaTombol);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: K.sheetSurface,
+        border: Border(
+          top: BorderSide(color: K.accent.withValues(alpha: .20)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (galat != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    galat!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFF87171),
+                      fontSize: 12,
                     ),
                   ),
                 ),
-              ],
-            ),
-          ],
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Kecil('Premium · ${paket.name}', K.muted, 11.5),
+                        _Kecil(_rp(paket.price), K.text, 20, tebal: true),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(50),
+                      clipBehavior: Clip.antiAlias,
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          gradient: K.primaryBrush,
+                          borderRadius: BorderRadius.circular(50),
+                          boxShadow: [
+                            BoxShadow(
+                              color: warnaTombol.withValues(alpha: .28),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: InkWell(
+                          onTap: loading ? null : onBayar,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 14,
+                            ),
+                            child: loading
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      color: warnaTeks,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : _Kecil(
+                                    'Lanjut Bayar →',
+                                    warnaTeks,
+                                    14,
+                                    tebal: true,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

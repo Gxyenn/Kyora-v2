@@ -8570,8 +8570,17 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
           const avatarDiminta = payload.avatar_url === undefined
             ? String(lama.avatar_url ?? "")
             : String(unproxyAvatar(String(payload.avatar_url ?? "")));
+          // Sinkron login mengirim foto Google; bila pengguna punya foto sendiri, upsertUser
+          // tetap memakai foto lama — itu BUKAN perubahan dan tidak boleh kena jeda 24 jam.
+          // Dulu login ditolak 429 di sini, aplikasi jatuh ke profil Google tanpa @username,
+          // lalu pengguna disuruh mengatur username lagi.
+          const avatarLamaProfil = String(unproxyAvatar(String(lama.avatar_url ?? "")));
+          const sinkronFotoGoogle = payload.avatar_set !== true &&
+            /googleusercontent\.com/i.test(avatarDiminta) &&
+            avatarLamaProfil !== "";
           const avatarBerubah = payload.avatar_url !== undefined &&
-            avatarDiminta !== String(unproxyAvatar(String(lama.avatar_url ?? "")));
+            !sinkronFotoGoogle &&
+            avatarDiminta !== avatarLamaProfil;
           if (avatarBerubah) {
             const sisa = sisaJedaProfil(lama.avatar_changed_at);
             if (sisa > 0) {
@@ -9888,55 +9897,64 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
     if (path === "/chat/search" && method === "GET") {
       const me = await identify(req, q.get("sub"), q.get("email"));
       if (!me) return fail(401, "Login Google diperlukan");
-      const cari = String(q.get("q") ?? "").trim().toLowerCase();
-      const bolehEmail = false;
-      const found = await rows(
-        "users?select=id,public_id,email,name,username,avatar_url,role,tag,avatar_frame,is_developer,dev_tag_style,admin_tag_style,leader_level_rank,leader_donor_rank,leader_giveaway_rank,premium_until,premium_tag_style,affinity_requests_enabled,last_seen_at,created_at" +
-          "&order=last_seen_at.desc.nullslast,created_at.desc&limit=200",
-      );
-      const daftar = (found as any[])
-        .filter((u) => String(u.id) !== me.sub)
-        .map((u) => ({
-          id: u.id,
-          public_id: u.public_id ?? null,
-          email: bolehEmail ? (u.email ?? "") : "",
-          name: namaTampil(u),
-          username: u.username ?? "",
-          avatar_url: u.avatar_url ?? "",
-          role: resolveRole(u.email, u.role),
-          tag: u.tag ?? "",
-          is_developer: isDeveloperRow(u),
-          dev_tag_style: u.dev_tag_style ?? "",
-          admin_tag_style: u.admin_tag_style ?? "",
-          avatar_frame: bingkaiSah(u),
-          leader_level_rank: Number(u.leader_level_rank) || 0, premium_aktif: premiumAktifDari(u.premium_until), premium_tag_style: u.premium_tag_style ?? "",
-          leader_donor_rank: Number(u.leader_donor_rank) || 0, leader_giveaway_rank: Number(u.leader_giveaway_rank) || 0,
-          affinity_requests_enabled: u.affinity_requests_enabled !== false,
-        }))
-        .filter((u) => {
-          if (!cari) return true;
-          return (
-            String(u.name).toLowerCase().includes(cari) ||
-            String(u.username ?? "").toLowerCase().includes(cari) ||
-            String(u.id).toLowerCase().includes(cari) ||
-            String(u.public_id ?? "").toLowerCase().includes(cari) ||
-            String(u.email ?? "").toLowerCase().includes(cari)
-          );
-        });
-
-      // Cocok PERSIS menang: kalau yang diketik adalah ID publik, username, atau id internal
-      // yang tepat, hanya akun itu yang dikembalikan. Tanpa ini, mencari ID "1" ikut
-      // memunculkan semua akun yang ID-nya mengandung "1" — hasilnya terasa "tidak sesuai".
-      const persis = cari
-        ? daftar.filter((u) =>
-          String(u.public_id ?? "") === cari ||
-          String(u.username ?? "").trim().toLowerCase() === cari ||
-          String(u.id).toLowerCase() === cari
-        )
-        : [];
-      const teman = await idTeman(me.sub);
-      return ok((persis.length ? persis : daftar).slice(0, cari ? 40 : 20).map((u) => ({
-        ...u,
+      await siapkanSkemaHandle().catch((e) => {
+        console.error("[kyora] skema handle gagal:", (e as Error).message);
+      });
+      const mentah = String(q.get("q") ?? "").trim().toLowerCase();
+      const kolom =
+        "id,public_id,email,name,username,handle,avatar_url,role,tag,avatar_frame,is_developer,dev_tag_style,admin_tag_style,leader_level_rank,leader_donor_rank,leader_giveaway_rank,premium_until,premium_tag_style,affinity_requests_enabled,last_seen_at,created_at";
+      const bukanSaya = `&id=neq.${enc(me.sub)}`;
+      // Aturan cari (Chat Manager):
+      //  • angka saja ("1", "ID 1", "#1") → ID publik PERSIS. Ketik 1 = akun ber-ID 1 saja,
+      //    tidak ikut menampilkan 10, 21, 100, dst. Tidak ada = hasil kosong.
+      //  • teks / "@nama" → @username (handle) — BUKAN nama tampilan. Handle persis menang;
+      //    kalau tidak ada yang persis, handle yang diawali teks itu.
+      //  • email persis hanya untuk akun Developer Utama (dipakai kartu "Hubungi Developer").
+      //  • kosong → akun yang terakhir aktif.
+      // Dulu semua dicocokkan "mengandung" pada 200 akun terakhir aktif, termasuk nama tampilan,
+      // sehingga ID 1 memunculkan banyak akun lain dan @username tidak bisa dicari.
+      // deno-lint-ignore no-explicit-any
+      let found: any[] = [];
+      const idPublik = mentah.replace(/^(id\s*[:#]?\s*|#)/, "");
+      if (!mentah) {
+        found = await rows(
+          `users?select=${kolom}${bukanSaya}&order=last_seen_at.desc.nullslast,created_at.desc&limit=20`,
+        );
+      } else if (/^\d{1,12}$/.test(idPublik)) {
+        found = await rows(`users?select=${kolom}&public_id=eq.${enc(idPublik)}${bukanSaya}&limit=1`);
+      } else if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mentah)) {
+        found = OWNER_EMAILS.has(mentah)
+          ? await rows(`users?select=${kolom}&email=eq.${enc(mentah)}${bukanSaya}&limit=1`)
+          : [];
+      } else {
+        const handle = mentah.replace(/^@+/, "").replace(/[^a-z0-9]/g, "").slice(0, 20);
+        if (handle) {
+          found = await rows(`users?select=${kolom}&handle=eq.${enc(handle)}${bukanSaya}&limit=1`);
+          if (!found.length) {
+            found = await rows(
+              `users?select=${kolom}&handle=ilike.${enc(handle + "*")}${bukanSaya}&order=handle.asc&limit=40`,
+            );
+          }
+        }
+      }
+      const teman = found.length ? await idTeman(me.sub) : new Set<string>();
+      return ok(found.map((u) => ({
+        id: u.id,
+        public_id: u.public_id ?? null,
+        email: "",
+        name: namaTampil(u),
+        username: u.username ?? "",
+        handle: u.handle ?? "",
+        avatar_url: u.avatar_url ?? "",
+        role: resolveRole(u.email, u.role),
+        tag: u.tag ?? "",
+        is_developer: isDeveloperRow(u),
+        dev_tag_style: u.dev_tag_style ?? "",
+        admin_tag_style: u.admin_tag_style ?? "",
+        avatar_frame: bingkaiSah(u),
+        leader_level_rank: Number(u.leader_level_rank) || 0, premium_aktif: premiumAktifDari(u.premium_until), premium_tag_style: u.premium_tag_style ?? "",
+        leader_donor_rank: Number(u.leader_donor_rank) || 0, leader_giveaway_rank: Number(u.leader_giveaway_rank) || 0,
+        affinity_requests_enabled: u.affinity_requests_enabled !== false,
         is_friend: teman.has(String(u.id)),
       })));
     }

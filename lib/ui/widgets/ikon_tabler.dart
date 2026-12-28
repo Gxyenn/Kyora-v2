@@ -209,7 +209,13 @@ class _PelukisTabler extends CustomPainter {
       old.ikon != ikon || old.warna != warna || old.aktif != aktif;
 }
 
-const _tanpaIsian = {Tabler.at, Tabler.kembali, Tabler.tutup, Tabler.centang};
+const _tanpaIsian = {
+  Tabler.at,
+  Tabler.cari,
+  Tabler.kembali,
+  Tabler.tutup,
+  Tabler.centang,
+};
 
 Path _isi(Tabler ikon) => switch (ikon) {
   Tabler.obrolan => Path()
@@ -2137,30 +2143,9 @@ Path _isi(Tabler ikon) => switch (ikon) {
     ..cubicTo(16.013, 10.018, 16.002, 9.855, 15.954, 9.701)
     ..cubicTo(15.906, 9.547, 15.821, 9.407, 15.707, 9.293)
     ..close(),
-  Tabler.cari => Path()
-    ..moveTo(14, 3.072)
-    ..cubicTo(15.273, 3.807, 16.32, 4.879, 17.024, 6.17)
-    ..cubicTo(17.727, 7.461, 18.062, 8.922, 17.99, 10.39)
-    ..cubicTo(17.919, 11.859, 17.443, 13.28, 16.617, 14.496)
-    ..lineTo(21.561, 19.439)
-    ..cubicTo(21.78, 19.655, 21.928, 19.933, 21.983, 20.236)
-    ..cubicTo(22.039, 20.539, 22, 20.851, 21.872, 21.131)
-    ..cubicTo(21.744, 21.411, 21.533, 21.645, 21.268, 21.801)
-    ..cubicTo(21.003, 21.957, 20.696, 22.027, 20.389, 22.003)
-    ..cubicTo(20.082, 21.978, 19.79, 21.86, 19.553, 21.664)
-    ..lineTo(19.439, 21.561)
-    ..lineTo(14.496, 16.617)
-    ..cubicTo(13.313, 17.42, 11.937, 17.892, 10.51, 17.983)
-    ..cubicTo(9.084, 18.074, 7.659, 17.781, 6.383, 17.135)
-    ..cubicTo(5.108, 16.488, 4.03, 15.512, 3.26, 14.307)
-    ..cubicTo(2.49, 13.103, 2.057, 11.714, 2.006, 10.285)
-    ..lineTo(2, 10)
-    ..lineTo(2.005, 9.715)
-    ..cubicTo(2.054, 8.336, 2.459, 6.993, 3.181, 5.816)
-    ..cubicTo(3.903, 4.64, 4.917, 3.67, 6.124, 3.002)
-    ..cubicTo(7.331, 2.333, 8.691, 1.988, 10.071, 2)
-    ..cubicTo(11.451, 2.013, 12.805, 2.382, 14, 3.072)
-    ..close(),
+  // Kaca pembesar selalu bergaris (lihat `_tanpaIsian`); isian lama rusak
+  // (lingkaran terbuka bercampur jalur perisai) sehingga ikon tampak aneh.
+  Tabler.cari => _garis(Tabler.cari),
   Tabler.kembali => Path()
     ..moveTo(5, 12)
     ..lineTo(19, 12)

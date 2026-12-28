@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'core/config.dart';
 import 'core/title_pref.dart';
 import 'data/download_service.dart';
 import 'data/push_service.dart';
@@ -184,7 +183,6 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
 
   Timer? _timerBroadcast;
   String? _broadcastTerjadwal;
-  bool _dialogUsernameTerbuka = false;
   bool _dialogPremiumTerbuka = false;
 
   @override
@@ -481,35 +479,9 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
       _cobaRoutingPush();
     }
 
-    // Username wajib mendahului broadcast.
-    final perluUsername =
-        shellAktif &&
-        !_offline &&
-        app.user != null &&
-        app.user!.handle.trim().isEmpty;
-    if (perluUsername) {
-      _timerBroadcast?.cancel();
-      _broadcastTerjadwal = null;
-      if (!_dialogUsernameTerbuka) {
-        _dialogUsernameTerbuka = true;
-        unawaited(
-          showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            barrierColor: Colors.black.withValues(alpha: 0.6),
-            builder: (_) => _DialogUsernameWajib(app: app),
-          ).whenComplete(() {
-            _dialogUsernameTerbuka = false;
-            _jadwalEvaluasi();
-          }),
-        );
-      }
-      return;
-    }
-
     // Popup Unlock Premium: di atas shell (dialog navigator akar,
     // jadi tetap tampil walau pengguna sedang di halaman Premium),
-    // setelah username wajib dan sebelum broadcast. Saat popup
+    // sebelum broadcast. Saat popup
     // offline tampil, tunggu sampai ia tertutup.
     final popupPremium = shellAktif && !_offline && _rutePopupOffline == null
         ? app.premiumPopup
@@ -635,83 +607,6 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
       ],
     );
   }
-}
-
-/// Dialog username wajib: tidak bisa ditutup sebelum tersimpan.
-class _DialogUsernameWajib extends StatefulWidget {
-  const _DialogUsernameWajib({required this.app});
-  final AppState app;
-  @override
-  State<_DialogUsernameWajib> createState() => _DialogUsernameWajibState();
-}
-
-class _DialogUsernameWajibState extends State<_DialogUsernameWajib> {
-  final _teks = TextEditingController();
-  String? _error;
-  bool _menyimpan = false;
-
-  @override
-  void dispose() {
-    _teks.dispose();
-    super.dispose();
-  }
-
-  Future<void> _simpan() async {
-    if (_menyimpan) return;
-    setState(() {
-      _menyimpan = true;
-      _error = null;
-    });
-    try {
-      await widget.app.setHandle(_teks.text);
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _menyimpan = false;
-          _error = friendlyError(e);
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    child: KyoraAlertDialog(
-      judul: 'Atur @username',
-      labelBatal: null,
-      labelKonfirmasi: _menyimpan ? 'Menyimpan…' : 'Simpan',
-      onKonfirmasi: _simpan,
-      anak: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Username dipakai untuk mention dan profil publik. Isi dulu untuk melanjutkan.',
-            style: TextStyle(color: K.muted, fontSize: 12.5, height: 1.45),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _teks,
-            autofocus: true,
-            maxLength: 20,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
-            ],
-            decoration: InputDecoration(
-              prefixText: '@',
-              labelText: 'Username',
-              helperText: '3–20 karakter huruf (a–z) dan angka.',
-              errorText: _error,
-              errorMaxLines: 3,
-            ),
-            onSubmitted: (_) => _simpan(),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _Shell extends StatefulWidget {

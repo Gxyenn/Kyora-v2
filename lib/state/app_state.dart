@@ -551,8 +551,17 @@ class AppState extends ChangeNotifier {
         user = await cloud.saveProfile(payload);
         if (user!.id.isEmpty) user = await cloud.me();
       } catch (e) {
-        user = UserProfile.fromJson(payload);
-        syncError = friendlyError(e);
+        // Sinkron login gagal (mis. jeda foto 24 jam) bukan berarti profil
+        // hilang: ambil profil asli lewat /me supaya @username, ID publik,
+        // dan lainnya tetap terbawa. Profil Google polos hanya cadangan
+        // terakhir — dulu langsung dipakai, sehingga pengguna disuruh
+        // mengatur @username lagi setiap masuk ulang.
+        try {
+          user = await cloud.me();
+        } catch (_) {
+          user = UserProfile.fromJson(payload);
+          syncError = friendlyError(e);
+        }
       }
       // Ruang cache diganti sebelum data akun baru dimuat: cache chat/
       // statis akun sebelumnya tidak boleh ikut terbaca akun ini.

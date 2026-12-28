@@ -438,9 +438,11 @@ class _GiftDialogState extends State<GiftDialog> {
   }
 
   Future<void> _search(String q) async {
-    if (q.trim().length < 2) return;
+    final bersih = q.trim();
+    final angka = RegExp(r'^\d+$').hasMatch(bersih);
+    if (bersih.isEmpty || (!angka && bersih.length < 2)) return;
     try {
-      final list = await context.read<AppState>().cloud.searchPeople(q.trim());
+      final list = await context.read<AppState>().cloud.searchPeople(bersih);
       if (mounted) setState(() => _results = list.take(8).toList());
     } catch (_) {}
   }
@@ -520,7 +522,7 @@ class _GiftDialogState extends State<GiftDialog> {
                   controller: _target,
                   onChanged: _search,
                   decoration: const InputDecoration(
-                    labelText: 'Cari nama atau username',
+                    labelText: 'Cari @username atau ID',
                     prefixIcon: Icon(KyoraIcons.search, size: 18),
                   ),
                 ),
@@ -537,7 +539,14 @@ class _GiftDialogState extends State<GiftDialog> {
                       ),
                     ),
                     title: Text(p.name),
-                    subtitle: p.publicId.isEmpty ? null : Text(p.publicId),
+                    subtitle: (p.handle.isNotEmpty || p.publicId.isNotEmpty)
+                        ? Text(
+                            [
+                              if (p.handle.isNotEmpty) '@${p.handle}',
+                              if (p.publicId.isNotEmpty) 'ID ${p.publicId}',
+                            ].join(' · '),
+                          )
+                        : null,
                     trailing: _picked?.id == p.id
                         ? Icon(
                             KyoraIcons.checkCircle,

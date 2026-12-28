@@ -127,13 +127,15 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   /// Pencarian hanya jalan saat Enter ditekan, seperti di Kotlin.
+  /// Angka = ID publik persis ("1" hanya mencari ID 1, bukan 10/21/dst).
+  /// Teks = @username (handle), bukan nama tampilan.
   Future<void> _search() async {
     final query = _query.text.trim();
     if (query.isEmpty) return;
     setState(() => _busy = true);
     try {
       final found = await context.read<AppState>().cloud.searchPeople(query);
-      if (mounted) setState(() => _results = found);
+      if (mounted) setState(() => _results = saringHasilCariOrang(found, query));
     } catch (e) {
       if (mounted) message(context, e);
     } finally {
@@ -406,7 +408,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         if (v.isEmpty) setState(() => _results = null);
       },
       decoration: InputDecoration(
-        hintText: 'Cari nama atau ID',
+        hintText: 'Cari @username atau ID',
         isDense: true,
         prefixIcon: IconButton(
           tooltip: 'Cari',
@@ -643,10 +645,14 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     final friend = p.isFriend || _friends.friends.any((f) => f.id == p.id);
     final masuk = _friends.incoming.where((f) => f.id == p.id).firstOrNull;
     final keluar = _friends.outgoing.where((f) => f.id == p.id).firstOrNull;
+    final info = [
+      if (p.handle.isNotEmpty) '@${p.handle}',
+      if (p.publicId.isNotEmpty) 'ID ${p.publicId}',
+    ].join(' · ');
     return _personRow(
       p,
       seksi: 'cari',
-      subtitle: p.publicId.isEmpty ? null : 'ID ${p.publicId}',
+      subtitle: info.isEmpty ? null : info,
       onTap: () {
         if (friend) {
           _open(peer: p);
@@ -842,3 +848,29 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     ),
   );
 }
+
+/// Saring hasil pencarian orang di Chat Manager:
+/// - Angka saja (`1`, `ID 1`, `#1`) -> hanya akun dengan `publicId` persis itu.
+/// - Teks / `@nama` -> hanya akun yang sudah punya `handle` (@username) cocok
+///   (persis menang, jika tidak ada yang persis maka diawali kata tersebut).
+///   Nama tampilan (`name`) tidak pernah dicocokkan.
+List<ChatPerson> saringHasilCariOrang(List<ChatPerson> daftar, String kueri) {
+  final mentah = kueri.trim().toLowerCase();
+  if (mentah.isEmpty) return daftar;
+  final idPublik = mentah.replaceFirst(RegExp(r'^(id\s*[:#]?\s*|#)'), '');
+  if (RegExp(r'^\d{1,12}$').hasMatch(idPublik)) {
+    return daftar.where((p) => p.publicId.trim() == idPublik).toList();
+  }
+  final handle = mentah
+      .replaceFirst(RegExp(r'^@+'), '')
+      .replaceAll(RegExp(r'[^a-z0-9]'), '');
+  if (handle.isEmpty) return const [];
+  final persis = daftar
+      .where((p) => p.handle.trim().toLowerCase() == handle)
+      .toList();
+  if (persis.isNotEmpty) return persis;
+  return daftar
+      .where((p) => p.handle.trim().toLowerCase().startsWith(handle))
+      .toList();
+}
+

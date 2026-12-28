@@ -710,24 +710,81 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.emoji_events_rounded, size: 17, color: K.gold),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'TOP ${_label[_siap ? _tab : 0]}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                      ),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: K.gold.withValues(alpha: .16),
+                      border: Border.all(color: K.gold.withValues(alpha: .36)),
+                    ),
+                    child: const Icon(
+                      Icons.emoji_events_rounded,
+                      size: 16,
+                      color: K.gold,
                     ),
                   ),
-                  const Text(
-                    ' ›',
-                    style: TextStyle(color: Color(0x99FFFFFF), fontSize: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          judulBannerPapan(_label[_siap ? _tab : 0]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.text,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .1,
+                          ),
+                        ),
+                        Text(
+                          'TOP ${_label[_siap ? _tab : 0]}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Color.lerp(aksen, Colors.white, .65),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: aksen.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(50),
+                      border: Border.all(color: aksen.withValues(alpha: .36)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Lihat',
+                          style: TextStyle(
+                            color: Color.lerp(aksen, Colors.white, .75),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 15,
+                          color: Color.lerp(aksen, Colors.white, .75),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -769,7 +826,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -778,11 +835,11 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                         duration: _durasiCepat,
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         height: 6,
-                        width: i == _tab ? 18 : 6,
+                        width: i == _tab ? 20 : 6,
                         decoration: BoxDecoration(
                           color: i == _tab
-                              ? Colors.white
-                              : const Color(0x40FFFFFF),
+                              ? Color.lerp(aksen, Colors.white, .45)
+                              : const Color(0x2EFFFFFF),
                           borderRadius: BorderRadius.circular(50),
                         ),
                       ),
@@ -822,7 +879,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   style: const TextStyle(color: K.muted, fontSize: 12),
                 ),
               )
-            : PratinjauPapan(baris: baris);
+            : PratinjauPapan(baris: baris, aksen: _aksen(indeks));
       },
     ),
   );

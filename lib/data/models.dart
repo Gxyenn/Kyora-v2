@@ -655,6 +655,7 @@ class ChatPerson {
     required this.name,
     this.avatar = '',
     this.publicId = '',
+    this.handle = '',
     this.requestId = '',
     this.last = '',
     this.lastAt = 0,
@@ -677,6 +678,7 @@ class ChatPerson {
     name: textOf(j['username'], textOf(j['name'], 'Pengguna')),
     avatar: textOf(j['avatar_url']),
     publicId: textOf(j['public_id']),
+    handle: textOf(j['handle']),
     last: textOf(j['last']),
     lastAt: intOf(j['last_at']),
     unread: intOf(j['unread']),
@@ -699,6 +701,7 @@ class ChatPerson {
     name: textOf(j['username'], textOf(j['name'], 'Pengguna')),
     avatar: textOf(j['avatar_url']),
     publicId: textOf(j['public_id']),
+    handle: textOf(j['handle']),
     role: textOf(j['role'], 'member'),
     tag: textOf(j['tag']),
     avatarFrame: textOf(j['avatar_frame']),
@@ -710,7 +713,7 @@ class ChatPerson {
     premium: j['premium_aktif'] == true,
   );
 
-  final String id, name, avatar, publicId, requestId, last;
+  final String id, name, avatar, publicId, handle, requestId, last;
   final String role, tag, avatarFrame, devTagStyle, adminTagStyle, email;
   final int lastAt, unread;
   final bool isFriend, isDeveloper, isOwner, premium;

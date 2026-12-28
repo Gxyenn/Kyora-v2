@@ -26,7 +26,6 @@ const Color _pil = Color(0x14FFFFFF);
 
 /// Tombol di atas sampul dibuat lebih gelap supaya tetap terbaca.
 const Color _pilSampul = Color(0x66000000);
-const Color _ungu = Color(0xFF6C63FF);
 
 /// Saran @username dari nama: hanya a-z dan angka, 3 sampai 20 karakter.
 String saranHandle(String nama) {
@@ -71,8 +70,6 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
     }
   }
 
-  String get _kunciTutup => 'klaim_handle_ditutup_${widget.user.id}';
-
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
@@ -85,9 +82,6 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
       devTagStyle: user.devTagStyle,
       adminTagStyle: user.adminTagStyle,
     );
-    final klaim =
-        user.handle.isEmpty &&
-        !(app.preferences.getBool(_kunciTutup) ?? false);
     final developer = user.isDeveloper || AppConfig.isOwner(user.email);
 
     final isi = Padding(
@@ -199,16 +193,9 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
           ],
           const Divider(height: 24, thickness: 1, color: K.hairline),
           _KartuPremium(user: user, onTap: widget.onPremium),
-          if (klaim) ...[
+          if (user.handle.isEmpty) ...[
             const SizedBox(height: 12),
-            _KartuKlaim(
-              user: user,
-              onAtur: widget.onAturHandle,
-              onTutup: () async {
-                await app.preferences.setBool(_kunciTutup, true);
-                if (mounted) setState(() {});
-              },
-            ),
+            _KartuKlaim(user: user, onAtur: widget.onAturHandle),
           ],
         ],
       ),
@@ -426,122 +413,104 @@ class _KartuPremium extends StatelessWidget {
   }
 }
 
+/// Ajakan atur @username. Tanpa username akun belum bisa di-tag (@mention)
+/// atau dicari lewat @; kartu tetap tampil sampai username diatur (popup
+/// wajib saat masuk sudah dihapus, jadi di sinilah tempatnya).
 class _KartuKlaim extends StatelessWidget {
-  const _KartuKlaim({
-    required this.user,
-    required this.onAtur,
-    required this.onTutup,
-  });
+  const _KartuKlaim({required this.user, required this.onAtur});
   final UserProfile user;
-  final VoidCallback onAtur, onTutup;
+  final VoidCallback onAtur;
 
   @override
   Widget build(BuildContext context) {
-    final punya = user.handle.isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.all(1.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.bottomLeft,
-          end: Alignment.topRight,
-          colors: [Color(0xFF22D3EE), Color(0xFF8B7CFF), Color(0xFFEC4899)],
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 6, 6, 10),
+    final aksen = K.accent;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
         decoration: BoxDecoration(
-          color: const Color(0xFF1F1B30),
-          borderRadius: BorderRadius.circular(22.5),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: aksen.withValues(alpha: .45)),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              aksen.withValues(alpha: .20),
+              aksen.withValues(alpha: .06),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            Stack(
+        child: InkWell(
+          onTap: onAtur,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            child: Row(
               children: [
-                FramedAvatar(url: user.avatar, size: 48, userId: user.id),
-                const Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: CircleAvatar(
-                    radius: 9,
-                    backgroundColor: Color(0xFFB565D8),
-                    child: Icon(
-                      Icons.alternate_email,
-                      size: 12,
-                      color: Colors.white,
-                    ),
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: aksen.withValues(alpha: .22),
+                  ),
+                  child: Icon(Icons.alternate_email_rounded, color: aksen, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Atur @username',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Kamu belum bisa di-tag sampai @username diatur. '
+                        'Saran: @${saranHandle(user.name)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.muted,
+                          fontSize: 11.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    punya ? '@username kamu' : 'Klaim @username',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 15,
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: aksen,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Text(
+                    'Atur',
+                    style: TextStyle(
+                      color: aksen.computeLuminance() > .55
+                          ? const Color(0xFF16151D)
+                          : Colors.white,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _pil,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '@${punya ? user.handle : saranHandle(user.name)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Biar teman bisa nemuin kamu',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: K.muted, fontSize: 11.5),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: 'Tutup',
-                  onPressed: onTutup,
-                  icon: const Icon(Icons.close, color: K.muted, size: 18),
-                ),
-                FilledButton(
-                  onPressed: onAtur,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _ungu,
-                    foregroundColor: Colors.white,
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: const Text('Atur →'),
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
