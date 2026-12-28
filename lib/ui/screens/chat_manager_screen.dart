@@ -22,7 +22,7 @@ import 'public_profile_screen.dart';
 import 'system_screen.dart';
 
 /// Chat Manager — port `ChatManagerScreen.kt`: cari orang, teman dan
-/// permintaan, room global, serta percakapan pribadi.
+/// permintaan, serta percakapan pribadi.
 class ChatManagerScreen extends StatefulWidget {
   const ChatManagerScreen({
     super.key,
@@ -43,7 +43,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   final _fokusCari = FocusNode();
   final _gulir = ScrollController();
   Timer? _poll;
-  List<GlobalRoom> _rooms = [];
   List<ChatPerson> _threads = [];
   FriendState _friends = const FriendState();
   List<ChatPerson>? _results;
@@ -61,9 +60,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     // Cache-first: daftar room/percakapan terakhir langsung tampil,
     // _load menyegarkannya di latar dengan merge per-id.
     final cloud = context.read<AppState>().cloud;
-    _rooms = cloud.cacheDaftarRoom() ?? [];
     _threads = cloud.cacheDaftarChat() ?? [];
-    _loading = _rooms.isEmpty && _threads.isEmpty;
+    _loading = _threads.isEmpty;
     _load();
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       final state = WidgetsBinding.instance.lifecycleState;
@@ -105,7 +103,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             AppConfig.isOwner(app.user!.email));
     // Tiap bagian berdiri sendiri: satu yang gagal tidak mengosongkan lainnya.
     await Future.wait([
-      part(() async => _rooms = await cloud.globalRooms()),
       part(() async => _threads = await cloud.chatThreads()),
       part(() async => _friends = await cloud.friends()),
       if (staf)
@@ -124,7 +121,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     if (!mounted || !cloud.ruangCacheSama(uid, generasi)) return;
     setState(() {
       // Galat latar tidak menimpa daftar cache yang sedang tampil.
-      _error = (_rooms.isEmpty && _threads.isEmpty) ? error : null;
+      _error = _threads.isEmpty ? error : null;
       _loading = false;
     });
   }
@@ -157,8 +154,8 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     }
   }
 
-  Future<void> _open({String? roomId, ChatPerson? peer}) async {
-    await openPage(context, GlobalChatScreen(roomId: roomId, peer: peer));
+  Future<void> _open({ChatPerson? peer}) async {
+    await openPage(context, GlobalChatScreen(peer: peer));
     if (mounted) await _load();
   }
 
@@ -271,21 +268,16 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
 
   int get _belumDibaca =>
       _systemUnread +
-      _rooms.fold<int>(0, (n, r) => n + r.unread) +
       _threads.fold<int>(0, (n, t) => n + t.unread);
 
   Future<void> _bacaSemua() async {
-    final room = [for (final r in _rooms) if (r.unread > 0) r.id];
     final orang = [for (final t in _threads) if (t.unread > 0) t.id];
-    if (room.isEmpty && orang.isEmpty) {
+    if (orang.isEmpty) {
       message(context, 'Tidak ada pesan baru');
       return;
     }
     final cloud = context.read<AppState>().cloud;
     await _act(() async {
-      for (final id in room) {
-        await cloud.markGlobalRead(id);
-      }
       // Membuka utas menandai pesannya terbaca.
       for (final id in orang) {
         await cloud.directMessages(id);
@@ -504,16 +496,6 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
             await openPage(context, const SystemScreen());
             if (mounted) await _load();
           },
-        ),
-      if (_rooms.isEmpty) _empty('Belum ada room'),
-      for (final room in _rooms.where((r) => !r.isAnnouncement))
-        _row(
-          key: ValueKey('room-${room.id}'),
-          icon: IkonPesan.room,
-          title: room.name,
-          subtitle: 'Ngobrol bareng semua',
-          unread: room.unread,
-          onTap: () => _open(roomId: room.id),
         ),
       if (dev != null && !sudahAdaDev)
         _personRow(

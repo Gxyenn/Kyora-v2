@@ -1135,7 +1135,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final announcement = _room?.isAnnouncement ?? false;
     // Semua (maks 50) dibangun sekaligus supaya lompat ke kutipan selalu bisa.
     final daftar = Align(
-      alignment: Alignment.bottomCenter,
+      // Chat pribadi yang masih sedikit mulai dari atas; bila sudah panjang
+      // gulirannya tetap membuka di pesan terbaru.
+      alignment: widget.peer != null
+          ? Alignment.topCenter
+          : Alignment.bottomCenter,
       child: SingleChildScrollView(
         controller: _scroll,
         reverse: true,
