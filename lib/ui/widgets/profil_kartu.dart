@@ -102,7 +102,11 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
                 ),
               ),
               const SizedBox(width: 8),
-              _TombolPil(ikon: IkonKyora.pensil, label: 'Edit', onTap: widget.onEdit),
+              _TombolPil(
+                ikon: IkonKyora.pensil,
+                label: 'Edit',
+                onTap: widget.onEdit,
+              ),
               const SizedBox(width: 6),
               IconButton(
                 tooltip: 'Pengaturan',
@@ -455,7 +459,11 @@ class _KartuKlaim extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: aksen.withValues(alpha: .22),
                   ),
-                  child: Icon(Icons.alternate_email_rounded, color: aksen, size: 22),
+                  child: Icon(
+                    Icons.alternate_email_rounded,
+                    color: aksen,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

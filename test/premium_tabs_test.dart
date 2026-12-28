@@ -334,8 +334,18 @@ void main() {
 
   group('saringHasilCariOrang (Chat Manager)', () {
     const daftar = [
-      ChatPerson(id: 'u1', name: 'Satu Tampilan', publicId: '1', handle: 'kyora'),
-      ChatPerson(id: 'u10', name: 'Sepuluh', publicId: '10', handle: 'kyoradev'),
+      ChatPerson(
+        id: 'u1',
+        name: 'Satu Tampilan',
+        publicId: '1',
+        handle: 'kyora',
+      ),
+      ChatPerson(
+        id: 'u10',
+        name: 'Sepuluh',
+        publicId: '10',
+        handle: 'kyoradev',
+      ),
       ChatPerson(id: 'u21', name: 'Kyora Palsu', publicId: '21', handle: ''),
     ];
 
@@ -349,18 +359,21 @@ void main() {
       expect(saringHasilCariOrang(daftar, '99'), isEmpty);
     });
 
-    test('cari teks hanya mencocokkan @username (handle), bukan nama tampilan', () {
-      // "Satu" adalah nama tampilan u1, bukan @username -> tidak ketemu.
-      expect(saringHasilCariOrang(daftar, 'Satu'), isEmpty);
-      // "Kyora Palsu" belum punya @username -> tidak pernah ikut muncul.
-      expect(
-        saringHasilCariOrang(daftar, 'kyora').map((p) => p.id).toList(),
-        ['u1'],
-      );
-      expect(
-        saringHasilCariOrang(daftar, '@kyo').map((p) => p.id).toList(),
-        ['u1', 'u10'],
-      );
-    });
+    test(
+      'cari teks hanya mencocokkan @username (handle), bukan nama tampilan',
+      () {
+        // "Satu" adalah nama tampilan u1, bukan @username -> tidak ketemu.
+        expect(saringHasilCariOrang(daftar, 'Satu'), isEmpty);
+        // "Kyora Palsu" belum punya @username -> tidak pernah ikut muncul.
+        expect(
+          saringHasilCariOrang(daftar, 'kyora').map((p) => p.id).toList(),
+          ['u1'],
+        );
+        expect(saringHasilCariOrang(daftar, '@kyo').map((p) => p.id).toList(), [
+          'u1',
+          'u10',
+        ]);
+      },
+    );
   });
 }

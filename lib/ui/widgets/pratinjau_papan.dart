@@ -88,9 +88,7 @@ class _Kotak extends StatelessWidget {
       padding: EdgeInsets.all(juara ? 10 : 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: medali.withValues(alpha: juara ? .48 : .30),
-        ),
+        border: Border.all(color: medali.withValues(alpha: juara ? .48 : .30)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -274,10 +272,7 @@ class _Runner extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: medali,
-                          border: Border.all(
-                            color: K.sheetSurface,
-                            width: 1.5,
-                          ),
+                          border: Border.all(color: K.sheetSurface, width: 1.5),
                         ),
                         child: Text(
                           '$posisi',

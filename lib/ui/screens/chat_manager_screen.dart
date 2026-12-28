@@ -31,6 +31,7 @@ class ChatManagerScreen extends StatefulWidget {
     this.tampilanAwal = 0,
   });
   final bool embedded;
+
   /// 0 = Umum, 1 = Permintaan, 2 = Teman.
   final int tampilanAwal;
   final VoidCallback? onClose;
@@ -49,6 +50,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
+
   /// 0 = Umum, 1 = Permintaan, 2 = Teman.
   late int _tampilan = widget.tampilanAwal;
   ChatPerson? _developer;
@@ -135,7 +137,9 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
     setState(() => _busy = true);
     try {
       final found = await context.read<AppState>().cloud.searchPeople(query);
-      if (mounted) setState(() => _results = saringHasilCariOrang(found, query));
+      if (mounted) {
+        setState(() => _results = saringHasilCariOrang(found, query));
+      }
     } catch (e) {
       if (mounted) message(context, e);
     } finally {
@@ -269,11 +273,13 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   int get _belumDibaca =>
-      _systemUnread +
-      _threads.fold<int>(0, (n, t) => n + t.unread);
+      _systemUnread + _threads.fold<int>(0, (n, t) => n + t.unread);
 
   Future<void> _bacaSemua() async {
-    final orang = [for (final t in _threads) if (t.unread > 0) t.id];
+    final orang = [
+      for (final t in _threads)
+        if (t.unread > 0) t.id,
+    ];
     if (orang.isEmpty) {
       message(context, 'Tidak ada pesan baru');
       return;
@@ -314,24 +320,24 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
               child: GestureDetector(
                 onLongPress: _pengaturanChat,
                 child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GambarIkonPesan(IkonPesan.obrolan, warna: K.accent),
-                  const SizedBox(width: 8),
-                  const Flexible(
-                    child: Text(
-                      'Pesan',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GambarIkonPesan(IkonPesan.obrolan, warna: K.accent),
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: Text(
+                        'Pesan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -413,11 +419,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
         prefixIcon: IconButton(
           tooltip: 'Cari',
           onPressed: _search,
-          icon: const GambarIkonPesan(
-            IkonPesan.cari,
-            size: 20,
-            warna: K.muted,
-          ),
+          icon: const GambarIkonPesan(IkonPesan.cari, size: 20, warna: K.muted),
         ),
       ),
     ),
@@ -873,4 +875,3 @@ List<ChatPerson> saringHasilCariOrang(List<ChatPerson> daftar, String kueri) {
       .where((p) => p.handle.trim().toLowerCase().startsWith(handle))
       .toList();
 }
-

@@ -20,14 +20,8 @@ Color _teksDiAtas(Color latar) =>
 
 /// Gradien hero kartu paket terpilih mengikuti tema aktif dengan kontras terjaga.
 LinearGradient _gradienHero() {
-  final atas = Color.alphaBlend(
-    K.action.withValues(alpha: .88),
-    K.glowTop,
-  );
-  final tengah = Color.alphaBlend(
-    K.accent.withValues(alpha: .72),
-    K.action,
-  );
+  final atas = Color.alphaBlend(K.action.withValues(alpha: .88), K.glowTop);
+  final tengah = Color.alphaBlend(K.accent.withValues(alpha: .72), K.action);
   final bawah = Color.alphaBlend(
     Colors.black.withValues(alpha: .16),
     Color.lerp(K.action, K.accent, .45)!,
@@ -50,8 +44,7 @@ PremiumPackage? paketPembanding(List<PremiumPackage> paket) {
 /// Persen hemat per hari dibanding [dasar]; 0 bila tidak lebih murah.
 int persenHemat(PremiumPackage p, PremiumPackage? dasar) {
   if (dasar == null || p.durationDays <= dasar.durationDays) return 0;
-  final rasio =
-      (p.price / p.durationDays) / (dasar.price / dasar.durationDays);
+  final rasio = (p.price / p.durationDays) / (dasar.price / dasar.durationDays);
   return rasio >= 1 ? 0 : ((1 - rasio) * 100).round();
 }
 
@@ -611,12 +604,7 @@ class _KartuDurasi extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 _Kecil(p.name, K.text, 14.5, tebal: true),
-                _Kecil(
-                  _rp(p.price),
-                  aktif ? aksen : K.text,
-                  18.5,
-                  tebal: true,
-                ),
+                _Kecil(_rp(p.price), aktif ? aksen : K.text, 18.5, tebal: true),
                 if (p.discountPercent > 0 && p.normalPrice > p.price)
                   _Kecil(_rp(p.normalPrice), K.muted, 11, coret: true),
                 if (p.durationDays >= 60)
@@ -656,9 +644,7 @@ class BilahBayarPremium extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: K.sheetSurface,
-        border: Border(
-          top: BorderSide(color: K.accent.withValues(alpha: .20)),
-        ),
+        border: Border(top: BorderSide(color: K.accent.withValues(alpha: .20))),
       ),
       child: SafeArea(
         top: false,
