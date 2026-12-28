@@ -4,23 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
-import '../../core/system_controls.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
-import '../widgets/mode_sheet.dart';
 import '../widgets/common.dart';
-import '../widgets/level.dart';
 import '../widgets/profil_kartu.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 import 'public_profile_screen.dart';
 import 'detail_screen.dart';
-import 'feedback_screen.dart';
 import 'downloads_screen.dart';
 import 'panel_trx_screen.dart';
 import 'system_screen.dart';
-import 'onboarding_screen.dart';
 import 'settings_screen.dart';
 import 'watch_screen.dart';
 import '../kyora_icons.dart';
@@ -37,142 +32,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   StateSetter? _perbaruiDialogInput;
-  bool _syncing = false;
-  bool _cacheCleared = false;
-
-  Future<void> _sync() async {
-    setState(() => _syncing = true);
-    await context.read<AppState>().sync();
-    if (!mounted) return;
-    setState(() => _syncing = false);
-    final app = context.read<AppState>();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(app.syncError ?? 'Koleksi dan riwayat sudah diperbarui.'),
-      ),
-    );
-  }
-
-  Future<void> _pilihModeKonten() async {
-    final app = context.read<AppState>();
-    final pilih = await pilihMode(context, app.contentMode);
-    if (pilih != null) await app.setContentMode(pilih);
-  }
 
   void _openSettings() => openPage(context, const SettingsScreen());
-
-  /// Sheet informasi aplikasi — port `AppInfoSheet` Kotlin: baris info,
-  /// tautan sosial pemilik dari remote config ("Ikuti Kyora", hanya bila
-  /// diisi), dan catatan hukum singkat.
-  void _showAppInfo() {
-    final social = context.read<AppState>().remoteConfig?.social;
-    showKyoraSheet<void>(
-      context,
-      tinggiMaks: 0.8,
-      builder: (sheetCtx) {
-        const rows = [
-          (KyoraIcons.info, 'Versi', AppConfig.appVersion),
-          (KyoraIcons.person, 'Pengembang', 'Gxyenn'),
-          (KyoraIcons.accountCircle, 'Masuk dengan', 'Akun Google'),
-          (KyoraIcons.bookmark, 'Koleksi', 'Tersimpan di akunmu'),
-        ];
-        Widget baris(
-          IconData ikon,
-          String label,
-          String? nilai, [
-          VoidCallback? onTap,
-        ]) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Material(
-            color: K.card,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: onTap,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Icon(ikon, size: 18, color: K.accent),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: nilai == null ? K.text : K.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    if (nilai != null)
-                      Text(
-                        nilai,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      )
-                    else
-                      const Icon(
-                        KyoraIcons.chevronRight,
-                        size: 18,
-                        color: K.muted,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            KyoraSheetHeader(
-              judul: 'Tentang Kyora',
-              subjudul: 'Nonton dan baca di Android',
-              ikon: KyoraIcons.info,
-              onClose: () => Navigator.pop(sheetCtx),
-            ),
-            for (final r in rows) baris(r.$1, r.$2, r.$3),
-            if (social != null && !social.isEmpty) ...[
-              const SizedBox(height: 6),
-              const Text(
-                'Ikuti Kyora',
-                style: TextStyle(
-                  color: K.text,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (final tautan in social.entries)
-                baris(
-                  KyoraIcons.openInNew,
-                  tautan.title,
-                  null,
-                  () => SystemControls.openUrl(tautan.url),
-                ),
-            ],
-            const SizedBox(height: 6),
-            const Text(
-              'Seluruh video dialirkan langsung ke aplikasi. Aplikasi ini tidak menyimpan atau meng-host konten apa pun.',
-              style: TextStyle(
-                color: K.muted,
-                fontSize: 10.5,
-                height: 15 / 10.5,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
 
   Future<void> _confirmSignOut() async {
     final app = context.read<AppState>();
@@ -267,6 +128,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final isStaff =
         user != null && (user.isAdmin || user.isDeveloper || user.isOwner);
+    final isOwner = user != null && AppConfig.isOwner(user.email);
+    final unduhan = UbinMenu(
+      ikon: Icons.download_rounded,
+      warna: const [Color(0xFFFBBF24), Color(0xFFD97706)],
+      judul: 'Unduhan',
+      keterangan: 'Tontonan offline',
+      onTap: () => openPage(context, const DownloadsScreen()),
+    );
     return ListView(
       key: const PageStorageKey('profile'),
       restorationId: 'profile',
@@ -274,7 +143,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         pad,
         12,
         pad,
-        28 + MediaQuery.paddingOf(context).bottom,
+        110 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         Center(
@@ -292,8 +161,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                ],
-                if (user != null) ...[
+                  KisiMenu(judul: 'LAINNYA', ubin: [unduhan]),
+                ] else ...[
                   KartuIdentitas(
                     user: user,
                     xp: xp,
@@ -310,128 +179,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 20),
                   const MenuSosial(),
                   const SizedBox(height: 20),
-                  _KartuStatistik(
-                    bookmark: app.bookmarksMode.length,
-                    riwayat: app.historyMode
-                        .map((e) => e.animeSlug)
-                        .toSet()
-                        .length,
-                    selesai: app.historyMode.where((e) => e.completed).length,
-                    onBookmark: () =>
-                        openPage(context, const CollectionScreen()),
-                    onRiwayat: () => openPage(
-                      context,
-                      const CollectionScreen(history: true),
-                    ),
-                  ),
-                  if (xp != null) ...[
-                    const SizedBox(height: 12),
-                    KartuLevel(xp: user.isDeveloper ? xpEternal : xp),
-                  ],
-                  const SizedBox(height: 20),
-                ],
-                // Menu berkelompok menurut maksudnya — aktivitas,
-                // pengelolaan staf, aplikasi — supaya tidak satu daftar
-                // panjang campur aduk. Keluar berdiri sendiri di bawah.
-                _BagianProfil(
-                  judul: 'Aktivitas',
-                  items: [
-                    if (user != null)
-                      _BarisMenu(
-                        icon: KyoraIcons.tukar,
-                        title: 'Ganti mode',
-                        subtitle: 'Pindah jenis konten',
-                        onTap: _pilihModeKonten,
-                      ),
-                    _BarisMenu(
-                      icon: KyoraIcons.download,
-                      title: 'Unduhan',
-                      subtitle: 'Simpan episode untuk ditonton offline',
-                      onTap: () => openPage(context, const DownloadsScreen()),
-                    ),
-                    if (user != null)
-                      _BarisMenu(
-                        icon: KyoraIcons.history,
-                        title: _syncing ? 'Menyinkronkan…' : 'Sinkron akun',
-                        subtitle:
-                            app.syncError ?? 'Tarik ulang koleksi & riwayat',
-                        memuat: _syncing,
-                        onTap: _syncing ? null : _sync,
-                      ),
-                  ],
-                ),
-                if (user != null &&
-                    (AppConfig.isOwner(user.email) || isStaff)) ...[
-                  const SizedBox(height: 20),
-                  _BagianProfil(
-                    judul: 'Pengelolaan',
-                    items: [
-                      if (AppConfig.isOwner(user.email))
-                        _BarisMenu(
-                          icon: KyoraIcons.verified,
-                          title: 'Panel Transaksi',
-                          subtitle: 'Verifikasi & monitoring Premium',
+                  KisiMenu(
+                    judul: 'LAINNYA',
+                    ubin: [
+                      unduhan,
+                      if (isOwner)
+                        UbinMenu(
+                          ikon: Icons.receipt_long_rounded,
+                          warna: const [Color(0xFF34D399), Color(0xFF059669)],
+                          judul: 'Panel Transaksi',
+                          keterangan: 'Verifikasi Premium',
                           onTap: () =>
                               openPage(context, const PanelTrxScreen()),
                         ),
                       if (isStaff)
-                        _BarisMenu(
-                          icon: KyoraIcons.campaign,
-                          title: 'Masukan pengguna',
-                          subtitle: 'Kotak masuk saran & laporan bug',
+                        UbinMenu(
+                          ikon: Icons.inbox_rounded,
+                          warna: const [Color(0xFF94A3B8), Color(0xFF475569)],
+                          judul: 'Masukan pengguna',
+                          keterangan: 'Saran & laporan bug',
                           onTap: () => openPage(context, const SystemScreen()),
                         ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 20),
-                _BagianProfil(
-                  judul: 'Aplikasi',
-                  items: [
-                    _BarisMenu(
-                      icon: KyoraIcons.deleteSweep,
-                      title: _cacheCleared ? 'Cache bersih' : 'Bersihkan cache',
-                      subtitle: 'Kosongkan cache gambar & data',
-                      onTap: () async {
-                        await app.catalog.clearCache();
-                        if (!context.mounted) return;
-                        setState(() => _cacheCleared = true);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Cache katalog sudah dibersihkan.'),
-                          ),
-                        );
-                      },
-                    ),
-                    _BarisMenu(
-                      icon: KyoraIcons.send,
-                      title: 'Kirim masukan',
-                      subtitle: 'Lapor bug atau saran fitur',
-                      onTap: () => openPage(context, const FeedbackScreen()),
-                    ),
-                    _BarisMenu(
-                      icon: KyoraIcons.lock,
-                      title: 'Kebijakan privasi',
-                      subtitle: 'Cara Kyora menjaga datamu',
-                      onTap: () => showPrivacySheet(context),
-                    ),
-                    _BarisMenu(
-                      icon: KyoraIcons.info,
-                      title: 'Tentang aplikasi',
-                      subtitle: 'Versi dan info Kyora',
-                      onTap: _showAppInfo,
-                    ),
-                  ],
-                ),
-                if (user != null) ...[
-                  const SizedBox(height: 20),
-                  _BagianProfil(
-                    items: [
-                      _BarisMenu(
-                        icon: KyoraIcons.logout,
-                        title: 'Keluar',
-                        subtitle: 'Keluar dari akun Google ini',
-                        bahaya: true,
+                      UbinMenu(
+                        ikon: Icons.logout_rounded,
+                        warna: const [Color(0xFFFB7185), Color(0xFFE11D48)],
+                        judul: 'Keluar',
+                        keterangan: 'Keluar dari akun Google ini',
                         onTap: _confirmSignOut,
                       ),
                     ],
@@ -446,222 +219,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-/// Ringkasan koleksi: Bookmark, Riwayat, Selesai.
-class _KartuStatistik extends StatelessWidget {
-  const _KartuStatistik({
-    required this.bookmark,
-    required this.riwayat,
-    required this.selesai,
-    required this.onBookmark,
-    required this.onRiwayat,
-  });
-  final int bookmark, riwayat, selesai;
-  final VoidCallback onBookmark, onRiwayat;
-
-  Widget _kolom(int nilai, String label, VoidCallback onTap) => Expanded(
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: _AngkaRingkas(nilai: '$nilai', label: label),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    decoration: BoxDecoration(
-      color: _permukaanProfil,
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Row(
-      children: [
-        _kolom(bookmark, 'BOOKMARK', onBookmark),
-        const _GarisStatistik(),
-        _kolom(riwayat, 'RIWAYAT', onRiwayat),
-        const _GarisStatistik(),
-        _kolom(selesai, 'SELESAI', onRiwayat),
-      ],
-    ),
-  );
-}
-
-class _AngkaRingkas extends StatelessWidget {
-  const _AngkaRingkas({required this.nilai, required this.label});
-  final String nilai;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          nilai,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _GarisStatistik extends StatelessWidget {
   const _GarisStatistik();
   @override
   Widget build(BuildContext context) =>
       Container(width: 1, height: 30, color: K.hairlineSoft);
-}
-
-class _BagianProfil extends StatelessWidget {
-  const _BagianProfil({this.judul, required this.items});
-
-  final String? judul;
-  final List<Widget> items;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (judul != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Semantics(
-            header: true,
-            child: Text(
-              judul!,
-              style: const TextStyle(
-                color: K.muted,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      Material(
-        color: _permukaanProfil,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i != 0)
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 64,
-                  endIndent: 12,
-                  color: _permukaanProfil,
-                ),
-              items[i],
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
-class _BarisMenu extends StatelessWidget {
-  const _BarisMenu({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.bahaya = false,
-    this.memuat = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-  final bool bahaya;
-  final bool memuat;
-
-  @override
-  Widget build(BuildContext context) {
-    final warnaIkon = bahaya ? K.rose : K.accent;
-    return Material(
-      // Tint bahaya memenuhi baris; radius dipotong permukaan grup.
-      color: bahaya ? K.rose.withValues(alpha: 0.09) : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 62),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: warnaIkon.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: warnaIkon, size: K.ikonMenu),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: bahaya ? K.rose : K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              if (memuat) ...[
-                const SizedBox(width: 8),
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ] else if (onTap != null && !bahaya) ...[
-                const SizedBox(width: 8),
-                const Icon(KyoraIcons.chevronRight, color: K.muted, size: 18),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Kerangka muat profil: geometri sama dengan kartu identitas asli

@@ -6,16 +6,23 @@ import '../../state/app_state.dart';
 import '../screens/afinitas_screen.dart';
 import '../screens/chat_manager_screen.dart';
 import '../screens/clan_screen.dart';
+import '../screens/home_screen.dart' show LencanaPremium;
+import '../screens/kyroom_screen.dart';
+import '../screens/profile_screen.dart' show CollectionScreen;
 import '../theme.dart';
 import 'avatar_frame.dart';
 import 'common.dart';
 import 'level.dart';
+import 'profile_backdrop.dart';
 import 'tag_user.dart';
 import 'verified_badge.dart';
 import 'warna_nama.dart';
 
 const Color _permukaan = Color(0x0DFFFFFF);
 const Color _pil = Color(0x14FFFFFF);
+
+/// Tombol di atas sampul dibuat lebih gelap supaya tetap terbaca.
+const Color _pilSampul = Color(0x66000000);
 const Color _ungu = Color(0xFF6C63FF);
 
 /// Huruf rank per tier level: Stone = F, Bronze = E, dan seterusnya.
@@ -79,15 +86,10 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
       devTagStyle: user.devTagStyle,
       adminTagStyle: user.adminTagStyle,
     );
-    final klaim =
-        user.handle.isEmpty && !(app.preferences.getBool(_kunciTutup) ?? false);
+    final klaim = !(app.preferences.getBool(_kunciTutup) ?? false);
 
-    return Container(
+    final isi = Padding(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _permukaan,
-        borderRadius: BorderRadius.circular(28),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -109,12 +111,12 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
               IconButton(
                 tooltip: 'Pengaturan',
                 onPressed: widget.onPengaturan,
-                style: IconButton.styleFrom(backgroundColor: _pil),
+                style: IconButton.styleFrom(backgroundColor: _pilSampul),
                 icon: const Icon(Icons.settings, color: Colors.white, size: 20),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Center(
             child: Stack(
               alignment: Alignment.bottomCenter,
@@ -123,7 +125,7 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: FramedAvatar(
                     url: user.avatar,
-                    size: 132,
+                    size: 120,
                     frameId: user.avatarFrame,
                     badgeColor: warnaLencana,
                     userId: user.id,
@@ -204,6 +206,43 @@ class _KartuIdentitasState extends State<KartuIdentitas> {
         ],
       ),
     );
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _permukaan,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Stack(
+        children: [
+          // Sampul (background profil) di belakang tombol dan foto.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 190,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (kotak) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, .6, 1],
+              ).createShader(kotak),
+              child: ProfileBackdrop(
+                url: user.background,
+                blur: user.backgroundBlur,
+                type: user.backgroundType,
+                scale: user.backgroundScale,
+                shiftX: user.backgroundShiftX,
+                shiftY: user.backgroundShiftY,
+              ),
+            ),
+          ),
+          isi,
+        ],
+      ),
+    );
   }
 }
 
@@ -219,7 +258,7 @@ class _TombolPil extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: _pil,
+    color: _pilSampul,
     shape: const StadiumBorder(),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -347,11 +386,7 @@ class _KartuPremium extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const Icon(
-                Icons.workspace_premium,
-                color: Color(0xFFFFC53D),
-                size: 40,
-              ),
+              const LencanaPremium(),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -414,190 +449,218 @@ class _KartuKlaim extends StatelessWidget {
   final VoidCallback onAtur, onTutup;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(1.5),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      gradient: const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [Color(0xFF22D3EE), Color(0xFF8B7CFF), Color(0xFFEC4899)],
-      ),
-    ),
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 12),
+  Widget build(BuildContext context) {
+    final punya = user.handle.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(1.5),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1B30),
-        borderRadius: BorderRadius.circular(22.5),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: [Color(0xFF22D3EE), Color(0xFF8B7CFF), Color(0xFFEC4899)],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Klaim @username',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 6, 6, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F1B30),
+          borderRadius: BorderRadius.circular(22.5),
+        ),
+        child: Row(
+          children: [
+            Stack(
+              children: [
+                FramedAvatar(url: user.avatar, size: 48, userId: user.id),
+                const Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: CircleAvatar(
+                    radius: 9,
+                    backgroundColor: Color(0xFFB565D8),
+                    child: Icon(
+                      Icons.alternate_email,
+                      size: 12,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Tutup',
-                onPressed: onTutup,
-                icon: const Icon(Icons.close, color: K.muted, size: 18),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Stack(
+              ],
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FramedAvatar(url: user.avatar, size: 52, userId: user.id),
-                  const Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: CircleAvatar(
-                      radius: 10,
-                      backgroundColor: Color(0xFFB565D8),
-                      child: Icon(
-                        Icons.alternate_email,
-                        size: 13,
-                        color: Colors.white,
+                  Text(
+                    punya ? '@username kamu' : 'Klaim @username',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _pil,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '@${punya ? user.handle : saranHandle(user.name)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Biar teman bisa nemuin kamu',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: K.muted, fontSize: 11.5),
                   ),
                 ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _pil,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '@${saranHandle(user.name)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Biar teman bisa nemuin kamu',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: K.muted, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: onAtur,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _ungu,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                child: const Text('Atur →'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Bagian SOSIAL: kisi dua kolom.
-class MenuSosial extends StatelessWidget {
-  const MenuSosial({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget baris(Widget kiri, Widget kanan) => IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: kiri),
-          const SizedBox(width: 10),
-          Expanded(child: kanan),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(
-            'SOSIAL',
-            style: TextStyle(
-              color: K.muted,
-              fontSize: 11.5,
-              letterSpacing: 1.6,
-              fontWeight: FontWeight.w800,
             ),
-          ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: onTutup,
+                  icon: const Icon(Icons.close, color: K.muted, size: 18),
+                ),
+                FilledButton(
+                  onPressed: onAtur,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _ungu,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 36),
+                  ),
+                  child: const Text('Atur →'),
+                ),
+              ],
+            ),
+          ],
         ),
-        baris(
-          _UbinSosial(
-            ikon: Icons.people,
-            warna: const [Color(0xFF2DD4BF), Color(0xFF0D9488)],
-            judul: 'Teman',
-            keterangan: 'Daftar teman & permintaan pertemanan',
-            onTap: () =>
-                openPage(context, const ChatManagerScreen(tampilanAwal: 2)),
-          ),
-          _UbinSosial(
-            ikon: Icons.groups,
-            warna: const [Color(0xFFB794F6), Color(0xFF7C5CFC)],
-            judul: 'Family',
-            keterangan: 'Marga, level family & anggota',
-            onTap: () => openPage(context, const ClanScreen()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        baris(
-          _UbinSosial(
-            ikon: Icons.favorite,
-            warna: const [Color(0xFFF472B6), Color(0xFFDB2777)],
-            judul: 'Pasangan',
-            keterangan: 'Kartu pasangan & afinitas',
-            onTap: () => openPage(context, const AfinitasScreen()),
-          ),
-          _UbinSosial(
-            ikon: Icons.forum,
-            warna: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
-            judul: 'Pesan',
-            keterangan: 'Obrolan pribadi & umum',
-            onTap: () => openPage(context, const ChatManagerScreen()),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _UbinSosial extends StatelessWidget {
-  const _UbinSosial({
+/// Bagian berjudul berisi ubin dua kolom.
+class KisiMenu extends StatelessWidget {
+  const KisiMenu({super.key, required this.judul, required this.ubin});
+  final String judul;
+  final List<Widget> ubin;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Text(
+          judul,
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 11.5,
+            letterSpacing: 1.6,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      for (var i = 0; i < ubin.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: ubin[i]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: i + 1 < ubin.length ? ubin[i + 1] : const SizedBox(),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Bagian SOSIAL.
+class MenuSosial extends StatelessWidget {
+  const MenuSosial({super.key});
+
+  @override
+  Widget build(BuildContext context) => KisiMenu(
+    judul: 'SOSIAL',
+    ubin: [
+      UbinMenu(
+        ikon: Icons.people_alt_rounded,
+        warna: const [Color(0xFF2DD4BF), Color(0xFF0D9488)],
+        judul: 'Teman',
+        keterangan: 'Daftar teman & permintaan pertemanan',
+        onTap: () =>
+            openPage(context, const ChatManagerScreen(tampilanAwal: 2)),
+      ),
+      UbinMenu(
+        ikon: Icons.groups_rounded,
+        warna: const [Color(0xFFB794F6), Color(0xFF7C5CFC)],
+        judul: 'Family',
+        keterangan: 'Marga, level family & anggota',
+        onTap: () => openPage(context, const ClanScreen()),
+      ),
+      UbinMenu(
+        ikon: Icons.favorite_rounded,
+        warna: const [Color(0xFFF472B6), Color(0xFFDB2777)],
+        judul: 'Pasangan',
+        keterangan: 'Kartu pasangan & afinitas',
+        onTap: () => openPage(context, const AfinitasScreen()),
+      ),
+      UbinMenu(
+        ikon: Icons.forum_rounded,
+        warna: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
+        judul: 'Pesan',
+        keterangan: 'Obrolan pribadi & umum',
+        onTap: () => openPage(context, const ChatManagerScreen()),
+      ),
+      UbinMenu(
+        ikon: Icons.call_rounded,
+        warna: const [Color(0xFF4ADE80), Color(0xFF16A34A)],
+        judul: 'Kyroom',
+        keterangan: 'Ngobrol suara bareng',
+        onTap: () => openPage(context, const KyroomScreen()),
+      ),
+      UbinMenu(
+        ikon: Icons.menu_book_rounded,
+        warna: const [Color(0xFFF9A8D4), Color(0xFFE11D74)],
+        judul: 'Koleksi',
+        keterangan: 'Bookmark & riwayat',
+        onTap: () => openPage(context, const CollectionScreen()),
+      ),
+    ],
+  );
+}
+
+class UbinMenu extends StatelessWidget {
+  const UbinMenu({
+    super.key,
     required this.ikon,
     required this.warna,
     required this.judul,

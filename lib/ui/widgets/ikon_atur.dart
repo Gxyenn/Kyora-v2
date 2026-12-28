@@ -5,7 +5,21 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 
 /// Ikon halaman Pengaturan.
-enum AturIkon { warna, kualitas, gestur, premium, level, privasi, notif }
+enum AturIkon {
+  warna,
+  kualitas,
+  gestur,
+  premium,
+  level,
+  privasi,
+  notif,
+  mode,
+  sinkron,
+  cache,
+  masukan,
+  kebijakan,
+  info,
+}
 
 /// Ikon gambar sendiri, sebahasa dengan ikon navbar: garis membulat, isian
 /// aksen, dan satu gerakan khas saat pertama tampil.
@@ -162,6 +176,84 @@ class _PelukisAtur extends CustomPainter {
         canvas.drawPath(lonceng, garis);
         canvas.drawLine(const Offset(10, 20.5), const Offset(14, 20.5), garis);
         canvas.drawCircle(const Offset(18, 5.5), 2.8 * muncul, titik);
+      case AturIkon.mode:
+        // Dua kartu yang bertukar tempat.
+        final geser = 3 * (1 - muncul);
+        final belakang = RRect.fromRectAndRadius(
+          Rect.fromLTWH(8 + geser, 3, 13, 13),
+          const Radius.circular(4),
+        );
+        final depan = RRect.fromRectAndRadius(
+          Rect.fromLTWH(3 - geser, 8, 13, 13),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(belakang, garis);
+        canvas.drawRRect(depan, isi);
+        canvas.drawRRect(depan, garis);
+      case AturIkon.sinkron:
+        // Dua panah melingkar yang berputar.
+        canvas.translate(12, 12);
+        canvas.rotate(Curves.easeInOutCubic.transform(g) * math.pi * 2);
+        canvas.drawCircle(Offset.zero, 3.4, isi);
+        final kotak = Rect.fromCircle(center: Offset.zero, radius: 8.5);
+        for (var i = 0; i < 2; i++) {
+          canvas.save();
+          canvas.rotate(i * math.pi);
+          canvas.drawArc(kotak, math.pi * 1.1, math.pi * .75, false, garis);
+          canvas.drawCircle(const Offset(8.3, -1.9), 1.6, titik);
+          canvas.restore();
+        }
+      case AturIkon.cache:
+        // Sapu kilat: petir dengan serpihan.
+        final petir = Path()
+          ..moveTo(13.5, 2.5)
+          ..lineTo(5.5, 13.5)
+          ..lineTo(11, 13.5)
+          ..lineTo(10, 21.5)
+          ..lineTo(18.5, 10)
+          ..lineTo(13, 10)
+          ..close();
+        canvas.drawPath(petir, isi);
+        canvas.drawPath(petir, garis);
+        _bintang(canvas, const Offset(20, 18), 2.8 * muncul, titik);
+        _bintang(canvas, const Offset(4.5, 5), 2.2 * muncul, titik);
+      case AturIkon.masukan:
+        // Pesawat kertas yang meluncur masuk.
+        canvas.translate(-5 * (1 - muncul), 5 * (1 - muncul));
+        final pesawat = Path()
+          ..moveTo(21, 3)
+          ..lineTo(3, 10.5)
+          ..lineTo(10.5, 13.5)
+          ..lineTo(13.5, 21)
+          ..close();
+        canvas.drawPath(pesawat, isi);
+        canvas.drawPath(pesawat, garis);
+        canvas.drawLine(const Offset(10.5, 13.5), const Offset(21, 3), garis);
+      case AturIkon.kebijakan:
+        // Gembok yang mengunci.
+        final naik = 2.5 * (1 - muncul);
+        canvas.drawPath(
+          Path()
+            ..moveTo(8, 10.5 - naik)
+            ..lineTo(8, 8 - naik)
+            ..cubicTo(8, 2 - naik, 16, 2 - naik, 16, 8 - naik)
+            ..lineTo(16, 10.5 - naik),
+          garis,
+        );
+        final badan = RRect.fromRectAndRadius(
+          const Rect.fromLTRB(4.5, 10.5, 19.5, 21),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(badan, isi);
+        canvas.drawRRect(badan, garis);
+        canvas.drawCircle(const Offset(12, 15.8), 1.8, titik);
+      case AturIkon.info:
+        // Gelembung huruf i.
+        canvas.translate(0, -goyang.abs() * 3);
+        canvas.drawCircle(const Offset(12, 12), 9.2 * muncul, isi);
+        canvas.drawCircle(const Offset(12, 12), 9.2 * muncul, garis);
+        canvas.drawCircle(const Offset(12, 7.8), 1.4, titik);
+        canvas.drawLine(const Offset(12, 11.5), const Offset(12, 16.5), garis);
     }
     canvas.restore();
   }

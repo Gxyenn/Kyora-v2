@@ -272,7 +272,7 @@ void main() {
     expect(find.text('t******st@example.test'), findsOneWidget);
     expect(find.text('Lihat Profile'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Aktivitas'),
+      find.text('Keluar'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
@@ -281,7 +281,6 @@ void main() {
       'Afinitas',
       'Clan',
       'Kyrstal',
-      'Kyroom',
       'Premium',
       'Unduhan offline',
       'Leaderboard',

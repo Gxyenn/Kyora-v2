@@ -632,7 +632,7 @@ class _PremiumBanner extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
           child: Row(
             children: [
-              const _LencanaPremium(),
+              const LencanaPremium(),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -687,8 +687,8 @@ class _PremiumBanner extends StatelessWidget {
 }
 
 /// Kartu miring bertuliskan PRO dengan mahkota emas di atasnya.
-class _LencanaPremium extends StatelessWidget {
-  const _LencanaPremium();
+class LencanaPremium extends StatelessWidget {
+  const LencanaPremium({super.key});
 
   @override
   Widget build(BuildContext context) => SizedBox(

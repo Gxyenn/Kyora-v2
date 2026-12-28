@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config.dart';
+import '../../core/system_controls.dart';
 import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -9,6 +11,9 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_atur.dart';
 import '../widgets/level.dart';
+import '../widgets/mode_sheet.dart';
+import 'feedback_screen.dart';
+import 'onboarding_screen.dart';
 import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 
@@ -56,6 +61,150 @@ class SettingsScreen extends StatelessWidget {
     }
     await ThemeController.instance.select(aksen, preferences: app.preferences);
     permintaanMuatUlang.value++;
+  }
+
+  Future<void> _sinkron(BuildContext context) async {
+    final app = context.read<AppState>();
+    final pesan = ScaffoldMessenger.of(context);
+    pesan.showSnackBar(const SnackBar(content: Text('Menyinkronkan…')));
+    await app.sync();
+    pesan
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            app.syncError ?? 'Koleksi dan riwayat sudah diperbarui.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _gantiMode(BuildContext context) async {
+    final app = context.read<AppState>();
+    final pilih = await pilihMode(context, app.contentMode);
+    if (pilih != null) await app.setContentMode(pilih);
+  }
+
+  Future<void> _bersihkanCache(BuildContext context) async {
+    final app = context.read<AppState>();
+    final pesan = ScaffoldMessenger.of(context);
+    await app.catalog.clearCache();
+    pesan.showSnackBar(
+      const SnackBar(content: Text('Cache katalog sudah dibersihkan.')),
+    );
+  }
+
+  /// Sheet informasi aplikasi — port `AppInfoSheet` Kotlin: baris info,
+  /// tautan sosial pemilik dari remote config ("Ikuti Kyora", hanya bila
+  /// diisi), dan catatan hukum singkat.
+  void _showAppInfo(BuildContext context) {
+    final social = context.read<AppState>().remoteConfig?.social;
+    showKyoraSheet<void>(
+      context,
+      tinggiMaks: 0.8,
+      builder: (sheetCtx) {
+        const rows = [
+          (KyoraIcons.info, 'Versi', AppConfig.appVersion),
+          (KyoraIcons.person, 'Pengembang', 'Gxyenn'),
+          (KyoraIcons.accountCircle, 'Masuk dengan', 'Akun Google'),
+          (KyoraIcons.bookmark, 'Koleksi', 'Tersimpan di akunmu'),
+        ];
+        Widget baris(
+          IconData ikon,
+          String label,
+          String? nilai, [
+          VoidCallback? onTap,
+        ]) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: K.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(ikon, size: 18, color: K.accent),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: nilai == null ? K.text : K.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    if (nilai != null)
+                      Text(
+                        nilai,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        KyoraIcons.chevronRight,
+                        size: 18,
+                        color: K.muted,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            KyoraSheetHeader(
+              judul: 'Tentang Kyora',
+              subjudul: 'Nonton dan baca di Android',
+              ikon: KyoraIcons.info,
+              onClose: () => Navigator.pop(sheetCtx),
+            ),
+            for (final r in rows) baris(r.$1, r.$2, r.$3),
+            if (social != null && !social.isEmpty) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Ikuti Kyora',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final tautan in social.entries)
+                baris(
+                  KyoraIcons.openInNew,
+                  tautan.title,
+                  null,
+                  () => SystemControls.openUrl(tautan.url),
+                ),
+            ],
+            const SizedBox(height: 6),
+            const Text(
+              'Seluruh video dialirkan langsung ke aplikasi. Aplikasi ini tidak menyimpan atau meng-host konten apa pun.',
+              style: TextStyle(
+                color: K.muted,
+                fontSize: 10.5,
+                height: 15 / 10.5,
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -309,6 +458,46 @@ class SettingsScreen extends StatelessWidget {
                       }),
                   ],
                 ),
+              ),
+            ]),
+            _Kelompok('APLIKASI', [
+              if (user != null) ...[
+                _Baris(
+                  ikon: AturIkon.mode,
+                  judul: 'Ganti mode',
+                  keterangan: 'Pindah jenis konten',
+                  onTap: () => _gantiMode(context),
+                ),
+                _Baris(
+                  ikon: AturIkon.sinkron,
+                  judul: 'Sinkron akun',
+                  keterangan: 'Tarik ulang koleksi & riwayat',
+                  onTap: () => _sinkron(context),
+                ),
+              ],
+              _Baris(
+                ikon: AturIkon.cache,
+                judul: 'Bersihkan cache',
+                keterangan: 'Kosongkan cache gambar & data',
+                onTap: () => _bersihkanCache(context),
+              ),
+              _Baris(
+                ikon: AturIkon.masukan,
+                judul: 'Kirim masukan',
+                keterangan: 'Lapor bug atau saran fitur',
+                onTap: () => openPage(context, const FeedbackScreen()),
+              ),
+              _Baris(
+                ikon: AturIkon.kebijakan,
+                judul: 'Kebijakan privasi',
+                keterangan: 'Cara Kyora menjaga datamu',
+                onTap: () => showPrivacySheet(context),
+              ),
+              _Baris(
+                ikon: AturIkon.info,
+                judul: 'Tentang aplikasi',
+                keterangan: 'Versi dan info Kyora',
+                onTap: () => _showAppInfo(context),
               ),
             ]),
           ],

@@ -94,19 +94,6 @@ void main() {
 
     expect(find.text('Lihat Profile'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(
-      find.text('BOOKMARK'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('BOOKMARK'), findsOneWidget);
-    expect(find.text('RIWAYAT'), findsOneWidget);
-    expect(find.text('SELESAI'), findsOneWidget);
-    // Level hanya di kartu level, tidak dobel di statistik/badge.
-    expect(find.text('LEVEL'), findsNothing);
-    expect(find.text('EXP'), findsNothing);
-    expect(find.text('Menu'), findsNothing);
-    expect(tester.takeException(), isNull);
 
     await tester.scrollUntilVisible(
       find.text('Keluar'),
@@ -114,9 +101,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    expect(find.text('Aktivitas'), findsOneWidget);
-    expect(find.text('Pengelolaan'), findsOneWidget);
-    expect(find.text('Aplikasi'), findsOneWidget);
+    expect(find.text('LAINNYA'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
