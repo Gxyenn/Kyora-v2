@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../../data/models.dart' show intOf;
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/avatar_frame.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ikon.dart';
 import '../widgets/clan_ui.dart';

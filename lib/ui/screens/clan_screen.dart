@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/clan.dart';
+import '../../data/lencana_pengguna.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -15,7 +16,6 @@ import '../widgets/common.dart';
 import 'clan_beranda.dart';
 import 'clan_cari.dart';
 import 'clan_rumah.dart';
-import 'clan_subscreens.dart';
 import 'public_profile_screen.dart';
 
 String _error(Object e) =>
