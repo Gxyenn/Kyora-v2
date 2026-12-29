@@ -21,11 +21,15 @@ class WarnaPoster {
     final netral = hsl.saturation < .12;
     return WarnaPoster(
       dasar: hsl
-          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.24, .44))
+          .withSaturation(
+            netral ? hsl.saturation : hsl.saturation.clamp(.24, .44),
+          )
           .withLightness(.15)
           .toColor(),
       aksen: hsl
-          .withSaturation(netral ? hsl.saturation : hsl.saturation.clamp(.5, .8))
+          .withSaturation(
+            netral ? hsl.saturation : hsl.saturation.clamp(.5, .8),
+          )
           .withLightness(.72)
           .toColor(),
     );
@@ -121,90 +125,47 @@ Future<WarnaPoster?> muatWarnaPoster(String url) async {
   }
 }
 
-/// Poster yang diburamkan kuat di 40% atas layar, dilapisi warna dominannya
-/// lalu memudar; 60% di bawahnya latar asli Kyora.
-///
-/// Anti garis/banding: dekode poster tidak terlalu kecil (baris piksel
-/// hasil upscale terlihat sebagai garis horizontal), blur kuat, gradasi
-/// lapisan dibuat bertahap banyak titik, dan ditambah grain sangat tipis
-/// sebagai dither supaya transisi warna gelap tidak patah bertingkat.
+/// Latar atas halaman detail: gradasi warna poster yang melebur ke latar
+/// Kyora, ditambah grain sangat tipis sebagai dither supaya transisi warna
+/// gelap tidak patah bertingkat.
 class LatarPoster extends StatelessWidget {
-  const LatarPoster({super.key, required this.poster, required this.warna});
-  final String poster;
+  const LatarPoster({super.key, required this.warna});
   final WarnaPoster warna;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: FractionallySizedBox(
-      widthFactor: 1,
-      heightFactor: .4,
-      child: RepaintBoundary(
-        // Tepi bawah dipudarkan sampai tembus ke latar Kyora.
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0, .6, 1],
-            colors: [Colors.white, Colors.white, Colors.transparent],
-          ).createShader(r),
+  Widget build(BuildContext context) {
+    final atas = Color.lerp(warna.dasar, warna.aksen, .14)!;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: FractionallySizedBox(
+        widthFactor: 1,
+        heightFactor: .55,
+        child: RepaintBoundary(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: warna.dasar),
-              if (poster.isNotEmpty)
-                ClipRect(
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 64,
-                      sigmaY: 64,
-                      tileMode: TileMode.clamp,
-                    ),
-                    // Dekode 256: cukup kecil untuk GPU, tapi baris
-                    // pikselnya tidak lagi terlihat sebagai garis
-                    // setelah dibentangkan selebar layar.
-                    child: Image(
-                      image: ResizeImage(
-                        CachedNetworkImageProvider(
-                          poster,
-                          headers: headerGambarKyora,
-                        ),
-                        width: 256,
-                      ),
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
+              // Gradasi polos warna poster: tanpa gambar yang diburamkan,
+              // jadi tidak ada garis tarikan piksel di latar.
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    // Banyak titik antara: transisi alpha mulus,
-                    // tidak patah jadi garis-garis bertingkat.
                     stops: const [0, .25, .5, .75, 1],
                     colors: [
-                      warna.dasar.withValues(alpha: .52),
-                      warna.dasar.withValues(alpha: .62),
-                      warna.dasar.withValues(alpha: .72),
-                      warna.dasar.withValues(alpha: .8),
-                      warna.dasar.withValues(alpha: .86),
+                      for (final t in const [0.0, .16, .5, .84, 1.0])
+                        Color.lerp(atas, K.bg, t)!,
                     ],
                   ),
                 ),
               ),
-              const Positioned.fill(
-                child: CustomPaint(painter: _GrainLatar()),
-              ),
+              const CustomPaint(painter: _GrainLatar()),
             ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Grain dither sangat tipis di atas latar poster: titik acak

@@ -161,9 +161,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
     return Stack(
       children: [
-        Positioned.fill(
-          child: LatarPoster(poster: anime.poster, warna: _warna),
-        ),
+        Positioned.fill(child: LatarPoster(warna: _warna)),
         NotificationListener<ScrollUpdateNotification>(
           onNotification: (n) {
             if (n.depth == 0) {

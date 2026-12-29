@@ -239,7 +239,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   IconButton(
                     tooltip: 'Kembali',
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
+                    icon: Icon(KyoraIcons.arrowBack, color: K.text),
                   ),
                   const Expanded(
                     child: Text(
@@ -632,14 +632,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final clanTag = textOf(p.data['clan_tag']);
     final tagPeringkat = teksTagPeringkatProfil(p.levelRank, p.giveawayRank);
     final levelChip = (p.isDeveloper || p.isOwner)
-        ? const LencanaLevel(xp: xpEternal, kecil: true)
+        ? const LencanaLevel(xp: xpEternal)
         : ValueListenableBuilder<Map<String, int>>(
             valueListenable: XpStore.data,
             builder: (_, peta, _) {
               final xp = peta[p.id];
               return xp == null
                   ? const SizedBox.shrink()
-                  : LencanaLevel(xp: xp, kecil: true);
+                  : LencanaLevel(xp: xp);
             },
           );
     return Column(
@@ -687,12 +687,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 level: intOf(p.data['clan_tier']) < 1
                     ? 1
                     : intOf(p.data['clan_tier']),
-                tinggi: 31,
+                tinggi: 30,
                 clanId: textOf(p.data['clan_id']),
                 userId: p.id,
               )
             else
-              LencanaClanUser(p.id, tinggi: 31),
+              LencanaClanUser(p.id),
             levelChip,
           ],
         ),
@@ -772,7 +772,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       child: FramedAvatar(
                         url: pasangan.avatarUrl,
                         size: 48,
-                        frameId: pasangan.avatarFrame,
                         userId: pasangan.userId,
                       ),
                     ),
@@ -923,7 +922,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Column(
       children: [
-        Icon(ikon, size: 15, color: K.accent),
+        Icon(ikon, size: 15, color: K.muted),
         const SizedBox(height: 3),
         Text(
           nilai,
@@ -1077,7 +1076,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ),
           child: Row(
             children: [
-              Icon(KyoraIcons.gift, color: K.accent, size: 20),
+              Icon(KyoraIcons.gift, color: K.text, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
