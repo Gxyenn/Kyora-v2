@@ -45,7 +45,7 @@ Future<void> intipPeringkat(
           tengah: true,
         ),
         const SizedBox(height: 6),
-        LencanaClanUser(userId, tinggi: 26),
+        LencanaClanUser(userId, tinggi: 38),
         const SizedBox(height: 14),
         Row(
           spacing: 8,

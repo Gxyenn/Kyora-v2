@@ -681,7 +681,7 @@ class _NotifTile extends StatelessWidget {
                         ),
                         // Badge clan pengirim: diketuk masuk clan-nya,
                         // tanpa memicu ketuk tile notifikasi.
-                        LencanaClanUser(item.fromId, tinggi: 22),
+                        LencanaClanUser(item.fromId, tinggi: 32),
                       ],
                     ),
                   ],

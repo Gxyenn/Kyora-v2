@@ -537,9 +537,9 @@ class LencanaLevelUser extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        // Badge setinggi pil level (24 / 30 besar): menempel pas,
-        // garis tengah sejajar, tanpa ruang kosong di antaranya.
-        LencanaClanUser(userId, tinggi: besar ? 30 : 24),
+        // Lebih tinggi daripada pil level: kotak badge juga memuat sayap
+        // dan mahkota, jadi pitanya sendiri baru terlihat seukuran pil.
+        LencanaClanUser(userId, tinggi: besar ? 40 : 34),
         _level(),
       ],
     );

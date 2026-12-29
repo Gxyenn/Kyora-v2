@@ -221,8 +221,8 @@ class _ChatTickerState extends State<ChatTicker> {
                                         if (adaClan) ...[
                                           LencanaClanUser(
                                             chat.userId,
-                                            tinggi: 24,
-                                            sentuhMin: 24,
+                                            tinggi: 32,
+                                            sentuhMin: 32,
                                           ),
                                           const SizedBox(width: 5),
                                         ],

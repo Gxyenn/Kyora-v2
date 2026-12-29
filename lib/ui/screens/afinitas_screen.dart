@@ -183,7 +183,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                     fontSize: 9.5,
                   ),
                   // Badge clan (bila diketahui): diketuk masuk clan-nya.
-                  LencanaClanUser(e.userId, tinggi: 22),
+                  LencanaClanUser(e.userId, tinggi: 32),
                 ],
               ),
               const SizedBox(height: 2),

@@ -704,7 +704,7 @@ class _KartuPeringkat extends StatelessWidget {
                     ),
                     // Tinggi tetap: semua baris sama tinggi, ada badge atau tidak.
                     SizedBox(
-                      height: 26,
+                      height: 34,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
@@ -712,7 +712,7 @@ class _KartuPeringkat extends StatelessWidget {
                           spacing: 5,
                           children: [
                             // Badge clan (bila diketahui): diketuk masuk clan-nya.
-                            LencanaClanUser(data.userId, tinggi: 26, sentuhMin: 26),
+                            LencanaClanUser(data.userId, tinggi: 34, sentuhMin: 34),
                             // Pita tag rakitan bebas (delegasi TagUserBanner).
                             if (data.tag.trim().isNotEmpty)
                               RoleTag(label: data.tag, styleCode: gayaTag),

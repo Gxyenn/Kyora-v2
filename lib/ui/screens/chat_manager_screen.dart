@@ -575,7 +575,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
           ),
           if (peta.containsKey(p.id)) ...[
             const SizedBox(width: 5),
-            LencanaClanUser(p.id, tinggi: 30, sentuhMin: 30),
+            LencanaClanUser(p.id, tinggi: 36, sentuhMin: 36),
           ],
         ],
       ),

@@ -449,7 +449,7 @@ class _HeroClanState extends State<HeroClan> {
 /// hasil seeding. Diketuk membuka clan-nya.
 Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
   if (clan == null) {
-    return LencanaClanUser(userId, tinggi: 24, sentuhMin: 24);
+    return LencanaClanUser(userId, tinggi: 32, sentuhMin: 32);
   }
   final level = levelClan ?? clan.levelBadge;
   return PlatClanKetuk(
@@ -459,8 +459,8 @@ Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
     warnaHex: clan.warnaHex,
     tier: kodeTierClanDariLevel(level),
     level: level,
-    tinggi: 24,
-    sentuhMin: 24,
+    tinggi: 32,
+    sentuhMin: 32,
     clanId: clan.id,
     userId: userId,
   );

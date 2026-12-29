@@ -686,12 +686,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 level: intOf(p.data['clan_tier']) < 1
                     ? 1
                     : intOf(p.data['clan_tier']),
-                tinggi: 24,
+                tinggi: 38,
                 clanId: textOf(p.data['clan_id']),
                 userId: p.id,
               )
             else
-              LencanaClanUser(p.id, tinggi: 24),
+              LencanaClanUser(p.id, tinggi: 38),
             levelChip,
           ],
         ),
