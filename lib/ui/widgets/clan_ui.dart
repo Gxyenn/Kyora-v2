@@ -908,14 +908,15 @@ class _Medali extends CustomPainter {
     if (mahkota) {
       final y = pusat.dy - s * .44;
       final m = Path()
-        ..moveTo(s * .25, y)
-        ..lineTo(s * .2, y - s * .26)
-        ..lineTo(s * .37, y - s * .12)
-        ..lineTo(s * .5, y - s * .3)
-        ..lineTo(s * .63, y - s * .12)
-        ..lineTo(s * .8, y - s * .26)
-        ..lineTo(s * .75, y)
-        ..close();
+        ..addPolygon([
+          Offset(s * .33, y),
+          Offset(s * .29, y - s * .19),
+          Offset(s * .42, y - s * .11),
+          Offset(s * .5, y - s * .23),
+          Offset(s * .58, y - s * .11),
+          Offset(s * .71, y - s * .19),
+          Offset(s * .67, y),
+        ], true);
       canvas.drawPath(m, Paint()..color = emasClan);
     }
   }
@@ -1129,15 +1130,6 @@ class _PlatClanPainter extends CustomPainter {
       cy: cy,
       tinggi: tinggiPita,
     );
-    gambarEkorClan(
-      canvas,
-      style: style,
-      kiri: cx,
-      ujung: ujung,
-      cy: cy,
-      tinggi: tinggiPita,
-      warna: warnaDasar,
-    );
     final g = gaya;
     final panjang = math.max(1.0, ujung - cx);
     final isi = Paint()
@@ -1151,9 +1143,9 @@ class _PlatClanPainter extends CustomPainter {
             )
           : LinearGradient(
               colors: [
-                Color.lerp(warnaDasar, Colors.black, .3)!,
+                Color.lerp(warnaDasar, Colors.black, .68)!,
+                Color.lerp(warnaDasar, Colors.black, .25)!,
                 warnaDasar,
-                Color.lerp(warnaDasar, Colors.white, .28)!,
               ],
             ).createShader(Rect.fromLTWH(cx, atas, panjang, tinggiPita));
     canvas.drawPath(pita, isi);
