@@ -538,24 +538,39 @@ class _CommentsSheetState extends State<CommentsSheet> {
             if (utas == null)
               Padding(
                 padding: EdgeInsets.fromLTRB(pad, 0, pad, 14),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _chip('Terbaru', _tab == 0 && !_populer, () {
-                      setState(() {
-                        _tab = 0;
-                        _populer = false;
-                      });
-                    }),
-                    _chip('Populer', _tab == 0 && _populer, () {
-                      setState(() {
-                        _tab = 0;
-                        _populer = true;
-                      });
-                    }),
-                    _chip('Gift', _tab == 1, () => setState(() => _tab = 1)),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: K.kartuTipis,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _chip('Terbaru', _tab == 0 && !_populer, () {
+                          setState(() {
+                            _tab = 0;
+                            _populer = false;
+                          });
+                        }),
+                      ),
+                      Expanded(
+                        child: _chip('Populer', _tab == 0 && _populer, () {
+                          setState(() {
+                            _tab = 0;
+                            _populer = true;
+                          });
+                        }),
+                      ),
+                      Expanded(
+                        child: _chip(
+                          'Gift',
+                          _tab == 1,
+                          () => setState(() => _tab = 1),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             if (utas == null && _tab == 0) ...[
@@ -573,15 +588,17 @@ class _CommentsSheetState extends State<CommentsSheet> {
     button: true,
     selected: aktif,
     child: Material(
-      color: aktif ? K.accent : K.kartuTipis,
+      color: aktif ? K.accent : Colors.transparent,
       borderRadius: BorderRadius.circular(50),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           child: Text(
             label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: aktif ? Colors.white : K.muted,
               fontSize: 13,
@@ -779,7 +796,9 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 if (_replyTo != null && _replyTo!.id != _utasId)
                   ChatBalasBar(
                     judul: 'Membalas ${_replyTo!.authorName}',
-                    cuplikan: _replyTo!.isSticker ? 'Mengirim stiker' : _replyTo!.body,
+                    cuplikan: _replyTo!.isSticker
+                        ? 'Mengirim stiker'
+                        : _replyTo!.body,
                     onBatal: () => setState(() => _replyTo = null),
                   ),
                 Row(
@@ -791,7 +810,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                         padding: const EdgeInsets.only(left: 16, right: 4),
                         decoration: BoxDecoration(
                           color: K.kartuTipis,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(26),
                         ),
                         child: Row(
                           children: [
@@ -824,15 +843,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Gift Premium',
-                              onPressed: _bukaGift,
-                              icon: const Icon(
-                                KyoraIcons.gift,
-                                size: 23,
-                                color: K.gold,
-                              ),
-                            ),
-                            IconButton(
                               tooltip: 'Stiker & GIF',
                               onPressed: _cooldown > 0 || _sending
                                   ? null
@@ -853,7 +863,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                       label: 'Kirim komentar',
                       child: Material(
                         color: canSend ? K.accent : K.kartuTipis,
-                        borderRadius: BorderRadius.circular(14),
+                        shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: canSend ? _send : null,
@@ -888,6 +898,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pad + 6),
           child: Text(
+            textAlign: TextAlign.end,
             premium
                 ? 'Premium · $mine/$limit komentar'
                 : '$mine/$limit komentar · Premium maks 15',
@@ -1210,6 +1221,31 @@ class _CommentTile extends StatelessWidget {
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                       ),
+                      const SizedBox(height: 4),
+                      // Satu baris utuh: diperkecil bila tidak muat.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 5,
+                          children: [
+                            if (roleLabel.isNotEmpty)
+                              RoleTag(
+                                label: roleLabel,
+                                styleCode: tagStyle,
+                                fontSize: 8.5,
+                              ),
+                            LencanaLevelUser(
+                              kecil: true,
+                              mentokKiri: true,
+                              cloud: context.read<AppState>().cloud,
+                              userId: comment.userId,
+                              developer: comment.authorDeveloper,
+                            ),
+                          ],
+                        ),
+                      ),
                       if (comment.pinned || replyToName != null) ...[
                         const SizedBox(height: 2),
                         Row(
@@ -1270,32 +1306,6 @@ class _CommentTile extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
-              _ActionLabel(
-                label: suka.likes > 0 ? '${suka.likes}' : '',
-                icon: suka.liked
-                    ? KyoraIcons.favorite
-                    : KyoraIcons.favoriteBorder,
-                ukuranIkon: 20,
-                danger: suka.liked,
-                onTap: onLike,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 5,
-            runSpacing: 4,
-            children: [
-              if (roleLabel.isNotEmpty)
-                RoleTag(label: roleLabel, styleCode: tagStyle, fontSize: 8.5),
-              LencanaLevelUser(
-                kecil: true,
-                mentokKiri: true,
-                cloud: context.read<AppState>().cloud,
-                userId: comment.userId,
-                developer: comment.authorDeveloper,
               ),
             ],
           ),
@@ -1358,6 +1368,16 @@ class _CommentTile extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
               _ActionLabel(label: 'Balas ($balasan)', onTap: onReply),
+              const SizedBox(width: 12),
+              _ActionLabel(
+                label: suka.likes > 0 ? '${suka.likes}' : '',
+                icon: suka.liked
+                    ? KyoraIcons.favorite
+                    : KyoraIcons.favoriteBorder,
+                ukuranIkon: 18,
+                danger: suka.liked,
+                onTap: onLike,
+              ),
             ],
           ),
         ],
