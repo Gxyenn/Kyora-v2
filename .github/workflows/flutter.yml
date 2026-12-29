@@ -2,14 +2,9 @@ name: Flutter analyzer, tests & APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
-    inputs:
-      signed_release:
-        description: 'Require signed release (fails when signing secrets are incomplete)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -63,7 +58,7 @@ jobs:
           retention-days: 7
 
   apk:
-    name: Android APK (debug + release)
+    name: Android APK (release)
     needs: analyze
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -106,54 +101,27 @@ jobs:
           target.chmod(0o600)
           PY
       - name: Restore original signing key when credentials are complete
-        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          RELEASE_REQUIRED: ${{ inputs.signed_release || false }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KYORA_STORE_PASSWORD" ] && [ -n "$KYORA_KEY_ALIAS" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KYORA_KEYSTORE_FILE"
             chmod 600 "$KYORA_KEYSTORE_FILE"
             python3 tools/verify_signing.py
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo 'Original Kyora certificate verified. Debug and release APKs use the same key.' >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$RELEASE_REQUIRED" = 'true' ]; then
-            echo '::error::Signed release requires KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and optionally KEY_PASSWORD.'
-            exit 1
+            echo 'Sertifikat asli Kyora terverifikasi.' >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo '::warning::Signing credentials incomplete. Debug APK uses a temporary certificate; release APK is skipped until KEYSTORE_PASSWORD (and KEY_PASSWORD if different) is configured.'
-            {
-              echo 'Debug only: temporary certificate; not a production release.'
-              echo 'Release APK skipped: KEYSTORE_PASSWORD (and optionally KEY_PASSWORD) is not configured in GitHub Secrets.'
-            } >> "$GITHUB_STEP_SUMMARY"
+            echo '::error::Build release butuh secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS (KEY_PASSWORD opsional).'
+            exit 1
           fi
-      - name: Build debug APK
-        run: flutter build apk --debug --split-per-abi --dart-define-from-file=config.ci.json
       - name: Build signed release APK
-        if: steps.signing.outputs.ready == 'true'
         run: flutter build apk --release --dart-define-from-file=config.ci.json
       - name: Collect APKs
         run: |
           mkdir -p delivery
-          for apk in build/app/outputs/flutter-apk/app-*-debug.apk; do
-            name="$(basename "$apk" | sed 's/^app-/kyora-v2-/')"
-            cp "$apk" "delivery/$name"
-          done
-          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk delivery/kyora-v2-release.apk
-          fi
+          cp build/app/outputs/flutter-apk/app-release.apk delivery/kyora-v2-release.apk
           sha256sum delivery/*.apk > delivery/SHA256SUMS.txt
           ls -lh delivery
-          {
-            echo '### APK yang dihasilkan'
-            if ls delivery/kyora-v2-release.apk >/dev/null 2>&1; then
-              echo '- Debug per ABI (arm64-v8a, armeabi-v7a, x86_64) + release (signed).'
-            else
-              echo '- Debug per ABI (arm64-v8a, armeabi-v7a, x86_64).'
-              echo '- Release: dilewati karena signing belum lengkap.'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo '### APK release (signed)' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         continue-on-error: true
@@ -175,16 +143,15 @@ jobs:
           fi
           gh release view flutter-latest >/dev/null 2>&1 || gh release create flutter-latest \
             --target "$GITHUB_SHA" --title 'Kyora v2 · latest Flutter build' --prerelease \
-            --notes 'Automated Flutter build. Debug is not a production release. Google login requires the original Kyora signing secrets. See Actions summary and docs/SIGNING.md.'
+            --notes 'Automated signed release build.'
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/flutter-latest" \
             -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          # Buang APK debug lama supaya tidak tertinggal di rilis.
+          for aset in $(gh release view flutter-latest --json assets --jq '.assets[].name' | grep -- '-debug.apk$' || true); do
+            gh release delete-asset flutter-latest "$aset" --yes
+          done
           gh release upload flutter-latest delivery/* --clobber
-          if [ -f delivery/kyora-v2-release.apk ]; then
-            NOTES="Flutter build from commit $GITHUB_SHA (Actions run $GITHUB_RUN_ID). Includes debug APKs split per ABI (choose arm64-v8a for most current Android phones) and a release APK signed with the original Kyora certificate."
-          else
-            NOTES="Flutter build from commit $GITHUB_SHA (Actions run $GITHUB_RUN_ID). Includes debug APKs split per ABI (choose arm64-v8a for most current Android phones). Debug is not a production release; release APK is skipped until signing secrets are complete (see docs/SIGNING.md)."
-          fi
-          gh release edit flutter-latest --notes "$NOTES"
+          gh release edit flutter-latest --notes "Release APK (signed) dari commit $GITHUB_SHA (Actions run $GITHUB_RUN_ID)."
           echo 'APKs: https://github.com/${{ github.repository }}/releases/tag/flutter-latest' >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary credentials
         if: always()

@@ -520,6 +520,7 @@ Future<T?> showKyoraSheet<T>(
   required WidgetBuilder builder,
   double tinggiMaks = 0,
   bool bisaDitutup = true,
+  Color? warna,
 }) => showSheetHalus<T>(
   context: context,
   isScrollControlled: true,
@@ -528,7 +529,7 @@ Future<T?> showKyoraSheet<T>(
   isDismissible: bisaDitutup,
   enableDrag: bisaDitutup,
   barrierColor: Colors.black.withValues(alpha: 0.6),
-  backgroundColor: K.sheetSurface,
+  backgroundColor: warna ?? K.sheetSurface,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(K.radiusSheet)),
   ),
