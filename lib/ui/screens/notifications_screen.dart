@@ -687,7 +687,7 @@ class _NotifTile extends StatelessWidget {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    item.body,
+                    teksPreviewPesan(item.body),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

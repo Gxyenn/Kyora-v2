@@ -5849,7 +5849,7 @@ function kataTerlarangDengan(
 function rapikanCuplikan(raw: string | null | undefined): string {
   const t = String(raw ?? "").trim();
   if (!t) return "";
-  if (t.startsWith("#stk ")) return "Stiker";
+  if (t.startsWith("#stk ")) return "Mengirim stiker";
   if (t.startsWith("#imgs") || t.startsWith("#img ")) return "📷 Foto";
   if (/^https?:\/\/\S+$/i.test(t)) return "📷 Foto";
   return t.slice(0, 160);
@@ -8827,7 +8827,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
         return {
           id: String(r.id),
           episode: String(r.episode_slug ?? ""),
-          body: String(r.body ?? "").slice(0, 150),
+          body: String(r.body ?? "").trim().startsWith("#stk ") ? "Mengirim stiker" : String(r.body ?? "").slice(0, 150),
           created_at: ms(r.created_at),
           dari: String(r.user_id),
           ...dataPengirim(u, resolveRole(u.email, u.role)),
@@ -9048,7 +9048,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
             await pushKeUser(
               kepada,
               `${namaTampil(me.row)} membalas komentarmu`,
-              stikerKomentar ? "Stiker" : text.slice(0, 150),
+              stikerKomentar ? "Mengirim stiker" : text.slice(0, 150),
               {
                 jenis: "komentar",
                 episode: String(payload.episode_slug ?? ""),
@@ -10370,7 +10370,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
             anime_slug: c.anime_slug ?? "",
             anime_title: a?.anime_title ?? "",
             poster: a?.poster ?? "",
-            body: proksikanGambar(c.body ?? ""),
+            body: String(c.body ?? "").trim().startsWith("#stk ") ? "Mengirim stiker" : proksikanGambar(c.body ?? ""),
             is_reply: !!c.parent_id,
             created_at: ms(c.created_at),
           };
@@ -11467,7 +11467,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       if (deleted) return { preview: "Pesan dihapus", is_foto: false };
       const t = String(rawBody ?? "").trim();
       if (!t) return { preview: "", is_foto: false };
-      if (t.startsWith("#stk ")) return { preview: "Stiker", is_foto: false };
+      if (t.startsWith("#stk ")) return { preview: "Mengirim stiker", is_foto: false };
       if (t.startsWith(POLA_GIFT)) return { preview: "🎁 Gift Premium", is_foto: false };
       if (
         t.startsWith("#imgs ") ||

@@ -457,7 +457,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
   String _pratinjauKutipan(ClanChatMessage m) {
     final asli = _messages.where((x) => x.id == m.replyId).firstOrNull;
     if (asli != null) {
-      if (asli.isSticker) return 'Stiker';
+      if (asli.isSticker) return 'Mengirim stiker';
       final teks = asli.caption;
       return teks.length > 60 ? teks.substring(0, 60) : teks;
     }
@@ -965,7 +965,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                       ChatBalasBar(
                         judul: 'Membalas ${_reply!.name}',
                         cuplikan: _reply!.isSticker
-                            ? 'Stiker'
+                            ? 'Mengirim stiker'
                             : _reply!.caption.isEmpty
                             ? 'Foto'
                             : _reply!.caption,

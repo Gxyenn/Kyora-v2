@@ -2094,7 +2094,7 @@ class AppState extends ChangeNotifier {
       for (final b in balasan) {
         await kotak.tambah(
           judul: '${b.nama.isEmpty ? 'Seseorang' : b.nama} membalas komentarmu',
-          isi: b.isi,
+          isi: teksPreviewPesan(b.isi),
           slugEpisode: b.episode,
           komentarId: b.id,
           dariId: b.dariId,

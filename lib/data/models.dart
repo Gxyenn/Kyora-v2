@@ -17,6 +17,16 @@ String textOf(dynamic value, [String fallback = '']) {
 int intOf(dynamic value, [int fallback = 0]) =>
     num.tryParse('$value')?.toInt() ?? fallback;
 
+/// Teks preview pesan/komentar untuk profil, notifikasi, daftar chat,
+/// dan banner: stiker cukup tertulis "Mengirim stiker", bukan body
+/// mentah `#stk <url>`.
+String teksPreviewPesan(String body) {
+  final t = body.trim();
+  if (t.startsWith('#stk ')) return 'Mengirim stiker';
+  if (t.startsWith('#gift ')) return 'Gift Premium';
+  return body;
+}
+
 /// Kunci riwayat pencarian per mode konten — port SearchScreen Kotlin
 /// (`recent` untuk anime, `recent_<mode>` untuk mode lain). Kunci anime
 /// mempertahankan kunci lama Flutter supaya riwayat yang ada tidak hilang;
@@ -624,7 +634,7 @@ class GlobalMessage {
     final t = body.trim();
     if (!t.startsWith('#stk ')) return '';
     final url = t.substring(5).trim();
-    return url.startsWith('http') ? url : '';
+    return url.startsWith('http') || url.startsWith('/media/') ? url : '';
   }
 
   List<String> get images {
@@ -657,7 +667,7 @@ class GlobalMessage {
     if (t.startsWith('#imgs ') || t.startsWith('#img ')) {
       return t.split('\n').skip(1).join('\n').trim();
     }
-    if (sticker.isNotEmpty) return '';
+    if (t.startsWith('#stk ')) return '';
     if (t.startsWith('#gift ')) return 'Gift Premium';
     if (t.startsWith('#poll ')) {
       final p = poll;
@@ -674,7 +684,7 @@ class GlobalMessage {
 
   /// Ringkasan satu baris untuk kutipan dan ticker beranda.
   String get preview {
-    if (sticker.isNotEmpty) return 'Stiker';
+    if (body.trim().startsWith('#stk ')) return 'Mengirim stiker';
     if (images.isNotEmpty) {
       return caption.isEmpty ? 'Foto' : 'Foto · $caption';
     }

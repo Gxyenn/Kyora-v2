@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/title_pref.dart';
 import 'data/download_service.dart';
+import 'data/models.dart' show teksPreviewPesan;
 import 'data/push_payload.dart';
 import 'data/push_service.dart';
 import 'state/app_state.dart';
@@ -775,7 +776,7 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                           ),
                         ),
                         Text(
-                          payload.body,
+                          teksPreviewPesan(payload.body),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

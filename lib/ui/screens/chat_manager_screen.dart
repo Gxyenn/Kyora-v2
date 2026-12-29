@@ -692,7 +692,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   String _summary(String body) {
-    if (body.startsWith('#stk ')) return 'Stiker';
+    if (body.startsWith('#stk ')) return 'Mengirim stiker';
     if (body.startsWith('#img')) return 'Foto';
     return body;
   }

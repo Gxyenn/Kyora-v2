@@ -16,6 +16,7 @@ Future<void> openEpisodeSlug(
   String episodeSlug, {
   String? animeSlug,
   String? animeTitle,
+  String? poster,
   String? komentarId,
 }) async {
   final clean = episodeSlug.trim();
@@ -62,6 +63,20 @@ Future<void> openEpisodeSlug(
           break;
         }
       }
+      // Slug lama (format API Kotlin) tidak cocok persis: cocokkan nomor
+      // episodenya bila detail berhasil dimuat.
+      if (episode == null) {
+        final nomor = episodeNumberFromSlug(clean);
+        if (nomor > 0) {
+          for (final e in detail.episodes) {
+            if (episodeNumberFromSlug(e.slug) == nomor ||
+                int.tryParse(e.number) == nomor) {
+              episode = e;
+              break;
+            }
+          }
+        }
+      }
       // Kandidat pertama bisa saja berupa slug anime (mis. dibuka dari riwayat).
       if (episode == null &&
           i == 0 &&
@@ -86,6 +101,54 @@ Future<void> openEpisodeSlug(
               ),
       );
       return;
+    }
+    if (!context.mounted) return;
+    // Fallback seperti Kotlin: buka langsung dari slug episode tersimpan
+    // tanpa gerbang detail, selama endpoint episode/chapter masih
+    // menjawab slug lama itu.
+    if (CatalogApi.slugKomik(clean)) {
+      await openPage(
+        context,
+        ReaderScreen(slug: clean, title: animeTitle ?? ''),
+      );
+      return;
+    }
+    try {
+      final video = await api.episode(clean);
+      if (!context.mounted) return;
+      final slugAnime = video.animeSlug.isNotEmpty
+          ? video.animeSlug
+          : (animeSlug ?? clean);
+      final judulAnime = video.animeTitle.isNotEmpty
+          ? video.animeTitle
+          : (animeTitle ?? video.title);
+      final detail = AnimeDetail.fromJson({
+        'slug': slugAnime,
+        'title': judulAnime,
+        'poster': poster ?? '',
+        'episodes': [
+          if (video.prevEpisode.isNotEmpty)
+            {'slug': video.prevEpisode, 'title': 'Episode sebelumnya'},
+          {
+            'slug': clean,
+            'title': video.title.isEmpty ? 'Episode' : video.title,
+            'episode_number': video.episode,
+          },
+          if (video.nextEpisode.isNotEmpty)
+            {'slug': video.nextEpisode, 'title': 'Episode berikutnya'},
+        ],
+      });
+      await openPage(
+        context,
+        WatchScreen(
+          detail: detail,
+          initialEpisode: Episode(clean, video.title, video.episode),
+          komentarAwal: komentarId,
+        ),
+      );
+      return;
+    } catch (_) {
+      // Endpoint episode pun tidak menjawab: baru dinyatakan tidak ada.
     }
     if (context.mounted) {
       message(

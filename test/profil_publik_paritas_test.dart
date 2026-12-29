@@ -287,6 +287,10 @@ void main() {
       );
       expect(isiKomentarProfil('#gift abc'), '🎁 Gift Premium');
       expect(
+        isiKomentarProfil('#stk https://x.test/stiker.png'),
+        'Mengirim stiker',
+      );
+      expect(
         isiKomentarProfil('lihat https://x.test/a.png keren'),
         'lihat [gambar] keren',
       );

@@ -18,10 +18,9 @@ import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 import 'public_profile_screen.dart';
 import 'detail_screen.dart';
+import 'episode_open.dart';
 import 'downloads_screen.dart';
 import 'settings_screen.dart';
-import 'reader_screen.dart';
-import 'watch_screen.dart';
 import '../kyora_icons.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
@@ -429,34 +428,15 @@ class _CollectionScreenState extends State<CollectionScreen>
     if (_opening != null) return;
     setState(() => _opening = entry.episodeSlug);
     try {
-      final detail = await context.read<AppState>().catalog.detail(
-        entry.animeSlug,
-      );
-      if (!mounted) return;
-      final episode = detail.episodes
-          .where((e) => e.slug == entry.episodeSlug)
-          .firstOrNull;
-      if (episode == null) {
-        message(
-          context,
-          CatalogApi.slugKomik(entry.episodeSlug)
-              ? 'Chapter ini sudah tidak tersedia di katalog.'
-              : 'Episode ini sudah tidak tersedia di katalog.',
-        );
-        return;
-      }
-      await openPage(
+      // Jalur bersama dengan fallback slug lama seperti Kotlin: detail
+      // gagal/episode tidak cocok persis tetap dicoba dari slug episode.
+      await openEpisodeSlug(
         context,
-        CatalogApi.slugKomik(episode.slug)
-            ? ReaderScreen(
-                slug: episode.slug,
-                title: judul(detail.anime),
-                detail: detail,
-              )
-            : WatchScreen(detail: detail, initialEpisode: episode),
+        entry.episodeSlug,
+        animeSlug: entry.animeSlug,
+        animeTitle: entry.animeTitle,
+        poster: entry.poster,
       );
-    } catch (e) {
-      if (mounted) message(context, e);
     } finally {
       if (mounted) setState(() => _opening = null);
     }

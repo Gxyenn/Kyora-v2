@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../ui/widgets/avatar_frame.dart';
 import 'cloud_api.dart';
 import 'extra_models.dart';
+import 'models.dart' show teksPreviewPesan;
 import 'notifikasi_lokal.dart';
 import 'push_payload.dart';
 
@@ -302,7 +303,7 @@ class PushService {
   Future<void> catatLokal(SharedPreferences prefs, PushPayload p) async {
     final kotak = _kotak(prefs);
     final judul = p.title.isEmpty ? 'Kyora' : p.title;
-    final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : p.body;
+    final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : teksPreviewPesan(p.body);
     if (p.isUpdate) {
       await kotak.tambahUpdate(
         judul: judul,
@@ -407,7 +408,7 @@ class PushService {
     if (p.jenisChat && p.jenis != 'premium_trx') ChatAktif.kabari();
     if (_ditekan(p)) return;
     final judul = p.title.isEmpty ? 'Kyora' : p.title;
-    final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : p.body;
+    final isi = p.body.isEmpty ? 'Ada kabar baru di Kyora.' : teksPreviewPesan(p.body);
 
     AndroidBitmap<Object>? ikonBesar;
     String? subText;

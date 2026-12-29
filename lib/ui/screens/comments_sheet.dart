@@ -346,7 +346,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
     if (user == null) return;
     final total = c.replyCount;
     final snippet = c.isSticker
-        ? 'Stiker'
+        ? 'Mengirim stiker'
         : c.body.length > 110
         ? '${c.body.substring(0, 110)}…'
         : c.body;
@@ -779,7 +779,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 if (_replyTo != null && _replyTo!.id != _utasId)
                   ChatBalasBar(
                     judul: 'Membalas ${_replyTo!.authorName}',
-                    cuplikan: _replyTo!.isSticker ? 'Stiker' : _replyTo!.body,
+                    cuplikan: _replyTo!.isSticker ? 'Mengirim stiker' : _replyTo!.body,
                     onBatal: () => setState(() => _replyTo = null),
                   ),
                 Row(

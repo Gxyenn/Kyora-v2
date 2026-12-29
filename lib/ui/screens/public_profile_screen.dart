@@ -96,6 +96,7 @@ String teksTagPeringkatProfil(int levelRank, int giveawayRank) {
 /// Isi komentar untuk kartu aktivitas: gift jadi teks gift, URL jadi
 /// penanda `[gambar]` (cermin `KartuKomentar` Kotlin).
 String isiKomentarProfil(String body) {
+  if (body.trim().startsWith('#stk ')) return 'Mengirim stiker';
   if (body.trim().startsWith('#gift ')) return '🎁 Gift Premium';
   return body.replaceAll(RegExp(r'https?://\S+'), '[gambar]').trim();
 }

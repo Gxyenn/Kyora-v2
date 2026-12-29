@@ -37,7 +37,7 @@ const URL_LAMPIRAN = /^(?:https:\/\/[^\s|<>"']+|https?:\/\/[^\s|<>"']*\/media\/[
 /** Ringkasan satu pesan untuk kutipan balasan (foto/stiker tidak menampilkan URL). */
 export function cuplikanPesan(body: string): { teks: string; foto: boolean } {
   const t = String(body ?? "").trim();
-  if (t.startsWith("#stk ")) return { teks: "Stiker", foto: false };
+  if (t.startsWith("#stk ")) return { teks: "Mengirim stiker", foto: false };
   if (t.startsWith("#imgs ") || t.startsWith("#img ")) {
     const caption = t.startsWith("#imgs ") ? t.split("\n").slice(1).join("\n").trim() : "";
     return { teks: caption.slice(0, 120), foto: true };
