@@ -64,10 +64,10 @@ void main() {
   });
 
   group('wakil warna nama = warna tengah palet', () {
-    test('basic satu warna, epik tengah, legendaris indeks 2', () {
+    test('basic satu warna, epik dan legendaris tengah', () {
       expect(wakilWarnaNama('vb003'), const Color(0xFFFF4F6D));
       expect(wakilWarnaNama('ve001'), const Color(0xFFFEB47B));
-      expect(wakilWarnaNama('vl001'), const Color(0xFFFF7A00));
+      expect(wakilWarnaNama('vl001'), const Color(0xFFFFC300));
       expect(wakilWarnaNama('tidak-ada'), isNull);
       expect(wakilWarnaNama(null), isNull);
     });
