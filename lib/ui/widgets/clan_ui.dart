@@ -857,7 +857,8 @@ class MedaliEmblem extends StatelessWidget {
       painter: _Medali(
         _motifEmblem(emblem, indeks),
         warnaAktif,
-        mahkota || indeks.clamp(0, 4) >= 2 && tier.trim().isNotEmpty,
+        // Mahkota diminta pemanggil: minimal style bermahkota pertama.
+        mahkota && indeks < 16 ? 16 : indeks,
         level,
       ),
     );
@@ -865,67 +866,32 @@ class MedaliEmblem extends StatelessWidget {
 }
 
 class _Medali extends CustomPainter {
-  _Medali(this.motif, this.warna, this.mahkota, this.level);
+  _Medali(this.motif, this.warna, this.style, this.level);
   final String motif;
   final Color warna;
-  final bool mahkota;
+  final int style;
   final int level;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     final pusat = Offset(s / 2, size.height - s / 2);
-    canvas.drawCircle(
-      pusat,
-      s * .48,
-      Paint()..color = Color.lerp(warna, Colors.black, .68)!,
+    gambarBingkaiClan(
+      canvas,
+      pusat: pusat,
+      r: s * .44,
+      style: style,
+      warna: warna,
+      level: level,
     );
-    // Buletnya tidak full: jalur redup + busur terang sepanjang
-    // progres level dalam style ini (50 level per style).
-    final kotakLingkaran = Rect.fromCircle(center: pusat, radius: s * .46);
-    Paint garisLingkaran(Color c) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = s * .075
-      ..color = c;
-    canvas.drawArc(
-      kotakLingkaran,
-      0,
-      math.pi * 2,
-      false,
-      garisLingkaran(
-        Color.lerp(warna, Colors.white, .5)!.withValues(alpha: .18),
-      ),
-    );
-    canvas.drawArc(
-      kotakLingkaran,
-      -math.pi / 2,
-      math.pi * 2 * progresLingkaranClan(level),
-      false,
-      garisLingkaran(Color.lerp(warna, Colors.white, .5)!),
-    );
-    _gambarMotif(canvas, motif, pusat, s * .3, warna, 0);
-    if (mahkota) {
-      final y = pusat.dy - s * .44;
-      final m = Path()
-        ..addPolygon([
-          Offset(s * .33, y),
-          Offset(s * .29, y - s * .19),
-          Offset(s * .42, y - s * .11),
-          Offset(s * .5, y - s * .23),
-          Offset(s * .58, y - s * .11),
-          Offset(s * .71, y - s * .19),
-          Offset(s * .67, y),
-        ], true);
-      canvas.drawPath(m, Paint()..color = emasClan);
-    }
+    _gambarMotif(canvas, motif, pusat, s * .26, warna, 0);
   }
 
   @override
   bool shouldRepaint(_Medali o) =>
       o.motif != motif ||
       o.warna != warna ||
-      o.mahkota != mahkota ||
+      o.style != style ||
       o.level != level;
 }
 

@@ -163,9 +163,9 @@ double progresLingkaranClan(int level) =>
 /// Ruang kecil di kiri medali supaya cincinnya tidak terpotong.
 double ruangSayapClan(double tinggi, int style) => tinggi * .02;
 
-/// Panjang pita tambahan di kanan tag; naik sedikit tiap keluarga ujung.
+/// Panjang pita tambahan di kanan tag; naik sedikit tiap style.
 double ekorPitaClan(double tinggi, int style) =>
-    tinggi * (.1 + .05 * math.min(style ~/ 4, 4));
+    tinggi * (.12 + .18 * style.clamp(0, 19) / 19);
 
 Color _terang(Color w) => Color.lerp(w, Colors.white, .65)!;
 Color _gelap(Color w) => Color.lerp(w, Colors.black, .5)!;
@@ -178,8 +178,56 @@ Paint _garis(Color warna, double tebal) => Paint()
   ..strokeWidth = tebal
   ..color = warna;
 
-/// Bentuk pita utama. Ujungnya berganti tiap 4 style, semuanya lengkung
-/// halus: bulat, lekuk, gelombang, tumpul runcing, lalu imperial.
+/// Ujung pita tiap style: titik awal lalu segmen (2 angka garis, 4 angka
+/// lengkung), relatif ke ujung kanan dan tengah pita, satuan tinggi pita.
+const _ujungPita = <List<List<double>>>[
+  [[-.5, -.5], [0, -.5, 0, 0], [0, .5, -.5, .5]],
+  [[-.24, -.5], [0, -.5, 0, -.26], [0, 0], [0, .26], [0, .5, -.24, .5]],
+  [[-.1, -.5], [.04, -.5, -.02, -.36], [-.3, .36], [-.34, .5, -.48, .5]],
+  [[-.48, -.5], [-.34, -.5, -.3, -.36], [-.02, .36], [.04, .5, -.1, .5]],
+  [[-.08, -.5], [.02, -.48, -.06, -.36], [-.26, -.08], [-.31, 0, -.26, 0], [-.31, 0, -.26, .08], [-.06, .36], [.02, .48, -.08, .5]],
+  [[-.14, -.5], [.04, -.5, -.04, -.34], [-.46, 0], [-.04, .34], [.04, .5, -.14, .5]],
+  [[-.34, -.5], [-.02, -.46, -.1, -.24], [-.16, -.08, 0, 0], [-.16, .08, -.1, .24], [-.02, .46, -.34, .5]],
+  [[-.16, -.5], [.08, -.38, -.1, -.2], [.08, 0, -.02, 0], [.08, 0, -.1, .2], [.08, .38, -.16, .5]],
+  [[-.14, -.5], [.08, -.34, -.12, -.17], [.1, 0, 0, 0], [.1, 0, -.12, .17], [.08, .34, -.14, .5]],
+  [[-.34, -.5], [-.22, -.5, -.14, -.34], [.02, -.04, 0, 0], [.02, .04, -.14, .34], [-.22, .5, -.34, .5]],
+  [[-.62, -.5], [-.3, -.18, 0, 0], [-.3, .18, -.62, .5]],
+  [[-.34, -.5], [-.26, -.5, -.22, -.42], [0, -.16], [.02, -.1, .02, 0], [.02, .1, 0, .16], [-.22, .42], [-.26, .5, -.34, .5]],
+  [[-.3, -.5], [0, -.22], [-.2, 0], [0, .22], [-.3, .5]],
+  [[-.3, -.5], [-.18, -.5, -.18, -.38], [-.18, -.22, -.06, -.2], [.04, -.18, .02, 0], [.04, .18, -.06, .2], [-.18, .22, -.18, .38], [-.18, .5, -.3, .5]],
+  [[-.02, -.5], [-.36, -.24, 0, 0], [-.36, .24, -.02, .5]],
+  [[0, -.5], [-.06, -.22, -.3, -.06], [-.4, .04, -.3, .18], [-.14, .4, -.56, .5]],
+  [[-.6, -.5], [-.2, -.5, -.26, -.22], [-.2, -.04, .06, 0], [-.2, .04, -.26, .22], [-.2, .5, -.6, .5]],
+  [[-.44, -.5], [-.1, -.38], [-.24, -.2, -.16, -.16], [.06, 0], [-.16, .16], [-.24, .2, -.1, .38], [-.44, .5]],
+  [[-.02, -.5], [-.1, -.3, -.34, -.24], [-.14, -.12, .08, 0], [-.14, .12, -.34, .24], [-.1, .3, -.02, .5]],
+  [[-.5, -.5], [-.34, -.42, -.16, -.46], [-.2, -.24, -.04, -.2], [-.08, -.08, .12, 0], [-.08, .08, -.04, .2], [-.2, .24, -.16, .46], [-.34, .42, -.5, .5]],
+];
+
+/// Bingkai bulat tiap style: jumlah sisi, kedalaman lengkung, putaran.
+const _bingkai = <(int, double, int)>[
+  (0, 0, 0),
+  (0, 0, 0),
+  (0, 0, 0),
+  (0, 0, 0),
+  (4, .045, 1),
+  (4, .045, 0),
+  (6, .035, 0),
+  (6, .035, 1),
+  (8, .025, 1),
+  (8, .025, 0),
+  (6, .06, 0),
+  (8, .05, 0),
+  (0, 0, 0),
+  (10, .04, 0),
+  (12, .038, 0),
+  (4, .075, 0),
+  (0, 0, 0),
+  (6, .05, 0),
+  (8, .055, 0),
+  (16, .028, 0),
+];
+
+/// Bentuk pita utama: tiap style punya ujung sendiri.
 Path pitaClan({
   required int style,
   required double kiri,
@@ -187,49 +235,148 @@ Path pitaClan({
   required double cy,
   required double tinggi,
 }) {
-  final h = tinggi;
-  final e = ujung;
-  final a = cy - h / 2;
-  final b = cy + h / 2;
-  final p = Path()..moveTo(kiri, a);
-  switch (math.min(style ~/ 4, 4)) {
-    case 0:
-      p
-        ..lineTo(e - h * .5, a)
-        ..arcToPoint(Offset(e - h * .5, b), radius: Radius.circular(h / 2));
-    case 1:
-      p
-        ..lineTo(e - h * .08, a)
-        ..quadraticBezierTo(e, a, e - h * .08, a + h * .12)
-        ..quadraticBezierTo(e - h * .34, cy, e - h * .08, b - h * .12)
-        ..quadraticBezierTo(e, b, e - h * .08, b);
-    case 2:
-      p.lineTo(e - h * .14, a);
-      for (var i = 0; i < 3; i++) {
-        p.quadraticBezierTo(
-          e + h * .08,
-          a + h * (i + .5) / 3,
-          e - h * .14,
-          a + h * (i + 1) / 3,
-        );
-      }
-    case 3:
-      p
-        ..lineTo(e - h * .42, a)
-        ..quadraticBezierTo(e - h * .3, a, e - h * .2, a + h * .2)
-        ..lineTo(e - h * .04, cy - h * .09)
-        ..quadraticBezierTo(e + h * .02, cy, e - h * .04, cy + h * .09)
-        ..lineTo(e - h * .2, b - h * .2)
-        ..quadraticBezierTo(e - h * .3, b, e - h * .42, b);
-    default:
-      p
-        ..lineTo(e - h * .55, a)
-        ..quadraticBezierTo(e - h * .2, cy - h * .16, e, cy)
-        ..quadraticBezierTo(e - h * .2, cy + h * .16, e - h * .55, b);
+  final bentuk = _ujungPita[style.clamp(0, 19)];
+  double x(double v) => ujung + v * tinggi;
+  double y(double v) => cy + v * tinggi;
+  final p = Path()
+    ..moveTo(kiri, cy - tinggi / 2)
+    ..lineTo(x(bentuk.first[0]), y(bentuk.first[1]));
+  for (final t in bentuk.skip(1)) {
+    if (t.length == 2) {
+      p.lineTo(x(t[0]), y(t[1]));
+    } else {
+      p.quadraticBezierTo(x(t[0]), y(t[1]), x(t[2]), y(t[3]));
+    }
   }
   return p
-    ..lineTo(kiri, b)
+    ..lineTo(kiri, cy + tinggi / 2)
     ..close();
+}
+
+/// Garis luar bingkai, dimulai dari puncak supaya busur progres rapi.
+Path _garisBingkai(Offset pusat, double r, int style) {
+  final (n, dalam, putar) = _bingkai[style];
+  final p = Path();
+  for (var i = 0; i <= 96; i++) {
+    final a = i * math.pi * 2 / 96;
+    final jari = n == 0
+        ? r
+        : r * (1 - dalam + dalam * math.cos(n * a + putar * math.pi));
+    final o = pusat + Offset.fromDirection(a - math.pi / 2, jari);
+    i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+  }
+  return p..close();
+}
+
+/// Bingkai bulat badge: bentuk dan hiasannya berbeda di tiap style, makin
+/// tinggi makin kaya, seluruhnya satu warna mengikuti [warna].
+void gambarBingkaiClan(
+  Canvas canvas, {
+  required Offset pusat,
+  required double r,
+  required int style,
+  required Color warna,
+  int level = 0,
+}) {
+  final s = style.clamp(0, 19);
+  final terang = _terang(warna);
+  final pekat = _pekat(warna);
+  final kotak = Rect.fromCircle(center: pusat, radius: r);
+  Offset kutub(double derajat, double jari) =>
+      pusat + Offset.fromDirection((derajat - 90) * math.pi / 180, r * jari);
+  void titik(double derajat, double jari, double besar) =>
+      canvas.drawCircle(kutub(derajat, jari), r * besar, Paint()..color = terang);
+  void busur(double derajat, double lebar, double jari, double tebal) =>
+      canvas.drawArc(
+        Rect.fromCircle(center: pusat, radius: r * jari),
+        (derajat - 90 - lebar / 2) * math.pi / 180,
+        lebar * math.pi / 180,
+        false,
+        _garis(terang.withValues(alpha: .9), r * tebal),
+      );
+
+  final luar = _garisBingkai(pusat, r * .94, s);
+  canvas.drawPath(
+    luar,
+    Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0, -.35),
+        colors: [Color.lerp(warna, Colors.black, .55)!, pekat],
+      ).createShader(kotak),
+  );
+  // Cincin: tipis di style awal, menebal pelan-pelan.
+  final tebal = r * (s == 0 ? .09 : .13);
+  canvas.drawPath(
+    luar,
+    _garis(terang.withValues(alpha: level > 0 ? .28 : 1), tebal),
+  );
+  if (level > 0) {
+    final kilau = SweepGradient(
+      colors: [terang, warna, Colors.white, terang],
+      transform: const GradientRotation(-math.pi / 2),
+    ).createShader(kotak);
+    for (final ukuran in luar.computeMetrics()) {
+      canvas.drawPath(
+        ukuran.extractPath(0, ukuran.length * progresLingkaranClan(level)),
+        _garis(Colors.white, tebal)..shader = kilau,
+      );
+    }
+  }
+  // Cincin dalam.
+  if (const {2, 3, 7, 9, 11, 12, 14, 15, 17, 18, 19}.contains(s)) {
+    canvas.drawPath(
+      _garisBingkai(pusat, r * .72, s),
+      _garis(terang.withValues(alpha: .5), r * .045),
+    );
+  } else {
+    busur(-38, 70, .73, .06);
+  }
+  // Titik permata kecil.
+  if (s == 3 || s == 8 || s == 9) {
+    for (var i = 0; i < 4; i++) {
+      titik(i * 90.0, .72, .065);
+    }
+  }
+  // Busur samping di luar cincin.
+  if (s == 12 || s == 17 || s == 19) {
+    busur(90, 70, 1.13, .07);
+    busur(270, 70, 1.13, .07);
+  }
+  // Busur bawah seperti daun laurel.
+  if (s == 13 || s == 16 || s == 18) {
+    busur(140, 56, 1.13, .08);
+    busur(220, 56, 1.13, .08);
+    titik(180, 1.13, .08);
+  }
+  if (s == 15 || s == 19) {
+    for (final d in const [45.0, 135.0, 225.0, 315.0]) {
+      titik(d, 1.12, .07);
+    }
+  }
+  // Mahkota kecil sewarna badge, untuk empat style teratas.
+  if (s >= 16) {
+    Offset di(double x, double y) => pusat + Offset(x * r, y * r);
+    final t = (s - 16) * .04;
+    final mahkota = Path()
+      ..addPolygon([
+        di(-.42, -.88),
+        di(-.54, -1.18 - t),
+        di(-.22, -1.05),
+        di(0, -1.26 - t),
+        di(.22, -1.05),
+        di(.54, -1.18 - t),
+        di(.42, -.88),
+      ], true);
+    canvas.drawPath(
+      mahkota,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Color.lerp(warna, Colors.white, .35)!],
+        ).createShader(mahkota.getBounds()),
+    );
+  }
 }
 
 /// Kilap diagonal, garis cahaya tepi atas, dan bintang kecil pada pita.
@@ -271,6 +418,22 @@ void gambarHiasanPitaClan(
       ).createShader(Rect.fromLTWH(kiri, atas, panjang, tinggi)),
   );
   canvas.restore();
+  // Garis dalam halus mulai style ke-9, lebih terang di style teratas.
+  if (style >= 8) {
+    canvas.drawPath(
+      pitaClan(
+        style: style,
+        kiri: kiri,
+        ujung: ujung - tinggi * .14,
+        cy: cy,
+        tinggi: tinggi * .74,
+      ),
+      _garis(
+        _terang(warna).withValues(alpha: style >= 14 ? .65 : .35),
+        tinggi * .028,
+      ),
+    );
+  }
   if (style >= 2) {
     final o = Offset(ujung - tinggi * .34, atas + tinggi * .04);
     final r = tinggi * .2;
@@ -287,9 +450,8 @@ void gambarHiasanPitaClan(
   }
 }
 
-/// Medali badge level: bulat polos dengan satu cincin logam mengikuti
-/// [warna]. Style teratas (16+) mendapat mahkota kecil. [isiTengah]
-/// menggantikan ikon perkakas (logo gacha).
+/// Medali badge level: bingkai per style berisi ikon perkakas. [isiTengah]
+/// menggantikan ikonnya (logo gacha).
 void gambarMedaliLevel(
   Canvas canvas, {
   required Offset pusat,
@@ -303,74 +465,20 @@ void gambarMedaliLevel(
   final s = style.clamp(0, 19);
   final terang = _terang(warna);
   final gelap = _gelap(warna);
-  final pekat = _pekat(warna);
-  final kotak = Rect.fromCircle(center: pusat, radius: r);
-
-  canvas.drawCircle(
-    pusat,
-    r,
-    Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(0, -.35),
-        colors: [Color.lerp(warna, Colors.black, .55)!, pekat],
-      ).createShader(kotak),
+  gambarBingkaiClan(
+    canvas,
+    pusat: pusat,
+    r: r,
+    style: s,
+    warna: warna,
+    level: level,
   );
-  // Cincin: jalur redup penuh, busur berkilau sepanjang progres level.
-  final cincin = Rect.fromCircle(center: pusat, radius: r * .92);
-  canvas.drawCircle(
-    pusat,
-    r * .92,
-    _garis(terang.withValues(alpha: level > 0 ? .28 : 1), r * .13),
-  );
-  if (level > 0) {
-    canvas.drawArc(
-      cincin,
-      -math.pi / 2,
-      math.pi * 2 * progresLingkaranClan(level),
-      false,
-      _garis(Colors.white, r * .13)
-        ..shader = SweepGradient(
-          colors: [terang, warna, Colors.white, terang],
-          transform: const GradientRotation(-math.pi / 2),
-        ).createShader(cincin),
-    );
-  }
-  canvas.drawArc(
-    Rect.fromCircle(center: pusat, radius: r * .73),
-    math.pi * 1.12,
-    math.pi * .42,
-    false,
-    _garis(Colors.white.withValues(alpha: .55), r * .06),
-  );
-
-  if (s >= 16) {
-    Offset di(double x, double y) => pusat + Offset(x * r, y * r);
-    final mahkota = Path()
-      ..addPolygon([
-        di(-.46, -.84),
-        di(-.56, -1.24),
-        di(-.24, -1.06),
-        di(0, -1.32),
-        di(.24, -1.06),
-        di(.56, -1.24),
-        di(.46, -.84),
-      ], true);
-    canvas.drawPath(
-      mahkota,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFF0B8), Color(0xFFE8AE2E)],
-        ).createShader(mahkota.getBounds()),
-    );
-  }
 
   if (isiTengah != null) {
     isiTengah();
     return;
   }
-  final sisi = r * 1.04;
+  final sisi = r * .96;
   canvas.save();
   canvas.translate(pusat.dx - sisi / 2, pusat.dy - sisi / 2);
   canvas.scale(sisi / 24);
