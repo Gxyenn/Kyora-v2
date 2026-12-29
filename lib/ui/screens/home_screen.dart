@@ -343,18 +343,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _KyoraSearchBar(onTap: widget.onSearch),
               ),
             ),
-            const SizedBox(height: K.space12),
-            MasukHalus(
-              urutan: 2,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                child: ChatTicker(onOpen: _openChat),
-              ),
-            ),
             if (heroItems.isNotEmpty) ...[
               const SizedBox(height: K.space12),
               MasukHalus(
-                urutan: 3,
+                urutan: 2,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
                   child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
@@ -363,13 +355,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ] else if (_loadingOngoing) ...[
               const SizedBox(height: K.space12),
               MasukHalus(
-                urutan: 3,
+                urutan: 2,
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: pad),
                   child: const _SkeletonHero(),
                 ),
               ),
             ],
+            const SizedBox(height: K.space12),
+            MasukHalus(
+              urutan: 3,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: ChatTicker(onOpen: _openChat),
+              ),
+            ),
             if (app.user != null) ...[
               const SizedBox(height: K.space12),
               Padding(

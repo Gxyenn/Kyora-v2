@@ -8,13 +8,21 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
-import 'clan_badge.dart';
-import 'level.dart';
 import '../kyora_icons.dart';
-import 'tag_user.dart';
-import 'verified_badge.dart';
 
-/// Pesan terbaru Obrolan Global di beranda — port `ChatTicker` Kotlin.
+/// Jumlah pesan terakhir yang dijejer di ticker.
+const int _maksPesan = 8;
+
+List<GlobalMessage> _terbaru(Iterable<GlobalMessage> semua) {
+  final list = semua.where((m) => !m.deleted).toList()
+    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  return list.length > _maksPesan
+      ? list.sublist(list.length - _maksPesan)
+      : list;
+}
+
+/// Obrolan Global di beranda: deretan gelembung pesan yang bergeser ke
+/// samping setiap ada pesan baru.
 class ChatTicker extends StatefulWidget {
   const ChatTicker({super.key, required this.onOpen});
   final VoidCallback onOpen;
@@ -24,12 +32,14 @@ class ChatTicker extends StatefulWidget {
 }
 
 class _ChatTickerState extends State<ChatTicker> {
-  GlobalMessage? _latest;
+  List<GlobalMessage> _pesan = const [];
+
+  /// Pesan yang baru datang; hanya gelembung ini yang dianimasikan masuk.
+  String? _idBaru;
   String? _roomId;
-  int? _xp;
   Timer? _timer;
   bool _busy = false;
-  final _xpCache = <String, int?>{};
+  final _gulir = ScrollController();
 
   @override
   void initState() {
@@ -52,13 +62,14 @@ class _ChatTickerState extends State<ChatTicker> {
         ?.id;
     final id = _roomId;
     if (id == null) return;
-    _latest = cloud.cachePesanGlobal(id)?.lastOrNull;
+    _pesan = _terbaru(cloud.cachePesanGlobal(id) ?? const []);
   }
 
   @override
   void dispose() {
     ChatAktif.sinyal.removeListener(_load);
     _timer?.cancel();
+    _gulir.dispose();
     super.dispose();
   }
 
@@ -81,34 +92,26 @@ class _ChatTickerState extends State<ChatTicker> {
       }
       final id = _roomId;
       if (id == null) return;
-      final list = (await cloud.globalMessages(
-        id,
-        limit: 10,
-      )).where((m) => !m.deleted).toList();
+      final list = _terbaru(await cloud.globalMessages(id, limit: 10));
       if (!mounted || list.isEmpty) return;
-      list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      if (list.last.id != _latest?.id || list.last.body != _latest?.body) {
-        final latest = list.last;
-        // Tampilkan pesan terbaru SEGERA; level/XP menyusul di latar
-        // (dulu banner menunggu fetchXp selesai, terasa lambat).
-        setState(() {
-          _latest = latest;
-          _xp = latest.authorDeveloper
-              ? xpEternal
-              : _xpCache[latest.userId];
-        });
-        if (!latest.authorDeveloper &&
-            !_xpCache.containsKey(latest.userId)) {
-          try {
-            final xp = await cloud.fetchXp(latest.userId);
-            _xpCache[latest.userId] = xp;
-            if (mounted && _latest?.id == latest.id) {
-              setState(() => _xp = xp);
-            }
-          } catch (_) {
-            // Tanpa XP, banner tetap tampil tanpa level.
-          }
-        }
+      String sidik(List<GlobalMessage> l) =>
+          l.map((m) => '${m.id}:${m.body}').join('|');
+      if (sidik(list) == sidik(_pesan)) return;
+      final adaBaru =
+          _pesan.isNotEmpty && !_pesan.any((m) => m.id == list.last.id);
+      setState(() {
+        _pesan = list;
+        if (adaBaru) _idBaru = list.last.id;
+      });
+      // Kalau pengguna sedang menengok pesan lama, kembali ke yang terbaru.
+      if (adaBaru && _gulir.hasClients && _gulir.offset > 0) {
+        unawaited(
+          _gulir.animateTo(
+            0,
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOutCubic,
+          ),
+        );
       }
     } catch (_) {
       // Ticker hanya pelengkap; dicoba lagi pada putaran berikutnya.
@@ -119,172 +122,152 @@ class _ChatTickerState extends State<ChatTicker> {
 
   @override
   Widget build(BuildContext context) {
-    final chat = _latest;
-    // Banner tetap ukuran semula (84); bingkai avatar digambar
-    // meluber keluar kartu (overflow), bukan bannernya diperbesar.
-    return SizedBox(
-      height: 84,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: Material(
-              color: K.surface,
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(onTap: widget.onOpen),
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 320),
-            switchInCurve: Curves.easeOutQuart,
-            transitionBuilder: (child, anim) => FadeTransition(
-              opacity: anim,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.12),
-                  end: Offset.zero,
-                ).animate(anim),
-                child: child,
-              ),
-            ),
-            child: chat == null
-              ? const Center(
-                  child: Text(
-                    'Obrolan Global',
-                    style: TextStyle(color: K.muted, fontSize: 12),
-                  ),
-                )
-              : Padding(
-                    key: ValueKey(chat.id),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Row(
-                      children: [
-                        // Slot tata letak tetap ringkas; avatar +
-                        // bingkainya meluber keluar banner ke segala
-                        // arah, jadi sayap/halo tidak terpotong.
-                        SizedBox(
-                          width: 46,
-                          child: OverflowBox(
-                            maxWidth: 80,
-                            maxHeight: 88,
-                            child: FramedAvatar(
-                              url: chat.authorAvatar,
-                              size: 44,
-                              frameId: chat.authorAvatarFrame,
-                              userId: chat.userId,
-                            ),
+    final diam = MediaQuery.disableAnimationsOf(context);
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onOpen,
+        child: SizedBox(
+          height: 58,
+          child: Row(
+            children: [
+              const SizedBox(width: 10),
+              _ikon(),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _pesan.isEmpty
+                    ? const Text(
+                        'Obrolan Global',
+                        style: TextStyle(color: K.muted, fontSize: 12),
+                      )
+                    : ShaderMask(
+                        // Gelembung lama memudar di tepi kiri.
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (r) => const LinearGradient(
+                          stops: [0, .12],
+                          colors: [Colors.transparent, Colors.black],
+                        ).createShader(r),
+                        // reverse: posisi 0 selalu menempel di pesan terbaru.
+                        child: SingleChildScrollView(
+                          controller: _gulir,
+                          scrollDirection: Axis.horizontal,
+                          reverse: true,
+                          child: Row(
+                            children: [for (final m in _pesan) _masuk(m, diam)],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: NamaBercentangUser(
-                                      nama: chat.authorName,
-                                      centang: warnaCentang(
-                                        developer: chat.authorDeveloper,
-                                        admin: chat.authorAdmin,
-                                        tag: chat.authorTag,
-                                        devTagStyle: chat.authorDevTagStyle,
-                                        adminTagStyle: chat.authorAdminTagStyle,
-                                      ),
-                                      bingkai: bingkaiCentangUntuk(
-                                        developer: chat.authorDeveloper,
-                                        admin: chat.authorAdmin,
-                                        tag: chat.authorTag,
-                                        devTagStyle: chat.authorDevTagStyle,
-                                        adminTagStyle: chat.authorAdminTagStyle,
-                                      ),
-                                      avatarFrame: chat.authorAvatarFrame,
-                                      warna: K.text,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              // Level + badge clan (tinggi 24 sejajar pil level,
-                              // Kotlin) + peran; badge dari store karena
-                              // payload ticker tidak membawa field clan.
-                              ValueListenableBuilder(
-                                valueListenable: lencanaClan,
-                                builder: (_, peta, _) {
-                                  final adaClan = peta.containsKey(chat.userId);
-                                  if (_xp == null &&
-                                      chat.authorTag.isEmpty &&
-                                      !adaClan) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Padding(
-                                    padding: const EdgeInsets.only(top: 3),
-                                    // Semua lencana utuh: diperkecil bila
-                                    // tidak muat, bukan dipotong.
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (_xp != null) ...[
-                                          LencanaLevel(xp: _xp!),
-                                          const SizedBox(width: 5),
-                                        ],
-                                        if (adaClan) ...[
-                                          LencanaClanUser(
-                                            chat.userId,
-                                            tinggi: 32,
-                                            sentuhMin: 32,
-                                          ),
-                                          const SizedBox(width: 5),
-                                        ],
-                                        LencanaPeranUser(
-                                          developer: chat.authorDeveloper,
-                                          admin: chat.authorAdmin,
-                                          tag: chat.authorTag,
-                                          devTagStyle: chat.authorDevTagStyle,
-                                          adminTagStyle: chat.authorAdminTagStyle,
-                                          fontSize: 8.5,
-                                          tampilkanSemua: true,
-                                        ),
-                                      ],
-                                    ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                chat.preview,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: K.muted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          KyoraIcons.chevronRight,
-                          size: 16,
-                          color: K.muted,
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
               ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(KyoraIcons.chevronRight, size: 20, color: K.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Ikon kotak membulat dengan titik "langsung".
+  Widget _ikon() => SizedBox(
+    width: 38,
+    height: 38,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: K.primaryBrush,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              KyoraIcons.chatBubble,
+              color: Colors.white,
+              size: 19,
             ),
           ),
-        ],
+        ),
+        const Positioned(
+          right: -2,
+          top: -2,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0xFF34D399),
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(width: 9, height: 9),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Gelembung baru melebar dari kanan sehingga yang lama terdorong ke kiri.
+  Widget _masuk(GlobalMessage m, bool diam) {
+    final baru = m.id == _idBaru && !diam;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(m.id),
+      tween: Tween(begin: baru ? 0 : 1, end: 1),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) => ClipRect(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: t,
+          child: child,
+        ),
+      ),
+      child: _gelembung(m),
+    );
+  }
+
+  Widget _gelembung(GlobalMessage m) {
+    final terbaru = m.id == _pesan.last.id;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.fromLTRB(5, 0, 12, 0),
+        decoration: BoxDecoration(
+          color: terbaru
+              ? K.accent.withValues(alpha: .18)
+              : const Color(0x0FFFFFFF),
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FramedAvatar(url: m.authorAvatar, size: 26, userId: m.userId),
+            const SizedBox(width: 7),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 90),
+              child: Text(
+                m.authorName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: K.tagTeks,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Text(
+                m.preview,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: K.text, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

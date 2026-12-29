@@ -298,9 +298,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('badge tampil di ticker Home setinggi 32', (
-      tester,
-    ) async {
+    testWidgets('ticker Home ringkas: nama tanpa badge clan', (tester) async {
       lencanaClan.value = {
         'u1': (
           tag: 'KYR',
@@ -318,8 +316,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.text('Budi'), findsOneWidget);
-      expect(find.text('KYR'), findsOneWidget);
-      expect(tester.getSize(find.byType(PlatClan)).height, 32);
+      expect(find.byType(PlatClan), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
