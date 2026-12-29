@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../data/catalog_api.dart';
 import '../../core/config.dart';
-import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
