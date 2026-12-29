@@ -280,7 +280,6 @@ void main() {
     for (final label in [
       'Afinitas',
       'Kyrstal',
-      'VIP',
       'Unduhan offline',
       'Leaderboard',
       'Panel Admin',
