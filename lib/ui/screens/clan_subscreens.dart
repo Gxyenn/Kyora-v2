@@ -712,7 +712,16 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 ),
                 ?_clanRoleChip(m.role),
                 LencanaLevelUser(
-                  mentokKiri: true,
+                  mentokKiri:
+                      _clanRoleChip(m.role) == null &&
+                      lencanaPeranUntuk(
+                            developer: m.isDeveloper,
+                            admin: m.userRole == 'admin',
+                            tag: m.userTag,
+                            devTagStyle: m.devTagStyle,
+                            adminTagStyle: m.adminTagStyle,
+                          ) ==
+                          null,
                   cloud: context.read<AppState>().cloud,
                   userId: m.userId,
                   developer: m.isDeveloper,

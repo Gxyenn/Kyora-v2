@@ -1264,7 +1264,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: LencanaLevelUser(
-                    mentokKiri: true,
+                    mentokKiri:
+                        lencanaPeranUntuk(
+                          developer: msg.authorDeveloper,
+                          admin: msg.authorAdmin,
+                          tag: msg.authorTag,
+                          devTagStyle: msg.authorDevTagStyle,
+                          adminTagStyle: msg.authorAdminTagStyle,
+                        ) ==
+                        null,
                     cloud: context.read<AppState>().cloud,
                     userId: msg.userId,
                     developer: msg.authorDeveloper,

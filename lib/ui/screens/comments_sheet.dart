@@ -1238,7 +1238,9 @@ class _CommentTile extends StatelessWidget {
                               ),
                             LencanaLevelUser(
                               kecil: true,
-                              mentokKiri: true,
+                              // Mentok kiri hanya bila badge clan paling
+                              // depan; kalau tidak sayapnya menimpa pita.
+                              mentokKiri: roleLabel.isEmpty,
                               cloud: context.read<AppState>().cloud,
                               userId: comment.userId,
                               developer: comment.authorDeveloper,
@@ -1359,11 +1361,15 @@ class _CommentTile extends StatelessWidget {
                 ),
               ),
               if (canDelete && !comment.isGift) ...[
-                _ActionLabel(
-                  label: 'Hapus',
-                  icon: KyoraIcons.deleteSweep,
-                  danger: true,
-                  onTap: onDelete,
+                Tooltip(
+                  message: 'Hapus',
+                  child: _ActionLabel(
+                    label: '',
+                    icon: Icons.delete_outline_rounded,
+                    ukuranIkon: 18,
+                    danger: true,
+                    onTap: onDelete,
+                  ),
                 ),
                 const SizedBox(width: 12),
               ],
