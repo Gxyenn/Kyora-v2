@@ -349,21 +349,80 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
     ),
   );
 
-  /// Saklar yang hanya muncul di tab yang relevan.
-  Widget _saklar(String judul, bool nilai, ValueChanged<bool>? onChanged) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Material(
-          color: K.surface,
-          borderRadius: BorderRadius.circular(18),
-          child: SwitchListTile.adaptive(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-            title: Text(judul, style: const TextStyle(fontSize: 13.5)),
-            value: nilai,
-            onChanged: onChanged,
+  /// Popup pengaturan afinitas (ikon gear di samping +): dua saklar
+  /// yang dulu nempel di tab Aktif/Masuk sekarang di sini.
+  Future<void> _pengaturan() async {
+    final state = _state;
+    if (state == null) return;
+    var publik = state.publicEnabled;
+    var permintaan = state.requestsEnabled;
+    await showSheetHalus<void>(
+      context: context,
+      backgroundColor: K.sheetSurface,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(KyoraIcons.settings, size: 17, color: K.accent),
+                  SizedBox(width: 8),
+                  Text(
+                    'Pengaturan Afinitas',
+                    style: TextStyle(
+                      color: K.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Tampilkan afinitas di profil',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+                subtitle: const Text(
+                  'Hubunganmu terlihat di Overview profil',
+                  style: TextStyle(color: K.muted, fontSize: 11.5),
+                ),
+                value: publik,
+                onChanged: _busy
+                    ? null
+                    : (v) {
+                        setSheet(() => publik = v);
+                        _aturPreferensi(v, permintaan);
+                      },
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Terima permintaan afinitas',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+                subtitle: const Text(
+                  'Teman bisa mengajakmu berafinitas',
+                  style: TextStyle(color: K.muted, fontSize: 11.5),
+                ),
+                value: permintaan,
+                onChanged: _busy
+                    ? null
+                    : (v) {
+                        setSheet(() => permintaan = v);
+                        _aturPreferensi(publik, v);
+                      },
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
+  }
 
   void _aturPreferensi(bool publik, bool permintaan) => _run(
     () => context.read<AppState>().cloud.setAffinityPreferences(
@@ -387,6 +446,11 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
       appBar: AppBar(
         title: const Text('Afinitas'),
         actions: [
+          IconButton(
+            tooltip: 'Pengaturan afinitas',
+            onPressed: state == null || _busy ? null : _pengaturan,
+            icon: const Icon(KyoraIcons.settings, color: K.muted),
+          ),
           IconButton(
             tooltip: 'Tambah afinitas',
             onPressed: _loading || _busy ? null : () => _tambah(),
@@ -449,22 +513,6 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                             ? 'active'
                             : (_tab == 1 ? 'incoming' : 'outgoing'),
                       ),
-                  if (state != null && _tab == 0)
-                    _saklar(
-                      'Tampilkan afinitas di profil',
-                      state.publicEnabled,
-                      _busy
-                          ? null
-                          : (v) => _aturPreferensi(v, state.requestsEnabled),
-                    ),
-                  if (state != null && _tab == 1)
-                    _saklar(
-                      'Terima permintaan afinitas',
-                      state.requestsEnabled,
-                      _busy
-                          ? null
-                          : (v) => _aturPreferensi(state.publicEnabled, v),
-                    ),
                 ],
               ),
             ),

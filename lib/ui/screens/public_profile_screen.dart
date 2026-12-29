@@ -616,7 +616,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       tag: p.tag,
       devTagStyle: p.devTagStyle,
       adminTagStyle: p.adminTagStyle,
-      fontSize: 11,
+      fontSize: 10,
       tampilkanSemua: true,
     );
     final punyaPeran =
@@ -632,14 +632,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final clanTag = textOf(p.data['clan_tag']);
     final tagPeringkat = teksTagPeringkatProfil(p.levelRank, p.giveawayRank);
     final levelChip = (p.isDeveloper || p.isOwner)
-        ? const LencanaLevel(xp: xpEternal)
+        ? const LencanaLevel(xp: xpEternal, kecil: true)
         : ValueListenableBuilder<Map<String, int>>(
             valueListenable: XpStore.data,
             builder: (_, peta, _) {
               final xp = peta[p.id];
               return xp == null
                   ? const SizedBox.shrink()
-                  : LencanaLevel(xp: xp);
+                  : LencanaLevel(xp: xp, kecil: true);
             },
           );
     return Column(
@@ -687,12 +687,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 level: intOf(p.data['clan_tier']) < 1
                     ? 1
                     : intOf(p.data['clan_tier']),
-                tinggi: 38,
+                tinggi: 31,
                 clanId: textOf(p.data['clan_id']),
                 userId: p.id,
               )
             else
-              LencanaClanUser(p.id, tinggi: 38),
+              LencanaClanUser(p.id, tinggi: 31),
             levelChip,
           ],
         ),
@@ -856,15 +856,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _stat(p.friends < 0 ? '-' : '${p.friends}', 'TEMAN'),
+                  child: _stat(
+                    p.friends < 0 ? '-' : _ringkas(p.friends),
+                    'TEMAN',
+                    KyoraIcons.groups,
+                  ),
                 ),
                 Expanded(
                   child: _stat(
                     (_affinity?.visible ?? false) ? '${hubungan.length}' : '-',
                     'HUBUNGAN',
+                    KyoraIcons.favorite,
                   ),
                 ),
-                Expanded(child: _stat('${p.comments}', 'KOMENTAR')),
+                Expanded(
+                  child: _stat(
+                    _ringkas(p.comments),
+                    'KOMENTAR',
+                    KyoraIcons.comment,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -878,11 +889,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               children: [
                 Expanded(
                   child: _stat(
-                    xp == null ? '-' : '${levelDariXp(xp)}',
+                    xp == null ? '-' : _ringkas(levelDariXp(xp)),
                     'LEVEL',
+                    KyoraIcons.star,
                   ),
                 ),
-                Expanded(child: _stat(xp?.toString() ?? '-', 'EXP')),
+                Expanded(
+                  child: _stat(
+                    xp == null ? '-' : _ringkas(xp),
+                    'EXP',
+                    KyoraIcons.whatshot,
+                  ),
+                ),
               ],
             ),
           ],
@@ -891,17 +909,29 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     ),
   );
 
-  Widget _stat(String nilai, String label) => Padding(
+  /// 1499999999 → "1,5M" supaya panel stat tidak berantakan.
+  String _ringkas(int n) {
+    if (n < 10000) return '$n';
+    String satu(double v) =>
+        v.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
+    if (n < 1000000) return '${satu(n / 1000)}K';
+    if (n < 1000000000) return '${satu(n / 1000000)}M';
+    return '${satu(n / 1000000000)}B';
+  }
+
+  Widget _stat(String nilai, String label, IconData ikon) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Column(
       children: [
+        Icon(ikon, size: 15, color: K.accent),
+        const SizedBox(height: 3),
         Text(
           nilai,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: K.text,
-            fontSize: 18,
+            fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -910,7 +940,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 11),
+          style: const TextStyle(
+            color: K.muted,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .6,
+          ),
         ),
       ],
     ),
@@ -1361,12 +1396,113 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ],
               ),
             ),
+          // List full per jenis: selalu tampil walau kosong.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            child: Column(
+              children: [
+                for (final kind in AffinityKind.semua)
+                  _barisJenisAfinitas(
+                    kind,
+                    hubungan.where((e) => e.kind.wire == kind.wire).toList(),
+                  ),
+              ],
+            ),
+          ),
           if (!self && a != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
               child: _aksiAfinitas(p, a),
             ),
         ],
+      ),
+    );
+  }
+
+  /// Satu baris jenis afinitas di Overview: ikon, label, isi/nama,
+  /// dan jumlah slot — tampil juga saat belum ada yang mengisi.
+  Widget _barisJenisAfinitas(AffinityKind kind, List<AffinityEntry> isi) {
+    final warna = gayaAfinitas(kind).$1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: warna.withValues(alpha: isi.isEmpty ? .05 : .1),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: warna.withValues(alpha: .16),
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: IkonRelasiAfinitas(kind, ukuran: 17)),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kind.label,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    isi.isEmpty
+                        ? 'Belum ada'
+                        : isi.map((e) => e.name).join(', '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isi.isEmpty ? K.muted : warna,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isi.isNotEmpty) ...[
+              for (final e in isi.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: GestureDetector(
+                    onTap: () => _bukaProfil(e.userId),
+                    child: FramedAvatar(
+                      url: e.avatarUrl,
+                      size: 30,
+                      frameId: e.avatarFrame,
+                      userId: e.userId,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: warna.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: Text(
+                '${isi.length}/${kind.limit}',
+                style: TextStyle(
+                  color: warna,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
