@@ -460,7 +460,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     p.displayName,
                     id: idWarnaNama(p.avatarFrame),
                     cadangan: K.text,
-                    ukuran: 26,
+                    ukuran: 27,
                     fontWeight: FontWeight.w800,
                     textAlign: TextAlign.center,
                   ),
@@ -611,7 +611,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       textAlign: TextAlign.center,
       maxLines: 6,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: K.text, fontSize: 13, height: 18 / 13),
+      style: const TextStyle(color: K.text, fontSize: 13.5, height: 1.45),
     );
   }
 
@@ -782,13 +782,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => _bukaProfil(pasangan.userId),
         child: Ink(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0x0DFFFFFF),
-            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                pink.withValues(alpha: .22),
+                pink.withValues(alpha: .06),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             children: [
@@ -833,8 +840,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -.2,
                       ),
                     ),
                     if (sejak > 0)
@@ -852,8 +860,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       '${hitungHariSejakProfil(sejak)}',
                       style: TextStyle(
                         color: pink,
-                        fontSize: 22,
+                        fontSize: 24,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -.5,
                       ),
                     ),
                     Text(
@@ -885,7 +894,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       Icons.people_alt_rounded,
                       const Color(0xFF60A5FA),
                       p.friends < 0 ? '-' : _ringkas(p.friends),
-                      'TEMAN',
+                      'Teman',
                       '',
                     ),
                   ),
@@ -897,7 +906,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       p.createdAt > 0
                           ? '${hitungHariSejakProfil(p.createdAt)}'
                           : '-',
-                      'HARI BERGABUNG',
+                      'Hari bergabung',
                       p.createdAt > 0
                           ? tanggalRingkasProfil(p.createdAt)
                           : '',
@@ -909,9 +918,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0x0DFFFFFF),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: K.hairlineSoft),
+                  color: const Color(0x0AFFFFFF),
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: Row(
                   children: [
@@ -920,7 +928,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         Icons.military_tech_rounded,
                         K.gold,
                         xp == null ? '-' : '${levelDariXp(xp)}',
-                        'LEVEL',
+                        'Level',
                       ),
                     ),
                     Expanded(
@@ -928,7 +936,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         Icons.bolt_rounded,
                         const Color(0xFFA78BFA),
                         xp == null ? '-' : _ringkas(xp),
-                        'EXP',
+                        'Exp',
                       ),
                     ),
                     Expanded(
@@ -936,7 +944,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         Icons.chat_bubble_rounded,
                         const Color(0xFFFB923C),
                         _ringkas(p.comments),
-                        'KOMEN',
+                        'Komen',
                       ),
                     ),
                     Expanded(
@@ -946,7 +954,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         (_affinity?.visible ?? false)
                             ? '${hubungan.length}'
                             : '-',
-                        'HUBUNGAN',
+                        'Hubungan',
                       ),
                     ),
                   ],
@@ -966,9 +974,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   ) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0x0DFFFFFF),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [warna.withValues(alpha: .13), warna.withValues(alpha: .04)],
+      ),
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: K.hairlineSoft),
     ),
     child: Row(
       children: [
@@ -992,8 +1003,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.text,
-                  fontSize: 17,
+                  fontSize: 19,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -.4,
                 ),
               ),
               Text(
@@ -1002,9 +1014,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: K.muted,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .5,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               if (sub.isNotEmpty)
@@ -1047,8 +1058,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: K.text,
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -.3,
                   ),
                 ),
               ),
@@ -1061,9 +1073,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: K.muted,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .5,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -1271,7 +1282,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             colors: [K.surface, K.accent.withValues(alpha: .18)],
           ),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: K.hairlineSoft),
         ),
         child: InkWell(
           onTap: () => openEpisodeSlug(
@@ -2112,12 +2122,8 @@ class _DialogMuteState extends State<_DialogMute> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 7),
               decoration: BoxDecoration(
+                color: aktif ? warna.withValues(alpha: .12) : null,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: aktif
-                      ? warna.withValues(alpha: .6)
-                      : Colors.white.withValues(alpha: .10),
-                ),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -2151,7 +2157,6 @@ class _DialogMuteState extends State<_DialogMute> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: K.rose.withValues(alpha: .16),
-                  border: Border.all(color: K.rose.withValues(alpha: .35)),
                 ),
                 child: Icon(KyoraIcons.lock, color: K.rose, size: 18),
               ),

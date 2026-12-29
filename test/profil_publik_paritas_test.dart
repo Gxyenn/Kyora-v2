@@ -363,12 +363,12 @@ void main() {
       expect(find.text('TOP LEVEL 1'), findsOneWidget);
       expect(find.text('MEMBER'), findsNothing);
       for (final label in [
-        'TEMAN',
-        'HUBUNGAN',
-        'KOMEN',
-        'EXP',
-        'LEVEL',
-        'HARI BERGABUNG',
+        'Teman',
+        'Hubungan',
+        'Komen',
+        'Exp',
+        'Level',
+        'Hari bergabung',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
