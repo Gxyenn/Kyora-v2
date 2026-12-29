@@ -289,7 +289,6 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
       },
     );
   }
-
 }
 
 /// Lencana kecil "GIF" di sudut gelembung gambar/stiker beranimasi,
@@ -323,15 +322,15 @@ String _kunciStiker(String url) =>
     ).firstMatch(url)?.group(0)?.toLowerCase() ??
     url.trim();
 
-/// Popup kecil saat stiker terkirim diketuk (global/DM/pengumuman/clan):
-/// gambar, tombol simpan ke koleksi pribadi (`POST /stiker`, idempoten),
-/// tanda "Tersimpan" bila sudah ada, dan tombol tutup.
+/// Menu bawah saat stiker/GIF terkirim diketuk (global/DM/pengumuman/clan),
+/// segaya menu Balas/Hapus: simpan ke koleksi pribadi (`POST /stiker`,
+/// idempoten), dengan tanda centang hijau bila sudah tersimpan.
 Future<void> tampilkanPopupStiker(BuildContext context, String url) async {
   if (url.trim().isEmpty) return;
-  await showDialogHalus<void>(
-    context: context,
-    builder: (_) =>
-        _PopupStiker(url: url, cloud: context.read<AppState>().cloud),
+  final cloud = context.read<AppState>().cloud;
+  await showKyoraSheet<void>(
+    context,
+    builder: (_) => _PopupStiker(url: url, cloud: cloud),
   );
 }
 
@@ -386,152 +385,23 @@ class _PopupStikerState extends State<_PopupStiker> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Colors.transparent,
-    insetPadding: const EdgeInsets.all(32),
-    child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: .85, end: 1),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 280),
-      curve: Curves.easeOutBack,
-      builder: (context, skala, anak) =>
-          Transform.scale(scale: skala, child: anak),
-      child: Container(
-        width: 280,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: K.sheetSurface,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [
-            BoxShadow(
-              color: K.accent.withValues(alpha: .28),
-              blurRadius: 36,
-            ),
-          ],
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                children: [
-                  Container(
-                    height: 210,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      gradient: RadialGradient(
-                        colors: [
-                          K.accent.withValues(alpha: .34),
-                          K.accent.withValues(alpha: .05),
-                        ],
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(22),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: CachedNetworkImage(
-                        imageUrl: resolveMediaUrl(widget.url),
-                        fit: BoxFit.contain,
-                        memCacheWidth: mungkinBeranimasi(widget.url)
-                            ? null
-                            : 660,
-                        errorWidget: (_, _, _) => const Center(
-                          child: Icon(KyoraIcons.brokenImage, color: K.muted),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton(
-                      tooltip: 'Tutup',
-                      onPressed: () => Navigator.pop(context),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black.withValues(alpha: .35),
-                      ),
-                      icon: const Icon(
-                        KyoraIcons.close,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _tersimpan
-                    ? 'Sudah ada di koleksimu'
-                    : 'Simpan ke koleksi stikermu?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: _tersimpan ? null : K.primaryBrush,
-                    color: _tersimpan
-                        ? K.success.withValues(alpha: .18)
-                        : null,
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: _menyimpan || _tersimpan ? null : _simpan,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (_menyimpan)
-                            const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          else if (_tersimpan)
-                            const Icon(
-                              KyoraIcons.bookmark,
-                              size: 19,
-                              color: K.success,
-                            )
-                          else
-                            const KyoraEditIcon(EditIkon.simpan, size: 22),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              _tersimpan
-                                  ? 'Tersimpan di koleksi'
-                                  : 'Simpan ke koleksi',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _tersimpan ? K.success : Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => ListTile(
+    leading: _menyimpan
+        ? const SizedBox(
+            width: K.ikonAksi,
+            height: K.ikonAksi,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(
+            _tersimpan ? KyoraIcons.checkCircle : KyoraIcons.bookmarkBorder,
+            size: K.ikonAksi,
+            color: _tersimpan ? K.success : K.secondaryText,
           ),
-        ),
-      ),
+    title: Text(
+      _tersimpan ? 'Tersimpan di koleksi' : 'Simpan ke koleksi',
+      style: _tersimpan ? const TextStyle(color: K.success) : null,
     ),
+    onTap: _menyimpan || _tersimpan ? null : _simpan,
   );
 }
 

@@ -366,7 +366,7 @@ void main() {
         hasLength(1),
       );
       expect(find.text('Tersimpan di koleksi'), findsOneWidget);
-      await tester.tap(find.byTooltip('Tutup'));
+      await tester.tapAt(const Offset(10, 10));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -395,7 +395,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('Simpan ke koleksi'), findsOneWidget);
-      await tester.tap(find.byTooltip('Tutup'));
+      await tester.tapAt(const Offset(10, 10));
       await tester.pump();
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -506,6 +506,5 @@ void main() {
         isNull,
       );
     });
-
   });
 }
