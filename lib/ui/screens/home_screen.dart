@@ -1177,7 +1177,7 @@ class _FeaturedBrowseCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Poster(anime.poster, label: judul(anime)),
+            Poster(anime.poster, slug: anime.slug, label: judul(anime)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

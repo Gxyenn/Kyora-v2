@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../core/title_pref.dart';
 import '../../data/media_upload.dart';
 import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../theme.dart';
 import 'kyora_komponen.dart';
 import 'kyora_logo.dart';
@@ -384,8 +386,12 @@ class Poster extends StatefulWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.label = 'Poster anime',
+    this.slug = '',
   });
   final String url, label;
+
+  /// Bila diisi dan [url] kosong/gagal, poster diambil dari detail judul ini.
+  final String slug;
   final double? width, height;
   final BoxFit fit;
 
@@ -411,19 +417,53 @@ class _PosterState extends State<Poster> {
   Timer? _jadwal;
   Timer? _pengawas;
 
+  /// Poster dari detail, dipakai bila URL dari daftar tidak bisa dimuat.
+  String? _pengganti;
+  bool _sudahCari = false;
+  static final Map<String, String> _posterDetail = {};
+
+  String get _url => _pengganti ?? _posterDetail[widget.slug] ?? widget.url;
+
   bool get _bisaDimuat =>
-      widget.url.startsWith('http://') || widget.url.startsWith('https://');
+      _url.startsWith('http://') || _url.startsWith('https://');
+
+  Future<void> _cariPengganti() async {
+    final slug = widget.slug;
+    if (slug.isEmpty || _sudahCari) return;
+    _sudahCari = true;
+    try {
+      final detail = await context.read<AppState>().catalog.detail(slug);
+      final baru = detail.anime.poster;
+      if (!mounted || widget.slug != slug || baru.isEmpty || baru == _url) {
+        return;
+      }
+      _posterDetail[slug] = baru;
+      _jadwal?.cancel();
+      _jadwal = null;
+      setState(() {
+        _pengganti = baru;
+        _ulang = 0;
+        _tampil = false;
+      });
+      _awasi();
+    } catch (_) {
+      // Detail tidak tersedia; percobaan ulang URL asli tetap berjalan.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _awasi();
+    if (!_bisaDimuat) unawaited(_cariPengganti());
   }
 
   @override
   void didUpdateWidget(Poster old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) {
+    if (old.url != widget.url || old.slug != widget.slug) {
+      _pengganti = null;
+      _sudahCari = false;
       _jadwal?.cancel();
       _jadwal = null;
       _ulang = 0;
@@ -448,7 +488,8 @@ class _PosterState extends State<Poster> {
 
   void _jadwalkanUlang() {
     if (_tampil || _jadwal != null) return;
-    final url = widget.url;
+    unawaited(_cariPengganti());
+    final url = _url;
     _jadwal = Timer(Duration(seconds: _ulang < 4 ? 2 << _ulang : 30), () async {
       try {
         await CachedNetworkImage.evictFromCache(url);
@@ -462,7 +503,7 @@ class _PosterState extends State<Poster> {
       } catch (_) {
         // Cache tidak bisa dibersihkan; tetap coba muat lagi.
       }
-      if (!mounted || widget.url != url) return;
+      if (!mounted || _url != url) return;
       setState(() {
         _jadwal = null;
         _ulang++;
@@ -473,7 +514,7 @@ class _PosterState extends State<Poster> {
 
   @override
   Widget build(BuildContext context) {
-    final url = widget.url;
+    final url = _url;
     final width = widget.width;
     // Kerangka saat memuat; ikon hanya bila memang tidak ada gambar
     // atau semua percobaan gagal, supaya tidak berkedip saat memuat.
@@ -789,7 +830,7 @@ class AnimeTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(color: K.surface),
-                      Poster(anime.poster, label: judul(anime)),
+                      Poster(anime.poster, slug: anime.slug, label: judul(anime)),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -982,7 +1023,7 @@ class KartuUpdate extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Poster(anime.poster, label: judul(anime)),
+                        Poster(anime.poster, slug: anime.slug, label: judul(anime)),
                         if (ep != null)
                           Positioned(
                             left: 9,
@@ -1271,7 +1312,12 @@ class AnimeListRow extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Poster(anime.poster, width: 116, label: judul(anime)),
+                    Poster(
+                      anime.poster,
+                      slug: anime.slug,
+                      width: 116,
+                      label: judul(anime),
+                    ),
                     if (index != null)
                       Positioned(
                         left: 0,
