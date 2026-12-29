@@ -350,12 +350,12 @@ class _Baris extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           // Sayap bingkai meluber jauh dari foto, jadi ruangnya dibuat
           // lebih besar daripada foto supaya tidak terpotong/bertumpuk.
           SizedBox(
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             child: data == null
                 ? null
                 : Center(
@@ -370,7 +370,7 @@ class _Baris extends StatelessWidget {
                           ),
                   ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Expanded(
             child: NamaBercentangPapan(
               nama: data?.nama ?? '—',
