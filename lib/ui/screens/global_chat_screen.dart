@@ -788,7 +788,10 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         child: Column(
           children: [
             _header(pad, owner),
-            if (widget.peer == null && !_modeClan && _onlineGlobal != null)
+            if (widget.peer == null &&
+                !_modeClan &&
+                !(_room?.isAnnouncement ?? false) &&
+                _onlineGlobal != null)
               Padding(
                 padding: EdgeInsets.fromLTRB(pad + 6, 0, pad, 4),
                 child: Row(
@@ -933,7 +936,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
     child: Row(
       children: [
-        if (widget.peer != null)
+        if (widget.peer != null || (_room?.isAnnouncement ?? false))
           IconButton(
             tooltip: 'Kembali',
             onPressed: () => Navigator.of(context).maybePop(),
@@ -945,6 +948,18 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           ),
         if (widget.peer != null)
           Expanded(child: _identitasDm())
+        else if (_room?.isAnnouncement ?? false)
+          // Pengumuman halaman sendiri (dibuka dari banner Beranda).
+          const Expanded(
+            child: Text(
+              'Pengumuman',
+              style: TextStyle(
+                color: K.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          )
         else
           Expanded(
             child: Container(
@@ -955,7 +970,8 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               ),
               child: Row(
                 children: [
-                  for (final room in _rooms) _tab(room),
+                  for (final room in _rooms)
+                    if (!room.isAnnouncement) _tab(room),
                   if (_clanSaya != null)
                     Expanded(
                       child: TextButton(
@@ -1032,7 +1048,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     } catch (_) {}
   }
 
-  /// Chat clan tampil di tempat, seperti pindah ke room Pengumuman.
+  /// Chat clan tampil di tempat, seperti pindah room.
   void _bukaChatClan() {
     final me = _clanSaya;
     final clan = me?.clan;

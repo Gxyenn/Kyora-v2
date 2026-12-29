@@ -18,6 +18,7 @@ import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
 import '../widgets/chat_ticker.dart';
 import 'global_chat_screen.dart';
+import '../widgets/banner_pengumuman.dart';
 import 'notifications_screen.dart';
 import 'premium_screen.dart';
 import 'search_screen.dart';
@@ -29,8 +30,8 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 
 /// Beranda Kyora — port `HomeScreen.kt`.
 ///
-/// Header akun (avatar + nama + angka riwayat/bookmark), kolom pencarian pil
-/// dengan tombol "Cari", hero populer bergiliran (`FeaturedBrowseCard`),
+/// Header akun (avatar + nama + angka riwayat/bookmark), tombol cari, banner
+/// pengumuman, hero populer bergiliran (`FeaturedBrowseCard`),
 /// kartu genre warna-warni + lembar semua genre, seksi Update Terbaru
 /// (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
 /// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
@@ -196,6 +197,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadUnread();
   }
 
+  Future<void> _openPengumuman(String roomId) =>
+      openPage(context, GlobalChatScreen(roomId: roomId));
+
   Future<void> _openChatManager() async {
     await openPage(context, const ChatManagerScreen());
     if (mounted) await _loadUnread();
@@ -246,6 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _HomeHeader(
                   user: app.user,
                   onProfile: widget.onProfile,
+                  onSearch: widget.onSearch,
                   unread: _unread,
                   onChat: _openChatManager,
                   notifUnread: app.notifUnread,
@@ -254,15 +259,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: K.space16),
-            MasukHalus(
-              urutan: 1,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                child: _KyoraSearchBar(onTap: widget.onSearch),
-              ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: BannerPengumuman(onOpen: _openPengumuman),
             ),
             if (heroItems.isNotEmpty) ...[
-              const SizedBox(height: K.space12),
               MasukHalus(
                 urutan: 2,
                 child: Padding(
@@ -271,7 +272,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ] else if (_loadingOngoing) ...[
-              const SizedBox(height: K.space12),
               MasukHalus(
                 urutan: 2,
                 child: Padding(
@@ -699,6 +699,7 @@ class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.user,
     required this.onProfile,
+    required this.onSearch,
     required this.unread,
     required this.onChat,
     required this.notifUnread,
@@ -706,7 +707,7 @@ class _HomeHeader extends StatelessWidget {
   });
 
   final UserProfile? user;
-  final VoidCallback onProfile;
+  final VoidCallback onProfile, onSearch;
   final int unread;
   final Future<void> Function() onChat;
   final int notifUnread;
@@ -750,6 +751,7 @@ class _HomeHeader extends StatelessWidget {
                       Text(
                         sapaanWaktu(DateTime.now()),
                         maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: K.muted, fontSize: 12),
                       ),
                     ],
@@ -760,6 +762,20 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Cari',
+          constraints: const BoxConstraints.tightFor(
+            width: K.sentuhMin,
+            height: K.sentuhMin,
+          ),
+          padding: EdgeInsets.zero,
+          onPressed: onSearch,
+          icon: const Icon(
+            KyoraIcons.search,
+            size: K.ikonAksi + 4,
+            color: K.text,
+          ),
+        ),
         _TombolHeader(
           ikon: IkonKyora.tukar,
           ukuran: K.ikonAksi + 3,
@@ -770,14 +786,12 @@ class _HomeHeader extends StatelessWidget {
             if (pilih != null) await app.setContentMode(pilih);
           },
         ),
-        const SizedBox(width: 6),
         _TombolHeader(
           ikon: IkonKyora.lonceng,
           tooltip: 'Notifikasi',
           lencana: notifUnread,
           onTap: onNotifications,
         ),
-        const SizedBox(width: 6),
         _TombolHeader(
           ikon: IkonKyora.obrolan,
           tooltip: 'Chat',
@@ -849,62 +863,6 @@ class _TombolHeaderState extends State<_TombolHeader> {
           widget.ikon,
           size: widget.ukuran,
           aktif: _ditekan || _terbuka,
-        ),
-      ),
-    ),
-  );
-}
-
-/// Kolom pencarian beranda — port `KyoraSearchBar` di `HomeScreen.kt`.
-class _KyoraSearchBar extends StatelessWidget {
-  const _KyoraSearchBar({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Cari anime, genre, atau judul',
-    child: Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 50),
-          padding: EdgeInsets.only(left: 18, right: 6, top: 6, bottom: 6),
-          child: Row(
-            children: [
-              const Icon(KyoraIcons.search, color: K.muted, size: 20),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Text(
-                  'Cari anime, genre, atau judul…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: K.muted, fontSize: 13),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Text(
-                  'Cari',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     ),

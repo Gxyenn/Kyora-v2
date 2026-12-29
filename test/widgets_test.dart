@@ -217,7 +217,7 @@ void main() {
       ),
     );
     expect(find.text('Nakama Uji'), findsOneWidget);
-    expect(find.text('Cari anime, genre, atau judul…'), findsOneWidget);
+    expect(find.byTooltip('Cari'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox.shrink());
