@@ -158,6 +158,12 @@ const ukiranTukangClan = <List<String>>[
 /// Style awal belum bersayap: yang menjorok hanya bingkai medali
 /// (1,03r), jadi ruangnya kecil supaya badge tidak terlihat
 /// menjorok masuk dari sisi kiri baris identitas.
+/// Progres lingkaran badge dalam satu style (50 level): buletnya
+/// tidak full — busurnya memanjang mengikuti level, penuh tepat
+/// sebelum naik style berikutnya.
+double progresLingkaranClan(int level) =>
+    level <= 1 ? .04 : (((level - 1) % 50) + 1) / 50;
+
 double ruangSayapClan(double tinggi, int style) => style < 2
     ? tinggi * .012
     : tinggi * (.1 + .2 * style.clamp(0, 19) / 19);
@@ -356,6 +362,7 @@ void gambarMedaliLevel(
   required int style,
   required Color warna,
   required Path Function(String) bacaPath,
+  int level = 0,
   void Function()? isiTengah,
 }) {
   final s = style.clamp(0, 19);
@@ -447,6 +454,25 @@ void gambarMedaliLevel(
         colors: [Color.lerp(warna, Colors.black, .6)!, pekat],
       ).createShader(Rect.fromCircle(center: pusat, radius: r * .74)),
   );
+  // Lingkaran progres level: jalur redup penuh, busur terang
+  // sepanjang progres level dalam style ini (tidak selalu full).
+  if (level > 0) {
+    final kotakLingkaran = Rect.fromCircle(center: pusat, radius: r * .97);
+    canvas.drawArc(
+      kotakLingkaran,
+      0,
+      math.pi * 2,
+      false,
+      _garis(terang.withValues(alpha: .18), r * .09),
+    );
+    canvas.drawArc(
+      kotakLingkaran,
+      -math.pi / 2,
+      math.pi * 2 * progresLingkaranClan(level),
+      false,
+      _garis(terang, r * .09),
+    );
+  }
   canvas.drawArc(
     Rect.fromCircle(center: pusat, radius: r * .79),
     math.pi * 1.1,

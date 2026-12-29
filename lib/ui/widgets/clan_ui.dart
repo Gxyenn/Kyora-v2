@@ -858,16 +858,18 @@ class MedaliEmblem extends StatelessWidget {
         _motifEmblem(emblem, indeks),
         warnaAktif,
         mahkota || indeks.clamp(0, 4) >= 2 && tier.trim().isNotEmpty,
+        level,
       ),
     );
   }
 }
 
 class _Medali extends CustomPainter {
-  _Medali(this.motif, this.warna, this.mahkota);
+  _Medali(this.motif, this.warna, this.mahkota, this.level);
   final String motif;
   final Color warna;
   final bool mahkota;
+  final int level;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -878,13 +880,29 @@ class _Medali extends CustomPainter {
       s * .48,
       Paint()..color = Color.lerp(warna, Colors.black, .68)!,
     );
-    canvas.drawCircle(
-      pusat,
-      s * .46,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * .075
-        ..color = Color.lerp(warna, Colors.white, .5)!,
+    // Buletnya tidak full: jalur redup + busur terang sepanjang
+    // progres level dalam style ini (50 level per style).
+    final kotakLingkaran = Rect.fromCircle(center: pusat, radius: s * .46);
+    Paint garisLingkaran(Color c) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = s * .075
+      ..color = c;
+    canvas.drawArc(
+      kotakLingkaran,
+      0,
+      math.pi * 2,
+      false,
+      garisLingkaran(
+        Color.lerp(warna, Colors.white, .5)!.withValues(alpha: .18),
+      ),
+    );
+    canvas.drawArc(
+      kotakLingkaran,
+      -math.pi / 2,
+      math.pi * 2 * progresLingkaranClan(level),
+      false,
+      garisLingkaran(Color.lerp(warna, Colors.white, .5)!),
     );
     _gambarMotif(canvas, motif, pusat, s * .3, warna, 0);
     if (mahkota) {
@@ -904,7 +922,10 @@ class _Medali extends CustomPainter {
 
   @override
   bool shouldRepaint(_Medali o) =>
-      o.motif != motif || o.warna != warna || o.mahkota != mahkota;
+      o.motif != motif ||
+      o.warna != warna ||
+      o.mahkota != mahkota ||
+      o.level != level;
 }
 
 /// Plat nama clan (`LencanaClanBadge` ClanBanner.kt): medali bundar
@@ -968,6 +989,7 @@ class PlatClan extends StatelessWidget {
 
   _PlatClanPainter _pelukis(double? fase) => _PlatClanPainter(
     style: _indeksStyle,
+    level: level,
     logo: _logo.isEmpty ? '' : _motifEmblem(_logo, _indeksStyle),
     warnaDasar: _warnaDasar,
     gaya: _gaya,
@@ -1075,12 +1097,14 @@ class PlatClan extends StatelessWidget {
 class _PlatClanPainter extends CustomPainter {
   _PlatClanPainter({
     required this.style,
+    required this.level,
     required this.logo,
     required this.warnaDasar,
     required this.gaya,
     required this.fase,
   });
   final int style;
+  final int level;
   final String logo;
   final Color warnaDasar;
   final _GayaWarna? gaya;
@@ -1165,6 +1189,7 @@ class _PlatClanPainter extends CustomPainter {
       pusat: pusat,
       r: r,
       style: style,
+      level: level,
       warna: warnaDasar,
       bacaPath: bacaPath,
       isiTengah: logo.isEmpty
@@ -1176,6 +1201,7 @@ class _PlatClanPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PlatClanPainter o) =>
       o.style != style ||
+      o.level != level ||
       o.logo != logo ||
       o.warnaDasar != warnaDasar ||
       o.gaya != gaya ||
