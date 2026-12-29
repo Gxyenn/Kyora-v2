@@ -120,15 +120,24 @@ class _ChatTickerState extends State<ChatTicker> {
   @override
   Widget build(BuildContext context) {
     final chat = _latest;
-    return Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onOpen,
-        child: SizedBox(
-          height: 96,
-          child: AnimatedSwitcher(
+    // Banner tetap ukuran semula (84); bingkai avatar digambar
+    // meluber keluar kartu (overflow), bukan bannernya diperbesar.
+    return SizedBox(
+      height: 84,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Material(
+              color: K.surface,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(onTap: widget.onOpen),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 320),
             switchInCurve: Curves.easeOutQuart,
             transitionBuilder: (child, anim) => FadeTransition(
@@ -153,14 +162,17 @@ class _ChatTickerState extends State<ChatTicker> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
                       children: [
-                        // Ruang khusus supaya bingkai/sayap avatar tidak
-                        // terpotong tepi banner.
+                        // Slot tata letak tetap ringkas; avatar +
+                        // bingkainya meluber keluar banner ke segala
+                        // arah, jadi sayap/halo tidak terpotong.
                         SizedBox(
-                          width: 64,
-                          child: Center(
+                          width: 52,
+                          child: OverflowBox(
+                            maxWidth: 104,
+                            maxHeight: 112,
                             child: FramedAvatar(
                               url: chat.authorAvatar,
-                              size: 48,
+                              size: 64,
                               frameId: chat.authorAvatarFrame,
                               userId: chat.userId,
                             ),
@@ -269,8 +281,10 @@ class _ChatTickerState extends State<ChatTicker> {
                       ],
                     ),
                   ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
