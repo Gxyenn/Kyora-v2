@@ -733,7 +733,13 @@ class RuangKyroomState extends State<RuangKyroom> {
                             _ukurAvatar();
                             return false;
                           },
-                          child: ListView(
+                          // Avatar mengalir horizontal lalu turun ke baris
+                          // berikutnya (grid), bukan satu kolom vertikal.
+                          child: GridView.extent(
+                            maxCrossAxisExtent: 92,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 6,
+                            childAspectRatio: 0.68,
                             padding: EdgeInsets.fromLTRB(pad, 4, pad, 12),
                             children: [
                               for (final a in room.anggota)
@@ -864,12 +870,12 @@ class _KursiSisa extends StatelessWidget {
   final int sisa;
 
   @override
-  Widget build(BuildContext context) => Row(
-    spacing: 8,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
       SizedBox(
         width: 80,
-        height: 64,
+        height: 80,
         child: Center(
           child: Container(
             width: 44,
@@ -959,8 +965,8 @@ class _KartuAnggotaState extends State<_KartuAnggota>
     return GestureDetector(
       onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
-      child: Row(
-        spacing: 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedBuilder(
             animation: _guncang,
@@ -1017,17 +1023,20 @@ class _KartuAnggotaState extends State<_KartuAnggota>
               ),
             ),
           ),
-          Flexible(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: NamaWarna(
               a.saya ? 'You' : a.nama,
               id: idWarnaNama(a.bingkai),
               cadangan: K.text,
               ukuran: 12.5,
               fontWeight: FontWeight.w700,
+              textAlign: TextAlign.center,
             ),
           ),
           if (widget.host)
             Container(
+              margin: const EdgeInsets.only(top: 3),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: K.gold.withValues(alpha: .18),

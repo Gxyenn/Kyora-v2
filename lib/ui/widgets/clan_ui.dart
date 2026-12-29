@@ -927,12 +927,18 @@ class PlatClan extends StatelessWidget {
     this.tinggi = 56,
     this.tier = '',
     this.warnaHex,
+    this.mentokKiri = false,
   });
   final String tag, emblem, tier;
   final Color warna;
   final String? warnaHex;
   final int level;
   final double tinggi;
+
+  /// Badan medali mentok sisi kiri kotak (sayap/ornamen boleh meluber
+  /// ke padding di sebelahnya), supaya deretan badge rata dengan
+  /// badge peran di atasnya seperti di chat/komentar.
+  final bool mentokKiri;
 
   int get _indeksStyle => tier.trim().isEmpty
       ? indeksStyleClanDariLevel(level)
@@ -999,7 +1005,7 @@ class PlatClan extends StatelessWidget {
     final lebarTeks = math.max(tinggi * .72, pengukur.width);
     final lebarTotal =
         ekstraKiri + diameter + jarakTag + lebarTeks + tinggi * .44 + ekor;
-    return SizedBox(
+    final plat = SizedBox(
       width: lebarTotal,
       height: tinggi,
       child: Stack(
@@ -1048,6 +1054,19 @@ class PlatClan extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (!mentokKiri) return plat;
+    // Lebar tata letak tidak memuat ruang sayap: badan medali mentok
+    // sisi kiri baris, sayapnya meluber ke padding sebelahnya.
+    // OverflowBox menjaga lukisan sayap tidak terpotong batas widget.
+    return SizedBox(
+      width: lebarTotal - ekstraKiri,
+      height: tinggi,
+      child: OverflowBox(
+        alignment: Alignment.centerRight,
+        maxWidth: lebarTotal,
+        child: plat,
       ),
     );
   }

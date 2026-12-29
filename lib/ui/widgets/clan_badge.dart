@@ -96,12 +96,16 @@ class PlatClanKetuk extends StatelessWidget {
     this.tier = '',
     this.warnaHex,
     this.sentuhMin = 0,
+    this.mentokKiri = false,
   });
   final String tag, emblem, clanId, userId, tier;
   final Color warna;
   final String? warnaHex;
   final int level;
   final double tinggi;
+
+  /// Badan medali mentok sisi kiri baris (lihat [PlatClan.mentokKiri]).
+  final bool mentokKiri;
 
   /// Area sentuh minimal; 0 berarti persis tinggi visual plat.
   final double sentuhMin;
@@ -129,6 +133,7 @@ class PlatClanKetuk extends StatelessWidget {
             tier: tier,
             level: level,
             tinggi: tinggi,
+            mentokKiri: mentokKiri,
           ),
         ),
       ),
@@ -148,10 +153,12 @@ class LencanaClanUser extends StatelessWidget {
     super.key,
     this.tinggi = 30,
     this.sentuhMin = 0,
+    this.mentokKiri = false,
   });
   final String userId;
   final double tinggi;
   final double sentuhMin;
+  final bool mentokKiri;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -171,6 +178,7 @@ class LencanaClanUser extends StatelessWidget {
         clanId: l.clanId,
         userId: userId,
         sentuhMin: sentuhMin,
+        mentokKiri: mentokKiri,
       );
     },
   );

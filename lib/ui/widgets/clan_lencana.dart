@@ -155,8 +155,12 @@ const ukiranTukangClan = <List<String>>[
 ];
 
 /// Ruang tambahan di kiri medali; sayap makin panjang tiap style.
-double ruangSayapClan(double tinggi, int style) =>
-    tinggi * (.1 + .2 * style.clamp(0, 19) / 19);
+/// Style awal belum bersayap: yang menjorok hanya bingkai medali
+/// (1,03r), jadi ruangnya kecil supaya badge tidak terlihat
+/// menjorok masuk dari sisi kiri baris identitas.
+double ruangSayapClan(double tinggi, int style) => style < 2
+    ? tinggi * .012
+    : tinggi * (.1 + .2 * style.clamp(0, 19) / 19);
 
 /// Panjang pita tambahan di kanan tag; bertambah tiap style.
 double ekorPitaClan(double tinggi, int style) =>

@@ -803,7 +803,7 @@ class _TabKoleksi extends StatelessWidget {
 }
 
 /// Kartu riwayat satu anime — port `HistoryRow` Kotlin: poster penuh
-/// sampai tepi kiri (lebar 92, tinggi min 124), lencana persen, judul,
+/// sampai tepi kiri (lebar 108, tinggi min 146), lencana persen, judul,
 /// episode lanjut, bilah progres, tombol putar/penanda pilih.
 class _KartuRiwayat extends StatelessWidget {
   const _KartuRiwayat({
@@ -833,7 +833,7 @@ class _KartuRiwayat extends StatelessWidget {
         .$5;
     return Material(
       color: selected ? warnaMode.withValues(alpha: 0.20) : K.kartuTipis,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: membuka && !selecting ? null : onTap,
@@ -843,9 +843,9 @@ class _KartuRiwayat extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 92,
+                width: 108,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 124),
+                  constraints: const BoxConstraints(minHeight: 146),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -863,7 +863,7 @@ class _KartuRiwayat extends StatelessWidget {
                       else
                         Poster(
                           entry.poster,
-                          width: 92,
+                          width: 108,
                           label: entry.animeTitle,
                         ),
                       Positioned(
@@ -914,7 +914,7 @@ class _KartuRiwayat extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -925,7 +925,7 @@ class _KartuRiwayat extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: K.text,
-                          fontSize: 14,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                           height: 1.3,
                         ),
@@ -975,8 +975,8 @@ class _KartuRiwayat extends StatelessWidget {
                 child: Center(
                   child: selecting
                       ? SizedBox(
-                          width: 36,
-                          height: 36,
+                          width: 40,
+                          height: 40,
                           child: Checkbox(
                             value: selected,
                             activeColor: warnaMode,
@@ -985,8 +985,8 @@ class _KartuRiwayat extends StatelessWidget {
                           ),
                         )
                       : Container(
-                          width: 36,
-                          height: 36,
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: K.accent.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(12),

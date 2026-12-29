@@ -375,7 +375,12 @@ class _ReaderScreenState extends State<ReaderScreen>
   void _langkahAuto(Duration lewat) {
     final detik = ((lewat - _autoSebelum).inMicroseconds / 1e6).clamp(0.0, 0.1);
     _autoSebelum = lewat;
-    if (!mounted || !_scroll.hasClients || _disentuh) return;
+    if (!mounted ||
+        !_scroll.hasClients ||
+        _disentuh ||
+        _tarikSlider != null) {
+      return;
+    }
     final maks = _scroll.position.maxScrollExtent;
     final berikut = _scroll.offset + lajuAutoDp[_setelan.kecepatan - 1] * detik;
     if (berikut < maks) {
@@ -432,6 +437,42 @@ class _ReaderScreenState extends State<ReaderScreen>
         _diAkhir = diAkhir;
       });
       _catatProgres();
+    }
+  }
+
+  /// Geser posisi baca mengikuti tarikan slider secara langsung
+  /// (pecahan halaman), bukan melompat saat jari dilepas.
+  void _geserIkutSlider(double v) {
+    if (_total == 0) return;
+    final nilai = v.clamp(0.0, (_total - 1).toDouble());
+    final i = nilai.floor();
+    final pecahan = nilai - i;
+    if (_vertikal) {
+      if (!_scroll.hasClients) return;
+      var atas = 0.0;
+      var tinggi = 0.0;
+      for (var j = 0; j <= i; j++) {
+        final box = _kunciHalaman[j].currentContext?.findRenderObject();
+        if (box is! RenderBox || !box.hasSize) return;
+        if (j < i) {
+          atas += box.size.height;
+        } else {
+          tinggi = box.size.height;
+        }
+      }
+      final maks = _scroll.position.maxScrollExtent;
+      _melompat = true;
+      _scroll.jumpTo((atas + tinggi * pecahan).clamp(0.0, maks));
+      _melompat = false;
+      if (i != _halamanKini) {
+        setState(() {
+          _halamanKini = i;
+          _diAkhir = i >= _total - 1;
+        });
+      }
+    } else if (_page.hasClients) {
+      _page.jumpTo(_page.position.viewportDimension * nilai);
+      if (i != _halamanKini) setState(() => _halamanKini = i);
     }
   }
 
@@ -1172,11 +1213,19 @@ class _ReaderScreenState extends State<ReaderScreen>
                       activeColor: K.primary,
                       onChanged: (v) {
                         setState(() => _tarikSlider = v);
+                        _geserIkutSlider(v);
                         _sentuh();
                       },
                       onChangeEnd: (v) {
+                        // Posisi sudah mengikuti tarikan; tinggal
+                        // sinkronkan halaman kini dan catat progres.
                         setState(() => _tarikSlider = null);
-                        unawaited(_lompatKeHalaman(v.toInt()));
+                        if (!_vertikal && _page.hasClients) {
+                          _page.jumpToPage(v.round());
+                        }
+                        _perbaruiHalamanDariScroll();
+                        _catatProgres();
+                        _sentuh();
                       },
                     ),
                   ),

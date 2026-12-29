@@ -1279,6 +1279,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: LencanaLevelUser(
+                    mentokKiri: true,
                     cloud: context.read<AppState>().cloud,
                     userId: msg.userId,
                     developer: msg.authorDeveloper,

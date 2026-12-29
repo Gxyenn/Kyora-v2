@@ -745,6 +745,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 ),
                 ?_clanRoleChip(m.role),
                 LencanaLevelUser(
+                  mentokKiri: true,
                   cloud: context.read<AppState>().cloud,
                   userId: m.userId,
                   developer: m.isDeveloper,

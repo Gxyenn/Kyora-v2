@@ -206,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Lembar Semua Genre — port `GenreBottomSheet` Kotlin: tinggi ±70%
   /// layar, kepala lencana Apps + "All Genres" + jumlah, chip membungkus
-  /// jarak 7 padding 12/8 font 12 SemiBold.
+  /// jarak 8 padding 16/11 font 14 SemiBold.
   void _showAllGenres() {
     if (_genres.isEmpty) return;
     showKyoraSheet<void>(
@@ -266,8 +266,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
+                            horizontal: 16,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
                             color: K.surface,
@@ -278,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             maxLines: 1,
                             style: const TextStyle(
                               color: K.text,
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1007,7 +1007,7 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre: padding 12/8, teks 12.5 SemiBold. Pil unggulan
+/// Satu pil genre: padding 16/11, teks 14.5 SemiBold. Pil unggulan
 /// "All Genres" berikon petak + isian aksen 16%; pil biasa permukaan
 /// kartu tanpa panah (chip bukan baris navigasi).
 class _GenrePill extends StatelessWidget {
@@ -1029,12 +1029,12 @@ class _GenrePill extends StatelessWidget {
       borderRadius: BorderRadius.circular(50),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (unggulan) ...[
-              Icon(KyoraIcons.apps, size: 13, color: K.accent),
+              Icon(KyoraIcons.apps, size: 16, color: K.accent),
               const SizedBox(width: 6),
             ],
             Text(
@@ -1042,7 +1042,7 @@ class _GenrePill extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color: unggulan ? K.accent : K.secondaryText,
-                fontSize: 12.5,
+                fontSize: 14.5,
                 fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
               ),
             ),

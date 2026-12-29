@@ -523,11 +523,16 @@ class LencanaLevelUser extends StatelessWidget {
     required this.userId,
     this.developer = false,
     this.besar = false,
+    this.mentokKiri = false,
   });
   final CloudApi cloud;
   final String userId;
   final bool developer;
   final bool besar;
+
+  /// Badge clan mentok sisi kiri baris identitas (chat/komentar),
+  /// rata dengan badge peran di baris yang sama/di atasnya.
+  final bool mentokKiri;
 
   @override
   Widget build(BuildContext context) {
@@ -539,7 +544,11 @@ class LencanaLevelUser extends StatelessWidget {
       children: [
         // Lebih tinggi daripada pil level: kotak badge juga memuat sayap
         // dan mahkota, jadi pitanya sendiri baru terlihat seukuran pil.
-        LencanaClanUser(userId, tinggi: besar ? 40 : 34),
+        LencanaClanUser(
+          userId,
+          tinggi: besar ? 40 : 34,
+          mentokKiri: mentokKiri,
+        ),
         _level(),
       ],
     );

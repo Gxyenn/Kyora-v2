@@ -123,6 +123,11 @@ Future<WarnaPoster?> muatWarnaPoster(String url) async {
 
 /// Poster yang diburamkan kuat di 40% atas layar, dilapisi warna dominannya
 /// lalu memudar; 60% di bawahnya latar asli Kyora.
+///
+/// Anti garis/banding: dekode poster tidak terlalu kecil (baris piksel
+/// hasil upscale terlihat sebagai garis horizontal), blur kuat, gradasi
+/// lapisan dibuat bertahap banyak titik, dan ditambah grain sangat tipis
+/// sebagai dither supaya transisi warna gelap tidak patah bertingkat.
 class LatarPoster extends StatelessWidget {
   const LatarPoster({super.key, required this.poster, required this.warna});
   final String poster;
@@ -152,18 +157,20 @@ class LatarPoster extends StatelessWidget {
                 ClipRect(
                   child: ImageFiltered(
                     imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 32,
-                      sigmaY: 32,
+                      sigmaX: 48,
+                      sigmaY: 48,
                       tileMode: TileMode.clamp,
                     ),
-                    // Lebar dekode kecil: hasil buramnya sama, GPU jauh ringan.
+                    // Dekode 256: cukup kecil untuk GPU, tapi baris
+                    // pikselnya tidak lagi terlihat sebagai garis
+                    // setelah dibentangkan selebar layar.
                     child: Image(
                       image: ResizeImage(
                         CachedNetworkImageProvider(
                           poster,
                           headers: headerGambarKyora,
                         ),
-                        width: 64,
+                        width: 256,
                       ),
                       fit: BoxFit.cover,
                       excludeFromSemantics: true,
@@ -176,12 +183,21 @@ class LatarPoster extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    // Banyak titik antara: transisi alpha mulus,
+                    // tidak patah jadi garis-garis bertingkat.
+                    stops: const [0, .25, .5, .75, 1],
                     colors: [
-                      warna.dasar.withValues(alpha: .58),
-                      warna.dasar.withValues(alpha: .82),
+                      warna.dasar.withValues(alpha: .52),
+                      warna.dasar.withValues(alpha: .62),
+                      warna.dasar.withValues(alpha: .72),
+                      warna.dasar.withValues(alpha: .8),
+                      warna.dasar.withValues(alpha: .86),
                     ],
                   ),
                 ),
+              ),
+              const Positioned.fill(
+                child: CustomPaint(painter: _GrainLatar()),
               ),
             ],
           ),
@@ -189,4 +205,32 @@ class LatarPoster extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Grain dither sangat tipis di atas latar poster: titik acak
+/// deterministik beralpha rendah memecah banding gradasi gelap
+/// tanpa terlihat sebagai tekstur kasar.
+class _GrainLatar extends CustomPainter {
+  const _GrainLatar();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Benih tetap: pola sama tiap frame, tidak berkedip saat scroll.
+    var benih = 0x2F6E2B1;
+    double acak() {
+      benih = (benih * 1103515245 + 12345) & 0x7FFFFFFF;
+      return benih / 0x7FFFFFFF;
+    }
+
+    final terang = Paint()..color = Colors.white.withValues(alpha: .016);
+    final gelap = Paint()..color = Colors.black.withValues(alpha: .02);
+    final jumlah = (size.width * size.height / 900).round().clamp(200, 1400);
+    for (var i = 0; i < jumlah; i++) {
+      final titik = Offset(acak() * size.width, acak() * size.height);
+      canvas.drawCircle(titik, .6, i.isEven ? terang : gelap);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GrainLatar old) => false;
 }

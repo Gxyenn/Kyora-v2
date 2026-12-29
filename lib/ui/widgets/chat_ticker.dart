@@ -127,7 +127,7 @@ class _ChatTickerState extends State<ChatTicker> {
       child: InkWell(
         onTap: widget.onOpen,
         child: SizedBox(
-          height: 84,
+          height: 96,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 320),
             switchInCurve: Curves.easeOutQuart,
@@ -153,13 +153,20 @@ class _ChatTickerState extends State<ChatTicker> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(
                       children: [
-                        FramedAvatar(
-                          url: chat.authorAvatar,
-                          size: 36,
-                          frameId: chat.authorAvatarFrame,
-                          userId: chat.userId,
+                        // Ruang khusus supaya bingkai/sayap avatar tidak
+                        // terpotong tepi banner.
+                        SizedBox(
+                          width: 64,
+                          child: Center(
+                            child: FramedAvatar(
+                              url: chat.authorAvatar,
+                              size: 48,
+                              frameId: chat.authorAvatarFrame,
+                              userId: chat.userId,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
