@@ -6,16 +6,11 @@ import 'package:kyora/ui/widgets/kyora_komponen.dart';
 void main() {
   group('token tema (Color.kt/StyleStore.kt/Theme.kt)', () {
     test('warna struktur persis Kotlin', () {
-      // Latar/popup ungu-navy gelap diturunkan dari aksen mode aktif:
-      // atas lebih terang dari bawah, sheet sama dengan kaca dialog.
-      expect(
-        K.latarAtas.computeLuminance(),
-        greaterThan(K.latarBawah.computeLuminance()),
-      );
-      expect(
-        K.latarAtasTengah.computeLuminance(),
-        greaterThan(K.latarTengah.computeLuminance()),
-      );
+      // Latar app palet statis sebelumnya; popup/navbar tetap ikut aksen.
+      expect(K.latarAtas, const Color(0xFF1C1A24));
+      expect(K.latarAtasTengah, const Color(0xFF1A1822));
+      expect(K.latarTengah, const Color(0xFF16151D));
+      expect(K.latarBawah, const Color(0xFF111017));
       expect(K.sheetSurface, K.kacaDialog);
       expect(K.navSurface.a, lessThan(1));
       expect(K.kartuTipis, const Color(0x0DFFFFFF));

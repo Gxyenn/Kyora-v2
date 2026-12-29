@@ -185,10 +185,8 @@ final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Latar & permukaan: ungu-navy gelap dalam seperti referensi pengguna
-  // (atas ±#2A2145, bawah ±#0D0B18 untuk aksen bawaan), diturunkan dari
-  // hue aksen mode aktif supaya ganti mode warna ikut mengubah latar,
-  // popup, dan navbar — lightness dikunci gelap, saturasi dibatasi.
+  // Latar app: palet statis sebelumnya (tidak ikut hue mode). Popup dan
+  // navbar di bawah tetap diturunkan dari hue aksen mode aktif.
   static Color _gelapMode(double terang, double jenuhMaks) {
     final hsl = HSLColor.fromColor(aksen.glowTopColor);
     return hsl
@@ -197,10 +195,10 @@ abstract final class K {
         .toColor();
   }
 
-  static Color get latarAtas => _gelapMode(.20, .42);
-  static Color get latarAtasTengah => _gelapMode(.175, .45);
-  static Color get latarTengah => _gelapMode(.145, .45);
-  static Color get latarBawah => _gelapMode(.075, .42);
+  static const Color latarAtas = Color(0xFF1C1A24);
+  static const Color latarAtasTengah = Color(0xFF1A1822);
+  static const Color latarTengah = Color(0xFF16151D);
+  static const Color latarBawah = Color(0xFF111017);
 
   /// Latar popup/dialog/sheet di mana pun: ungu gelap pekat ±#241B3D
   /// (aksen bawaan), mengikuti mode.
@@ -212,7 +210,7 @@ abstract final class K {
 
   /// Latar popup unduh dan menu pilihan: sedikit lebih terang dari sheet.
   static Color get lembarWarna => _gelapMode(.205, .44);
-  static Color get glassSurface => latarAtas;
+  static const Color glassSurface = latarAtas;
   static Color get glassNavSurface => navSurface;
 
   /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
@@ -375,20 +373,22 @@ abstract final class K {
 
   // Banyak titik antara hasil interpolasi warna yang sama: gradasi
   // gelap panjang tidak patah jadi garis-garis banding di layar.
-  static LinearGradient get latarGradient {
-    final atas = latarAtas;
-    final tengah = latarTengah;
-    final bawah = latarBawah;
-    Color campur(double t) => t <= .5
-        ? Color.lerp(atas, tengah, t * 2)!
-        : Color.lerp(tengah, bawah, (t - .5) * 2)!;
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      stops: const [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
-      colors: [for (var i = 0; i <= 8; i++) campur(i / 8)],
-    );
-  }
+  static const LinearGradient latarGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
+    colors: [
+      latarAtas,
+      Color(0xFF1B1923),
+      latarAtasTengah,
+      Color(0xFF18161F),
+      latarTengah,
+      Color(0xFF14131A),
+      Color(0xFF131218),
+      Color(0xFF121118),
+      latarBawah,
+    ],
+  );
 
   // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
   static const double space4 = 4;
