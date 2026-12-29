@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
-import '../../data/cloud_api.dart';
 import '../../data/media_upload.dart' show mungkinBeranimasi;
 import '../../data/models.dart';
 import '../../state/app_state.dart';
@@ -15,6 +14,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/chat_extras.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/level.dart';
 import 'public_profile_screen.dart';
@@ -291,7 +291,14 @@ class _CommentsSheetState extends State<CommentsSheet> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _PemilihStikerKomentar(cloud: app.cloud),
+      builder: (sheet) => SizedBox(
+        height: MediaQuery.sizeOf(sheet).height * .52,
+        child: PanelStikerGif(
+          jenisUpload: 'stiker',
+          hanyaKoleksi: true,
+          onSend: (url) => Navigator.of(sheet).pop(url),
+        ),
+      ),
     );
     if (url == null || url.isEmpty || !mounted) return;
     await _kirimIsi('#stk $url');
@@ -785,13 +792,13 @@ class _CommentsSheetState extends State<CommentsSheet> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Kirim stiker',
+                              tooltip: 'Stiker & GIF',
                               onPressed: _cooldown > 0 || _sending
                                   ? null
                                   : _pilihStiker,
                               icon: const Icon(
-                                KyoraIcons.sticker,
-                                size: 22,
+                                Icons.gif_box_rounded,
+                                size: 26,
                                 color: K.muted,
                               ),
                             ),
@@ -1346,144 +1353,6 @@ class _ActionLabel extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Pemilih stiker komentar: koleksi stiker milik pengguna (cache-first
-/// dari [CloudApi.stikerDaftar], jadi langsung tampil), grid datar
-/// tanpa kartu kaca. Ketuk stiker mengembalikan URL-nya ke pemanggil.
-class _PemilihStikerKomentar extends StatefulWidget {
-  const _PemilihStikerKomentar({required this.cloud});
-  final CloudApi cloud;
-
-  @override
-  State<_PemilihStikerKomentar> createState() => _PemilihStikerKomentarState();
-}
-
-class _PemilihStikerKomentarState extends State<_PemilihStikerKomentar> {
-  List<String> _stiker = const [];
-  bool _memuat = true;
-  String? _galat;
-
-  @override
-  void initState() {
-    super.initState();
-    _muat();
-  }
-
-  Future<void> _muat() async {
-    try {
-      final (list, _) = await widget.cloud.stikerDaftar();
-      if (!mounted) return;
-      setState(() {
-        _stiker = list;
-        _memuat = false;
-        _galat = null;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _memuat = false;
-        _galat = friendlyError(e);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bawah = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: bawah),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .52,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Drag handle digambar tema sheet (showDragHandle); jangan
-            // gambar lagi di sini supaya tidak dobel bertumpuk.
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 6, 18, 4),
-              child: Text(
-                'Stiker kamu',
-                style: TextStyle(
-                  color: K.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
-              child: Text(
-                'Ketuk stiker untuk mengirimnya sebagai komentar.',
-                style: TextStyle(color: K.muted, fontSize: 11),
-              ),
-            ),
-            Expanded(child: _isi()),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _isi() {
-    if (_memuat && _stiker.isEmpty) {
-      return const Center(
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      );
-    }
-    if (_galat != null && _stiker.isEmpty) {
-      return _CommentNote(
-        title: 'Stiker belum bisa dimuat',
-        subtitle: _galat!,
-        onRetry: () {
-          setState(() {
-            _memuat = true;
-            _galat = null;
-          });
-          _muat();
-        },
-      );
-    }
-    if (_stiker.isEmpty) {
-      return const _CommentNote(
-        title: 'Belum ada stiker',
-        subtitle:
-            'Simpan stiker dari chat atau buat stiker di panel stiker chat, '
-            'lalu stiker itu bisa dikirim di komentar.',
-      );
-    }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 16),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 84,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-      ),
-      itemCount: _stiker.length,
-      itemBuilder: (context, i) {
-        final url = _stiker[i];
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).pop(url),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              memCacheWidth: mungkinBeranimasi(url) ? null : 252,
-              placeholder: (_, _) => Container(color: K.elevated),
-              errorWidget: (_, _, _) =>
-                  const Icon(KyoraIcons.brokenImage, color: K.muted),
-            ),
-          ),
-        );
-      },
     );
   }
 }

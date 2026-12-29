@@ -1521,14 +1521,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       _pilGanti(
                         kualitas.isNotEmpty ? kualitas : 'HD',
                         'Ganti',
-                        () => _settings(bagian: 'resolusi'),
+                        (tombol) => _menuPil(tombol, server: false),
                       ),
                       if ((_video?.servers.length ?? 0) > 1) ...[
                         const SizedBox(width: 10),
                         _pilGanti(
                           'S${_video!.selectedServer}',
                           'Ganti Server',
-                          () => _settings(bagian: 'server'),
+                          (tombol) => _menuPil(tombol, server: true),
                         ),
                       ],
                       if (_tracks.isNotEmpty) ...[
@@ -1617,7 +1617,84 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       );
 
   /// Pil dengan bulatan nilai aktif di kiri (kualitas / server).
-  Widget _pilGanti(String nilai, String label, VoidCallback onTap) => Material(
+  /// Popup kecil yang muncul tepat di bawah tombol Ganti / Ganti Server.
+  Future<void> _menuPil(BuildContext tombol, {required bool server}) async {
+    final kotak = tombol.findRenderObject()! as RenderBox;
+    final layar =
+        Navigator.of(tombol).overlay!.context.findRenderObject()! as RenderBox;
+    final kiriAtas = kotak.localToGlobal(Offset.zero, ancestor: layar);
+    final opsi = <OpsiPemutar>[
+      if (server)
+        for (final sv in _video?.servers ?? const <VideoServer>[])
+          (
+            label: 'Server ${sv.nomor}',
+            terpilih: sv.nomor == _video?.selectedServer,
+            onTap: sv.available && sv.streams.isNotEmpty
+                ? () => _switchServer(sv.nomor)
+                : null,
+          )
+      else
+        for (final stream in [
+          ...?_video?.streams,
+        ]..sort(
+          (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+            angkaKualitasStream(a) ?? 0,
+          ),
+        ))
+          (
+            label: stream.quality,
+            terpilih: stream.url == _stream?.url,
+            onTap: () => _quality(stream),
+          ),
+    ];
+    final pilih = await showMenu<VoidCallback>(
+      context: tombol,
+      color: K.sheetSurface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      constraints: BoxConstraints(minWidth: kotak.size.width),
+      position: RelativeRect.fromLTRB(
+        kiriAtas.dx,
+        kiriAtas.dy + kotak.size.height + 6,
+        layar.size.width - kiriAtas.dx - kotak.size.width,
+        0,
+      ),
+      items: [
+        for (final o in opsi)
+          PopupMenuItem(
+            value: o.onTap,
+            enabled: o.onTap != null,
+            child: Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: Text(
+                    o.label,
+                    style: TextStyle(
+                      color: o.onTap == null ? K.muted : K.text,
+                      fontSize: 14,
+                      fontWeight: o.terpilih
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (o.terpilih)
+                  Icon(Icons.check_rounded, size: 18, color: K.accent),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (mounted) pilih?.call();
+  }
+
+  Widget _pilGanti(
+    String nilai,
+    String label,
+    ValueChanged<BuildContext> onTap,
+  ) => Builder(builder: (tombol) => _isiPilGanti(nilai, label, () => onTap(tombol)));
+
+  Widget _isiPilGanti(String nilai, String label, VoidCallback onTap) => Material(
     color: K.kartuTipis,
     borderRadius: BorderRadius.circular(50),
     clipBehavior: Clip.antiAlias,
@@ -2532,138 +2609,46 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     });
   }
 
-  /// Sheet daftar episode layar penuh persis `EpisodeSheet` Kotlin:
-  /// grid 4 kolom + tombol unduh di header.
+  /// Sheet daftar episode: kepala berikon + satu kartu per episode.
   void _episodeSheet() {
     _hideTimer?.cancel();
     final episodes = widget.detail.episodes;
-    showSheetHalus<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (dialogContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Daftar Episode',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Ketuk nomor untuk berpindah episode',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: .5),
-                            fontSize: 10.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: K.accent.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Text(
-                      '${episodes.length} EPS',
-                      style: TextStyle(
-                        color: K.accent,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
+    showKyoraSheet<void>(
+      context,
+      builder: (sheet) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheet).height * .7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            KepalaSheetPemutar(
+              ikon: Icons.playlist_play_rounded,
+              judul: 'Pilih episode',
+              subjudul: '${episodes.length} episode',
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: episodes.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final ep = episodes[i];
+                  return BarisPilihanPemutar(
+                    label: 'Episode ${ep.label}',
+                    terpilih: ep.slug == _episode.slug,
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      _switchEpisode(ep);
+                    },
+                  );
+                },
               ),
-              const SizedBox(height: 14),
-              for (var i = 0; i < episodes.length; i += 4)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      for (var j = 0; j < 4; j++) ...[
-                        if (j > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: i + j < episodes.length
-                              ? Builder(
-                                  builder: (_) {
-                                    final ep = episodes[i + j];
-                                    final aktif = ep.slug == _episode.slug;
-                                    return Material(
-                                      color: Colors.transparent,
-                                      borderRadius: BorderRadius.circular(14),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: Ink(
-                                        decoration: BoxDecoration(
-                                          color: aktif
-                                              ? K.accent.withValues(alpha: .22)
-                                              : Colors.white.withValues(
-                                                  alpha: .05,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                        ),
-                                        child: InkWell(
-                                          onTap: () {
-                                            Navigator.pop(dialogContext);
-                                            _switchEpisode(ep);
-                                          },
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 13,
-                                            ),
-                                            child: Text(
-                                              ep.label,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                color: aktif
-                                                    ? Colors.white
-                                                    : Colors.white.withValues(
-                                                        alpha: .85,
-                                                      ),
-                                                fontSize: 12.5,
-                                                fontWeight: aktif
-                                                    ? FontWeight.w800
-                                                    : FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ).then((_) {

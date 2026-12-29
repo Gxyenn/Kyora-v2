@@ -29,10 +29,14 @@ class PanelStikerGif extends StatefulWidget {
     required this.onSend,
     required this.jenisUpload,
     this.tanpaGif = false,
+    this.hanyaKoleksi = false,
   });
   final ValueChanged<String> onSend;
   final String jenisUpload;
   final bool tanpaGif;
+
+  /// Hanya stiker/GIF milik akun, tanpa simpanan lama di perangkat.
+  final bool hanyaKoleksi;
 
   @override
   State<PanelStikerGif> createState() => _PanelStikerGifState();
@@ -143,7 +147,7 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
 
   @override
   Widget build(BuildContext context) {
-    final simpananLama = widget.tanpaGif
+    final simpananLama = widget.tanpaGif || widget.hanyaKoleksi
         ? const <String>[]
         : context.watch<AppState>().savedGifs;
     final koleksi = <String>{..._stiker, ...simpananLama}.toList();
@@ -168,7 +172,7 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
                       ),
                     ),
                     Text(
-                      'Ketuk untuk kirim · tahan untuk hapus',
+                      'Tambah dari galeri · tahan untuk hapus',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: K.muted, fontSize: 10.5),
@@ -245,7 +249,7 @@ class _PanelStikerGifState extends State<PanelStikerGif> {
                     const Icon(KyoraIcons.plus, color: Colors.white, size: 24),
                   const SizedBox(height: 4),
                   const Text(
-                    'Buat',
+                    'Tambah',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11,

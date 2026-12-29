@@ -4,6 +4,7 @@ import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'pemutar_ui.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
 
@@ -26,7 +27,7 @@ class JudulUnduh extends StatelessWidget {
   );
 }
 
-/// Kepala sheet: poster kecil, judul anime, dan tombol tutup.
+/// Kepala sheet: ikon unduh bulat, judul, nama tontonan, dan tombol tutup.
 class KepalaUnduh extends StatelessWidget {
   const KepalaUnduh({
     super.key,
@@ -43,9 +44,14 @@ class KepalaUnduh extends StatelessWidget {
     child: Row(
       spacing: 12,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(width: 46, height: 64, child: Poster(poster)),
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: K.accent.withValues(alpha: .18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(KyoraIcons.download, color: K.accent, size: 22),
         ),
         Expanded(
           child: Column(
@@ -90,7 +96,7 @@ String _ketResolusi(String k) {
       : 'Tajam';
 }
 
-/// Pilihan resolusi: kartu sama lebar, yang terpilih berwarna penuh.
+/// Pilihan resolusi: satu kartu per baris, yang terpilih bertanda centang.
 class PilihanResolusi extends StatelessWidget {
   const PilihanResolusi({
     super.key,
@@ -103,48 +109,15 @@ class PilihanResolusi extends StatelessWidget {
   final ValueChanged<String> onPilih;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
     spacing: 8,
     children: [
       for (final k in pilihan)
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onPilih(k),
-            child: Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                gradient: k == terpilih ? K.primaryBrush : null,
-                color: k == terpilih ? null : K.kartuTipis,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      k,
-                      style: TextStyle(
-                        color: k == terpilih ? Colors.white : K.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (_ketResolusi(k).isNotEmpty)
-                    Text(
-                      _ketResolusi(k),
-                      style: TextStyle(
-                        color: k == terpilih ? Colors.white70 : K.muted,
-                        fontSize: 10,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+        BarisPilihanPemutar(
+          label: k,
+          keterangan: _ketResolusi(k),
+          terpilih: k == terpilih,
+          onTap: () => onPilih(k),
         ),
     ],
   );
