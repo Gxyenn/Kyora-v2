@@ -1090,7 +1090,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             child: Container(
                               width: 92,
                               height: 92,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: K.latarAtas,
                                 shape: BoxShape.circle,
                               ),

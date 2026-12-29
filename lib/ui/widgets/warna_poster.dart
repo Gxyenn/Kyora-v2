@@ -35,9 +35,9 @@ class WarnaPoster {
     );
   }
 
-  static const bawaan = WarnaPoster(
+  static WarnaPoster get bawaan => WarnaPoster(
     dasar: K.latarAtas,
-    aksen: Color(0xFFD8D4E4),
+    aksen: const Color(0xFFD8D4E4),
   );
 
   final Color dasar, aksen;

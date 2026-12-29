@@ -150,7 +150,7 @@ class _PopupChatKyroomState extends State<PopupChatKyroom> {
                       Container(
                         width: 32,
                         height: 32,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: K.secondary,
                           shape: BoxShape.circle,
                         ),

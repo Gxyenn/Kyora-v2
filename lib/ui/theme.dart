@@ -185,27 +185,45 @@ final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog)
-  static const Color latarAtas = Color(0xFF1C1A24);
-  static const Color latarAtasTengah = Color(0xFF1A1822);
-  static const Color latarTengah = Color(0xFF16151D);
-  static const Color latarBawah = Color(0xFF111017);
-  static const Color sheetSurface = Color(0xFF141319);
-  static const Color kacaDialog = sheetSurface;
+  // Latar & permukaan: ungu-navy gelap dalam seperti referensi pengguna
+  // (atas ±#2A2145, bawah ±#0D0B18 untuk aksen bawaan), diturunkan dari
+  // hue aksen mode aktif supaya ganti mode warna ikut mengubah latar,
+  // popup, dan navbar — lightness dikunci gelap, saturasi dibatasi.
+  static Color _gelapMode(double terang, double jenuhMaks) {
+    final hsl = HSLColor.fromColor(aksen.glowTopColor);
+    return hsl
+        .withLightness(terang)
+        .withSaturation(math.min(hsl.saturation, jenuhMaks))
+        .toColor();
+  }
 
-  /// Latar popup unduh dan menu pilihan: bukan hitam, ikut warna aksen.
-  static Color get lembarWarna =>
-      Color.alphaBlend(accent.withValues(alpha: .12), const Color(0xFF1D1C27));
-  static const Color glassSurface = latarAtas;
-  static const Color glassNavSurface = latarAtas;
+  static Color get latarAtas => _gelapMode(.20, .42);
+  static Color get latarAtasTengah => _gelapMode(.175, .45);
+  static Color get latarTengah => _gelapMode(.145, .45);
+  static Color get latarBawah => _gelapMode(.075, .42);
+
+  /// Latar popup/dialog/sheet di mana pun: ungu gelap pekat ±#241B3D
+  /// (aksen bawaan), mengikuti mode.
+  static Color get sheetSurface => _gelapMode(.185, .44);
+  static Color get kacaDialog => sheetSurface;
+
+  /// Latar navbar: navy-ungu gelap translucent seperti referensi.
+  static Color get navSurface => _gelapMode(.16, .44).withValues(alpha: .94);
+
+  /// Latar popup unduh dan menu pilihan: sedikit lebih terang dari sheet.
+  static Color get lembarWarna => _gelapMode(.205, .44);
+  static Color get glassSurface => latarAtas;
+  static Color get glassNavSurface => navSurface;
 
   /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
   static const Color kartuTipis = Color(0x0DFFFFFF);
   static const Color card = kartuTipis;
 
-  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
-  static const Color secondary = Color(0x1FFFFFFF);
-  static const Color mutedSurface = secondary;
+  /// Isian tombol sekunder & chip idle: abu-ungu gelap mengikuti mode
+  /// (tombol sekunder popup seperti referensi), bukan putih transparan.
+  static Color get secondary =>
+      Color.alphaBlend(accent.withValues(alpha: .16), _gelapMode(.24, .30));
+  static Color get mutedSurface => secondary;
 
   /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
   static const Color borderFill = Color(0x24FFFFFF);
@@ -343,10 +361,10 @@ abstract final class K {
   static const Color chatBubbleLain = kartuTipis;
 
   /// Bar/dock input chat: permukaan sheet solid yang sama dengan navbar.
-  static const Color chatBar = sheetSurface;
+  static Color get chatBar => sheetSurface;
 
   /// Isian tombol aksi di bar input (stiker/foto/gift): netral.
-  static const Color chatAksiIsi = secondary;
+  static Color get chatAksiIsi => secondary;
 
   /// Isian panel balas/edit di atas kolom tulis.
   static Color get chatBalasIsi => action.withValues(alpha: 0.12);
@@ -357,22 +375,20 @@ abstract final class K {
 
   // Banyak titik antara hasil interpolasi warna yang sama: gradasi
   // gelap panjang tidak patah jadi garis-garis banding di layar.
-  static const LinearGradient latarGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    stops: [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
-    colors: [
-      latarAtas,
-      Color(0xFF1B1923),
-      latarAtasTengah,
-      Color(0xFF18161F),
-      latarTengah,
-      Color(0xFF14131A),
-      Color(0xFF131218),
-      Color(0xFF121118),
-      latarBawah,
-    ],
-  );
+  static LinearGradient get latarGradient {
+    final atas = latarAtas;
+    final tengah = latarTengah;
+    final bawah = latarBawah;
+    Color campur(double t) => t <= .5
+        ? Color.lerp(atas, tengah, t * 2)!
+        : Color.lerp(tengah, bawah, (t - .5) * 2)!;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
+      colors: [for (var i = 0; i <= 8; i++) campur(i / 8)],
+    );
+  }
 
   // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
   static const double space4 = 4;
@@ -623,10 +639,10 @@ abstract final class K {
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: sheetSurface,
-        contentTextStyle: TextStyle(color: text),
+        contentTextStyle: const TextStyle(color: text),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: sheetSurface,
@@ -647,19 +663,32 @@ abstract final class K {
           color: muted,
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: sheetSurface,
         modalBackgroundColor: sheetSurface,
         // Scrim KyoraSheet Kotlin: hitam 60%.
-        modalBarrierColor: Color(0x99000000),
+        modalBarrierColor: const Color(0x99000000),
         showDragHandle: true,
         // KyoraDragHandle: 44x4, putih 22%.
-        dragHandleColor: Color(0x38FFFFFF),
-        dragHandleSize: Size(44, 4),
-        shape: RoundedRectangleBorder(
+        dragHandleColor: const Color(0x38FFFFFF),
+        dragHandleSize: const Size(44, 4),
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(radiusSheet),
           ),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: sheetSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: text,
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -704,7 +733,7 @@ class KyoraBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: K.latarGradient),
+    decoration: BoxDecoration(gradient: K.latarGradient),
     child: Stack(
       fit: StackFit.expand,
       children: [

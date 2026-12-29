@@ -244,7 +244,7 @@ class ProfilSkeleton extends StatelessWidget {
                                 child: Container(
                                   width: 96,
                                   height: 96,
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: K.latarTengah,
                                     shape: BoxShape.circle,
                                   ),

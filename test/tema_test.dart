@@ -6,13 +6,20 @@ import 'package:kyora/ui/widgets/kyora_komponen.dart';
 void main() {
   group('token tema (Color.kt/StyleStore.kt/Theme.kt)', () {
     test('warna struktur persis Kotlin', () {
-      expect(K.latarAtas, const Color(0xFF1C1A24));
-      expect(K.latarAtasTengah, const Color(0xFF1A1822));
-      expect(K.latarTengah, const Color(0xFF16151D));
-      expect(K.latarBawah, const Color(0xFF111017));
-      expect(K.sheetSurface, const Color(0xFF141319));
+      // Latar/popup ungu-navy gelap diturunkan dari aksen mode aktif:
+      // atas lebih terang dari bawah, sheet sama dengan kaca dialog.
+      expect(
+        K.latarAtas.computeLuminance(),
+        greaterThan(K.latarBawah.computeLuminance()),
+      );
+      expect(
+        K.latarAtasTengah.computeLuminance(),
+        greaterThan(K.latarTengah.computeLuminance()),
+      );
+      expect(K.sheetSurface, K.kacaDialog);
+      expect(K.navSurface.a, lessThan(1));
       expect(K.kartuTipis, const Color(0x0DFFFFFF));
-      expect(K.secondary, const Color(0x1FFFFFFF));
+      expect(K.secondary.a, 1);
       expect(K.borderFill, const Color(0x24FFFFFF));
       expect(K.garisForm, const Color(0x40FFFFFF));
       expect(K.hairline, const Color(0x1FFFFFFF));
@@ -150,7 +157,7 @@ void main() {
                     alignment: Alignment.centerLeft,
                     child: KyoraClickable(
                       onTap: () => diketuk++,
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: 80,
                         height: 40,
                         child: ColoredBox(color: K.secondary),

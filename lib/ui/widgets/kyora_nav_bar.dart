@@ -141,7 +141,7 @@ class _KyoraNavBarState extends State<KyoraNavBar>
                 ],
               ),
               child: Material(
-                color: K.sheetSurface,
+                color: K.navSurface,
                 borderRadius: BorderRadius.circular(26),
                 clipBehavior: Clip.antiAlias,
                 child: SizedBox(

@@ -250,9 +250,11 @@ Color sampelPaletNama(List<Color> warna, double u, double fase) {
   return Color.lerp(warna[i], warna[(i + 1) % n], f)!;
 }
 
-/// Warna huruf ke-[huruf] dari [jumlah] huruf: warna palet berbaris satu per
-/// huruf dan bergeser ke kanan menurut [faseAlir], lalu satu huruf terang
-/// berlari berurutan menurut [faseKilap].
+/// Warna huruf ke-[huruf] dari [jumlah] huruf: gradasi palet mengalir satu
+/// kali mulus sepanjang nama berapa pun panjangnya — posisi huruf global
+/// 0..1 selebar nama (bukan pola per huruf yang berulang dan terlihat
+/// double di nama panjang/banyak kata) — digeser siklik menurut
+/// [faseAlir], lalu satu huruf terang berlari menurut [faseKilap].
 Color warnaHurufNama(
   List<Color> warna,
   int huruf,
@@ -261,13 +263,8 @@ Color warnaHurufNama(
   double faseKilap,
   double kilapAlpha,
 ) {
-  final n = warna.length;
-  var dasar = warna.first;
-  if (n > 1) {
-    final posisi = (huruf * .5 - faseAlir * n) % n;
-    final i = posisi.floor();
-    dasar = Color.lerp(warna[i % n], warna[(i + 1) % n], posisi - i)!;
-  }
+  final u = jumlah <= 1 ? 0.0 : huruf / (jumlah - 1);
+  final dasar = sampelPaletNama(warna, u, faseAlir);
   // Kepala sorot berjalan melewati ujung kiri dan kanan nama.
   final kepala = faseKilap * (jumlah + 4) - 2;
   final dekat = math.max(0.0, 1 - (huruf - kepala).abs() / 1.6);

@@ -1406,7 +1406,7 @@ class _TombolBulat extends StatelessWidget {
         child: Container(
           width: 38,
           height: 38,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: K.secondary,
             shape: BoxShape.circle,
           ),

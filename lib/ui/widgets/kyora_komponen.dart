@@ -50,7 +50,7 @@ class KyoraTombolTutup extends StatelessWidget {
       child: Container(
         width: 36,
         height: 36,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: K.secondary,
           shape: BoxShape.circle,
         ),

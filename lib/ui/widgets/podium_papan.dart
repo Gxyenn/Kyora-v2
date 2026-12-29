@@ -573,7 +573,7 @@ class _KartuJuara extends StatelessWidget {
             ],
           ),
           child: DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: K.sheetSurface,
             ),
