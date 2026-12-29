@@ -356,16 +356,16 @@ void main() {
       await tester.tap(_gambarUrl('https://x/stk.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan'), findsOneWidget);
+      expect(find.text('Simpan ke koleksi'), findsOneWidget);
       expect(find.byType(InteractiveViewer), findsNothing);
-      await tester.tap(find.text('Simpan'));
+      await tester.tap(find.text('Simpan ke koleksi'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         server.permintaan.where((p) => p.startsWith('POST /stiker {')),
         hasLength(1),
       );
-      expect(find.text('Tersimpan'), findsOneWidget);
+      expect(find.text('Tersimpan di koleksi'), findsOneWidget);
       await tester.tap(find.byTooltip('Tutup'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -394,7 +394,7 @@ void main() {
       await tester.tap(_gambarUrl('https://x/stk.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan'), findsOneWidget);
+      expect(find.text('Simpan ke koleksi'), findsOneWidget);
       await tester.tap(find.byTooltip('Tutup'));
       await tester.pump();
       await tester.pumpWidget(const SizedBox.shrink());
@@ -419,8 +419,8 @@ void main() {
       await tester.tap(_gambarUrl('https://x/dm.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan'), findsOneWidget);
-      await tester.tap(find.text('Simpan'));
+      expect(find.text('Simpan ke koleksi'), findsOneWidget);
+      await tester.tap(find.text('Simpan ke koleksi'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -464,8 +464,8 @@ void main() {
       await tester.tap(_gambarUrl('https://x/clan.png'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Simpan'), findsOneWidget);
-      await tester.tap(find.text('Simpan'));
+      expect(find.text('Simpan ke koleksi'), findsOneWidget);
+      await tester.tap(find.text('Simpan ke koleksi'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(

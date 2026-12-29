@@ -166,13 +166,13 @@ class _ChatTickerState extends State<ChatTicker> {
                         // bingkainya meluber keluar banner ke segala
                         // arah, jadi sayap/halo tidak terpotong.
                         SizedBox(
-                          width: 52,
+                          width: 46,
                           child: OverflowBox(
-                            maxWidth: 104,
-                            maxHeight: 112,
+                            maxWidth: 80,
+                            maxHeight: 88,
                             child: FramedAvatar(
                               url: chat.authorAvatar,
-                              size: 64,
+                              size: 44,
                               frameId: chat.authorAvatarFrame,
                               userId: chat.userId,
                             ),

@@ -354,11 +354,17 @@ class _PopupStikerState extends State<_PopupStiker> {
   }
 
   Future<void> _cek() async {
+    final kunci = _kunciStiker(widget.url);
+    bool ada(List<String> list) => list.any((u) => _kunciStiker(u) == kunci);
     try {
-      final (list, _) = await widget.cloud.stikerDaftar();
-      final kunci = _kunciStiker(widget.url);
-      if (mounted && list.any((u) => _kunciStiker(u) == kunci)) {
-        setState(() => _tersimpan = true);
+      // Cache dulu supaya tanda tersimpan langsung tampil, lalu
+      // verifikasi segar dari server (cache disk bisa tertinggal
+      // bila stiker disimpan dari perangkat/sesi lain).
+      final (cache, _) = await widget.cloud.stikerDaftar();
+      if (mounted && ada(cache)) setState(() => _tersimpan = true);
+      final (segar, _) = await widget.cloud.stikerDaftar(segar: true);
+      if (mounted && !_menyimpan) {
+        setState(() => _tersimpan = ada(segar));
       }
     } catch (_) {
       // Tanda hanya pelengkap; menyimpan ulang tetap aman.
@@ -492,7 +498,7 @@ class _PopupStikerState extends State<_PopupStiker> {
                             )
                           else if (_tersimpan)
                             const Icon(
-                              Icons.check_circle_rounded,
+                              KyoraIcons.bookmark,
                               size: 19,
                               color: K.success,
                             )
@@ -500,7 +506,7 @@ class _PopupStikerState extends State<_PopupStiker> {
                             const KyoraEditIcon(EditIkon.simpan, size: 22),
                           const SizedBox(width: 8),
                           Text(
-                            _tersimpan ? 'Tersimpan' : 'Simpan',
+                            _tersimpan ? 'Tersimpan di koleksi' : 'Simpan ke koleksi',
                             style: TextStyle(
                               color: _tersimpan ? K.success : Colors.white,
                               fontSize: 14,

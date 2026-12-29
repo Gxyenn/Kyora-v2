@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -494,7 +496,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
                 children: [
                   if (_tab == 0 && state != null && !_loading) ..._peta(state),
                   if (_loading)
-                    const AnimeListSkeleton(count: 4)
+                    _SkeletonAfinitas(tab: _tab)
                   else if (_error != null)
                     StatusPanel(title: _error!, onRetry: _load)
                   else if (list.isEmpty && _tab != 0)
@@ -643,4 +645,206 @@ ukuran: 15,
       ),
     );
   }
+}
+
+/// Skeleton memuat yang meniru tata letak aslinya: tab Aktif berupa
+/// orbit (slot melingkar mengelilingi avatar tengah) + baris jenis,
+/// tab Masuk/Keluar berupa baris entri. Shimmer memakai
+/// [KyoraSkeleton] bersama (halus, berhenti saat animasi sistem mati).
+class _SkeletonAfinitas extends StatelessWidget {
+  const _SkeletonAfinitas({required this.tab});
+  final int tab;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tab != 0) {
+      return Column(
+        children: [for (var i = 0; i < 3; i++) _barisEntri()],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _orbit(),
+        const SizedBox(height: 16),
+        for (final k in AffinityKind.semua) _barisJenis(k),
+      ],
+    );
+  }
+
+  Widget _orbit() => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final s = c.maxWidth;
+            final pusat = Offset(s / 2, s / 2);
+            Offset titik(double sudut, double r) =>
+                pusat + Offset(math.cos(sudut), math.sin(sudut)) * (s * r);
+            Widget di(Offset o, double d, Widget child) => Positioned(
+              left: o.dx - d / 2,
+              top: o.dy - d / 2,
+              width: d,
+              height: d,
+              child: child,
+            );
+            // Arah dan proporsi persis AfinitasOrbit.
+            const arah = [
+              (AffinityKind.partner, -math.pi / 2),
+              (AffinityKind.trusted, 0.0),
+              (AffinityKind.friend, math.pi / 2),
+              (AffinityKind.sibling, math.pi),
+            ];
+            final garis = <(Offset, Offset, Color)>[];
+            final anak = <Widget>[];
+            for (final (kind, sudut) in arah) {
+              final warna = gayaAfinitas(kind).$1;
+              final simpul = titik(sudut, .27);
+              for (var i = 0; i < kind.limit; i++) {
+                final geser = (i - (kind.limit - 1) / 2) * (math.pi / 10);
+                final posisi = titik(sudut + geser, .435);
+                garis.add((simpul, posisi, warna));
+                anak.add(
+                  di(
+                    posisi,
+                    s * .115,
+                    KyoraSkeleton(
+                      width: s * .115,
+                      height: s * .115,
+                      radius: s * .115 / 2,
+                      dasar: warna.withValues(alpha: .16),
+                    ),
+                  ),
+                );
+              }
+              anak.add(
+                di(
+                  simpul,
+                  s * .14,
+                  KyoraSkeleton(
+                    width: s * .14,
+                    height: s * .14,
+                    radius: s * .07,
+                    dasar: warna.withValues(alpha: .22),
+                  ),
+                ),
+              );
+            }
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(painter: _PelukisCincinSkeleton(garis)),
+                ),
+                ...anak,
+                di(
+                  pusat,
+                  s * .24,
+                  KyoraSkeleton(
+                    width: s * .24,
+                    height: s * .24,
+                    radius: s * .12,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
+  /// Baris jenis persis KartuJenisAfinitas: lingkaran ikon 40, label,
+  /// pil slot di kanan, kartu radius 18 padding 12.
+  Widget _barisJenis(AffinityKind kind) {
+    final warna = gayaAfinitas(kind).$1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: K.kartuTipis,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: K.hairline),
+        ),
+        child: Row(
+          children: [
+            KyoraSkeleton(
+              width: 40,
+              height: 40,
+              radius: 20,
+              dasar: warna.withValues(alpha: .2),
+            ),
+            const SizedBox(width: 12),
+            Skeleton(height: 14, width: kind.label.length * 8.0, radius: 7),
+            const Spacer(),
+            KyoraSkeleton(
+              width: 52,
+              height: 26,
+              radius: 50,
+              dasar: warna.withValues(alpha: .16),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Baris entri persis _entry: avatar 42, nama + keterangan, kartu
+  /// radius 18 padding 12.
+  Widget _barisEntri() => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        const KyoraSkeleton(width: 42, height: 42, radius: 21),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Skeleton(height: 13, width: 120, radius: 6),
+              const SizedBox(height: 6),
+              const Skeleton(height: 10, width: 80, radius: 5),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Cincin + garis penghubung orbit versi skeleton (redup, tanpa gerak).
+class _PelukisCincinSkeleton extends CustomPainter {
+  const _PelukisCincinSkeleton(this.garis);
+  final List<(Offset, Offset, Color)> garis;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pusat = size.center(Offset.zero);
+    final cincin = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = K.hairline;
+    canvas.drawCircle(pusat, size.width * .27, cincin);
+    canvas.drawCircle(pusat, size.width * .345, cincin);
+    for (final (a, b, warna) in garis) {
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..strokeWidth = 2
+          ..color = warna.withValues(alpha: .25),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PelukisCincinSkeleton old) => false;
 }

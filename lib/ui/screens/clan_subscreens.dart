@@ -521,23 +521,6 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 label: 'Lihat profil ${m.name}',
                 onTap: () => Navigator.pop(sheet, 'profile'),
               ),
-              if ((m.isSticker && !mine) ||
-                  (m.isPhoto &&
-                      urlGif(
-                        m.body
-                            .trim()
-                            .split('\n')
-                            .first
-                            .substring(6)
-                            .split('|')
-                            .first
-                            .trim(),
-                      )))
-                _barisMenuSheet(
-                  ikon: KyoraIcons.bookmarkBorder,
-                  label: 'Simpan ke koleksi',
-                  onTap: () => Navigator.pop(sheet, 'simpanStiker'),
-                ),
               if (m.canEditBy(me))
                 _barisMenuSheet(
                   ikon: KyoraIcons.edit,
@@ -582,22 +565,6 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           );
         });
         _focus.requestFocus();
-      } else if (choice == 'simpanStiker') {
-        await cloud.stikerTambah(
-          m.isSticker
-              ? m.body.substring(5).trim()
-              : m.body
-                    .trim()
-                    .split('\n')
-                    .first
-                    .substring(6)
-                    .split('|')
-                    .first
-                    .trim(),
-        );
-        if (mounted) {
-          message(context, const AppFailure('Disimpan ke koleksi.'));
-        }
       } else if (choice == 'profile') {
         await openPage(context, PublicProfileScreen(userId: m.userId));
       } else if (choice == 'delete') {
@@ -769,12 +736,20 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
             )
           else ...[
             if (isPhoto)
-              Stack(
-                children: [
-                  gambar(photoUrl, 220, BoxFit.cover),
-                  if (urlGif(photoUrl))
-                    const Positioned(left: 8, bottom: 8, child: LencanaGif()),
-                ],
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // Ketuk GIF membuka popup stiker (simpan ke koleksi di
+                // sana); foto diam tidak membuka apa-apa seperti semula.
+                onTap: urlGif(photoUrl)
+                    ? () => tampilkanPopupStiker(context, photoUrl)
+                    : null,
+                child: Stack(
+                  children: [
+                    gambar(photoUrl, 220, BoxFit.cover),
+                    if (urlGif(photoUrl))
+                      const Positioned(left: 8, bottom: 8, child: LencanaGif()),
+                  ],
+                ),
               ),
             if (caption.isNotEmpty || !isPhoto)
               Padding(

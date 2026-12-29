@@ -706,26 +706,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
               item(KyoraIcons.contentCopy, 'Salin', () {
                 Clipboard.setData(ClipboardData(text: msg.caption));
               }),
-            // GIF punya aksi "Lihat GIF". GIF dan stiker orang lain disimpan
-            // ke satu koleksi pribadi di server.
+            // Simpan stiker/GIF ke koleksi ditangani popup stiker saat
+            // diketuk, jadi tidak ada entri simpan dobel di menu ini.
             if (msg.images.any(urlGif))
               item(KyoraIcons.image, 'Lihat GIF', () {
                 _viewImage(msg.images.firstWhere(urlGif));
-              }),
-            if ((msg.sticker.isNotEmpty && !mine) || msg.images.any(urlGif))
-              item(KyoraIcons.bookmarkBorder, 'Simpan ke koleksi', () async {
-                try {
-                  await context.read<AppState>().cloud.stikerTambah(
-                    msg.sticker.isNotEmpty
-                        ? msg.sticker
-                        : msg.images.firstWhere(urlGif),
-                  );
-                  if (mounted) {
-                    message(context, const AppFailure('Disimpan ke koleksi.'));
-                  }
-                } catch (e) {
-                  if (mounted) message(context, e);
-                }
               }),
             // Stiker, gift, dan polling tidak bisa diedit (ditolak server).
             if (mine &&
@@ -1293,10 +1278,11 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: GestureDetector(
-                // Kotlin: ketuk GIF membuka menu pesan (ada "Lihat GIF"),
-                // ketuk foto diam membuka penampil.
-                onTap: () =>
-                    urlGif(url) ? _actions(msg, own, owner) : _viewImage(url),
+                // Ketuk GIF membuka popup stiker (simpan ke koleksi di
+                // sana, dengan tanda tersimpan); foto diam penampil.
+                onTap: () => urlGif(url)
+                    ? tampilkanPopupStiker(context, url)
+                    : _viewImage(url),
                 child: Stack(
                   children: [
                     ClipRRect(

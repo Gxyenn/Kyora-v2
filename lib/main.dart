@@ -393,7 +393,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
 
   void _ulangSplash({bool bersihkanTema = false}) {
     final app = context.read<AppState>();
-    unawaited(MiniPlayerSession.instance.clear());
+    unawaited(MiniPlayerSession.instance.clear(total: true));
     unawaited(KyroomSession.instance.keluarDanTunggu());
     _tutupPopupOffline();
     kunciNavigatorKyora.currentState?.popUntil((r) => r.isFirst);
@@ -433,7 +433,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
       _revisiModeTerakhir = app.revisiMode;
       if (_gate != _EntryGate.splash && !_tiraiSplash) {
         if (jumlahPencarianTerbuka.value > 0) {
-          unawaited(MiniPlayerSession.instance.clear());
+          unawaited(MiniPlayerSession.instance.clear(total: true));
         } else {
           _ulangSplash();
           return;

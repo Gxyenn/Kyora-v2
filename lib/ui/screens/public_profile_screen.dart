@@ -1295,10 +1295,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             : 'Belum ada hubungan yang ditampilkan.',
       _ => null,
     };
-    // Orbit penuh bila ada hubungan, atau profil sendiri yang terlihat
-    // (simpul kosong jadi ajakan). Selain itu cukup pusat + keterangan,
-    // seperti Kotlin saat nodes kosong.
-    final tampilOrbit = hubungan.isNotEmpty || (self && a != null && a.visible);
+    // Yang tampil full adalah orbit nyambungnya (semua slot, termasuk
+    // yang kosong), bukan list di bawahnya.
+    final tampilOrbit = a != null && a.visible;
     return Container(
       padding: const EdgeInsets.only(top: 13, bottom: 12),
       decoration: BoxDecoration(
@@ -1354,7 +1353,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               avatarFrame: p.avatarFrame,
               userId: p.id,
               aktif: hubungan,
-              hanyaTerisi: true,
               namaPusat: p.displayName,
               keterangan: keterangan,
               onBuka: (e) => _bukaProfil(e.userId),
@@ -1396,113 +1394,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ],
               ),
             ),
-          // List full per jenis: selalu tampil walau kosong.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-            child: Column(
-              children: [
-                for (final kind in AffinityKind.semua)
-                  _barisJenisAfinitas(
-                    kind,
-                    hubungan.where((e) => e.kind.wire == kind.wire).toList(),
-                  ),
-              ],
-            ),
-          ),
           if (!self && a != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
               child: _aksiAfinitas(p, a),
             ),
         ],
-      ),
-    );
-  }
-
-  /// Satu baris jenis afinitas di Overview: ikon, label, isi/nama,
-  /// dan jumlah slot — tampil juga saat belum ada yang mengisi.
-  Widget _barisJenisAfinitas(AffinityKind kind, List<AffinityEntry> isi) {
-    final warna = gayaAfinitas(kind).$1;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: warna.withValues(alpha: isi.isEmpty ? .05 : .1),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: .16),
-                shape: BoxShape.circle,
-              ),
-              child: Center(child: IkonRelasiAfinitas(kind, ukuran: 17)),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    kind.label,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    isi.isEmpty
-                        ? 'Belum ada'
-                        : isi.map((e) => e.name).join(', '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isi.isEmpty ? K.muted : warna,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isi.isNotEmpty) ...[
-              for (final e in isi.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: GestureDetector(
-                    onTap: () => _bukaProfil(e.userId),
-                    child: FramedAvatar(
-                      url: e.avatarUrl,
-                      size: 30,
-                      frameId: e.avatarFrame,
-                      userId: e.userId,
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 8),
-            ],
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Text(
-                '${isi.length}/${kind.limit}',
-                style: TextStyle(
-                  color: warna,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -47,6 +47,19 @@ class MiniPlayerSession extends ChangeNotifier {
 
   Timer? _saveTimer;
 
+  // Penanda generasi sesi: clear() berjalan async (simpan progres
+  // dulu), dan selama menunggu pengguna bisa membuka Watch lain lalu
+  // back sehingga adopt() memasang sesi baru. Tanpa penanda ini,
+  // clear() lama yang baru selesai akan men-null-kan controller sesi
+  // baru dan menyembunyikan mini player padahal videonya tetap jalan
+  // (suara terdengar, jendela hilang).
+  int _generasi = 0;
+
+  // Tutup total (ulang splash/ganti mode): Watch yang ikut ter-pop
+  // tidak boleh menghidupkan mini player lagi lewat adopt() sesaat
+  // sesudahnya.
+  DateTime? _blokirAdoptSampai;
+
   bool matches(String slug) =>
       episode?.slug == slug && controller?.value.isInitialized == true;
 
@@ -59,6 +72,13 @@ class MiniPlayerSession extends ChangeNotifier {
     required double speed,
     required AppState app,
   }) {
+    final blokir = _blokirAdoptSampai;
+    if (blokir != null && DateTime.now().isBefore(blokir)) {
+      unawaited(controller.dispose());
+      return;
+    }
+    _generasi++;
+    final lama = this.controller;
     this.controller = controller;
     this.video = video;
     this.stream = stream;
@@ -69,6 +89,11 @@ class MiniPlayerSession extends ChangeNotifier {
     visible = true;
     _startSaveTimer();
     notifyListeners();
+    // Controller lama yang tergantikan harus benar-benar berhenti,
+    // jangan sampai dua video jalan bersamaan.
+    if (lama != null && !identical(lama, controller)) {
+      unawaited(lama.dispose());
+    }
   }
 
   void hideForWatch() {
@@ -89,6 +114,7 @@ class MiniPlayerSession extends ChangeNotifier {
     if (!matches(slug)) return null;
     final c = controller;
     if (c == null) return null;
+    _generasi++;
     _saveTimer?.cancel();
     _saveTimer = null;
     final result = (controller: c, video: video, stream: stream, speed: speed);
@@ -132,11 +158,21 @@ class MiniPlayerSession extends ChangeNotifier {
     );
   }
 
-  Future<void> clear() async {
+  Future<void> clear({bool total = false}) async {
+    final generasi = ++_generasi;
+    if (total) {
+      _blokirAdoptSampai = DateTime.now().add(const Duration(seconds: 2));
+    }
     _saveTimer?.cancel();
     _saveTimer = null;
     final c = controller;
-    if (c != null) await saveProgressFor(c);
+    final d = detail;
+    final ep = episode;
+    final a = app;
+    if (c != null) await saveProgressFor(c, detail: d, episode: ep, app: a);
+    // Sesi sudah diganti/diambil Watch selama simpan progres:
+    // jangan sentuh sesi yang sekarang.
+    if (generasi != _generasi) return;
     controller = null;
     visible = false;
     video = null;
@@ -147,10 +183,15 @@ class MiniPlayerSession extends ChangeNotifier {
     if (c != null) await c.dispose();
   }
 
-  Future<void> saveProgressFor(VideoPlayerController c) async {
-    final d = detail;
-    final ep = episode;
-    final a = app;
+  Future<void> saveProgressFor(
+    VideoPlayerController c, {
+    AnimeDetail? detail,
+    Episode? episode,
+    AppState? app,
+  }) async {
+    final d = detail ?? this.detail;
+    final ep = episode ?? this.episode;
+    final a = app ?? this.app;
     if (d == null || ep == null || a == null) return;
     final value = c.value;
     if (!value.isInitialized || value.duration.inMilliseconds <= 0) return;
