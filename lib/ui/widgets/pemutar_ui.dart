@@ -665,6 +665,55 @@ class BarisPilihanPemutar extends StatelessWidget {
 }
 
 typedef OpsiPemutar = ({String label, bool terpilih, VoidCallback? onTap});
+
+/// Menu daftar kecil tepat di bawah tombol: dipakai tombol Ganti di watch
+/// dan pilihan resolusi di popup unduh.
+Future<void> tampilMenuPilihan(
+  BuildContext tombol,
+  List<OpsiPemutar> opsi,
+) async {
+  final kotak = tombol.findRenderObject()! as RenderBox;
+  final layar =
+      Navigator.of(tombol).overlay!.context.findRenderObject()! as RenderBox;
+  final kiriAtas = kotak.localToGlobal(Offset.zero, ancestor: layar);
+  final pilih = await showMenu<VoidCallback>(
+    context: tombol,
+    color: K.lembarWarna,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    constraints: BoxConstraints(minWidth: kotak.size.width),
+    position: RelativeRect.fromLTRB(
+      kiriAtas.dx,
+      kiriAtas.dy + kotak.size.height + 6,
+      layar.size.width - kiriAtas.dx - kotak.size.width,
+      0,
+    ),
+    items: [
+      for (final o in opsi)
+        PopupMenuItem(
+          value: o.onTap,
+          enabled: o.onTap != null,
+          child: Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: Text(
+                  o.label,
+                  style: TextStyle(
+                    color: o.onTap == null ? K.muted : K.text,
+                    fontSize: 14,
+                    fontWeight: o.terpilih ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (o.terpilih)
+                Icon(Icons.check_rounded, size: 18, color: K.accent),
+            ],
+          ),
+        ),
+    ],
+  );
+  if (tombol.mounted) pilih?.call();
+}
 typedef TabPemutar = ({String judul, List<OpsiPemutar> opsi});
 
 /// Popup pengaturan pemutar yang ringkas: deretan tab di atas, hanya isi tab

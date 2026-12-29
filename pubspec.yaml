@@ -1,7 +1,7 @@
 name: kyora
 description: Kyora v2 — native Flutter anime experience using the original Kyora services.
 publish_to: none
-version: 3.0.12+30012
+version: 3.0.13+30013
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

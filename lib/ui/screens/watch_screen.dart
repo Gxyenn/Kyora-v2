@@ -20,10 +20,12 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
+import '../widgets/chat_ticker.dart';
 import '../widgets/pemutar_ui.dart';
 import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
+import 'global_chat_screen.dart';
 
 /// Pesan HLS terenkripsi, gaya Kotlin (`HlsUnduh.kt`: "Video ini
 /// terenkripsi, tidak bisa diunduh") disesuaikan untuk pemutaran.
@@ -1552,7 +1554,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
+              ChatTicker(onOpen: () => unawaited(_bukaChatGlobal())),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   if (adaStream) ...[
@@ -1587,6 +1591,18 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         ),
       ],
     );
+  }
+
+  /// Video dijeda selama chat terbuka, lalu dilanjutkan bila tadi main.
+  Future<void> _bukaChatGlobal() async {
+    final player = _player;
+    final tadiMain = player?.value.isPlaying ?? false;
+    if (tadiMain) await player?.pause();
+    if (!mounted) return;
+    await openPage(context, const GlobalChatScreen());
+    if (mounted && tadiMain && identical(player, _player)) {
+      await player?.play();
+    }
   }
 
   void _aturModeBalasan(bool buka) {
@@ -1628,10 +1644,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Pil dengan bulatan nilai aktif di kiri (kualitas / server).
   /// Popup kecil yang muncul tepat di bawah tombol Ganti / Ganti Server.
   Future<void> _menuPil(BuildContext tombol, {required bool server}) async {
-    final kotak = tombol.findRenderObject()! as RenderBox;
-    final layar =
-        Navigator.of(tombol).overlay!.context.findRenderObject()! as RenderBox;
-    final kiriAtas = kotak.localToGlobal(Offset.zero, ancestor: layar);
     final opsi = <OpsiPemutar>[
       if (server)
         for (final sv in _video?.servers ?? const <VideoServer>[])
@@ -1655,45 +1667,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             onTap: () => _quality(stream),
           ),
     ];
-    final pilih = await showMenu<VoidCallback>(
-      context: tombol,
-      color: K.sheetSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      constraints: BoxConstraints(minWidth: kotak.size.width),
-      position: RelativeRect.fromLTRB(
-        kiriAtas.dx,
-        kiriAtas.dy + kotak.size.height + 6,
-        layar.size.width - kiriAtas.dx - kotak.size.width,
-        0,
-      ),
-      items: [
-        for (final o in opsi)
-          PopupMenuItem(
-            value: o.onTap,
-            enabled: o.onTap != null,
-            child: Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: Text(
-                    o.label,
-                    style: TextStyle(
-                      color: o.onTap == null ? K.muted : K.text,
-                      fontSize: 14,
-                      fontWeight: o.terpilih
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (o.terpilih)
-                  Icon(Icons.check_rounded, size: 18, color: K.accent),
-              ],
-            ),
-          ),
-      ],
-    );
-    if (mounted) pilih?.call();
+    await tampilMenuPilihan(tombol, opsi);
   }
 
   Widget _pilGanti(

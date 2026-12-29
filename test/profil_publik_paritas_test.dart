@@ -363,7 +363,7 @@ void main() {
       expect(find.text('#12345'), findsOneWidget);
       expect(find.text('TOP LEVEL 1'), findsOneWidget);
       expect(find.text('MEMBER'), findsNothing);
-      for (final label in ['TEMAN', 'HUBUNGAN', 'KOMENTAR', 'LEVEL', 'EXP']) {
+      for (final label in ['Teman', 'Hubungan', 'Komen', 'EXP']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text('7'), findsOneWidget);
@@ -475,9 +475,9 @@ void main() {
       cloud.teman = FriendProfile.fromJson({'is_friend': true});
       await mount(tester, const PublicProfileScreen(userId: 'target'));
 
-      expect(find.text('PASANGAN'), findsOneWidget);
+      expect(find.text('Pasangan'), findsOneWidget);
       expect(find.text('Pasanganku'), findsOneWidget);
-      expect(find.text('HARI'), findsOneWidget);
+      expect(find.text('hari'), findsOneWidget);
       expect(find.textContaining('Sejak '), findsOneWidget);
       // Tidak ada chip pair duplikat bentuk lama.
       expect(find.textContaining('Partner · Pasanganku'), findsNothing);
@@ -543,7 +543,7 @@ void main() {
       };
       await mount(tester, const PublicProfileScreen(userId: 'target'));
       // Kartu terakhir ditonton di atas tab.
-      expect(find.text('TERAKHIR DITONTON'), findsOneWidget);
+      expect(find.text('Terakhir ditonton'), findsOneWidget);
 
       await tester.tap(find.text('Komentar'));
       await tester.pumpAndSettle();
@@ -575,7 +575,7 @@ void main() {
       await mount(tester, const PublicProfileScreen(userId: 'target'));
       expect(find.text('Pengaturan'), findsOneWidget);
       expect(find.text('Belum ada bio — ketuk untuk menambahkan'), findsOne);
-      expect(find.text('AFINITAS'), findsOneWidget);
+      expect(find.text('Afinitas'), findsOneWidget);
       expect(find.textContaining('Ajak pasangan'), findsNothing);
       expect(find.text('aku@x.test'), findsOneWidget);
       expect(find.textContaining('Minta afinitas'), findsNothing);

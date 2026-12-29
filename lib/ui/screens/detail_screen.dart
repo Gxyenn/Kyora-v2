@@ -646,6 +646,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<void> _bukaUnduh(AnimeDetail detail, Episode? lanjut) async {
     final pesan = await showKyoraSheet<String>(
       context,
+      warna: K.lembarWarna,
       builder: (_) => _SheetUnduh(
         detail: detail,
         awal: lanjut ?? detail.episodes.firstOrNull,
@@ -1161,12 +1162,10 @@ class _SheetUnduhState extends State<_SheetUnduh> {
     );
   }
 
-  /// Indeks petak di bawah jari; lebar petak mengikuti lebar grid.
-  int _indeksDari(Offset p, double lebar) {
+  /// Indeks baris di bawah jari.
+  int _indeksDari(Offset p) {
     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
-    final kolom = (p.dx / ((lebar + 8) / 5)).floor().clamp(0, 4);
-    // Petak 44 + jarak 8.
-    return ((p.dy + offset) / 52).floor() * 5 + kolom;
+    return ((p.dy + offset) / tinggiBarisUnduh).floor();
   }
 
   void _terapkanRentang() {
@@ -1217,14 +1216,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             const JudulUnduh('Resolusi'),
             const SizedBox(height: 10),
             if (_memuatKualitas)
-              const Row(
-                spacing: 8,
-                children: [
-                  Expanded(child: Skeleton(height: 56, radius: 18)),
-                  Expanded(child: Skeleton(height: 56, radius: 18)),
-                  Expanded(child: Skeleton(height: 56, radius: 18)),
-                ],
-              )
+              const Skeleton(height: 46, radius: 16)
             else if (_pilihan.isEmpty)
               const Text('—', style: TextStyle(color: K.muted, fontSize: 14))
             else
@@ -1253,10 +1245,9 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             ),
             const SizedBox(height: 10),
             Flexible(
-              child: LayoutBuilder(
-                builder: (context, batas) => GestureDetector(
+              child: GestureDetector(
                   onLongPressStart: (d) {
-                    final i = _indeksDari(d.localPosition, batas.maxWidth);
+                    final i = _indeksDari(d.localPosition);
                     if (i < 0 || i >= _tersedia.length) return;
                     _jangkar = i;
                     _posisi = i;
@@ -1267,10 +1258,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                   },
                   onLongPressMoveUpdate: (d) {
                     if (_jangkar < 0) return;
-                    final baru = _indeksDari(
-                      d.localPosition,
-                      batas.maxWidth,
-                    ).clamp(0, _tersedia.length - 1);
+                    final baru = _indeksDari(d.localPosition).clamp(0, _tersedia.length - 1);
                     if (baru != _posisi) {
                       _posisi = baru;
                       HapticFeedback.selectionClick();
@@ -1279,14 +1267,15 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                   },
                   onLongPressEnd: (_) => _jangkar = _posisi = -1,
                   onLongPressCancel: () => _jangkar = _posisi = -1,
-                  child: GridView.builder(
+                  child: ListView.builder(
                     controller: _scroll,
                     shrinkWrap: true,
                     padding: EdgeInsets.zero,
-                    gridDelegate: gridUnduh,
+                    itemExtent: tinggiBarisUnduh,
                     itemCount: _tersedia.length,
                     itemBuilder: (context, i) => PetakUnduh(
                       episode: _tersedia[i],
+                      satuan: _komik ? 'Chapter' : 'Episode',
                       aktif: _terpilih.contains(_tersedia[i].slug),
                       onTap: () => setState(() {
                         final slug = _tersedia[i].slug;
@@ -1296,7 +1285,6 @@ class _SheetUnduhState extends State<_SheetUnduh> {
                   ),
                 ),
               ),
-            ),
             const SizedBox(height: 14),
             TombolUnduh(
               label: _terpilih.isNotEmpty
