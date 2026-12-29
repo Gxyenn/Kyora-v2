@@ -366,7 +366,7 @@ class _AfinitasScreenState extends State<AfinitasScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(KyoraIcons.settings, size: 17, color: K.accent),
                   SizedBox(width: 8),
