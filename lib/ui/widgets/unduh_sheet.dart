@@ -4,6 +4,7 @@ import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'pemutar_ui.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
 
@@ -166,7 +167,8 @@ String _ketResolusi(String k) {
       : 'Tajam';
 }
 
-/// Pilihan resolusi: petak sejajar satu baris, yang terpilih terisi aksen.
+/// Pilihan resolusi: satu baris berisi nilai aktif; diketuk memunculkan
+/// daftar yang sama seperti tombol Ganti di watch.
 class PilihanResolusi extends StatelessWidget {
   const PilihanResolusi({
     super.key,
@@ -178,111 +180,105 @@ class PilihanResolusi extends StatelessWidget {
   final String terpilih;
   final ValueChanged<String> onPilih;
 
-  @override
-  Widget build(BuildContext context) => Row(
-    spacing: 8,
-    children: [for (final k in pilihan) Expanded(child: _petak(k))],
-  );
+  String _label(String k) {
+    final ket = _ketResolusi(k);
+    return ket.isEmpty ? k : '$k · $ket';
+  }
 
-  Widget _petak(String k) {
-    final aktif = k == terpilih;
-    final keterangan = _ketResolusi(k);
-    return Semantics(
-      button: true,
-      selected: aktif,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onPilih(k),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: aktif ? K.primaryBrush : null,
-            color: aktif ? null : K.kartuTipis,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: aktif ? K.accent : K.hairlineSoft),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  k,
-                  style: TextStyle(
-                    color: aktif ? Colors.white : K.text,
-                    fontSize: 13,
+  @override
+  Widget build(BuildContext context) => Builder(
+    builder: (tombol) => Material(
+      color: Colors.white.withValues(alpha: .06),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => tampilMenuPilihan(tombol, [
+          for (final k in pilihan)
+            (label: _label(k), terpilih: k == terpilih, onTap: () => onPilih(k)),
+        ]),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: Text(
+                  _label(terpilih),
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                if (keterangan.isNotEmpty)
-                  Text(
-                    keterangan,
-                    style: TextStyle(
-                      color: aktif ? Colors.white70 : K.muted,
-                      fontSize: 10,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              const Icon(Icons.expand_more_rounded, size: 20, color: K.muted),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// Susunan petak episode/chapter (dipakai juga hitungan tahan-geser).
-const gridUnduh = SliverGridDelegateWithFixedCrossAxisCount(
-  crossAxisCount: 5,
-  mainAxisExtent: 44,
-  mainAxisSpacing: 8,
-  crossAxisSpacing: 8,
-);
+/// Tinggi satu baris daftar episode/chapter termasuk jaraknya (dipakai juga
+/// hitungan tahan-geser).
+const double tinggiBarisUnduh = 52;
 
-/// Petak nomor episode/chapter; terpilih diberi warna aksen.
+/// Baris episode/chapter; terpilih diberi tint aksen dan centang.
 class PetakUnduh extends StatelessWidget {
   const PetakUnduh({
     super.key,
     required this.episode,
     required this.aktif,
     required this.onTap,
+    this.satuan = 'Episode',
   });
   final Episode episode;
   final bool aktif;
   final VoidCallback onTap;
+  final String satuan;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        gradient: aktif ? K.primaryBrush : null,
-        color: aktif ? null : K.kartuTipis,
-        borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: aktif ? K.accent : K.hairlineSoft),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          spacing: 3,
-          children: [
-            if (aktif)
-              const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-            Text(
-              episode.label,
-              style: TextStyle(
-                color: aktif ? Colors.white : K.text,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Semantics(
+      button: true,
+      selected: aktif,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          decoration: BoxDecoration(
+            color: aktif
+                ? K.accent.withValues(alpha: .18)
+                : Colors.white.withValues(alpha: .05),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Text(
+                  '$satuan ${episode.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: K.text,
+                    fontSize: 14,
+                    fontWeight: aktif ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
-          ],
+              Icon(
+                aktif
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 20,
+                color: aktif ? K.accent : K.muted,
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -303,7 +299,7 @@ class TombolUnduh extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warna = onTap == null ? K.muted : Colors.white;
+    final warna = onTap == null ? K.muted : K.text;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -312,8 +308,9 @@ class TombolUnduh extends StatelessWidget {
         width: double.infinity,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: onTap == null ? null : K.primaryBrush,
-          color: onTap == null ? K.elevated : null,
+          color: onTap == null
+              ? Colors.white.withValues(alpha: .05)
+              : K.accent.withValues(alpha: .22),
           borderRadius: BorderRadius.circular(50),
         ),
         child: Row(
@@ -356,6 +353,7 @@ Future<PilihanUnduh?> pilihUnduhan(
   final terpilih = <String>{awal.slug};
   return showKyoraSheet<PilihanUnduh>(
     context,
+    warna: K.lembarWarna,
     builder: (sheet) => StatefulBuilder(
       builder: (sheet, set) {
         final semua = terpilih.length == episodes.length;
@@ -392,10 +390,10 @@ Future<PilihanUnduh?> pilihUnduhan(
               ),
               const SizedBox(height: 10),
               Flexible(
-                child: GridView.builder(
+                child: ListView.builder(
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
-                  gridDelegate: gridUnduh,
+                  itemExtent: tinggiBarisUnduh,
                   itemCount: episodes.length,
                   itemBuilder: (_, i) {
                     final e = episodes[i];

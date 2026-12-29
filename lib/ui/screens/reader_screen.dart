@@ -795,7 +795,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     var kualitas = pilihanKualitasKomik.first;
     final pilih = await showSheetHalus<String>(
       context: context,
-      backgroundColor: K.sheetSurface,
+      backgroundColor: K.lembarWarna,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),

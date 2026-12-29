@@ -192,6 +192,10 @@ abstract final class K {
   static const Color latarBawah = Color(0xFF111017);
   static const Color sheetSurface = Color(0xFF141319);
   static const Color kacaDialog = sheetSurface;
+
+  /// Latar popup unduh dan menu pilihan: bukan hitam, ikut warna aksen.
+  static Color get lembarWarna =>
+      Color.alphaBlend(accent.withValues(alpha: .12), const Color(0xFF1D1C27));
   static const Color glassSurface = latarAtas;
   static const Color glassNavSurface = latarAtas;
 
