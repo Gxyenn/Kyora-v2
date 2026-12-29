@@ -507,12 +507,18 @@ class _PopupStikerState extends State<_PopupStiker> {
                           else
                             const KyoraEditIcon(EditIkon.simpan, size: 22),
                           const SizedBox(width: 8),
-                          Text(
-                            _tersimpan ? 'Tersimpan di koleksi' : 'Simpan ke koleksi',
+                          Flexible(
+                            child: Text(
+                              _tersimpan
+                                  ? 'Tersimpan di koleksi'
+                                  : 'Simpan ke koleksi',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: _tersimpan ? K.success : Colors.white,
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
