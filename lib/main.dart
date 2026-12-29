@@ -35,6 +35,7 @@ import 'ui/widgets/popup_premium.dart';
 import 'ui/widgets/xp_popup.dart';
 import 'ui/widgets/kyora_nav_bar.dart';
 import 'ui/widgets/kyroom_overlay.dart';
+import 'ui/widgets/mode_ringan.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -98,30 +99,29 @@ class KyoraApp extends StatelessWidget {
           final media = MediaQuery.of(context);
           final width = media.size.width;
           return MediaQuery(
-            data: media.copyWith(
-              disableAnimations:
-                  reduced || MediaQuery.disableAnimationsOf(context),
-              textScaler: skalaFontAman(media.textScaler),
-            ),
-            child: KyoraDimensScope(
-              dimens: KyoraDimens.hitung(width),
-              child: KyoraBackdrop(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1200),
-                    // Judul English reaktif: sakelar di Settings langsung
-                    // mengubah judul di semua layar (state tetap utuh,
-                    // hanya build yang diulang).
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: englishTitles,
-                      builder: (_, _, anak) => anak!,
-                      // Sesi Kyroom global di atas Navigator: room penuh
-                      // menutupi semua layar, diperkecil jadi bilah/
-                      // mini player yang tetap terlihat di route mana pun.
-                      child: XpPopupLapisan(
-                        child: MiniPlayerOverlay(
-                          child: KyroomOverlay(child: child!),
+            data: media.copyWith(textScaler: skalaFontAman(media.textScaler)),
+            child: ModeRingan(
+              aktif: reduced,
+              child: KyoraDimensScope(
+                dimens: KyoraDimens.hitung(width),
+                child: KyoraBackdrop(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1200),
+                      // Judul English reaktif: sakelar di Settings langsung
+                      // mengubah judul di semua layar (state tetap utuh,
+                      // hanya build yang diulang).
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: englishTitles,
+                        builder: (_, _, anak) => anak!,
+                        // Sesi Kyroom global di atas Navigator: room penuh
+                        // menutupi semua layar, diperkecil jadi bilah/
+                        // mini player yang tetap terlihat di route mana pun.
+                        child: XpPopupLapisan(
+                          child: MiniPlayerOverlay(
+                            child: KyroomOverlay(child: child!),
+                          ),
                         ),
                       ),
                     ),
@@ -783,10 +783,7 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                           teksPreviewPesan(payload.body),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.muted,
-                            fontSize: 12,
-                          ),
+                          style: const TextStyle(color: K.muted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -911,14 +908,14 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                           child: TickerMode(
                             enabled: tab == 0,
                             child: HomeScreen(
-                            onSearch: () => openPage(
-                              context,
-                              const KyoraBackdrop(
-                                child: Scaffold(
-                                  body: SafeArea(child: SearchScreen()),
+                              onSearch: () => openPage(
+                                context,
+                                const KyoraBackdrop(
+                                  child: Scaffold(
+                                    body: SafeArea(child: SearchScreen()),
+                                  ),
                                 ),
                               ),
-                            ),
                               onProfile: () => select(4),
                             ),
                           ),
@@ -929,11 +926,11 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                                 arah: _arahTab,
                                 child: TickerMode(
                                   enabled: tab == 1,
-                                child: ExploreScreen(
-                                  onSubLayar: (sub) {
-                                    if (mounted && sub != _exploreSubLayar) {
-                                      setState(() => _exploreSubLayar = sub);
-                                    }
+                                  child: ExploreScreen(
+                                    onSubLayar: (sub) {
+                                      if (mounted && sub != _exploreSubLayar) {
+                                        setState(() => _exploreSubLayar = sub);
+                                      }
                                     },
                                   ),
                                 ),

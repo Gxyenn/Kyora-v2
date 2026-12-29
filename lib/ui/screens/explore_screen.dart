@@ -20,6 +20,7 @@ import 'clan_screen.dart';
 import 'kyroom_screen.dart';
 import 'kyrstal_screen.dart';
 import 'leaderboard_screen.dart';
+import '../widgets/mode_ringan.dart';
 
 /// Explore — port `ExploreScreen.kt`: banner pratinjau peringkat
 /// Giveaway/Level/Clan yang bergeser sungguhan dan berganti otomatis,
@@ -170,7 +171,7 @@ class _ExploreUtamaState extends State<_ExploreUtama>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final diam = MediaQuery.disableAnimationsOf(context);
+    final diam = !hiasanBergerak(context);
     for (final c in [_faseMenu, _faseKilau]) {
       if (diam) {
         c.stop();

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'mode_ringan.dart';
 
 /// Detak 0..1 berulang untuk warna bergerak Clan. Diam bila animasi
 /// dimatikan di perangkat atau lewat [aktif].
@@ -39,7 +40,7 @@ class _DetakClanState extends State<DetakClan>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (DetakClan.aktif && !MediaQuery.disableAnimationsOf(context)) {
+    if (DetakClan.aktif && hiasanBergerak(context)) {
       if (!_jam.isAnimating) _jam.repeat();
     } else {
       _jam.stop();

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
+import 'mode_ringan.dart';
 
 /// Katalog Warna Nama gacha, disalin dari WarnaNama.kt Kyora Kotlin.
 const katalogWarnaNama = <String, (String, List<Color>)>{
@@ -107,83 +108,43 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
   ),
   'vl001': (
     'Tahta Surya',
-    [
-      Color(0xFFFFF6B7),
-      Color(0xFFFFC300),
-      Color(0xFFFF7A00),
-    ],
+    [Color(0xFFFFF6B7), Color(0xFFFFC300), Color(0xFFFF7A00)],
   ),
   'vl002': (
     'Lautan Abadi',
-    [
-      Color(0xFF00C6FF),
-      Color(0xFF0072FF),
-      Color(0xFF7CF0FF),
-    ],
+    [Color(0xFF00C6FF), Color(0xFF0072FF), Color(0xFF7CF0FF)],
   ),
   'vl003': (
     'Api Leluhur',
-    [
-      Color(0xFFFF0000),
-      Color(0xFFFF7300),
-      Color(0xFFFFD500),
-    ],
+    [Color(0xFFFF0000), Color(0xFFFF7300), Color(0xFFFFD500)],
   ),
   'vl004': (
     'Rimba Keramat',
-    [
-      Color(0xFF00FFA3),
-      Color(0xFF03E1FF),
-      Color(0xFFDCFF5C),
-    ],
+    [Color(0xFF00FFA3), Color(0xFF03E1FF), Color(0xFFDCFF5C)],
   ),
   'vl005': (
     'Ratu Malam',
-    [
-      Color(0xFF8A2BE2),
-      Color(0xFFFF00E5),
-      Color(0xFF6A5BFF),
-    ],
+    [Color(0xFF8A2BE2), Color(0xFFFF00E5), Color(0xFF6A5BFF)],
   ),
   'vl006': (
     'Berlian',
-    [
-      Color(0xFFFFFFFF),
-      Color(0xFFB9F2FF),
-      Color(0xFFE0C3FC),
-    ],
+    [Color(0xFFFFFFFF), Color(0xFFB9F2FF), Color(0xFFE0C3FC)],
   ),
   'vl007': (
     'Merah Kencana',
-    [
-      Color(0xFFFF1744),
-      Color(0xFFFFD700),
-      Color(0xFFFF6F61),
-    ],
+    [Color(0xFFFF1744), Color(0xFFFFD700), Color(0xFFFF6F61)],
   ),
   'vl008': (
     'Kosmos',
-    [
-      Color(0xFF12C2E9),
-      Color(0xFFC471ED),
-      Color(0xFFF64F59),
-    ],
+    [Color(0xFF12C2E9), Color(0xFFC471ED), Color(0xFFF64F59)],
   ),
   'vl009': (
     'Perak Rembulan',
-    [
-      Color(0xFFF5F7FA),
-      Color(0xFFA8C0FF),
-      Color(0xFFC3CFE2),
-    ],
+    [Color(0xFFF5F7FA), Color(0xFFA8C0FF), Color(0xFFC3CFE2)],
   ),
   'vl010': (
     'Sakura Abadi',
-    [
-      Color(0xFFFF77A9),
-      Color(0xFFFFE0EC),
-      Color(0xFFFF4D8D),
-    ],
+    [Color(0xFFFF77A9), Color(0xFFFFE0EC), Color(0xFFFF4D8D)],
   ),
 };
 
@@ -231,7 +192,6 @@ double faseWarnaNama(Duration berlalu, int periodeMs) {
   return (ms % periodeMs) / periodeMs;
 }
 
-
 /// Apakah rune termasuk emote/emoji (termasuk ZWJ, variation selector,
 /// skin tone, dan bendera) — segmen ini tidak boleh kena shader warna
 /// nama, kalau tidak emote berubah jadi siluet berwarna.
@@ -270,10 +230,7 @@ List<(String, bool)> segmenEmoteNama(String teks) {
 
   for (var i = 1; i <= runes.length; i++) {
     if (i == runes.length || emoteDi(i) != emoteDi(awal)) {
-      hasil.add((
-        String.fromCharCodes(runes.sublist(awal, i)),
-        emoteDi(awal),
-      ));
+      hasil.add((String.fromCharCodes(runes.sublist(awal, i)), emoteDi(awal)));
       awal = i;
     }
   }
@@ -358,7 +315,7 @@ class _NamaWarnaState extends State<NamaWarna>
   bool get _bergerak =>
       widget.animasi &&
       katalogWarnaNama.containsKey(widget.id) &&
-      !MediaQuery.disableAnimationsOf(context);
+      hiasanBergerak(context);
 
   /// Hanya rebuild saat langkah 30fps dari jam monotonik berubah.
   void _detak(Duration _) {

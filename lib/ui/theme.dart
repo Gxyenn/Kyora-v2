@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'widgets/mode_ringan.dart';
 
 /// Satu aksen Kyora — port dari `ui/theme/StyleStore.kt` (8 tema, semua gratis).
 class Aksen {
@@ -677,10 +678,7 @@ abstract final class K {
   }
 }
 
-/// Transisi halaman Kyora untuk route Material: fade + geser sangat
-/// tipis + scale 0.985→1, easeOutQuart. Reduced-motion ditangani
-/// MaterialApp lewat disableAnimations (durasi route dipersingkat
-/// sistem), geraknya sendiri tetap sangat tipis.
+/// Transisi halaman untuk route Material, sama dengan `openPage`.
 class _TransisiHalamanKyora extends PageTransitionsBuilder {
   const _TransisiHalamanKyora();
 
@@ -691,26 +689,7 @@ class _TransisiHalamanKyora extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    final masuk = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutQuart,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return FadeTransition(
-      opacity: masuk,
-      child: SlideTransition(
-        position: Tween(
-          begin: const Offset(.04, .012),
-          end: Offset.zero,
-        ).animate(masuk),
-        child: ScaleTransition(
-          scale: Tween(begin: .985, end: 1.0).animate(masuk),
-          child: child,
-        ),
-      ),
-    );
-  }
+  ) => transisiHalamanKyora(context, animation, secondaryAnimation, child);
 }
 
 /// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
@@ -748,14 +727,17 @@ class _HujanSaljuState extends State<_HujanSalju>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _detik = ValueNotifier(0);
   late final Ticker _ticker = createTicker((lewat) {
-    // Mengikuti frame layar supaya jatuhnya mulus.
-    _detik.value = lewat.inMicroseconds / 1000000;
+    // Salju jatuh pelan: ~30fps sudah mulus dan separuh lebih hemat.
+    final detik = lewat.inMicroseconds / 1000000;
+    if (detik < _detik.value || detik - _detik.value >= .03) {
+      _detik.value = detik;
+    }
   });
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final diam = MediaQuery.disableAnimationsOf(context);
+    final diam = !hiasanBergerak(context);
     if (diam && _ticker.isActive) _ticker.stop();
     if (!diam && !_ticker.isActive) _ticker.start();
   }
@@ -768,8 +750,9 @@ class _HujanSaljuState extends State<_HujanSalju>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _PelukisSalju(_detik), size: Size.infinite);
+  Widget build(BuildContext context) => ModeRingan.aktifDi(context)
+      ? const SizedBox.shrink()
+      : CustomPaint(painter: _PelukisSalju(_detik), size: Size.infinite);
 }
 
 class _Salju {

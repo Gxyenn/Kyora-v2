@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'clan_ui.dart';
 import 'common.dart';
 import 'podium_papan.dart';
+import 'mode_ringan.dart';
 
 /// Aksen banner clan (`WARNA_BANNER_CLAN` Kotlin).
 const _merahBannerClan = Color(0xFFC0353A);
@@ -180,13 +181,8 @@ class BannerClanTiga extends StatelessWidget {
           nama: c.name,
           avatar: c.logoUrl,
           tagClan: c.tag,
-          warnaTag: warnaHexClan(
-            c.equippedColorHex,
-            warnaClanDariId(c.clanId),
-          ),
-          nilai: utamakanAnggota
-              ? '${c.memberCount} anggota'
-              : 'Lv.${c.level}',
+          warnaTag: warnaHexClan(c.equippedColorHex, warnaClanDariId(c.clanId)),
+          nilai: utamakanAnggota ? '${c.memberCount} anggota' : 'Lv.${c.level}',
           keterangan: utamakanAnggota
               ? 'Lv.${c.level}'
               : '${c.memberCount} anggota',
@@ -714,7 +710,7 @@ class _SkeletonClanState extends State<_SkeletonClan>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hiasanBergerak(context)) {
       _denyut.stop();
       _denyut.value = 0.75;
     } else if (!_denyut.isAnimating) {

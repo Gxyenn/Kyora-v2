@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'kyora_komponen.dart';
 import 'kyora_logo.dart';
 import '../kyora_icons.dart';
+import 'mode_ringan.dart';
 
 export 'kyora_komponen.dart';
 export 'kyora_logo.dart';
@@ -46,42 +47,18 @@ const Duration durasiGerakKyora = Duration(milliseconds: 320);
 Future<T?> openPage<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(
       PageRouteBuilder<T>(
-        transitionDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : durasiGerakKyora,
-        reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 260),
+        transitionDuration: _durasiRoute(context, 280, 150),
+        reverseTransitionDuration: _durasiRoute(context, 220, 120),
         pageBuilder: (context, animation, secondary) => page,
-        transitionsBuilder: (context, animation, secondary, child) {
-          final masuk = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutQuart,
-            reverseCurve: Curves.easeInCubic,
-          );
-          final keluar = CurvedAnimation(
-            parent: secondary,
-            curve: Curves.easeOutQuart,
-          );
-          return FadeTransition(
-            opacity: masuk,
-            child: SlideTransition(
-              position: Tween(
-                begin: const Offset(.04, .012),
-                end: Offset.zero,
-              ).animate(masuk),
-              child: ScaleTransition(
-                scale: Tween(begin: .985, end: 1.0).animate(masuk),
-                child: ScaleTransition(
-                  scale: Tween(begin: 1.0, end: .99).animate(keluar),
-                  child: child,
-                ),
-              ),
-            ),
-          );
-        },
+        transitionsBuilder: transisiHalamanKyora,
       ),
     );
+
+Duration _durasiRoute(BuildContext context, int penuh, int ringan) {
+  if (MediaQuery.disableAnimationsOf(context)) return Duration.zero;
+  final hemat = context.getInheritedWidgetOfExactType<ModeRingan>()?.aktif;
+  return Duration(milliseconds: hemat == true ? ringan : penuh);
+}
 
 /// Animasi masuk konten sekali tampil: fade + naik sedikit, berurutan
 /// halus menurut [urutan] (0, 1, 2, …) untuk kelompok utama halaman.
@@ -105,7 +82,8 @@ class _MasukHalusState extends State<MasukHalus>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        ModeRingan.aktifDi(context)) {
       _kontrol.value = 1;
     } else if (!_kontrol.isAnimating && _kontrol.value == 0) {
       _kontrol.forward();
@@ -201,17 +179,17 @@ class _TabMasukHalusState extends State<TabMasukHalus>
   @override
   Widget build(BuildContext context) {
     final gerak = CurvedAnimation(parent: _kontrol, curve: Curves.easeOutQuart);
+    if (ModeRingan.aktifDi(context)) {
+      return FadeTransition(opacity: gerak, child: widget.child);
+    }
     return FadeTransition(
       opacity: gerak,
       child: SlideTransition(
         position: Tween(
-          begin: Offset(.025 * widget.arah, .008),
+          begin: Offset(.03 * widget.arah, 0),
           end: Offset.zero,
         ).animate(gerak),
-        child: ScaleTransition(
-          scale: Tween(begin: .98, end: 1.0).animate(gerak),
-          child: widget.child,
-        ),
+        child: RepaintBoundary(child: widget.child),
       ),
     );
   }
@@ -262,7 +240,9 @@ class _MunculSaatScrollState extends State<MunculSaatScroll>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_sudah || MediaQuery.disableAnimationsOf(context)) {
+    if (_sudah ||
+        MediaQuery.disableAnimationsOf(context) ||
+        ModeRingan.aktifDi(context)) {
       _kontrol.value = 1;
       _lepasListener();
     } else if (_kontrol.value == 0 && !_kontrol.isAnimating) {
@@ -275,7 +255,9 @@ class _MunculSaatScrollState extends State<MunculSaatScroll>
     super.didUpdateWidget(old);
     if (old.penanda == widget.penanda) return;
     _lepasListener();
-    if (_sudah || MediaQuery.disableAnimationsOf(context)) {
+    if (_sudah ||
+        MediaQuery.disableAnimationsOf(context) ||
+        ModeRingan.aktifDi(context)) {
       _kontrol.value = 1;
     } else {
       _kontrol.value = 0;
@@ -830,7 +812,11 @@ class AnimeTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(color: K.surface),
-                      Poster(anime.poster, slug: anime.slug, label: judul(anime)),
+                      Poster(
+                        anime.poster,
+                        slug: anime.slug,
+                        label: judul(anime),
+                      ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -1023,7 +1009,11 @@ class KartuUpdate extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Poster(anime.poster, slug: anime.slug, label: judul(anime)),
+                        Poster(
+                          anime.poster,
+                          slug: anime.slug,
+                          label: judul(anime),
+                        ),
                         if (ep != null)
                           Positioned(
                             left: 9,

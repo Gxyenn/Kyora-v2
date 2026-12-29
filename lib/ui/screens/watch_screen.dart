@@ -74,9 +74,9 @@ HasilKlasifikasiError klasifikasiErrorPlayer(String? deskripsi) {
       'Koneksi ke server video terputus atau terlalu lambat.',
     );
   }
-  final kode = RegExp(r'(?:response code|http)[: ]+(\d{3})')
-      .firstMatch(d)
-      ?.group(1);
+  final kode = RegExp(
+    r'(?:response code|http)[: ]+(\d{3})',
+  ).firstMatch(d)?.group(1);
   if (kode != null ||
       ada([
         'invalidresponsecode',
@@ -1643,13 +1643,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 : null,
           )
       else
-        for (final stream in [
-          ...?_video?.streams,
-        ]..sort(
-          (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
-            angkaKualitasStream(a) ?? 0,
-          ),
-        ))
+        for (final stream
+            in [...?_video?.streams]..sort(
+              (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+                angkaKualitasStream(a) ?? 0,
+              ),
+            ))
           (
             label: stream.quality,
             terpilih: stream.url == _stream?.url,
@@ -1701,46 +1700,52 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     String nilai,
     String label,
     ValueChanged<BuildContext> onTap,
-  ) => Builder(builder: (tombol) => _isiPilGanti(nilai, label, () => onTap(tombol)));
+  ) => Builder(
+    builder: (tombol) => _isiPilGanti(nilai, label, () => onTap(tombol)),
+  );
 
-  Widget _isiPilGanti(String nilai, String label, VoidCallback onTap) => Material(
-    color: K.kartuTipis,
-    borderRadius: BorderRadius.circular(50),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              padding: const EdgeInsets.all(5),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .08),
-                shape: BoxShape.circle,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  nilai,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+  Widget _isiPilGanti(String nilai, String label, VoidCallback onTap) =>
+      Material(
+        color: K.kartuTipis,
+        borderRadius: BorderRadius.circular(50),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .08),
+                    shape: BoxShape.circle,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      nilai,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Text(
+                  label,
+                  style: const TextStyle(color: K.text, fontSize: 12.5),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Text(label, style: const TextStyle(color: K.text, fontSize: 12.5)),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   /// Overlay error persis Kotlin: hitam 0.82, ikon CloudOff 30 putih 0.7,
   /// judul 13 bold, pesan 11 putih 0.65, saran ganti resolusi, lalu pil
@@ -2006,9 +2011,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               if (_error == null)
                 IgnorePointer(
                   ignoring: !_controls || _locked || _inPip,
-                  child: Opacity(
-                    // Kontrol muncul/hilang seketika (Kotlin tween 0).
+                  child: AnimatedOpacity(
                     opacity: (_controls && !_locked && !_inPip) ? 1 : 0,
+                    duration: _inPip || MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
                     child: Stack(
                       children: [
                         Positioned(
@@ -2122,58 +2130,75 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         ),
                         Positioned.fill(
                           child: Center(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TombolPemutar(
-                                  label: 'Episode sebelumnya',
-                                  icon: KyoraIcons.skipPrevious,
-                                  ukuran: 48,
-                                  ikon: 28,
-                                  onTap: _adjacent(-1) == null
-                                      ? null
-                                      : () => _switchEpisode(_adjacent(-1)!),
-                                ),
-                                const SizedBox(width: 30),
-                                Tooltip(
-                                  message: value?.isPlaying == true
-                                      ? 'Jeda'
-                                      : 'Putar',
-                                  child: Material(
-                                    color: Colors.black.withValues(alpha: .48),
-                                    shape: const CircleBorder(),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      onTap: _togglePlay,
-                                      child: SizedBox(
-                                        width: 64,
-                                        height: 64,
-                                        child: Center(
-                                          child: buffering
-                                              ? const LoadingVideo(size: 40)
-                                              : Icon(
-                                                  value?.isPlaying == true
-                                                      ? KyoraIcons.pause
-                                                      : KyoraIcons.playArrow,
-                                                  color: Colors.white,
-                                                  size: 27,
-                                                ),
+                            child: AnimatedScale(
+                              scale: _controls ? 1 : .86,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 260),
+                              curve: Curves.easeOutBack,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TombolPemutar(
+                                    label: 'Episode sebelumnya',
+                                    icon: KyoraIcons.skipPrevious,
+                                    ukuran: 48,
+                                    ikon: 28,
+                                    onTap: _adjacent(-1) == null
+                                        ? null
+                                        : () => _switchEpisode(_adjacent(-1)!),
+                                  ),
+                                  const SizedBox(width: 30),
+                                  Tooltip(
+                                    message: value?.isPlaying == true
+                                        ? 'Jeda'
+                                        : 'Putar',
+                                    child: Material(
+                                      color: Colors.black.withValues(
+                                        alpha: .48,
+                                      ),
+                                      shape: CircleBorder(
+                                        side: BorderSide(
+                                          color: K.accent.withValues(
+                                            alpha: .75,
+                                          ),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: _togglePlay,
+                                        child: SizedBox(
+                                          width: 64,
+                                          height: 64,
+                                          child: Center(
+                                            child: buffering
+                                                ? const LoadingVideo(size: 40)
+                                                : IkonBerganti(
+                                                    icon:
+                                                        value?.isPlaying == true
+                                                        ? KyoraIcons.pause
+                                                        : KyoraIcons.playArrow,
+                                                    color: Colors.white,
+                                                    size: 27,
+                                                  ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 30),
-                                TombolPemutar(
-                                  label: 'Episode berikutnya',
-                                  icon: KyoraIcons.skipNext,
-                                  ukuran: 48,
-                                  ikon: 28,
-                                  onTap: _adjacent(1) == null
-                                      ? null
-                                      : () => _switchEpisode(_adjacent(1)!),
-                                ),
-                              ],
+                                  const SizedBox(width: 30),
+                                  TombolPemutar(
+                                    label: 'Episode berikutnya',
+                                    icon: KyoraIcons.skipNext,
+                                    ukuran: 48,
+                                    ikon: 28,
+                                    onTap: _adjacent(1) == null
+                                        ? null
+                                        : () => _switchEpisode(_adjacent(1)!),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

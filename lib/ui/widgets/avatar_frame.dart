@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'common.dart';
 import 'tag_user.dart';
 import 'verified_badge.dart';
+import 'mode_ringan.dart';
 
 part 'avatar_frame_gacha.dart';
 part 'avatar_frame_legendaris.dart';
@@ -334,9 +335,7 @@ class _FramedAvatarState extends State<FramedAvatar>
   /// Bingkai beranimasi di semua ukuran (Kotlin tidak pernah mematikannya
   /// untuk daftar); hanya diam bila animasi sistem dimatikan.
   void _sync() {
-    final move =
-        frameById(widget.frameId) != null &&
-        !MediaQuery.disableAnimationsOf(context);
+    final move = frameById(widget.frameId) != null && hiasanBergerak(context);
     if (!move) {
       _clock.stop();
     } else if (!_clock.isAnimating) {
@@ -437,8 +436,14 @@ class _FramedAvatarState extends State<FramedAvatar>
 
 /// Semua lapisan digambar di belakang foto, seperti di Kotlin.
 class _FullPainter extends CustomPainter {
-  _FullPainter(this.style, this.colors, this.pad, this.clock, this.wings, this.dpr)
-    : super(repaint: clock);
+  _FullPainter(
+    this.style,
+    this.colors,
+    this.pad,
+    this.clock,
+    this.wings,
+    this.dpr,
+  ) : super(repaint: clock);
   final AvatarFrameStyle style;
   final List<Color> colors;
   final double pad, dpr;
@@ -450,7 +455,8 @@ class _FullPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - pad;
     // Avatar diam memakai pose yang sama dengan Kotlin.
-    final t = clock.isAnimating ? clock.value : 0.06;
+    // Saat dijeda, tahan di fase terakhir supaya tidak meloncat.
+    final t = clock.value == 0 ? 0.06 : clock.value;
     if (RegExp(r'^kl0(0[1-9]|10)$').hasMatch(style.id)) {
       _paintLegendaris(canvas, c, r, t, int.parse(style.id.substring(2)) - 1);
     } else if (RegExp(r'^mh0(0[1-9]|1[0-9]|20)$').hasMatch(style.id)) {
@@ -470,7 +476,10 @@ class _FullPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FullPainter old) =>
-      old.style != style || old.pad != pad || old.wings != wings || old.dpr != dpr;
+      old.style != style ||
+      old.pad != pad ||
+      old.wings != wings ||
+      old.dpr != dpr;
 }
 
 /// Pita label role (DEVELOPER/ADMIN) mengikuti kode gaya dari server.

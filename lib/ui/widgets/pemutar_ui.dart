@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart' show formatWaktuPlayer;
 import '../theme.dart';
 import 'kyora_komponen.dart';
+import 'efek_ketuk.dart';
 
 /// Kontrol pemutar yang dipakai bersama oleh Watch dan nobar Kyroom.
 
@@ -68,7 +71,8 @@ class PilJudul extends StatelessWidget {
 }
 
 /// Tombol bulat gelap di atas video — port `CircleIconButton` & `SideButton`.
-class TombolPemutar extends StatelessWidget {
+/// Saat diketuk ikonnya bergerak sesuai fungsinya.
+class TombolPemutar extends StatefulWidget {
   const TombolPemutar({
     super.key,
     required this.label,
@@ -86,22 +90,107 @@ class TombolPemutar extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: label,
-    onPressed: onTap,
-    padding: EdgeInsets.zero,
-    style: IconButton.styleFrom(
-      backgroundColor: latar
-          ? Colors.black.withValues(alpha: .42)
-          : Colors.transparent,
-      disabledBackgroundColor: Colors.black.withValues(alpha: .42),
-      foregroundColor: Colors.white,
-      disabledForegroundColor: Colors.white.withValues(alpha: .22),
-      minimumSize: Size.square(ukuran),
-      fixedSize: Size.square(ukuran),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  State<TombolPemutar> createState() => _TombolPemutarState();
+}
+
+class _TombolPemutarState extends State<TombolPemutar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _ketuk() {
+    if (!MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+    widget.onTap!();
+  }
+
+  Widget _gerak(BuildContext context, Widget? child) {
+    final t = _c.isAnimating ? _c.value : 0.0;
+    final pop = math.sin(t * math.pi);
+    final icon = widget.icon;
+    if (icon == KyoraIcons.skipNext || icon == KyoraIcons.skipPrevious) {
+      final arah = icon == KyoraIcons.skipNext ? 1.0 : -1.0;
+      return Transform.translate(
+        offset: Offset(7 * pop * arah, 0),
+        child: child,
+      );
+    }
+    if (icon == KyoraIcons.lock || icon == KyoraIcons.lockOpen) {
+      return Transform.rotate(
+        angle: math.sin(t * math.pi * 4) * (1 - t) * .4,
+        child: child,
+      );
+    }
+    if (icon == KyoraIcons.speed) {
+      return Transform.rotate(angle: pop * .9, child: child);
+    }
+    return Transform.scale(scale: 1 + .28 * pop, child: child);
+  }
+
+  @override
+  Widget build(BuildContext context) => EfekKetuk(
+    warna: Colors.white,
+    percikan: false,
+    membal: -.08,
+    child: IconButton(
+      tooltip: widget.label,
+      onPressed: widget.onTap == null ? null : _ketuk,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        backgroundColor: widget.latar
+            ? Colors.black.withValues(alpha: .42)
+            : Colors.transparent,
+        disabledBackgroundColor: Colors.black.withValues(alpha: .42),
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white.withValues(alpha: .22),
+        minimumSize: Size.square(widget.ukuran),
+        fixedSize: Size.square(widget.ukuran),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: AnimatedBuilder(
+        animation: _c,
+        builder: _gerak,
+        child: IkonBerganti(
+          icon: widget.icon,
+          size: widget.ikon ?? widget.ukuran * .48,
+        ),
+      ),
     ),
-    icon: Icon(icon, size: ikon ?? ukuran * .48),
+  );
+}
+
+/// Ikon yang berputar-membesar saat glyph-nya berganti (putar/jeda, layar
+/// penuh).
+class IkonBerganti extends StatelessWidget {
+  const IkonBerganti({
+    super.key,
+    required this.icon,
+    required this.size,
+    this.color,
+  });
+  final IconData icon;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    switchInCurve: Curves.easeOutBack,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (child, anim) => RotationTransition(
+      turns: Tween(begin: -.2, end: 0.0).animate(anim),
+      child: ScaleTransition(scale: anim, child: child),
+    ),
+    child: Icon(icon, key: ValueKey(icon), size: size, color: color),
   );
 }
 

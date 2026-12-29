@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../data/media_upload.dart';
 import '../../data/models.dart' show headerGambarKyora;
+import 'mode_ringan.dart';
 
 /// Latar kartu profil bila pengguna belum memasang background
 /// (`LATAR_KOSONG` Kotlin).
@@ -33,7 +34,7 @@ class _SkeletonLatarState extends State<SkeletonLatar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hiasanBergerak(context)) {
       _clock.stop();
     } else if (!_clock.isAnimating) {
       _clock.repeat();

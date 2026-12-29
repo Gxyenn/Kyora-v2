@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../kyora_icons.dart';
 import 'warna_nama.dart';
+import 'mode_ringan.dart';
+import 'efek_ketuk.dart';
 
 /// Tag peran rakitan bebas — port `DevTag.kt` + `LencanaPeran`/`warnaCentang`
 /// (`UserBits.kt`) Kyora Kotlin.
@@ -544,7 +546,7 @@ class _TagUserBannerState extends State<TagUserBanner>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final jalan = widget.animasi && !MediaQuery.disableAnimationsOf(context);
+    final jalan = widget.animasi && hiasanBergerak(context);
     if (jalan && !_c.isAnimating) {
       _c.repeat();
     } else if (!jalan && _c.isAnimating) {
@@ -864,11 +866,14 @@ class LencanaPeranUser extends StatelessWidget {
       tampilkanSemua: tampilkanSemua,
     );
     if (lencana == null) return const SizedBox.shrink();
-    return TagUserBanner.dariKode(
-      lencana.kode,
-      teks: lencana.teks,
-      fontSize: fontSize,
-      animasi: animasi,
+    return EfekKetuk(
+      warna: Theme.of(context).colorScheme.primary,
+      child: TagUserBanner.dariKode(
+        lencana.kode,
+        teks: lencana.teks,
+        fontSize: fontSize,
+        animasi: animasi,
+      ),
     );
   }
 }

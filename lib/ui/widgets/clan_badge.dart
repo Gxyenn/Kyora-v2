@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../screens/clan_screen.dart';
 import 'clan_ui.dart';
 import 'common.dart';
+import 'efek_ketuk.dart';
 
 export '../../data/lencana_pengguna.dart'
     show
@@ -116,7 +117,10 @@ class PlatClanKetuk extends StatelessWidget {
     label: 'Buka clan $tag',
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => bukaClanDariBadge(context, clanId: clanId, userId: userId),
+      onTap: () => EfekKetuk.lalu(
+        context,
+        () => bukaClanDariBadge(context, clanId: clanId, userId: userId),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           minWidth: sentuhMin > 0 ? sentuhMin : tinggi,
@@ -125,15 +129,18 @@ class PlatClanKetuk extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: PlatClan(
-            tag: tag,
-            emblem: emblem,
+          child: EfekKetuk(
             warna: warna,
-            warnaHex: warnaHex,
-            tier: tier,
-            level: level,
-            tinggi: tinggi,
-            mentokKiri: mentokKiri,
+            child: PlatClan(
+              tag: tag,
+              emblem: emblem,
+              warna: warna,
+              warnaHex: warnaHex,
+              tier: tier,
+              level: level,
+              tinggi: tinggi,
+              mentokKiri: mentokKiri,
+            ),
           ),
         ),
       ),

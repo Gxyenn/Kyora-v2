@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'gacha_ui.dart';
 import 'warna_nama.dart';
+import 'mode_ringan.dart';
 
 /// Banner gacha: Border (`BannerGacha.kt`), Warna Nama
 /// (`BannerGachaWarna.kt`), dan Altar Clan (`BannerAltarClan` di
@@ -58,7 +59,7 @@ mixin _PenggerakBanner<T extends StatefulWidget>
   }
 
   void sinkronPenggerak({required bool mengisi, required bool meledak}) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hiasanBergerak(context)) {
       putaran.stop();
     } else if (!putaran.isAnimating) {
       putaran.repeat();

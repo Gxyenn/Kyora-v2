@@ -7,6 +7,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import 'clan_emblem_data.dart';
 import 'clan_ui.dart' show bacaPath;
+import 'mode_ringan.dart';
 
 /// Komponen + logika bersama gacha personal (Border/Warna Nama) dan gacha
 /// clan, disalin dari `GachaUi.kt`, `KyrstalScreen.kt`, `ClanGacha.kt`,
@@ -436,7 +437,7 @@ class _KilapSummonState extends State<_KilapSummon>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hiasanBergerak(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -1501,7 +1502,7 @@ class _OrbWarnaClanState extends State<OrbWarnaClan>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_gaya == null || MediaQuery.disableAnimationsOf(context)) {
+    if (_gaya == null || !hiasanBergerak(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();
@@ -1805,7 +1806,7 @@ class _KilapAnimeState extends State<KilapAnime>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hiasanBergerak(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat();

@@ -8,6 +8,8 @@ import '../../data/cloud_api.dart';
 import '../theme.dart';
 import 'clan_badge.dart';
 import '../kyora_icons.dart';
+import 'mode_ringan.dart';
+import 'efek_ketuk.dart';
 
 /// Level & XP — port `XpStore.kt` + `Level.kt`: 1.000 XP = 1 level, mulai Lv.1.
 const int xpPerLevel = 1000;
@@ -159,7 +161,7 @@ class _FaseState extends State<_Fase> with SingleTickerProviderStateMixin {
   );
 
   void _atur() {
-    final jalan = widget.aktif && !MediaQuery.disableAnimationsOf(context);
+    final jalan = widget.aktif && hiasanBergerak(context);
     if (jalan && !_c.isAnimating) {
       _c.repeat();
     } else if (!jalan) {
@@ -409,13 +411,33 @@ class LencanaLevel extends StatelessWidget {
     final t = daftarTier[idx];
     final radius = BorderRadius.circular(50);
     final skala = besar ? 1.24 : skalaLencanaLevel(idx);
-    final huruf = (kecil ? 9.0 : besar ? 12.5 : 10.0) *
+    final huruf =
+        (kecil
+            ? 9.0
+            : besar
+            ? 12.5
+            : 10.0) *
         (skala >= 1.15 ? 1.1 : 1.0);
     final ukuranEmblem = math.min(
-      (kecil ? 13.5 : besar ? 22.0 : 16.0) * skala,
-      kecil ? 15.0 : besar ? 23.0 : 18.0,
+      (kecil
+              ? 13.5
+              : besar
+              ? 22.0
+              : 16.0) *
+          skala,
+      kecil
+          ? 15.0
+          : besar
+          ? 23.0
+          : 18.0,
     );
-    final padKanan = (kecil ? 6.0 : besar ? 9.0 : 7.0) + (idx >= 6 ? 1.0 : 0.0);
+    final padKanan =
+        (kecil
+            ? 6.0
+            : besar
+            ? 9.0
+            : 7.0) +
+        (idx >= 6 ? 1.0 : 0.0);
 
     return Semantics(
       button: true,
@@ -423,103 +445,116 @@ class LencanaLevel extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => tampilkanPopupLevel(context, xp),
-        child: _Fase(
-          aktif: idx >= 3,
-          builder: (_, fase) => AnimatedBuilder(
-            animation: fase,
-            builder: (_, _) {
-              final p = fase.value;
-              final napas = .5 + .5 * math.sin(p * math.pi * 2);
-              final x = -2.0 + p * 6;
-              final isiLencana = DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  gradient: LinearGradient(
-                    colors: [
-                      Color.lerp(t.warna, Colors.black, .45)!,
-                      Color.lerp(t.aksen, Colors.black, .62)!,
-                    ],
-                  ),
-                  boxShadow: [
-                    if (idx >= 5)
-                      BoxShadow(
-                        color: t.warna.withValues(alpha: .25 + .3 * napas),
-                        blurRadius: besar ? 14 : 9,
-                      ),
-                  ],
-                ),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
+        onTap: () =>
+            EfekKetuk.lalu(context, () => tampilkanPopupLevel(context, xp)),
+        child: EfekKetuk(
+          warna: t.warna,
+          child: _Fase(
+            aktif: idx >= 3,
+            builder: (_, fase) => AnimatedBuilder(
+              animation: fase,
+              builder: (_, _) {
+                final p = fase.value;
+                final napas = .5 + .5 * math.sin(p * math.pi * 2);
+                final x = -2.0 + p * 6;
+                final isiLencana = DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: radius,
-                    gradient: idx >= 3
-                        ? LinearGradient(
-                            begin: Alignment(x - .6, -1),
-                            end: Alignment(x + .6, 1),
-                            colors: [
-                              Colors.white.withValues(alpha: 0),
-                              (idx >= 9 ? _pelangi[1] : Colors.white)
-                                  .withValues(alpha: .38),
-                              Colors.white.withValues(alpha: 0),
-                            ],
-                          )
-                        : null,
-                  ),
-                  // Tinggi tetap (24 / 30 besar) supaya sejajar persis
-                  // dengan badge clan di sebelahnya di baris identitas.
-                  child: SizedBox(
-                    height: kecil ? 20 : besar ? 30 : 24,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(besar ? 4 : 3, 0, padKanan, 0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        EmblemLevel(level: level, ukuran: ukuranEmblem),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Lv.$level',
-                          style: TextStyle(
-                            color: Color.lerp(t.aksen, Colors.white, .55),
-                            fontSize: huruf,
-                            height: 1,
-                            fontWeight: FontWeight.w800,
-                            shadows: idx >= 6
-                                ? [Shadow(color: t.warna, blurRadius: 8)]
-                                : null,
-                          ),
-                        ),
-                        if (besar && idx >= 6) ...[
-                          const SizedBox(width: 5),
-                          Text(
-                            t.nama.toUpperCase(),
-                            style: TextStyle(
-                              color: t.aksen,
-                              fontSize: huruf * .72,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: .8,
-                            ),
-                          ),
-                        ],
+                    gradient: LinearGradient(
+                      colors: [
+                        Color.lerp(t.warna, Colors.black, .45)!,
+                        Color.lerp(t.aksen, Colors.black, .62)!,
                       ],
+                    ),
+                    boxShadow: [
+                      if (idx >= 5)
+                        BoxShadow(
+                          color: t.warna.withValues(alpha: .25 + .3 * napas),
+                          blurRadius: besar ? 14 : 9,
+                        ),
+                    ],
+                  ),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      gradient: idx >= 3
+                          ? LinearGradient(
+                              begin: Alignment(x - .6, -1),
+                              end: Alignment(x + .6, 1),
+                              colors: [
+                                Colors.white.withValues(alpha: 0),
+                                (idx >= 9 ? _pelangi[1] : Colors.white)
+                                    .withValues(alpha: .38),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            )
+                          : null,
+                    ),
+                    // Tinggi tetap (24 / 30 besar) supaya sejajar persis
+                    // dengan badge clan di sebelahnya di baris identitas.
+                    child: SizedBox(
+                      height: kecil
+                          ? 20
+                          : besar
+                          ? 30
+                          : 24,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          besar ? 4 : 3,
+                          0,
+                          padKanan,
+                          0,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EmblemLevel(level: level, ukuran: ukuranEmblem),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Lv.$level',
+                              style: TextStyle(
+                                color: Color.lerp(t.aksen, Colors.white, .55),
+                                fontSize: huruf,
+                                height: 1,
+                                fontWeight: FontWeight.w800,
+                                shadows: idx >= 6
+                                    ? [Shadow(color: t.warna, blurRadius: 8)]
+                                    : null,
+                              ),
+                            ),
+                            if (besar && idx >= 6) ...[
+                              const SizedBox(width: 5),
+                              Text(
+                                t.nama.toUpperCase(),
+                                style: TextStyle(
+                                  color: t.aksen,
+                                  fontSize: huruf * .72,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: .8,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-              // Cincin tipis berkilau untuk tier menengah ke atas.
-              if (idx < 4) return isiLencana;
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(
-                    color: t.aksen.withValues(alpha: .28 + .28 * napas),
-                    width: 1,
+                );
+                // Cincin tipis berkilau untuk tier menengah ke atas.
+                if (idx < 4) return isiLencana;
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: t.aksen.withValues(alpha: .28 + .28 * napas),
+                      width: 1,
+                    ),
                   ),
-                ),
-                child: isiLencana,
-              );
-            },
+                  child: isiLencana,
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -567,7 +602,11 @@ class LencanaLevelUser extends StatelessWidget {
         // dan mahkota, jadi pitanya sendiri baru terlihat seukuran pil.
         LencanaClanUser(
           userId,
-          tinggi: kecil ? 27 : besar ? 40 : 34,
+          tinggi: kecil
+              ? 27
+              : besar
+              ? 40
+              : 34,
           mentokKiri: mentokKiri,
         ),
         _level(),
