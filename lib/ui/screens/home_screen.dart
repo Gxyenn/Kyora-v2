@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
-import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/warna_nama.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/beranda_pilihan.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_kyora.dart';
 import 'browse_screen.dart';
@@ -31,7 +31,7 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 ///
 /// Header akun (avatar + nama + angka riwayat/bookmark), kolom pencarian pil
 /// dengan tombol "Cari", hero populer bergiliran (`FeaturedBrowseCard`),
-/// pil genre membungkus + lembar semua genre, seksi Update Terbaru
+/// kartu genre warna-warni + lembar semua genre, seksi Update Terbaru
 /// (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
 /// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
 class HomeScreen extends StatefulWidget {
@@ -321,155 +321,141 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          MasukHalus(
-            urutan: 0,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
-              child: _HomeHeader(
-              user: app.user,
-              onProfile: widget.onProfile,
-              unread: _unread,
-              onChat: _openChatManager,
-              notifUnread: app.notifUnread,
-                onNotifications: _openNotifications,
+            MasukHalus(
+              urutan: 0,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, K.space12, pad, 0),
+                child: _HomeHeader(
+                  user: app.user,
+                  onProfile: widget.onProfile,
+                  unread: _unread,
+                  onChat: _openChatManager,
+                  notifUnread: app.notifUnread,
+                  onNotifications: _openNotifications,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: K.space16),
-          MasukHalus(
-            urutan: 1,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: _KyoraSearchBar(onTap: widget.onSearch),
-            ),
-          ),
-          const SizedBox(height: K.space12),
-          MasukHalus(
-            urutan: 2,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              child: ChatTicker(onOpen: _openChat),
-            ),
-          ),
-          if (heroItems.isNotEmpty) ...[
-            const SizedBox(height: K.space12),
+            const SizedBox(height: K.space16),
             MasukHalus(
-              urutan: 3,
+              urutan: 1,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: pad),
-                child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
+                child: _KyoraSearchBar(onTap: widget.onSearch),
               ),
             ),
-          ] else if (_loadingOngoing) ...[
             const SizedBox(height: K.space12),
             MasukHalus(
-              urutan: 3,
+              urutan: 2,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: pad),
-                child: const _SkeletonHero(),
+                child: ChatTicker(onOpen: _openChat),
               ),
             ),
-          ],
-          if (app.user != null) ...[
+            if (heroItems.isNotEmpty) ...[
+              const SizedBox(height: K.space12),
+              MasukHalus(
+                urutan: 3,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
+                ),
+              ),
+            ] else if (_loadingOngoing) ...[
+              const SizedBox(height: K.space12),
+              MasukHalus(
+                urutan: 3,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  child: const _SkeletonHero(),
+                ),
+              ),
+            ],
+            if (app.user != null) ...[
+              const SizedBox(height: K.space12),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: _PremiumBanner(
+                  user: app.user!,
+                  onOpen: () => openPage(context, const PremiumScreen()),
+                ),
+              ),
+            ],
+            const SizedBox(height: K.space24),
+            GenrePilihan(
+              genres: _genres,
+              pad: pad,
+              onGenre: _openGenre,
+              onSemua: _genres.isEmpty ? null : _showAllGenres,
+            ),
+            const SizedBox(height: K.space24),
+            _JudulSeksi(
+              'Update Terbaru',
+              pad: pad,
+              onTap: () => openPage(
+                context,
+                const CatalogScreen(action: 'ongoing', title: 'Update Terbaru'),
+              ),
+            ),
+            const SizedBox(height: K.space12),
+            if (_loadingOngoing && ongoingUnik.isEmpty)
+              _SkeletonRail(pad: pad)
+            else if (_errorOngoing != null && ongoingUnik.isEmpty)
+              StatusPanel(
+                title: _errorOngoing!,
+                onRetry: () => _load(refresh: true),
+              )
+            else if (ongoingUnik.isEmpty)
+              const StatusPanel(
+                title: 'Belum ada data',
+                icon: KyoraIcons.movieCreation,
+              )
+            else
+              AnimeRail(
+                ongoingUnik.take(18).toList(),
+                onOpen: _open,
+                berkartu: true,
+              ),
+            const SizedBox(height: K.space24),
+            _JudulSeksi(
+              'Selesai Tayang',
+              pad: pad,
+              onTap: () => openPage(
+                context,
+                const CatalogScreen(
+                  action: 'completed',
+                  title: 'Selesai Tayang',
+                ),
+              ),
+            ),
             const SizedBox(height: K.space12),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: pad),
-              child: _PremiumBanner(
-                user: app.user!,
-                onOpen: () => openPage(context, const PremiumScreen()),
-              ),
+              child: _loadingCompleted && selesaiUnik.isEmpty
+                  ? const AnimeListSkeleton(count: 4)
+                  : _errorCompleted != null && selesaiUnik.isEmpty
+                  ? StatusPanel(
+                      title: _errorCompleted!,
+                      onRetry: () => _load(refresh: true),
+                    )
+                  : selesaiUnik.isEmpty
+                  ? const StatusPanel(
+                      title: 'Belum ada data',
+                      icon: KyoraIcons.movieCreation,
+                    )
+                  : Column(
+                      children: [
+                        for (final anime in selesaiUnik)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: AnimeListRow(
+                              anime: anime,
+                              onTap: () => _open(anime),
+                            ),
+                          ),
+                      ],
+                    ),
             ),
           ],
-          const SizedBox(height: K.space24),
-          _JudulSeksi(
-            'Genre',
-            pad: pad,
-            onTap: _genres.isEmpty ? null : _showAllGenres,
-          ),
-          const SizedBox(height: K.space12),
-          // Satu baris geser supaya tidak bergerigi oleh panjang nama genre.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: Row(
-              spacing: K.space8,
-              children: [
-                _GenrePill(
-                  label: 'All Genres',
-                  unggulan: true,
-                  onTap: _showAllGenres,
-                ),
-                for (final g in _genres.take(8))
-                  _GenrePill(label: g.name, onTap: () => _openGenre(g)),
-              ],
-            ),
-          ),
-          const SizedBox(height: K.space24),
-          _JudulSeksi(
-            'Update Terbaru',
-            pad: pad,
-            onTap: () => openPage(
-              context,
-              const CatalogScreen(action: 'ongoing', title: 'Update Terbaru'),
-            ),
-          ),
-          const SizedBox(height: K.space12),
-          if (_loadingOngoing && ongoingUnik.isEmpty)
-            _SkeletonRail(pad: pad)
-          else if (_errorOngoing != null && ongoingUnik.isEmpty)
-            StatusPanel(
-              title: _errorOngoing!,
-              onRetry: () => _load(refresh: true),
-            )
-          else if (ongoingUnik.isEmpty)
-            const StatusPanel(
-              title: 'Belum ada data',
-              icon: KyoraIcons.movieCreation,
-            )
-          else
-            AnimeRail(
-              ongoingUnik.take(18).toList(),
-              onOpen: _open,
-              berkartu: true,
-            ),
-          const SizedBox(height: K.space24),
-          _JudulSeksi(
-            'Selesai Tayang',
-            pad: pad,
-            onTap: () => openPage(
-              context,
-              const CatalogScreen(action: 'completed', title: 'Selesai Tayang'),
-            ),
-          ),
-          const SizedBox(height: K.space12),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: _loadingCompleted && selesaiUnik.isEmpty
-                ? const AnimeListSkeleton(count: 4)
-                : _errorCompleted != null && selesaiUnik.isEmpty
-                ? StatusPanel(
-                    title: _errorCompleted!,
-                    onRetry: () => _load(refresh: true),
-                  )
-                : selesaiUnik.isEmpty
-                ? const StatusPanel(
-                    title: 'Belum ada data',
-                    icon: KyoraIcons.movieCreation,
-                  )
-                : Column(
-                    children: [
-                      for (final anime in selesaiUnik)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: AnimeListRow(
-                            anime: anime,
-                            onTap: () => _open(anime),
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
         ),
       ),
     );
@@ -837,17 +823,17 @@ class _HomeHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       NamaWarna(
-nama,
-id: idWarnaNama(user?.avatarFrame ?? ''),
-cadangan: K.text,
-ukuran: 18,
-),
+                        nama,
+                        id: idWarnaNama(user?.avatarFrame ?? ''),
+                        cadangan: K.text,
+                        ukuran: 18,
+                      ),
                       const SizedBox(height: 2),
                       Text(
-sapaanWaktu(DateTime.now()),
-maxLines: 1,
-style: const TextStyle(color: K.muted, fontSize: 12),
-),
+                        sapaanWaktu(DateTime.now()),
+                        maxLines: 1,
+                        style: const TextStyle(color: K.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -1007,52 +993,6 @@ class _KyoraSearchBar extends StatelessWidget {
   );
 }
 
-/// Satu pil genre: padding 16/11, teks 14.5 SemiBold. Pil unggulan
-/// "All Genres" berikon petak + isian aksen 16%; pil biasa permukaan
-/// kartu tanpa panah (chip bukan baris navigasi).
-class _GenrePill extends StatelessWidget {
-  const _GenrePill({
-    required this.label,
-    required this.onTap,
-    this.unggulan = false,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool unggulan;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: unggulan ? K.accent.withValues(alpha: .16) : K.surface,
-    borderRadius: BorderRadius.circular(50),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(50),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (unggulan) ...[
-              Icon(KyoraIcons.apps, size: 16, color: K.accent),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                color: unggulan ? K.accent : K.secondaryText,
-                fontSize: 14.5,
-                fontWeight: unggulan ? FontWeight.w700 : FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.
 class _PopularHeroCarousel extends StatefulWidget {
   const _PopularHeroCarousel({required this.items, required this.onOpen});
@@ -1064,7 +1004,8 @@ class _PopularHeroCarousel extends StatefulWidget {
 }
 
 class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
-  final PageController _controller = PageController();
+  // < 1 supaya kartu berikutnya mengintip.
+  final PageController _controller = PageController(viewportFraction: .92);
   Timer? _timer;
   int _index = 0;
   bool _tickerAktif = true;
@@ -1103,14 +1044,19 @@ class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
         height: 212,
         child: PageView.builder(
           controller: _controller,
+          padEnds: false,
+          clipBehavior: Clip.none,
           itemCount: widget.items.length,
           onPageChanged: (v) => setState(() => _index = v),
           itemBuilder: (context, i) {
             final anime = widget.items[i];
-            return _FeaturedBrowseCard(
-              anime: anime,
-              label: 'BARU #${i + 1}',
-              onTap: () => widget.onOpen(anime),
+            return Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: KartuSorotan(
+                anime: anime,
+                nomor: i + 1,
+                onTap: () => widget.onOpen(anime),
+              ),
             );
           },
         ),
@@ -1146,104 +1092,4 @@ class _PopularHeroCarouselState extends State<_PopularHeroCarousel> {
       ],
     ],
   );
-}
-
-class _FeaturedBrowseCard extends StatelessWidget {
-  const _FeaturedBrowseCard({
-    required this.anime,
-    required this.label,
-    required this.onTap,
-  });
-
-  final Anime anime;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final info = [
-      label,
-      if (anime.episode.isNotEmpty)
-        anime.episode.toLowerCase().contains('ep') ||
-                anime.episode.startsWith('Ch')
-            ? anime.episode
-            : 'Ep ${anime.episode}',
-      if (anime.score.isNotEmpty) '★ ${anime.score}',
-    ].join('  ·  ');
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(K.radiusKartu),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Poster(anime.poster, slug: anime.slug, label: judul(anime)),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [.35, 1],
-                  colors: [Colors.transparent, Color(0xF2111017)],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 14,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          judul(anime),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          info,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: K.secondaryText,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: K.action,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      KyoraIcons.playArrow,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

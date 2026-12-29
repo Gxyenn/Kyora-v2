@@ -233,8 +233,8 @@ void main() {
       ),
       size: const Size(320, 720),
     );
-    expect(find.text('Genre'), findsOneWidget);
-    expect(find.text('All Genres'), findsOneWidget);
+    expect(find.text('Genre Pilihan'), findsOneWidget);
+    expect(find.text('Semua genre'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Selesai Tayang'),
