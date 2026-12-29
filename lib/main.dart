@@ -118,7 +118,7 @@ class KyoraApp extends StatelessWidget {
                       // Sesi Kyroom global di atas Navigator: room penuh
                       // menutupi semua layar, diperkecil jadi bilah/
                       // mini player yang tetap terlihat di route mana pun.
-                      child: KyroomOverlay(child: child!),
+                      child: MiniPlayerOverlay(child: KyroomOverlay(child: child!)),
                     ),
                   ),
                 ),
@@ -965,16 +965,6 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                               )
                             : const SizedBox.shrink(),
                       ],
-                    ),
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: reserved,
-                    child: ListenableBuilder(
-                      listenable: KyroomSession.instance,
-                      builder: (_, _) => KyroomSession.instance.miniNobarAktif
-                          ? const SizedBox.shrink()
-                          : const MiniPlayerBar(),
                     ),
                   ),
                   // Clearance popup dinamis: ruang navbar + mini player

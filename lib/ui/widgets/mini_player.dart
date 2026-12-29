@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/models.dart';
+import '../../state/kyroom_session.dart';
 import '../../state/mini_player.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart';
@@ -40,7 +41,11 @@ class MiniPlayerBar extends StatelessWidget {
             : null;
         void buka(Episode ep) {
           session.hideForWatch();
-          openPage(context, WatchScreen(detail: detail, initialEpisode: ep));
+          // Mini player hidup di atas Navigator; buka lewat konteks
+          // overlay navigator akar supaya route tetap masuk tumpukan.
+          final ctx =
+              kunciNavigatorKyora.currentState?.overlay?.context ?? context;
+          openPage(ctx, WatchScreen(detail: detail, initialEpisode: ep));
         }
 
         return Transform.translate(
@@ -201,4 +206,42 @@ class _TombolMini extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Lapisan mini player solo global di atas Navigator, seperti mini
+/// player nobar Kyroom: tetap terlihat di route mana pun (Chat Global,
+/// profil, dll), bukan hanya di tab utama. Sembunyi saat nobar/room
+/// Kyroom mengambil alih layar.
+class MiniPlayerOverlay extends StatelessWidget {
+  const MiniPlayerOverlay({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    // Di atas Navigator tidak ada Overlay bawaan; Tooltip mini player
+    // membutuhkannya.
+    return Overlay.wrap(
+      child: Stack(
+      children: [
+        child,
+        Positioned(
+          right: 0,
+          bottom: media.padding.bottom + media.viewInsets.bottom + 86,
+          child: ListenableBuilder(
+            listenable: KyroomSession.instance,
+            builder: (_, _) {
+              final kyroom = KyroomSession.instance;
+              if (kyroom.miniNobarAktif ||
+                  (kyroom.room != null && kyroom.penuh)) {
+                return const SizedBox.shrink();
+              }
+              return const MiniPlayerBar();
+            },
+          ),
+        ),
+        ],
+      ),
+    );
+  }
 }
