@@ -1809,11 +1809,36 @@ class InboxState {
 
 /// Hasil satu sesi tontonan — POST /xp/add.
 class XpGain {
+  XpGain({
+    required this.gained,
+    required this.total,
+    this.kyrstal = 0,
+    this.dariGift = false,
+    this.rayakanLevel = true,
+  });
+
   XpGain.fromJson(Json j)
     : gained = intOf(j['gained']),
       total = intOf(j['total']),
-      kyrstal = intOf(j['kyrstal']);
+      kyrstal = intOf(j['kyrstal']),
+      dariGift = false,
+      rayakanLevel = true;
   final int gained, total, kyrstal;
+
+  /// Bonus giveaway Premium yang diklaim orang (pil BONUS GIVEAWAY).
+  final bool dariGift;
+
+  /// False bila hanya popup_xp yang hidup: tampil tanpa perayaan
+  /// naik level (judul +N XP, ikon kecil).
+  final bool rayakanLevel;
+
+  XpGain salin({bool? rayakanLevel}) => XpGain(
+    gained: gained,
+    total: total,
+    kyrstal: kyrstal,
+    dariGift: dariGift,
+    rayakanLevel: rayakanLevel ?? this.rayakanLevel,
+  );
   int get level => (total ~/ 1000) + 1;
   int get levelSebelum => ((total - gained).clamp(0, 1 << 62) ~/ 1000) + 1;
   bool get naikLevel => level > levelSebelum;

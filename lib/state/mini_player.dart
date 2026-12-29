@@ -130,9 +130,13 @@ class MiniPlayerSession extends ChangeNotifier {
 
   void _startSaveTimer() {
     _saveTimer?.cancel();
-    // Simpan progres tiap 5 detik saat bermain, sama seperti Kotlin.
-    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (controller?.value.isPlaying == true) unawaited(saveProgress());
+    // Detik XP dihitung selama video benar-benar playing di mini
+    // player; progres disimpan tiap 5 detik, sama seperti Kotlin.
+    var detak = 0;
+    _saveTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (controller?.value.isPlaying != true) return;
+      app?.recordWatchSeconds(1);
+      if (++detak % 5 == 0) unawaited(saveProgress());
     });
   }
 
@@ -180,6 +184,11 @@ class MiniPlayerSession extends ChangeNotifier {
     detail = null;
     episode = null;
     notifyListeners();
+    // Mini ditutup: kirim detik + popup gain yang menunggu tampil.
+    if (a != null) {
+      a.tandaiMiniTampil(false);
+      unawaited(a.finishWatchSession(pemutarTertutup: true));
+    }
     if (c != null) await c.dispose();
   }
 

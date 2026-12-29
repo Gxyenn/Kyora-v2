@@ -363,8 +363,10 @@ class _PopupStikerState extends State<_PopupStiker> {
       final (cache, _) = await widget.cloud.stikerDaftar();
       if (mounted && ada(cache)) setState(() => _tersimpan = true);
       final (segar, _) = await widget.cloud.stikerDaftar(segar: true);
-      if (mounted && !_menyimpan) {
-        setState(() => _tersimpan = ada(segar));
+      // Jangan batalkan tanda tersimpan yang baru saja dibuat tombol
+      // simpan hanya karena daftar segar belum memuatnya.
+      if (mounted && !_menyimpan && ada(segar)) {
+        setState(() => _tersimpan = true);
       }
     } catch (_) {
       // Tanda hanya pelengkap; menyimpan ulang tetap aman.

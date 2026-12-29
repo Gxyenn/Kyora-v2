@@ -323,6 +323,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _app = context.read<AppState>();
+    _app.tandaiWatchAktif(true);
     // Guard Kyroom: host yang sedang nobar tidak boleh nonton solo;
     // penonton nobar otomatis jadi mode suara saja (persis Kotlin).
     if (!KyroomSession.instance.saatMasukPemutarSolo()) {
@@ -1094,6 +1095,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   Future<void> _switchEpisode(Episode episode) async {
     if (_switching || _loading || episode.slug == _episode.slug) return;
     _switching = true;
+    // Pindah episode: kirim detik + rayakan gain yang menunggu.
+    unawaited(_app.finishWatchSession(pindahEpisode: true));
     unawaited(_persist());
     // Episode lama tetap memutar sampai episode baru siap; gagal = tetap
     // di episode ini (lihat _loadEpisode).
@@ -1324,7 +1327,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _generation++;
     _subtitleGen++;
     unawaited(_persist());
-    unawaited(_app.finishWatchSession());
     _saveTimer?.cancel();
     _hideTimer?.cancel();
     _catatanTimer?.cancel();
@@ -1357,6 +1359,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       } else {
         unawaited(player.dispose());
       }
+      // Keluar Watch: detik dikirim, tetapi popup hanya tampil bila
+      // mini player tidak jalan (tertutup total).
+      _app.tandaiWatchAktif(false);
+      unawaited(_app.finishWatchSession(pemutarTertutup: !keepMini));
+    } else {
+      _app.tandaiWatchAktif(false);
+      unawaited(_app.finishWatchSession(pemutarTertutup: true));
     }
     if (_brightnessChanged) unawaited(SystemControls.resetBrightness());
     final volumeAwal = _volumeAwal;

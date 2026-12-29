@@ -417,12 +417,14 @@ void main() {
       app.recordWatchSeconds(20);
       await app.finishWatchSession();
       expect(app.xpPopup, null);
-      // Popup XP dimatikan dan bukan naik level: tetap tidak muncul.
+      // Popup XP mati tetapi naik level + popup_level hidup: popup
+      // gain yang menunggu tetap tampil sebagai perayaan naik level.
       await app.setPopupXp(false);
       cloud.xpGain = XpGain.fromJson({'gained': 100, 'total': 1200});
       app.recordWatchSeconds(60);
       await app.finishWatchSession();
-      expect(app.xpPopup, null);
+      expect(app.xpPopup?.naikLevel, true);
+      expect(app.xpPopup?.rayakanLevel, true);
     },
   );
 

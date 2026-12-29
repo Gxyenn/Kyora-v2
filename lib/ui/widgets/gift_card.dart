@@ -69,13 +69,15 @@ class _GiftCardState extends State<GiftCard> {
         widget.giftId,
       ]);
       if (!mounted) return;
+      final statusBaru = map[widget.giftId];
       setState(() {
-        _status = map[widget.giftId];
+        _status = statusBaru;
         _loading = false;
         _error = _status == null ? 'Giveaway tidak ditemukan.' : null;
         _bukaPada =
             DateTime.now().millisecondsSinceEpoch + (_status?.claimInMs ?? 0);
       });
+      if (statusBaru != null) unawaited(_rayakanBilaDiklaim(statusBaru));
       _hitung?.cancel();
       if (_tunggu > 0) {
         _hitung = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -91,6 +93,37 @@ class _GiftCardState extends State<GiftCard> {
         _loading = false;
       });
     }
+  }
+
+  /// Pemberi giveaway: claimed bertambah dari catatan yang sudah
+  /// dirayakan -> popup bonus (hari baru x XP/Kyrstal per hari dari
+  /// server). Catatan per akun+gift disimpan lokal; pertama kali
+  /// kartu dilihat, claimed saat itu jadi baseline (tidak dirayakan
+  /// mundur).
+  Future<void> _rayakanBilaDiklaim(GiftStatus s) async {
+    if (!s.own) return;
+    final app = context.read<AppState>();
+    final uid = app.user?.id ?? '';
+    if (uid.isEmpty) return;
+    final kunci = 'gift_rayakan_${uid}_${widget.giftId}';
+    final tercatat = app.preferences.getInt(kunci);
+    if (tercatat == null) {
+      await app.preferences.setInt(kunci, s.claimed);
+      return;
+    }
+    if (s.claimed <= tercatat) return;
+    await app.preferences.setInt(kunci, s.claimed);
+    final hariBaru = (s.claimed - tercatat) * s.days;
+    final gained = hariBaru * s.xpPerDay;
+    final kyrstal = hariBaru * s.kyrstalPerDay;
+    final total = await app.cloud.fetchXp(uid) ??
+        (app.userXp ?? 0) + gained;
+    app.userXp = total;
+    app.rayakanBonusGift(
+      gained: gained,
+      kyrstal: kyrstal,
+      totalBaru: total,
+    );
   }
 
   Future<void> _claim() async {

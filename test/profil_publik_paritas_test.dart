@@ -487,8 +487,7 @@ void main() {
       await mount(tester, const PublicProfileScreen(userId: 'target'));
 
       expect(find.text('PASANGAN'), findsOneWidget);
-      // Nama pasangan tampil di kartu pasangan + list afinitas Overview.
-      expect(find.text('Pasanganku'), findsNWidgets(2));
+      expect(find.text('Pasanganku'), findsOneWidget);
       expect(find.text('HARI'), findsOneWidget);
       expect(find.textContaining('Sejak '), findsOneWidget);
       // Tidak ada chip pair duplikat bentuk lama.

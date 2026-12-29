@@ -98,7 +98,10 @@ abstract interface class KyroomGateway {
   int get serverUtama;
   Future<void> saveProgress(WatchEntry entry);
   void recordWatchSeconds(int seconds);
-  Future<void> finishWatchSession();
+  Future<void> finishWatchSession({
+    bool pindahEpisode = false,
+    bool pemutarTertutup = false,
+  });
 }
 
 /// Adapter produksi: cloud + katalog + XP/riwayat dari [AppState].
@@ -179,7 +182,13 @@ class KyroomGatewayApp implements KyroomGateway {
   @override
   void recordWatchSeconds(int seconds) => app.recordWatchSeconds(seconds);
   @override
-  Future<void> finishWatchSession() => app.finishWatchSession();
+  Future<void> finishWatchSession({
+    bool pindahEpisode = false,
+    bool pemutarTertutup = false,
+  }) => app.finishWatchSession(
+    pindahEpisode: pindahEpisode,
+    pemutarTertutup: pemutarTertutup,
+  );
 }
 
 /// Pemutar nobar milik sesi. Dibungkus antarmuka supaya perilaku sesi
@@ -522,7 +531,7 @@ class KyroomSession extends ChangeNotifier {
     _timerTick?.cancel();
     _timerPoll = _timerPrune = _timerTick = null;
     _simpanRiwayat();
-    unawaited(gateway.finishWatchSession());
+    unawaited(gateway.finishWatchSession(pemutarTertutup: true));
     final p = pemutar;
     pemutar = null;
     _epsPemutar = null;
@@ -594,7 +603,7 @@ class KyroomSession extends ChangeNotifier {
     modeSuaraSaja = true;
     unawaited(pemutar?.pause());
     _simpanRiwayat();
-    unawaited(gateway.finishWatchSession());
+    unawaited(gateway.finishWatchSession(pemutarTertutup: true));
     if (!penuh) laporLayar(false);
     _beriTahu();
   }
@@ -856,7 +865,7 @@ class KyroomSession extends ChangeNotifier {
     _sinkronPemutarSolo();
     if (lama?.data.eps != nobar.eps) {
       _selesaiDitangani = false;
-      unawaited(gateway.finishWatchSession());
+      unawaited(gateway.finishWatchSession(pindahEpisode: true));
       unawaited(_pastikanPemutar());
       return;
     }
@@ -1050,7 +1059,7 @@ class KyroomSession extends ChangeNotifier {
     inginMain = false;
     modeSuaraSaja = false;
     if (p != null) unawaited(p.dispose());
-    unawaited(gateway.finishWatchSession());
+    unawaited(gateway.finishWatchSession(pemutarTertutup: true));
   }
 
   /// Pastikan pemutar sesi memutar episode nobar terkini. Sumber yang
@@ -1390,7 +1399,7 @@ class KyroomSession extends ChangeNotifier {
     if (habis && !_selesaiDitangani) {
       _selesaiDitangani = true;
       _simpanRiwayat();
-      unawaited(gateway.finishWatchSession());
+      unawaited(gateway.finishWatchSession(pindahEpisode: true));
       if (sayaPengendali) {
         final lanjut = episodeTetangga(1);
         if (lanjut != null) {

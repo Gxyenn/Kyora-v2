@@ -112,6 +112,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     super.initState();
     _autoTicker = createTicker(_langkahAuto);
     _app = context.read<AppState>();
+    _app.tandaiReaderAktif(true);
     _slug = widget.slug;
     WidgetsBinding.instance.addObserver(this);
     // Ikon unduh di bilah atas mengikuti status antrean chapter ini.
@@ -131,7 +132,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     // Catat posisi terakhir dan kirim XP sesi ini (Kotlin: onDispose).
     _kirimSimpan(flush: true);
     unawaited(ReaderKeepAwake.set(false));
-    unawaited(_app.finishWatchSession());
+    _app.tandaiReaderAktif(false);
+    unawaited(_app.finishWatchSession(pemutarTertutup: true));
     _scroll.dispose();
     _page.dispose();
     super.dispose();
@@ -236,6 +238,8 @@ class _ReaderScreenState extends State<ReaderScreen>
     if (slug.isEmpty || slug == _slug) return;
     // Simpan posisi chapter ini sebelum pindah (Kotlin: onDispose konten).
     _kirimSimpan(flush: true);
+    // Pindah chapter: kirim detik + rayakan gain yang menunggu.
+    unawaited(_app.finishWatchSession(pindahEpisode: true));
     _lanjutTimer?.cancel();
     _menungguLanjut = false;
     _autoTicker.stop();

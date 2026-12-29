@@ -119,7 +119,11 @@ class KyoraApp extends StatelessWidget {
                       // Sesi Kyroom global di atas Navigator: room penuh
                       // menutupi semua layar, diperkecil jadi bilah/
                       // mini player yang tetap terlihat di route mana pun.
-                      child: MiniPlayerOverlay(child: KyroomOverlay(child: child!)),
+                      child: XpPopupLapisan(
+                        child: MiniPlayerOverlay(
+                          child: KyroomOverlay(child: child!),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -988,11 +992,6 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                       right: 12,
                       top: 8,
                       child: _bannerChatMasuk(_chatMasuk!),
-                    ),
-                  if (app.xpPopup != null)
-                    XpPopupOverlay(
-                      gain: app.xpPopup!,
-                      onClose: app.clearXpPopup,
                     ),
                   if (!navbarSembunyi)
                     Positioned(

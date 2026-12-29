@@ -203,7 +203,10 @@ class GatewayPalsu implements KyroomGateway {
   @override
   void recordWatchSeconds(int seconds) => detikXp += seconds;
   @override
-  Future<void> finishWatchSession() async => selesaiXp++;
+  Future<void> finishWatchSession({
+    bool pindahEpisode = false,
+    bool pemutarTertutup = false,
+  }) async => selesaiXp++;
 }
 
 class JembatanPalsu implements JembatanSuara {

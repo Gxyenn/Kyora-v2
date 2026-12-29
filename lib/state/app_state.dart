@@ -160,6 +160,21 @@ class AppState extends ChangeNotifier {
   bool _periksaPremiumBerjalan = false;
   int _watchSeconds = 0;
   int _secondsSinceXpPopup = 0;
+
+  // Gain XP/Kyrstal yang sudah terkirim server tetapi popup-nya belum
+  // boleh tampil (pemutar masih jalan / belum 60 detik): diakumulasi,
+  // tidak dibuang, sampai syarat tampil terpenuhi.
+  XpGain? _gainMenunggu;
+
+  // Keadaan pemutar untuk syarat popup: tampil hanya saat pindah
+  // episode atau pemutar tertutup total.
+  int _watchAktif = 0;
+  int _readerAktif = 0;
+  bool _miniTampil = false;
+  bool _nobarAktif = false;
+
+  bool get _pemutarTertutup =>
+      _watchAktif == 0 && _readerAktif == 0 && !_miniTampil && !_nobarAktif;
   bool booting = true, busy = false, masukLagi = false;
   RemoteConfig? remoteConfig;
   BanInfo? banInfo;
@@ -1353,43 +1368,127 @@ class AppState extends ChangeNotifier {
     await _progressQueue;
   }
 
-  /// Detik tontonan nyata dari pemutar; dikirim ke server saat sesi selesai.
+  /// Detik tontonan/baca nyata; dikirim ke server saat sesi selesai.
   void recordWatchSeconds(int seconds) {
     if (seconds <= 0 || user == null) return;
     _watchSeconds += seconds;
     _secondsSinceXpPopup += seconds;
   }
 
-  /// Kirim detik tontonan yang terkumpul lalu siapkan popup XP bila syaratnya terpenuhi.
-  Future<void> finishWatchSession() async {
+  /// Tandai Watch/Reader/mini player/nobar aktif-tidak; begitu pemutar
+  /// tertutup total, gain yang menunggu boleh dirayakan.
+  void tandaiWatchAktif(bool aktif) {
+    _watchAktif = (_watchAktif + (aktif ? 1 : -1)).clamp(0, 99);
+    if (!aktif) _cobaTampilPopupXp();
+  }
+
+  void tandaiReaderAktif(bool aktif) {
+    _readerAktif = (_readerAktif + (aktif ? 1 : -1)).clamp(0, 99);
+    if (!aktif) _cobaTampilPopupXp();
+  }
+
+  void tandaiMiniTampil(bool tampil) {
+    if (_miniTampil == tampil) return;
+    _miniTampil = tampil;
+    if (!tampil) _cobaTampilPopupXp();
+  }
+
+  void tandaiNobarAktif(bool aktif) {
+    if (_nobarAktif == aktif) return;
+    _nobarAktif = aktif;
+    if (!aktif) _cobaTampilPopupXp();
+  }
+
+  /// Kirim detik tertunda ke server (di bawah 10 detik tetap tertunda),
+  /// akumulasikan gain-nya, lalu tampilkan popup bila syaratnya penuh:
+  /// minimal 60 detik sejak popup terakhir DAN (pindah episode ATAU
+  /// pemutar tertutup total). Keluar Watch selagi mini player jalan
+  /// tidak memicu popup; gain menunggu mini ditutup.
+  Future<void> finishWatchSession({
+    bool pindahEpisode = false,
+    bool pemutarTertutup = false,
+  }) async {
     final current = user;
     final generation = _generation;
     if (current == null) return;
-    final seconds = _watchSeconds;
-    if (seconds <= 0) return;
-    _watchSeconds = 0;
-    try {
-      final hasil = await cloud.xpAdd(seconds);
-      if (generation != _generation) return;
-      if (hasil.total > 0) userXp = hasil.total;
-      final bolehPopup = hasil.gained > 0
-          ? (hasil.naikLevel ? popupLevel || popupXp : popupXp)
-          : false;
-      if (bolehPopup && _secondsSinceXpPopup >= 60) {
-        _secondsSinceXpPopup = 0;
-        xpPopup = hasil;
+    if (_watchSeconds >= 10) {
+      final seconds = _watchSeconds;
+      _watchSeconds = 0;
+      try {
+        final hasil = await cloud.xpAdd(seconds);
+        if (generation != _generation) return;
+        if (hasil.total > 0) userXp = hasil.total;
+        if (hasil.gained > 0 || hasil.kyrstal > 0) {
+          final lama = _gainMenunggu;
+          _gainMenunggu = lama == null
+              ? hasil
+              : XpGain(
+                  gained: lama.gained + hasil.gained,
+                  total: hasil.total,
+                  kyrstal: lama.kyrstal + hasil.kyrstal,
+                );
+        }
+      } catch (_) {
+        // Gagal jaringan: detiknya tetap tertunda untuk sesi berikutnya.
+        _watchSeconds += seconds;
       }
-      notifyListeners();
-    } catch (_) {
-      // Gagal jaringan: simpan detiknya supaya dicoba lagi pada sesi berikutnya.
-      _watchSeconds += seconds;
     }
+    _cobaTampilPopupXp(
+      paksa: pindahEpisode || pemutarTertutup,
+    );
+    notifyListeners();
+  }
+
+  void _cobaTampilPopupXp({bool paksa = false}) {
+    final gain = _gainMenunggu;
+    if (gain == null || xpPopup != null) return;
+    if (_secondsSinceXpPopup < 60) return;
+    if (!paksa && !_pemutarTertutup) return;
+    _gainMenunggu = null;
+    _secondsSinceXpPopup = 0;
+    if (gain.naikLevel) {
+      if (!popupLevel && !popupXp) return;
+      // Hanya popup_xp: tampil tanpa perayaan naik level.
+      xpPopup = gain.salin(rayakanLevel: popupLevel);
+    } else if (popupXp) {
+      xpPopup = gain;
+    }
+    // Keduanya mati: tidak ada popup, XP sudah terkirim ke server.
+    notifyListeners();
+  }
+
+  /// Popup bonus giveaway untuk PEMBERI saat giveaway-nya diklaim:
+  /// hanya bila benar-benar naik level, bukan akun owner, dan salah
+  /// satu saklar popup hidup. [totalBaru] total XP sesudah bonus.
+  void rayakanBonusGift({
+    required int gained,
+    required int kyrstal,
+    required int totalBaru,
+  }) {
+    if (user == null || user!.isOwner || gained <= 0) return;
+    if (!popupLevel && !popupXp) return;
+    final gain = XpGain(
+      gained: gained,
+      total: totalBaru,
+      kyrstal: kyrstal,
+      dariGift: true,
+      rayakanLevel: popupLevel,
+    );
+    if (!gain.naikLevel) return;
+    if (xpPopup == null) {
+      xpPopup = gain;
+    } else {
+      _gainMenunggu = gain;
+    }
+    notifyListeners();
   }
 
   void clearXpPopup() {
     if (xpPopup == null) return;
     xpPopup = null;
     notifyListeners();
+    // Gain lain yang menunggu (mis. bonus gift) menyusul tampil.
+    _cobaTampilPopupXp(paksa: true);
   }
 
   /* ------------------------------------------------ Popup Unlock Premium ---- */
@@ -2223,6 +2322,7 @@ class AppState extends ChangeNotifier {
     perluMasukUlang = false;
     _watchSeconds = 0;
     _secondsSinceXpPopup = 0;
+    _gainMenunggu = null;
     bookmarks = [];
     history = [];
     cloud.session = null;
