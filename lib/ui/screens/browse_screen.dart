@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/title_pref.dart';
 import '../../data/catalog_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/beranda_pilihan.dart';
 import '../widgets/common.dart';
 import 'detail_screen.dart';
 
@@ -24,6 +26,9 @@ class DaftarKatalogTakHingga extends StatefulWidget {
     this.kosongSubjudul,
     this.header,
     this.tepi = 0,
+    this.tepiKartu = 0,
+    this.maksGenre = 2,
+    this.urutkan,
   });
   final PagerKatalog pager;
   final String kosong;
@@ -32,6 +37,13 @@ class DaftarKatalogTakHingga extends StatefulWidget {
 
   /// Padding kiri/kanan daftar; 0 bila layar induk sudah memberi padding.
   final double tepi;
+
+  /// Padding tambahan kartu saja, supaya [header] bisa selebar layar.
+  final double tepiKartu;
+  final int maksGenre;
+
+  /// Pengurutan tampilan atas judul yang sudah dimuat.
+  final List<Anime> Function(List<Anime>)? urutkan;
   @override
   State<DaftarKatalogTakHingga> createState() => _DaftarKatalogState();
 }
@@ -74,18 +86,20 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
         padding: EdgeInsets.symmetric(horizontal: widget.tepi),
         children: [
           if (widget.header != null) widget.header!,
-          const AnimeListSkeleton(count: 6),
+          AnimeListSkeleton(count: 6, tepi: widget.tepiKartu),
         ],
       );
     }
     if (pager.error != null && pager.items.isEmpty) {
-      return StatusPanel(
-        title: friendlyError(pager.error!),
-        onRetry: () => unawaited(pager.refresh()),
+      return _denganKepala(
+        StatusPanel(
+          title: friendlyError(pager.error!),
+          onRetry: () => unawaited(pager.refresh()),
+        ),
       );
     }
     if (pager.items.isEmpty) {
-      return StatusPanel(
+      return _denganKepala(StatusPanel(
         title: widget.kosong,
         subtitle: widget.kosongSubjudul,
         icon: KyoraIcons.movieCreation,
@@ -93,8 +107,9 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
         // beri jalan lanjut, bukan jalan buntu.
         onRetry: pager.hasMore ? () => unawaited(pager.loadMore()) : null,
         action: 'Cari di halaman berikutnya',
-      );
+      ));
     }
+    final items = widget.urutkan?.call(pager.items) ?? pager.items;
     // Daftar belum memenuhi layar: muat lagi tanpa menunggu gulir, sekali
     // per panjang daftar.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -123,11 +138,17 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
         itemBuilder: (context, index) {
           if (index == 0) return widget.header ?? const SizedBox.shrink();
           if (index == pager.items.length + 1) return _footer(pager);
-          final anime = pager.items[index - 1];
+          final anime = items[index - 1];
           return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: EdgeInsets.fromLTRB(
+              widget.tepiKartu,
+              0,
+              widget.tepiKartu,
+              12,
+            ),
             child: AnimeListRow(
               anime: anime,
+              maksGenre: widget.maksGenre,
               onTap: () => openPage(context, DetailScreen(slug: anime.slug)),
             ),
           );
@@ -135,6 +156,13 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
       ),
     );
   }
+
+  Widget _denganKepala(Widget isi) => widget.header == null
+      ? isi
+      : ListView(
+          padding: EdgeInsets.zero,
+          children: [widget.header!, isi],
+        );
 
   Widget _footer(PagerKatalog pager) {
     if (pager.errorMore != null) {
@@ -165,40 +193,100 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
   }
 }
 
-/// Jelajah genre — port `GenreBrowseScreen` Kotlin: bar genre yang bisa
-/// dibuka (bukan deretan chip), daftar judul paging tak hingga.
+const Map<String, String> _deskripsiGenre = {
+  'action': 'Pertarungan seru dan adegan penuh adrenalin.',
+  'adventure': 'Petualangan menjelajahi dunia dan tempat baru.',
+  'comedy': 'Cerita ringan yang siap mengocok perut.',
+  'drama': 'Kisah penuh konflik dan emosi yang mendalam.',
+  'fantasy': 'Dunia ajaib dengan sihir dan makhluk mistis.',
+  'romance': 'Kisah cinta yang bikin hati berdebar.',
+  'sci': 'Teknologi, masa depan, dan sains tanpa batas.',
+  'school': 'Keseharian dan cerita seru di bangku sekolah.',
+  'sports': 'Semangat bertanding dan kerja keras menuju juara.',
+  'music': 'Perjalanan mengejar mimpi lewat nada.',
+  'mystery': 'Teka-teki yang menunggu untuk dipecahkan.',
+  'horror': 'Cerita mencekam yang menguji nyali.',
+  'psychological': 'Permainan pikiran yang penuh ketegangan.',
+  'martial': 'Jurus, latihan, dan duel para petarung.',
+};
+
+enum _Urutan {
+  terbaru('Terbaru diperbarui'),
+  skor('Skor tertinggi'),
+  judulAz('Judul A – Z');
+
+  const _Urutan(this.label);
+  final String label;
+}
+
+enum _Status {
+  semua('Semua status'),
+  ongoing('Ongoing'),
+  selesai('Completed');
+
+  const _Status(this.label);
+  final String label;
+
+  bool cocok(Anime a) {
+    final s = a.status.toLowerCase();
+    return switch (this) {
+      semua => true,
+      ongoing => s.contains('ongoing') || s.contains('airing'),
+      selesai =>
+        s.contains('complet') || s.contains('tamat') || s.contains('selesai'),
+    };
+  }
+}
+
+/// Halaman genre: kepala bergradien warna genre, pilihan urutan, saringan,
+/// lalu daftar judul paging tak hingga.
 class GenreBrowseScreen extends StatefulWidget {
-  const GenreBrowseScreen({super.key, this.initialSlug = ''});
+  const GenreBrowseScreen({
+    super.key,
+    this.initialSlug = '',
+    this.daftar = const [],
+  });
   final String initialSlug;
+
+  /// Daftar genre pemanggil (bila sudah ada) supaya warna kepala langsung pas.
+  final List<Genre> daftar;
   @override
   State<GenreBrowseScreen> createState() => _GenreBrowseScreenState();
 }
 
 class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
-  List<Genre> _genres = [];
+  late List<Genre> _genres = widget.daftar;
   String? _pilih;
   PagerKatalog? _pager;
   Object? _errorGenre;
+  _Urutan _urutan = _Urutan.terbaru;
+  _Status _status = _Status.semua;
 
   @override
   void initState() {
     super.initState();
     if (widget.initialSlug.isNotEmpty) {
       _pilih = widget.initialSlug;
-      _buatPager(widget.initialSlug);
+      _buatPager();
     }
     unawaited(_muatGenre());
   }
 
-  void _buatPager(String slug) {
+  void _buatPager() {
     final api = context.read<AppState>().catalog;
     final mode = api.mode;
+    final slug = _pilih!;
+    final status = _status;
     _pager = PagerKatalog(
-      (page) => api.list(
-        'genre/${Uri.encodeComponent(slug)}',
-        page: page,
-        mode: mode,
-      ),
+      (page) async {
+        final hasil = await api.list(
+          'genre/${Uri.encodeComponent(slug)}',
+          page: page,
+          mode: mode,
+        );
+        hasil.items.removeWhere((a) => !status.cocok(a));
+        return hasil;
+      },
       onChanged: () {
         if (mounted) setState(() {});
       },
@@ -214,65 +302,332 @@ class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
         _genres = g;
         _errorGenre = null;
       });
-      // Tanpa genre awal: genre pertama yang dipilih (Kotlin).
+      // Tanpa genre awal: genre pertama yang dipilih.
       if (_pilih == null && g.isNotEmpty) {
         setState(() => _pilih = g.first.slug);
-        _buatPager(g.first.slug);
+        _buatPager();
       }
     } catch (e) {
       if (mounted) setState(() => _errorGenre = e);
     }
   }
 
-  void _gantiGenre(String slug) {
-    if (slug == _pilih) return;
-    setState(() => _pilih = slug);
-    _buatPager(slug);
+  void _gantiGenre(Genre g) {
+    if (g.slug == _pilih) return;
+    setState(() => _pilih = g.slug);
+    _buatPager();
   }
+
+  List<Anime> _urutkan(List<Anime> items) {
+    double skor(Anime a) => double.tryParse(a.score.trim()) ?? -1;
+    return switch (_urutan) {
+      _Urutan.terbaru => items,
+      _Urutan.skor => [...items]..sort((a, b) => skor(b).compareTo(skor(a))),
+      _Urutan.judulAz => [
+        ...items,
+      ]..sort((a, b) => judul(a).toLowerCase().compareTo(
+        judul(b).toLowerCase(),
+      )),
+    };
+  }
+
+  Future<void> _pilihUrutan() => showKyoraSheet<void>(
+    context,
+    builder: (sheetCtx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final u in _Urutan.values)
+          ListTile(
+            title: Text(u.label, style: const TextStyle(color: K.text)),
+            trailing: u == _urutan
+                ? Icon(Icons.check_rounded, color: K.accent)
+                : null,
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              setState(() => _urutan = u);
+            },
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _saring() => showKyoraSheet<void>(
+    context,
+    builder: (sheetCtx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final s in _Status.values)
+          ListTile(
+            title: Text(s.label, style: const TextStyle(color: K.text)),
+            trailing: s == _status
+                ? Icon(Icons.check_rounded, color: K.accent)
+                : null,
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              if (s == _status || _pilih == null) return;
+              setState(() => _status = s);
+              _buatPager();
+            },
+          ),
+        if (_genres.isNotEmpty)
+          ListTile(
+            leading: Icon(KyoraIcons.apps, color: K.accent),
+            title: const Text('Ganti genre', style: TextStyle(color: K.text)),
+            onTap: () {
+              Navigator.pop(sheetCtx);
+              unawaited(
+                tampilkanSemuaGenre(
+                  context,
+                  genres: _genres,
+                  onGenre: _gantiGenre,
+                ),
+              );
+            },
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final kata = context.read<AppState>().appModeLabel.toLowerCase();
-    final subtitle = _genres.where((g) => g.slug == _pilih).firstOrNull?.name;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: pad),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final i = _genres.indexWhere((g) => g.slug == _pilih);
+    final genre = i >= 0
+        ? _genres[i]
+        : Genre((_pilih ?? 'genre').replaceAll('-', ' '), _pilih ?? '');
+    final gaya = gayaGenre(genre, i < 0 ? 0 : i);
+    final kepala = Column(
+      children: [
+        _KepalaGenre(
+          nama: genre.name,
+          deskripsi:
+              _deskripsiGenre[genre.slug.split('-').first] ??
+              'Kumpulan $kata bergenre ${genre.name}.',
+          gaya: gaya,
+          pad: pad,
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, 10, pad, 14),
+          child: Row(
             children: [
-              _Header(title: 'Genre', subtitle: subtitle),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _BarGenre(
-                  genres: _genres,
-                  selected: _pilih,
-                  onPilih: _gantiGenre,
+              Flexible(
+                child: Material(
+                  color: K.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: _pilihUrutan,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            Icons.swap_vert_rounded,
+                            size: 18,
+                            color: gaya.dari,
+                          ),
+                          Flexible(
+                            child: Text(
+                              _urutan.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: K.text,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            KyoraIcons.keyboardArrowDown,
+                            size: 20,
+                            color: K.muted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              Expanded(
-                child: _pager == null
-                    ? _errorGenre != null
-                          ? StatusPanel(
-                              title: friendlyError(_errorGenre!),
-                              onRetry: () => unawaited(_muatGenre()),
-                            )
-                          : const AnimeListSkeleton(count: 6)
-                    : DaftarKatalogTakHingga(
-                        // Pager baru per genre: posisi gulir ikut reset.
-                        key: ValueKey(_pilih),
-                        pager: _pager!,
-                        kosong: 'Belum ada $kata di genre ini',
-                      ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Saring',
+                onPressed: _saring,
+                style: IconButton.styleFrom(
+                  backgroundColor: K.surface,
+                  fixedSize: const Size(44, 44),
+                ),
+                icon: Icon(
+                  Icons.tune_rounded,
+                  size: 20,
+                  color: _status == _Status.semua ? K.text : gaya.dari,
+                ),
               ),
             ],
           ),
         ),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _pager == null
+                ? ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      kepala,
+                      _errorGenre != null
+                          ? StatusPanel(
+                              title: friendlyError(_errorGenre!),
+                              onRetry: () => unawaited(_muatGenre()),
+                            )
+                          : AnimeListSkeleton(count: 4, tepi: pad),
+                    ],
+                  )
+                : DaftarKatalogTakHingga(
+                    // Pager baru per genre/status: posisi gulir ikut reset.
+                    key: ValueKey('$_pilih-${_status.name}'),
+                    pager: _pager!,
+                    header: kepala,
+                    tepiKartu: pad,
+                    maksGenre: 3,
+                    urutkan: _urutkan,
+                    kosong: 'Belum ada $kata di genre ini',
+                  ),
+          ),
+          Positioned(
+            left: pad,
+            top: MediaQuery.paddingOf(context).top + 8,
+            child: IconButton(
+              tooltip: 'Kembali',
+              onPressed: () => Navigator.of(context).maybePop(),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: .35),
+                fixedSize: const Size(44, 44),
+              ),
+              icon: const Icon(
+                KyoraIcons.arrowBack,
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Kepala halaman genre: gradien warna genre yang memudar ke latar.
+class _KepalaGenre extends StatelessWidget {
+  const _KepalaGenre({
+    required this.nama,
+    required this.deskripsi,
+    required this.gaya,
+    required this.pad,
+  });
+  final String nama, deskripsi;
+  final GayaGenre gaya;
+  final double pad;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            gaya.dari,
+            gaya.ke.withValues(alpha: .75),
+            gaya.ke.withValues(alpha: 0),
+          ],
+          stops: const [0, .55, 1],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -30,
+            bottom: 0,
+            child: Icon(
+              gaya.ikon,
+              size: 140,
+              color: Colors.white.withValues(alpha: .10),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              pad,
+              MediaQuery.paddingOf(context).top + 76,
+              pad,
+              28,
+            ),
+            child: Row(
+              spacing: 14,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .28),
+                    ),
+                  ),
+                  child: Icon(gaya.ikon, size: 30, color: Colors.white),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'GENRE',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .85),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      Text(
+                        nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        deskripsi,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .85),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Jelajah berdasarkan tipe — port `TypeBrowseScreen` Kotlin, pilihan tipe
@@ -534,160 +889,4 @@ class _Chip extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Bar genre — port `BarGenre` Kotlin: tertutup panah menunjuk kanan,
-/// terbuka panah berputar ke bawah (180ms) dan daftar vertikal muncul di
-/// kartu yang sama (putih 6%, radius 16). Memilih genre menutup daftar;
-/// tombol kembali menutup daftar dulu sebelum keluar layar.
-class _BarGenre extends StatefulWidget {
-  const _BarGenre({
-    required this.genres,
-    required this.selected,
-    required this.onPilih,
-  });
-  final List<Genre> genres;
-  final String? selected;
-  final ValueChanged<String> onPilih;
-  @override
-  State<_BarGenre> createState() => _BarGenreState();
-}
-
-class _BarGenreState extends State<_BarGenre> {
-  bool _buka = false;
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _toggle() {
-    setState(() => _buka = !_buka);
-    if (_buka) {
-      // Daftar dibuka pada genre terpilih (Kotlin: initial index daftar).
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scroll.hasClients) return;
-        final i = widget.genres.indexWhere((g) => g.slug == widget.selected);
-        if (i > 0) {
-          _scroll.jumpTo((i * 43.0).clamp(0, _scroll.position.maxScrollExtent));
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final nama =
-        widget.genres
-            .where((g) => g.slug == widget.selected)
-            .firstOrNull
-            ?.name ??
-        'Genres';
-    return PopScope(
-      canPop: !_buka,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _buka) setState(() => _buka = false);
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggle,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        nama,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    AnimatedRotation(
-                      turns: _buka ? 0 : -0.25,
-                      duration: const Duration(milliseconds: 180),
-                      child: const Icon(
-                        KyoraIcons.keyboardArrowDown,
-                        color: K.text,
-                        size: 22,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_buka) ...[
-              const Divider(height: 1, color: K.hairline),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * .55,
-                ),
-                child: ListView.builder(
-                  controller: _scroll,
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(6),
-                  itemCount: widget.genres.length,
-                  itemBuilder: (context, i) {
-                    final g = widget.genres[i];
-                    final aktif = g.slug == widget.selected;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          widget.onPilih(g.slug);
-                          setState(() => _buka = false);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: aktif
-                                ? Colors.white.withValues(alpha: .08)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            g.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: aktif ? K.text : K.muted,
-                              fontSize: 14,
-                              fontWeight: aktif
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

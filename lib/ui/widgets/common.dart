@@ -1172,11 +1172,15 @@ class AnimeListRow extends StatelessWidget {
     required this.onTap,
     this.index,
     this.urutan = 0,
+    this.maksGenre = 2,
   });
 
   final Anime anime;
   final VoidCallback onTap;
   final int? index;
+
+  /// Jumlah chip genre; sisanya diringkas jadi "+n" bila lebih dari 2.
+  final int maksGenre;
 
   /// Urutan untuk stagger animasi scroll sangat tipis.
   final int urutan;
@@ -1240,8 +1244,13 @@ class AnimeListRow extends StatelessWidget {
             Row(
               spacing: 6,
               children: [
-                for (final g in anime.genres.take(2))
+                for (final g in anime.genres.take(maksGenre))
                   Flexible(child: _InfoChip(g, netral: true)),
+                if (maksGenre > 2 && anime.genres.length > maksGenre)
+                  _InfoChip(
+                    '+${anime.genres.length - maksGenre}',
+                    netral: true,
+                  ),
               ],
             ),
           if (studio.isNotEmpty || skor.isNotEmpty)

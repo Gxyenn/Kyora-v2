@@ -201,97 +201,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadUnread();
   }
 
-  void _openGenre(Genre g) =>
-      openPage(context, GenreBrowseScreen(initialSlug: g.slug));
+  void _openGenre(Genre g) => openPage(
+    context,
+    GenreBrowseScreen(initialSlug: g.slug, daftar: _genres),
+  );
 
-  /// Lembar Semua Genre — port `GenreBottomSheet` Kotlin: tinggi ±70%
-  /// layar, kepala lencana Apps + "All Genres" + jumlah, chip membungkus
-  /// jarak 8 padding 16/11 font 14 SemiBold.
   void _showAllGenres() {
     if (_genres.isEmpty) return;
-    showKyoraSheet<void>(
-      context,
-      builder: (sheetCtx) => SizedBox(
-        height: MediaQuery.sizeOf(sheetCtx).height * .64,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'All Genres',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${_genres.length} genres',
-                  style: const TextStyle(
-                    color: K.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: K.space8,
-                  runSpacing: K.space8,
-                  children: [
-                    for (final g in _genres)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          Navigator.pop(sheetCtx);
-                          _openGenre(g);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: K.surface,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            g.name,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: double.infinity, height: 20),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    unawaited(
+      tampilkanSemuaGenre(context, genres: _genres, onGenre: _openGenre),
     );
   }
 

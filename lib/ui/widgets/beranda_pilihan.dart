@@ -246,7 +246,7 @@ class _Takik extends CustomClipper<Path> {
   bool shouldReclip(_Takik oldClipper) => false;
 }
 
-typedef _Gaya = ({IconData ikon, Color dari, Color ke});
+typedef GayaGenre = ({IconData ikon, Color dari, Color ke});
 
 const List<(Color, Color)> _warnaGenre = [
   (Color(0xFFFF7A59), Color(0xFFFF2D62)),
@@ -279,7 +279,7 @@ const Map<String, IconData> _ikonGenre = {
   'martial': Icons.sports_martial_arts_rounded,
 };
 
-_Gaya _gayaGenre(Genre genre, int urutan) {
+GayaGenre _gayaUrutan(Genre genre, int urutan) {
   final kunci = genre.slug.toLowerCase().split('-').first;
   final (dari, ke) = _warnaGenre[urutan % _warnaGenre.length];
   return (
@@ -288,6 +288,67 @@ _Gaya _gayaGenre(Genre genre, int urutan) {
     ke: ke,
   );
 }
+
+/// Warna + ikon genre ke-[i] pada daftar genre; sama di Beranda, lembar Semua
+/// Genre, dan kepala halaman genre.
+GayaGenre gayaGenre(Genre genre, int i) =>
+    _gayaUrutan(genre, i ~/ 2 + (i % 2) * 3);
+
+/// Lembar Semua Genre: ubin berwarna yang sama dengan seksi di Beranda.
+Future<void> tampilkanSemuaGenre(
+  BuildContext context, {
+  required List<Genre> genres,
+  required ValueChanged<Genre> onGenre,
+}) => showKyoraSheet<void>(
+  context,
+  builder: (sheetCtx) => SizedBox(
+    height: MediaQuery.sizeOf(sheetCtx).height * .64,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Semua Genre',
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(
+              '${genres.length} genre',
+              style: const TextStyle(color: K.muted, fontSize: 12),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: GridView.builder(
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisExtent: 54,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+            ),
+            itemCount: genres.length,
+            itemBuilder: (context, i) => _UbinGenre(
+              genre: genres[i],
+              gaya: gayaGenre(genres[i], i),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                onGenre(genres[i]);
+              },
+            ),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
 
 /// Seksi "Genre Pilihan": kartu warna-warni dua baris yang digeser ke samping.
 class GenrePilihan extends StatelessWidget {
@@ -381,7 +442,7 @@ class GenrePilihan extends StatelessWidget {
                     for (var j = i; j < i + 2 && j < tampil.length; j++)
                       _UbinGenre(
                         genre: tampil[j],
-                        gaya: _gayaGenre(tampil[j], j ~/ 2 + (j % 2) * 3),
+                        gaya: gayaGenre(tampil[j], j),
                         onTap: () => onGenre(tampil[j]),
                       ),
                   ],
@@ -401,7 +462,7 @@ class _UbinGenre extends StatelessWidget {
     required this.onTap,
   });
   final Genre genre;
-  final _Gaya gaya;
+  final GayaGenre gaya;
   final VoidCallback onTap;
 
   @override

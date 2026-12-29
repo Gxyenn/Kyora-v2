@@ -7,6 +7,7 @@ import '../../data/catalog_api.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/beranda_pilihan.dart';
 import '../widgets/common.dart';
 import '../kyora_icons.dart';
 import 'browse_screen.dart';
@@ -188,7 +189,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
     unawaited(pager.refresh());
   }
 
-  /// Lembar genre — sama dengan `GenreBottomSheet` Kotlin (lihat Beranda).
+  /// Lembar genre — sama dengan yang di Beranda.
   Future<void> _pilihGenre() async {
     final app = context.read<AppState>();
     final mode = _modeKonten;
@@ -201,91 +202,12 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
     }
     // Mode berganti selagi genre dimuat: daftar genre mode lama dibuang.
     if (!mounted || mode != _modeKonten) return;
-    await showKyoraSheet<void>(
+    await tampilkanSemuaGenre(
       context,
-      builder: (sheetCtx) => SizedBox(
-        height: MediaQuery.sizeOf(sheetCtx).height * .64,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(KyoraIcons.apps, color: K.accent, size: 15),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'All Genres',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${genres.length} genres',
-                  style: const TextStyle(
-                    color: K.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: [
-                    for (final g in genres)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          Navigator.pop(sheetCtx);
-                          openPage(
-                            context,
-                            GenreBrowseScreen(initialSlug: g.slug),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: K.surface,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Text(
-                            g.name,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              color: K.text,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(width: double.infinity, height: 20),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+      genres: genres,
+      onGenre: (g) => openPage(
+        context,
+        GenreBrowseScreen(initialSlug: g.slug, daftar: genres),
       ),
     );
   }
