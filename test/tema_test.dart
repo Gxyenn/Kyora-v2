@@ -6,15 +6,17 @@ import 'package:kyora/ui/widgets/kyora_komponen.dart';
 void main() {
   group('token tema (Color.kt/StyleStore.kt/Theme.kt)', () {
     test('warna struktur persis Kotlin', () {
-      // Latar app palet statis sebelumnya; popup/navbar tetap ikut aksen.
+      // Latar, popup, dan navbar palet statis sebelumnya.
       expect(K.latarAtas, const Color(0xFF1C1A24));
       expect(K.latarAtasTengah, const Color(0xFF1A1822));
       expect(K.latarTengah, const Color(0xFF16151D));
       expect(K.latarBawah, const Color(0xFF111017));
-      expect(K.sheetSurface, K.kacaDialog);
-      expect(K.navSurface.a, lessThan(1));
+      expect(K.sheetSurface, const Color(0xFF141319));
+      expect(K.kacaDialog, K.sheetSurface);
+      expect(K.navSurface, K.latarAtas);
+      expect(K.glassNavSurface, K.latarAtas);
       expect(K.kartuTipis, const Color(0x0DFFFFFF));
-      expect(K.secondary.a, 1);
+      expect(K.secondary, const Color(0x1FFFFFFF));
       expect(K.borderFill, const Color(0x24FFFFFF));
       expect(K.garisForm, const Color(0x40FFFFFF));
       expect(K.hairline, const Color(0x1FFFFFFF));

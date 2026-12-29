@@ -185,43 +185,29 @@ final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
 /// (token Kotlin menang atas DESIGN.md). Warna bermakna aksen selalu
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
-  // Latar app: palet statis sebelumnya (tidak ikut hue mode). Popup dan
-  // navbar di bawah tetap diturunkan dari hue aksen mode aktif.
-  static Color _gelapMode(double terang, double jenuhMaks) {
-    final hsl = HSLColor.fromColor(aksen.glowTopColor);
-    return hsl
-        .withLightness(terang)
-        .withSaturation(math.min(hsl.saturation, jenuhMaks))
-        .toColor();
-  }
-
+  // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog):
+  // palet statis sebelumnya, tidak ikut hue mode.
   static const Color latarAtas = Color(0xFF1C1A24);
   static const Color latarAtasTengah = Color(0xFF1A1822);
   static const Color latarTengah = Color(0xFF16151D);
   static const Color latarBawah = Color(0xFF111017);
+  static const Color sheetSurface = Color(0xFF141319);
+  static const Color kacaDialog = sheetSurface;
+  static const Color navSurface = latarAtas;
 
-  /// Latar popup/dialog/sheet di mana pun: ungu gelap pekat ±#241B3D
-  /// (aksen bawaan), mengikuti mode.
-  static Color get sheetSurface => _gelapMode(.185, .44);
-  static Color get kacaDialog => sheetSurface;
-
-  /// Latar navbar: navy-ungu gelap translucent seperti referensi.
-  static Color get navSurface => _gelapMode(.16, .44).withValues(alpha: .94);
-
-  /// Latar popup unduh dan menu pilihan: sedikit lebih terang dari sheet.
-  static Color get lembarWarna => _gelapMode(.205, .44);
+  /// Latar popup unduh dan menu pilihan: bukan hitam, ikut warna aksen.
+  static Color get lembarWarna =>
+      Color.alphaBlend(accent.withValues(alpha: .12), const Color(0xFF1D1C27));
   static const Color glassSurface = latarAtas;
-  static Color get glassNavSurface => navSurface;
+  static const Color glassNavSurface = latarAtas;
 
   /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
   static const Color kartuTipis = Color(0x0DFFFFFF);
   static const Color card = kartuTipis;
 
-  /// Isian tombol sekunder & chip idle: abu-ungu gelap mengikuti mode
-  /// (tombol sekunder popup seperti referensi), bukan putih transparan.
-  static Color get secondary =>
-      Color.alphaBlend(accent.withValues(alpha: .16), _gelapMode(.24, .30));
-  static Color get mutedSurface => secondary;
+  /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.
+  static const Color secondary = Color(0x1FFFFFFF);
+  static const Color mutedSurface = secondary;
 
   /// KyoraBorder (isian track/chip nonaktif, BUKAN garis) / GlassSurfaceSoft.
   static const Color borderFill = Color(0x24FFFFFF);
