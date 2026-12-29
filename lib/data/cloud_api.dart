@@ -97,6 +97,13 @@ class CloudApi {
     maksEntri: 8,
   );
 
+  // Profil pengirim DM untuk melengkapi identitas (badge clan, gaya
+  // tag Developer/Admin) bila backend belum mengirim field from_*.
+  final CacheLru<String, PublicProfile> _cacheProfilDm = CacheLru(
+    maksEntri: 32,
+    ttl: const Duration(minutes: 5),
+  );
+
   /// Salinan cache pesan global satu room (cache-first), `null` bila
   /// belum pernah dimuat di ruang akun ini.
   List<GlobalMessage>? cachePesanGlobal(String roomId) =>
@@ -133,6 +140,7 @@ class CloudApi {
     _cacheKyrstalPada = null;
     _cacheGift.bersihkan();
     _cacheKomentar.bersihkan();
+    _cacheProfilDm.bersihkan();
   }
 
   /// Daftar komentar episode dari cache memori (tampil seketika saat
@@ -960,6 +968,62 @@ class CloudApi {
           },
         },
     ];
+    // Backend lama belum mengirim field identitas from_* (badge clan,
+    // gaya tag Developer/Admin, dll) sehingga badge clan hilang dan
+    // badge DEVELOPER jatuh ke gaya cadangan oranye kapsul, beda dari
+    // Chat Global. Lengkapi dari profil publik pengirim (hanya dua
+    // orang per percakapan, di-cache 5 menit) supaya tampilan DM sama
+    // persis Chat Global tanpa menunggu deploy backend.
+    final perluProfil = <String>{
+      for (final r in mentah)
+        if (textOf((r['author'] as Map)['clan_tag']).isEmpty ||
+            textOf((r['author'] as Map)['dev_tag_style']).isEmpty)
+          textOf(r['user_id']),
+    }..remove('');
+    if (perluProfil.isNotEmpty) {
+      final profil = <String, PublicProfile>{};
+      await Future.wait([
+        for (final id in perluProfil)
+          () async {
+            final cache = _cacheProfilDm.ambil(id);
+            if (cache != null) {
+              profil[id] = cache;
+              return;
+            }
+            try {
+              final p = await publicProfile(id);
+              _cacheProfilDm.simpan(id, p);
+              profil[id] = p;
+            } catch (_) {
+              // Tanpa profil, pesan tetap tampil apa adanya.
+            }
+          }(),
+      ]);
+      for (final r in mentah) {
+        final p = profil[textOf(r['user_id'])];
+        if (p == null) continue;
+        final author = r['author'] as Map<String, dynamic>;
+        void isi(String kunci, Object? nilai) {
+          if (textOf(author[kunci]).isEmpty && textOf(nilai).isNotEmpty) {
+            author[kunci] = nilai;
+          }
+        }
+
+        isi('role', p.role);
+        isi('tag', p.tag);
+        isi('public_id', p.publicId);
+        isi('dev_tag_style', p.devTagStyle);
+        isi('admin_tag_style', p.adminTagStyle);
+        isi('clan_id', p.data['clan_id']);
+        isi('clan_tag', p.data['clan_tag']);
+        isi('clan_tier', p.data['clan_tier']);
+        isi('clan_color', p.data['clan_color']);
+        isi('clan_emblem', p.data['clan_emblem']);
+        author['is_developer'] ??= p.isDeveloper;
+        author['is_owner'] ??= p.isOwner;
+        author['premium_aktif'] ??= p.data['premium_aktif'];
+      }
+    }
     // Badge clan & hak GIF dibaca dari peta author seperti balasan
     // Chat Global; balasan mentah server berbentuk from_* datar, jadi
     // pencatatan dilakukan dari bentuk yang sudah disamakan di atas.
