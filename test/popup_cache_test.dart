@@ -17,6 +17,7 @@ import 'package:kyora/state/app_state.dart';
 import 'package:kyora/ui/screens/clan_subscreens.dart';
 import 'package:kyora/ui/screens/global_chat_screen.dart';
 import 'package:kyora/ui/theme.dart';
+import 'package:kyora/ui/screens/chat_manager_screen.dart';
 import 'package:kyora/ui/widgets/floating_chat.dart';
 import 'package:kyora/ui/widgets/level.dart';
 import 'package:provider/provider.dart';
@@ -642,6 +643,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final jendela = find.byKey(const Key('jendela-popup-chat'));
+      // Isi harus mengisi penuh lebar jendela (dikurangi border 2px).
+      final isi = find.byType(ChatManagerScreen);
+      expect(
+        tester.getRect(isi).width,
+        closeTo(tester.getSize(jendela).width - 2, .5),
+      );
       expect(jendela, findsOneWidget);
       expect(tester.getSize(jendela), const Size(252, 300));
       // Seret gagang jauh ke kiri -> snap tepi kiri + fraksi tersimpan.

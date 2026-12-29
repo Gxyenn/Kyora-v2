@@ -627,13 +627,20 @@ class _FloatingChatButtonState extends State<FloatingChatButton>
                   SizedBox(
                     width: isiLebar,
                     height: isiTinggi,
+                    // OverflowBox melepas batas lebar jendela supaya isi
+                    // benar-benar disusun seukuran [logis] sebelum
+                    // diperkecil. Letaknya di luar Transform agar sentuhan
+                    // di seluruh jendela tetap diteruskan.
                     child: ClipRect(
-                      child: Transform.scale(
-                        scale: skala,
+                      child: OverflowBox(
                         alignment: Alignment.topLeft,
-                        child: SizedBox(
-                          width: logis.width,
-                          height: logis.height,
+                        minWidth: logis.width,
+                        maxWidth: logis.width,
+                        minHeight: logis.height,
+                        maxHeight: logis.height,
+                        child: Transform.scale(
+                          scale: skala,
+                          alignment: Alignment.topLeft,
                           child: MediaQuery(
                             data: mq.copyWith(
                               size: logis,
