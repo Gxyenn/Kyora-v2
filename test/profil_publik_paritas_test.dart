@@ -400,8 +400,8 @@ void main() {
       await tester.tap(tombol);
       await tester.pumpAndSettle();
       expect(find.text('Minta afinitas'), findsOneWidget);
-      # 'Partner' juga ada di list afinitas Overview; yang diketuk
-      # pilihan di dialog (terakhir).
+      // 'Partner' juga ada di list afinitas Overview; yang diketuk
+      // pilihan di dialog (terakhir).
       await tester.tap(find.text('Partner').last);
       await tester.pumpAndSettle();
       expect(cloud.panggilan, contains('requestAffinity:target:partner'));
@@ -487,7 +487,7 @@ void main() {
       await mount(tester, const PublicProfileScreen(userId: 'target'));
 
       expect(find.text('PASANGAN'), findsOneWidget);
-      # Nama pasangan tampil di kartu pasangan + list afinitas Overview.
+      // Nama pasangan tampil di kartu pasangan + list afinitas Overview.
       expect(find.text('Pasanganku'), findsNWidgets(2));
       expect(find.text('HARI'), findsOneWidget);
       expect(find.textContaining('Sejak '), findsOneWidget);
