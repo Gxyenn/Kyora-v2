@@ -10,23 +10,85 @@ typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
 /// Bagian-bagian sheet unduh yang dipakai bersama oleh detail, watch, dan
 /// pembaca komik supaya tampilannya sama.
 
-/// Judul kecil bagian sheet unduh.
+/// Judul kecil bagian sheet unduh, dengan penanda aksen.
 class JudulUnduh extends StatelessWidget {
   const JudulUnduh(this.teks, {super.key});
   final String teks;
 
   @override
-  Widget build(BuildContext context) => Text(
-    teks,
-    style: const TextStyle(
-      color: K.text,
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      Container(
+        width: 4,
+        height: 14,
+        decoration: BoxDecoration(
+          gradient: K.primaryBrush,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ),
+      Text(
+        teks,
+        style: const TextStyle(
+          color: K.text,
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ],
   );
 }
 
-/// Kepala sheet: ikon unduh bulat, judul, nama tontonan, dan tombol tutup.
+/// Baris judul daftar episode: jumlah terpilih + pil "Pilih semua".
+class KepalaPilihan extends StatelessWidget {
+  const KepalaPilihan({
+    super.key,
+    required this.judul,
+    required this.jumlah,
+    required this.semua,
+    required this.onSemua,
+  });
+  final String judul;
+  final int jumlah;
+  final bool semua;
+  final VoidCallback onSemua;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      JudulUnduh(judul),
+      Expanded(
+        child: Text(
+          jumlah == 0 ? '' : '$jumlah dipilih',
+          style: const TextStyle(color: K.muted, fontSize: 11.5),
+        ),
+      ),
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onSemua,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: K.accent.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Text(
+            semua ? 'Batal' : 'Pilih semua',
+            style: const TextStyle(
+              color: K.text,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Kepala sheet: kartu poster, judul tontonan, dan tombol tutup.
 class KepalaUnduh extends StatelessWidget {
   const KepalaUnduh({
     super.key,
@@ -38,38 +100,55 @@ class KepalaUnduh extends StatelessWidget {
   final VoidCallback onTutup;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(K.radiusKartu),
+      gradient: LinearGradient(
+        colors: [K.accent.withValues(alpha: .24), K.kartuTipis],
+      ),
+    ),
     child: Row(
       spacing: 12,
       children: [
+        if (poster.isNotEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Poster(poster, width: 48, height: 66, label: judul),
+          ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
+            spacing: 3,
             children: [
               const Text(
-                'Unduh',
+                'UNDUH',
                 style: TextStyle(
-                  color: K.text,
-                  fontSize: 17,
+                  color: K.muted,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: 1.6,
                 ),
               ),
               Text(
                 judul,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: K.muted, fontSize: 11.5),
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
         ),
         IconButton(
-          color: K.muted,
           tooltip: 'Tutup',
           onPressed: onTutup,
-          icon: const Icon(KyoraIcons.close, size: 18),
+          style: IconButton.styleFrom(backgroundColor: K.elevated),
+          icon: const Icon(KyoraIcons.close, size: 16, color: K.text),
         ),
       ],
     ),
@@ -116,12 +195,14 @@ class PilihanResolusi extends StatelessWidget {
         onTap: () => onPilih(k),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          height: 52,
+          height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: aktif ? K.accent : K.kartuTipis,
-            borderRadius: BorderRadius.circular(14),
+            gradient: aktif ? K.primaryBrush : null,
+            color: aktif ? null : K.kartuTipis,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: aktif ? K.accent : K.hairlineSoft),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -181,8 +262,10 @@ class PetakUnduh extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: aktif ? K.accent : K.kartuTipis,
-        borderRadius: BorderRadius.circular(12),
+        gradient: aktif ? K.primaryBrush : null,
+        color: aktif ? null : K.kartuTipis,
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: aktif ? K.accent : K.hairlineSoft),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -297,21 +380,17 @@ Future<PilihanUnduh?> pilihUnduhan(
                 onPilih: (k) => set(() => q = k),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Expanded(child: JudulUnduh('Episode')),
-                  TextButton(
-                    onPressed: () => set(() {
-                      terpilih.clear();
-                      if (!semua) {
-                        terpilih.addAll(episodes.map((e) => e.slug));
-                      }
-                    }),
-                    child: Text(semua ? 'Batal' : 'Pilih semua'),
-                  ),
-                ],
+              KepalaPilihan(
+                judul: 'Episode',
+                jumlah: terpilih.length,
+                semua: semua,
+                onSemua: () => set(() {
+                  final batal = semua;
+                  terpilih.clear();
+                  if (!batal) terpilih.addAll(episodes.map((e) => e.slug));
+                }),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 10),
               Flexible(
                 child: GridView.builder(
                   shrinkWrap: true,

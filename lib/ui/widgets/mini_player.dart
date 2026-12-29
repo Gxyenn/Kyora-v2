@@ -212,9 +212,37 @@ class _TombolMini extends StatelessWidget {
 /// player nobar Kyroom: tetap terlihat di route mana pun (Chat Global,
 /// profil, dll), bukan hanya di tab utama. Sembunyi saat nobar/room
 /// Kyroom mengambil alih layar.
-class MiniPlayerOverlay extends StatelessWidget {
+class MiniPlayerOverlay extends StatefulWidget {
   const MiniPlayerOverlay({super.key, required this.child});
   final Widget child;
+
+  @override
+  State<MiniPlayerOverlay> createState() => _MiniPlayerOverlayState();
+}
+
+class _MiniPlayerOverlayState extends State<MiniPlayerOverlay>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Engine Flutter sengaja tetap hidup setelah aplikasi ditutup (unduhan),
+  /// jadi sesi mini player harus dibuang di sini supaya tidak muncul lagi
+  /// saat aplikasi dibuka ulang.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.detached) {
+      unawaited(MiniPlayerSession.instance.clear(total: true));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +252,7 @@ class MiniPlayerOverlay extends StatelessWidget {
     return Overlay.wrap(
       child: Stack(
       children: [
-        child,
+        widget.child,
         Positioned(
           right: 0,
           bottom: media.padding.bottom + media.viewInsets.bottom + 86,

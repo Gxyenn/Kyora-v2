@@ -1220,9 +1220,9 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               const Row(
                 spacing: 8,
                 children: [
-                  Skeleton(width: 64, height: 36, radius: 18),
-                  Skeleton(width: 64, height: 36, radius: 18),
-                  Skeleton(width: 64, height: 36, radius: 18),
+                  Expanded(child: Skeleton(height: 56, radius: 18)),
+                  Expanded(child: Skeleton(height: 56, radius: 18)),
+                  Expanded(child: Skeleton(height: 56, radius: 18)),
                 ],
               )
             else if (_pilihan.isEmpty)
@@ -1241,38 +1241,15 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               ),
             ],
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _komik ? 'Chapter' : 'Episode',
-                    style: TextStyle(
-                      color: K.text,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() {
-                    _terpilih = semua
-                        ? {}
-                        : _tersedia.map((e) => e.slug).toSet();
-                  }),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Text(
-                      semua ? 'Batal' : 'Pilih semua',
-                      style: TextStyle(
-                        color: K.accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            KepalaPilihan(
+              judul: _komik ? 'Chapter' : 'Episode',
+              jumlah: _terpilih.length,
+              semua: semua,
+              onSemua: () => setState(() {
+                _terpilih = semua
+                    ? {}
+                    : _tersedia.map((e) => e.slug).toSet();
+              }),
             ),
             const SizedBox(height: 10),
             Flexible(

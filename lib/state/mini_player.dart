@@ -173,10 +173,8 @@ class MiniPlayerSession extends ChangeNotifier {
     final d = detail;
     final ep = episode;
     final a = app;
-    if (c != null) await saveProgressFor(c, detail: d, episode: ep, app: a);
-    // Sesi sudah diganti/diambil Watch selama simpan progres:
-    // jangan sentuh sesi yang sekarang.
-    if (generasi != _generasi) return;
+    // Jendela dilepas lebih dulu: simpan progres bisa lama atau gagal
+    // (mis. saat logout) dan tidak boleh menahan mini player di layar.
     controller = null;
     visible = false;
     video = null;
@@ -184,12 +182,21 @@ class MiniPlayerSession extends ChangeNotifier {
     detail = null;
     episode = null;
     notifyListeners();
-    // Mini ditutup: kirim detik + popup gain yang menunggu tampil.
-    if (a != null) {
+    if (c != null) {
+      try {
+        unawaited(c.pause().catchError((_) {}));
+        await saveProgressFor(c, detail: d, episode: ep, app: a);
+      } catch (_) {
+        // Progres gagal tersimpan: pemutar tetap harus dilepas.
+      }
+    }
+    // Mini ditutup: kirim detik + popup gain yang menunggu tampil, kecuali
+    // selagi menunggu sudah ada sesi baru.
+    if (a != null && generasi == _generasi) {
       a.tandaiMiniTampil(false);
       unawaited(a.finishWatchSession(pemutarTertutup: true));
     }
-    if (c != null) await c.dispose();
+    await c?.dispose();
   }
 
   Future<void> saveProgressFor(
