@@ -386,25 +386,14 @@ void main() {
       expect(find.text('Online'), findsNothing);
     });
 
-    testWidgets('minta afinitas: tombol tampil, dialog jenis, kirim', (
+    testWidgets('sudah berteman: tidak ada tombol ajak afinitas', (
       tester,
     ) async {
       cloud.profil = _profilDasar();
       cloud.afinitas = _afinitas(canRequest: true, isFriend: true);
       cloud.teman = FriendProfile.fromJson({'is_friend': true});
       await mount(tester, const PublicProfileScreen(userId: 'target'));
-
-      final tombol = find.text('Minta afinitas dengan Target');
-      expect(tombol, findsOneWidget);
-      await tester.ensureVisible(tombol);
-      await tester.tap(tombol);
-      await tester.pumpAndSettle();
-      expect(find.text('Minta afinitas'), findsOneWidget);
-      // 'Partner' juga ada di list afinitas Overview; yang diketuk
-      // pilihan di dialog (terakhir).
-      await tester.tap(find.text('Partner').last);
-      await tester.pumpAndSettle();
-      expect(cloud.panggilan, contains('requestAffinity:target:partner'));
+      expect(find.textContaining('Minta afinitas'), findsNothing);
     });
 
     testWidgets('belum teman + permintaan dimatikan: teks penjelasan', (
@@ -587,10 +576,7 @@ void main() {
       expect(find.text('Pengaturan'), findsOneWidget);
       expect(find.text('Belum ada bio — ketuk untuk menambahkan'), findsOne);
       expect(find.text('AFINITAS'), findsOneWidget);
-      expect(
-        find.text('Ajak pasangan, sahabat, dan lainnya lewat tab Explore'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Ajak pasangan'), findsNothing);
       expect(find.text('aku@x.test'), findsOneWidget);
       expect(find.textContaining('Minta afinitas'), findsNothing);
     });

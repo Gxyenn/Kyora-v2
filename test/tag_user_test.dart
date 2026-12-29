@@ -224,9 +224,9 @@ void main() {
     });
 
     test('timing per raritas', () {
-      expect(timingWarnaNama('vb001').kilapMs, 3400);
-      expect(timingWarnaNama('ve001').alirMs, 4000);
-      expect(timingWarnaNama('vl001').alirMs, 3200);
+      expect(timingWarnaNama('vb001').kilapMs, 1700);
+      expect(timingWarnaNama('ve001').alirMs, 2000);
+      expect(timingWarnaNama('vl001').alirMs, 1600);
       expect(timingWarnaNama('vl001').kilapAlpha, .80);
     });
   });

@@ -111,7 +111,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFFFF6B7),
       Color(0xFFFFC300),
       Color(0xFFFF7A00),
-      Color(0xFFFFE259),
     ],
   ),
   'vl002': (
@@ -120,7 +119,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFF00C6FF),
       Color(0xFF0072FF),
       Color(0xFF7CF0FF),
-      Color(0xFFFFFFFF),
     ],
   ),
   'vl003': (
@@ -129,7 +127,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFFF0000),
       Color(0xFFFF7300),
       Color(0xFFFFD500),
-      Color(0xFFFF2E63),
     ],
   ),
   'vl004': (
@@ -138,7 +135,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFF00FFA3),
       Color(0xFF03E1FF),
       Color(0xFFDCFF5C),
-      Color(0xFF00C853),
     ],
   ),
   'vl005': (
@@ -147,7 +143,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFF8A2BE2),
       Color(0xFFFF00E5),
       Color(0xFF6A5BFF),
-      Color(0xFFE9D5FF),
     ],
   ),
   'vl006': (
@@ -156,7 +151,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFFFFFFF),
       Color(0xFFB9F2FF),
       Color(0xFFE0C3FC),
-      Color(0xFFFFF1F9),
     ],
   ),
   'vl007': (
@@ -165,7 +159,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFFF1744),
       Color(0xFFFFD700),
       Color(0xFFFF6F61),
-      Color(0xFFFFF3B0),
     ],
   ),
   'vl008': (
@@ -174,7 +167,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFF12C2E9),
       Color(0xFFC471ED),
       Color(0xFFF64F59),
-      Color(0xFFFFE259),
     ],
   ),
   'vl009': (
@@ -183,7 +175,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFF5F7FA),
       Color(0xFFA8C0FF),
       Color(0xFFC3CFE2),
-      Color(0xFFFFFFFF),
     ],
   ),
   'vl010': (
@@ -192,7 +183,6 @@ const katalogWarnaNama = <String, (String, List<Color>)>{
       Color(0xFFFF77A9),
       Color(0xFFFFE0EC),
       Color(0xFFFF4D8D),
-      Color(0xFFD8B4FE),
     ],
   ),
 };
@@ -223,9 +213,9 @@ String? idWarnaNama(String kode) {
 /// raritas — vb=Basic, ve=Epik, vl=Legendaris.
 ({int alirMs, int kilapMs, double kilapAlpha}) timingWarnaNama(String? id) =>
     switch ((id ?? '').substring(0, math.min(2, (id ?? '').length))) {
-      've' => (alirMs: 4000, kilapMs: 2100, kilapAlpha: .68),
-      'vl' => (alirMs: 3200, kilapMs: 1700, kilapAlpha: .80),
-      _ => (alirMs: 6000, kilapMs: 3400, kilapAlpha: .40),
+      've' => (alirMs: 2000, kilapMs: 1100, kilapAlpha: .68),
+      'vl' => (alirMs: 1600, kilapMs: 900, kilapAlpha: .80),
+      _ => (alirMs: 3000, kilapMs: 1700, kilapAlpha: .40),
     };
 
 /// Langkah fase animasi warna nama: waktu monotonik (Stopwatch bersama,

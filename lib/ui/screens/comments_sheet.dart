@@ -1154,8 +1154,7 @@ class _CommentTile extends StatelessWidget {
     }
 
     final balasan = comment.replyCount;
-    // Identitas: avatar, nama, dan #id. Satu badge tetap di bawah nama;
-    // dua atau lebih turun ke bawah baris avatar dan membungkus sendiri.
+    // Identitas: avatar, lalu nama + #id dengan badge dua per baris.
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -1237,7 +1236,7 @@ class _CommentTile extends StatelessWidget {
                           ],
                         ],
                       ),
-                      _badge(context, roleLabel, tagStyle, diBawah: false),
+                      _badge(context, roleLabel, tagStyle),
                       if (comment.pinned || replyToName != null) ...[
                         const SizedBox(height: 2),
                         Row(
@@ -1301,10 +1300,11 @@ class _CommentTile extends StatelessWidget {
               ),
             ],
           ),
-          _badge(context, roleLabel, tagStyle, diBawah: true),
           const SizedBox(height: 8),
           if (comment.isSticker)
-            ClipRRect(
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: CachedNetworkImage(
                 imageUrl: comment.sticker,
@@ -1329,6 +1329,7 @@ class _CommentTile extends StatelessWidget {
                   child: Icon(KyoraIcons.brokenImage, color: K.muted),
                 ),
               ),
+              ),
             )
           else if (comment.isGift)
             GiftCard(
@@ -1337,10 +1338,17 @@ class _CommentTile extends StatelessWidget {
               onDelete: canDelete ? onDelete : null,
             )
           else
-            TeksMention(
-              comment.body,
-              style: TextStyle(color: K.text, fontSize: 14.5, height: 21 / 15),
-              onMention: (h) => bukaProfilMention(context, h),
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: TeksMention(
+                comment.body,
+                style: TextStyle(
+                  color: K.text,
+                  fontSize: 14.5,
+                  height: 21 / 15,
+                ),
+                onMention: (h) => bukaProfilMention(context, h),
+              ),
             ),
           const SizedBox(height: 4),
           Row(
@@ -1382,40 +1390,17 @@ class _CommentTile extends StatelessWidget {
     );
   }
 
-  /// Badge peran, clan, dan level. Dipanggil di dua tempat; hanya tampil di
-  /// tempat yang sesuai jumlah badge-nya.
-  Widget _badge(
-    BuildContext context,
-    String roleLabel,
-    String tagStyle, {
-    required bool diBawah,
-  }) => ListenableBuilder(
-    listenable: Listenable.merge([lencanaClan, XpStore.data]),
-    builder: (context, _) {
-      final adaClan = lencanaClan.value.containsKey(comment.userId);
-      final jumlah =
-          (roleLabel.isNotEmpty ? 1 : 0) +
-          (adaClan ? 1 : 0) +
-          (comment.authorDeveloper ||
-                  XpStore.data.value[comment.userId] != null
-              ? 1
-              : 0);
-      if ((jumlah >= 2) != diBawah) return const SizedBox.shrink();
-      return Padding(
-        padding: EdgeInsets.only(top: diBawah ? 8 : 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
+  /// Badge peran, clan, dan level: selalu dua per baris, urutannya tetap.
+  Widget _badge(BuildContext context, String roleLabel, String tagStyle) =>
+      ListenableBuilder(
+        listenable: Listenable.merge([lencanaClan, XpStore.data]),
+        builder: (context, _) => BarisBadgeDua(
+          jarak: 6,
           children: [
             if (roleLabel.isNotEmpty)
               RoleTag(label: roleLabel, styleCode: tagStyle, fontSize: 8.5),
-            if (adaClan)
-              LencanaClanUser(
-                comment.userId,
-                tinggi: 27,
-                mentokKiri: roleLabel.isEmpty,
-              ),
+            if (lencanaClan.value.containsKey(comment.userId))
+              LencanaClanUser(comment.userId, tinggi: 27, mentokKiri: true),
             LencanaLevelUser(
               kecil: true,
               tanpaClan: true,
@@ -1426,8 +1411,6 @@ class _CommentTile extends StatelessWidget {
           ],
         ),
       );
-    },
-  );
 }
 
 class _ActionLabel extends StatelessWidget {

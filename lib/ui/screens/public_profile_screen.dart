@@ -477,26 +477,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 style: const TextStyle(color: K.muted, fontSize: 12),
               ),
             ),
-          const SizedBox(height: 8),
-          _barisBadge(p),
-          if (p.publicId.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: K.tagIsi,
-                borderRadius: BorderRadius.circular(50),
-              ),
+          if (p.publicId.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Text(
                 '#${p.publicId}',
-                style: TextStyle(
-                  color: K.tagTeks,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: const TextStyle(color: K.muted, fontSize: 12),
               ),
             ),
-          ],
+          const SizedBox(height: 8),
+          _barisBadge(p),
           if (p.bio.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -598,7 +588,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       tag: p.tag,
       devTagStyle: p.devTagStyle,
       adminTagStyle: p.adminTagStyle,
-      fontSize: 10,
+      fontSize: 12,
       tampilkanSemua: true,
     );
     final punyaPeran =
@@ -613,25 +603,28 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         null;
     final clanTag = textOf(p.data['clan_tag']);
     final tagPeringkat = teksTagPeringkatProfil(p.levelRank, p.giveawayRank);
+    Widget besar(int xp) => SizedBox(
+      height: 32,
+      child: FittedBox(child: LencanaLevel(xp: xp)),
+    );
     final levelChip = (p.isDeveloper || p.isOwner)
-        ? const LencanaLevel(xp: xpEternal)
+        ? besar(xpEternal)
         : ValueListenableBuilder<Map<String, int>>(
             valueListenable: XpStore.data,
             builder: (_, peta, _) {
               final xp = peta[p.id];
               return xp == null
                   ? const SizedBox.shrink()
-                  : LencanaLevel(xp: xp);
+                  : besar(xp);
             },
           );
     return Column(
       children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 5,
-          runSpacing: 4,
-          children: [
+        ValueListenableBuilder(
+          valueListenable: lencanaClan,
+          builder: (_, peta, _) => BarisBadgeDua(
+            tengah: true,
+            children: [
             if (punyaPeran)
               peran
             else if (clanTag.isEmpty && tagPeringkat.isEmpty)
@@ -669,14 +662,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 level: intOf(p.data['clan_tier']) < 1
                     ? 1
                     : intOf(p.data['clan_tier']),
-                tinggi: 30,
+                tinggi: 38,
                 clanId: textOf(p.data['clan_id']),
                 userId: p.id,
               )
-            else
-              LencanaClanUser(p.id),
+            else if (peta.containsKey(p.id))
+              LencanaClanUser(p.id, tinggi: 38),
             levelChip,
-          ],
+            ],
+          ),
         ),
         if (tagPeringkat.isNotEmpty) ...[
           const SizedBox(height: 4),
@@ -1336,10 +1330,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final keterangan = switch (a) {
       null => 'Memuat hubungan…',
       _ when !a.visible => 'Afinitas disembunyikan oleh pemilik profil.',
-      _ when hubungan.isEmpty =>
-        self
-            ? 'Ajak pasangan, sahabat, dan lainnya lewat tab Explore'
-            : 'Belum ada hubungan yang ditampilkan.',
+      _ when hubungan.isEmpty && !self => 'Belum ada hubungan yang ditampilkan.',
       _ => null,
     };
     // Yang tampil full adalah orbit nyambungnya (semua slot, termasuk
@@ -1544,20 +1535,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           'Permintaan baru ke orang ini tersedia setelah jeda 24 jam.',
           style: TextStyle(color: K.muted, fontSize: 10.5),
         );
+      // Sudah berteman: ajakan dikirim dari menu Afinitas, bukan di sini.
       case AksiAfinitasPair.bisaMinta:
-        return SizedBox(
-          width: double.infinity,
-          height: 42,
-          child: FilledButton(
-            onPressed: _busy ? null : () => _mintaAfinitas(p),
-            child: Text(
-              'Minta afinitas dengan ${p.displayName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-        );
+        return const SizedBox.shrink();
       case AksiAfinitasPair.permintaanDimatikan:
         return const Text(
           'Pengguna ini sedang tidak menerima permintaan afinitas.',
@@ -1572,64 +1552,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       case AksiAfinitasPair.tidakAda:
         return const SizedBox.shrink();
     }
-  }
-
-  Future<void> _mintaAfinitas(PublicProfile p) async {
-    final kind = await showDialogHalus<AffinityKind>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        backgroundColor: K.sheetSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Minta afinitas'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Pilih jenis hubungan. ${p.displayName} harus menyetujui '
-              'permintaanmu.',
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < AffinityKind.semua.length; i += 2) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: PilihJenisAfinitas(
-                      kind: AffinityKind.semua[i],
-                      onTap: () => Navigator.pop(dialog, AffinityKind.semua[i]),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: i + 1 < AffinityKind.semua.length
-                        ? PilihJenisAfinitas(
-                            kind: AffinityKind.semua[i + 1],
-                            onTap: () => Navigator.pop(
-                              dialog,
-                              AffinityKind.semua[i + 1],
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-              if (i + 2 < AffinityKind.semua.length) const SizedBox(height: 8),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Batal'),
-          ),
-        ],
-      ),
-    );
-    if (kind == null || !mounted) return;
-    await _act(
-      () => context.read<AppState>().cloud.requestAffinity(p.id, kind),
-    );
   }
 
   Future<void> _konfirmasiAkhiri(PublicProfile p, AffinityEntry pair) async {

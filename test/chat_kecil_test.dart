@@ -247,7 +247,7 @@ void main() {
   group('warna nama', () {
     test('wakil = warna tengah palet', () {
       expect(wakilWarnaNama('ve001'), katalogWarnaNama['ve001']!.$2[1]);
-      expect(wakilWarnaNama('vl001'), katalogWarnaNama['vl001']!.$2[2]);
+      expect(wakilWarnaNama('vl001'), katalogWarnaNama['vl001']!.$2[1]);
     });
 
     test('fase monotonik terkuantisasi 30fps', () {

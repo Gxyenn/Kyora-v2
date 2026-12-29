@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/models.dart';
@@ -39,6 +40,26 @@ class MiniPlayerSession extends ChangeNotifier {
   /// Geseran mini player dari posisi dasar; diingat selama aplikasi
   /// terbuka (cermin `PosisiMini` Kotlin), reset saat app dibuka ulang.
   Offset geser = Offset.zero;
+
+  /// adopt() dipanggil dari dispose() layar Tonton, saat pohon widget sedang
+  /// terkunci. Pemberitahuan di fase itu bisa hilang (mini player tidak
+  /// tampil padahal suaranya jalan), jadi ditunda sampai frame selesai.
+  @override
+  void notifyListeners() {
+    SchedulerBinding? jadwal;
+    try {
+      jadwal = SchedulerBinding.instance;
+    } catch (_) {
+      // Test murni tanpa binding.
+    }
+    if (jadwal == null ||
+        jadwal.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      super.notifyListeners();
+      return;
+    }
+    jadwal.addPostFrameCallback((_) => super.notifyListeners());
+    jadwal.scheduleFrame();
+  }
 
   void setGeser(Offset nilai, Size layar) {
     geser = clampGeserMini(nilai, layar);

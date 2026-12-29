@@ -1462,3 +1462,41 @@ class _AnimasiHematState extends State<AnimasiHemat> {
     child: RepaintBoundary(child: widget.child),
   );
 }
+
+/// Badge disusun dua per baris. Baris yang terlalu lebar diperkecil utuh.
+class BarisBadgeDua extends StatelessWidget {
+  const BarisBadgeDua({
+    super.key,
+    required this.children,
+    this.jarak = 8,
+    this.tengah = false,
+  });
+  final List<Widget> children;
+  final double jarak;
+  final bool tengah;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: tengah
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start,
+    children: [
+      for (var i = 0; i < children.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: jarak,
+              children: children.sublist(
+                i,
+                i + 2 > children.length ? children.length : i + 2,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
