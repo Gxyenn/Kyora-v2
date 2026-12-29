@@ -164,9 +164,9 @@ const ukiranTukangClan = <List<String>>[
 double progresLingkaranClan(int level) =>
     level <= 1 ? .04 : (((level - 1) % 50) + 1) / 50;
 
-double ruangSayapClan(double tinggi, int style) => style < 2
-    ? tinggi * .012
-    : tinggi * (.14 + .24 * style.clamp(0, 19) / 19);
+double ruangSayapClan(double tinggi, int style) => style < 12
+    ? tinggi * .14
+    : tinggi * (.24 + .14 * (style.clamp(12, 19) - 12) / 7);
 
 /// Panjang pita tambahan di kanan tag; bertambah tiap style.
 double ekorPitaClan(double tinggi, int style) =>
@@ -206,9 +206,9 @@ void _permata(Canvas canvas, Offset o, double r, Color warna) {
   canvas.drawPath(bentuk, _garis(Colors.white, r * .14));
 }
 
-/// Bentuk pita utama, seluruhnya lengkung. Keluarga ujung berganti tiap 4
-/// style (kapsul, ekor walet, daun, hati, lidah api) dan lengkungnya makin
-/// dalam di setiap style dalam keluarga itu.
+/// Pita berbentuk bilah kunci. Gerigi di tepi bawah berbeda tiap style:
+/// jumlahnya bertambah tiap 4 style, bentuknya bergilir kotak, gergaji,
+/// trapesium, dan bertingkat. Mulai style 12 tepi atas ikut bergerigi.
 Path pitaClan({
   required int style,
   required double kiri,
@@ -217,84 +217,63 @@ Path pitaClan({
   required double tinggi,
 }) {
   final h = tinggi;
-  final e = ujung;
-  final a = cy - h / 2;
-  final b = cy + h / 2;
-  final d = h * .45;
-  final q = (style % 4) / 3;
+  final a = cy - h * .46;
+  final b = cy + h * .34;
+  final n = math.min(2 + style ~/ 4, 6);
+  final x0 = kiri + h * .8;
+  final slot = (ujung - h * .42 - x0) / n;
+  const pola = [1.0, .55, .8, .45, .95];
   final p = Path()..moveTo(kiri, a);
-  switch (math.min(style ~/ 4, 4)) {
-    case 0:
-      final c = d * (.45 - .25 * q);
-      final v = h * (.28 - .16 * q);
+  if (style >= 12) {
+    for (var i = 0; i < n; i++) {
+      final x = x0 + i * slot;
       p
-        ..lineTo(e - d, a)
-        ..cubicTo(e - c, a, e, cy - v, e, cy)
-        ..cubicTo(e, cy + v, e - c, b, e - d, b);
-    case 1:
-      final t = d * (.75 + .3 * q);
-      p
-        ..lineTo(e - d * .35, a)
-        ..quadraticBezierTo(e, a, e, a + h * .12)
-        ..cubicTo(e - t * .5, a + h * .24, e - t, cy - h * .16, e - t, cy)
-        ..cubicTo(e - t, cy + h * .16, e - t * .5, b - h * .24, e, b - h * .12)
-        ..quadraticBezierTo(e, b, e - d * .35, b);
-    case 2:
-      final l = d * (1.35 + .15 * q);
-      final w = h * (.06 + .1 * q);
-      p
-        ..lineTo(e - l, a)
-        ..cubicTo(e - d * .55, a, e - d * .55, cy - w, e, cy)
-        ..cubicTo(e - d * .55, cy + w, e - d * .55, b, e - l, b);
-    case 3:
-      final n = d * (.3 + .25 * q);
-      p
-        ..lineTo(e - d * .7, a)
-        ..quadraticBezierTo(e, a, e, a + h * .27)
-        ..quadraticBezierTo(e, cy - h * .04, e - n, cy)
-        ..quadraticBezierTo(e, cy + h * .04, e, b - h * .27)
-        ..quadraticBezierTo(e, b, e - d * .7, b);
-    default:
-      final f = h * (.05 + .09 * q);
-      p
-        ..lineTo(e - d * 1.35, a)
-        ..cubicTo(e - d * .8, a, e - d * .55, a - f * .2, e - d * .05, a - f)
-        ..quadraticBezierTo(e - d * .55, cy - h * .17, e, cy)
-        ..quadraticBezierTo(e - d * .55, cy + h * .17, e - d * .05, b + f)
-        ..cubicTo(e - d * .55, b + f * .2, e - d * .8, b, e - d * 1.35, b);
+        ..lineTo(x, a)
+        ..lineTo(x + slot * .18, a - h * .11)
+        ..lineTo(x + slot * .48, a - h * .11)
+        ..lineTo(x + slot * .66, a);
+    }
+  }
+  p
+    ..lineTo(ujung - h * .28, a)
+    ..lineTo(ujung, cy - h * .14)
+    ..lineTo(ujung, cy + h * .04)
+    ..lineTo(ujung - h * .3, b);
+  for (var i = n - 1; i >= 0; i--) {
+    final xr = x0 + (i + 1) * slot - slot * .17;
+    final w = slot * .66;
+    final dalam =
+        b + h * .3 * pola[(i + style) % 5] * (.75 + .25 * style / 19);
+    p.lineTo(xr, b);
+    switch (style % 4) {
+      case 0:
+        p
+          ..lineTo(xr, dalam)
+          ..lineTo(xr - w, dalam);
+      case 1:
+        p.lineTo(xr - w * .2, dalam);
+      case 2:
+        p
+          ..lineTo(xr - w * .22, dalam)
+          ..lineTo(xr - w * .78, dalam);
+      default:
+        final tengah = (b + dalam) / 2;
+        p
+          ..lineTo(xr, dalam)
+          ..lineTo(xr - w * .5, dalam)
+          ..lineTo(xr - w * .5, tengah)
+          ..lineTo(xr - w, tengah);
+    }
+    p.lineTo(xr - w, b);
   }
   return p
     ..lineTo(kiri, b)
     ..close();
 }
 
-/// Lapisan ekor di belakang pita, mulai style ke-4.
-void gambarEkorClan(
-  Canvas canvas, {
-  required int style,
-  required double kiri,
-  required double ujung,
-  required double cy,
-  required double tinggi,
-  required Color warna,
-}) {
-  if (style < 3) return;
-  // Ekor mengulang lengkung pita utama, sedikit lebih panjang di belakangnya.
-  final ekor = pitaClan(
-    style: style,
-    kiri: kiri,
-    ujung: ujung + tinggi * .26,
-    cy: cy,
-    tinggi: tinggi * .7,
-  );
-  canvas.drawPath(ekor, Paint()..color = _gelap(warna));
-  canvas.drawPath(ekor, _garis(_terang(warna), tinggi * .035));
-}
-
-/// Kilap lengkung, garis tepi, garis dalam, dan permata pita.
+/// Kilap, garis tepi, dan alur bilah kunci.
 void gambarHiasanPitaClan(
   Canvas canvas, {
-  required int style,
   required Path pita,
   required double kiri,
   required double ujung,
@@ -302,53 +281,25 @@ void gambarHiasanPitaClan(
   required double tinggi,
   required Color warna,
 }) {
-  final atas = cy - tinggi / 2;
   canvas.save();
   canvas.clipPath(pita);
-  canvas.drawPath(
-    Path()
-      ..moveTo(kiri, atas - tinggi * .1)
-      ..lineTo(ujung, atas - tinggi * .1)
-      ..lineTo(ujung, cy - tinggi * .22)
-      ..quadraticBezierTo(
-        (kiri + ujung) / 2,
-        cy + tinggi * .06,
-        kiri,
-        cy - tinggi * .02,
-      )
-      ..close(),
+  canvas.drawRect(
+    Rect.fromLTRB(kiri, cy - tinggi, ujung, cy - tinggi * .18),
     Paint()..color = Colors.white.withValues(alpha: .15),
   );
   canvas.restore();
-  if (style >= 2) {
-    canvas.drawPath(pita, _garis(_terang(warna), tinggi * .06));
-  }
-  if (style >= 8) {
-    canvas.drawPath(
-      pitaClan(
-        style: style,
-        kiri: kiri,
-        ujung: ujung - tinggi * .16,
-        cy: cy,
-        tinggi: tinggi * .74,
-      ),
-      _garis(_terang(warna).withValues(alpha: .6), tinggi * .028),
-    );
-  }
-  if (style >= 6) {
-    _permata(
-      canvas,
-      // Ekor walet bertakik dalam: permata digeser ke dalam takik.
-      Offset(ujung - tinggi * (style ~/ 4 == 1 ? .66 : .4), cy),
-      tinggi * (style >= 16 ? .18 : .14),
-      warna,
-    );
-  }
+  canvas.drawPath(pita, _garis(_terang(warna), tinggi * .055));
+  canvas.drawLine(
+    Offset(kiri, cy + tinggi * .23),
+    Offset(ujung - tinggi * .3, cy + tinggi * .23),
+    _garis(_gelap(warna), tinggi * .05),
+  );
 }
 
-/// Medali badge level: statis, seluruhnya mengikuti [warna] badge. Bingkai
-/// berganti tiap 4 style; sayap, mahkota, paku, dan liontin bertambah
-/// bertahap. [isiTengah] menggantikan ikon perkakas (logo gacha).
+/// Medali badge level sebagai kepala kunci: tiap style punya bingkai
+/// sendiri (cincin, gerigi, segi, bintang, lidah api, pancaran), ditambah
+/// mahkota mulai style 8 dan sayap mulai style 12. [isiTengah] menggantikan
+/// ikon perkakas (logo gacha).
 void gambarMedaliLevel(
   Canvas canvas, {
   required Offset pusat,
@@ -371,69 +322,137 @@ void gambarMedaliLevel(
       colors: [terang, warna, gelap],
     ).createShader(kotak);
   Offset di(double x, double y) => pusat + Offset(x * r, y * r);
+  void tempa(Path p) {
+    canvas.drawPath(p, logam());
+    canvas.drawPath(p, _garis(pekat, r * .06));
+  }
 
-  // Sayap: 0 sampai 5 bulu lengkung ke atas, makin panjang.
-  final bulu = s < 2 ? 0 : (s < 6 ? 2 : (s < 10 ? 3 : (s < 15 ? 4 : 5)));
-  final panjang = 1.32 + .55 * s / 19;
+  // Sayap lengkung: 2 sampai 4 bulu pada tingkat tinggi.
+  final bulu = s < 12 ? 0 : (s < 15 ? 2 : (s < 18 ? 3 : 4));
   for (var i = bulu - 1; i >= 0; i--) {
     final t = i / math.max(1, bulu - 1);
     final y = -.45 + .85 * t;
-    final x = -(panjang - .34 * t);
-    final ujung = di(x, y - .42);
-    Path lengkung(Offset awal, Offset k1, Offset k2, Offset akhir) =>
-        Path()
-          ..moveTo(awal.dx, awal.dy)
-          ..cubicTo(k1.dx, k1.dy, k2.dx, k2.dy, akhir.dx, akhir.dy);
-    final p = lengkung(
-      di(-.55, y - .2),
-      di(-.95, y - .14),
-      di(x + .25, y - .14),
-      ujung,
-    );
-    final k1 = di(x + .02, y - .02);
-    final k2 = di(x + .42, y + .26);
-    final pangkal = di(-.55, y + .24);
-    p
-      ..cubicTo(k1.dx, k1.dy, k2.dx, k2.dy, pangkal.dx, pangkal.dy)
-      ..close();
-    canvas.drawPath(p, logam());
-    canvas.drawPath(p, _garis(pekat, r * .045));
-    final awalUrat = di(-.75, y + .03);
-    final tengah = di(x + .35, y + .02);
-    final akhirUrat = di(x + .14, y - .24);
-    canvas.drawPath(
-      Path()
-        ..moveTo(awalUrat.dx, awalUrat.dy)
-        ..quadraticBezierTo(tengah.dx, tengah.dy, akhirUrat.dx, akhirUrat.dy),
-      _garis(terang, r * .035),
-    );
+    final x = -(1.75 + .2 * (s - 12) / 7 - .3 * t);
+    Offset k(double px, double py) => di(px, py);
+    final p = Path()..moveTo(k(-.55, y - .2).dx, k(-.55, y - .2).dy);
+    void lengkung(Offset k1, Offset k2, Offset akhir) =>
+        p.cubicTo(k1.dx, k1.dy, k2.dx, k2.dy, akhir.dx, akhir.dy);
+    lengkung(k(-.95, y - .14), k(x + .25, y - .14), k(x, y - .42));
+    lengkung(k(x + .02, y - .02), k(x + .42, y + .26), k(-.55, y + .24));
+    tempa(p..close());
   }
 
-  // Bingkai: lingkaran, lalu kelopak lengkung 8, 10, 12, dan 16.
-  Path kelopak(int n) {
-    Offset kutub(double sudut, double jari) =>
-        pusat + Offset.fromDirection(sudut, jari);
+  Offset kutub(double sudut, double jari) =>
+      pusat + Offset.fromDirection(sudut, jari * r);
+  const puncakAtas = -math.pi / 2;
+  Path poligon(List<Offset> titik) => Path()..addPolygon(titik, true);
+  Path segi(int n, double jari, [double putar = 0]) => poligon([
+    for (var i = 0; i < n; i++)
+      kutub(puncakAtas + putar + i * 2 * math.pi / n, jari),
+  ]);
+  Path bintang(int n, double luar, double dalam, [double putar = 0]) =>
+      poligon([
+        for (var i = 0; i < n * 2; i++)
+          kutub(puncakAtas + putar + i * math.pi / n, i.isEven ? luar : dalam),
+      ]);
+  Path gerigi(int n, double luar, double dalam, [double putar = 0]) {
     final langkah = 2 * math.pi / n;
-    final awal = kutub(-math.pi / 2, r * 1.05);
+    return poligon([
+      for (var i = 0; i < n; i++)
+        for (final (geser, jari) in [
+          (-.22, luar),
+          (.22, luar),
+          (.34, dalam),
+          (.66, dalam),
+        ])
+          kutub(puncakAtas + putar + (i + geser) * langkah, jari),
+    ]);
+  }
+
+  Path api(int n, double luar, double dalam) {
+    final langkah = 2 * math.pi / n;
+    final awal = kutub(puncakAtas, dalam);
     final p = Path()..moveTo(awal.dx, awal.dy);
     for (var i = 0; i < n; i++) {
-      final sudut = -math.pi / 2 + i * langkah;
-      final kontrol = kutub(sudut + langkah / 2, r * 1.27);
-      final akhir = kutub(sudut + langkah, r * 1.05);
-      p.quadraticBezierTo(kontrol.dx, kontrol.dy, akhir.dx, akhir.dy);
+      final sudut = puncakAtas + i * langkah;
+      final k1 = kutub(sudut + langkah * .25, luar * .96);
+      final ujung = kutub(sudut + langkah * .95, luar);
+      final k2 = kutub(sudut + langkah * .7, dalam * 1.06);
+      final akhir = kutub(sudut + langkah, dalam);
+      p
+        ..quadraticBezierTo(k1.dx, k1.dy, ujung.dx, ujung.dy)
+        ..quadraticBezierTo(k2.dx, k2.dy, akhir.dx, akhir.dy);
     }
     return p..close();
   }
 
-  final bingkai = switch (s ~/ 4) {
-    0 => Path()..addOval(Rect.fromCircle(center: pusat, radius: r * 1.03)),
-    1 => kelopak(8),
-    2 => kelopak(10),
-    3 => kelopak(12),
-    _ => kelopak(16),
-  };
-  canvas.drawPath(bingkai, logam());
-  canvas.drawPath(bingkai, _garis(pekat, r * .06));
+  Path bulat(double jari) =>
+      Path()..addOval(Rect.fromCircle(center: pusat, radius: r * jari));
+  void butir(int n, double jari, double besar, [double putar = 0]) {
+    for (var i = 0; i < n; i++) {
+      final o = kutub(puncakAtas + putar + i * 2 * math.pi / n, jari);
+      canvas.drawCircle(o, r * besar, Paint()..color = terang);
+      canvas.drawCircle(o, r * besar, _garis(pekat, r * .035));
+    }
+  }
+
+  // Permata atas, bawah, dan kiri; sisi kanan milik bilah kunci.
+  void permata(double jari, double besar) {
+    for (final a in const [puncakAtas, math.pi / 2, math.pi]) {
+      _permata(canvas, kutub(a, jari), r * besar, warna);
+    }
+  }
+
+  switch (s) {
+    case 0:
+      tempa(bulat(1.06));
+    case 1:
+      tempa(bulat(1.16));
+      canvas.drawPath(bulat(1.05), _garis(pekat, r * .07));
+    case 2:
+      tempa(bulat(1.06));
+      butir(8, 1.14, .1);
+    case 3:
+      tempa(gerigi(4, 1.28, 1.05, math.pi / 4));
+    case 4 || 5 || 6:
+      tempa(gerigi(s * 2 - 2, 1.27, 1.05));
+    case 7:
+      tempa(gerigi(12, 1.27, 1.06));
+    case 8:
+      tempa(segi(6, 1.28));
+      butir(6, 1.2, .07);
+    case 9:
+      tempa(segi(8, 1.25, math.pi / 8));
+      butir(8, 1.14, .08, math.pi / 8);
+    case 10:
+      tempa(bintang(8, 1.36, 1.08));
+    case 11:
+      tempa(bintang(8, 1.22, 1.08, math.pi / 8));
+      tempa(bintang(8, 1.4, 1.02));
+    case 12:
+      tempa(gerigi(14, 1.25, 1.08));
+      permata(1.2, .2);
+    case 13:
+      tempa(bintang(16, 1.36, 1.08));
+    case 14:
+      tempa(bintang(6, 1.45, 1.1));
+      butir(6, 1.32, .08);
+    case 15:
+      tempa(gerigi(16, 1.3, 1.1));
+      tempa(bulat(1.12));
+    case 16:
+      tempa(api(10, 1.38, 1.06));
+    case 17:
+      tempa(api(14, 1.4, 1.06));
+    case 18:
+      tempa(bintang(20, 1.38, 1.1));
+      tempa(bulat(1.12));
+      permata(1.24, .2);
+    default:
+      tempa(bintang(24, 1.44, 1.1));
+      tempa(gerigi(12, 1.24, 1.08, math.pi / 12));
+      permata(1.26, .23);
+  }
   canvas.drawCircle(pusat, r * .9, Paint()..color = gelap);
   canvas.drawCircle(pusat, r * .84, logam(true));
   canvas.drawCircle(
@@ -471,54 +490,37 @@ void gambarMedaliLevel(
     false,
     _garis(Colors.white.withValues(alpha: .75), r * .045),
   );
-  // Paku keling: 0, 2, 4, lalu 6 di tiap kelompok bingkai.
-  final paku = (s % 4) * 2;
-  for (var i = 0; i < paku; i++) {
-    final o = pusat +
-        Offset.fromDirection(math.pi / 2 + (i + .5) * 2 * math.pi / paku, r * .92);
-    canvas.drawCircle(o, r * .085, Paint()..color = pekat);
-    canvas.drawCircle(o, r * .048, Paint()..color = Colors.white);
-  }
-
-  // Liontin di bawah medali.
-  if (s >= 10) {
-    _permata(canvas, di(0, 1.02), r * .22, warna);
-    if (s >= 15) {
-      _permata(canvas, di(-.36, .98), r * .14, warna);
-      _permata(canvas, di(.36, .98), r * .14, warna);
-    }
-  }
-
-  // Mahkota lengkung: 3, 5, lalu 7 ujung berbutir.
-  if (s >= 4) {
-    final ujung = s < 8 ? 3 : (s < 14 ? 5 : 7);
-    final lebar = s < 8 ? .5 : (s < 14 ? .66 : .82);
+  // Mahkota: 3, 5, lalu 7 ujung.
+  if (s >= 8) {
+    final ujung = s < 12 ? 3 : (s < 16 ? 5 : 7);
+    final lebar = s < 12 ? .4 : (s < 16 ? .56 : .7);
     final jarak = 2 * lebar / (ujung - 1);
     Offset puncak(int i) => di(
       -lebar + i * jarak,
-      -1.27 + .16 * (i - ujung ~/ 2).abs() / (ujung ~/ 2),
+      -1.5 + .18 * (i - ujung ~/ 2).abs() / (ujung ~/ 2),
     );
-    final kiriBawah = di(-lebar * .82, -.8);
-    final mahkota = Path()..moveTo(kiriBawah.dx, kiriBawah.dy);
-    void ke(Offset kontrol, Offset akhir) => mahkota.quadraticBezierTo(
-      kontrol.dx,
-      kontrol.dy,
-      akhir.dx,
-      akhir.dy,
-    );
-    ke(di(-lebar * .98, -.98), puncak(0));
+    final kiriBawah = di(-lebar * .82, -1.05);
+    final kananBawah = di(lebar * .82, -1.05);
+    final lengkung = di(0, -1.16);
+    final mahkota = Path()
+      ..moveTo(kiriBawah.dx, kiriBawah.dy)
+      ..lineTo(puncak(0).dx, puncak(0).dy);
     for (var i = 0; i < ujung - 1; i++) {
-      ke(di(-lebar + i * jarak + jarak / 2, -.82), puncak(i + 1));
+      final lembah = di(-lebar + i * jarak + jarak / 2, -1.2);
+      mahkota
+        ..lineTo(lembah.dx, lembah.dy)
+        ..lineTo(puncak(i + 1).dx, puncak(i + 1).dy);
     }
-    ke(di(lebar * .98, -.98), di(lebar * .82, -.8));
-    ke(di(0, -.93), kiriBawah);
-    mahkota.close();
-    canvas.drawPath(mahkota, logam());
-    canvas.drawPath(mahkota, _garis(pekat, r * .045));
-    for (var i = 0; i < ujung; i++) {
-      canvas.drawCircle(puncak(i), r * .065, Paint()..color = terang);
-    }
-    if (s >= 12) _permata(canvas, di(0, -1.02), r * .15, warna);
+    mahkota
+      ..lineTo(kananBawah.dx, kananBawah.dy)
+      ..quadraticBezierTo(
+        lengkung.dx,
+        lengkung.dy,
+        kiriBawah.dx,
+        kiriBawah.dy,
+      )
+      ..close();
+    tempa(mahkota);
   }
 
   if (isiTengah != null) {

@@ -1129,15 +1129,6 @@ class _PlatClanPainter extends CustomPainter {
       cy: cy,
       tinggi: tinggiPita,
     );
-    gambarEkorClan(
-      canvas,
-      style: style,
-      kiri: cx,
-      ujung: ujung,
-      cy: cy,
-      tinggi: tinggiPita,
-      warna: warnaDasar,
-    );
     final g = gaya;
     final panjang = math.max(1.0, ujung - cx);
     final isi = Paint()
@@ -1159,7 +1150,6 @@ class _PlatClanPainter extends CustomPainter {
     canvas.drawPath(pita, isi);
     gambarHiasanPitaClan(
       canvas,
-      style: style,
       pita: pita,
       kiri: cx,
       ujung: ujung,
