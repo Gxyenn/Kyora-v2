@@ -363,13 +363,20 @@ void main() {
       expect(find.text('#12345'), findsOneWidget);
       expect(find.text('TOP LEVEL 1'), findsOneWidget);
       expect(find.text('MEMBER'), findsNothing);
-      for (final label in ['Teman', 'Hubungan', 'Komen', 'EXP']) {
+      for (final label in [
+        'TEMAN',
+        'HUBUNGAN',
+        'KOMEN',
+        'EXP',
+        'LEVEL',
+        'HARI BERGABUNG',
+      ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text('7'), findsOneWidget);
       expect(find.text('42'), findsOneWidget);
       expect(find.text('2500'), findsOneWidget);
-      expect(find.textContaining('Bergabung 2 Jan 2024'), findsOneWidget);
+      expect(find.text('2 Jan 2024'), findsOneWidget);
       expect(
         find.textContaining('Terakhir dilihat 3 jam lalu'),
         findsOneWidget,
@@ -543,9 +550,9 @@ void main() {
       };
       await mount(tester, const PublicProfileScreen(userId: 'target'));
       // Kartu terakhir ditonton di atas tab.
-      expect(find.text('Terakhir ditonton'), findsOneWidget);
+      expect(find.textContaining('TERAKHIR DITONTON'), findsOneWidget);
 
-      await tester.tap(find.text('Komentar'));
+      await tester.tap(find.text('KOMENTAR'));
       await tester.pumpAndSettle();
       expect(find.text('Anime 7'), findsOneWidget);
       expect(find.text('Anime 8'), findsNothing);
@@ -560,7 +567,7 @@ void main() {
       expect(find.text('Anime 17'), findsOneWidget);
       expect(find.text('Anime 18'), findsNothing);
 
-      await tester.tap(find.text('Riwayat'));
+      await tester.tap(find.text('RIWAYAT'));
       await tester.pumpAndSettle();
       expect(find.text('50% ditonton'), findsOneWidget);
       expect(find.text('50%'), findsOneWidget);

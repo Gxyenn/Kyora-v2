@@ -374,12 +374,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: K.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         children: [
           SizedBox(
-            height: 200,
+            height: 215,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -397,7 +397,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 // dilihat (persis Kotlin).
                 if (!p.online && waktuRingkasProfil(p.lastSeenAt).isNotEmpty)
                   Positioned(
-                    right: 14,
+                    left: 14,
                     top: 14,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -425,13 +425,39 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       ),
                     ),
                   ),
+                if (p.isPremium)
+                  Positioned(
+                    right: 14,
+                    top: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF38BDF8), Color(0xFF6366F1)],
+                        ),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: const Text(
+                        'VIP',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ),
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: FramedAvatar(
                       url: p.avatarUrl,
-                      size: 94,
+                      size: 118,
                       frameId: p.avatarFrame,
                       userId: p.id,
                       badgeColor: p.isAdmin || p.isDeveloper ? K.gold : null,
@@ -453,7 +479,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     p.displayName,
                     id: idWarnaNama(p.avatarFrame),
                     cadangan: K.text,
-                    ukuran: 22,
+                    ukuran: 26,
                     fontWeight: FontWeight.w800,
                     textAlign: TextAlign.center,
                   ),
@@ -503,6 +529,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
           const SizedBox(height: 8),
           _barisBadge(p),
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: Text(
+              '·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·',
+              style: TextStyle(color: K.muted, fontSize: 10, letterSpacing: 2),
+            ),
+          ),
           if (p.bio.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
@@ -532,18 +565,27 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ],
                 _panelStat(p, hubungan),
                 const SizedBox(height: 14),
-                if (self)
-                  _tombolPenuh(
-                    'Pengaturan',
-                    Tabler.gerigi,
-                    () => openPage(context, const SettingsScreen()),
-                  )
-                else ...[
-                  _aksiTeman(p),
-                  if (app.user?.isPremium ?? false) ...[
-                    const SizedBox(height: 8),
-                    _tombolGift(p),
+                Row(
+                  children: [
+                    Expanded(
+                      child: self
+                          ? _tombolPenuh(
+                              'Pengaturan',
+                              Tabler.gerigi,
+                              () => openPage(
+                                context,
+                                const SettingsScreen(),
+                              ),
+                            )
+                          : _aksiTeman(p),
+                    ),
+                    if (!self && (app.user?.isPremium ?? false)) ...[
+                      const SizedBox(width: 10),
+                      _lingkaranGift(p),
+                    ],
                   ],
+                ),
+                if (!self) ...[
                   if (bolehMutePengguna(
                     akuAdmin: app.user?.isAdmin ?? false,
                     akuDeveloper: app.user?.isDeveloper ?? false,
@@ -661,9 +703,29 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ),
               // Plat clan dari data profil (server tidak mengirim clan_name;
               // yang dikirim clan_id/tag/tier/color/emblem).
-              if (clanTag.isNotEmpty)
-                _platClan(p, clanTag)
-              else if (peta.containsKey(p.id))
+              if (clanTag.isNotEmpty) ...[
+                _platClan(p, clanTag),
+                if ((_clan?.name ?? '').isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _clan!.name,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Icon(
+                        KyoraIcons.chevronRight,
+                        size: 16,
+                        color: K.muted,
+                      ),
+                    ],
+                  ),
+              ] else if (peta.containsKey(p.id))
                 LencanaClanUser(p.id, tinggi: 34),
               levelChip,
             ],
@@ -819,42 +881,156 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  /// Satu baris angka tanpa ikon, lalu keterangan bergabung.
-  Widget _panelStat(PublicProfile p, List<AffinityEntry> hubungan) => Column(
-    children: [
+  /// Dua kartu Teman/Hari Bergabung + kartu statistik 4 kolom berikon,
+  /// gaya screenshot referensi; semua angka dari data existing.
+  Widget _panelStat(PublicProfile p, List<AffinityEntry> hubungan) =>
       ValueListenableBuilder<Map<String, int>>(
         valueListenable: XpStore.data,
         builder: (_, peta, _) {
           final xp = (p.isDeveloper || p.isOwner) ? xpEternal : peta[p.id];
-          return Row(
+          return Column(
             children: [
-              Expanded(
-                child: _stat(
-                  p.friends < 0 ? '-' : _ringkas(p.friends),
-                  'Teman',
+              Row(
+                children: [
+                  Expanded(
+                    child: _kartuInfo(
+                      Icons.people_alt_rounded,
+                      const Color(0xFF60A5FA),
+                      p.friends < 0 ? '-' : _ringkas(p.friends),
+                      'TEMAN',
+                      '',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _kartuInfo(
+                      Icons.calendar_month_rounded,
+                      const Color(0xFF34D399),
+                      p.createdAt > 0
+                          ? '${hitungHariSejakProfil(p.createdAt)}'
+                          : '-',
+                      'HARI BERGABUNG',
+                      p.createdAt > 0
+                          ? tanggalRingkasProfil(p.createdAt)
+                          : '',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0x0DFFFFFF),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: K.hairlineSoft),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _stat(
+                        Icons.military_tech_rounded,
+                        K.gold,
+                        xp == null ? '-' : '${levelDariXp(xp)}',
+                        'LEVEL',
+                      ),
+                    ),
+                    Expanded(
+                      child: _stat(
+                        Icons.bolt_rounded,
+                        const Color(0xFFA78BFA),
+                        xp == null ? '-' : _ringkas(xp),
+                        'EXP',
+                      ),
+                    ),
+                    Expanded(
+                      child: _stat(
+                        Icons.chat_bubble_rounded,
+                        const Color(0xFFFB923C),
+                        _ringkas(p.comments),
+                        'KOMEN',
+                      ),
+                    ),
+                    Expanded(
+                      child: _stat(
+                        Icons.favorite_rounded,
+                        const Color(0xFFFB7185),
+                        (_affinity?.visible ?? false)
+                            ? '${hubungan.length}'
+                            : '-',
+                        'HUBUNGAN',
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Expanded(
-                child: _stat(
-                  (_affinity?.visible ?? false) ? '${hubungan.length}' : '-',
-                  'Hubungan',
-                ),
-              ),
-              Expanded(child: _stat(_ringkas(p.comments), 'Komen')),
-              Expanded(child: _stat(xp == null ? '-' : _ringkas(xp), 'EXP')),
             ],
           );
         },
-      ),
-      if (p.createdAt > 0) ...[
-        const SizedBox(height: 10),
-        Text(
-          'Bergabung ${tanggalRingkasProfil(p.createdAt)} · '
-          '${hitungHariSejakProfil(p.createdAt)} hari',
-          style: const TextStyle(color: K.muted, fontSize: 11.5),
+      );
+
+  Widget _kartuInfo(
+    IconData ikon,
+    Color warna,
+    String nilai,
+    String label,
+    String sub,
+  ) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0x0DFFFFFF),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: K.hairlineSoft),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: warna.withValues(alpha: .16),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(ikon, color: warna, size: 19),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                nilai,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.muted,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .5,
+                ),
+              ),
+              if (sub.isNotEmpty)
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: K.muted, fontSize: 10.5),
+                ),
+            ],
+          ),
         ),
       ],
-    ],
+    ),
   );
 
   /// 1499999999 → "1,5M" supaya panel stat tidak berantakan.
@@ -867,26 +1043,42 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     return '${satu(n / 1000000000)}B';
   }
 
-  Widget _stat(String nilai, String label) => Column(
-    children: [
-      Text(
-        nilai,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: K.text,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        label,
-        maxLines: 1,
-        style: const TextStyle(color: K.muted, fontSize: 11.5),
-      ),
-    ],
-  );
+  Widget _stat(IconData ikon, Color warna, String nilai, String label) =>
+      Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(ikon, color: warna, size: 16),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  nilai,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .5,
+            ),
+          ),
+        ],
+      );
 
   /* ------------------------------------------------------------- aksi teman ---- */
 
@@ -977,22 +1169,41 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
       );
     }
-    return const Text(
-      'Kalian harus berteman untuk memulai chat pribadi.',
-      style: TextStyle(color: K.muted, fontSize: 11),
+    return Container(
+      height: 54,
+      decoration: BoxDecoration(
+        color: K.muted.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(50),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.person_off_rounded, color: K.muted, size: 18),
+          SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'Permintaan ditutup',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: K.muted,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _tombolGift(PublicProfile p) => SizedBox(
-    width: double.infinity,
-    height: 46,
-    child: OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: K.text,
-        side: BorderSide(color: K.hairline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      onPressed: _busy
+  /// Tombol lingkaran gift oranye (hanya penonton Premium, fungsi sama).
+  Widget _lingkaranGift(PublicProfile p) => Material(
+    color: const Color(0xFFF59E0B),
+    shape: const CircleBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: _busy
           ? null
           : () async {
               final sent = await showDialogHalus<bool>(
@@ -1004,27 +1215,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 message(context, 'Gift Premium terkirim.');
               }
             },
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          IkonTabler(Tabler.kado, size: 18, warna: K.text, aktif: false),
-          SizedBox(width: 8),
-          Text(
-            'Gift Premium',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-          ),
-        ],
+      child: const SizedBox(
+        width: 54,
+        height: 54,
+        child: Center(
+          child: IkonTabler(Tabler.kado, size: 22, warna: Colors.white),
+        ),
       ),
     ),
   );
 
   Widget _tombolPenuh(String label, Tabler ikon, VoidCallback? onTap) =>
       SizedBox(
-        width: double.infinity,
-        height: 46,
+        height: 54,
         child: Material(
           color: K.accent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(50),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -1057,110 +1263,156 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final judul = r.animeTitle.isNotEmpty
         ? r.animeTitle
         : r.animeSlug.replaceAll('-', ' ');
-    final episode = RegExp(
-      r'(?:episode|chapter)-(\d+)',
-    ).firstMatch(r.episodeSlug)?.group(1);
+    final cocok = RegExp(
+      r'(episode|chapter)-(\d+)',
+    ).firstMatch(r.episodeSlug);
+    final bab = cocok?.group(1) == 'chapter';
+    final nomor = cocok?.group(2);
+    final mode = context.read<AppState>().catalog.mode;
+    final label = (mode == 'anime' || mode == 'donghua')
+        ? 'TERAKHIR DITONTON'
+        : 'TERAKHIR DIBACA';
+    final waktu = laluProfil(r.updatedAt);
     return Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => openEpisodeSlug(
-          context,
-          r.episodeSlug,
-          animeSlug: r.animeSlug,
-          animeTitle: r.animeTitle,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [K.surface, K.accent.withValues(alpha: .18)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: K.hairlineSoft),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Poster(r.poster, width: 66, height: 92, label: judul),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.read<AppState>().catalog.mode == 'anime' ||
-                              context.read<AppState>().catalog.mode == 'donghua'
-                          ? 'Terakhir ditonton'
-                          : 'Terakhir dibaca',
-                      style: TextStyle(
-                        color: K.accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      judul,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (episode != null) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        'Episode $episode',
-                        style: const TextStyle(color: K.muted, fontSize: 12),
-                      ),
-                    ],
-                  ],
+        child: InkWell(
+          onTap: () => openEpisodeSlug(
+            context,
+            r.episodeSlug,
+            animeSlug: r.animeSlug,
+            animeTitle: r.animeTitle,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Poster(r.poster, width: 72, height: 100, label: judul),
                 ),
-              ),
-              const Icon(KyoraIcons.chevronRight, size: 20, color: K.muted),
-            ],
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        waktu.isEmpty
+                            ? label
+                            : '$label · ${waktu.toUpperCase()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.accent,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (nomor != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: K.accent,
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                bab
+                                    ? Icons.menu_book_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                bab ? 'Chapter $nomor' : 'Episode $nomor',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const Icon(KyoraIcons.chevronRight, size: 20, color: K.muted),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _barisTab() {
-    final dimens = KyoraDimensScope.of(context);
-    return Row(
+  Widget _barisTab() => Container(
+    padding: const EdgeInsets.all(5),
+    decoration: BoxDecoration(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(50),
+    ),
+    child: Row(
       children: [
         for (var i = 0; i < 3; i++)
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _tab = i),
-              child: Container(
-                constraints: BoxConstraints(minHeight: dimens.tabTinggiMin),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: _tab == i ? K.accent : K.hairline,
-                      width: 2,
-                    ),
-                  ),
+                  color: _tab == i ? K.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
-                  const ['Overview', 'Komentar', 'Riwayat'][i],
+                  const ['OVERVIEW', 'KOMENTAR', 'RIWAYAT'][i],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: _tab == i ? K.text : K.muted,
-                    fontSize: dimens.tabFontSp,
-                    fontWeight: FontWeight.w700,
+                    color: _tab == i ? Colors.white : K.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .5,
                   ),
                 ),
               ),
             ),
           ),
       ],
-    );
-  }
+    ),
+  );
 
   /* ------------------------------------------------------------ afinitas ---- */
 
