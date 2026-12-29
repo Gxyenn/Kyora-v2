@@ -297,6 +297,8 @@ void main() {
       await tester.tap(find.byType(LencanaClanUser));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      // Badge memainkan efek ketuk dulu, baru halaman clan dibuka.
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(ClanDetailScreen), findsOneWidget);
       expect(find.text('Clan Kyora'), findsWidgets);
       expect(diminta, contains('/clan/clan-1'));
