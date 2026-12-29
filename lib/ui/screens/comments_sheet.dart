@@ -1289,8 +1289,9 @@ class _CommentTile extends StatelessWidget {
             runSpacing: 4,
             children: [
               if (roleLabel.isNotEmpty)
-                RoleTag(label: roleLabel, styleCode: tagStyle, fontSize: 9.5),
+                RoleTag(label: roleLabel, styleCode: tagStyle, fontSize: 8.5),
               LencanaLevelUser(
+                kecil: true,
                 mentokKiri: true,
                 cloud: context.read<AppState>().cloud,
                 userId: comment.userId,

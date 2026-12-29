@@ -390,9 +390,17 @@ class _PelukisEmblem extends CustomPainter {
 /// Badge "Lv.N". Tanpa garis tepi: isian berkaca, pendar, dan kilau yang lewat.
 /// Diketuk = popup progres level.
 class LencanaLevel extends StatelessWidget {
-  const LencanaLevel({super.key, required this.xp, this.besar = false});
+  const LencanaLevel({
+    super.key,
+    required this.xp,
+    this.besar = false,
+    this.kecil = false,
+  });
   final int xp;
   final bool besar;
+
+  /// Varian ringkas seukuran nama (komentar): tinggi 20, huruf 9.
+  final bool kecil;
 
   @override
   Widget build(BuildContext context) {
@@ -401,9 +409,13 @@ class LencanaLevel extends StatelessWidget {
     final t = daftarTier[idx];
     final radius = BorderRadius.circular(50);
     final skala = besar ? 1.24 : skalaLencanaLevel(idx);
-    final huruf = (besar ? 12.5 : 10.0) * (skala >= 1.15 ? 1.1 : 1.0);
-    final ukuranEmblem = math.min((besar ? 22.0 : 16.0) * skala, besar ? 23.0 : 18.0);
-    final padKanan = (besar ? 9.0 : 7.0) + (idx >= 6 ? 1.0 : 0.0);
+    final huruf = (kecil ? 9.0 : besar ? 12.5 : 10.0) *
+        (skala >= 1.15 ? 1.1 : 1.0);
+    final ukuranEmblem = math.min(
+      (kecil ? 13.5 : besar ? 22.0 : 16.0) * skala,
+      kecil ? 15.0 : besar ? 23.0 : 18.0,
+    );
+    final padKanan = (kecil ? 6.0 : besar ? 9.0 : 7.0) + (idx >= 6 ? 1.0 : 0.0);
 
     return Semantics(
       button: true,
@@ -457,7 +469,7 @@ class LencanaLevel extends StatelessWidget {
                   // Tinggi tetap (24 / 30 besar) supaya sejajar persis
                   // dengan badge clan di sebelahnya di baris identitas.
                   child: SizedBox(
-                    height: besar ? 30 : 24,
+                    height: kecil ? 20 : besar ? 30 : 24,
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(besar ? 4 : 3, 0, padKanan, 0),
                     child: Row(
@@ -523,12 +535,16 @@ class LencanaLevelUser extends StatelessWidget {
     required this.userId,
     this.developer = false,
     this.besar = false,
+    this.kecil = false,
     this.mentokKiri = false,
   });
   final CloudApi cloud;
   final String userId;
   final bool developer;
   final bool besar;
+
+  /// Badge ringkas seukuran nama (komentar).
+  final bool kecil;
 
   /// Badge clan mentok sisi kiri baris identitas (chat/komentar),
   /// rata dengan badge peran di baris yang sama/di atasnya.
@@ -546,7 +562,7 @@ class LencanaLevelUser extends StatelessWidget {
         // dan mahkota, jadi pitanya sendiri baru terlihat seukuran pil.
         LencanaClanUser(
           userId,
-          tinggi: besar ? 40 : 34,
+          tinggi: kecil ? 27 : besar ? 40 : 34,
           mentokKiri: mentokKiri,
         ),
         _level(),
@@ -555,7 +571,9 @@ class LencanaLevelUser extends StatelessWidget {
   }
 
   Widget _level() {
-    if (developer) return LencanaLevel(xp: xpEternal, besar: besar);
+    if (developer) {
+      return LencanaLevel(xp: xpEternal, besar: besar, kecil: kecil);
+    }
     XpStore.minta(cloud, userId);
     return ValueListenableBuilder<Map<String, int>>(
       valueListenable: XpStore.data,
@@ -563,7 +581,7 @@ class LencanaLevelUser extends StatelessWidget {
         final xp = peta[userId];
         return xp == null
             ? const SizedBox.shrink()
-            : LencanaLevel(xp: xp, besar: besar);
+            : LencanaLevel(xp: xp, besar: besar, kecil: kecil);
       },
     );
   }

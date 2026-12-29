@@ -157,8 +157,8 @@ class LatarPoster extends StatelessWidget {
                 ClipRect(
                   child: ImageFiltered(
                     imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 48,
-                      sigmaY: 48,
+                      sigmaX: 64,
+                      sigmaY: 64,
                       tileMode: TileMode.clamp,
                     ),
                     // Dekode 256: cukup kecil untuk GPU, tapi baris
@@ -222,9 +222,9 @@ class _GrainLatar extends CustomPainter {
       return benih / 0x7FFFFFFF;
     }
 
-    final terang = Paint()..color = Colors.white.withValues(alpha: .016);
-    final gelap = Paint()..color = Colors.black.withValues(alpha: .02);
-    final jumlah = (size.width * size.height / 900).round().clamp(200, 1400);
+    final terang = Paint()..color = Colors.white.withValues(alpha: .028);
+    final gelap = Paint()..color = Colors.black.withValues(alpha: .032);
+    final jumlah = (size.width * size.height / 600).round().clamp(300, 2200);
     for (var i = 0; i < jumlah; i++) {
       final titik = Offset(acak() * size.width, acak() * size.height);
       canvas.drawCircle(titik, .6, i.isEven ? terang : gelap);

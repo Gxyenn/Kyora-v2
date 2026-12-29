@@ -350,11 +350,23 @@ abstract final class K {
   static Color get tagIsi => action.withValues(alpha: 0.30);
   static Color get tagTeks => Color.lerp(text, accent, 0.35)!;
 
+  // Banyak titik antara hasil interpolasi warna yang sama: gradasi
+  // gelap panjang tidak patah jadi garis-garis banding di layar.
   static const LinearGradient latarGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.35, 0.65, 1.0],
-    colors: [latarAtas, latarAtasTengah, latarTengah, latarBawah],
+    stops: [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
+    colors: [
+      latarAtas,
+      Color(0xFF1B1923),
+      latarAtasTengah,
+      Color(0xFF18161F),
+      latarTengah,
+      Color(0xFF14131A),
+      Color(0xFF131218),
+      Color(0xFF121118),
+      latarBawah,
+    ],
   );
 
   // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
@@ -713,6 +725,11 @@ class KyoraBackdrop extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
+        // Grain dither statis sangat tipis: memecah banding gradasi
+        // latar gelap supaya tidak terlihat bergaris.
+        const IgnorePointer(
+          child: RepaintBoundary(child: CustomPaint(painter: _GrainLatar())),
+        ),
         const IgnorePointer(child: RepaintBoundary(child: _HujanSalju())),
         RepaintBoundary(child: child),
       ],
@@ -1117,3 +1134,31 @@ class KyoraDimensScope extends InheritedWidget {
 
 TextScaler skalaFontAman(TextScaler base) =>
     TextScaler.linear(base.scale(1.0).clamp(0.85, 1.15).toDouble());
+
+/// Grain dither latar: titik acak deterministik beralpha sangat rendah.
+class _GrainLatar extends CustomPainter {
+  const _GrainLatar();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var benih = 0x51F15E;
+    double acak() {
+      benih = (benih * 1103515245 + 12345) & 0x7FFFFFFF;
+      return benih / 0x7FFFFFFF;
+    }
+
+    final terang = Paint()..color = Colors.white.withValues(alpha: .022);
+    final gelap = Paint()..color = Colors.black.withValues(alpha: .026);
+    final jumlah = (size.width * size.height / 650).round().clamp(300, 2200);
+    for (var i = 0; i < jumlah; i++) {
+      canvas.drawCircle(
+        Offset(acak() * size.width, acak() * size.height),
+        .6,
+        i.isEven ? terang : gelap,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GrainLatar old) => false;
+}
