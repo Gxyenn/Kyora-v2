@@ -152,9 +152,10 @@ class LatarPoster extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     stops: const [0, .25, .5, .75, 1],
+                    // Memudar ke transparan supaya menyatu dengan latar app.
                     colors: [
-                      for (final t in const [0.0, .16, .5, .84, 1.0])
-                        Color.lerp(atas, K.bg, t)!,
+                      for (final a in const [1.0, .84, .5, .16, 0.0])
+                        atas.withValues(alpha: a),
                     ],
                   ),
                 ),
