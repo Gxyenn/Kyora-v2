@@ -762,19 +762,10 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        IconButton(
+        _TombolHeader(
+          ikon: IkonKyora.cari,
           tooltip: 'Cari',
-          constraints: const BoxConstraints.tightFor(
-            width: K.sentuhMin,
-            height: K.sentuhMin,
-          ),
-          padding: EdgeInsets.zero,
-          onPressed: onSearch,
-          icon: const Icon(
-            KyoraIcons.search,
-            size: K.ikonAksi + 4,
-            color: K.text,
-          ),
+          onTap: () async => onSearch(),
         ),
         _TombolHeader(
           ikon: IkonKyora.tukar,

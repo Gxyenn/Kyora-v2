@@ -20,6 +20,7 @@ enum IkonKyora {
   profil,
   pensil,
   gerigi,
+  cari,
 }
 
 /// Ikon Beranda dan Profil terisi Tabler, segaya navbar.
@@ -61,5 +62,6 @@ class GambarIkonKyora extends StatelessWidget {
     IkonKyora.profil => Tabler.orang,
     IkonKyora.pensil => Tabler.pensil,
     IkonKyora.gerigi => Tabler.gerigi,
+    IkonKyora.cari => Tabler.cari,
   }, size: size, warna: warna, aktif: aktif);
 }

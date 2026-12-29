@@ -93,48 +93,150 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
     final pesan = _pesan;
     if (room == null || pesan == null) return const SizedBox.shrink();
     final baru = !_dibuka && room.unread > 0;
+    final radius = BorderRadius.circular(22);
     return Padding(
-      padding: const EdgeInsets.only(bottom: K.space12),
-      child: Material(
-        color: Color.alphaBlend(K.accent.withValues(alpha: .14), K.surface),
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _buka(room.id),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            child: Row(
-              children: [
-                Icon(KyoraIcons.campaign, color: K.accent, size: 22),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        baru ? 'Pengumuman baru' : 'Pengumuman',
-                        style: TextStyle(
-                          color: K.accent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        pesan.preview,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.text, fontSize: 13),
-                      ),
-                    ],
+      padding: const EdgeInsets.only(bottom: K.space16),
+      child: DecoratedBox(
+        // Cahaya lembut di sekitar kartu, lebih terang saat ada yang baru.
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: K.accent.withValues(alpha: baru ? .24 : .12),
+              blurRadius: 22,
+              spreadRadius: -6,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.alphaBlend(
+                    K.accent.withValues(alpha: .28),
+                    const Color(0xFF14151D),
                   ),
-                ),
-                const Icon(
-                  KyoraIcons.chevronRight,
-                  size: 20,
-                  color: K.muted,
-                ),
-              ],
+                  Color.alphaBlend(
+                    K.accent.withValues(alpha: .08),
+                    const Color(0xFF14151D),
+                  ),
+                ],
+              ),
+            ),
+            child: InkWell(
+              onTap: () => _buka(room.id),
+              child: Stack(
+                children: [
+                  // Toa besar samar sebagai hiasan latar.
+                  Positioned(
+                    right: 34,
+                    bottom: -18,
+                    child: Transform.rotate(
+                      angle: -.25,
+                      child: Icon(
+                        KyoraIcons.campaign,
+                        size: 84,
+                        color: K.accent.withValues(alpha: .09),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: K.accent.withValues(alpha: .24),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(
+                            KyoraIcons.campaign,
+                            color: K.text,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Pengumuman',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Color.lerp(
+                                          K.text,
+                                          K.accent,
+                                          .55,
+                                        ),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: .3,
+                                      ),
+                                    ),
+                                  ),
+                                  if (baru) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: K.rose,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: const Text(
+                                        'Baru',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                pesan.preview,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: K.text,
+                                  fontSize: 13.5,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          KyoraIcons.chevronRight,
+                          size: 22,
+                          color: K.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
