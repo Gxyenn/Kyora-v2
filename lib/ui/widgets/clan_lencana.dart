@@ -161,7 +161,8 @@ double progresLingkaranClan(int level) =>
     level <= 1 ? .04 : (((level - 1) % 50) + 1) / 50;
 
 /// Ruang kecil di kiri medali supaya cincinnya tidak terpotong.
-double ruangSayapClan(double tinggi, int style) => tinggi * .02;
+double ruangSayapClan(double tinggi, int style) =>
+    tinggi * (style >= 19 ? .14 : .02);
 
 /// Panjang pita tambahan di kanan tag; naik sedikit tiap style.
 double ekorPitaClan(double tinggi, int style) =>
@@ -296,6 +297,14 @@ void gambarBingkaiClan(
       );
 
   final luar = _garisBingkai(pusat, r * .94, s);
+  // Pendar lembut di belakang dua style teratas.
+  if (s >= 18) {
+    canvas.drawPath(
+      luar,
+      _garis(terang.withValues(alpha: s == 19 ? .75 : .45), r * .26)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .2),
+    );
+  }
   canvas.drawPath(
     luar,
     Paint()
@@ -353,29 +362,62 @@ void gambarBingkaiClan(
       titik(d, 1.12, .07);
     }
   }
+  // Puncak: lapisan busur kedua dan liontin permata.
+  if (s == 19) {
+    busur(90, 40, 1.29, .055);
+    busur(270, 40, 1.29, .055);
+  }
   // Mahkota kecil sewarna badge, untuk empat style teratas.
   if (s >= 16) {
     Offset di(double x, double y) => pusat + Offset(x * r, y * r);
     final t = (s - 16) * .04;
     final mahkota = Path()
-      ..addPolygon([
-        di(-.42, -.88),
-        di(-.54, -1.18 - t),
-        di(-.22, -1.05),
-        di(0, -1.26 - t),
-        di(.22, -1.05),
-        di(.54, -1.18 - t),
-        di(.42, -.88),
-      ], true);
-    canvas.drawPath(
-      mahkota,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white, Color.lerp(warna, Colors.white, .35)!],
-        ).createShader(mahkota.getBounds()),
-    );
+      ..addPolygon(
+        s == 19
+            ? [
+                di(-.46, -.86),
+                di(-.66, -1.26),
+                di(-.36, -1.1),
+                di(-.24, -1.38),
+                di(-.11, -1.12),
+                di(0, -1.5),
+                di(.11, -1.12),
+                di(.24, -1.38),
+                di(.36, -1.1),
+                di(.66, -1.26),
+                di(.46, -.86),
+              ]
+            : [
+                di(-.42, -.88),
+                di(-.54, -1.18 - t),
+                di(-.22, -1.05),
+                di(0, -1.26 - t),
+                di(.22, -1.05),
+                di(.54, -1.18 - t),
+                di(.42, -.88),
+              ],
+        true,
+      );
+    final logam = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white, Color.lerp(warna, Colors.white, .35)!],
+      ).createShader(mahkota.getBounds());
+    canvas.drawPath(mahkota, logam);
+    if (s == 19) {
+      for (final (y, b) in const [(-1.0, .13), (1.08, .19)]) {
+        final permata = Path()
+          ..addPolygon([
+            di(0, y - b * 1.3),
+            di(b, y),
+            di(0, y + b * 1.3),
+            di(-b, y),
+          ], true);
+        canvas.drawPath(permata, Paint()..color = warna);
+        canvas.drawPath(permata, _garis(Colors.white, r * .05));
+      }
+    }
   }
 }
 
@@ -392,6 +434,15 @@ void gambarHiasanPitaClan(
 }) {
   final atas = cy - tinggi / 2;
   final panjang = ujung - kiri;
+  // Style puncak: pendar di luar pita.
+  if (style >= 19) {
+    canvas.drawPath(
+      pita,
+      Paint()
+        ..color = _terang(warna).withValues(alpha: .7)
+        ..maskFilter = MaskFilter.blur(BlurStyle.outer, tinggi * .16),
+    );
+  }
   canvas.save();
   canvas.clipPath(pita);
   // Dua sapuan cahaya miring seperti pantulan logam.
@@ -435,9 +486,13 @@ void gambarHiasanPitaClan(
     );
   }
   if (style >= 2) {
-    final o = Offset(ujung - tinggi * .34, atas + tinggi * .04);
-    final r = tinggi * .2;
-    canvas.drawPath(
+    // Style puncak mendapat bintang kedua di tepi bawah.
+    for (final (o, r) in [
+      (Offset(ujung - tinggi * .34, atas + tinggi * .04), tinggi * .2),
+      if (style >= 19)
+        (Offset(ujung - tinggi * .9, atas + tinggi * .96), tinggi * .14),
+    ]) {
+      canvas.drawPath(
       Path()
         ..moveTo(o.dx, o.dy - r)
         ..quadraticBezierTo(o.dx, o.dy, o.dx + r, o.dy)
@@ -447,6 +502,7 @@ void gambarHiasanPitaClan(
         ..close(),
       Paint()..color = Colors.white.withValues(alpha: .92),
     );
+    }
   }
 }
 

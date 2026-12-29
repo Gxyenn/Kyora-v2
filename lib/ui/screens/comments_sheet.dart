@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import '../widgets/clan_badge.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_ui.dart';
@@ -1153,15 +1154,13 @@ class _CommentTile extends StatelessWidget {
     }
 
     final balasan = comment.replyCount;
-    // Identitas ringkas seperti chat: baris nama + suka, lalu deretan
-    // badge selebar kartu mentok sisi kiri (peran, clan, level), baru
-    // isi komentar dan baris aksi. Badge tidak lagi bertumpuk di kolom
-    // sempit di samping avatar.
+    // Identitas: avatar, nama, dan #id. Satu badge tetap di bawah nama;
+    // dua atau lebih turun ke bawah baris avatar dan membungkus sendiri.
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 260),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      padding: const EdgeInsets.fromLTRB(20, 14, 16, 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         color: highlighted
@@ -1176,7 +1175,7 @@ class _CommentTile extends StatelessWidget {
             children: [
               // Kolom dilebarkan agar bingkai besar tidak menimpa nama.
               SizedBox(
-                width: 56,
+                width: 60,
                 child: Center(
                   child: GestureDetector(
                     onTap: bukaProfil,
@@ -1189,7 +1188,7 @@ class _CommentTile extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -1198,56 +1197,47 @@ class _CommentTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      NamaBercentangUser(
-                        nama: comment.authorName,
-                        centang: warnaCentang(
-                          developer:
-                              comment.authorDeveloper || comment.authorOwner,
-                          admin: comment.authorAdmin,
-                          tag: comment.authorTag,
-                          devTagStyle: comment.authorDevTagStyle,
-                          adminTagStyle: comment.authorAdminTagStyle,
-                        ),
-                        bingkai: bingkaiCentangUntuk(
-                          developer:
-                              comment.authorDeveloper || comment.authorOwner,
-                          admin: comment.authorAdmin,
-                          tag: comment.authorTag,
-                          devTagStyle: comment.authorDevTagStyle,
-                          adminTagStyle: comment.authorAdminTagStyle,
-                        ),
-                        avatarFrame: comment.authorAvatarFrame,
-                        warna: K.text,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      const SizedBox(height: 4),
-                      // Satu baris utuh: diperkecil bila tidak muat.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 5,
-                          children: [
-                            if (roleLabel.isNotEmpty)
-                              RoleTag(
-                                label: roleLabel,
-                                styleCode: tagStyle,
-                                fontSize: 8.5,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: NamaBercentangUser(
+                              nama: comment.authorName,
+                              centang: warnaCentang(
+                                developer:
+                                    comment.authorDeveloper || comment.authorOwner,
+                                admin: comment.authorAdmin,
+                                tag: comment.authorTag,
+                                devTagStyle: comment.authorDevTagStyle,
+                                adminTagStyle: comment.authorAdminTagStyle,
                               ),
-                            LencanaLevelUser(
-                              kecil: true,
-                              // Mentok kiri hanya bila badge clan paling
-                              // depan; kalau tidak sayapnya menimpa pita.
-                              mentokKiri: roleLabel.isEmpty,
-                              cloud: context.read<AppState>().cloud,
-                              userId: comment.userId,
-                              developer: comment.authorDeveloper,
+                              bingkai: bingkaiCentangUntuk(
+                                developer:
+                                    comment.authorDeveloper || comment.authorOwner,
+                                admin: comment.authorAdmin,
+                                tag: comment.authorTag,
+                                devTagStyle: comment.authorDevTagStyle,
+                                adminTagStyle: comment.authorAdminTagStyle,
+                              ),
+                              avatarFrame: comment.authorAvatarFrame,
+                              warna: K.text,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (comment.authorPublicId.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '#${comment.authorPublicId}',
+                              style: const TextStyle(
+                                color: K.muted,
+                                fontSize: 11.5,
+                              ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
+                      _badge(context, roleLabel, tagStyle, diBawah: false),
                       if (comment.pinned || replyToName != null) ...[
                         const SizedBox(height: 2),
                         Row(
@@ -1311,6 +1301,7 @@ class _CommentTile extends StatelessWidget {
               ),
             ],
           ),
+          _badge(context, roleLabel, tagStyle, diBawah: true),
           const SizedBox(height: 8),
           if (comment.isSticker)
             ClipRRect(
@@ -1390,6 +1381,53 @@ class _CommentTile extends StatelessWidget {
       ),
     );
   }
+
+  /// Badge peran, clan, dan level. Dipanggil di dua tempat; hanya tampil di
+  /// tempat yang sesuai jumlah badge-nya.
+  Widget _badge(
+    BuildContext context,
+    String roleLabel,
+    String tagStyle, {
+    required bool diBawah,
+  }) => ListenableBuilder(
+    listenable: Listenable.merge([lencanaClan, XpStore.data]),
+    builder: (context, _) {
+      final adaClan = lencanaClan.value.containsKey(comment.userId);
+      final jumlah =
+          (roleLabel.isNotEmpty ? 1 : 0) +
+          (adaClan ? 1 : 0) +
+          (comment.authorDeveloper ||
+                  XpStore.data.value[comment.userId] != null
+              ? 1
+              : 0);
+      if ((jumlah >= 2) != diBawah) return const SizedBox.shrink();
+      return Padding(
+        padding: EdgeInsets.only(top: diBawah ? 8 : 4),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (roleLabel.isNotEmpty)
+              RoleTag(label: roleLabel, styleCode: tagStyle, fontSize: 8.5),
+            if (adaClan)
+              LencanaClanUser(
+                comment.userId,
+                tinggi: 27,
+                mentokKiri: roleLabel.isEmpty,
+              ),
+            LencanaLevelUser(
+              kecil: true,
+              tanpaClan: true,
+              cloud: context.read<AppState>().cloud,
+              userId: comment.userId,
+              developer: comment.authorDeveloper,
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _ActionLabel extends StatelessWidget {

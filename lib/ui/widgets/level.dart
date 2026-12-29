@@ -537,6 +537,7 @@ class LencanaLevelUser extends StatelessWidget {
     this.besar = false,
     this.kecil = false,
     this.mentokKiri = false,
+    this.tanpaClan = false,
   });
   final CloudApi cloud;
   final String userId;
@@ -550,8 +551,12 @@ class LencanaLevelUser extends StatelessWidget {
   /// rata dengan badge peran di baris yang sama/di atasnya.
   final bool mentokKiri;
 
+  /// Hanya pil level; badge clan dipasang sendiri oleh pemanggil.
+  final bool tanpaClan;
+
   @override
   Widget build(BuildContext context) {
+    if (tanpaClan) return _level();
     // Wrap: lencana turun baris bila ruangnya tidak cukup.
     return Wrap(
       spacing: 5,
