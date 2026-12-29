@@ -415,7 +415,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Kalian harus berteman untuk memulai chat pribadi.'),
+        find.text('Permintaan ditutup'),
         findsOneWidget,
       );
 
