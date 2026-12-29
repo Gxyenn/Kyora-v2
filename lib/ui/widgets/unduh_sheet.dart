@@ -4,7 +4,6 @@ import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'pemutar_ui.dart';
 
 typedef PilihanUnduh = ({List<Episode> episodes, String kualitas});
 
@@ -44,15 +43,6 @@ class KepalaUnduh extends StatelessWidget {
     child: Row(
       spacing: 12,
       children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .18),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(KyoraIcons.download, color: K.accent, size: 22),
-        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,7 +52,7 @@ class KepalaUnduh extends StatelessWidget {
                 'Unduh',
                 style: TextStyle(
                   color: K.text,
-                  fontSize: 19,
+                  fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -75,7 +65,8 @@ class KepalaUnduh extends StatelessWidget {
             ],
           ),
         ),
-        IconButton.filledTonal(
+        IconButton(
+          color: K.muted,
           tooltip: 'Tutup',
           onPressed: onTutup,
           icon: const Icon(KyoraIcons.close, size: 18),
@@ -96,7 +87,7 @@ String _ketResolusi(String k) {
       : 'Tajam';
 }
 
-/// Pilihan resolusi: satu kartu per baris, yang terpilih bertanda centang.
+/// Pilihan resolusi: petak sejajar satu baris, yang terpilih terisi aksen.
 class PilihanResolusi extends StatelessWidget {
   const PilihanResolusi({
     super.key,
@@ -109,18 +100,57 @@ class PilihanResolusi extends StatelessWidget {
   final ValueChanged<String> onPilih;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Row(
     spacing: 8,
-    children: [
-      for (final k in pilihan)
-        BarisPilihanPemutar(
-          label: k,
-          keterangan: _ketResolusi(k),
-          terpilih: k == terpilih,
-          onTap: () => onPilih(k),
-        ),
-    ],
+    children: [for (final k in pilihan) Expanded(child: _petak(k))],
   );
+
+  Widget _petak(String k) {
+    final aktif = k == terpilih;
+    final keterangan = _ketResolusi(k);
+    return Semantics(
+      button: true,
+      selected: aktif,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onPilih(k),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: aktif ? K.accent : K.kartuTipis,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  k,
+                  style: TextStyle(
+                    color: aktif ? Colors.white : K.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (keterangan.isNotEmpty)
+                  Text(
+                    keterangan,
+                    style: TextStyle(
+                      color: aktif ? Colors.white70 : K.muted,
+                      fontSize: 10,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Susunan petak episode/chapter (dipakai juga hitungan tahan-geser).
@@ -195,7 +225,7 @@ class TombolUnduh extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 52,
+        height: 48,
         width: double.infinity,
         alignment: Alignment.center,
         decoration: BoxDecoration(

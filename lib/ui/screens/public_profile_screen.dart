@@ -516,26 +516,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ),
               ),
             ),
-          if (p.createdAt > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    KyoraIcons.calendarMonth,
-                    size: 13,
-                    color: K.muted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Bergabung ${tanggalRingkasProfil(p.createdAt)} · '
-                    '${hitungHariSejakProfil(p.createdAt)} hari',
-                    style: const TextStyle(color: K.muted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
             child: Column(
@@ -544,6 +524,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   _kartuPasangan(p, pasangan),
                   const SizedBox(height: 10),
                 ],
+                _petakRingkas(p),
+                const SizedBox(height: 10),
                 _panelStat(p, hubungan),
                 const SizedBox(height: 10),
                 if (self)
@@ -752,12 +734,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: [
-                pink.withValues(alpha: .14),
-                pink.withValues(alpha: .05),
+                pink.withValues(alpha: .30),
+                const Color(0xFF8B5CF6).withValues(alpha: .14),
               ],
             ),
             borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(color: pink.withValues(alpha: .16), blurRadius: 18),
+            ],
           ),
           child: Row(
             children: [
@@ -774,6 +761,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         size: 48,
                         userId: pasangan.userId,
                       ),
+                    ),
+                    Positioned(
+                      left: 31,
+                      bottom: 0,
+                      child: Icon(KyoraIcons.favorite, color: pink, size: 18),
                     ),
                   ],
                 ),
@@ -839,68 +831,123 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
-  /// Panel stat dua baris Kotlin: TEMAN/HUBUNGAN/KOMENTAR + LEVEL/EXP.
-  Widget _panelStat(PublicProfile p, List<AffinityEntry> hubungan) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 14),
+  /// Petak ringkas: jumlah teman dan lama bergabung.
+  Widget _petakRingkas(PublicProfile p) => Row(
+    spacing: 10,
+    children: [
+      Expanded(
+        child: _petak(
+          KyoraIcons.groups,
+          p.friends < 0 ? '-' : _ringkas(p.friends),
+          'TEMAN',
+        ),
+      ),
+      if (p.createdAt > 0)
+        Expanded(
+          child: _petak(
+            KyoraIcons.calendarMonth,
+            '${hitungHariSejakProfil(p.createdAt)}',
+            'HARI BERGABUNG',
+            keterangan: 'Bergabung ${tanggalRingkasProfil(p.createdAt)}',
+          ),
+        ),
+    ],
+  );
+
+  Widget _petak(
+    IconData ikon,
+    String nilai,
+    String label, {
+    String keterangan = '',
+  }) => Container(
+    height: 68,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
     decoration: BoxDecoration(
-      color: const Color(0x0AFFFFFF),
+      color: const Color(0x0DFFFFFF),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      spacing: 10,
+      children: [
+        Icon(ikon, size: 20, color: K.muted),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nilai,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: K.muted,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .6,
+                  ),
+                ),
+                if (keterangan.isNotEmpty)
+                  Text(
+                    keterangan,
+                    style: const TextStyle(color: K.muted, fontSize: 9.5),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Panel stat satu baris: LEVEL, EXP, HUBUNGAN, KOMENTAR.
+  Widget _panelStat(PublicProfile p, List<AffinityEntry> hubungan) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+    decoration: BoxDecoration(
+      color: const Color(0x0DFFFFFF),
       borderRadius: BorderRadius.circular(22),
     ),
     child: ValueListenableBuilder<Map<String, int>>(
       valueListenable: XpStore.data,
       builder: (_, peta, _) {
         final xp = (p.isDeveloper || p.isOwner) ? xpEternal : peta[p.id];
-        return Column(
+        return Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _stat(
-                    p.friends < 0 ? '-' : _ringkas(p.friends),
-                    'TEMAN',
-                    KyoraIcons.groups,
-                  ),
-                ),
-                Expanded(
-                  child: _stat(
-                    (_affinity?.visible ?? false) ? '${hubungan.length}' : '-',
-                    'HUBUNGAN',
-                    KyoraIcons.favorite,
-                  ),
-                ),
-                Expanded(
-                  child: _stat(
-                    _ringkas(p.comments),
-                    'KOMENTAR',
-                    KyoraIcons.comment,
-                  ),
-                ),
-              ],
+            Expanded(
+              child: _stat(
+                xp == null ? '-' : _ringkas(levelDariXp(xp)),
+                'LEVEL',
+                KyoraIcons.star,
+              ),
             ),
-            const SizedBox(height: 14),
-            Container(
-              height: 1,
-              margin: const EdgeInsets.symmetric(horizontal: 18),
-              color: const Color(0x0AFFFFFF),
+            Expanded(
+              child: _stat(
+                xp == null ? '-' : _ringkas(xp),
+                'EXP',
+                KyoraIcons.whatshot,
+              ),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _stat(
-                    xp == null ? '-' : _ringkas(levelDariXp(xp)),
-                    'LEVEL',
-                    KyoraIcons.star,
-                  ),
-                ),
-                Expanded(
-                  child: _stat(
-                    xp == null ? '-' : _ringkas(xp),
-                    'EXP',
-                    KyoraIcons.whatshot,
-                  ),
-                ),
-              ],
+            Expanded(
+              child: _stat(
+                (_affinity?.visible ?? false) ? '${hubungan.length}' : '-',
+                'HUBUNGAN',
+                KyoraIcons.favorite,
+              ),
+            ),
+            Expanded(
+              child: _stat(
+                _ringkas(p.comments),
+                'KOMENTAR',
+                KyoraIcons.comment,
+              ),
             ),
           ],
         );
@@ -934,16 +981,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             fontWeight: FontWeight.w800,
           ),
         ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: K.muted,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .6,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(
+              color: K.muted,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .6,
+            ),
           ),
         ),
       ],
