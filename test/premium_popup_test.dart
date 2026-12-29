@@ -93,7 +93,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('empat aturan owner', () {
-    test('bolehTampilPopupPremium: beli/gift-belum/gift-sudah/claim', () {
+    test('bolehTampilPopupVIP: beli/gift-belum/gift-sudah/claim', () {
       expect(
         bolehTampilPopupPremium(
           SumberPerolehanPremium.beli,
@@ -153,7 +153,7 @@ void main() {
       expect(hasil.tandai, contains('beli:trx-1'));
     });
 
-    test('beli saat sudah Premium (perpanjang) -> tetap popup', () {
+    test('beli saat sudah VIP (perpanjang) -> tetap popup', () {
       final hasil = putuskanPopupPremium(
         info: _info(history: [_approved('trx-2')]),
         baseline: _baseline(aktif: true),
@@ -163,7 +163,7 @@ void main() {
       expect(hasil.popup?.sumber, SumberPerolehanPremium.beli);
     });
 
-    test('gift dari teman, penerima belum Premium -> popup', () {
+    test('gift dari teman, penerima belum VIP -> popup', () {
       final hasil = putuskanPopupPremium(
         info: _info(),
         baseline: _baseline(aktif: false),
@@ -178,7 +178,7 @@ void main() {
       expect(hasil.popup?.bonusKyrstal, 0);
     });
 
-    test('gift saat penerima sudah Premium -> tidak popup', () {
+    test('gift saat penerima sudah VIP -> tidak popup', () {
       final hasil = putuskanPopupPremium(
         info: _info(until: _sekarang + 40 * _hari),
         baseline: _baseline(aktif: true),
@@ -192,7 +192,7 @@ void main() {
       expect(hasil.tandai, contains('gift:abc'));
     });
 
-    test('gift setelah Premium kedaluwarsa -> popup (belum Premium)', () {
+    test('gift setelah VIP kedaluwarsa -> popup (belum VIP)', () {
       final hasil = putuskanPopupPremium(
         info: _info(),
         // Catatan dibuat saat masih Premium, tapi until-nya sudah lewat
@@ -256,7 +256,7 @@ void main() {
   });
 
   group('peristiwa server (premium_events)', () {
-    // Baseline sengaja "sudah Premium": keputusan harus datang dari
+    // Baseline sengaja "sudah VIP": keputusan harus datang dari
     // catatan server, bukan status perangkat ini (lintas perangkat).
     HasilPutusanPopupPremium putus(List<Map<String, dynamic>> events) =>
         putuskanPopupPremium(
@@ -272,18 +272,18 @@ void main() {
       expect(hasil.tandai, contains('claim:g1:user-a'));
     });
 
-    test('gift saat belum Premium -> popup walau baseline perangkat aktif', () {
+    test('gift saat belum VIP -> popup walau baseline perangkat aktif', () {
       final hasil = putus([_event('gift:g2', 'gift', fromName: 'Budi')]);
       expect(hasil.popup?.sumber, SumberPerolehanPremium.gift);
       expect(hasil.popup?.labelChip, 'Gift dari Budi');
     });
 
-    test('gift saat sudah Premium -> tidak popup', () {
+    test('gift saat sudah VIP -> tidak popup', () {
       final hasil = putus([_event('gift:g3', 'gift', premiumBefore: true)]);
       expect(hasil.popup, isNull);
     });
 
-    test('beli -> popup + bonus, walau sudah Premium sebelumnya', () {
+    test('beli -> popup + bonus, walau sudah VIP sebelumnya', () {
       final hasil = putus([
         _event(
           'beli:trx-9',
@@ -343,7 +343,7 @@ void main() {
     });
   });
 
-  group('AppState.periksaPopupPremium', () {
+  group('AppState.periksaPopupVIP', () {
     late SharedPreferences prefs;
     late _Cloud cloud;
     late AppState app;
@@ -382,7 +382,7 @@ void main() {
       expect(app.premiumPopup, isNull);
     });
 
-    test('gift-belum-Premium dari push: popup', () async {
+    test('gift-belum-VIP dari push: popup', () async {
       await siapkan(_info());
       await app.periksaPopupPremium(
         giftEventId: 'gift:abc',
@@ -392,7 +392,7 @@ void main() {
       expect(app.premiumPopup?.sumber, SumberPerolehanPremium.gift);
     });
 
-    test('gift-sudah-Premium dari push: tidak popup', () async {
+    test('gift-sudah-VIP dari push: tidak popup', () async {
       await siapkan(_info(until: _sekarang + 40 * _hari), baselineAktif: true);
       await app.periksaPopupPremium(
         giftEventId: 'gift:abc',
@@ -458,9 +458,9 @@ void main() {
           bonusKyrstal: 1000,
         ),
       );
-      expect(find.text('Premium Aktif!'), findsOneWidget);
+      expect(find.text('VIP Aktif!'), findsOneWidget);
       expect(
-        find.text('Pembayaranmu sudah disetujui. Fitur Premium kini terbuka.'),
+        find.text('Pembayaranmu sudah disetujui. Fitur VIP kini terbuka.'),
         findsOneWidget,
       );
       expect(find.text('Paket 1 Bulan'), findsOneWidget);
@@ -468,7 +468,7 @@ void main() {
       expect(find.text('3× XP per menit'), findsOneWidget);
       await tester.tap(find.text('Mulai Nikmati'));
       await tester.pumpAndSettle();
-      expect(find.text('Premium Aktif!'), findsNothing);
+      expect(find.text('VIP Aktif!'), findsNothing);
     });
 
     testWidgets('gift: teks pemberi, tanpa bonus', (tester) async {
@@ -482,14 +482,14 @@ void main() {
         ),
       );
       expect(
-        find.text('Temanmu memberimu Premium. Fitur Premium kini terbuka.'),
+        find.text('Temanmu memberimu VIP. Fitur VIP kini terbuka.'),
         findsOneWidget,
       );
       expect(find.text('Gift dari Budi'), findsOneWidget);
       expect(find.textContaining('Kyrstal bonus'), findsNothing);
       await tester.tap(find.text('Mulai Nikmati'));
       await tester.pumpAndSettle();
-      expect(find.text('Premium Aktif!'), findsNothing);
+      expect(find.text('VIP Aktif!'), findsNothing);
     });
   });
 }

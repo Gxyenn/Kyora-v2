@@ -371,7 +371,7 @@ class SettingsScreen extends StatelessWidget {
             _Kelompok('AKUN', [
               _Baris(
                 ikon: AturIkon.premium,
-                judul: 'Kyora Premium',
+                judul: 'Kyora VIP',
                 keterangan: premiumAktif
                     ? 'Aktif: 3× XP, centang biru'
                     : 'Mulai Rp5.000 / bulan',
@@ -473,7 +473,7 @@ class SettingsScreen extends StatelessWidget {
                   _Baris(
                     ikon: AturIkon.transaksi,
                     judul: 'Panel Transaksi',
-                    keterangan: 'Verifikasi Premium',
+                    keterangan: 'Verifikasi VIP',
                     onTap: () => openPage(context, const PanelTrxScreen()),
                   ),
                 if (isStaff)

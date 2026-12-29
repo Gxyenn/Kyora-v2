@@ -230,7 +230,7 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
     mainAxisSize: MainAxisSize.min,
     children: [
       const Text(
-        'Premium Aktif!',
+        'VIP Aktif!',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: K.text,
@@ -242,8 +242,8 @@ class _PopupPremiumTerbukaState extends State<PopupPremiumTerbuka>
       const SizedBox(height: 6),
       Text(
         data.sumber == SumberPerolehanPremium.gift
-            ? 'Temanmu memberimu Premium. Fitur Premium kini terbuka.'
-            : 'Pembayaranmu sudah disetujui. Fitur Premium kini terbuka.',
+            ? 'Temanmu memberimu VIP. Fitur VIP kini terbuka.'
+            : 'Pembayaranmu sudah disetujui. Fitur VIP kini terbuka.',
         textAlign: TextAlign.center,
         style: const TextStyle(color: K.muted, fontSize: 12.5, height: 1.4),
       ),

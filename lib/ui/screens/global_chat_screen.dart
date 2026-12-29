@@ -847,7 +847,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final subjudul = [
       if (_peerOnline == true) 'Online',
       if (peer.role == 'admin') 'Admin Kyora',
-      if (peer.premium) 'Premium',
+      if (peer.premium) 'VIP',
       if (rank.isNotEmpty) rank,
     ].join(' · ');
     return Row(
@@ -1591,7 +1591,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       if (!announcement && (context.read<AppState>().user?.isPremium ?? false))
         (
           ikon: KyoraIcons.gift,
-          label: 'Gift Premium',
+          label: 'Gift VIP',
           onTap: () {
             _panel.tutup();
             _bukaGift();
@@ -1618,7 +1618,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (widget.peer != null) message(context, 'Gift Premium terkirim.');
+    if (widget.peer != null) message(context, 'Gift VIP terkirim.');
     await _refresh();
   }
 

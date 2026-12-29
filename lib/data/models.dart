@@ -23,7 +23,7 @@ int intOf(dynamic value, [int fallback = 0]) =>
 String teksPreviewPesan(String body) {
   final t = body.trim();
   if (t.startsWith('#stk ')) return 'Mengirim stiker';
-  if (t.startsWith('#gift ')) return 'Gift Premium';
+  if (t.startsWith('#gift ')) return 'Gift VIP';
   return body;
 }
 
@@ -668,7 +668,7 @@ class GlobalMessage {
       return t.split('\n').skip(1).join('\n').trim();
     }
     if (t.startsWith('#stk ')) return '';
-    if (t.startsWith('#gift ')) return 'Gift Premium';
+    if (t.startsWith('#gift ')) return 'Gift VIP';
     if (t.startsWith('#poll ')) {
       final p = poll;
       if (p.valid) {

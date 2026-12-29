@@ -194,7 +194,7 @@ HasilPutusanPopupPremium putuskanPopupPremium({
               e.packageName.isEmpty ? '' : 'Paket ${e.packageName}',
             SumberPerolehanPremium.gift =>
               e.source == 'panel'
-                  ? 'Premium dari Kyora'
+                  ? 'VIP dari Kyora'
                   : (e.fromName.trim().isEmpty
                         ? (dariNama.trim().isEmpty
                               ? ''

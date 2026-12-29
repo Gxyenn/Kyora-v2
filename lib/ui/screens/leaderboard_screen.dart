@@ -225,7 +225,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       return const _PesanKeadaan(
         title: 'Belum ada giveaway',
         subtitle:
-            'Bagikan hari Premium lewat giveaway atau gift untuk masuk peringkat.',
+            'Bagikan hari VIP lewat giveaway atau gift untuk masuk peringkat.',
         icon: KyoraIcons.favorite,
       );
     }

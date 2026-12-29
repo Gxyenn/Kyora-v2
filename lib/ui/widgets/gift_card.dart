@@ -142,7 +142,7 @@ class _GiftCardState extends State<GiftCard> {
       message(
         context,
         AppFailure(
-          'Klaim berhasil: ${hasil.hari > 0 ? '${hasil.hari} hari' : '${hasil.jam} jam'} Premium ditambahkan.',
+          'Klaim berhasil: ${hasil.hari > 0 ? '${hasil.hari} hari' : '${hasil.jam} jam'} VIP ditambahkan.',
         ),
       );
       widget.onChanged?.call();
@@ -259,7 +259,7 @@ class _GiftCardState extends State<GiftCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'GIFT PREMIUM',
+                              'GIFT VIP',
                               style: TextStyle(
                                 color: Color(0xFFFFD766),
                                 fontSize: 10,
@@ -268,7 +268,7 @@ class _GiftCardState extends State<GiftCard> {
                               ),
                             ),
                             Text(
-                              '${s.days} hari Premium',
+                              '${s.days} hari VIP',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: kecil ? 17 : 20,
@@ -365,7 +365,7 @@ class _GiftCardState extends State<GiftCard> {
                     ),
                   ] else if (s.claimClosed)
                     const Tooltip(
-                      message: 'Sisa Premium sudah mencapai batas klaim',
+                      message: 'Sisa VIP sudah mencapai batas klaim',
                       child: Padding(
                         padding: EdgeInsets.only(top: 8),
                         child: Icon(
@@ -534,7 +534,7 @@ class _GiftDialogState extends State<GiftDialog> {
     final biaya = dibagikan + (dibagikan + 1) ~/ 2;
     return AlertDialog(
       backgroundColor: K.sheetSurface,
-      title: Text(personal ? 'Gift Premium pribadi' : 'Giveaway Premium'),
+      title: Text(personal ? 'Gift VIP pribadi' : 'Giveaway VIP'),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -543,7 +543,7 @@ class _GiftDialogState extends State<GiftDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Premium kamu terpotong $biaya hari (termasuk potongan 50%).',
+                'VIP kamu terpotong $biaya hari (termasuk potongan 50%).',
                 style: const TextStyle(
                   color: K.muted,
                   fontSize: 11,
@@ -598,7 +598,7 @@ ukuran: 14,
               ],
               const SizedBox(height: 12),
               const Text(
-                'Durasi Premium',
+                'Durasi VIP',
                 style: TextStyle(color: K.muted, fontSize: 11),
               ),
               const SizedBox(height: 6),

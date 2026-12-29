@@ -1807,7 +1807,7 @@ class AppState extends ChangeNotifier {
     // Foto profil GIF khusus Premium/admin/Developer (`gantiAvatar` Kotlin).
     if (urlGif(url) && !premiumAccess) {
       throw const AppFailure(
-        'Foto profil GIF khusus Premium. Buka Premium untuk memasangnya.',
+        'Foto profil GIF khusus VIP. Buka VIP untuk memasangnya.',
       );
     }
     _gagalJeda('foto', 'Foto profil');
@@ -1836,7 +1836,7 @@ class AppState extends ChangeNotifier {
     // kosong) tetap boleh (`simpanBackground` Kotlin).
     if (url.isNotEmpty && !premiumAccess) {
       throw const AppFailure(
-        'Background profil khusus Premium. Buka Premium untuk memasangnya.',
+        'Background profil khusus VIP. Buka VIP untuk memasangnya.',
       );
     }
     // Hanya mengganti gambar/video yang kena jeda; blur/posisi bebas.

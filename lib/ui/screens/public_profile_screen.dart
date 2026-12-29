@@ -17,6 +17,7 @@ import '../widgets/clan_ui.dart' show warnaTierClan;
 import '../widgets/common.dart';
 import '../widgets/gift_card.dart';
 import '../widgets/ikon_tabler.dart';
+import '../widgets/lencana_vip.dart';
 import '../widgets/level.dart';
 import '../widgets/profile_backdrop.dart';
 import '../widgets/tag_user.dart';
@@ -99,7 +100,7 @@ String teksTagPeringkatProfil(int levelRank, int giveawayRank) {
 /// penanda `[gambar]` (cermin `KartuKomentar` Kotlin).
 String isiKomentarProfil(String body) {
   if (body.trim().startsWith('#stk ')) return 'Mengirim stiker';
-  if (body.trim().startsWith('#gift ')) return '🎁 Gift Premium';
+  if (body.trim().startsWith('#gift ')) return '🎁 Gift VIP';
   return body.replaceAll(RegExp(r'https?://\S+'), '[gambar]').trim();
 }
 
@@ -426,30 +427,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ),
                   ),
                 if (p.isPremium)
-                  Positioned(
+                  const Positioned(
                     right: 14,
                     top: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF38BDF8), Color(0xFF6366F1)],
-                        ),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: const Text(
-                        'VIP',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
+                    child: LencanaVip(),
                   ),
                 Align(
                   alignment: Alignment.bottomCenter,
@@ -509,28 +490,27 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ],
             ),
           ),
-          if (p.handle.isNotEmpty)
+          if (p.handle.isNotEmpty || p.publicId.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 3),
               child: Text(
-                '@${p.handle}',
+                [
+                  if (p.handle.isNotEmpty) '@${p.handle}',
+                  if (p.publicId.isNotEmpty) '#${p.publicId}',
+                ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: K.muted, fontSize: 12),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: K.muted, fontSize: 12.5),
               ),
             ),
-          if (p.publicId.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '#${p.publicId}',
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-            ),
-          const SizedBox(height: 8),
-          _barisBadge(p),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _barisBadge(p),
+          ),
           const Padding(
-            padding: EdgeInsets.only(top: 14),
+            padding: EdgeInsets.only(top: 12),
             child: Text(
               '·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·',
               style: TextStyle(color: K.muted, fontSize: 10, letterSpacing: 2),
@@ -538,7 +518,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ),
           if (p.bio.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
               child: _bioSorot(p.bio),
             )
           else if (self)
@@ -556,15 +536,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
             child: Column(
               children: [
                 if (pasangan != null) ...[
                   _kartuPasangan(p, pasangan),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
                 _panelStat(p, hubungan),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -594,7 +574,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     targetDeveloper: p.isDeveloper,
                     targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
                   )) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     _BarisMute(profile: p),
                   ],
                 ],
@@ -677,8 +657,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       children: [
         ValueListenableBuilder(
           valueListenable: lencanaClan,
-          builder: (_, peta, _) => BarisBadgeDua(
-            tengah: true,
+          builder: (_, peta, _) => Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               if (punyaPeran)
                 peran
@@ -686,7 +669,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
-                    vertical: 4,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
                     color: K.muted.withValues(alpha: .16),
@@ -703,36 +686,41 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ),
               // Plat clan dari data profil (server tidak mengirim clan_name;
               // yang dikirim clan_id/tag/tier/color/emblem).
-              if (clanTag.isNotEmpty) ...[
-                _platClan(p, clanTag),
-                if ((_clan?.name ?? '').isNotEmpty)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _clan!.name,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const Icon(
-                        KyoraIcons.chevronRight,
-                        size: 16,
-                        color: K.muted,
-                      ),
-                    ],
-                  ),
-              ] else if (peta.containsKey(p.id))
+              if (clanTag.isNotEmpty)
+                _platClan(p, clanTag)
+              else if (peta.containsKey(p.id))
                 LencanaClanUser(p.id, tinggi: 34),
               levelChip,
             ],
           ),
         ),
+        if (clanTag.isNotEmpty && (_clan?.name ?? '').isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  _clan!.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Icon(
+                KyoraIcons.chevronRight,
+                size: 16,
+                color: K.muted,
+              ),
+            ],
+          ),
+        ],
         if (tagPeringkat.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           _chipPeringkat(p, tagPeringkat),
         ],
       ],
@@ -1036,8 +1024,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   /// 1499999999 → "1,5M" supaya panel stat tidak berantakan.
   String _ringkas(int n) {
     if (n < 10000) return '$n';
-    String satu(double v) =>
-        v.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
+    String satu(double v) => v >= 100
+        ? '${v.round()}'
+        : v.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
     if (n < 1000000) return '${satu(n / 1000)}K';
     if (n < 1000000000) return '${satu(n / 1000000)}M';
     return '${satu(n / 1000000000)}B';
@@ -1212,7 +1201,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     GiftDialog(contextKind: 'profil', fixedTarget: p.id),
               );
               if (sent == true && mounted) {
-                message(context, 'Gift Premium terkirim.');
+                message(context, 'Gift VIP terkirim.');
               }
             },
       child: const SizedBox(

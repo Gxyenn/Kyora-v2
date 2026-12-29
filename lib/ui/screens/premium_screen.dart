@@ -95,21 +95,21 @@ const List<_BenefitItem> _daftarBenefit = [
     KyoraIcons.gift,
     'Bonus Kyrstal',
     'Tiap pembelian paket memberi Kyrstal untuk gacha border.',
-    'Bonus masuk otomatis saat pembayaranmu disetujui: 1 minggu 500, 1 bulan 1.000, 2 bulan 3.500, 4 bulan 6.500, 6 bulan 10.000, 1 tahun 20.000 Kyrstal. Premium dari gift atau giveaway tidak mendapat bonus ini. Kyrstal dipakai di Gacha Border (1x = 100, 10x = 1.000).',
+    'Bonus masuk otomatis saat pembayaranmu disetujui: 1 minggu 500, 1 bulan 1.000, 2 bulan 3.500, 4 bulan 6.500, 6 bulan 10.000, 1 tahun 20.000 Kyrstal. VIP dari gift atau giveaway tidak mendapat bonus ini. Kyrstal dipakai di Gacha Border (1x = 100, 10x = 1.000).',
   ),
   _BenefitItem(
     'xp',
     KyoraIcons.speed,
     '3x lipat XP per menit',
     'Naik level jauh lebih cepat setiap menonton anime.',
-    'Normalnya kamu mendapat 100 XP per menit menonton. Dengan Premium, perolehan naik menjadi 300 XP per menit sehingga progres level dan peringkatmu melaju 3x lebih cepat.',
+    'Normalnya kamu mendapat 100 XP per menit menonton. Dengan VIP, perolehan naik menjadi 300 XP per menit sehingga progres level dan peringkatmu melaju 3x lebih cepat.',
   ),
   _BenefitItem(
     'popup',
     KyoraIcons.chatBubble,
     'Popup chat kecil',
     'Chat melayang di atas aplikasi, lengkap dengan angka pesan baru.',
-    'Khusus Premium. Aktifkan di Chat Manager -> Pengaturan Chat. Popup kecil bisa digeser, dibuka-tutup sendiri, dan tetap menampilkan jumlah pesan baru walau kamu sedang menonton anime.',
+    'Khusus VIP. Aktifkan di Chat Manager -> Pengaturan Chat. Popup kecil bisa digeser, dibuka-tutup sendiri, dan tetap menampilkan jumlah pesan baru walau kamu sedang menonton anime.',
   ),
   _BenefitItem(
     'latar',
@@ -123,28 +123,28 @@ const List<_BenefitItem> _daftarBenefit = [
     KyoraIcons.image,
     'Foto profil GIF',
     'Pasang foto profil GIF beranimasi, termasuk GIF dari Google.',
-    'Pengguna biasa hanya bisa memakai foto profil gambar statis. Dengan Premium kamu bisa memasang GIF sebagai foto profil di Pengaturan Profil (di bawah 10 MB) dan animasinya tampil di chat, komentar, dan profil publik.',
+    'Pengguna biasa hanya bisa memakai foto profil gambar statis. Dengan VIP kamu bisa memasang GIF sebagai foto profil di Pengaturan Profil (di bawah 10 MB) dan animasinya tampil di chat, komentar, dan profil publik.',
   ),
   _BenefitItem(
     'komentar',
     KyoraIcons.comment,
     'Komentar 15 per episode',
     'Batas komentar per episode naik dari 5 menjadi 15.',
-    'Pengguna biasa dibatasi 5 komentar per episode; khusus Premium batasnya menjadi 15 komentar per episode, termasuk balasan.',
+    'Pengguna biasa dibatasi 5 komentar per episode; khusus VIP batasnya menjadi 15 komentar per episode, termasuk balasan.',
   ),
   _BenefitItem(
     'centang',
     KyoraIcons.checkCircle,
     'Centang biru',
     'Centang biru terverifikasi di samping namamu.',
-    'Ikon centang biru terverifikasi tampil di samping username-mu di chat, komentar, profil, dan Leaderboard selama Premium aktif.',
+    'Ikon centang biru terverifikasi tampil di samping username-mu di chat, komentar, profil, dan Leaderboard selama VIP aktif.',
   ),
   _BenefitItem(
     'tampil',
     KyoraIcons.star,
     'Tampil di semua tempat',
     'Centang ikut tampil di chat, komentar, dan Leaderboard.',
-    'Identitas Premium-mu otomatis sinkron di Global Chat, kolom komentar episode, halaman profil publik, hingga papan peringkat Leaderboard.',
+    'Identitas VIP-mu otomatis sinkron di Global Chat, kolom komentar episode, halaman profil publik, hingga papan peringkat Leaderboard.',
   ),
 ];
 
@@ -544,7 +544,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          'Memuat informasi Premium…',
+                          'Memuat informasi VIP…',
                           style: TextStyle(color: K.muted, fontSize: 12),
                         ),
                       ],
@@ -575,7 +575,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Kyora Premium'),
+          const Text('Kyora VIP'),
           if (nama.isNotEmpty)
             Text(
               'Halo $nama, pilih paket yang pas buatmu',
@@ -606,7 +606,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
         } else {
           setState(
             () => _midtransError =
-                'Pembayaran Premium belum aktif. Coba lagi nanti.',
+                'Pembayaran VIP belum aktif. Coba lagi nanti.',
           );
         }
       },
@@ -623,7 +623,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   Widget _kartuAktif(PremiumInfo info) {
     final aksen = Color.lerp(K.accent, Colors.white, .24)!;
     final sisa = _sisaPremium(info.until, _kini);
-    final paket = info.packageName.isEmpty ? 'Premium' : info.packageName;
+    final paket = info.packageName.isEmpty ? 'VIP' : info.packageName;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -647,7 +647,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Premium Aktif · ${sisa ?? 'habis'}',
+                  'VIP Aktif · ${sisa ?? 'habis'}',
                   style: TextStyle(
                     color: aksen,
                     fontSize: 13.5,
@@ -924,7 +924,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _judulBagian('Benefit Kyora Premium'),
+                    _judulBagian('Benefit Kyora VIP'),
                     const Text(
                       'Ketuk setiap fitur untuk melihat detail keuntungannya.',
                       style: TextStyle(color: K.muted, fontSize: 11.5),
@@ -980,7 +980,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _judulBagian('Premium Aktif'),
+          _judulBagian('VIP Aktif'),
           const SizedBox(height: 10),
           _kartuLunas(_lunas!, info.until),
           const SizedBox(height: 10),
@@ -1037,7 +1037,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Premium ${order.packageName} (${_rupiah(order.amount)}) sudah aktif otomatis.',
+            'VIP ${order.packageName} (${_rupiah(order.amount)}) sudah aktif otomatis.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: K.muted, fontSize: 12),
           ),
@@ -1186,7 +1186,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Menunggu pembayaran… Premium aktif otomatis begitu masuk.',
+                    'Menunggu pembayaran… VIP aktif otomatis begitu masuk.',
                     style: TextStyle(color: K.muted, fontSize: 11.5),
                   ),
                 ),
@@ -1421,7 +1421,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           _judulManual('Sedang ditinjau admin'),
           if (p != null)
             _ketManual('Paket ${p.packageName} · ${_rupiah(p.amount)}'),
-          _ketManual('Premium aktif otomatis setelah bukti disetujui.'),
+          _ketManual('VIP aktif otomatis setelah bukti disetujui.'),
           if (p != null && p.proofUrl.isNotEmpty)
             ClipRRect(
               borderRadius: BorderRadius.circular(14),

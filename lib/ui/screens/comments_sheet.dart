@@ -687,7 +687,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
     }
     if (!user.isPremium) {
       _snack(
-        'Gift memakai sisa Premium kamu. Aktifkan Premium dulu untuk '
+        'Gift memakai sisa VIP kamu. Aktifkan VIP dulu untuk '
         'bagi-bagi gift di komentar.',
       );
       return;
@@ -901,8 +901,8 @@ class _CommentsSheetState extends State<CommentsSheet> {
           child: Text(
             textAlign: TextAlign.end,
             premium
-                ? 'Premium · $mine/$limit komentar'
-                : '$mine/$limit komentar · Premium maks 15',
+                ? 'VIP · $mine/$limit komentar'
+                : '$mine/$limit komentar · VIP maks 15',
             style: const TextStyle(
               color: K.muted,
               fontSize: 11,
@@ -1013,14 +1013,14 @@ class _CommentsSheetState extends State<CommentsSheet> {
             FilledButton.icon(
               onPressed: _bukaGift,
               icon: const Icon(KyoraIcons.gift, size: 17),
-              label: const Text('Kirim Gift Premium'),
+              label: const Text('Kirim Gift VIP'),
             ),
             const SizedBox(height: 6),
           ],
           const _CommentNote(
             title: 'Belum ada gift',
             subtitle:
-                'Tekan Kirim Gift Premium untuk bagi-bagi Premium di '
+                'Tekan Kirim Gift VIP untuk bagi-bagi VIP di '
                 'episode ini. Kartu gift-nya muncul di sini dan bisa '
                 'diklaim penonton lain selama slot masih ada.',
           ),
@@ -1048,7 +1048,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
             child: FilledButton.icon(
               onPressed: _bukaGift,
               icon: const Icon(KyoraIcons.gift, size: 17),
-              label: const Text('Kirim Gift Premium'),
+              label: const Text('Kirim Gift VIP'),
             ),
           ),
           const SizedBox(height: 10),

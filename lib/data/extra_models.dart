@@ -305,12 +305,16 @@ class HasilKirimGift {
   final int hari, orang;
 }
 
-/* ------------------------------------------------------------------ Premium ---- */
+/* ---------------------------------------------------------------------- VIP ---- */
+
+/// Istilah pengguna sekarang VIP; nama paket dari server yang masih
+/// mengandung "Premium" dinormalisasi saat dibaca.
+String namaVip(String nama) => nama.replaceAll('Premium', 'VIP');
 
 class PremiumPackage {
   PremiumPackage.fromJson(Json j)
     : id = textOf(j['id']),
-      name = textOf(j['name'], 'Premium'),
+      name = namaVip(textOf(j['name'], 'VIP')),
       price = intOf(j['price'], 12000),
       durationDays = intOf(j['duration_days'], 30),
       durationLabel = textOf(j['duration_label'], textOf(j['name'], '30 hari')),
@@ -373,7 +377,7 @@ class PremiumPending {
   PremiumPending.fromJson(Json j)
     : id = textOf(j['id']),
       packageId = textOf(j['package_id'], '1m'),
-      packageName = textOf(j['package_name'], '1 Bulan'),
+      packageName = namaVip(textOf(j['package_name'], '1 Bulan')),
       amount = intOf(j['amount'], 12000),
       durationDays = intOf(j['duration_days'], 30),
       proofUrl = textOf(j['proof_url']),
@@ -386,7 +390,7 @@ class PremiumPending {
 class PremiumRejected {
   PremiumRejected.fromJson(Json j)
     : id = textOf(j['id']),
-      packageName = textOf(j['package_name'], '1 Bulan'),
+      packageName = namaVip(textOf(j['package_name'], '1 Bulan')),
       amount = intOf(j['amount'], 12000),
       rejectionReason = textOf(j['rejection_reason']),
       decidedAt = intOf(j['decided_at']);
@@ -405,7 +409,7 @@ class PremiumHistory {
       proofUrl = textOf(j['proof_url']),
       note = textOf(j['note']),
       packageId = textOf(j['package_id'], '1m'),
-      packageName = textOf(j['package_name'], '1 Bulan'),
+      packageName = namaVip(textOf(j['package_name'], '1 Bulan')),
       durationDays = intOf(j['duration_days'], 30),
       amount = intOf(j['amount'], 12000),
       status = textOf(j['status'], 'pending'),
@@ -438,7 +442,7 @@ class PremiumSubscriber {
       username = textOf(j['username']),
       publicId = textOf(j['public_id']),
       avatarUrl = textOf(j['avatar_url']),
-      packageName = textOf(j['package_name'], '1 Bulan'),
+      packageName = namaVip(textOf(j['package_name'], '1 Bulan')),
       startedAt = intOf(j['started_at']),
       until = intOf(j['until']),
       remainingDays = intOf(j['remaining_days']),
@@ -452,7 +456,7 @@ class MidtransOrder {
   MidtransOrder.fromJson(Json j)
     : orderId = textOf(j['order_id']),
       packageId = textOf(j['package_id']),
-      packageName = textOf(j['package_name']),
+      packageName = namaVip(textOf(j['package_name'])),
       durationDays = intOf(j['duration_days'], 30),
       amount = intOf(j['amount']),
       status = textOf(j['status'], 'pending'),
@@ -480,7 +484,7 @@ class PremiumEvent {
       source = textOf(j['source']),
       premiumBefore = j['premium_before'] == true,
       until = intOf(j['until']),
-      packageName = textOf(j['package_name']),
+      packageName = namaVip(textOf(j['package_name'])),
       durationDays = intOf(j['duration_days']),
       fromId = textOf(j['from_id']),
       fromName = textOf(j['from_name']),
@@ -499,7 +503,7 @@ class PremiumInfo {
       active = j['active'] == true,
       until = intOf(j['until']),
       startedAt = intOf(j['started_at']),
-      packageName = textOf(j['package_name']),
+      packageName = namaVip(textOf(j['package_name'])),
       pending = j['pending'] == true,
       pendingAt = intOf(j['pending_at']),
       pendingRequest = j['pending_request'] is Map

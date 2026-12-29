@@ -193,12 +193,12 @@ void main() {
 
       // Benefit berada di bagian bawah halaman.
       await tester.scrollUntilVisible(
-        find.text('Benefit Kyora Premium'),
+        find.text('Benefit Kyora VIP'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      expect(find.text('Benefit Kyora Premium'), findsOneWidget);
+      expect(find.text('Benefit Kyora VIP'), findsOneWidget);
       expect(find.textContaining('Bonus masuk otomatis'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -267,7 +267,7 @@ void main() {
     await tester.tap(lanjut);
     await tester.pump(const Duration(milliseconds: 300));
     expect(
-      find.text('Pembayaran Premium belum aktif. Coba lagi nanti.'),
+      find.text('Pembayaran VIP belum aktif. Coba lagi nanti.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -328,7 +328,7 @@ void main() {
 
   testWidgets('premium aktif: kartu status tampil rapi', (tester) async {
     await mount(tester, _info(aktif: true), skala: 2.0);
-    expect(find.textContaining('Premium Aktif'), findsWidgets);
+    expect(find.textContaining('VIP Aktif'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

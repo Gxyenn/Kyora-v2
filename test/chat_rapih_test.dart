@@ -123,7 +123,7 @@ void main() {
         expect(find.text('Stiker & GIF'), findsOneWidget);
         expect(find.text('Foto'), findsOneWidget);
         // Tamu tanpa Premium tidak ditawari gift.
-        expect(find.text('Gift Premium'), findsNothing);
+        expect(find.text('Gift VIP'), findsNothing);
 
         // Gelembung chat: kaca bergradasi.
         final gelembung = tester
@@ -185,7 +185,7 @@ void main() {
                     kiri: [
                       TombolChat(KyoraIcons.sticker, 'Stiker & GIF', () {}),
                       TombolChat(KyoraIcons.image, 'Foto', () {}),
-                      TombolChat(KyoraIcons.gift, 'Gift Premium', () {}),
+                      TombolChat(KyoraIcons.gift, 'Gift VIP', () {}),
                     ],
                   ),
                 ),

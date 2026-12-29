@@ -151,8 +151,8 @@ bool urlGif(String url) =>
 /// (`punyaAksesPremium`), ukuran harus di bawah 10 MB.
 String? galatGifAvatar({required Uint8List bytes, required bool aksesPremium}) {
   if (!aksesPremium) {
-    return 'Foto profil GIF hanya untuk pengguna Premium. '
-        'Buka Premium untuk memasang GIF sebagai foto profilmu.';
+    return 'Foto profil GIF hanya untuk pengguna VIP. '
+        'Buka VIP untuk memasang GIF sebagai foto profilmu.';
   }
   if (bytes.length >= maksBackgroundByte) {
     return 'Ukuran GIF harus di bawah 10 MB.';
@@ -215,8 +215,8 @@ String? galatBannerBergerak({
   required bool video,
 }) {
   if (!aksesPremium) {
-    return 'Banner gambar/GIF khusus Premium, admin, dan Developer. '
-        'Buka Premium untuk memasang banner di profilmu.';
+    return 'Banner gambar/GIF khusus VIP, admin, dan Developer. '
+        'Buka VIP untuk memasang banner di profilmu.';
   }
   if (bytes.length >= maksBackgroundByte) {
     return 'Ukuran background harus di bawah 10 MB.';

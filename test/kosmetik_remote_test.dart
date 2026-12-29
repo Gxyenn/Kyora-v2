@@ -124,10 +124,10 @@ void main() {
       expect(urlGif('https://s.test/media/a.png'), false);
     });
 
-    test('validasi: non-Premium ditolak, >=10MB ditolak, sah lolos', () {
+    test('validasi: non-VIP ditolak, >=10MB ditolak, sah lolos', () {
       expect(
         galatGifAvatar(bytes: _gif(), aksesPremium: false),
-        contains('hanya untuk pengguna Premium'),
+        contains('hanya untuk pengguna VIP'),
       );
       expect(
         galatGifAvatar(bytes: _gif(maksBackgroundByte), aksesPremium: true),

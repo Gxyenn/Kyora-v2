@@ -285,7 +285,7 @@ void main() {
         tanggalRingkasProfil(DateTime(2024, 1, 2).millisecondsSinceEpoch),
         '2 Jan 2024',
       );
-      expect(isiKomentarProfil('#gift abc'), '🎁 Gift Premium');
+      expect(isiKomentarProfil('#gift abc'), '🎁 Gift VIP');
       expect(
         isiKomentarProfil('#stk https://x.test/stiker.png'),
         'Mengirim stiker',
@@ -359,8 +359,7 @@ void main() {
       cloud.teman = FriendProfile.fromJson({'is_friend': true});
       await mount(tester, const PublicProfileScreen(userId: 'target'));
 
-      expect(find.text('@target_handle'), findsOneWidget);
-      expect(find.text('#12345'), findsOneWidget);
+      expect(find.text('@target_handle · #12345'), findsOneWidget);
       expect(find.text('TOP LEVEL 1'), findsOneWidget);
       expect(find.text('MEMBER'), findsNothing);
       for (final label in [
@@ -556,7 +555,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Anime 7'), findsOneWidget);
       expect(find.text('Anime 8'), findsNothing);
-      expect(find.text('🎁 Gift Premium'), findsOneWidget);
+      expect(find.text('🎁 Gift VIP'), findsOneWidget);
       expect(find.textContaining('[gambar]'), findsWidgets);
       expect(find.textContaining('Episode 2'), findsWidgets);
       expect(find.textContaining('Membalas'), findsOneWidget);

@@ -310,7 +310,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         title: const Text('Hapus riwayat?'),
         content: Text(
           '${_terpilih.length} riwayat akan dihapus dari Panel Transaksi. '
-          'Premium pengguna tidak terpengaruh.',
+          'VIP pengguna tidak terpengaruh.',
         ),
         actions: [
           TextButton(
@@ -341,7 +341,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
       builder: (d) => AlertDialog(
         backgroundColor: K.sheetSurface,
         title: Text(
-          'Cabut Premium ${sub.name}?',
+          'Cabut VIP ${sub.name}?',
           style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
         content: Column(
@@ -399,15 +399,15 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         message(
           context,
           penuh
-              ? 'Premium ${sub.name} dicabut'
-              : 'Masa Premium ${sub.name} dikurangi $days hari',
+              ? 'VIP ${sub.name} dicabut'
+              : 'Masa VIP ${sub.name} dikurangi $days hari',
         );
       }
     });
   }
 
   Future<void> _cabutPremium() async {
-    final userId = await _input(title: 'Cabut Premium', label: 'ID pengguna');
+    final userId = await _input(title: 'Cabut VIP', label: 'ID pengguna');
     if (userId == null || userId.isEmpty || !mounted) return;
     final alasan = await _input(title: 'Alasan pencabutan', label: 'Opsional');
     if (alasan == null || !mounted) return;
@@ -673,7 +673,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
         backgroundColor: K.sheetSurface,
         title: Text('Hapus ${textOf(p['name'], 'paket')}?'),
         content: const Text(
-          'Paket tambahan akan dihapus dari halaman Premium.',
+          'Paket tambahan akan dihapus dari halaman VIP.',
         ),
         actions: [
           TextButton(
@@ -1234,7 +1234,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _muatUlangMonitoring(),
                   decoration: const InputDecoration(
-                    hintText: 'Cari pengguna Premium',
+                    hintText: 'Cari pengguna VIP',
                     isDense: true,
                   ),
                 ),
@@ -1261,7 +1261,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
           if (_subs.isEmpty)
             const StatusPanel(
               title: 'Belum ada pelanggan',
-              subtitle: 'Pengguna Premium aktif maupun kedaluwarsa belum ada.',
+              subtitle: 'Pengguna VIP aktif maupun kedaluwarsa belum ada.',
               icon: KyoraIcons.verified,
             )
           else
@@ -1662,7 +1662,7 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
             children: [
               const Expanded(
                 child: Text(
-                  'Paket Premium',
+                  'Paket VIP',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,

@@ -219,7 +219,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       judul: judul,
       isi: isi,
       labelBatal: tawarPremium ? 'Tutup' : null,
-      labelKonfirmasi: tawarPremium ? 'Buka Premium' : 'Mengerti',
+      labelKonfirmasi: tawarPremium ? 'Buka VIP' : 'Mengerti',
     );
     if (buka == true && tawarPremium && mounted) {
       await openPage(context, const PremiumScreen());
@@ -312,8 +312,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       // GIF khusus Premium; dipakai apa adanya supaya tetap bergerak.
       if (!app.premiumAccess) {
         await _popupInfo(
-          'Khusus Premium',
-          'Foto profil GIF hanya untuk pengguna Premium. Buka Premium '
+          'Khusus VIP',
+          'Foto profil GIF hanya untuk pengguna VIP. Buka VIP '
               'untuk memasang GIF sebagai foto profilmu.',
           tawarPremium: true,
         );
@@ -657,8 +657,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       final g = gagalPesan!;
       if (g.contains('24 jam')) {
         await _popupInfo('Belum bisa diganti', g);
-      } else if (g.contains('khusus Premium')) {
-        await _popupInfo('Khusus Premium', g, tawarPremium: true);
+      } else if (g.contains('khusus VIP')) {
+        await _popupInfo('Khusus VIP', g, tawarPremium: true);
       }
     }
   }
@@ -1011,7 +1011,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       child: Text(
                         bolehBackground
                             ? 'Belum ada banner'
-                            : 'Background profil khusus Premium',
+                            : 'Background profil khusus VIP',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
                           fontSize: 10.5,
@@ -1025,16 +1025,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                   right: 10,
                   child: Semantics(
                     button: true,
-                    label: bolehBackground ? 'Banner' : 'Banner khusus Premium',
+                    label: bolehBackground ? 'Banner' : 'Banner khusus VIP',
                     child: GestureDetector(
                       onTap: _sibuk
                           ? null
                           : () {
                               if (!bolehBackground) {
                                 _popupInfo(
-                                  'Khusus Premium',
+                                  'Khusus VIP',
                                   'Background profil hanya untuk pengguna '
-                                      'Premium. Buka Premium untuk memasang '
+                                      'VIP. Buka VIP untuk memasang '
                                       'banner gambar, GIF, atau video di '
                                       'profilmu.',
                                   tawarPremium: true,

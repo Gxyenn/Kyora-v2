@@ -476,7 +476,7 @@ void main() {
     });
   });
 
-  group('GIF bebas Premium, batas durasi 30dtk & unggahan <5MB', () {
+  group('GIF bebas VIP, batas durasi 30dtk & unggahan <5MB', () {
     test('durasi GIF dari delay frame; >30dtk ditolak, =30dtk lolos', () {
       expect(durasiGif(gifDenganDelay([100, 100])), const Duration(seconds: 2));
       final pas30 = gifDenganDelay(List.filled(30, 100));

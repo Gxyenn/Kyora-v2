@@ -139,7 +139,7 @@ void main() {
   });
 
   group('izin editor', () {
-    test('hanya Developer/Admin boleh atur; Premium tidak', () {
+    test('hanya Developer/Admin boleh atur; VIP tidak', () {
       expect(izinTagUser(developer: true).bolehAtur, isTrue);
       expect(izinTagUser(admin: true).bolehAtur, isTrue);
       expect(izinTagUser(tag: 'Developer').bolehAtur, isTrue);

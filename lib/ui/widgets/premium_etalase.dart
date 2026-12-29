@@ -673,7 +673,7 @@ class BilahBayarPremium extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _Kecil('Premium · ${paket.name}', K.muted, 11.5),
+                        _Kecil('VIP · ${paket.name}', K.muted, 11.5),
                         _Kecil(_rp(paket.price), K.text, 20, tebal: true),
                       ],
                     ),

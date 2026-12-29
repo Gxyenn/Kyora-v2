@@ -195,11 +195,11 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
                     ),
                   ),
                   subtitle: const Text(
-                    'Gelembung chat mengambang · khusus Premium',
+                    'Gelembung chat mengambang · khusus VIP',
                     style: TextStyle(fontSize: 11, color: K.muted),
                   ),
                   trailing: const Text(
-                    'Premium',
+                    'VIP',
                     style: TextStyle(
                       color: K.gold,
                       fontSize: 11,

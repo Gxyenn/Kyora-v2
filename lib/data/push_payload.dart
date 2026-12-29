@@ -119,7 +119,7 @@ class PushPayload {
   String get subText => switch (jenis) {
     'pengumuman' => 'Pengumuman',
     'gift' => 'Gift untukmu',
-    'giveaway_global' => 'Giveaway Premium',
+    'giveaway_global' => 'Giveaway VIP',
     'afinitas' => 'Afinitas',
     'friend' => 'Permintaan teman',
     'balasan_global' => 'Balasan di Chat Global',

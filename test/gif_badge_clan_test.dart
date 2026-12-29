@@ -65,7 +65,7 @@ void main() {
       },
     );
 
-    test('hak GIF: Premium/admin/Developer boleh, member tidak', () {
+    test('hak GIF: VIP/admin/Developer boleh, member tidak', () {
       catatLencanaPengguna([
         {'id': 'prem', 'avatar_url': 'x', 'tag': 'PREMIUM'},
         {'id': 'adm', 'avatar_url': 'x', 'role': 'admin', 'tag': ''},
@@ -120,7 +120,7 @@ void main() {
       expect(mungkinBeranimasi('https://cdn.test/poster.jpg'), false);
     });
 
-    testWidgets('FramedAvatar: non-Premium statis, Premium bergerak', (
+    testWidgets('FramedAvatar: non-VIP statis, VIP bergerak', (
       tester,
     ) async {
       const google = 'https://lh3.googleusercontent.com/a/abc=s96-c';
@@ -177,7 +177,7 @@ void main() {
           aksesPremium: false,
           video: false,
         ),
-        contains('khusus Premium'),
+        contains('khusus VIP'),
       );
       expect(
         galatBannerBergerak(

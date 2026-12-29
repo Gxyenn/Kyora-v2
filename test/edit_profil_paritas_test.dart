@@ -167,7 +167,7 @@ void main() {
     });
   });
 
-  group('jeda 24 jam & gerbang Premium (AppState)', () {
+  group('jeda 24 jam & gerbang VIP (AppState)', () {
     test('sisaJedaGanti per akun, pemilik bebas', () async {
       pasangPengguna(penggunaJson());
       final sekarang = DateTime.now().millisecondsSinceEpoch;
@@ -194,7 +194,7 @@ void main() {
       );
     });
 
-    test('background non-Premium ditolak, menghapus tetap boleh', () async {
+    test('background non-VIP ditolak, menghapus tetap boleh', () async {
       pasangPengguna(penggunaJson());
       await expectLater(
         app.updateBackground(
@@ -209,7 +209,7 @@ void main() {
           isA<AppFailure>().having(
             (e) => e.message,
             'pesan',
-            'Background profil khusus Premium. Buka Premium untuk '
+            'Background profil khusus VIP. Buka VIP untuk '
                 'memasangnya.',
           ),
         ),
@@ -319,7 +319,7 @@ void main() {
       expect(find.text('Border'), findsOneWidget);
       expect(find.text('Warna'), findsOneWidget);
       expect(find.text('Badge'), findsNothing);
-      expect(find.text('Background profil khusus Premium'), findsOneWidget);
+      expect(find.text('Background profil khusus VIP'), findsOneWidget);
       expect(find.text('Nama Tampilan'), findsOneWidget);
       expect(find.text('Username'), findsOneWidget);
       expect(find.text('Bio'), findsOneWidget);
@@ -327,13 +327,13 @@ void main() {
       expect(find.text('Simpan'), findsNothing);
 
       // Ketuk tombol banner -> popup gate Premium persis Kotlin.
-      await ketuk(tester, find.bySemanticsLabel('Banner khusus Premium'));
-      expect(find.text('Khusus Premium'), findsOneWidget);
+      await ketuk(tester, find.bySemanticsLabel('Banner khusus VIP'));
+      expect(find.text('Khusus VIP'), findsOneWidget);
       expect(
-        find.textContaining('Background profil hanya untuk pengguna Premium'),
+        find.textContaining('Background profil hanya untuk pengguna VIP'),
         findsOneWidget,
       );
-      expect(find.text('Buka Premium'), findsOneWidget);
+      expect(find.text('Buka VIP'), findsOneWidget);
       await ketuk(tester, find.text('Tutup'));
       expect(tester.takeException(), isNull);
     });

@@ -13,6 +13,7 @@ import '../widgets/avatar_frame.dart';
 import '../widgets/beranda_pilihan.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_kyora.dart';
+import '../widgets/lencana_vip.dart';
 import 'browse_screen.dart';
 import 'chat_manager_screen.dart';
 import 'detail_screen.dart';
@@ -525,10 +526,10 @@ class _PremiumBanner extends StatelessWidget {
     final habis = !aktif && user.premiumUntil > 0;
     final sisa = user.premiumUntil > 0 ? _sisa(user.premiumUntil) : '';
     final judulBanner = aktif
-        ? 'Premium aktif'
+        ? 'VIP aktif'
         : habis
-        ? 'Premium sudah habis'
-        : 'Kyora Premium';
+        ? 'VIP sudah habis'
+        : 'Kyora VIP';
     final baris = aktif
         ? (sisa.isEmpty ? 'Semua fitur terbuka' : 'Sisa $sisa')
         : habis
@@ -537,7 +538,7 @@ class _PremiumBanner extends StatelessWidget {
     final ajakan = aktif
         ? 'Perpanjang kapan saja'
         : habis
-        ? 'Aktifkan lagi fitur Premium'
+        ? 'Aktifkan lagi fitur VIP'
         : '3x XP, centang biru, dan lainnya';
     final tombol = aktif
         ? 'Tambah'
@@ -554,7 +555,7 @@ class _PremiumBanner extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
           child: Row(
             children: [
-              const LencanaPremium(),
+              const LencanaVip(besar: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -606,79 +607,6 @@ class _PremiumBanner extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Kartu miring bertuliskan PRO dengan mahkota emas di atasnya.
-class LencanaPremium extends StatelessWidget {
-  const LencanaPremium({super.key});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 56,
-    height: 52,
-    child: Stack(
-      children: [
-        Positioned(
-          left: 2,
-          right: 2,
-          bottom: 4,
-          child: Transform.rotate(
-            angle: -.18,
-            child: Container(
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF6D4AE8), Color(0xFFB45AC8)],
-                ),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFFC93C), width: 1.5),
-              ),
-              child: const Text(
-                'PRO',
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  color: Color(0xFFFFE08A),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const Positioned(
-          left: 17,
-          top: 0,
-          child: CustomPaint(size: Size(22, 15), painter: _Mahkota()),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Mahkota extends CustomPainter {
-  const _Mahkota();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final jalur = Path()
-      ..moveTo(0, h * .2)
-      ..lineTo(w * .28, h * .55)
-      ..lineTo(w * .5, 0)
-      ..lineTo(w * .72, h * .55)
-      ..lineTo(w, h * .2)
-      ..lineTo(w * .86, h)
-      ..lineTo(w * .14, h)
-      ..close();
-    canvas.drawPath(jalur, Paint()..color = const Color(0xFFFFC93C));
-  }
-
-  @override
-  bool shouldRepaint(_Mahkota oldDelegate) => false;
 }
 
 final ButtonStyle _gayaTombolHeader = IconButton.styleFrom(

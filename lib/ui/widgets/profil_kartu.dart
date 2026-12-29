@@ -8,13 +8,13 @@ import '../../state/app_state.dart';
 import '../screens/afinitas_screen.dart';
 import '../screens/chat_manager_screen.dart';
 import '../screens/clan_screen.dart';
-import '../screens/home_screen.dart' show LencanaPremium;
 import '../screens/kyroom_screen.dart';
 import '../screens/profile_screen.dart' show CollectionScreen;
 import '../theme.dart';
 import 'avatar_frame.dart';
 import 'common.dart';
 import 'ikon_kyora.dart';
+import 'lencana_vip.dart';
 import 'level.dart';
 import 'profile_backdrop.dart';
 import 'tag_user.dart';
@@ -336,10 +336,10 @@ class _KartuPremium extends StatelessWidget {
     final sampai = user.premiumUntil;
     final habis = !aktif && sampai > 0;
     final judul = aktif
-        ? 'Premium aktif'
+        ? 'VIP aktif'
         : habis
-        ? 'Premium sudah habis'
-        : 'Kyora Premium';
+        ? 'VIP sudah habis'
+        : 'Kyora VIP';
     var keterangan = aktif ? 'Semua fitur terbuka' : 'Mulai Rp5.000';
     if (sampai > 0) {
       final t = DateTime.fromMillisecondsSinceEpoch(sampai);
@@ -364,7 +364,7 @@ class _KartuPremium extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const LencanaPremium(),
+              const LencanaVip(besar: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
