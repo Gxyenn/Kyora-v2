@@ -3,7 +3,6 @@ name: Flutter analyzer, tests & APK
 on:
   push:
     branches: [main, 'feat/**']
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,7 @@ concurrency:
 jobs:
   analyze:
     name: Format, analyzer & tests
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, kyora-vps]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -61,7 +60,7 @@ jobs:
     name: Android APK (release)
     needs: analyze
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, kyora-vps]
     permissions:
       contents: write
     env:
