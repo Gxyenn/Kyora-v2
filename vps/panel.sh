@@ -7,8 +7,8 @@
 #      ./panel.sh                    menu utama
 #
 #  Di menu: panah ↑/↓ (atau j/k) untuk memilih, Enter untuk membuka, angka 1-9 untuk
-#  langsung memilih, q untuk kembali. Isinya: pengguna, Premium & gift, transaksi,
-#  blokir, admin, pengumuman & perawatan, server & domain, database & backup, setelan .env, dashboard.
+#  langsung memilih, q untuk kembali. Menu utama: Pengguna, VIP & Gift, Clan,
+#  Aplikasi, Server, Database & Backup, Setelan.
 #
 #  Tanpa dashboard:
 #      ./panel.sh --sekali                       cetak satu potret status lalu selesai
@@ -308,7 +308,7 @@ susun() {
 
   t "${C_TEBAL} DATA${C_MATI}"
   printf -v row ' Postgres %s   ·   pengguna terdaftar %s' "${PG_UKURAN:--}" "${PG_USER:--}"; t "$row"
-  printf -v row ' Premium  %s menunggu   ·   pendapatan bulan ini Rp%s' "$RING_PENDING" "$RING_PENDAPATAN"; t "$row"
+  printf -v row ' VIP      %s menunggu   ·   pendapatan bulan ini Rp%s' "$RING_PENDING" "$RING_PENDAPATAN"; t "$row"
   printf -v row ' QRIS %s   ·   backup %s   ·   skema %s' "$RING_QRIS" "$RING_BACKUP" "$RING_SKEMA"; t "$row"
   if [ "${LOG_ERR:-0}" -gt 0 ]; then
     printf -v row ' Log backend: %s%s baris error%s dalam 5 menit terakhir' "$C_MERAH" "$LOG_ERR" "$C_MATI"
@@ -318,7 +318,7 @@ susun() {
   t "$row"
   while IFS= read -r b; do [ -n "$b" ] && t "   ${C_REDUP}${b}${C_MATI}"; done <<<"${LOG_AKHIR:-}"
   garis
-  t " ${C_TEBAL}q${C_MATI} menu   ${C_TEBAL}a${C_MATI} alamat  ${C_TEBAL}r${C_MATI} restart  ${C_TEBAL}l${C_MATI} log  ${C_TEBAL}b${C_MATI} backup  ${C_TEBAL}s${C_MATI} run SQL  ${C_TEBAL}e${C_MATI} .env  ${C_TEBAL}c${C_MATI} DNS"
+  t " ${C_TEBAL}q${C_MATI} menu  ${C_TEBAL}a${C_MATI} domain/IP  ${C_TEBAL}r${C_MATI} restart  ${C_TEBAL}l${C_MATI} log  ${C_TEBAL}b${C_MATI} backup  ${C_TEBAL}s${C_MATI} migrasi & SQL baru  ${C_TEBAL}e${C_MATI} setelan  ${C_TEBAL}c${C_MATI} cek DNS"
 }
 
 gambar() {
@@ -451,7 +451,7 @@ menu_log() {
 
 
 sql_jalan() {
-  printf '%sRun SQL%s  (git pull → sql/ baru → migrasi → restart backend)\n\n' "$C_TEBAL" "$C_MATI"
+  printf '%sMigrasi & SQL baru%s  (git pull → sql/ baru → migrasi → restart backend)\n\n' "$C_TEBAL" "$C_MATI"
   printf '  Berkas SQL baru diletakkan di folder sql/ repo. Berkas yang sudah pernah\n'
   printf '  diterapkan tidak dijalankan ulang (dicatat di public.skema_terpasang).\n\n'
   bash "$DIR/sql-jalan.sh"
@@ -738,7 +738,7 @@ kirim() { # kirim "pesan sukses" METODE JALUR [json]
 daftar() { # daftar "$json" 'ekspresi_id' 'ekspresi_label'
   # Satu baris JSON yang bentuknya tak terduga TIDAK boleh mematikan seluruh menu.
   # Dulu `"|".join([...])` di ekspresi id melempar TypeError begitu backend mengirim
-  # `public_id` sebagai angka (bigint), dan menu Premium/Blokir langsung mati dengan
+  # `public_id` sebagai angka (bigint), dan menu VIP/Blokir langsung mati dengan
   # traceback. Sekarang setiap medan dipaksa jadi teks, dan baris yang gagal dievaluasi
   # tetap ditampilkan (kosong) supaya sisanya masih bisa dipilih.
   ID=(); LABEL=()
@@ -772,7 +772,7 @@ cari_pengguna() { # pilih satu pengguna → UID_ UNAMA UEMAIL UPUB
   read -r -p "  Cari: " q || return 1
   r="$(api GET "/users?q=$(uri "$q")")" || { jeda; return 1; }
   daftar "$r" '"|".join(str(x.get(k) or "") for k in ("id","email","public_id","name"))' \
-    '"#%s  %s%s%s" % (x.get("public_id") or "-", x.get("name") or "-", "  ★premium" if x.get("premium_aktif") else "", "  ["+x["role"]+"]" if x.get("role")=="admin" else "")'
+    '"#%s  %s%s%s" % (x.get("public_id") or "-", x.get("name") or "-", "  ★VIP" if x.get("premium_aktif") else "", "  ["+x["role"]+"]" if x.get("role")=="admin" else "")'
   [ "${#ID[@]}" -gt 0 ] || { echo "  Tidak ada pengguna yang cocok."; jeda; return 1; }
   pilih "Hasil pencarian" "${LABEL[@]}" || return 1
   IFS='|' read -r UID_ UEMAIL UPUB UNAMA <<<"${ID[$PILIH]}"
@@ -780,10 +780,10 @@ cari_pengguna() { # pilih satu pengguna → UID_ UNAMA UEMAIL UPUB
 
 beri_premium() { # ke UID_
   local h
-  minta_angka h "Berapa hari Premium untuk $UNAMA" 1 3650 || return 1
-  kirim "$UNAMA mendapat $h hari Premium." POST /panel/premium "$(js "user_id=$UID_" "days:=$h")"
+  minta_angka h "Berapa hari VIP untuk $UNAMA" 1 3650 || return 1
+  kirim "$UNAMA mendapat $h hari VIP." POST /panel/premium "$(js "user_id=$UID_" "days:=$h")"
 }
-cabut_premium() { yakin "Hapus SEMUA Premium milik $UNAMA?" && kirim "Premium dihapus." POST /premium/revoke "$(js "user_id=$UID_")"; }
+cabut_premium() { yakin "Hapus SEMUA VIP milik $UNAMA?" && kirim "VIP dihapus." POST /premium/revoke "$(js "user_id=$UID_")"; }
 # ------------------------------------------------------------- gift Kyrstal ---
 KYRSTAL_MAKS=1000000000000   # sama dengan batas /kyrstal/gift di backend
 
@@ -853,8 +853,8 @@ jadikan_admin() {
 
 menu_pengguna() {
   while cari_pengguna; do
-    while pilih "$UNAMA  #${UPUB:--}  $UEMAIL" "Beri Premium (gift)" "Cabut Premium" "Kirim Kyrstal" \
-        "Mute akun (kunci chat & komentar)" "Buka mute" "Blokir akun" "Buka blokir" "Jadikan admin" "Cabut admin"; do
+    while pilih "$UNAMA  #${UPUB:--}  $UEMAIL" "Beri VIP" "Cabut VIP" "Kirim Kyrstal" \
+        "Mute akun" "Buka mute" "Blokir akun" "Buka blokir" "Jadikan admin" "Cabut admin"; do
       case "$PILIH" in
         0) beri_premium ;;
         1) cabut_premium ;;
@@ -871,11 +871,21 @@ menu_pengguna() {
   done
 }
 
-# -------------------------------------------------------------- premium & gift ---
+menu_pengguna_utama() {
+  while pilih "Pengguna" "Cari pengguna" "Blokir & mute" "Admin"; do
+    case "$PILIH" in
+      0) menu_pengguna ;;
+      1) menu_blokir ;;
+      2) menu_admin ;;
+    esac
+  done
+}
+
+# ------------------------------------------------------------------ VIP & gift ---
 gift_semua() {
   local h
-  minta_angka h "Berapa hari Premium untuk SEMUA pengguna" 1 365 || return 1
-  yakin "Beri $h hari Premium ke SEMUA akun?" && kirim "Semua akun mendapat $h hari Premium." \
+  minta_angka h "Berapa hari VIP untuk SEMUA pengguna" 1 365 || return 1
+  yakin "Beri $h hari VIP ke SEMUA akun?" && kirim "Semua akun mendapat $h hari VIP." \
     POST /panel/premium "$(js "semua:=true" "days:=$h")"
 }
 
@@ -890,7 +900,7 @@ print(json.dumps([x for x in d if x.get("kind")!="announcement"]))')"
   [ "${#ID[@]}" -gt 0 ] || { echo "  Belum ada room Chat Global."; return 1; }
   pilih "Giveaway di room mana?" "${LABEL[@]}" || return 1
   local room="${ID[$PILIH]}"
-  minta_angka h "Hari Premium per orang" 1 30 || return 1
+  minta_angka h "Hari VIP per orang" 1 30 || return 1
   minta_angka n "Jumlah pemenang (yang paling cepat klaim)" 1 100 || return 1
   read -r -p "  Pesan (boleh kosong): " pesan || true
   yakin "Kirim giveaway $h hari untuk $n orang?" || return 1
@@ -901,7 +911,7 @@ d=json.load(sys.stdin); print((d.get("user") or d).get("id",""))')"
   total=$(( h*n + (h*n+1)/2 ))   # sama dengan potongan gift di server
   api POST /panel/premium "$(js "user_id=$saya" "days:=$total")" >/dev/null || return 1
   if ! kirim "Giveaway terkirim." POST /premium/gift "$(js "room=$room" "days:=$h" "slots:=$n" "message=$pesan")"; then
-    echo "  Catatan: akun pemilik sudah diberi $total hari Premium untuk biaya giveaway."; return 1
+    echo "  Catatan: akun pemilik sudah diberi $total hari VIP untuk biaya giveaway."; return 1
   fi
 }
 
@@ -910,10 +920,10 @@ daftar_premium() {
   r="$(api GET /premium/subscribers)" || { jeda; return 1; }
   daftar "$r" '"|".join([x["user_id"],"",x.get("public_id") or "",x.get("name") or "-"])' \
     '"%s  %s  · %s" % (x.get("name"), "sisa %d hari" % x["remaining_days"] if x["active"] else "habis", tgl(x["until"]))'
-  [ "${#ID[@]}" -gt 0 ] || { echo "  Belum ada pengguna Premium."; jeda; return 0; }
-  pilih "Pelanggan Premium" "${LABEL[@]}" || return 0
+  [ "${#ID[@]}" -gt 0 ] || { echo "  Belum ada pengguna VIP."; jeda; return 0; }
+  pilih "Pelanggan VIP" "${LABEL[@]}" || return 0
   IFS='|' read -r UID_ UEMAIL UPUB UNAMA <<<"${ID[$PILIH]}"
-  pilih "$UNAMA" "Tambah hari Premium" "Cabut Premium" || return 0
+  pilih "$UNAMA" "Tambah hari VIP" "Cabut VIP" || return 0
   case "$PILIH" in 0) beri_premium ;; 1) cabut_premium ;; esac
   jeda
 }
@@ -985,19 +995,19 @@ transaksi() {
       echo "  Tidak ada pengajuan yang menunggu."
       return 0
     fi
-    pilih "Pengajuan Premium menunggu" "${LABEL[@]}" || return 0
+    pilih "Pengajuan VIP menunggu" "${LABEL[@]}" || return 0
     id="${ID[$PILIH]}"
     url="$(json_ambil "$r" "$id" proof_url)"
     printf '\n  %s\n' "${LABEL[$PILIH]}"
     printf '  ID pengguna: %s\n' "$(json_ambil "$r" "$id" user_id)"
     printf '  Durasi     : %s hari\n' "$(json_ambil "$r" "$id" duration_days)"
     printf '  Catatan    : %s\n\n' "$(json_ambil "$r" "$id" note)"
-    pilih "Aksi" "Setujui (aktifkan Premium)" "Tolak (simpan alasan)" "Lihat bukti bayar" "Kembali" || continue
+    pilih "Aksi" "Setujui (aktifkan VIP)" "Tolak (simpan alasan)" "Lihat bukti bayar" "Kembali" || continue
     case "$PILIH" in
       0)
-        yakin "Setujui pengajuan ini dan aktifkan Premium?" || continue
+        yakin "Setujui pengajuan ini dan aktifkan VIP?" || continue
         api POST /premium/requests/decide "$(js "id=$id" "approve:=true")" >/dev/null \
-          && printf '  %sok%s Pengajuan disetujui; Premium pengguna sudah aktif.\n' "$C_HIJAU" "$C_MATI"
+          && printf '  %sok%s Pengajuan disetujui; VIP pengguna sudah aktif.\n' "$C_HIJAU" "$C_MATI"
         jeda ;;
       1)
         read -r -p "  Alasan penolakan [Bukti pembayaran tidak valid]: " alasan || true
@@ -1014,7 +1024,7 @@ transaksi() {
 
 riwayat_transaksi() {
   local r
-  while pilih "Riwayat transaksi Premium" "Menunggu" "Berhasil" "Ditolak" "Semua"; do
+  while pilih "Riwayat transaksi VIP" "Menunggu" "Berhasil" "Ditolak" "Semua"; do
     local st=(pending approved rejected all)
     r="$(api GET "/premium/requests?status=${st[$PILIH]}")" || { jeda; continue; }
     daftar "$r" 'x["id"]' '"%s  %s  Rp%s  %s  %s" % (tgl(x["created_at"]), x["name"], x["amount"], x["package_name"], x["status"])'
@@ -1105,7 +1115,7 @@ print("  Status   : %s" % ("QRIS sendiri" if d.get("custom") else "QRIS bawaan")
   printf '\n  %sPenting:%s QRIS statis hanya menyimpan identitas merchant. Nominal TIDAK disimpan\n' "$C_KUNING" "$C_MATI"
   printf '  di QRIS ini; server membuat QRIS dinamis per paket (tag 01=12 + nominal tag 54 + CRC).\n'
   printf '  Periksa nama merchant dan kota di atas sudah benar sebelum dipakai pembeli.\n\n'
-  printf '  Daftar paket (bawaan + tambahan dari Kelola Premium):\n'
+  printf '  Daftar paket (bawaan + tambahan dari Kelola VIP):\n'
   sql_pg "SELECT id, name, price, duration_days, 'bawaan' AS jenis FROM public.packages
           UNION ALL
           SELECT c->>'id', c->>'name', (c->>'price')::int, (c->>'duration_days')::int, 'tambahan'
@@ -1153,20 +1163,20 @@ print(n("jendela_gift_hari",7,1,30),
       catatan="  (setelan belum terbaca · memakai nilai bawaan)"
     fi
     local rjt; rjt="$(printf '%02d.00' "$rj")"
-    pilih "$(printf 'Limit & Reset — batas klaim\\n  Angka di kanan = nilai sekarang · reset %02d.00 WIB%s' "$rj" "$catatan")" \
+    pilih "$(printf 'Limit & reset — batas klaim\\n  Angka di kanan = nilai sekarang · reset %02d.00 WIB%s' "$rj" "$catatan")" \
         "Hitungan limit diulang tiap · ${jg} hari" \
         "Batas klaim per akun · ${kh} hari" \
         "Jam reset harian · ${rjt} WIB" \
-        "Klaim ditutup bila Premium ≥ · $([ "$km" -eq 0 ] && echo nonaktif || echo "$km hari")" \
+        "Klaim ditutup bila VIP ≥ · $([ "$km" -eq 0 ] && echo nonaktif || echo "$km hari")" \
         "Lihat jam reset berikutnya" || return 0
     case "$PILIH" in
       0) tanya_angka baru "Hitungan limit diulang tiap berapa hari" "Berlaku untuk klaim giveaway. Bawaan 7 hari." 1 30 || { jeda; continue; }
          setelan gift_limits "jendela_gift_hari:=$baru" ;;
-      1) tanya_angka baru "Batas klaim per akun" "Paling banyak hari Premium yang boleh diterima satu akun per hitungan." 1 365 || { jeda; continue; }
+      1) tanya_angka baru "Batas klaim per akun" "Paling banyak hari VIP yang boleh diterima satu akun per hitungan." 1 365 || { jeda; continue; }
          setelan gift_limits "klaim_hari:=$baru" ;;
       2) tanya_angka baru "Jam reset harian (WIB)" "Berlaku untuk semua batas di atas. 6 = pukul 06.00 WIB." 0 23 || { jeda; continue; }
          setelan gift_limits "reset_jam:=$baru" ;;
-      3) tanya_angka baru "Klaim ditutup bila sisa Premium mencapai (hari)" "Misal 30: yang masih punya Premium 30 hari ke atas tidak bisa klaim; di bawah itu hanya mengisi sampai 30 hari. 0 = tidak pernah ditutup." 0 3650 || { jeda; continue; }
+      3) tanya_angka baru "Klaim ditutup bila sisa VIP mencapai (hari)" "Misal 30: yang masih punya VIP 30 hari ke atas tidak bisa klaim; di bawah itu hanya mengisi sampai 30 hari. 0 = tidak pernah ditutup." 0 3650 || { jeda; continue; }
          setelan gift_limits "premium_maks_hari:=$baru" ;;
       4) python3 -I -c 'import sys,datetime as dt
 rj,jg,kh,km=map(int,sys.argv[1:5])
@@ -1177,7 +1187,7 @@ print("  Batas yang berlaku sekarang:")
 print("    Gift pribadi    : tanpa batas hari & kiriman")
 print("    Giveaway        : maks 30 hari per orang, tanpa batas kiriman")
 print("    Klaim           : maks %d hari, hitungan diulang tiap %d hari" % (kh, jg))
-print("    Klaim tutup     : %s" % ("tidak pernah" if km == 0 else "bila sisa Premium %d hari atau lebih" % km))
+print("    Klaim tutup     : %s" % ("tidak pernah" if km == 0 else "bila sisa VIP %d hari atau lebih" % km))
 for nama,n in (("Limit",jg),):
     blok=n*86400000
     geser=(7-rj)*3600000
@@ -1191,7 +1201,7 @@ for nama,n in (("Limit",jg),):
 # ------------------------------------------------------- hadiah naik level ---
 # Hanya DUA angka, disimpan di app_settings.reward_level dan langsung berlaku (cache backend ≤15 dtk):
 #   kyrstal_per_level   — Kyrstal tiap naik 1 level TONTONAN; gift/giveaway tidak memberi Kyrstal (bawaan 250).
-#   level_per_hari_gift — level yang didapat PEMBERI tiap 1 hari Premium yang diberikan (bawaan 3).
+#   level_per_hari_gift — level yang didapat PEMBERI tiap 1 hari VIP yang diberikan (bawaan 3).
 hadiah_level() {
   local r v kp lp baru catatan
   while true; do
@@ -1213,11 +1223,11 @@ print(n("kyrstal_per_level",250,100000), n("level_per_hari_gift",3,100))' 2>/dev
     if [[ "$v" =~ ^[0-9]+\ [0-9]+$ ]]; then read -r kp lp <<<"$v"; else catatan="  (setelan belum terbaca · memakai nilai bawaan)"; fi
     pilih "$(printf 'Hadiah naik level\n  Angka di kanan = nilai sekarang%s' "$catatan")" \
         "Kyrstal tiap naik 1 level (tonton) · ${kp}" \
-        "Level untuk pemberi tiap 1 hari Premium · ${lp}" || return 0
+        "Level untuk pemberi tiap 1 hari VIP · ${lp}" || return 0
     case "$PILIH" in
       0) tanya_angka baru "Kyrstal tiap naik 1 level" "Hanya untuk tonton (gift/giveaway tanpa Kyrstal). Bawaan 30. 0 = tanpa Kyrstal." 0 100000 || { jeda; continue; }
          setelan reward_level "kyrstal_per_level:=$baru" ;;
-      1) tanya_angka baru "Level yang didapat pemberi per 1 hari Premium" "Tiap hari Premium yang diberikan lewat giveaway. Bawaan 3. 0 = tanpa bonus level." 0 100 || { jeda; continue; }
+      1) tanya_angka baru "Level yang didapat pemberi per 1 hari VIP" "Tiap hari VIP yang diberikan lewat giveaway. Bawaan 3. 0 = tanpa bonus level." 0 100 || { jeda; continue; }
          setelan reward_level "level_per_hari_gift:=$baru" ;;
     esac
     jeda
@@ -1225,21 +1235,30 @@ print(n("kyrstal_per_level",250,100000), n("level_per_hari_gift",3,100))' 2>/dev
 }
 
 menu_premium() {
-  while pilih "Premium & Gift" "Gift Premium ke satu pengguna" "Gift Premium ke SEMUA pengguna" \
-      "Giveaway klaim di Chat Global" "Daftar pelanggan Premium" \
-      "Pengajuan Premium (setujui/tolak)" "Riwayat transaksi" "Ganti / unggah QRIS" \
-      "Limit & Reset klaim" "Gift Kyrstal" "Hadiah naik level (Kyrstal & level gift)"; do
+  while pilih "VIP & Gift" "Gift" "Pelanggan VIP" "Transaksi" "QRIS" "Pengaturan"; do
     case "$PILIH" in
-      0) cari_pengguna || continue; beri_premium; jeda ;;
-      1) gift_semua; jeda ;;
-      2) giveaway; jeda ;;
-      3) daftar_premium ;;
-      4) transaksi ;;
-      5) riwayat_transaksi ;;
-      6) qris; jeda ;;
-      7) limit_gift ;;
-      8) gift_kyrstal ;;
-      9) hadiah_level ;;
+      0)
+        pilih "Gift" "Satu pengguna" "Semua pengguna" "Giveaway Chat Global" "Kyrstal" || continue
+        case "$PILIH" in
+          0) if cari_pengguna; then beri_premium; jeda; fi ;;
+          1) gift_semua; jeda ;;
+          2) giveaway; jeda ;;
+          3) gift_kyrstal ;;
+        esac ;;
+      1) daftar_premium ;;
+      2)
+        pilih "Transaksi" "Pengajuan (setujui / tolak)" "Riwayat" || continue
+        case "$PILIH" in
+          0) transaksi ;;
+          1) riwayat_transaksi ;;
+        esac ;;
+      3) qris; jeda ;;
+      4)
+        pilih "Pengaturan" "Limit & reset" "Hadiah naik level" || continue
+        case "$PILIH" in
+          0) limit_gift ;;
+          1) hadiah_level ;;
+        esac ;;
     esac
   done
 }
@@ -1247,7 +1266,7 @@ menu_premium() {
 # ------------------------------------------------------- blokir, mute & admin ---
 menu_blokir() {
   local r
-  while pilih "Blokir & Mute akun"       "Cari pengguna untuk di-mute (menit/jam/hari)"       "Daftar yang di-mute (buka mute)"       "Cari pengguna untuk diblokir"       "Daftar yang diblokir (buka blokir)"; do
+  while pilih "Blokir & mute" "Mute pengguna" "Daftar mute (buka mute)" "Blokir pengguna" "Daftar blokir (buka blokir)"; do
     case "$PILIH" in
       0) cari_pengguna && { mute_akun; jeda; } ;;
       1) r="$(api GET /mutes)" || { jeda; continue; }
@@ -1301,7 +1320,7 @@ print(json.dumps({"key":os.environ["K"],"value":v}))')" || { echo "  Gagal menyi
 }
 
 perawatan() {
-  pilih "Mode perawatan" "Nyalakan" "Matikan" || return 0
+  pilih "Perawatan" "Nyalakan" "Matikan" || return 0
   if [ "$PILIH" = 1 ]; then setelan maintenance "enabled:=false"; return; fi
   local pesan="" jam
   read -r -p "  Pesan untuk pengguna (kosong = bawaan): " pesan || true
@@ -1346,8 +1365,8 @@ masukan() {
 }
 
 menu_aplikasi() {
-  while pilih "Aplikasi" "Mode perawatan" "Popup pengumuman" "Notifikasi ke semua pengguna" \
-      "Tautan donasi" "Masukan pengguna"; do
+  while pilih "Aplikasi" "Perawatan" "Popup pengumuman" "Notifikasi" \
+      "Donasi" "Masukan"; do
     case "$PILIH" in
       0) perawatan ;;
       1) popup_umum ;;
@@ -1393,27 +1412,30 @@ perbarui_backend() {
 
 menu_server() {
   # Hanya urusan server di sini. Backup/SQL ada di "Database & Backup",
-  # .env & email ada di "Setelan (.env)" — tidak didobelkan lagi.
-  while pilih "Server & Domain" "Perbarui backend (backup → pull → migrasi → build → sehat)" \
-      "Status (dashboard real-time)" "Restart service" "Berhenti / mulai semua service" \
-      "Lihat log" "Ganti domain / IP" "Cek DNS domain" "Diagnosa (cek cepat)"; do
+  # .env ada di "Setelan" — tidak didobelkan lagi.
+  while pilih "Server" "Status" "Perbarui backend" "Restart service" \
+      "Berhenti / mulai semua" "Lihat log" "Domain / IP" "Diagnosa"; do
     case "$PILIH" in
-      0) perbarui_backend ;;
-      1) dashboard; trap 'printf "\033[?25h\033[0m\n"' EXIT ;;
-      2) menu_restart ;;
-      3) menu_berhenti_mulai ;;
-      4) menu_log ;;
-      5) ganti_alamat ;;
-      6) menu_cek_dns ;;
-      7) diagnosa ;;
+      0) dashboard; trap 'printf "\033[?25h\033[0m\n"' EXIT ;;
+      1) perbarui_backend; jeda ;;
+      2) menu_restart; jeda ;;
+      3) menu_berhenti_mulai; jeda ;;
+      4) menu_log; jeda ;;
+      5)
+        pilih "Domain / IP" "Ganti alamat" "Cek DNS" || continue
+        case "$PILIH" in
+          0) ganti_alamat ;;
+          1) menu_cek_dns ;;
+        esac
+        jeda ;;
+      6) diagnosa; jeda ;;
     esac
-    jeda
   done
 }
 
 menu_berhenti_mulai() {
-  pilih "Berhenti / mulai semua service" "Mulai semua (docker compose up -d)" \
-      "Berhenti semua (docker compose down, data tetap)" || return 0
+  pilih "Berhenti / mulai semua" "Mulai semua" \
+      "Berhenti semua (data tetap)" || return 0
   case "$PILIH" in
     0) dc up -d && echo "  Semua service dimulai." ;;
     1) yakin "Berhenti semua service? App tidak bisa diakses sampai dimulai lagi. Data TIDAK dihapus." \
@@ -1500,7 +1522,7 @@ jalankan_sql() {
   read -r -p "  SQL> " q || true
   [ -n "$q" ] || { echo "  Dibatalkan."; return 0; }
   if berbahaya "$q"; then
-    echo "  Perintah ini bisa MENGUBAH data. Disarankan backup dulu (menu Backup)."
+    echo "  Perintah ini bisa MENGUBAH data. Disarankan backup dulu (Database & Backup → Backup)."
     yakin "Tetap jalankan?" || return 0
   fi
   if [ "$target" = Postgres ]; then sql_pg "$q"; else sql_sqld "$q"; fi
@@ -1706,26 +1728,23 @@ menu_backup_drive() {
 }
 
 menu_database() {
-  while pilih "Database & Backup" \
-      "Backup (lokal / Google Drive)" \
-      "Jalankan SQL (Postgres)" \
-      "Jalankan SQL (sqld: chat, gift, transaksi)" \
-      "Jalankan berkas .sql (Postgres)" \
-      "Buka psql interaktif" \
-      "Ukuran tabel Postgres" \
-      "Media (database vs layanan luar, pindah & bersihkan)" \
-      "Run SQL (sql/ + migrasi + restart)"; do
+  while pilih "Database & Backup" "Backup" "SQL" "Migrasi & SQL baru" \
+      "Media" "Ukuran tabel"; do
     case "$PILIH" in
       0) menu_backup_drive ;;
-      1) jalankan_sql Postgres ;;
-      2) jalankan_sql sqld ;;
-      3) jalankan_berkas_sql ;;
-      4) dc exec db psql -U postgres -d postgres ;;
-      5) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20" ;;
-      6) bash "$DIR/media.sh" ;;
-      7) sql_jalan ;;
+      1)
+        pilih "SQL" "Postgres" "sqld" "Berkas .sql" "psql interaktif" || continue
+        case "$PILIH" in
+          0) jalankan_sql Postgres ;;
+          1) jalankan_sql sqld ;;
+          2) jalankan_berkas_sql ;;
+          3) dc exec db psql -U postgres -d postgres ;;
+        esac
+        jeda ;;
+      2) sql_jalan; jeda ;;
+      3) bash "$DIR/media.sh"; jeda ;;
+      4) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20"; jeda ;;
     esac
-    jeda
   done
 }
 # ------------------------------------------------------------------ setelan env --
@@ -1844,7 +1863,7 @@ diagnosa() {
     if tabel_ada public.users; then
       cek_ok "Tabel public.users ada ($(sql_db 'select count(*) from public.users') baris)."
     else
-      cek_warn "Tabel public.users belum ada. Jalankan ./migrasi.sh (atau menu Database → Run SQL)."
+      cek_warn "Tabel public.users belum ada. Jalankan ./migrasi.sh (atau menu Database & Backup → Migrasi & SQL baru)."
     fi
   else
     cek_no "Postgres tidak menjawab. Cek container db dan POSTGRES_PASSWORD di .env."
@@ -1951,13 +1970,86 @@ for x in d.get("items") or []:
     t=(x.get("created_at") or "")[:16].replace("T"," ")
     print("  %s  %-16s %-18s oleh %s  %s" % (t, x.get("action"), (x.get("clan_name") or "-")[:18], x.get("actor"), (x.get("reason") or "")[:50]))'; }
 
+menu_clan_moderasi() {
+  local alasan=""
+  pilih "Moderasi clan" "Suspend" "Aktifkan" "Hapus arsip" "Hapus permanen" \
+      "Bersihkan clan terhapus" || return 0
+  if [ "$PILIH" = 4 ]; then
+    yakin "Hapus PERMANEN semua clan berstatus terhapus/dibubarkan dari database?" || return 0
+    kirim "Clan terhapus dibersihkan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=purge_dead")"
+    return 0
+  fi
+  local aksi label
+  case "$PILIH" in
+    0) aksi="suspend"; label="Suspend" ;;
+    1) aksi="activate"; label="Aktifkan" ;;
+    2) aksi="delete"; label="Hapus arsip" ;;
+    3) aksi="purge"; label="Hapus permanen" ;;
+  esac
+  cari_clan_panel || return 1
+  if [ "$aksi" = "activate" ]; then
+    alasan="Aktifkan kembali oleh admin"
+  else
+    read -r -p "  Alasan (boleh kosong): " alasan || true
+  fi
+  if [ "$aksi" = "activate" ]; then
+    yakin "Aktifkan kembali $CLAN_NAMA?" || return 0
+  else
+    yakin "$label clan $CLAN_NAMA? Anggota akan dikeluarkan." || return 0
+  fi
+  kirim "Aksi clan dijalankan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=$aksi" "clan_id=$CLAN_ID" "reason=$alasan")"
+}
+
+clan_ekonomi_pengaturan() {
+  local r
+  r="$(api GET /panel/clan/settings)" || return 1
+  printf '%s' "$r" | python3 -I -c 'import json,sys
+s=(json.load(sys.stdin) or {}).get("settings") or {}
+for k,label in (("create_cost_kyrstal","Biaya buat clan (Kyrstal)"),("create_min_level","Level minimum buat clan"),("daily_base_limit","Batas harian dasar"),("daily_grade_bonus","Bonus grade harian"),("gacha_cost_single","Biaya gacha 1x (Kyrstal)"),("gacha_cost_ten","Biaya gacha 10x (Kyrstal)"),("pity_legendary","Pity Legendary (pull)"),("pity_mythic","Pity Mythic (pull)")):
+    print("  %-28s : %s" % (label, s.get(k)))'
+  local a="" b="" c="" d="" e="" f="" g="" h="" isi
+  read -r -p "  Biaya buat clan, Kyrstal (kosong = tetap): " a || true
+  read -r -p "  Level minimum buat clan (kosong = tetap): " b || true
+  read -r -p "  Batas harian dasar (kosong = tetap): " c || true
+  read -r -p "  Bonus grade harian (kosong = tetap): " d || true
+  read -r -p "  Biaya gacha 1x, Kyrstal (kosong = tetap): " e || true
+  read -r -p "  Biaya gacha 10x, Kyrstal (kosong = tetap): " f || true
+  read -r -p "  Pity Legendary, pull (kosong = tetap): " g || true
+  read -r -p "  Pity Mythic, pull (kosong = tetap): " h || true
+  isi="$(js "create_cost_kyrstal=$a" "create_min_level=$b" "daily_base_limit=$c" "daily_grade_bonus=$d" "gacha_cost_single=$e" "gacha_cost_ten=$f" "pity_legendary=$g" "pity_mythic=$h")" || return 1
+  yakin "Simpan pengaturan ekonomi & gacha?" && \
+    kirim "Pengaturan clan disimpan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=update_settings" "settings:=$isi")"
+}
+
+clan_gacha_katalog() {
+  local r qclan=""
+  read -r -p "  ID clan (kosong = statistik semua clan): " qclan || true
+  if [ -n "$qclan" ]; then
+    r="$(api GET "/panel/clan/gacha?clan_id=$(uri "$qclan")")" || return 1
+  else
+    r="$(api GET /panel/clan/gacha)" || return 1
+  fi
+  printf '%s' "$r" | python3 -I -c 'import json,sys
+d=json.load(sys.stdin); s=d.get("stats") or {}
+print("  Total pull       : %s (baris pity %s)" % (s.get("total_pulls",0), s.get("pity_rows",0)))
+print("  Item aktif       : %s" % s.get("active_items",0))
+print("  Item dimiliki    : %s" % s.get("inventory_count",0))
+print("  Riwayat terbaru  : %s pull (duplikat %s, refund %s Kyrstal)" % (s.get("recent_pulls",0), s.get("recent_duplicates",0), s.get("recent_refund_kyrstal",0)))
+rc=s.get("recent_rarity") or {}
+print("  Rarity (recent)  : C %s | R %s | E %s | L %s | M %s" % (rc.get("C",0), rc.get("R",0), rc.get("E",0), rc.get("L",0), rc.get("M",0)))
+print("  Katalog item:")
+for x in d.get("items") or []:
+    print("    %-14s %-6s %-3s w=%-3s ikon=%-8s %s" % (x.get("id"), x.get("kind"), x.get("rarity"), x.get("weight",1), x.get("icon") or "-", x.get("name")))
+print("  Riwayat terbaru:")
+for x in d.get("recent") or []:
+    t=(x.get("created_at") or "")[:16].replace("T"," ")
+    print("    %s  %-3s %-26s dup=%s refund=%s" % (t, x.get("rarity"), (x.get("item_name") or x.get("item_id") or "-")[:26], x.get("is_duplicate"), x.get("refund_kyrstal",0)))'
+}
+
 menu_clan() {
   local r hasil pilih=""
-  while pilih "Clan" "Statistik keseluruhan clan" "Daftar & pencarian clan" \
-      "Detail clan & anggota" "Riwayat transaksi kas" "Riwayat aktivitas clan" \
-      "Moderasi clan (suspend / aktifkan)" "Hapus / suspend clan (cepat)" \
-      "Pengaturan ekonomi & gacha" "Katalog item & statistik gacha" "Audit log tindakan administrator" \
-      "Bersihkan semua clan terhapus (permanen)"; do
+  while pilih "Clan" "Statistik" "Daftar & cari" "Detail & anggota" \
+      "Riwayat kas" "Riwayat aktivitas" "Moderasi" "Ekonomi & gacha" "Audit log"; do
     case "$PILIH" in
       0)
         r="$(api GET /panel/clan/stats)" || { jeda; continue; }
@@ -1994,75 +2086,16 @@ print("  Total gacha pull  : %s" % d.get("total_gacha_pulls",0))' ;;
         cari_clan_panel || { jeda; continue; }
         r="$(api GET "/panel/clan/activity?id=$(uri "$CLAN_ID")&limit=100")" || { jeda; continue; }
         clan_activity_tampil "$r" ;;
-      5)
-        cari_clan_panel || { jeda; continue; }
-        pilih "Moderasi clan" "Suspend clan" "Aktifkan kembali clan" || { jeda; continue; }
-        if [ "$PILIH" = 0 ]; then
-          local alasan=""
-          read -r -p "  Alasan suspend: " alasan || true
-          [ -n "$alasan" ] || { echo "  Alasan wajib."; jeda; continue; }
-          yakin "Suspend $CLAN_NAMA? Semua anggota akan dikeluarkan." && \
-            kirim "Clan di-suspend." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=suspend" "clan_id=$CLAN_ID" "reason=$alasan")"
-        else
-          yakin "Aktifkan kembali $CLAN_NAMA?" && \
-            kirim "Clan diaktifkan kembali." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=activate" "clan_id=$CLAN_ID" "reason=Aktifkan kembali oleh admin")"
-        fi ;;
+      5) menu_clan_moderasi ;;
       6)
-        cari_clan_panel || { jeda; continue; }
-        pilih "Mau diapakan?" "Hapus PERMANEN (hilang dari app & panel)" "Suspend clan" "Hapus biasa (arsip, disembunyikan)" || { jeda; continue; }
-        local alasan="" aksi="purge"
-        [ "$PILIH" = 1 ] && aksi="suspend"
-        [ "$PILIH" = 2 ] && aksi="delete"
-        read -r -p "  Alasan (boleh kosong): " alasan || true
-        yakin "$aksi → $CLAN_NAMA ? Anggota akan dikeluarkan." || { jeda; continue; }
-        kirim "Aksi clan dijalankan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=$aksi" "clan_id=$CLAN_ID" "reason=$alasan")" ;;
+        pilih "Ekonomi & gacha" "Pengaturan" "Katalog & statistik" || continue
+        case "$PILIH" in
+          0) clan_ekonomi_pengaturan ;;
+          1) clan_gacha_katalog ;;
+        esac ;;
       7)
-        r="$(api GET /panel/clan/settings)" || { jeda; continue; }
-        printf '%s' "$r" | python3 -I -c 'import json,sys
-s=(json.load(sys.stdin) or {}).get("settings") or {}
-for k in ("create_cost_kyrstal","create_min_level","daily_base_limit","daily_grade_bonus","gacha_cost_single","gacha_cost_ten","pity_legendary","pity_mythic"):
-    print("  %-20s : %s" % (k, s.get(k)))'
-        local a="" b="" c="" d="" e="" f="" g="" h="" isi
-        read -r -p "  create_cost_kyrstal (kosong = tetap): " a || true
-        read -r -p "  create_min_level (kosong = tetap): " b || true
-        read -r -p "  daily_base_limit (kosong = tetap): " c || true
-        read -r -p "  daily_grade_bonus (kosong = tetap): " d || true
-        read -r -p "  gacha_cost_single (kosong = tetap): " e || true
-        read -r -p "  gacha_cost_ten (kosong = tetap): " f || true
-        read -r -p "  pity_legendary (kosong = tetap): " g || true
-        read -r -p "  pity_mythic (kosong = tetap): " h || true
-        isi="$(js "create_cost_kyrstal=$a" "create_min_level=$b" "daily_base_limit=$c" "daily_grade_bonus=$d" "gacha_cost_single=$e" "gacha_cost_ten=$f" "pity_legendary=$g" "pity_mythic=$h")" || { jeda; continue; }
-        yakin "Simpan pengaturan ekonomi & gacha?" && \
-          kirim "Pengaturan clan disimpan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=update_settings" "settings:=$isi")" ;;
-      8)
-        local qclan=""
-        read -r -p "  ID clan (kosong = statistik semua clan): " qclan || true
-        if [ -n "$qclan" ]; then
-          r="$(api GET "/panel/clan/gacha?clan_id=$(uri "$qclan")")" || { jeda; continue; }
-        else
-          r="$(api GET /panel/clan/gacha)" || { jeda; continue; }
-        fi
-        printf '%s' "$r" | python3 -I -c 'import json,sys
-d=json.load(sys.stdin); s=d.get("stats") or {}
-print("  Total pull       : %s (baris pity %s)" % (s.get("total_pulls",0), s.get("pity_rows",0)))
-print("  Item aktif       : %s" % s.get("active_items",0))
-print("  Item dimiliki    : %s" % s.get("inventory_count",0))
-print("  Riwayat terbaru  : %s pull (duplikat %s, refund %s Kyrstal)" % (s.get("recent_pulls",0), s.get("recent_duplicates",0), s.get("recent_refund_kyrstal",0)))
-rc=s.get("recent_rarity") or {}
-print("  Rarity (recent)  : C %s | R %s | E %s | L %s | M %s" % (rc.get("C",0), rc.get("R",0), rc.get("E",0), rc.get("L",0), rc.get("M",0)))
-print("  Katalog item:")
-for x in d.get("items") or []:
-    print("    %-14s %-6s %-3s w=%-3s ikon=%-8s %s" % (x.get("id"), x.get("kind"), x.get("rarity"), x.get("weight",1), x.get("icon") or "-", x.get("name")))
-print("  Riwayat terbaru:")
-for x in d.get("recent") or []:
-    t=(x.get("created_at") or "")[:16].replace("T"," ")
-    print("    %s  %-3s %-26s dup=%s refund=%s" % (t, x.get("rarity"), (x.get("item_name") or x.get("item_id") or "-")[:26], x.get("is_duplicate"), x.get("refund_kyrstal",0)))' ;;
-      9)
         r="$(api GET '/panel/clan/audit?limit=100')" || { jeda; continue; }
         clan_audit_tampil "$r" ;;
-      10)
-        yakin "Hapus PERMANEN semua clan berstatus terhapus/dibubarkan dari database?" || { jeda; continue; }
-        kirim "Clan terhapus dibersihkan." POST /panel/clan/action "$(js "actor=$(clan_actor)" "action=purge_dead")" ;;
     esac
     jeda
   done
@@ -2072,21 +2105,16 @@ menu_utama() {
   trap 'printf "\033[?25h\033[0m\n"' EXIT
   trap ':' INT
   siapkan_panel
-  while pilih "KYORA PANEL  ·  $(env_ambil PUBLIC_URL)" "Cari pengguna" "Premium & Gift" "Blokir & Mute akun" \
-      "Admin" "Clan" "Aplikasi (perawatan, pengumuman, notifikasi)" "Server & Domain" "Database & Backup" "Setelan (.env)" \
-      "Dashboard real-time" "Diagnosa (cek cepat)"; do
+  while pilih "KYORA PANEL  ·  $(env_ambil PUBLIC_URL)" "Pengguna" "VIP & Gift" "Clan" \
+      "Aplikasi" "Server" "Database & Backup" "Setelan"; do
     case "$PILIH" in
-      0) menu_pengguna ;;
+      0) menu_pengguna_utama ;;
       1) menu_premium ;;
-      2) menu_blokir ;;
-      3) menu_admin ;;
-      4) menu_clan ;;
-      5) menu_aplikasi ;;
-      6) menu_server ;;
-      7) menu_database ;;
-      8) menu_setelan ;;
-      9) dashboard; trap 'printf "\033[?25h\033[0m\n"' EXIT ;;
-      10) diagnosa; jeda ;;
+      2) menu_clan ;;
+      3) menu_aplikasi ;;
+      4) menu_server ;;
+      5) menu_database ;;
+      6) menu_setelan ;;
     esac
   done
 }

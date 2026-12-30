@@ -7,8 +7,8 @@
 #  • Belum terpasang → muncul formulir pemasangan (menu panah seperti panel):
 #    pilih sumber data (baru 0 data ATAU pulihkan backup pindah server), alamat,
 #    isi .env (otomatis terisi bila pakai backup ZIP), lalu pasang otomatis.
-#  • Sudah terpasang → langsung membuka panel kelola (pengguna, Premium, domain,
-#    restart, backup, SQL, setelan .env, dashboard).
+#  • Sudah terpasang → langsung membuka panel kelola (Pengguna, VIP & Gift, Clan,
+#    Aplikasi, Server, Database & Backup, Setelan).
 #
 #  Pilihan:
 #      ./start.sh --pasang               paksa tampilkan formulir pemasangan
@@ -34,7 +34,7 @@
 #      ./start.sh --sehat-sqld   periksa tulis ke sqld; nyalakan ulang bila macet
 #
 #  Batas gift & klaim:
-#      ./start.sh --limit        langsung buka menu Limit & Reset (tanpa lewat menu utama)
+#      ./start.sh --limit        langsung buka menu Limit & reset (tanpa lewat menu utama)
 #
 #  Gift Kyrstal (server sudah terpasang):
 #      ./start.sh --kyrstal              buka menu gift Kyrstal
@@ -120,7 +120,7 @@ ADA_LIMIT=0
 BAWAAN_JAM_RESET=6            # jam reset semua jendela limit (0–23 WIB)
 BAWAAN_JENDELA_GIFT=7         # panjang jendela limit gift (hari) — selaras Wibuku
 BAWAAN_KLAIM_HARI=30          # maks hari diterima per jendela klaim
-BAWAAN_PREMIUM_MAKS_HARI=30   # klaim/gift ditutup bila sisa Premium ≥ N hari (0 = nonaktif)
+BAWAAN_PREMIUM_MAKS_HARI=30   # klaim/gift ditutup bila sisa VIP ≥ N hari (0 = nonaktif)
 BAWAAN_STIKER_MAKS=30         # maks stiker per akun (URL disimpan di server)
 BAWAAN_FOTO_HARIAN=10         # maks foto chat per akun per hari (reset 00.00 WIB)
 POLA_LIMIT='^KYORA_(JAM_RESET|GIFT_JENDELA_HARI|PREMIUM_MAKS_HARI|KLAIM_HARI|STIKER_MAKS|FOTO_HARIAN)='
@@ -155,7 +155,7 @@ simpan_limit() {
   else
     echo "  Server belum terpasang; nilai dipakai saat ./start.sh memasang."
   fi
-  echo "  Catatan: angka yang diubah dari Panel (Premium & Gift → Limit & Reset) menang atas .env."
+  echo "  Catatan: angka yang diubah dari Panel (VIP & Gift → Pengaturan → Limit & reset) menang atas .env."
 }
 
 # Tulis nilai bawaan limit ke .env hanya untuk kunci yang BELUM ada. Idempoten: nilai yang
