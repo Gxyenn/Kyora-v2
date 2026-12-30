@@ -426,12 +426,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       ),
                     ),
                   ),
-                if (p.isPremium)
-                  const Positioned(
-                    right: 14,
-                    top: 14,
-                    child: LencanaVip(),
+                Positioned(
+                  right: 14,
+                  top: 14,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (p.isPremium) const LencanaVip(),
+                      if (_adaMenu(p, self: self)) ...[
+                        if (p.isPremium) const SizedBox(width: 8),
+                        _tombolTitikTiga(p, self: self),
+                      ],
+                    ],
                   ),
+                ),
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
@@ -509,16 +517,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _barisBadge(p),
           ),
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Text(
-              '·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·',
-              style: TextStyle(color: K.muted, fontSize: 10, letterSpacing: 2),
-            ),
-          ),
           if (p.bio.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: _bioSorot(p.bio),
             )
           else if (self)
@@ -565,19 +566,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ],
                   ],
                 ),
-                if (!self) ...[
-                  if (bolehMutePengguna(
-                    akuAdmin: app.user?.isAdmin ?? false,
-                    akuDeveloper: app.user?.isDeveloper ?? false,
-                    akuPemilik: AppConfig.isOwner(app.user?.email ?? ''),
-                    targetAdmin: p.isAdmin,
-                    targetDeveloper: p.isDeveloper,
-                    targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
-                  )) ...[
-                    const SizedBox(height: 12),
-                    _BarisMute(profile: p),
-                  ],
-                ],
               ],
             ),
           ),
@@ -585,6 +573,192 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       ),
     );
   }
+
+
+  bool _bolehMute(PublicProfile p) {
+    final app = context.read<AppState>();
+    return bolehMutePengguna(
+      akuAdmin: app.user?.isAdmin ?? false,
+      akuDeveloper: app.user?.isDeveloper ?? false,
+      akuPemilik: AppConfig.isOwner(app.user?.email ?? ''),
+      targetAdmin: p.isAdmin,
+      targetDeveloper: p.isDeveloper,
+      targetPemilik: p.isOwner || AppConfig.isOwner(p.email),
+    );
+  }
+
+  /// Menu titik tiga hanya tampil bila ada pilihan untuk sudut pandang ini.
+  bool _adaMenu(PublicProfile p, {required bool self}) {
+    if (self) return true;
+    final app = context.read<AppState>();
+    final f = _friend;
+    return _bolehMute(p) ||
+        (app.user?.isPremium ?? false) ||
+        (f?.isFriend ?? false) ||
+        (f?.canRequest ?? false);
+  }
+
+  Widget _tombolTitikTiga(PublicProfile p, {required bool self}) => Material(
+    color: Colors.black.withValues(alpha: .45),
+    shape: const CircleBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => _bukaMenu(p, self: self),
+      child: const SizedBox(
+        width: 34,
+        height: 34,
+        child: Center(
+          child: Icon(Icons.more_horiz_rounded, color: Colors.white, size: 20),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _bukaMenu(PublicProfile p, {required bool self}) async {
+    final app = context.read<AppState>();
+    final f = _friend;
+    await showSheetHalus<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                p.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (self) ...[
+                _barisMenu(
+                  Tabler.orang,
+                  'Edit profil',
+                  'Nama, bio, avatar, dan latar',
+                  () {
+                    Navigator.pop(sheet);
+                    openPage(context, const ProfileSettingsScreen());
+                  },
+                ),
+                _barisMenu(
+                  Tabler.gerigi,
+                  'Pengaturan',
+                  'Akun dan preferensi aplikasi',
+                  () {
+                    Navigator.pop(sheet);
+                    openPage(context, const SettingsScreen());
+                  },
+                ),
+              ] else ...[
+                if (f?.isFriend ?? false)
+                  _barisMenu(
+                    Tabler.kirim,
+                    'Chat',
+                    'Kirim pesan pribadi',
+                    _busy
+                        ? null
+                        : () {
+                            Navigator.pop(sheet);
+                            _openChat(p);
+                          },
+                  ),
+                if (f?.canRequest ?? false)
+                  _barisMenu(
+                    Tabler.orang,
+                    'Tambah Teman',
+                    'Kirim permintaan pertemanan',
+                    _busy
+                        ? null
+                        : () {
+                            Navigator.pop(sheet);
+                            _act(
+                              () => context
+                                  .read<AppState>()
+                                  .cloud
+                                  .requestFriend(p.id),
+                            );
+                          },
+                  ),
+                if (app.user?.isPremium ?? false)
+                  _barisMenu(
+                    Tabler.kado,
+                    'Kirim Gift VIP',
+                    'Beri hadiah VIP untuk pengguna ini',
+                    _busy
+                        ? null
+                        : () async {
+                            Navigator.pop(sheet);
+                            final sent = await showDialogHalus<bool>(
+                              context: context,
+                              builder: (_) => GiftDialog(
+                                contextKind: 'profil',
+                                fixedTarget: p.id,
+                              ),
+                            );
+                            if (sent == true && mounted) {
+                              message(context, 'Gift VIP terkirim.');
+                            }
+                          },
+                  ),
+                if (_bolehMute(p)) _BarisMute(profile: p),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barisMenu(
+    Tabler ikon,
+    String label,
+    String sub,
+    VoidCallback? onTap,
+  ) => Material(
+    color: Colors.transparent,
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        child: Row(
+          children: [
+            IkonTabler(ikon, size: 21, warna: K.text, aktif: false),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    sub,
+                    style: const TextStyle(color: K.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   /// Bio dengan mention `@handle` disorot aksen (cermin `TagMention.sorot`).
   Widget _bioSorot(String bio) {
@@ -2041,17 +2215,17 @@ class _BarisMuteState extends State<_BarisMute> {
   Widget build(BuildContext context) {
     final terkunci = _status?.aktif ?? false;
     return Material(
-      color: terkunci ? K.rose.withValues(alpha: .18) : K.kartuTipis,
-      borderRadius: BorderRadius.circular(18),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _proses ? null : (terkunci ? _cabut : _bukaDialog),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Row(
             children: [
               Icon(KyoraIcons.lock, color: K.rose, size: 18),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2060,7 +2234,7 @@ class _BarisMuteState extends State<_BarisMute> {
                       terkunci ? 'Buka Mute Akun' : 'Mute Akun',
                       style: const TextStyle(
                         color: K.text,
-                        fontSize: 13,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
