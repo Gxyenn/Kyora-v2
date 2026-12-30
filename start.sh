@@ -40,8 +40,8 @@
 #      ./start.sh --kyrstal              buka menu gift Kyrstal
 #      ./start.sh --kyrstal 12345 500    kirim 500 Kyrstal ke ID publik 12345 (tetap konfirmasi)
 #
-#  Backup penting & Google Drive (server sudah terpasang):
-#      ./start.sh --backup-drive         buka menu status/upload/daftar/restore Drive
+#  Backup (yang penting saja, bukan full):
+#      ./start.sh --backup-drive         menu Backup: ke lokal / ke Google Drive / restore
 #                                        (login Google dari aplikasi, bukan dari CLI)
 #
 #  Limit stiker & foto chat (ditulis ke .env, backend dinyalakan ulang):
@@ -55,7 +55,7 @@
 #  Cek versi: ./start.sh --versi  (commit yang dipakai + berkas yang masih diubah lokal)
 #
 #  Pindah repo (mis. Kyora → Kyora-v2) di VPS yang sama:
-#      1. Backup penuh + verifikasi (panel → Database & Backup), ZIP di ~/backup
+#      1. Backup dulu (panel → Database & Backup → Backup ke lokal), berkas di ~/backup
 #         (di luar repo — jangan hapus folder itu).
 #      2. cd ~/Kyora/vps && docker compose down        (tanpa -v dulu = rollback aman)
 #      3. rm -rf ~/Kyora                                (~/backup tidak ikut terhapus)

@@ -17,7 +17,7 @@
 #      ./panel.sh --alamat ip                    kembali memakai IP VPS (http)
 #      ./panel.sh --kyrstal                      langsung ke menu gift Kyrstal
 #      ./panel.sh --kyrstal 12345 500            gift 500 Kyrstal ke ID publik 12345 (tetap konfirmasi)
-#      ./panel.sh --backup-drive                 langsung ke menu Backup penting & Google Drive
+#      ./panel.sh --backup-drive                 langsung ke menu Backup (lokal / Google Drive)
 #                                                (status, upload, daftar, restore; login Google dari aplikasi)
 #
 #  Dashboard hanya membaca status; aksi mengubah data selalu minta konfirmasi atau input.
@@ -449,11 +449,6 @@ menu_log() {
   dc logs -f --tail=60 "$s"
 }
 
-menu_backup() {
-  [ -f "$DIR/backup.sh" ] || { echo "  backup.sh tidak ditemukan."; return 1; }
-  printf '%sCadangkan sekarang%s (Postgres + sqld → ~/backup)\n\n' "$C_TEBAL" "$C_MATI"
-  bash "$DIR/backup.sh"
-}
 
 sql_jalan() {
   printf '%sRun SQL%s  (git pull → sql/ baru → migrasi → restart backend)\n\n' "$C_TEBAL" "$C_MATI"
@@ -1493,88 +1488,11 @@ else:
 '
 }
 
-backup_penuh() {
-  printf '%sBackup pintar penuh%s\n\n  Isi: Postgres (semua skema + media) · sqld · .env · daftar migrasi · 1 ZIP terverifikasi SHA-256\n  Tujuan: %s\n\n' "$C_TEBAL" "$C_MATI" "$BK"
-  mkdir -p "$BK" || return 1
-  bash "$DIR/backup.sh" && echo "  Selesai. Berkas terbaru:" && ls -1t "$BK" | head -6 | sed 's/^/    /'
-}
 
-backup_ringkas() {
-  printf '%sBackup ringkas (ZIP saja, hemat ruang disk)%s\n\n  Membuat ZIP pintar terverifikasi SHA-256 lalu menghapus berkas perantara.\n  Tujuan: %s\n\n' "$C_TEBAL" "$C_MATI" "$BK"
-  mkdir -p "$BK" || return 1
-  bash "$DIR/backup.sh" --ringkas && echo "  Selesai. ZIP terbaru:" && ls -1t "$BK"/kyora-backup-[0-9]*.zip 2>/dev/null | head -3 | sed 's/^/    /'
-}
 
-daftar_backup() {
-  printf '%sBerkas backup di %s%s\n\n' "$C_TEBAL" "$BK" "$C_MATI"
-  ls -lhtr "$BK" 2>/dev/null | tail -n +2 | awk '{print "  " $6" "$7" "$8"  "$5"  "$9}' | tail -25
-  [ -d "$BK" ] || echo "  (folder belum ada)"
-}
 
-cek_backup() {
-  local -a f=() label=()
-  mapfile -t f < <(ls -1t "$BK"/kyora-backup-[0-9]*.zip 2>/dev/null | head -15)
-  local b
-  for b in "${f[@]}"; do label+=("$(basename "$b")"); done
-  label+=("Ketik lokasi berkas .zip sendiri...")
-  pilih "Pilih berkas backup ZIP untuk diverifikasi" "${label[@]}" || return 0
-  local target=""
-  if [ "$PILIH" -lt "${#f[@]}" ]; then
-    target="${f[$PILIH]}"
-  else
-    tanya target "Lokasi berkas .zip" ""
-    target="${target/#\~/$HOME}"
-  fi
-  [ -n "$target" ] || return 0
-  bash "$DIR/backup.sh" --cek "$target"
-}
 
-pulihkan_postgres() {
-  local -a f=() label=()
-  mapfile -t f < <(ls -1t "$BK"/kyora-backup-[0-9]*.zip "$BK"/postgres-*.dump "$BK"/postgres-sql-*.sql.gz "$BK"/sqld-*.jsonl 2>/dev/null | head -15)
-  local b sz
-  for b in "${f[@]}"; do
-    sz="$(du -h "$b" 2>/dev/null | awk '{print $1}')"
-    label+=("$(basename "$b")  (${sz:-?})")
-  done
-  label+=("Ketik lokasi berkas backup sendiri (mis. hasil upload scp/SFTP)...")
-  pilih "Pilih backup untuk dipulihkan (lama maupun baru)" "${label[@]}" || return 0
-  local target=""
-  if [ "$PILIH" -lt "${#f[@]}" ]; then
-    target="${f[$PILIH]}"
-  else
-    tanya target "Lokasi berkas (.zip / .dump / .sql.gz / .sql / .jsonl)" ""
-    target="${target/#\~/$HOME}"
-  fi
-  [ -s "$target" ] || { echo "  Berkas tidak ditemukan atau kosong: $target"; return 0; }
-  printf '\n  Dipulihkan ke database salinan dulu + migrasi terbaru otomatis.\n'
-  printf '  Database lama TIDAK dihapus (hanya diganti nama) + cadangan pengaman dibuat otomatis bila database aktif berisi pengguna.\n'
-  yakin "Pulihkan $(basename "$target")?" || return 0
-  bash "$DIR/pulihkan.sh" "$target"
-}
 
-info_pindah_server() {
-  local z=""
-  z="$(ls -1t "$BK"/kyora-backup-[0-9]*.zip 2>/dev/null | head -n1 || true)"
-  printf '%sPanduan Pindah Server (1 ZIP pintar)%s\n\n' "$C_TEBAL" "$C_MATI"
-  if [ -n "$z" ]; then
-    local sz; sz="$(du -h "$z" 2>/dev/null | awk '{print $1}')"
-    printf '  ZIP terbaru : %s (%s)\n\n' "$z" "${sz:-?}"
-    printf '  1. Kirim ZIP ke VPS baru (buat foldernya dulu):\n'
-    printf '     ssh user@IP_VPS_BARU '\''mkdir -p ~/backup'\''\n'
-    printf '     scp %s user@IP_VPS_BARU:~/backup/\n\n' "$z"
-    printf '  2. Di VPS baru:\n'
-    printf '     git clone https://github.com/Gxyenn/Kyora-v2.git && cd Kyora-v2\n'
-    printf '     ./start.sh --backup ~/backup/%s\n\n' "$(basename "$z")"
-    printf '  Pindah repo di VPS yang sama: ZIP sudah di ~/backup (di luar repo, aman).\n'
-    printf '  Stop server lama, hapus folder repo lama, clone Kyora-v2, lalu perintah di atas.\n\n'
-    printf '  Semua data (Postgres, media, clan, sqld chat/gift) & rahasia (.env/JWT)\n'
-    printf '  otomatis dipasang, digabung pintar, dan disesuaikan ke versi skema terbaru.\n'
-  else
-    printf '  Belum ada kyora-backup-*.zip di %s.\n' "$BK"
-    printf '  Jalankan "Backup pintar penuh" atau "Backup ringkas" dulu dari menu ini.\n'
-  fi
-}
 
 jalankan_sql() {
   local target="$1" q=""
@@ -1582,7 +1500,7 @@ jalankan_sql() {
   read -r -p "  SQL> " q || true
   [ -n "$q" ] || { echo "  Dibatalkan."; return 0; }
   if berbahaya "$q"; then
-    echo "  Perintah ini bisa MENGUBAH data. Disarankan backup dulu (menu Backup penuh)."
+    echo "  Perintah ini bisa MENGUBAH data. Disarankan backup dulu (menu Backup)."
     yakin "Tetap jalankan?" || return 0
   fi
   if [ "$target" = Postgres ]; then sql_pg "$q"; else sql_sqld "$q"; fi
@@ -1603,37 +1521,26 @@ jalankan_berkas_sql() {
 # (identitas Developer lewat KYORA_PANEL_TOKEN); tidak ada token baru di sini.
 # Login Google TIDAK bisa dari CLI — menghubungkan Drive dilakukan dari aplikasi.
 
-drive_status() { # tampilkan status koneksi Drive (terhubung / belum / env kurang)
+drive_status_ringkas() { # satu baris status Drive untuk judul menu backup
   local r
-  printf '%sStatus Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
-  r="$(api GET /backup/drive/status)" || return 1
-  printf '%s' "$r" | OK="$C_HIJAU" NO="$C_MATI" KUNING="$C_KUNING" python3 -I -c 'import json,sys,os
-d=json.load(sys.stdin) or {}; e=os.environ
+  r="$(api GET /backup/drive/status 2>/dev/null)" || { printf 'Google Drive: status tidak terbaca (backend belum jalan?)'; return; }
+  printf '%s' "$r" | python3 -I -c 'import json,sys
+try: d=json.load(sys.stdin) or {}
+except Exception: d={}
 kurang=d.get("env_kurang") or []
-print("  Folder Drive : %s" % (d.get("folder") or "Kyora Backup"))
 if kurang or not d.get("terkonfigurasi", d.get("konfigurasi_siap")):
-    print("  Status       : %s!! belum dikonfigurasi di server%s" % (e["KUNING"], e["NO"]))
-    if kurang: print("  Env kurang   : %s" % ", ".join(str(k) for k in kurang))
-    if d.get("pesan"): print("  %s" % d["pesan"])
-    print("  Isi env itu di vps/.env lalu nyalakan ulang backend (menu Server).")
+    print("Google Drive: belum dikonfigurasi di server" + ((" (env kurang: %s)" % ", ".join(str(k) for k in kurang)) if kurang else ""))
 elif d.get("terhubung") or d.get("drive_terhubung"):
-    print("  Status       : %sok terhubung sebagai %s%s" % (e["OK"], d.get("email") or d.get("drive_email") or "-", e["NO"]))
-    if d.get("terhubung_oleh"): print("  Terhubung oleh: %s" % d["terhubung_oleh"])
-    if d.get("terhubung_pada"): print("  Terhubung pada: %s" % d["terhubung_pada"])
+    print("Google Drive: terhubung sebagai %s" % (d.get("email") or d.get("drive_email") or "-"))
 else:
-    print("  Status       : %s!! belum terhubung%s" % (e["KUNING"], e["NO"]))
-    print("  Konfigurasi server sudah siap, tinggal login Google dari aplikasi.")
-print()
-print("  Login/hubungkan Google Drive tidak bisa dari CLI ini: lakukan dari")
-print("  aplikasi Kyora sebagai Developer, lalu kembali ke menu ini.")'
+    print("Google Drive: belum terhubung — login Google dari aplikasi Kyora (Developer)")'
 }
-
 drive_upload() {
   local r API_TIMEOUT=900
-  printf '%sBuat backup penting + upload ke Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
-  printf '  Backend membuat backup penting (.json.gz: data inti + media) lalu\n'
-  printf '  meng-upload-nya ke folder Drive. Bisa memakan waktu beberapa menit.\n\n'
-  yakin "Buat backup penting sekarang dan upload ke Google Drive?" || return 0
+  printf '%sBackup ke Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Isinya yang penting saja (data inti + media penting), bukan full.\n'
+  printf '  Lalu di-upload ke folder Drive. Bisa memakan waktu beberapa menit.\n\n'
+  yakin "Backup sekarang ke Google Drive?" || return 0
   echo "  Membuat & meng-upload backup… (jangan tutup terminal ini)"
   r="$(api POST /backup/drive/upload '{}')" || return 1
   printf '%s' "$r" | OK="$C_HIJAU" NO="$C_MATI" python3 -I -c 'import json,sys,os
@@ -1680,17 +1587,11 @@ for f in d.get("berkas") or d.get("items") or []:
     print("%s\t%s" % (f["id"], "".join(c if c.isprintable() else " " for c in label)))')
   if [ "${#DRIVE_ID[@]}" -eq 0 ]; then
     echo "  Belum ada backup di folder Google Drive."
-    echo "  Buat dulu lewat menu \"Buat backup penting + upload ke Google Drive\"."
+    echo "  Buat dulu lewat menu \"Backup ke Google Drive\"."
     return 1
   fi
 }
 
-drive_daftar() {
-  printf '%sDaftar backup di Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
-  drive_daftar_ambil || return 1
-  local i
-  for i in "${!DRIVE_LABEL[@]}"; do printf '  %2d  %s\n' $((i+1)) "${DRIVE_LABEL[$i]}"; done
-}
 
 cetak_hasil_restore() { # cetak_hasil_restore "$json_data"
   printf '%s' "$1" | OK="$C_HIJAU" NO="$C_MATI" KUNING="$C_KUNING" python3 -I -c 'import json,sys,os
@@ -1741,8 +1642,8 @@ restore_berkas_lokal() {
     label+=("$(basename "$b")  (${sz:-?})")
   done
   label+=("Ketik lokasi berkas .json.gz sendiri (mis. hasil upload scp/SFTP)...")
-  printf '%sRestore dari berkas .json.gz lokal%s\n\n' "$C_TEBAL" "$C_MATI"
-  pilih "Pilih backup penting lokal untuk di-restore" "${label[@]}" || return 0
+  printf '%sRestore dari lokal%s\n\n' "$C_TEBAL" "$C_MATI"
+  pilih "Pilih backup lokal untuk di-restore" "${label[@]}" || return 0
   if [ "$PILIH" -lt "${#f[@]}" ]; then
     target="${f[$PILIH]}"
   else
@@ -1755,7 +1656,7 @@ restore_berkas_lokal() {
       [ "$(head -c 2 "$target" | od -An -tx1 | tr -d ' \n')" = "1f8b" ] || {
         echo "  Berkas ini bukan gzip yang valid: $target"; return 0; } ;;
     *.json) ;;
-    *) echo "  Format tidak didukung (pakai .json.gz backup penting): $target"; return 0 ;;
+    *) echo "  Format tidak didukung (pakai .json.gz hasil menu Backup): $target"; return 0 ;;
   esac
   printf '  Dipilih: %s\n' "$target"
   konfirmasi_restore || return 0
@@ -1766,31 +1667,39 @@ restore_berkas_lokal() {
 
 backup_lokal_buat() {
   local berkas sz
-  printf '%sBuat backup penting ke berkas lokal%s\n\n' "$C_TEBAL" "$C_MATI"
-  printf '  Backend membuat backup penting (.json.gz: data inti + media) lalu\n'
-  printf '  berkasnya disimpan ke %s (izin 600). Ini bukan ZIP pindah server.\n\n' "$BK"
-  yakin "Buat backup penting sekarang ke $BK?" || return 0
+  printf '%sBackup ke lokal%s\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Isinya yang penting saja (data inti + media penting), bukan full.\n'
+  printf '  Berkasnya disimpan ke %s (izin 600).\n\n' "$BK"
+  yakin "Backup sekarang ke $BK?" || return 0
   echo "  Membuat & mengunduh backup… (jangan tutup terminal ini)"
   berkas="$(api_unduh_berkas /backup/buat "$BK" '{}')" || return 1
   sz="$(du -h "$berkas" 2>/dev/null | awk '{print $1}')"
   printf '  %sok Backup tersimpan: %s (%s)%s\n' "$C_HIJAU" "$berkas" "${sz:-?}" "$C_MATI"
 }
 
+menu_restore() {
+  pilih "Restore backup (yang penting saja)" \
+      "Dari lokal ($BK)" \
+      "Dari Google Drive" || return 0
+  case "$PILIH" in
+    0) restore_berkas_lokal ;;
+    1) drive_restore ;;
+  esac
+}
+
 menu_backup_drive() {
-  while pilih "Backup penting & Google Drive" \
-      "Status koneksi Google Drive" \
-      "Buat backup penting + upload ke Google Drive" \
-      "Daftar backup di Google Drive" \
-      "Restore dari Google Drive" \
-      "Restore dari berkas .json.gz lokal" \
-      "Buat backup penting ke berkas lokal ($BK)"; do
+  local status
+  while true; do
+    status="$(drive_status_ringkas)"
+    pilih "Backup (yang penting saja, bukan full)
+ $status" \
+        "Backup ke lokal" \
+        "Backup ke Google Drive" \
+        "Restore (lokal / Google Drive)" || return 0
     case "$PILIH" in
-      0) drive_status ;;
+      0) backup_lokal_buat ;;
       1) drive_upload ;;
-      2) drive_daftar ;;
-      3) drive_restore ;;
-      4) restore_berkas_lokal ;;
-      5) backup_lokal_buat ;;
+      2) menu_restore ;;
     esac
     jeda
   done
@@ -1798,13 +1707,7 @@ menu_backup_drive() {
 
 menu_database() {
   while pilih "Database & Backup" \
-      "Backup pintar penuh sekarang (verifikasi SHA-256)" \
-      "Backup ringkas (ZIP saja, hemat ruang disk)" \
-      "Daftar backup" \
-      "Periksa & verifikasi isi backup ZIP" \
-      "Pulihkan dari backup (ZIP / dump / path sendiri)" \
-      "Backup penting & Google Drive" \
-      "Panduan pindah server (perintah siap salin)" \
+      "Backup (lokal / Google Drive)" \
       "Jalankan SQL (Postgres)" \
       "Jalankan SQL (sqld: chat, gift, transaksi)" \
       "Jalankan berkas .sql (Postgres)" \
@@ -1813,25 +1716,18 @@ menu_database() {
       "Media (database vs layanan luar, pindah & bersihkan)" \
       "Run SQL (sql/ + migrasi + restart)"; do
     case "$PILIH" in
-      0) backup_penuh ;;
-      1) backup_ringkas ;;
-      2) daftar_backup ;;
-      3) cek_backup ;;
-      4) pulihkan_postgres ;;
-      5) menu_backup_drive ;;
-      6) info_pindah_server ;;
-      7) jalankan_sql Postgres ;;
-      8) jalankan_sql sqld ;;
-      9) jalankan_berkas_sql ;;
-      10) dc exec db psql -U postgres -d postgres ;;
-      11) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20" ;;
-      12) bash "$DIR/media.sh" ;;
-      13) sql_jalan ;;
+      0) menu_backup_drive ;;
+      1) jalankan_sql Postgres ;;
+      2) jalankan_sql sqld ;;
+      3) jalankan_berkas_sql ;;
+      4) dc exec db psql -U postgres -d postgres ;;
+      5) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20" ;;
+      6) bash "$DIR/media.sh" ;;
+      7) sql_jalan ;;
     esac
     jeda
   done
 }
-
 # ------------------------------------------------------------------ setelan env --
 menu_setelan() {
   local -a baris=() kunci=(); local l k v n keluaran
@@ -2230,7 +2126,7 @@ dashboard() {
         a|A) aksi ganti_alamat ;;
         r|R) aksi menu_restart ;;
         l|L) aksi menu_log ;;
-        b|B) aksi menu_backup ;;
+        b|B) aksi menu_backup_drive ;;
         s|S) aksi sql_jalan ;;
         e|E) aksi menu_env ;;
         c|C) aksi menu_cek_dns ;;
@@ -2251,7 +2147,7 @@ if [ "$LANGSUNG_LIMIT" = 1 ]; then
   exit $?
 fi
 
-# Pintasan dari start.sh: ./start.sh --backup-drive → langsung ke menu Backup penting & Google Drive.
+# Pintasan dari start.sh: ./start.sh --backup-drive → langsung ke menu Backup (lokal / Google Drive).
 if [ "$LANGSUNG_BACKUP_DRIVE" = 1 ]; then
   [ -t 0 ] && [ -t 1 ] || { echo "Menu perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }
   hitung_lebar
