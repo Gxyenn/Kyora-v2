@@ -30,6 +30,104 @@ import 'profile_screen.dart' show ProfilSkeleton;
 import 'profile_settings_screen.dart';
 import 'settings_screen.dart';
 
+/* ----------------------------------------------------- sistem desain profil ---- */
+
+/// Token lokal profil publik: satu ritme untuk semua seksi, bukan gaya
+/// per kartu. Komposisi: satu momen utama (avatar + cahaya soft),
+/// permukaan lain tenang; tema warna tetap palet Kyora sebelumnya.
+abstract final class _T {
+  // Ritme jarak kelipatan 4/8.
+  static const gapKecil = 4.0;
+  static const gap = 8.0;
+  static const gapIkon = 12.0; // ikon <-> teks
+  static const gapSeksi = 12.0; // antar seksi
+  static const padKartu = 16.0;
+
+  // Radius hierarki.
+  static const rUtama = 32.0;
+  static const rPanel = 24.0;
+  static const rBaris = 20.0;
+  static const rPil = 50.0;
+
+  // Skala teks.
+  static const display = 30.0;
+  static const judul = 15.0;
+  static const angka = 20.0;
+  static const isi = 14.0;
+  static const label = 11.5;
+  static const kecil = 11.0;
+
+  // Ikon lingkaran baris list: satu ukuran di mana-mana.
+  static const lingkaran = 40.0;
+  static const ikon = 20.0;
+
+  // Tint seragam: permukaan .10-.14, lingkaran ikon .18.
+  static const tintPermukaan = .12;
+  static const tintIkon = .18;
+
+  static TextStyle gaya(
+    double ukuran,
+    Color warna,
+    FontWeight berat, {
+    double? tinggi,
+    double? jarakHuruf,
+  }) => TextStyle(
+    color: warna,
+    fontSize: ukuran,
+    fontWeight: berat,
+    height: tinggi,
+    letterSpacing: jarakHuruf,
+  );
+
+  /// Permukaan tint tembus di atas kartu utama: sapuan diagonal halus
+  /// .14 -> .10, tanpa tepi.
+  static LinearGradient tint(Color warna) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      warna.withValues(alpha: .14),
+      warna.withValues(alpha: .10),
+    ],
+  );
+
+  /// Permukaan netral setara tint di atas latar gelap.
+  static const tintNetral = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0x1AFFFFFF), Color(0x0FFFFFFF)],
+  );
+
+  /// Panel seksi di atas latar halaman: tint dilebur ke warna latar
+  /// sebelumnya, bukan warna baru.
+  static LinearGradient panel(Color warna) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color.alphaBlend(warna.withValues(alpha: tintPermukaan), K.latarAtas),
+      K.latarTengah,
+    ],
+  );
+
+  /// Cahaya soft lebar: alpha rendah, blur besar, jatuh pendek —
+  /// terasa sebagai cahaya, bukan bayangan keras.
+  static BoxShadow glow(Color warna, double alpha, double blur, double dy) =>
+      BoxShadow(
+        color: warna.withValues(alpha: alpha),
+        blurRadius: blur,
+        offset: Offset(0, dy),
+      );
+
+  static Widget lingkaranIkon(Widget ikon, Color warna) => Container(
+    width: lingkaran,
+    height: lingkaran,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: warna.withValues(alpha: tintIkon),
+    ),
+    child: Center(child: ikon),
+  );
+}
+
 /* ---------------------------------------------------------- util profil ---- */
 
 /// Waktu ringkas Kotlin `waktuRingkas`: "baru saja" / "5 mnt" / "3 jam" /
@@ -266,7 +364,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       'Profil',
                       style: TextStyle(
                         color: K.text,
-                        fontSize: 18,
+                        fontSize: _T.judul,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -316,44 +414,49 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               children: [
           _kartuUtama(p, self: self, pasangan: pasangan, hubungan: hubungan),
           if (terakhir != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: _T.gapSeksi),
             _kartuTerakhir(terakhir),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           _barisTab(),
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           if (_tab == 0) ...[
             _seksiAfinitas(p, self: self, hubungan: hubungan),
             if (self && p.email.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: _T.gapSeksi),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
-                ),
+                padding: const EdgeInsets.all(_T.padKartu),
                 decoration: BoxDecoration(
-                  color: K.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: _T.panel(K.accent),
+                  borderRadius: BorderRadius.circular(_T.rPanel),
                 ),
                 child: Row(
                   children: [
-                    const SizedBox(
-                      width: 104,
-                      child: Text(
-                        'Email',
-                        style: TextStyle(color: K.muted, fontSize: 11),
+                    _T.lingkaranIkon(
+                      Icon(
+                        Icons.mail_rounded,
+                        color: K.accent,
+                        size: _T.ikon,
                       ),
+                      K.accent,
                     ),
+                    const SizedBox(width: _T.gapIkon),
                     Expanded(
-                      child: Text(
-                        p.email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Email',
+                            style: _T.gaya(_T.label, K.muted, FontWeight.w600),
+                          ),
+                          const SizedBox(height: _T.gapKecil),
+                          Text(
+                            p.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _T.gaya(_T.isi, K.text, FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -391,259 +494,311 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ],
           stops: const [0, .82],
         ),
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: K.accent.withValues(alpha: .088),
-            blurRadius: 61,
-            offset: const Offset(0, 7),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(_T.rUtama),
+        boxShadow: [_T.glow(K.accent, .16, 88, 10)],
       ),
-      child: Column(
+      child: Stack(
         children: [
-          SizedBox(
-            height: 238,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProfileBackdrop(
-                  url: p.backgroundUrl,
-                  blur: p.backgroundBlur,
-                  type: p.backgroundType,
-                  scale: p.backgroundScale,
-                  shiftX: p.backgroundShiftX,
-                  shiftY: p.backgroundShiftY,
-                  radius: 0,
-                  pudarBawah: 190,
+          // Sapuan cahaya diagonal sangat halus di seluruh kartu utama:
+          // terang di kiri-atas, memudar panjang, sentuhan pink soft
+          // di kanan-bawah. Tanpa tepi keras.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: .055),
+                      Colors.transparent,
+                      K.rose.withValues(alpha: .045),
+                    ],
+                    stops: const [0, .45, 1],
+                  ),
                 ),
-                // Backdrop melebur ke warna kartu, bukan berhenti sebagai
-                // foto kotak di atas permukaan lain.
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            K.latarTengah.withValues(alpha: .34),
-                            K.latarTengah,
-                          ],
-                          stops: const [.26, .64, 1],
+              ),
+            ),
+          ),
+          Column(
+            children: [
+              SizedBox(
+                height: 238,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ProfileBackdrop(
+                      url: p.backgroundUrl,
+                      blur: p.backgroundBlur,
+                      type: p.backgroundType,
+                      scale: p.backgroundScale,
+                      shiftX: p.backgroundShiftX,
+                      shiftY: p.backgroundShiftY,
+                      radius: 0,
+                      pudarBawah: 190,
+                    ),
+                    // Backdrop melebur ke warna kartu, bukan berhenti sebagai
+                    // foto kotak di atas permukaan lain.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                K.latarTengah.withValues(alpha: .34),
+                                K.latarTengah,
+                              ],
+                              stops: const [.26, .64, 1],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                // Online tidak ditampilkan apa-apa; offline pil terakhir
-                // dilihat (persis Kotlin).
-                if (!p.online && waktuRingkasProfil(p.lastSeenAt).isNotEmpty)
-                  Positioned(
-                    left: 14,
-                    top: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
+                    // Online tidak ditampilkan apa-apa; offline pil terakhir
+                    // dilihat (persis Kotlin).
+                    if (!p.online && waktuRingkasProfil(p.lastSeenAt).isNotEmpty)
+                      Positioned(
+                        left: _T.padKartu,
+                        top: _T.padKartu,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _T.gapIkon,
+                            vertical: _T.gap,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .45),
+                            borderRadius: BorderRadius.circular(_T.rPil),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.circle, color: K.muted, size: 8),
+                              const SizedBox(width: _T.gap),
+                              Text(
+                                'Terakhir dilihat ${laluProfil(p.lastSeenAt)}',
+                                style: _T.gaya(
+                                  _T.kecil,
+                                  Colors.white,
+                                  FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .45),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
+                    Positioned(
+                      right: _T.padKartu,
+                      top: _T.padKartu,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.circle, color: K.muted, size: 8),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Terakhir dilihat ${laluProfil(p.lastSeenAt)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
+                          if (p.isPremium) const LencanaVip(),
+                          if (_adaMenu(p, self: self)) ...[
+                            if (p.isPremium) const SizedBox(width: _T.gap),
+                            _tombolTitikTiga(p, self: self),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          // Cahaya soft lebar di belakang frame: momen utama
+                          // profil. Lebih besar dan terasa, tapi alpha rendah
+                          // dan memudar panjang sampai hilang — meluber halus
+                          // ke nama di bawahnya, tanpa tepi.
+                          Positioned(
+                            width: 330,
+                            height: 330,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    (p.isAdmin || p.isDeveloper
+                                            ? K.gold
+                                            : K.accent)
+                                        .withValues(alpha: .27),
+                                    (p.isAdmin || p.isDeveloper
+                                            ? K.gold
+                                            : K.accent)
+                                        .withValues(alpha: .13),
+                                    (p.isAdmin || p.isDeveloper
+                                            ? K.gold
+                                            : K.accent)
+                                        .withValues(alpha: .045),
+                                    Colors.transparent,
+                                  ],
+                                  stops: const [0, .34, .64, 1],
+                                ),
+                              ),
                             ),
+                          ),
+                          // Pasangan cahaya pink soft, digeser kanan-atas
+                          // supaya cahayanya berlapis, bukan satu lingkaran datar.
+                          Positioned(
+                            width: 250,
+                            height: 250,
+                            child: Transform.translate(
+                              offset: const Offset(58, -20),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      K.rose.withValues(alpha: .17),
+                                      K.rose.withValues(alpha: .06),
+                                      Colors.transparent,
+                                    ],
+                                    stops: const [0, .45, 1],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          FramedAvatar(
+                            url: p.avatarUrl,
+                            size: 126,
+                            frameId: p.avatarFrame,
+                            userId: p.id,
+                            badgeColor: p.isAdmin || p.isDeveloper
+                                ? K.gold
+                                : null,
                           ),
                         ],
                       ),
                     ),
-                  ),
-                Positioned(
-                  right: 14,
-                  top: 14,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (p.isPremium) const LencanaVip(),
-                      if (_adaMenu(p, self: self)) ...[
-                        if (p.isPremium) const SizedBox(width: 8),
-                        _tombolTitikTiga(p, self: self),
-                      ],
-                    ],
-                  ),
+                  ],
                 ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Halo lembut warna aksen/emas di belakang frame:
-                      // momen utama profil, bukan dekorasi di mana-mana.
-                      Container(
-                        width: 216,
-                        height: 216,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              (p.isAdmin || p.isDeveloper
-                                      ? K.gold
-                                      : K.accent)
-                                  .withValues(alpha: .20),
-                              (p.isAdmin || p.isDeveloper
-                                      ? K.gold
-                                      : K.accent)
-                                  .withValues(alpha: .055),
-                              Colors.transparent,
-                            ],
-                            stops: const [0, .42, 1],
-                          ),
+              ),
+              const SizedBox(height: _T.gapKecil),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _T.padKartu),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: NamaWarna(
+                        p.displayName,
+                        id: idWarnaNama(p.avatarFrame),
+                        cadangan: K.text,
+                        ukuran: _T.display,
+                        fontWeight: FontWeight.w800,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    if (warnaCentang(
+                          developer: p.isDeveloper || p.isOwner,
+                          admin: p.isAdmin,
+                          premium: p.isPremium,
+                          tag: p.tag,
+                          devTagStyle: p.devTagStyle,
+                          adminTagStyle: p.adminTagStyle,
+                        )
+                        case final centang?) ...[
+                      const SizedBox(width: _T.gap),
+                      CentangUser(
+                        warna: centang,
+                        ukuran: 19,
+                        bingkai: bingkaiCentangUntuk(
+                          developer: p.isDeveloper || p.isOwner,
+                          admin: p.isAdmin,
+                          tag: p.tag,
+                          devTagStyle: p.devTagStyle,
+                          adminTagStyle: p.adminTagStyle,
                         ),
                       ),
-                      FramedAvatar(
-                        url: p.avatarUrl,
-                        size: 126,
-                        frameId: p.avatarFrame,
-                        userId: p.id,
-                        badgeColor: p.isAdmin || p.isDeveloper
-                            ? K.gold
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: NamaWarna(
-                    p.displayName,
-                    id: idWarnaNama(p.avatarFrame),
-                    cadangan: K.text,
-                    ukuran: 30,
-                    fontWeight: FontWeight.w800,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                if (warnaCentang(
-                      developer: p.isDeveloper || p.isOwner,
-                      admin: p.isAdmin,
-                      premium: p.isPremium,
-                      tag: p.tag,
-                      devTagStyle: p.devTagStyle,
-                      adminTagStyle: p.adminTagStyle,
-                    )
-                    case final centang?) ...[
-                  const SizedBox(width: 6),
-                  CentangUser(
-                    warna: centang,
-                    ukuran: 19,
-                    bingkai: bingkaiCentangUntuk(
-                      developer: p.isDeveloper || p.isOwner,
-                      admin: p.isAdmin,
-                      tag: p.tag,
-                      devTagStyle: p.devTagStyle,
-                      adminTagStyle: p.adminTagStyle,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (p.handle.isNotEmpty || p.publicId.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                [
-                  if (p.handle.isNotEmpty) '@${p.handle}',
-                  if (p.publicId.isNotEmpty) '#${p.publicId}',
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: K.muted, fontSize: 13),
-              ),
-            ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _barisBadge(p),
-          ),
-          if (p.bio.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 14, 28, 0),
-              child: _bioSorot(p.bio),
-            )
-          else if (self)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: GestureDetector(
-                onTap: () => openPage(context, const ProfileSettingsScreen()),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 2),
-                  child: Text(
-                    'Belum ada bio — ketuk untuk menambahkan',
-                    style: TextStyle(color: K.muted, fontSize: 12),
-                  ),
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-            child: Column(
-              children: [
-                if (pasangan != null) ...[
-                  _kartuPasangan(p, pasangan),
-                  const SizedBox(height: 12),
-                ],
-                _panelStat(p, hubungan),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: self
-                          ? _tombolPenuh(
-                              'Pengaturan',
-                              Tabler.gerigi,
-                              () => openPage(
-                                context,
-                                const SettingsScreen(),
-                              ),
-                            )
-                          : _aksiTeman(p),
-                    ),
-                    if (!self && (app.user?.isPremium ?? false)) ...[
-                      const SizedBox(width: 10),
-                      _lingkaranGift(p),
                     ],
                   ],
                 ),
-              ],
-            ),
+              ),
+              if (p.handle.isNotEmpty || p.publicId.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: _T.gapKecil),
+                  child: Text(
+                    [
+                      if (p.handle.isNotEmpty) '@${p.handle}',
+                      if (p.publicId.isNotEmpty) '#${p.publicId}',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: _T.gaya(_T.label, K.muted, FontWeight.w500),
+                  ),
+                ),
+              const SizedBox(height: _T.gapSeksi),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _T.padKartu),
+                child: _barisBadge(p),
+              ),
+              if (p.bio.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, _T.gapSeksi, 24, 0),
+                  child: _bioSorot(p.bio),
+                )
+              else if (self)
+                Padding(
+                  padding: const EdgeInsets.only(top: _T.gapSeksi),
+                  child: GestureDetector(
+                    onTap: () => openPage(context, const ProfileSettingsScreen()),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: _T.gapKecil,
+                      ),
+                      child: Text(
+                        'Belum ada bio — ketuk untuk menambahkan',
+                        style: _T.gaya(_T.label, K.muted, FontWeight.w500),
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(_T.padKartu),
+                child: Column(
+                  children: [
+                    if (pasangan != null) ...[
+                      _kartuPasangan(p, pasangan),
+                      const SizedBox(height: _T.gapSeksi),
+                    ],
+                    _panelStat(p, hubungan),
+                    const SizedBox(height: _T.gapSeksi),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: self
+                              ? _tombolPenuh(
+                                  'Pengaturan',
+                                  Tabler.gerigi,
+                                  () => openPage(
+                                    context,
+                                    const SettingsScreen(),
+                                  ),
+                                )
+                              : _aksiTeman(p),
+                        ),
+                        if (!self && (app.user?.isPremium ?? false)) ...[
+                          const SizedBox(width: _T.gapIkon),
+                          _lingkaranGift(p),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
-
 
   bool _bolehMute(PublicProfile p) {
     final app = context.read<AppState>();
@@ -675,10 +830,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     child: InkWell(
       onTap: () => _bukaMenu(p, self: self),
       child: const SizedBox(
-        width: 34,
-        height: 34,
+        width: _T.lingkaran,
+        height: _T.lingkaran,
         child: Center(
-          child: Icon(Icons.more_horiz_rounded, color: Colors.white, size: 20),
+          child: Icon(
+            Icons.more_horiz_rounded,
+            color: Colors.white,
+            size: _T.ikon,
+          ),
         ),
       ),
     ),
@@ -692,7 +851,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            _T.padKartu,
+            _T.gapKecil,
+            _T.padKartu,
+            _T.padKartu,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -701,13 +865,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 p.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: _T.gaya(_T.judul, K.text, FontWeight.w800),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: _T.gapSeksi),
               if (self) ...[
                 _barisMenu(
                   Tabler.orang,
@@ -794,54 +954,34 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     VoidCallback? onTap,
   ) => Material(
     color: Colors.transparent,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(_T.rBaris),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _T.gap,
+          vertical: _T.gapIkon,
+        ),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    K.accent.withValues(alpha: .26),
-                    K.accent.withValues(alpha: .10),
-                  ],
-                ),
-              ),
-              child: Center(
-                child: IkonTabler(
-                  ikon,
-                  size: 20,
-                  warna: K.text,
-                  aktif: false,
-                ),
-              ),
+            _T.lingkaranIkon(
+              IkonTabler(ikon, size: _T.ikon, warna: K.text, aktif: false),
+              K.accent,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: _T.gapIkon),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: _T.gaya(_T.isi, K.text, FontWeight.w700),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: _T.gapKecil),
                   Text(
                     sub,
-                    style: const TextStyle(color: K.muted, fontSize: 12),
+                    style: _T.gaya(_T.label, K.muted, FontWeight.w500),
                   ),
                 ],
               ),
@@ -877,7 +1017,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       textAlign: TextAlign.center,
       maxLines: 6,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: K.text, fontSize: 14, height: 1.55),
+      style: _T.gaya(_T.isi, K.text, FontWeight.w400, tinggi: 1.55),
     );
   }
 
@@ -890,7 +1030,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       tag: p.tag,
       devTagStyle: p.devTagStyle,
       adminTagStyle: p.adminTagStyle,
-      fontSize: 11,
+      fontSize: _T.kecil,
       tampilkanSemua: true,
     );
     final punyaPeran =
@@ -926,28 +1066,24 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           builder: (_, peta, _) => Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+            spacing: _T.gap,
+            runSpacing: _T.gap,
             children: [
               if (punyaPeran)
                 peran
               else if (clanTag.isEmpty && tagPeringkat.isEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 5,
+                    horizontal: _T.gapIkon,
+                    vertical: _T.gapKecil,
                   ),
                   decoration: BoxDecoration(
-                    color: K.muted.withValues(alpha: .16),
-                    borderRadius: BorderRadius.circular(50),
+                    color: K.muted.withValues(alpha: _T.tintPermukaan),
+                    borderRadius: BorderRadius.circular(_T.rPil),
                   ),
-                  child: const Text(
+                  child: Text(
                     'MEMBER',
-                    style: TextStyle(
-                      color: K.muted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                    ),
+                    style: _T.gaya(_T.kecil, K.muted, FontWeight.w900),
                   ),
                 ),
               // Plat clan dari data profil (server tidak mengirim clan_name;
@@ -961,7 +1097,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ),
         ),
         if (clanTag.isNotEmpty && (_clan?.name ?? '').isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: _T.gap),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -970,23 +1106,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   _clan!.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _T.gaya(_T.isi, K.text, FontWeight.w700),
                 ),
               ),
               const Icon(
                 KyoraIcons.chevronRight,
-                size: 16,
+                size: _T.ikon,
                 color: K.muted,
               ),
             ],
           ),
         ],
         if (tagPeringkat.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: _T.gap),
           _chipPeringkat(p, tagPeringkat),
         ],
       ],
@@ -1024,18 +1156,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       _ => const Color(0xFF94A3B8),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _T.gapIkon,
+        vertical: _T.gapKecil,
+      ),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: .14),
-        borderRadius: BorderRadius.circular(6),
+        color: warna.withValues(alpha: _T.tintPermukaan),
+        borderRadius: BorderRadius.circular(_T.rPil),
       ),
       child: Text(
         teks,
-        style: TextStyle(
-          color: warna,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
+        style: _T.gaya(_T.kecil, warna, FontWeight.w700),
       ),
     );
   }
@@ -1048,29 +1179,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(_T.rPanel),
         onTap: () => _bukaProfil(pasangan.userId),
         child: Ink(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(_T.padKartu),
           decoration: BoxDecoration(
+            // Pasangan cahaya pink soft: tint panel yang sama seperti
+            // seksi lain, cahayanya yang membedakan.
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                pink.withValues(alpha: .24),
-                K.rose.withValues(alpha: .11),
-                pink.withValues(alpha: .035),
+                pink.withValues(alpha: .14),
+                K.rose.withValues(alpha: .12),
+                pink.withValues(alpha: .10),
               ],
               stops: const [0, .55, 1],
             ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: pink.withValues(alpha: .099),
-                blurRadius: 46,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(_T.rPanel),
+            boxShadow: [_T.glow(pink, .20, 64, 8)],
           ),
           child: Row(
             children: [
@@ -1102,11 +1229,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             colors: [pink, K.rose],
                           ),
                           boxShadow: [
-                            BoxShadow(
-                              color: pink.withValues(alpha: .247),
-                              blurRadius: 19,
-                              offset: const Offset(0, 2),
-                            ),
+                            _T.glow(pink, .30, 30, 3),
                           ],
                         ),
                         child: const Icon(
@@ -1119,34 +1242,30 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: _T.gapIkon),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Pasangan',
-                      style: TextStyle(
-                        color: pink,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: _T.gaya(_T.label, pink, FontWeight.w600),
                     ),
                     Text(
                       pasangan.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.3,
+                      style: _T.gaya(
+                        _T.judul,
+                        K.text,
+                        FontWeight.w800,
+                        jarakHuruf: -.3,
                       ),
                     ),
                     if (sejak > 0)
                       Text(
                         'Sejak ${tanggalRingkasProfil(sejak)}',
-                        style: const TextStyle(color: K.muted, fontSize: 11),
+                        style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
                       ),
                   ],
                 ),
@@ -1156,16 +1275,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   children: [
                     Text(
                       '${hitungHariSejakProfil(sejak)}',
-                      style: TextStyle(
-                        color: pink,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.5,
+                      style: _T.gaya(
+                        _T.angka,
+                        pink,
+                        FontWeight.w800,
+                        jarakHuruf: -.5,
                       ),
                     ),
                     Text(
                       'hari',
-                      style: const TextStyle(color: K.muted, fontSize: 11),
+                      style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
                     ),
                   ],
                 ),
@@ -1185,43 +1304,44 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           final xp = (p.isDeveloper || p.isOwner) ? xpEternal : peta[p.id];
           return Column(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _kartuInfo(
-                      Icons.people_alt_rounded,
-                      const Color(0xFF60A5FA),
-                      p.friends < 0 ? '-' : _ringkas(p.friends),
-                      'Teman',
-                      '',
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _kartuInfo(
+                        Icons.people_alt_rounded,
+                        const Color(0xFF60A5FA),
+                        p.friends < 0 ? '-' : _ringkas(p.friends),
+                        'Teman',
+                        '',
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _kartuInfo(
-                      Icons.calendar_month_rounded,
-                      const Color(0xFF34D399),
-                      p.createdAt > 0
-                          ? '${hitungHariSejakProfil(p.createdAt)}'
-                          : '-',
-                      'Hari bergabung',
-                      p.createdAt > 0
-                          ? tanggalRingkasProfil(p.createdAt)
-                          : '',
+                    const SizedBox(width: _T.gapSeksi),
+                    Expanded(
+                      child: _kartuInfo(
+                        Icons.calendar_month_rounded,
+                        const Color(0xFF34D399),
+                        p.createdAt > 0
+                            ? '${hitungHariSejakProfil(p.createdAt)}'
+                            : '-',
+                        'Hari bergabung',
+                        p.createdAt > 0
+                            ? tanggalRingkasProfil(p.createdAt)
+                            : '',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: _T.gapSeksi),
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0x12FFFFFF), Color(0x05FFFFFF)],
+                padding: const EdgeInsets.all(_T.padKartu),
+                decoration: const BoxDecoration(
+                  gradient: _T.tintNetral,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(_T.rPanel),
                   ),
-                  borderRadius: BorderRadius.circular(24),
                 ),
                 child: Row(
                   children: [
@@ -1274,41 +1394,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     String label,
     String sub,
   ) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(_T.padKartu),
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [warna.withValues(alpha: .20), warna.withValues(alpha: .05)],
-      ),
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [
-        BoxShadow(
-          color: warna.withValues(alpha: .066),
-          blurRadius: 34,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      gradient: _T.tint(warna),
+      borderRadius: BorderRadius.circular(_T.rPanel),
+      boxShadow: [_T.glow(warna, .13, 52, 6)],
     ),
     child: Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                warna.withValues(alpha: .34),
-                warna.withValues(alpha: .14),
-              ],
-            ),
-          ),
-          child: Icon(ikon, color: warna, size: 20),
-        ),
-        const SizedBox(width: 10),
+        _T.lingkaranIkon(Icon(ikon, color: warna, size: _T.ikon), warna),
+        const SizedBox(width: _T.gapIkon),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1317,29 +1412,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 nilai,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.text,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.4,
+                style: _T.gaya(
+                  _T.angka,
+                  K.text,
+                  FontWeight.w800,
+                  jarakHuruf: -.4,
                 ),
               ),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: K.muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: _T.gaya(_T.label, K.muted, FontWeight.w600),
               ),
               if (sub.isNotEmpty)
                 Text(
                   sub,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: K.muted, fontSize: 10.5),
+                  style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
                 ),
             ],
           ),
@@ -1362,44 +1453,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   Widget _stat(IconData ikon, Color warna, String nilai, String label) =>
       Column(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  warna.withValues(alpha: .30),
-                  warna.withValues(alpha: .12),
-                ],
-              ),
-            ),
-            child: Icon(ikon, color: warna, size: 17),
-          ),
-          const SizedBox(height: 7),
+          _T.lingkaranIkon(Icon(ikon, color: warna, size: _T.ikon), warna),
+          const SizedBox(height: _T.gap),
           Text(
             nilai,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
+            style: _T.gaya(
+              _T.angka,
+              K.text,
+              FontWeight.w800,
+              jarakHuruf: -.4,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: _T.gapKecil),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: K.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+            style: _T.gaya(_T.label, K.muted, FontWeight.w600),
           ),
         ],
       );
@@ -1411,10 +1483,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final f = _friend;
     if (f == null) {
       return Container(
-        height: 50,
+        height: 56,
         decoration: BoxDecoration(
-          color: K.elevated,
-          borderRadius: BorderRadius.circular(50),
+          gradient: _T.tintNetral,
+          borderRadius: BorderRadius.circular(_T.rPil),
         ),
       );
     }
@@ -1433,7 +1505,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         [
           _pilAksi(
             'Batalkan',
-            K.muted.withValues(alpha: .14),
+            K.muted.withValues(alpha: _T.tintPermukaan),
             K.text,
             _busy
                 ? null
@@ -1465,10 +1537,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ),
                   ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: _T.gap),
           _pilAksi(
             'Tolak',
-            K.muted.withValues(alpha: .14),
+            K.muted.withValues(alpha: _T.tintPermukaan),
             K.text,
             _busy
                 ? null
@@ -1494,26 +1566,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       );
     }
     return Container(
-      height: 54,
+      height: 56,
       decoration: BoxDecoration(
-        color: K.muted.withValues(alpha: .16),
-        borderRadius: BorderRadius.circular(50),
+        color: K.muted.withValues(alpha: _T.tintPermukaan),
+        borderRadius: BorderRadius.circular(_T.rPil),
       ),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.person_off_rounded, color: K.muted, size: 18),
-          SizedBox(width: 8),
+          const Icon(
+            Icons.person_off_rounded,
+            color: K.muted,
+            size: _T.ikon,
+          ),
+          const SizedBox(width: _T.gapIkon),
           Flexible(
             child: Text(
               'Permintaan ditutup',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: K.muted,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: _T.gaya(_T.isi, K.muted, FontWeight.w700),
             ),
           ),
         ],
@@ -1532,9 +1604,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       ),
       boxShadow: [
         BoxShadow(
-          color: Color(0x59F59E0B),
-          blurRadius: 38,
-          offset: Offset(0, 4),
+          color: Color(0x4DF59E0B),
+          blurRadius: 60,
+          offset: Offset(0, 6),
         ),
       ],
     ),
@@ -1559,7 +1631,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         width: 56,
         height: 56,
         child: Center(
-          child: IkonTabler(Tabler.kado, size: 22, warna: Colors.white),
+          child: IkonTabler(Tabler.kado, size: _T.ikon, warna: Colors.white),
         ),
       ),
       ),
@@ -1571,36 +1643,30 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         height: 56,
         decoration: BoxDecoration(
           gradient: K.primaryBrush,
-          borderRadius: BorderRadius.circular(50),
-          boxShadow: [
-            BoxShadow(
-              color: K.action.withValues(alpha: .209),
-              blurRadius: 42,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(_T.rPil),
+          boxShadow: [_T.glow(K.action, .27, 68, 8)],
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(50),
+          borderRadius: BorderRadius.circular(_T.rPil),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IkonTabler(ikon, size: 18),
-                const SizedBox(width: 8),
+                IkonTabler(ikon, size: _T.ikon),
+                const SizedBox(width: _T.gapIkon),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.1,
+                    style: _T.gaya(
+                      _T.isi,
+                      Colors.white,
+                      FontWeight.w800,
+                      jarakHuruf: -.1,
                     ),
                   ),
                 ),
@@ -1628,32 +1694,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final waktu = laluProfil(r.updatedAt);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: K.accent.withValues(alpha: .077),
-            blurRadius: 46,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(_T.rPanel),
+        boxShadow: [_T.glow(K.accent, .15, 68, 8)],
       ),
       child: Material(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(_T.rPanel),
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  K.accent.withValues(alpha: .16),
-                  K.latarAtas,
-                ),
-                K.latarTengah,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(26),
+            gradient: _T.panel(K.accent),
+            borderRadius: BorderRadius.circular(_T.rPanel),
           ),
         child: InkWell(
           onTap: () => openEpisodeSlug(
@@ -1663,22 +1713,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             animeTitle: r.animeTitle,
           ),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(_T.padKartu),
             child: Row(
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .192),
-                        blurRadius: 30,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(_T.rBaris),
+                    boxShadow: [_T.glow(Colors.black, .24, 44, 6)],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(_T.rBaris),
                     child: Poster(
                       r.poster,
                       width: 76,
@@ -1687,7 +1731,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: _T.gapIkon),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1698,43 +1742,37 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             : '$label · ${waktu.toUpperCase()}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: K.accent,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .8,
+                        style: _T.gaya(
+                          _T.label,
+                          K.accent,
+                          FontWeight.w800,
+                          jarakHuruf: .8,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: _T.gapKecil),
                       Text(
                         judul,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -.3,
-                          height: 1.2,
+                        style: _T.gaya(
+                          _T.judul,
+                          K.text,
+                          FontWeight.w800,
+                          tinggi: 1.2,
+                          jarakHuruf: -.3,
                         ),
                       ),
                       if (nomor != null) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: _T.gap),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: _T.gapIkon,
+                            vertical: _T.gap,
                           ),
                           decoration: BoxDecoration(
                             gradient: K.primaryBrush,
-                            borderRadius: BorderRadius.circular(50),
-                            boxShadow: [
-                              BoxShadow(
-                                color: K.action.withValues(alpha: .192),
-                                blurRadius: 27,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                            borderRadius: BorderRadius.circular(_T.rPil),
+                            boxShadow: [_T.glow(K.action, .25, 44, 4)],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1744,15 +1782,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                                     ? Icons.menu_book_rounded
                                     : Icons.play_arrow_rounded,
                                 color: Colors.white,
-                                size: 15,
+                                size: 16,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: _T.gapKecil),
                               Text(
                                 bab ? 'Chapter $nomor' : 'Episode $nomor',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
+                                style: _T.gaya(
+                                  _T.label,
+                                  Colors.white,
+                                  FontWeight.w800,
                                 ),
                               ),
                             ],
@@ -1762,7 +1800,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ],
                   ),
                 ),
-                const Icon(KyoraIcons.chevronRight, size: 20, color: K.muted),
+                const Icon(
+                  KyoraIcons.chevronRight,
+                  size: _T.ikon,
+                  color: K.muted,
+                ),
               ],
             ),
           ),
@@ -1773,14 +1815,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Widget _barisTab() => Container(
-    padding: const EdgeInsets.all(5),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0x12FFFFFF), Color(0x06FFFFFF)],
-      ),
-      borderRadius: BorderRadius.circular(50),
+    padding: const EdgeInsets.all(_T.gapKecil),
+    decoration: const BoxDecoration(
+      gradient: _T.tintNetral,
+      borderRadius: BorderRadius.all(Radius.circular(_T.rPil)),
     ),
     child: Row(
       children: [
@@ -1790,33 +1828,31 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _tab = i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 320),
+                duration:
+                    MediaQuery.disableAnimationsOf(context) ||
+                        ModeRingan.aktifDi(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(vertical: 11),
+                padding: const EdgeInsets.symmetric(vertical: _T.gapIkon),
                 decoration: BoxDecoration(
                   gradient: _tab == i ? K.primaryBrush : null,
                   color: _tab == i ? null : Colors.transparent,
-                  borderRadius: BorderRadius.circular(50),
+                  borderRadius: BorderRadius.circular(_T.rPil),
                   boxShadow: _tab == i
-                      ? [
-                          BoxShadow(
-                            color: K.action.withValues(alpha: .192),
-                            blurRadius: 30,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
+                      ? [_T.glow(K.action, .27, 52, 6)]
                       : null,
                 ),
                 child: Text(
                   const ['OVERVIEW', 'KOMENTAR', 'RIWAYAT'][i],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _tab == i ? Colors.white : K.muted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .5,
+                  style: _T.gaya(
+                    _T.label,
+                    _tab == i ? Colors.white : K.muted,
+                    FontWeight.w800,
+                    jarakHuruf: .5,
                   ),
                 ),
               ),
@@ -1845,39 +1881,32 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     // yang kosong), bukan list di bawahnya.
     final tampilOrbit = a != null && a.visible;
     return Container(
-      padding: const EdgeInsets.only(top: 15, bottom: 14),
+      padding: const EdgeInsets.symmetric(vertical: _T.padKartu),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(K.accent.withValues(alpha: .07), K.latarAtas),
-            K.latarTengah,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(26),
+        gradient: _T.panel(K.accent),
+        borderRadius: BorderRadius.circular(_T.rPanel),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: _T.padKartu),
             child: Row(
               children: [
-                const Text(
+                Text(
                   'Afinitas',
-                  style: TextStyle(
-                    color: K.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.2,
+                  style: _T.gaya(
+                    _T.judul,
+                    K.text,
+                    FontWeight.w800,
+                    jarakHuruf: -.2,
                   ),
                 ),
                 if (hubungan.isNotEmpty) ...[
                   const Spacer(),
                   Text(
                     '${hubungan.length} hubungan',
-                    style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    style: _T.gaya(_T.label, K.muted, FontWeight.w500),
                   ),
                 ],
               ],
@@ -1897,7 +1926,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.only(top: _T.gapSeksi),
               child: Column(
                 children: [
                   Center(
@@ -1908,24 +1937,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       userId: p.id,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: _T.gapKecil),
                   Text(
                     p.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: K.text,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: _T.gaya(_T.isi, K.text, FontWeight.w700),
                   ),
                   if (keterangan != null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(
+                        _T.padKartu,
+                        _T.gapKecil,
+                        _T.padKartu,
+                        0,
+                      ),
                       child: Text(
                         keterangan,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: K.muted, fontSize: 10.5),
+                        style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
                       ),
                     ),
                 ],
@@ -1933,7 +1963,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
           if (!self && a != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              padding: const EdgeInsets.fromLTRB(
+                _T.padKartu,
+                _T.gapSeksi,
+                _T.padKartu,
+                0,
+              ),
               child: _aksiAfinitas(p, a),
             ),
         ],
@@ -1954,7 +1989,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           [
             _pilAksi(
               'Akhiri',
-              K.rose.withValues(alpha: .14),
+              K.rose.withValues(alpha: _T.tintPermukaan),
               K.rose,
               _busy ? null : () => _konfirmasiAkhiri(p, pair),
             ),
@@ -1969,14 +2004,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             if (pair.fromMe)
               _pilAksi(
                 'Batalkan',
-                K.muted.withValues(alpha: .16),
+                K.muted.withValues(alpha: _T.tintPermukaan),
                 K.text,
                 _busy ? null : () => _act(() => cloud.cancelAffinity(pair.id)),
               )
             else
               _pilAksi(
                 'Tolak',
-                K.rose.withValues(alpha: .14),
+                K.rose.withValues(alpha: _T.tintPermukaan),
                 K.rose,
                 _busy
                     ? null
@@ -1994,7 +2029,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           [
             _pilAksi(
               'Batalkan',
-              K.muted.withValues(alpha: .16),
+              K.muted.withValues(alpha: _T.tintPermukaan),
               K.text,
               _busy ? null : () => _act(() => cloud.cancelAffinity(pair.id)),
             ),
@@ -2016,10 +2051,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       () => cloud.decideAffinity(pair.id, pair.kind, true),
                     ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: _T.gap),
             _pilAksi(
               'Tolak',
-              K.rose.withValues(alpha: .14),
+              K.rose.withValues(alpha: _T.tintPermukaan),
               K.rose,
               _busy
                   ? null
@@ -2030,22 +2065,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ],
         );
       case AksiAfinitasPair.jeda:
-        return const Text(
+        return Text(
           'Permintaan baru ke orang ini tersedia setelah jeda 24 jam.',
-          style: TextStyle(color: K.muted, fontSize: 10.5),
+          style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
         );
       // Sudah berteman: ajakan dikirim dari menu Afinitas, bukan di sini.
       case AksiAfinitasPair.bisaMinta:
         return const SizedBox.shrink();
       case AksiAfinitasPair.permintaanDimatikan:
-        return const Text(
+        return Text(
           'Pengguna ini sedang tidak menerima permintaan afinitas.',
-          style: TextStyle(color: K.muted, fontSize: 10.5),
+          style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
         );
       case AksiAfinitasPair.belumTeman:
-        return const Text(
+        return Text(
           'Berteman dulu untuk meminta Afinitas.',
-          style: TextStyle(color: K.muted, fontSize: 10.5),
+          style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
         );
       case AksiAfinitasPair.sembunyi:
       case AksiAfinitasPair.tidakAda:
@@ -2058,7 +2093,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: K.sheetSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_T.rPanel),
+        ),
         title: const Text('Akhiri hubungan?'),
         content: Text(
           'Afinitas ${pair.kind.label.toLowerCase()} dengan '
@@ -2088,21 +2125,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     List<Widget> aksi,
   ) => Row(
     children: [
-      IkonRelasiAfinitas(kind),
-      const SizedBox(width: 6),
+      _T.lingkaranIkon(
+        IkonRelasiAfinitas(kind, ukuran: _T.ikon),
+        gayaAfinitas(kind).$1,
+      ),
+      const SizedBox(width: _T.gapIkon),
       Expanded(
         child: Text(
           teks,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: warnaTeks,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
+          style: _T.gaya(_T.label, warnaTeks, FontWeight.w600),
         ),
       ),
-      const SizedBox(width: 8),
+      const SizedBox(width: _T.gapIkon),
       ...aksi,
     ],
   );
@@ -2110,20 +2146,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   Widget _pilAksi(String label, Color latar, Color teks, VoidCallback? onTap) =>
       Material(
         color: latar,
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(_T.rPil),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            padding: const EdgeInsets.symmetric(
+              horizontal: _T.gapIkon,
+              vertical: _T.gap,
+            ),
             child: Text(
               label,
               maxLines: 1,
-              style: TextStyle(
-                color: teks,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+              style: _T.gaya(_T.label, teks, FontWeight.w700),
             ),
           ),
         ),
@@ -2161,21 +2196,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           for (final h in activity.history.take(_jumlah)) _kartuRiwayat(h),
         if (total > _jumlah)
           Material(
-            color: K.kartuTipis,
-            borderRadius: BorderRadius.circular(50),
+            color: Colors.white.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(_T.rPil),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => setState(() => _jumlah += 10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: _T.gapIkon),
                 child: Center(
                   child: Text(
                     'Tampilkan lebih banyak',
-                    style: TextStyle(
-                      color: K.accent,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: _T.gaya(_T.isi, K.accent, FontWeight.w700),
                   ),
                 ),
               ),
@@ -2187,19 +2218,25 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
   Widget _kosongAktivitas(IconData ikon, String teks) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+    padding: const EdgeInsets.symmetric(
+      vertical: 24,
+      horizontal: _T.padKartu,
+    ),
     decoration: BoxDecoration(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(22),
+      gradient: _T.panel(K.accent),
+      borderRadius: BorderRadius.circular(_T.rPanel),
     ),
     child: Column(
       children: [
-        Icon(ikon, size: 24, color: K.muted),
-        const SizedBox(height: 8),
+        _T.lingkaranIkon(
+          Icon(ikon, size: _T.ikon, color: K.muted),
+          K.muted,
+        ),
+        const SizedBox(height: _T.gapIkon),
         Text(
           teks,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: K.muted, fontSize: 12),
+          style: _T.gaya(_T.isi, K.muted, FontWeight.w500),
         ),
       ],
     ),
@@ -2212,75 +2249,86 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     required VoidCallback onTap,
     required List<Widget> isi,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.only(bottom: _T.gapSeksi),
     child: Material(
-      color: K.kartuTipis,
-      borderRadius: BorderRadius.circular(18),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(_T.rBaris),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 84,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Poster(poster, label: judul),
-                    if (lencana.isNotEmpty)
-                      Positioned(
-                        left: 5,
-                        bottom: 5,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .62),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            lencana,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w700,
+      child: Ink(
+        decoration: const BoxDecoration(gradient: _T.tintNetral),
+        child: InkWell(
+          onTap: onTap,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 84,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Poster(poster, label: judul),
+                      if (lencana.isNotEmpty)
+                        Positioned(
+                          left: _T.gap,
+                          bottom: _T.gap,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: _T.gap,
+                              vertical: _T.gapKecil,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .62),
+                              borderRadius: BorderRadius.circular(_T.rPil),
+                            ),
+                            child: Text(
+                              lencana,
+                              style: _T.gaya(
+                                _T.kecil,
+                                Colors.white,
+                                FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        judul,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: K.text,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          height: 19 / 15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      ...isi,
                     ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: _T.gapIkon),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: _T.padKartu),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          judul,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _T.gaya(
+                            _T.judul,
+                            K.text,
+                            FontWeight.w700,
+                            tinggi: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: _T.gapKecil),
+                        ...isi,
+                      ],
+                    ),
+                  ),
+                ),
+                const Center(
+                  child: Icon(
+                    KyoraIcons.chevronRight,
+                    size: _T.ikon,
+                    color: K.muted,
+                  ),
+                ),
+                const SizedBox(width: _T.padKartu),
+              ],
+            ),
           ),
         ),
       ),
@@ -2310,17 +2358,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           meta,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: K.muted, fontSize: 12.5),
+          style: _T.gaya(_T.label, K.muted, FontWeight.w500),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: _T.gap),
         Text(
           isiKomentarProfil(c.body),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: K.text.withValues(alpha: .9),
-            fontSize: 13,
-            height: 17 / 13,
+          style: _T.gaya(
+            _T.isi,
+            K.text.withValues(alpha: .9),
+            FontWeight.w400,
+            tinggi: 1.45,
           ),
         ),
       ],
@@ -2356,12 +2405,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           meta,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: K.muted, fontSize: 12.5),
+          style: _T.gaya(_T.label, K.muted, FontWeight.w500),
         ),
         if (h.durationMs > 0) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: _T.gapIkon),
           ClipRRect(
-            borderRadius: BorderRadius.circular(50),
+            borderRadius: BorderRadius.circular(_T.rPil),
             child: LinearProgressIndicator(
               value: h.progress,
               minHeight: 4,
@@ -2369,10 +2418,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               color: K.accent,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: _T.gapKecil),
           Text(
             '$persen ditonton',
-            style: const TextStyle(color: K.muted, fontSize: 11),
+            style: _T.gaya(_T.kecil, K.muted, FontWeight.w500),
           ),
         ],
       ],
@@ -2519,28 +2568,31 @@ class _BarisMuteState extends State<_BarisMute> {
     final terkunci = _status?.aktif ?? false;
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(_T.rBaris),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _proses ? null : (terkunci ? _cabut : _bukaDialog),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: _T.gap,
+            vertical: _T.gapIkon,
+          ),
           child: Row(
             children: [
-              Icon(KyoraIcons.lock, color: K.rose, size: 18),
-              const SizedBox(width: 14),
+              _T.lingkaranIkon(
+                const Icon(KyoraIcons.lock, color: K.rose, size: _T.ikon),
+                K.rose,
+              ),
+              const SizedBox(width: _T.gapIkon),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       terkunci ? 'Buka Mute Akun' : 'Mute Akun',
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: _T.gaya(_T.isi, K.text, FontWeight.w700),
                     ),
+                    const SizedBox(height: _T.gapKecil),
                     Text(
                       terkunci
                           ? 'Terkunci · sisa ${_status!.formatSisa()}'
@@ -2548,7 +2600,7 @@ class _BarisMuteState extends State<_BarisMute> {
                           : 'Kunci komentar, chat pribadi, chat global & lainnya',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: K.muted, fontSize: 11),
+                      style: _T.gaya(_T.label, K.muted, FontWeight.w500),
                     ),
                   ],
                 ),
@@ -2590,25 +2642,21 @@ class _DialogMuteState extends State<_DialogMute> {
       Expanded(
         child: Material(
           color: aktif
-              ? warna.withValues(alpha: .24)
-              : Colors.white.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(12),
+              ? warna.withValues(alpha: _T.tintIkon)
+              : Colors.white.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(_T.rPil),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              decoration: BoxDecoration(
-                color: aktif ? warna.withValues(alpha: .12) : null,
-                borderRadius: BorderRadius.circular(12),
-              ),
+              padding: const EdgeInsets.symmetric(vertical: _T.gap),
               alignment: Alignment.center,
               child: Text(
                 label,
-                style: TextStyle(
-                  color: aktif ? K.text : K.muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                style: _T.gaya(
+                  _T.label,
+                  aktif ? K.text : K.muted,
+                  FontWeight.w700,
                 ),
               ),
             ),
@@ -2620,24 +2668,26 @@ class _DialogMuteState extends State<_DialogMute> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: K.sheetSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(_T.rPanel),
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(
+        _T.padKartu,
+        _T.padKartu,
+        _T.padKartu,
+        _T.gapSeksi,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: K.rose.withValues(alpha: .11),
-                ),
-                child: Icon(KyoraIcons.lock, color: K.rose, size: 18),
+              _T.lingkaranIkon(
+                const Icon(KyoraIcons.lock, color: K.rose, size: _T.ikon),
+                K.rose,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: _T.gapIkon),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2646,22 +2696,19 @@ class _DialogMuteState extends State<_DialogMute> {
                       'Mute ${widget.nama}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: _T.gaya(_T.judul, K.text, FontWeight.w900),
                     ),
-                    const Text(
+                    const SizedBox(height: _T.gapKecil),
+                    Text(
                       'Kunci komentar, chat pribadi, chat global & lainnya',
-                      style: TextStyle(color: K.muted, fontSize: 11),
+                      style: _T.gaya(_T.label, K.muted, FontWeight.w500),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           Row(
             children: [
               for (final (label, nilai, satuan) in const [
@@ -2679,11 +2726,11 @@ class _DialogMuteState extends State<_DialogMute> {
                   }),
                   K.rose,
                 ),
-                if (label != '7 Hari') const SizedBox(width: 6),
+                if (label != '7 Hari') const SizedBox(width: _T.gap),
               ],
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           TextField(
             controller: _durasi,
             keyboardType: TextInputType.number,
@@ -2702,7 +2749,7 @@ class _DialogMuteState extends State<_DialogMute> {
             },
             decoration: InputDecoration(labelText: 'Durasi ($_satuan)'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           Row(
             children: [
               for (final (kode, label) in const [
@@ -2716,11 +2763,11 @@ class _DialogMuteState extends State<_DialogMute> {
                   () => setState(() => _satuan = kode),
                   K.accent,
                 ),
-                if (kode != 'hari') const SizedBox(width: 8),
+                if (kode != 'hari') const SizedBox(width: _T.gap),
               ],
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: _T.gapSeksi),
           TextField(
             controller: _alasan,
             maxLength: 200,
@@ -2729,7 +2776,7 @@ class _DialogMuteState extends State<_DialogMute> {
               counterText: '',
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: _T.gapSeksi),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -2737,13 +2784,13 @@ class _DialogMuteState extends State<_DialogMute> {
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Batal', style: TextStyle(color: K.muted)),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: _T.gap),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: K.rose,
                   disabledBackgroundColor: K.rose.withValues(alpha: .35),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(_T.rPil),
                   ),
                 ),
                 onPressed: _valid
@@ -2753,9 +2800,9 @@ class _DialogMuteState extends State<_DialogMute> {
                         _alasan.text,
                       ))
                     : null,
-                child: const Text(
+                child: Text(
                   'Kunci (Mute)',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: _T.gaya(_T.isi, Colors.white, FontWeight.w700),
                 ),
               ),
             ],
