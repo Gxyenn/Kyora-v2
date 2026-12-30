@@ -5,7 +5,8 @@
 #      ./start.sh
 #
 #  • Belum terpasang → muncul formulir pemasangan (menu panah seperti panel):
-#    pilih sumber data (baru 0 data ATAU pulihkan backup pindah server), alamat,
+#    pilih sumber data (install bersih, restore berkas lokal, atau restore
+#    Google Drive), alamat,
 #    isi .env (otomatis terisi bila pakai backup ZIP), lalu pasang otomatis.
 #  • Sudah terpasang → langsung membuka panel kelola (Pengguna, VIP & Gift, Clan,
 #    Aplikasi, Server, Database & Backup, Setelan).
@@ -26,9 +27,8 @@
 #  Nilai Panel (app_settings) selalu menang atas .env; .env menang atas bawaan kode.
 #
 #  Memperbarui server dari GitHub (aman untuk .env yang tidak di-commit):
-#      ./start.sh --update      alur tunggal vps/perbarui.sh: backup ringkas dulu,
-#                               perubahan lokal disalin ke ~/backup, pull, migrasi,
-#                               build, reload, verifikasi sehat.
+#      ./start.sh --update      alur tunggal vps/perbarui.sh TANPA backup:
+#                               pull, migrasi, build, reload, verifikasi sehat.
 #
 #  Kesehatan sqld (chat/komentar/gift error 429 "Timed out while opening database connection"):
 #      ./start.sh --sehat-sqld   periksa tulis ke sqld; nyalakan ulang bila macet
@@ -76,6 +76,8 @@ if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
 else
   C_HIJAU=""; C_KUNING=""; C_MERAH=""; C_BIRU=""; C_TEBAL=""; C_REDUP=""; C_MATI=""
 fi
+
+[ -f "$VPS/penjelasan.sh" ] && . "$VPS/penjelasan.sh"
 
 bantuan() { sed -n '2,/^# =====/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0; }
 
@@ -201,9 +203,9 @@ versi() {
   echo "  panel.sh: $( [ -f "$VPS/panel.sh" ] && { git diff --quiet HEAD -- vps/panel.sh 2>/dev/null && echo 'sama dengan repo' || echo 'BERBEDA dari repo (diubah lokal)'; } || echo 'tidak ada')"
 }
 
-# Perbarui backend: SATU alur bersama di vps/perbarui.sh (dipakai juga panel):
-# backup ringkas dulu -> pull aman (perubahan lokal disalin ke ~/backup) ->
-# migrasi -> build -> reload -> verifikasi sehat. Gagal = backend lama tetap jalan.
+# Perbarui backend: SATU alur bersama di vps/perbarui.sh (dipakai juga panel),
+# TANPA backup: pull -> migrasi -> build -> reload -> verifikasi sehat.
+# Gagal = backend lama tetap jalan.
 perbarui() {
   [ -f "$VPS/perbarui.sh" ] || { echo "  vps/perbarui.sh tidak ditemukan." >&2; return 1; }
   bash "$VPS/perbarui.sh" && tulis_limit_bawaan
@@ -235,7 +237,10 @@ pilih() { # pilih "Judul" item... → PILIH=indeks; return 1 bila kembali (q). M
       if [ "$j" -eq "$i" ]; then printf ' %s❯ %2d  %s%s\n' "$C_BIRU$C_TEBAL" $((j+1)) "${item[$j]:0:$((LEBAR-8))}" "$C_MATI"
       else printf '   %2d  %s\n' $((j+1)) "${item[$j]:0:$((LEBAR-8))}"; fi
     done
-    printf '\n %s↑/↓ pilih · Enter buka · q keluar · %d/%d%s\n' "$C_REDUP" $((i+1)) "$n" "$C_MATI"
+    if command -v penjelasan_item >/dev/null 2>&1; then
+      printf '\n %s%s%s\n' "$C_REDUP" "$(penjelasan_item "${item[$i]}" | cut -c1-$((LEBAR-2)))" "$C_MATI"
+    fi
+    printf ' %s↑/↓ pilih · Enter buka · ? penjelasan · q keluar · %d/%d%s\n' "$C_REDUP" $((i+1)) "$n" "$C_MATI"
     IFS= read -rsn1 k || { printf '\033[?25h'; return 1; }
     if [ "$k" = $'\033' ]; then
       sisa=""; read -rsn2 -t 0.2 sisa || true
@@ -246,6 +251,13 @@ pilih() { # pilih "Judul" item... → PILIH=indeks; return 1 bila kembali (q). M
       j|J) i=$(( (i+1) % n )) ;;
       [1-9]) if [ "$k" -le "$n" ]; then PILIH=$((k-1)); printf '\033[?25h\033[2J\033[H'; return 0; fi ;;
       "") PILIH=$i; printf '\033[?25h\033[2J\033[H'; return 0 ;;
+      '?')
+        printf '\033[?25h\033[2J\033[H %sPenjelasan: %s%s\n\n' "$C_TEBAL" "${item[$i]}" "$C_MATI"
+        if command -v penjelasan_menu >/dev/null 2>&1; then
+          _jm="$(penjelasan_menu "$judul")"; [ -n "$_jm" ] && printf '  %s\n\n' "$_jm"
+        fi
+        command -v penjelasan_item >/dev/null 2>&1 && printf '  %s\n' "$(penjelasan_item "${item[$i]}")"
+        printf '\n'; read -r -s -p "  Tekan Enter untuk kembali ke menu... " _ || true ;;
       q|Q|0) printf '\033[?25h\033[2J\033[H'; return 1 ;;
     esac
   done
@@ -262,6 +274,8 @@ isi() { [ -n "$1" ] && printf '%s' "$1" || printf '—'; }
 # -------------------------------------------------------------- isian formulir --
 DOMAIN=""              # kosong = pakai IP VPS (http)
 BACKUP_FILE=""         # kosong = database baru (0 data); terisi = pulihkan dari backup
+RESTORE_MODE="bersih"  # bersih | lokal | drive (restore saat install)
+RESTORE_PENTING=""     # berkas .json.gz backup penting lokal: di-restore sesudah install
 CAT=""; DANA=""; MIDTRANS=""; MIDTRANS_PROD=""; MIDTRANS_ACQ=""; OWNER=""; ADMIN=""
 FB_ID=""; FB_EMAIL=""; FB_KEY=""; API_TOKEN=""
 
@@ -336,7 +350,7 @@ cari_backup_lokal() {
       case "$seen" in *"|$rp|"*) continue ;; esac
       seen="${seen}${rp}|"
       printf '%s\n' "$rp"
-    done < <(ls -1t "$d"/kyora-backup-*.zip "$d"/postgres-*.dump "$d"/postgres-sql-*.sql.gz "$d"/*.zip "$d"/*.dump 2>/dev/null | head -12 || true)
+    done < <(ls -1t "$d"/*.json.gz "$d"/kyora-backup-*.zip "$d"/postgres-*.dump "$d"/postgres-sql-*.sql.gz "$d"/*.zip "$d"/*.dump 2>/dev/null | head -12 || true)
   done | head -12
 }
 
@@ -353,7 +367,7 @@ pilih_berkas_backup() { # loop interaktif: pilih backup terdeteksi, pindai ulang
     local idx_rescan=${#daftar[@]}
     label+=("↻ Pindai ulang folder (setelah upload backup ke VPS ini)")
     local idx_info=$((idx_rescan + 1))
-    label+=("? Cara upload backup ke VPS ini (perintah scp siap salin)")
+    label+=("Cara upload backup ke VPS ini (perintah scp siap salin)")
     local idx_custom=$((idx_info + 1))
     label+=("Ketik lokasi berkas backup sendiri...")
 
@@ -381,7 +395,7 @@ pilih_berkas_backup() { # loop interaktif: pilih backup terdeteksi, pindai ulang
       dipilih="${daftar[$PILIH]}"
     else
       judul "Lokasi berkas backup"
-      printf '  Masukkan path ke .zip, .dump, .sql.gz, atau .sql (backup lama maupun baru).\n\n'
+      printf '  Masukkan path ke .json.gz (backup penting), .zip, .dump, .sql.gz, atau .sql.\n\n'
       read -r -p "  Lokasi berkas (kosong = kembali): " dipilih || true
       [ -n "$dipilih" ] || continue
       dipilih="${dipilih/#\~/$HOME}"
@@ -391,8 +405,8 @@ pilih_berkas_backup() { # loop interaktif: pilih backup terdeteksi, pindai ulang
       ingat "Berkas tidak ditemukan atau kosong: $dipilih"; jeda; continue
     fi
     case "$dipilih" in
-      *.zip|*.dump|*.sql.gz|*.sql) ;;
-      *) ingat "Format tidak didukung (pakai .zip, .dump, .sql.gz, atau .sql): $dipilih"; jeda; continue ;;
+      *.json.gz|*.zip|*.dump|*.sql.gz|*.sql) ;;
+      *) ingat "Format tidak didukung (pakai .json.gz, .zip, .dump, .sql.gz, atau .sql): $dipilih"; jeda; continue ;;
     esac
 
     if [[ "$dipilih" == *.zip ]] && [ -f "$VPS/backup.sh" ] && command -v python3 >/dev/null 2>&1; then
@@ -408,20 +422,40 @@ pilih_berkas_backup() { # loop interaktif: pilih backup terdeteksi, pindai ulang
       ok "Backup siap dipulihkan: $dipilih"
       jeda
     fi
-    BACKUP_FILE="$(realpath -m -- "$dipilih" 2>/dev/null || printf '%s' "$dipilih")"
+    if [[ "$dipilih" == *.json.gz ]]; then
+      # Backup penting: server dipasang bersih dulu, berkas ini di-restore
+      # sesudahnya lewat menu Backup (backend yang mengerjakan restore-nya).
+      RESTORE_PENTING="$(realpath -m -- "$dipilih" 2>/dev/null || printf '%s' "$dipilih")"
+      mkdir -p "${BACKUP_DIR:-$HOME/backup}" 2>/dev/null || true
+      case "$RESTORE_PENTING" in
+        "${BACKUP_DIR:-$HOME/backup}"/*) ;;
+        *) cp -a "$RESTORE_PENTING" "${BACKUP_DIR:-$HOME/backup}/" 2>/dev/null || true ;;
+      esac
+      BACKUP_FILE=""
+    else
+      BACKUP_FILE="$(realpath -m -- "$dipilih" 2>/dev/null || printf '%s' "$dipilih")"
+    fi
     return 0
   done
 }
 
 atur_sumber_data() {
   pilih "Sumber data awal" \
-    "Database baru (0 data, skema basic dari sql/)" \
-    "Pindah server — pulihkan dari backup lama/baru (.zip / .dump / .sql.gz)" || return 0
-  if [ "$PILIH" -eq 0 ]; then
-    BACKUP_FILE=""
-    return 0
-  fi
-  pilih_berkas_backup || true
+    "Install bersih — database baru (0 data)" \
+    "Restore dari berkas lokal (.json.gz / .zip / .dump / .sql.gz)" \
+    "Restore dari Google Drive (login Google dari aplikasi)" || return 0
+  case "$PILIH" in
+    0) RESTORE_MODE="bersih"; BACKUP_FILE=""; RESTORE_PENTING="" ;;
+    1) RESTORE_MODE="lokal"; pilih_berkas_backup || true ;;
+    2) RESTORE_MODE="drive"; BACKUP_FILE=""; RESTORE_PENTING=""
+       judul "Restore dari Google Drive"
+       printf '  Server dipasang bersih dulu. Sesudah jalan:\n'
+       printf '    1. Buka aplikasi Kyora, login akun Developer.\n'
+       printf '    2. Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
+       printf '    3. Kembali ke terminal ini, menu Backup dibuka untuk restore dari Drive.\n\n'
+       printf '  Syarat server: env KYORA_GOOGLE_DRIVE_CLIENT_SECRET + KYORA_BACKUP_SECRET terisi.\n'
+       jeda ;;
+  esac
 }
 
 atur_midtrans() {
@@ -521,11 +555,11 @@ ubah_teks() { # ubah_teks VAR "label"
 # --------------------------------------------------------------------- pasang --
 ringkasan() {
   judul "Ringkasan — siap dipasang"
-  if [ -n "$BACKUP_FILE" ]; then
-    printf '  Data              : PULIHKAN dari %s (+ migrasi terbaru)\n' "$(basename "$BACKUP_FILE")"
-  else
-    printf '  Data              : server baru (0 data, skema basic dari sql/)\n'
-  fi
+  case "$RESTORE_MODE" in
+    drive) printf '  Data              : install bersih, lalu RESTORE dari Google Drive\n' ;;
+    lokal) printf '  Data              : RESTORE dari berkas lokal %s\n' "$([ -n "$RESTORE_PENTING" ] && basename "$RESTORE_PENTING" || basename "$BACKUP_FILE")" ;;
+    *)     printf '  Data              : install bersih (0 data, skema basic dari sql/)\n' ;;
+  esac
   printf '  Alamat            : %s\n' "$([ -n "$DOMAIN" ] && echo "https://$DOMAIN" || echo 'IP VPS (http)')"
   printf '  Midtrans Key      : %s\n' "$([ -n "$MIDTRANS" ] && echo "terisi (prod=${MIDTRANS_PROD:-auto})" || echo 'KOSONG → WAJIB diisi!')"
   printf '  Midtrans Acquirer : %s\n' "$([ -n "$MIDTRANS_ACQ" ] && echo "$MIDTRANS_ACQ" || echo 'BELUM DIPILIH → WAJIB!')"
@@ -571,7 +605,7 @@ wizard() {
   add() { kode+=("$1"); item+=("$2"); }
   while true; do
     item=(); kode=()
-    add data    "Sumber data        : $([ -n "$BACKUP_FILE" ] && echo "Backup ($(basename "$BACKUP_FILE"))" || echo 'Baru (0 data)')"
+    add data    "Sumber data        : $(case "$RESTORE_MODE" in drive) echo 'Restore Google Drive';; lokal) echo "Restore lokal ($([ -n "$RESTORE_PENTING" ] && basename "$RESTORE_PENTING" || basename "$BACKUP_FILE"))";; *) echo 'Install bersih (0 data)';; esac)"
     add alamat  "Alamat             : $([ -n "$DOMAIN" ] && echo "https://$DOMAIN" || echo 'IP VPS (http)')"
     add mid     "Midtrans           : $([ -n "$MIDTRANS" ] && printf '●●●● · %s · %s' "$([ "$MIDTRANS_PROD" = "true" ] && echo Produksi || echo Sandbox)" "${MIDTRANS_ACQ:-acquirer WAJIB dipilih}" || echo 'WAJIB diisi (key, mode, acquirer)')"
     add cat     "Katalog API key    : $(mask "$CAT")"
@@ -683,15 +717,31 @@ if [ -n "$BACKUP_FILE" ]; then
   muat_dari_backup_zip "$BACKUP_FILE"
 else
   pilih "KYORA · PEMASANGAN SERVER — pilih cara mulai" \
-    "Pasang server baru (database kosong / 0 data)" \
-    "Pindah server — pasang & pulihkan dari backup (lama / baru)" || { printf '\033[?25h\n'; exit 0; }
-  if [ "$PILIH" -eq 1 ]; then
-    pilih_berkas_backup || true
-  fi
+    "Install bersih — server baru (database kosong / 0 data)" \
+    "Restore dari berkas lokal (.json.gz / .zip / .dump / .sql.gz)" \
+    "Restore dari Google Drive (login Google dari aplikasi)" || { printf '\033[?25h\n'; exit 0; }
+  case "$PILIH" in
+    1) RESTORE_MODE="lokal"; pilih_berkas_backup || true ;;
+    2) RESTORE_MODE="drive" ;;
+  esac
 fi
 wizard
 terpasang || { echo "Server belum terdeteksi berjalan. Cek: cd vps && sudo docker compose ps"; exit 1; }
 tulis_limit_bawaan
+if [ "$RESTORE_MODE" = "drive" ] || [ -n "$RESTORE_PENTING" ]; then
+  printf '\n%sLangkah terakhir: restore backup.%s\n' "$C_TEBAL" "$C_MATI"
+  if [ "$RESTORE_MODE" = "drive" ]; then
+    printf '  1. Buka aplikasi Kyora, login akun Developer.\n'
+    printf '  2. Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
+    printf '  3. Sesudah itu tekan Enter di sini: menu Backup dibuka, pilih Restore → Dari Google Drive.\n'
+  else
+    printf '  Berkas %s sudah disiapkan di %s.\n' "$(basename "$RESTORE_PENTING")" "${BACKUP_DIR:-$HOME/backup}"
+    printf '  Tekan Enter: menu Backup dibuka, pilih Restore → Dari lokal, lalu berkas itu.\n'
+  fi
+  jeda
+  trap - EXIT
+  exec bash "$VPS/panel.sh" --backup-drive
+fi
 printf '\n'
 jwb=""; read -r -p "  Buka panel kelola sekarang? (Y/n): " jwb || true
 case "$jwb" in n|N|tidak) ;; *) trap - EXIT; exec bash "$VPS/panel.sh" ;; esac

@@ -13,7 +13,9 @@
 #  Pilihan:
 #      ./pasang.sh --help
 #      ./pasang.sh --baru                            database baru, 0 data (skema basic dari sql/)
-#      ./pasang.sh --backup /path/kyora-backup.zip   pindah server: pasang + pulihkan backup lama/baru
+#      ./pasang.sh --backup /path/kyora-backup.zip   restore dari berkas lokal
+#      ./pasang.sh --restore-drive                   install bersih, lalu restore Google Drive
+#                                                    (login Google dari aplikasi Kyora)
 #      ./pasang.sh --domain https://api.domain.com   alamat akhir, diterapkan SETELAH backend jalan
 #      ./pasang.sh --yes                             tanpa tanya-tanya (pakai .env yang ada)
 #      ./pasang.sh --env-file /path/kyora.env        pakai berkas env lain
@@ -35,6 +37,7 @@ PASANG_CRON=1
 LEWATI_BUILD=0
 MODE_BARU=0
 BACKUP_FILE=""                  # berkas backup (.zip/.dump/.sql.gz/.sql) untuk pindah server
+RESTORE_DRIVE=0                 # 1 = install bersih lalu restore dari Google Drive
 DOMAIN=""                       # alamat akhir yang diminta lewat --domain (diterapkan setelah backend jalan)
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backup}"
 SUBPERINTAH=""
@@ -91,15 +94,18 @@ di .env tidak akan ditimpa.
 
 Alur:
     1. Backend dinyalakan dulu memakai alamat otomatis (http://IP_VPS). Tidak ada tanya alamat di awal.
-    2. Pilih sumber data: database BARU (0 data, sql/penuh-basic.sql) ATAU pulihkan dari
-       berkas backup lama/baru (.zip / .dump / .sql.gz / .sql) untuk pindah server.
-       Bila memilih backup ZIP, rahasia & JWT di .env otomatis digabung pintar.
+    2. Pilih sumber data: install BERSIH (0 data), restore dari BERKAS LOKAL
+       (.zip / .dump / .sql.gz / .sql), atau restore dari GOOGLE DRIVE
+       (server dipasang bersih dulu, login Google dari aplikasi, lalu restore
+       lewat menu Backup). Bila memilih backup ZIP, rahasia & JWT di .env
+       otomatis digabung pintar.
     3. Setelah backend sehat, baru ditanya alamat http/https final (Enter = tetap pakai IP).
 
 Pilihan:
     ./pasang.sh --help
     ./pasang.sh --baru                           database baru, 0 data (skema basic dari sql/)
-    ./pasang.sh --backup /path/backup.zip        pindah server: pasang + pulihkan backup lama/baru
+    ./pasang.sh --backup /path/backup.zip        restore dari berkas lokal
+    ./pasang.sh --restore-drive                  install bersih, lalu restore Google Drive
     ./pasang.sh --domain https://api.domain.com  alamat final, diterapkan setelah backend jalan
     ./pasang.sh --yes                            tanpa tanya-tanya (pakai .env yang ada)
     ./pasang.sh --env-file /path/kyora.env       pakai berkas env lain
@@ -134,7 +140,8 @@ while [ $# -gt 0 ]; do
     -y|--yes)         JAWAB_SEMUA=1 ;;
     --no-cron)        PASANG_CRON=0 ;;
     --skip-build)     LEWATI_BUILD=1 ;;
-    --baru)           MODE_BARU=1; BACKUP_FILE="" ;;
+    --baru)           MODE_BARU=1; BACKUP_FILE=""; RESTORE_DRIVE=0 ;;
+    --restore-drive)  RESTORE_DRIVE=1; MODE_BARU=1; BACKUP_FILE="" ;;
     --backup)         BACKUP_FILE="${2:-}"; [ -n "$BACKUP_FILE" ] || mati "--backup butuh lokasi berkas (.zip/.dump/.sql.gz/.sql)"; shift ;;
     --backup=*)       BACKUP_FILE="${1#*=}" ;;
     --domain)         DOMAIN="${2:-}"; shift ;;
@@ -497,7 +504,9 @@ wizard_rahasia() {
 
 # --------------------------------------------------------------- data awal --
 teks_pilihan() {
-  if [ -n "$BACKUP_FILE" ]; then
+  if [ "$RESTORE_DRIVE" = "1" ]; then
+    printf 'Install bersih, restore Google Drive menyusul dari menu Backup'
+  elif [ -n "$BACKUP_FILE" ]; then
     printf 'Pulihkan dari backup (%s) + migrasi terbaru' "$(basename "$BACKUP_FILE")"
   else
     printf 'Postgres: baru (0 data) · sqld: baru (0 data)'
@@ -546,11 +555,20 @@ pilih_data() {
     return 0
   fi
 
-  info "Sumber data awal"
-  printf '  1) Database baru (0 data, skema basic dari sql/)\n'
-  printf '  2) Pindah server — pulihkan dari backup lama/baru (.zip / .dump / .sql.gz)\n\n'
+  info "Sumber data awal — pilih cara install"
+  printf '  1) Install bersih — database baru (0 data). Untuk server yang benar-benar baru.\n'
+  printf '  2) Restore dari berkas lokal (.zip / .dump / .sql.gz / .sql di VPS ini).\n'
+  printf '     Data lama kembali seperti semula, untuk pindah server.\n'
+  printf '  3) Restore dari Google Drive — server dipasang bersih dulu, lalu login\n'
+  printf '     Google dari aplikasi Kyora dan restore lewat menu Backup.\n\n'
   local j=""
-  tanya j "Pilih sumber data" "1"
+  tanya j "Pilih sumber data (1/2/3)" "1"
+  if [ "$j" = "3" ]; then
+    RESTORE_DRIVE=1
+    ok "Install bersih dulu; restore Google Drive dilakukan sesudah server jalan."
+    printf '     Syarat: env KYORA_GOOGLE_DRIVE_CLIENT_SECRET + KYORA_BACKUP_SECRET terisi.\n'
+    return 0
+  fi
   if [ "$j" != "2" ]; then
     ok "Memulai dengan database baru (0 data)"
     return 0
@@ -1004,6 +1022,11 @@ ringkasan() {
 
   printf '%sLangkah tersisa di sisi kamu:%s\n' "$C_TEBAL" "$C_MATI"
   step=1
+  if [ "$RESTORE_DRIVE" = "1" ]; then
+    printf '  %d. RESTORE GOOGLE DRIVE: buka aplikasi Kyora, login Developer,\n' "$step"; step=$((step+1))
+    printf '     Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
+    printf '     Lalu di VPS: ./start.sh --backup-drive → Restore → Dari Google Drive.\n'
+  fi
   if [ -z "$(env_ambil DANA_WEBHOOK_SECRET)" ]; then
     printf '  %d. Isi DANA_WEBHOOK_SECRET di .env — tanpa ini pembayaran otomatis menolak notifikasi.\n' "$step"; step=$((step+1))
   fi

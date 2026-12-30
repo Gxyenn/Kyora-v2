@@ -47,6 +47,8 @@ else
   C_HIJAU=""; C_KUNING=""; C_MERAH=""; C_BIRU=""; C_TEBAL=""; C_REDUP=""; C_MATI=""
 fi
 
+[ -f "$DIR/penjelasan.sh" ] && . "$DIR/penjelasan.sh"
+
 bantuan() { sed -n '2,/^# =====/p' "$DIR/$(basename "${BASH_SOURCE[0]}")" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [ $# -gt 0 ]; do
@@ -491,7 +493,10 @@ pilih() { # pilih "Judul" item... → PILIH=indeks; return 1 bila kembali
       if [ "$j" -eq "$i" ]; then printf ' %s❯ %2d  %s%s\n' "$C_BIRU$C_TEBAL" $((j+1)) "${item[$j]:0:$((LEBAR-8))}" "$C_MATI"
       else printf '   %2d  %s\n' $((j+1)) "${item[$j]:0:$((LEBAR-8))}"; fi
     done
-    printf '\n %s↑/↓ pilih · Enter buka · q kembali · %d/%d%s\n' "$C_REDUP" $((i+1)) "$n" "$C_MATI"
+    if command -v penjelasan_item >/dev/null 2>&1; then
+      printf '\n %s%s%s\n' "$C_REDUP" "$(penjelasan_item "${item[$i]}" | cut -c1-$((LEBAR-2)))" "$C_MATI"
+    fi
+    printf ' %s↑/↓ pilih · Enter buka · ? penjelasan · q kembali · %d/%d%s\n' "$C_REDUP" $((i+1)) "$n" "$C_MATI"
     IFS= read -rsn1 k || { printf '\033[?25h'; return 1; }
     if [ "$k" = $'\033' ]; then
       sisa=""; read -rsn2 -t 0.2 sisa || true
@@ -502,6 +507,13 @@ pilih() { # pilih "Judul" item... → PILIH=indeks; return 1 bila kembali
       j|J) i=$(( (i+1) % n )) ;;
       [1-9]) if [ "$k" -le "$n" ]; then PILIH=$((k-1)); printf '\033[?25h\033[2J\033[H'; return 0; fi ;;
       "") PILIH=$i; printf '\033[?25h\033[2J\033[H'; return 0 ;;
+      '?')
+        printf '\033[?25h\033[2J\033[H %sPenjelasan: %s%s\n\n' "$C_TEBAL" "${item[$i]}" "$C_MATI"
+        if command -v penjelasan_menu >/dev/null 2>&1; then
+          _jm="$(penjelasan_menu "$judul")"; [ -n "$_jm" ] && printf '  %s\n\n' "$_jm"
+        fi
+        command -v penjelasan_item >/dev/null 2>&1 && printf '  %s\n' "$(penjelasan_item "${item[$i]}")"
+        printf '\n'; read -r -s -p "  Tekan Enter untuk kembali ke menu... " _ || true ;;
       q|Q|0) printf '\033[?25h\033[2J\033[H'; return 1 ;;
     esac
   done

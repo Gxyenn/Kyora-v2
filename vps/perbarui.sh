@@ -4,17 +4,18 @@
 #
 #      bash vps/perbarui.sh [--tanpa-konfirmasi]
 #
-#  Urutan tetap, tidak bisa ditukar:
-#    [1/6] Backup ringkas dulu        gagal → BERHENTI, tidak ada yang diubah
-#    [2/6] Tarik pembaruan repo       perubahan lokal disalin ke ~/backup/lokal-<waktu>/
-#                                     lalu berkasnya dikembalikan ke versi repo,
-#                                     baru git pull --ff-only (.env & data tidak disentuh)
-#    [3/6] Migrasi database           gagal → backend lama tetap jalan
-#    [4/6] Build & nyalakan backend   gagal → pesan jelas + cara lihat log
-#    [5/6] Muat ulang PostgREST+Caddy
-#    [6/6] Verifikasi sehat           /health harus 200 + sqld sehat
+#  Urutan tetap, TANPA backup (sesuai permintaan: update tidak membuat backup):
+#    [1/5] Tarik pembaruan repo       berkas teracak yang diubah lokal disalin kecil
+#                                     ke ~/backup/lokal-<waktu>/ (hanya berkas itu,
+#                                     bukan backup database) lalu dikembalikan ke
+#                                     versi repo, baru git pull --ff-only
+#                                     (.env & data tidak disentuh)
+#    [2/5] Migrasi database           gagal → backend lama tetap jalan
+#    [3/5] Build & nyalakan backend   gagal → pesan jelas + cara lihat log
+#    [4/5] Muat ulang PostgREST+Caddy
+#    [5/5] Verifikasi sehat           /health harus 200 + sqld sehat
 #
-#  Aman diulang: backup selalu baru, pull ff-only, migrasi tercatat, build idempoten.
+#  Aman diulang: pull ff-only, migrasi tercatat, build idempoten.
 # =============================================================================
 set -o pipefail
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,7 +69,7 @@ gagal() { # gagal "pesan" "langkah berikutnya"
 tarik_repo() {
   cd "$ROOT" || return 1
   command -v git >/dev/null 2>&1 || { echo "git tidak ditemukan." >&2; return 1; }
-  # Perubahan lokal pada berkas teracak: salin dulu ke folder backup (di luar repo),
+  # Perubahan lokal pada berkas teracak: salin kecil dulu (di luar repo, bukan backup database),
   # lalu kembalikan berkas itu ke versi repo supaya pull tidak pernah bentrok.
   # Berkas tak teracak (.env, data, backup) tidak disentuh sama sekali.
   local -a ubah=()
@@ -107,33 +108,30 @@ verifikasi_sehat() {
 }
 
 # ====================================================================== utama ==
-printf '%sPerbarui Backend%s  (backup → pull aman → migrasi → build → reload → verifikasi)\n\n' "$C_TEBAL" "$C_MATI"
+printf '%sPerbarui Backend%s  (pull → migrasi → build → reload → verifikasi, tanpa backup)\n\n' "$C_TEBAL" "$C_MATI"
 printf '  Repo: %s (branch %s)\n' \
   "$(git -C "$ROOT" remote get-url origin 2>/dev/null || echo '-')" \
   "$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '-')"
 if [ "${1:-}" != "--tanpa-konfirmasi" ] && [ -t 0 ]; then
-  j=""; read -r -p "  Perbarui backend sekarang? Backup ringkas dibuat dulu. (y/N): " j || true
+  j=""; read -r -p "  Perbarui backend sekarang? (tanpa backup) (y/N): " j || true
   case "$j" in y|Y|ya|YA) ;; *) echo "  Dibatalkan."; exit 0 ;; esac
 fi
 
-langkah "[1/6] Backup ringkas pra-update" bash "$DIR/backup.sh" --ringkas \
-  || gagal "backup pra-update gagal, pembaruan tidak dilanjutkan." \
-           "Periksa ruang disk di $BACKUP_DIR, lalu ulangi."
-langkah "[2/6] Menarik pembaruan repo (perubahan lokal diamankan dulu)" tarik_repo \
+langkah "[1/5] Menarik pembaruan repo (perubahan lokal diamankan dulu)" tarik_repo \
   || gagal "git pull gagal." \
            "Periksa koneksi/branch repo, lalu ulangi. Salinan perubahan lokal ada di $BACKUP_DIR."
-langkah "[3/6] Menerapkan migrasi database" bash "$DIR/migrasi.sh" \
+langkah "[2/5] Menerapkan migrasi database" bash "$DIR/migrasi.sh" \
   || gagal "migrasi database gagal, backend tidak dibangun ulang." \
            "Baca pesan di atas, perbaiki, lalu ulangi."
-langkah "[4/6] Membangun ulang & menyalakan backend" dc up -d --build kyora \
+langkah "[3/5] Membangun ulang & menyalakan backend" dc up -d --build kyora \
   || gagal "build backend gagal." \
            "Lihat log: cd vps && docker compose logs --tail=80 kyora"
 muat_ulang() { dc restart postgrest && dc restart caddy; }
-langkah "[5/6] Muat ulang PostgREST & Caddy" muat_ulang \
+langkah "[4/5] Muat ulang PostgREST & Caddy" muat_ulang \
   || printf '  %s!! Muat ulang gagal; coba manual: cd vps && docker compose restart postgrest caddy%s\n' "$C_KUNING" "$C_MATI"
-langkah "[6/6] Verifikasi sehat (/health + sqld)" verifikasi_sehat \
+langkah "[5/5] Verifikasi sehat (/health + sqld)" verifikasi_sehat \
   || gagal "backend baru belum sehat." \
-           "Lihat log: cd vps && docker compose logs --tail=80 kyora. Backup pra-update ada di $BACKUP_DIR bila perlu pulihkan."
+           "Lihat log: cd vps && docker compose logs --tail=80 kyora. Periksa log di atas lalu ulangi."
 
 printf '\n  %sok Perbarui selesai dan sehat.%s Sekarang di: %s\n' \
   "$C_HIJAU" "$C_MATI" "$(git -C "$ROOT" log -1 --format='%h %s' 2>/dev/null)"
