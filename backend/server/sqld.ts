@@ -278,6 +278,10 @@ function satuSyarat(tabel: string, kolom: string, isi: string, args: unknown[]):
     args.push(nilai(jenis, buka(v)));
     return `${nama} ${banding} ?`;
   }
+  if (op === "like" || op === "ilike") {
+    args.push(buka(v).replace(/\*/g, "%"));
+    return op === "ilike" ? `LOWER(${nama}) LIKE LOWER(?)` : `${nama} LIKE ?`;
+  }
   if (op === "in") {
     const daftar = pecah(v.replace(/^\(|\)$/g, ""));
     args.push(...daftar.map((x) => nilai(jenis, buka(x))));

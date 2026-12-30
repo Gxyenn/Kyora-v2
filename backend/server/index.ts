@@ -476,6 +476,9 @@ function tanpaProksiIkon(value: any): any {
 //   • Foto di Chat PB (pribadi) TIDAK dihapus hanya karena tertimbun pesan baru; ia dihapus
 //     saat pengguna membatalkan lampiran sebelum kirim, menghapus pesan/percakapan, atau
 //     meninggalkan unggahan draf yang tidak pernah terkirim.
+//   • Chat pribadi dan foto chat (global/PB/clan) berumur lebih dari 3 hari dihapus permanen
+//     oleh sapuKedaluwarsaChat. Aset penting (profil, clan, stiker koleksi, Pengumuman)
+//     tidak ikut kedaluwarsa.
 //   • Stiker (`kind = 'stiker'`) disimpan untuk koleksi lintas chat dan tidak ikut terhapus
 //     saat pesan Chat Global keluar jendela.
 //
@@ -1342,6 +1345,203 @@ async function sapuMediaYatimAkun(userId: string): Promise<number> {
     return buang.length;
   } catch {
     return 0;
+  }
+}
+
+
+/** Umur maksimum chat pribadi dan foto chat: lebih dari 3x24 jam dihapus permanen. */
+const KEDALUWARSA_CHAT_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * Rujukan media yang TIDAK boleh ikut kedaluwarsa: foto/background profil, logo/banner dan
+ * kosmetik clan, koleksi stiker, pengaturan/QRIS, bukti bayar, masukan (feedback) dan pesan
+ * sistem, channel Pengumuman, serta komentar yang disematkan. Foto chat yang kebetulan
+ * dirujuk salah satu tempat penting ini dipertahankan.
+ */
+async function kumpulkanRujukanPenting(): Promise<Set<string>> {
+  const penting = new Set<string>();
+  const tambahDari = (teks: unknown) => {
+    for (const id of ekstrakSemuaMediaId(String(teks ?? ""))) penting.add(id);
+  };
+  await dbMedia(async (db) => {
+    const pgRows = await db`
+      SELECT avatar_url AS v FROM public.users WHERE avatar_url LIKE '%/media/%'
+      UNION ALL
+      SELECT background_url FROM public.users WHERE background_url LIKE '%/media/%'
+      UNION ALL
+      SELECT value::text FROM public.app_settings WHERE value::text LIKE '%/media/%'
+      UNION ALL
+      SELECT proof_url FROM public.premium_requests WHERE proof_url LIKE '%/media/%'
+    `;
+    // deno-lint-ignore no-explicit-any
+    for (const r of pgRows as any[]) tambahDari(r.v);
+    for (const buat of [
+      () => db`SELECT logo_url AS v FROM public.clans WHERE logo_url LIKE '%/media/%'
+         UNION ALL SELECT banner_url FROM public.clans WHERE banner_url LIKE '%/media/%'`,
+      () => db`SELECT asset_url AS v FROM public.clan_cosmetics WHERE asset_url LIKE '%/media/%'`,
+      () => db`SELECT url AS v FROM public.user_stiker WHERE url LIKE '%/media/%'`,
+    ]) {
+      try {
+        // deno-lint-ignore no-explicit-any
+        for (const r of await buat() as any[]) tambahDari(r.v);
+      } catch { /* tabel opsional belum ada */ }
+    }
+    try {
+      const qris = await db`
+        SELECT value->>'media_id' AS v FROM public.app_settings WHERE key = 'premium_qris'`;
+      // deno-lint-ignore no-explicit-any
+      for (const r of qris as any[]) {
+        const id = ekstrakMediaId(String(r.v ?? ""));
+        if (id) penting.add(id);
+      }
+    } catch { /* abaikan */ }
+  });
+  // Masukan/sistem, Pengumuman, dan komentar sematan bisa tinggal di sqld: baca lewat rows().
+  const bukanChat = await rows(
+    "inbox?kind=neq.chat&select=body&body=like.*%2Fmedia%2F*&limit=1000",
+  ).catch(() => []);
+  // deno-lint-ignore no-explicit-any
+  for (const r of bukanChat as any[]) tambahDari(r.body);
+  const rooms = await rows("global_rooms?select=id,kind&limit=500").catch(() => []);
+  // deno-lint-ignore no-explicit-any
+  const pengumuman = (rooms as any[])
+    .filter((r) => String(r.kind) === "announcement")
+    .map((r) => String(r.id));
+  if (pengumuman.length) {
+    const pesan = await rows(
+      `global_messages?room_id=in.(${pengumuman.map(enc).join(",")})` +
+        "&select=body&body=like.*%2Fmedia%2F*&limit=1000",
+    ).catch(() => []);
+    // deno-lint-ignore no-explicit-any
+    for (const r of pesan as any[]) tambahDari(r.body);
+  }
+  const sematan = await rows(
+    "episode_comments?pinned=is.true&select=body&body=like.*%2Fmedia%2F*&limit=500",
+  ).catch(() => []);
+  // deno-lint-ignore no-explicit-any
+  for (const r of sematan as any[]) tambahDari(r.body);
+  return penting;
+}
+
+/** Buang penanda foto kedaluwarsa dari badan pesan; teks/keterangan lain dipertahankan. */
+function buangMediaKedaluwarsaDariBody(body: string, kedaluwarsa: Set<string>): string {
+  const baris = body.split("\n").flatMap((b) => {
+    if (b.startsWith("#imgs ")) {
+      const urls = b.slice("#imgs ".length).split("|").filter((u) => {
+        const id = ekstrakMediaId(u.trim());
+        return !id || !kedaluwarsa.has(id);
+      });
+      return urls.length ? [`#imgs ${urls.join("|")}`] : [];
+    }
+    if (b.startsWith("#img ")) {
+      const id = ekstrakMediaId(b.slice("#img ".length).trim());
+      return id && kedaluwarsa.has(id) ? [] : [b];
+    }
+    const id = ekstrakMediaId(b.trim());
+    return id && kedaluwarsa.has(id) && b.trim().includes("/media/") ? [] : [b];
+  });
+  const hasil = baris.join("\n").trim();
+  return hasil || "Foto telah kedaluwarsa";
+}
+
+/** Bersihkan rujukan foto kedaluwarsa dari pesan yang masih hidup (global/clan/komentar/DM baru). */
+async function bersihkanRujukanMediaKedaluwarsa(kedaluwarsa: Set<string>): Promise<number> {
+  if (!kedaluwarsa.size) return 0;
+  const rooms = await rows("global_rooms?select=id,kind&limit=500").catch(() => []);
+  const pengumuman = new Set(
+    // deno-lint-ignore no-explicit-any
+    (rooms as any[]).filter((r) => String(r.kind) === "announcement").map((r) => String(r.id)),
+  );
+  let diubah = 0;
+  const tabel: Array<{ nama: string; saring: string; lewati?: (r: any) => boolean }> = [
+    { nama: "inbox", saring: "kind=eq.chat&" },
+    // deno-lint-ignore no-explicit-any
+    { nama: "global_messages", saring: "", lewati: (r: any) => pengumuman.has(String(r.room_id)) },
+    { nama: "clan_chat_messages", saring: "" },
+    // deno-lint-ignore no-explicit-any
+    { nama: "episode_comments", saring: "", lewati: (r: any) => r.pinned === true },
+  ];
+  for (const t of tabel) {
+    const kolom = t.nama === "global_messages"
+      ? "id,body,room_id"
+      : t.nama === "episode_comments"
+      ? "id,body,pinned"
+      : "id,body";
+    const ditemukan = await rows(
+      `${t.nama}?${t.saring}select=${kolom}&body=like.*%2Fmedia%2F*` +
+        "&order=created_at.asc&limit=500",
+    ).catch(() => []);
+    // deno-lint-ignore no-explicit-any
+    for (const r of ditemukan as any[]) {
+      if (t.lewati?.(r)) continue;
+      const lama = String(r.body ?? "");
+      if (!ekstrakSemuaMediaId(lama).some((id) => kedaluwarsa.has(id))) continue;
+      const baru = buangMediaKedaluwarsaDariBody(lama, kedaluwarsa);
+      if (baru === lama) continue;
+      await rows(`${t.nama}?id=eq.${enc(String(r.id))}`, {
+        method: "PATCH",
+        body: JSON.stringify({ body: baru }),
+      }).then(() => diubah++).catch(() => {});
+    }
+  }
+  return diubah;
+}
+
+/**
+ * Kedaluwarsa 3 hari, permanen dan aman diulang:
+ *  • Pesan chat pribadi (`inbox` kind = 'chat') berumur > 3x24 jam dihapus dari database.
+ *    Masukan (feedback) dan pesan sistem tidak disentuh.
+ *  • Foto/media chat (`chat_global`, `chat_pb`, `chat_clan`) berumur > 3x24 jam dihapus
+ *    binernya; rujukan di pesan yang masih hidup dibersihkan. Media yang masih dirujuk
+ *    aset penting (profil, clan, stiker koleksi, Pengumuman, sematan, dll) dipertahankan.
+ * Dipanggil penjadwal cron (pushScan, tiap 5 menit) dengan rem 30 menit, dan sesekali
+ * saat percakapan pribadi dibuka. Kegagalan tidak menggagalkan alur utama.
+ */
+let sapuKedaluwarsaTerakhir = 0;
+async function sapuKedaluwarsaChat(
+  paksa = false,
+): Promise<{ dm: number; media: number; rujukan: number }> {
+  const sekarang = Date.now();
+  if (!paksa && sekarang - sapuKedaluwarsaTerakhir < 30 * 60_000) {
+    return { dm: 0, media: 0, rujukan: 0 };
+  }
+  sapuKedaluwarsaTerakhir = sekarang;
+  try {
+    const batas = new Date(sekarang - KEDALUWARSA_CHAT_MS).toISOString();
+    let dm = 0;
+    for (let putaran = 0; putaran < 20; putaran++) {
+      const lama = await rows(
+        `inbox?kind=eq.chat&created_at=lt.${enc(batas)}&select=id&order=created_at.asc&limit=500`,
+      );
+      if (!lama.length) break;
+      // deno-lint-ignore no-explicit-any
+      const ids = (lama as any[]).map((r) => String(r.id));
+      await rows(`inbox?id=in.(${ids.map(enc).join(",")})`, { method: "DELETE" });
+      dm += ids.length;
+      if (ids.length < 500) break;
+    }
+
+    const kandidat = await dbMedia(async (db) =>
+      await db`
+        SELECT id::text AS id FROM public.media
+         WHERE kind IN ('chat_global', 'chat_pb', 'chat_clan')
+           AND created_at < now() - interval '3 days'
+         ORDER BY created_at ASC
+         LIMIT 500`);
+    if (!kandidat.length) return { dm, media: 0, rujukan: 0 };
+    const penting = await kumpulkanRujukanPenting();
+    // deno-lint-ignore no-explicit-any
+    const buang = (kandidat as any[]).map((r) => String(r.id)).filter((id) => !penting.has(id));
+    if (!buang.length) return { dm, media: 0, rujukan: 0 };
+    const rujukan = await bersihkanRujukanMediaKedaluwarsa(new Set(buang));
+    await dbMedia(async (db) =>
+      await db`DELETE FROM public.media
+                WHERE id = ANY(${buang}::uuid[])
+                  AND kind IN ('chat_global', 'chat_pb', 'chat_clan')`);
+    return { dm, media: buang.length, rujukan };
+  } catch (e) {
+    console.warn("sapuKedaluwarsaChat gagal (diabaikan):", (e as Error).message);
+    return { dm: 0, media: 0, rujukan: 0 };
   }
 }
 
@@ -5488,6 +5688,7 @@ async function pushScan() {
   });
 
   const mediaBersih = await sapuMediaYatim(true).catch(() => ({ global: 0, clan: 0, yatim: 0 }));
+  const kedaluwarsaChat = await sapuKedaluwarsaChat().catch(() => ({ dm: 0, media: 0, rujukan: 0 }));
 
   return {
     id_dilihat: hasilMode.reduce((n, m) => n + m.ids.length, 0),
@@ -5498,6 +5699,7 @@ async function pushScan() {
     rilis_baru: rilisBaru,
     versi: versiTerbaru,
     media_dibersihkan: mediaBersih,
+    kedaluwarsa_chat: kedaluwarsaChat,
   };
 }
 
@@ -9751,7 +9953,14 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       // kedua sisi, jadi percakapan setelah masukan tetap bisa berlanjut.
       // Diambil dari yang TERBARU (supaya percakapan panjang tidak kehilangan pesan baru),
       // lalu dibalik ke urutan naik.
-      const tampil = (found as any[]).filter((r) => r.kind !== "feedback").reverse();
+      // Chat pribadi berumur lebih dari 3 hari sudah kedaluwarsa: tidak ditampilkan lagi
+      // walau sapuan permanennya belum sempat berjalan.
+      void sapuKedaluwarsaChat().catch(() => {});
+      const batasKedaluwarsa = Date.now() - KEDALUWARSA_CHAT_MS;
+      const tampil = (found as any[]).filter((r) =>
+        r.kind !== "feedback" &&
+        !(r.kind === "chat" && ms(r.created_at) < batasKedaluwarsa)
+      ).reverse();
       await lengkapiPengirim(tampil, false);
       return ok(tampil.map(mapInbox));
     }
@@ -9799,6 +10008,8 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       for (const r of found as any[]) {
         const lawan = String(r.from_id && r.from_id !== me.sub ? r.from_id : r.user_id);
         if (r.kind !== "feedback" && !teman.has(lawan)) continue;
+        // Chat pribadi kedaluwarsa (>3 hari) tidak lagi membentuk daftar percakapan.
+        if (r.kind === "chat" && ms(r.created_at) < Date.now() - KEDALUWARSA_CHAT_MS) continue;
         // Masukan (`feedback`) TIDAK pernah tampil di daftar percakapan — siapa pun pemanggilnya.
         // Bagi Developer, masukan terkumpul di percakapan **System** (lihat /system/feedback);
         // bagi pengirim, masukannya tidak boleh terlihat sebagai "chat dengan Developer".
