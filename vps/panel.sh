@@ -1386,76 +1386,44 @@ ubah_env() { # ubah_env KUNCI "keterangan"
   fi
 }
 
-jalankan_langkah() { # jalankan_langkah "[1/5] Label" perintah...
-  local label="$1"; shift
-  local log pid rc mulai kini detik i=0
-  local -a frame=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
-  log="$(mktemp)" || return 1
-  mulai=$(date +%s)
-  "$@" >"$log" 2>&1 &
-  pid=$!
-  if [ -t 1 ]; then
-    printf '\033[?25l'
-    while kill -0 "$pid" 2>/dev/null; do
-      kini=$(date +%s); detik=$((kini - mulai))
-      printf '\r  %s%s%s %s %s(%ds)%s\033[K' "$C_BIRU" "${frame[$((i % 10))]}" "$C_MATI" "$label" "$C_REDUP" "$detik" "$C_MATI"
-      i=$((i + 1))
-      sleep 0.1
-    done
-    printf '\033[?25h'
-  else
-    printf '  ... %s\n' "$label"
-  fi
-  wait "$pid"; rc=$?
-  kini=$(date +%s); detik=$((kini - mulai))
-  if [ "$rc" -eq 0 ]; then
-    printf '\r  %s✓%s %s %s(%ds)%s\033[K\n' "$C_HIJAU" "$C_MATI" "$label" "$C_REDUP" "$detik" "$C_MATI"
-    rm -f "$log"
-    return 0
-  fi
-  printf '\r  %s✗%s %s %s(%ds)%s\033[K\n' "$C_MERAH" "$C_MATI" "$label" "$C_REDUP" "$detik" "$C_MATI" >&2
-  printf '\n  %sxx Update GAGAL pada langkah: %s%s\n' "$C_MERAH" "$label" "$C_MATI" >&2
-  tail -n 20 "$log" | sed 's/^/    /' >&2
-  printf '  Backend yang lama tetap berjalan. Perbaiki penyebabnya lalu ulangi.\n' >&2
-  rm -f "$log"
-  return 1
-}
-
 perbarui_backend() {
-  # Migrasi database dijalankan SEBELUM build: backend baru tidak boleh hidup di skema lama.
-  printf '%sPerbarui Backend%s  (git pull → migrasi → build → reload)\n\n' "$C_TEBAL" "$C_MATI"
-  printf '  Repo: %s (branch %s)\n' "$(git -C "$DIR/.." remote get-url origin 2>/dev/null || echo '-')" "$(git -C "$DIR/.." rev-parse --abbrev-ref HEAD 2>/dev/null || echo '-')"
-  yakin "Perbarui backend sekarang? (backup ringkas dibuat dulu)" || return 0
-  jalankan_langkah "[0/5] Backup ringkas pra-update" bash "$DIR/backup.sh" --ringkas || printf '  !! Backup pra-update gagal; pembaruan tetap dilanjutkan.\n'
-  jalankan_langkah "[1/5] Menarik pembaruan repo (git pull)" git -C "$DIR/.." pull --ff-only || return 1
-  jalankan_langkah "[2/5] Menerapkan migrasi database" bash "$DIR/migrasi.sh" || return 1
-  jalankan_langkah "[3/5] Membangun ulang & menyalakan backend (kyora)" dc up -d --build kyora || return 1
-  jalankan_langkah "[4/5] Memuat ulang PostgREST" dc restart postgrest || return 1
-  jalankan_langkah "[5/5] Memuat ulang Caddy" dc restart caddy || return 1
-  # Panel yang sedang jalan masih memakai kode lama: muat ulang supaya menu baru muncul.
-  printf '\n  %sok Update selesai.%s Panel akan dibuka ulang.\n' "$C_HIJAU" "$C_MATI"
-  jeda
-  exec bash "$DIR/panel.sh"
+  # SATU alur bersama di perbarui.sh (sama persis dengan ./start.sh --update):
+  # backup dulu -> pull aman -> migrasi -> build -> reload -> verifikasi sehat.
+  if bash "$DIR/perbarui.sh"; then
+    printf '\n  Panel akan dibuka ulang supaya menu baru muncul.\n'
+    jeda
+    exec bash "$DIR/panel.sh"
+  fi
 }
 
 menu_server() {
-  while pilih "Server & Domain" "Ganti domain / IP" "Cek DNS domain" "Restart service" "Lihat log" \
-      "Backup penuh" "Run SQL (sql/ baru)" "Email Developer utama" "Email admin bawaan" \
-      "Edit .env" "Perbarui backend (git pull + build)"; do
+  # Hanya urusan server di sini. Backup/SQL ada di "Database & Backup",
+  # .env & email ada di "Setelan (.env)" — tidak didobelkan lagi.
+  while pilih "Server & Domain" "Perbarui backend (backup → pull → migrasi → build → sehat)" \
+      "Status (dashboard real-time)" "Restart service" "Berhenti / mulai semua service" \
+      "Lihat log" "Ganti domain / IP" "Cek DNS domain" "Diagnosa (cek cepat)"; do
     case "$PILIH" in
-      0) ganti_alamat ;;
-      1) menu_cek_dns ;;
+      0) perbarui_backend ;;
+      1) dashboard; trap 'printf "\033[?25h\033[0m\n"' EXIT ;;
       2) menu_restart ;;
-      3) menu_log ;;
-      4) backup_penuh ;;
-      5) sql_jalan ;;
-      6) ubah_env KYORA_OWNER_EMAILS "Email Developer utama (pisahkan dengan koma). Akunnya harus sudah pernah login." ;;
-      7) ubah_env KYORA_ADMIN_EMAILS "Email admin bawaan (pisahkan dengan koma)." ;;
-      8) menu_env ;;
-      9) perbarui_backend ;;
+      3) menu_berhenti_mulai ;;
+      4) menu_log ;;
+      5) ganti_alamat ;;
+      6) menu_cek_dns ;;
+      7) diagnosa ;;
     esac
     jeda
   done
+}
+
+menu_berhenti_mulai() {
+  pilih "Berhenti / mulai semua service" "Mulai semua (docker compose up -d)" \
+      "Berhenti semua (docker compose down, data tetap)" || return 0
+  case "$PILIH" in
+    0) dc up -d && echo "  Semua service dimulai." ;;
+    1) yakin "Berhenti semua service? App tidak bisa diakses sampai dimulai lagi. Data TIDAK dihapus." \
+         && dc down && echo "  Semua service berhenti. Mulai lagi dari menu ini." ;;
+  esac
 }
 
 siapkan_panel() { # pasang KYORA_PANEL_TOKEN sekali; backend perlu dibangun ulang

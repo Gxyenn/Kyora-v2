@@ -26,8 +26,9 @@
 #  Nilai Panel (app_settings) selalu menang atas .env; .env menang atas bawaan kode.
 #
 #  Memperbarui server dari GitHub (aman untuk .env yang tidak di-commit):
-#      ./start.sh --update      git pull --ff-only; bila ada perubahan lokal yang
-#                               bentrok, perubahan itu di-stash dulu lalu dilaporkan.
+#      ./start.sh --update      alur tunggal vps/perbarui.sh: backup ringkas dulu,
+#                               perubahan lokal disalin ke ~/backup, pull, migrasi,
+#                               build, reload, verifikasi sehat.
 #
 #  Kesehatan sqld (chat/komentar/gift error 429 "Timed out while opening database connection"):
 #      ./start.sh --sehat-sqld   periksa tulis ke sqld; nyalakan ulang bila macet
@@ -200,53 +201,12 @@ versi() {
   echo "  panel.sh: $( [ -f "$VPS/panel.sh" ] && { git diff --quiet HEAD -- vps/panel.sh 2>/dev/null && echo 'sama dengan repo' || echo 'BERBEDA dari repo (diubah lokal)'; } || echo 'tidak ada')"
 }
 
-# Perbarui repo dari GitHub. .env tidak di-commit, jadi tidak tersentuh; perubahan lokal pada
-# berkas yang ikut berubah disimpan ke git stash lebih dulu supaya pull tidak gagal.
+# Perbarui backend: SATU alur bersama di vps/perbarui.sh (dipakai juga panel):
+# backup ringkas dulu -> pull aman (perubahan lokal disalin ke ~/backup) ->
+# migrasi -> build -> reload -> verifikasi sehat. Gagal = backend lama tetap jalan.
 perbarui() {
-  cd "$ROOT" || return 1
-  command -v git >/dev/null 2>&1 || { echo "  git tidak ditemukan." >&2; return 1; }
-  echo "  Repo: $(git remote get-url origin 2>/dev/null || echo -) (branch $(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo -))"
-  echo "  Mengambil versi terbaru dari GitHub…"
-  if ! git pull --ff-only --quiet 2>/tmp/kyora-pull.$$; then
-    if grep -qiE 'local changes|would be overwritten|not possible because you have unmerged' /tmp/kyora-pull.$$; then
-      echo "  Ada perubahan lokal yang bentrok — disimpan ke git stash dulu."
-      git stash push -m "start.sh: sebelum update $(date '+%F %H:%M')" --quiet || {
-        cat /tmp/kyora-pull.$$ >&2; rm -f /tmp/kyora-pull.$$; return 1; }
-      if ! git pull --ff-only --quiet; then
-        echo "  Pull tetap gagal. Perubahan lokal ada di: git stash list" >&2
-        rm -f /tmp/kyora-pull.$$; return 1
-      fi
-      echo "  Perubahan lokal tersimpan: git stash list (pulihkan: git stash pop)."
-    else
-      cat /tmp/kyora-pull.$$ >&2; rm -f /tmp/kyora-pull.$$; return 1
-    fi
-  fi
-  rm -f /tmp/kyora-pull.$$
-  echo "  Sekarang di: $(git log -1 --format='%h %s')"
-  tulis_limit_bawaan
-  if terpasang; then
-    if [ -f "$VPS/backup.sh" ]; then
-      echo "  Membuat cadangan pintar otomatis sebelum pembaruan…"
-      bash "$VPS/backup.sh" --ringkas || echo "  Peringatan: backup pra-update gagal; pembaruan tetap dilanjutkan."
-    fi
-    echo "  Menerapkan migrasi database (tabel/fungsi baru)…"
-    if ! bash "$VPS/migrasi.sh"; then
-      echo "  Migrasi GAGAL — backend tidak dibangun ulang supaya tidak jalan di skema lama." >&2
-      echo "  Baca pesan di atas, perbaiki, lalu jalankan: cd vps && ./migrasi.sh" >&2
-      return 1
-    fi
-    echo "  Clan buatan staf: terbuka semua, Level dikunci di 1 (clan staf lama sudah direset)."
-    ( cd "$VPS" && dk compose restart postgrest >/dev/null 2>&1 ) || true
-    echo "  Membangun ulang backend supaya kode baru dipakai…"
-    if ( cd "$VPS" && dk compose up -d --build kyora >/dev/null 2>&1 ); then
-      echo "  Backend dinyalakan ulang."
-    else
-      echo "  Peringatan: build ulang gagal; cek: cd vps && sudo docker compose logs --tail=80 kyora" >&2
-    fi
-    echo "  Memeriksa kesehatan sqld (chat/komentar/gift)…"
-    bash "$VPS/sehat-sqld.sh" || echo "  sqld belum sehat; lihat $VPS/sehat-sqld.log" >&2
-  fi
-  return 0
+  [ -f "$VPS/perbarui.sh" ] || { echo "  vps/perbarui.sh tidak ditemukan." >&2; return 1; }
+  bash "$VPS/perbarui.sh" && tulis_limit_bawaan
 }
 
 terpasang() { # .env lengkap DAN container kyora sudah ada
