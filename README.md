@@ -1,6 +1,6 @@
 # Kyora v2 · Flutter
 
-Aplikasi Android Kyora yang ditulis ulang dengan Flutter. **Provider, database, Google OAuth, dan backend tetap sama dengan [Kyora Kotlin](https://github.com/Gxyenn/Kyora).** Tidak ada cluster, schema, proxy atau deployment backend baru.
+Aplikasi Android Kyora yang ditulis ulang dengan Flutter. **Repo ini hanya aplikasi.** Servernya (backend, panel VPS, backup, migrasi) ada di repo private terpisah: **Gxyenn/kyora-server**.
 
 ## Tahap 1
 
@@ -50,9 +50,9 @@ Workflow [`.github/workflows/flutter.yml`](.github/workflows/flutter.yml):
 
 PR tidak menerima backend/signing secrets atau mempublikasikan APK. Workflow hanya memerlukan `contents: read`; job publikasi APK mendapat `contents: write`. Tidak ada cleanup yang menghapus riwayat workflow lama.
 
-## Backend
+## Server
 
-Folder `backend/`, `sql/`, `vps/`, dan `start.sh` disalin persis dari repo [Kyora Kotlin](https://github.com/Gxyenn/Kyora) (commit `fd3cc955`) sehingga deployment backend tetap sama. Tidak ada perubahan skema, proxy, atau konfigurasi server baru.
+Server Kyora tidak ada di repo ini. Backend, panel VPS, skrip pasang/update/backup, migrasi database, dan `start.sh` semuanya ada di repo private **Gxyenn/kyora-server**. Clone repo itu di VPS untuk pasang atau update server; repo Kyora-v2 ini khusus aplikasi Flutter.
 
 ## Struktur
 
