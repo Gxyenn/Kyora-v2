@@ -477,8 +477,11 @@ function tanpaProksiIkon(value: any): any {
 //     saat pengguna membatalkan lampiran sebelum kirim, menghapus pesan/percakapan, atau
 //     meninggalkan unggahan draf yang tidak pernah terkirim.
 //   • Chat pribadi dan foto chat (global/PB/clan) berumur lebih dari 3 hari dihapus permanen
-//     oleh sapuKedaluwarsaChat. Aset penting (profil, clan, stiker koleksi, Pengumuman)
-//     tidak ikut kedaluwarsa.
+//     oleh sapuKedaluwarsaChat, begitu pula foto bukti transaksi yang sudah
+//     selesai/ditolak > 3 hari (catatan transaksinya tetap, `proof_url` dikosongkan) dan
+//     media `lain`/`feedback` tidak penting > 3 hari (foto masukan hanya bila masukannya
+//     sudah dibaca/ditangani). Aset penting (profil, clan, stiker koleksi, Pengumuman,
+//     komentar episode, ikon, QRIS, bukti pending) tidak ikut kedaluwarsa.
 //   • Stiker (`kind = 'stiker'`) disimpan untuk koleksi lintas chat dan tidak ikut terhapus
 //     saat pesan Chat Global keluar jendela.
 //
@@ -866,10 +869,18 @@ async function kumpulkanRujukanAktif(): Promise<Set<string>> {
       UNION ALL
       SELECT value::text FROM public.app_settings WHERE value::text LIKE '%/media/%'
       UNION ALL
-      SELECT proof_url FROM public.premium_requests WHERE proof_url LIKE '%/media/%'
+      SELECT proof_url FROM public.premium_requests
+       WHERE proof_url LIKE '%/media/%' AND status IN ('pending', 'otomatis')
     `;
     // deno-lint-ignore no-explicit-any
     for (const r of pgRows as any[]) tambahDari(r.v);
+    // Foto komentar episode tidak pernah ikut pembersihan media.
+    try {
+      const komentar = await db`
+        SELECT body AS v FROM public.episode_comments WHERE body LIKE '%/media/%'`;
+      // deno-lint-ignore no-explicit-any
+      for (const r of komentar as any[]) tambahDari(r.v);
+    } catch { /* tabel komentar belum ada di Postgres */ }
 
     // Tabel clan opsional (bisa belum ada pada instalasi lama).
     try {
@@ -953,12 +964,13 @@ async function kumpulkanRujukanAktif(): Promise<Set<string>> {
     );
     const semuaRoomIds = rooms.map((r) => String(r.id));
 
-    const [inboxRows, buktiRows] = await sqldKlien.sql([
+    const [inboxRows, buktiRows, komentarRows] = await sqldKlien.sql([
       { sql: "SELECT body AS v FROM inbox WHERE body LIKE '%/media/%'" },
-      { sql: "SELECT proof_url AS v FROM premium_requests WHERE proof_url LIKE '%/media/%'" },
+      { sql: "SELECT proof_url AS v FROM premium_requests WHERE proof_url LIKE '%/media/%' AND status IN ('pending', 'otomatis')" },
+      { sql: "SELECT body AS v FROM episode_comments WHERE body LIKE '%/media/%'" },
     ]);
     // deno-lint-ignore no-explicit-any
-    for (const r of [...(inboxRows as any[]), ...(buktiRows as any[])]) tambahDari(r.v);
+    for (const r of [...(inboxRows as any[]), ...(buktiRows as any[]), ...(komentarRows as any[])]) tambahDari(r.v);
 
     // Chat Global per room: Pengumuman semua pesan non-hapus; room biasa 50 pesan terbaru.
     for (const rid of semuaRoomIds) {
@@ -1024,7 +1036,8 @@ async function mediaMasihDirujuk(id: string): Promise<boolean> {
          WHERE value::text LIKE ${pola} OR (key = 'premium_qris' AND value->>'media_id' = ${id}) LIMIT 1`;
       if (s.length) return true;
       const p = await db`
-        SELECT 1 FROM public.premium_requests WHERE proof_url LIKE ${pola} LIMIT 1`;
+        SELECT 1 FROM public.premium_requests
+         WHERE proof_url LIKE ${pola} AND status IN ('pending', 'otomatis') LIMIT 1`;
       if (p.length) return true;
       try {
         const cl = await db`
@@ -1062,19 +1075,25 @@ async function mediaMasihDirujuk(id: string): Promise<boolean> {
             SELECT 1 FROM ranked WHERE body LIKE ${pola} AND rn <= ${JENDELA_CHAT_CLAN} LIMIT 1`;
           if (cc.length) return true;
         } catch { /* abaikan */ }
+        try {
+          const km = await db`
+            SELECT 1 FROM public.episode_comments WHERE body LIKE ${pola} LIMIT 1`;
+          if (km.length) return true;
+        } catch { /* abaikan */ }
       }
       return false;
     });
     if (diPg) return true;
 
     if (sqldKlien) {
-      const [ib, pr, gm, cc] = await sqldKlien.sql([
+      const [ib, pr, km, gm, cc] = await sqldKlien.sql([
         { sql: "SELECT 1 AS ada FROM inbox WHERE body LIKE ? LIMIT 1", args: [pola] },
-        { sql: "SELECT 1 AS ada FROM premium_requests WHERE proof_url LIKE ? LIMIT 1", args: [pola] },
+        { sql: "SELECT 1 AS ada FROM premium_requests WHERE proof_url LIKE ? AND status IN ('pending', 'otomatis') LIMIT 1", args: [pola] },
+        { sql: "SELECT 1 AS ada FROM episode_comments WHERE body LIKE ? LIMIT 1", args: [pola] },
         { sql: "SELECT room_id, id FROM global_messages WHERE deleted_at IS NULL AND body LIKE ? LIMIT 5", args: [pola] },
         { sql: "SELECT clan_id, id FROM clan_chat_messages WHERE deleted_at IS NULL AND body LIKE ? LIMIT 5", args: [pola] },
       ]);
-      if (ib.length || pr.length) return true;
+      if (ib.length || pr.length || km.length) return true;
       // Cek apakah pesan global yang merujuk media ini masih berada dalam jendela 50 terbaru / Pengumuman.
       // deno-lint-ignore no-explicit-any
       for (const m of gm as any[]) {
@@ -1354,11 +1373,16 @@ const KEDALUWARSA_CHAT_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Rujukan media yang TIDAK boleh ikut kedaluwarsa: foto/background profil, logo/banner dan
- * kosmetik clan, koleksi stiker, pengaturan/QRIS, bukti bayar, masukan (feedback) dan pesan
- * sistem, channel Pengumuman, serta komentar yang disematkan. Foto chat yang kebetulan
- * dirujuk salah satu tempat penting ini dipertahankan.
+ * kosmetik clan, koleksi stiker, pengaturan/QRIS, bukti bayar yang MASIH pending/otomatis
+ * (bukti transaksi selesai/ditolak justru boleh kedaluwarsa > 3 hari), masukan (feedback)
+ * dan pesan sistem, channel Pengumuman, serta SEMUA komentar episode. Foto chat yang
+ * kebetulan dirujuk salah satu tempat penting ini dipertahankan.
+ *
+ * `abaikanFeedback = true` dipakai sapuan media `lain`/`feedback`: rujukan dari masukan
+ * dinilai terpisah (hanya masukan yang sudah dibaca/ditangani dan > 3 hari yang fotonya
+ * boleh dihapus), jadi tidak boleh mengunci media itu selamanya lewat himpunan ini.
  */
-async function kumpulkanRujukanPenting(): Promise<Set<string>> {
+async function kumpulkanRujukanPenting(abaikanFeedback = false): Promise<Set<string>> {
   const penting = new Set<string>();
   const tambahDari = (teks: unknown) => {
     for (const id of ekstrakSemuaMediaId(String(teks ?? ""))) penting.add(id);
@@ -1371,7 +1395,8 @@ async function kumpulkanRujukanPenting(): Promise<Set<string>> {
       UNION ALL
       SELECT value::text FROM public.app_settings WHERE value::text LIKE '%/media/%'
       UNION ALL
-      SELECT proof_url FROM public.premium_requests WHERE proof_url LIKE '%/media/%'
+      SELECT proof_url FROM public.premium_requests
+       WHERE proof_url LIKE '%/media/%' AND status IN ('pending', 'otomatis')
     `;
     // deno-lint-ignore no-explicit-any
     for (const r of pgRows as any[]) tambahDari(r.v);
@@ -1396,9 +1421,18 @@ async function kumpulkanRujukanPenting(): Promise<Set<string>> {
       }
     } catch { /* abaikan */ }
   });
-  // Masukan/sistem, Pengumuman, dan komentar sematan bisa tinggal di sqld: baca lewat rows().
+  // Bukti pending otoritatif ada di sqld bila aktif (cermin Postgres bisa basi).
+  if (sqldKlien) {
+    const bukti = await rows(
+      "premium_requests?status=in.(pending,otomatis)&select=proof_url&proof_url=like.*%2Fmedia%2F*&limit=5000",
+    ).catch(() => []);
+    // deno-lint-ignore no-explicit-any
+    for (const r of bukti as any[]) tambahDari(r.proof_url);
+  }
+  // Masukan/sistem, Pengumuman, dan komentar bisa tinggal di sqld: baca lewat rows().
   const bukanChat = await rows(
-    "inbox?kind=neq.chat&select=body&body=like.*%2Fmedia%2F*&limit=1000",
+    "inbox?kind=neq.chat" + (abaikanFeedback ? "&kind=neq.feedback" : "") +
+      "&select=body&body=like.*%2Fmedia%2F*&limit=5000",
   ).catch(() => []);
   // deno-lint-ignore no-explicit-any
   for (const r of bukanChat as any[]) tambahDari(r.body);
@@ -1415,11 +1449,12 @@ async function kumpulkanRujukanPenting(): Promise<Set<string>> {
     // deno-lint-ignore no-explicit-any
     for (const r of pesan as any[]) tambahDari(r.body);
   }
-  const sematan = await rows(
-    "episode_comments?pinned=is.true&select=body&body=like.*%2Fmedia%2F*&limit=500",
+  // Semua komentar episode dilindungi, bukan hanya yang disematkan.
+  const komentar = await rows(
+    "episode_comments?select=body&body=like.*%2Fmedia%2F*&limit=5000",
   ).catch(() => []);
   // deno-lint-ignore no-explicit-any
-  for (const r of sematan as any[]) tambahDari(r.body);
+  for (const r of komentar as any[]) tambahDari(r.body);
   return penting;
 }
 
@@ -1444,7 +1479,7 @@ function buangMediaKedaluwarsaDariBody(body: string, kedaluwarsa: Set<string>): 
   return hasil || "Foto telah kedaluwarsa";
 }
 
-/** Bersihkan rujukan foto kedaluwarsa dari pesan yang masih hidup (global/clan/komentar/DM baru). */
+/** Bersihkan rujukan foto kedaluwarsa dari pesan yang masih hidup (global/clan/DM baru; komentar tidak disentuh). */
 async function bersihkanRujukanMediaKedaluwarsa(kedaluwarsa: Set<string>): Promise<number> {
   if (!kedaluwarsa.size) return 0;
   const rooms = await rows("global_rooms?select=id,kind&limit=500").catch(() => []);
@@ -1453,20 +1488,15 @@ async function bersihkanRujukanMediaKedaluwarsa(kedaluwarsa: Set<string>): Promi
     (rooms as any[]).filter((r) => String(r.kind) === "announcement").map((r) => String(r.id)),
   );
   let diubah = 0;
+  // Komentar episode SENGAJA tidak ada di daftar ini: medianya tidak pernah kedaluwarsa.
   const tabel: Array<{ nama: string; saring: string; lewati?: (r: any) => boolean }> = [
     { nama: "inbox", saring: "kind=eq.chat&" },
     // deno-lint-ignore no-explicit-any
     { nama: "global_messages", saring: "", lewati: (r: any) => pengumuman.has(String(r.room_id)) },
     { nama: "clan_chat_messages", saring: "" },
-    // deno-lint-ignore no-explicit-any
-    { nama: "episode_comments", saring: "", lewati: (r: any) => r.pinned === true },
   ];
   for (const t of tabel) {
-    const kolom = t.nama === "global_messages"
-      ? "id,body,room_id"
-      : t.nama === "episode_comments"
-      ? "id,body,pinned"
-      : "id,body";
+    const kolom = t.nama === "global_messages" ? "id,body,room_id" : "id,body";
     const ditemukan = await rows(
       `${t.nama}?${t.saring}select=${kolom}&body=like.*%2Fmedia%2F*` +
         "&order=created_at.asc&limit=500",
@@ -1493,18 +1523,29 @@ async function bersihkanRujukanMediaKedaluwarsa(kedaluwarsa: Set<string>): Promi
  *    Masukan (feedback) dan pesan sistem tidak disentuh.
  *  • Foto/media chat (`chat_global`, `chat_pb`, `chat_clan`) berumur > 3x24 jam dihapus
  *    binernya; rujukan di pesan yang masih hidup dibersihkan. Media yang masih dirujuk
- *    aset penting (profil, clan, stiker koleksi, Pengumuman, sematan, dll) dipertahankan.
+ *    aset penting (profil, clan, stiker koleksi, Pengumuman, komentar episode, dll)
+ *    dipertahankan.
+ *  • Foto bukti bayar (`kind = 'bukti'`) yang transaksinya SUDAH selesai/terverifikasi/
+ *    ditolak (status bukan `pending`/`otomatis`) dan media + keputusan transaksinya
+ *    berumur > 3 hari: biner dihapus, `premium_requests.proof_url` dikosongkan, catatan
+ *    transaksinya tetap. Bukti transaksi pending/otomatis tidak pernah disentuh.
+ *  • Media tidak penting `lain`/`feedback` berumur > 3 hari: dihapus bila tidak dirujuk
+ *    aset penting/chat/komentar. Foto masukan hanya dihapus bila SEMUA masukan yang
+ *    merujuknya sudah dibaca (`inbox.is_read`, penanda sudah ditangani yang ada) dan
+ *    masukannya sendiri > 3 hari; rujukan di badan masukan dibersihkan, teksnya tetap.
+ *    Masukan belum dibaca tidak pernah kehilangan fotonya.
+ *  • TIDAK PERNAH dihapus di sini: komentar episode dan medianya, avatar, background,
+ *    logo/banner/kosmetik clan, stiker koleksi, ikon, dan QRIS.
  * Dipanggil penjadwal cron (pushScan, tiap 5 menit) dengan rem 30 menit, dan sesekali
  * saat percakapan pribadi dibuka. Kegagalan tidak menggagalkan alur utama.
  */
 let sapuKedaluwarsaTerakhir = 0;
 async function sapuKedaluwarsaChat(
   paksa = false,
-): Promise<{ dm: number; media: number; rujukan: number }> {
+): Promise<{ dm: number; media: number; rujukan: number; bukti: number; lain: number; feedback: number }> {
+  const kosong = { dm: 0, media: 0, rujukan: 0, bukti: 0, lain: 0, feedback: 0 };
   const sekarang = Date.now();
-  if (!paksa && sekarang - sapuKedaluwarsaTerakhir < 30 * 60_000) {
-    return { dm: 0, media: 0, rujukan: 0 };
-  }
+  if (!paksa && sekarang - sapuKedaluwarsaTerakhir < 30 * 60_000) return kosong;
   sapuKedaluwarsaTerakhir = sekarang;
   try {
     const batas = new Date(sekarang - KEDALUWARSA_CHAT_MS).toISOString();
@@ -1521,27 +1562,185 @@ async function sapuKedaluwarsaChat(
       if (ids.length < 500) break;
     }
 
-    const kandidat = await dbMedia(async (db) =>
+    let media = 0;
+    let rujukan = 0;
+    const kandidatChat = await dbMedia(async (db) =>
       await db`
         SELECT id::text AS id FROM public.media
          WHERE kind IN ('chat_global', 'chat_pb', 'chat_clan')
            AND created_at < now() - interval '3 days'
          ORDER BY created_at ASC
          LIMIT 500`);
-    if (!kandidat.length) return { dm, media: 0, rujukan: 0 };
-    const penting = await kumpulkanRujukanPenting();
-    // deno-lint-ignore no-explicit-any
-    const buang = (kandidat as any[]).map((r) => String(r.id)).filter((id) => !penting.has(id));
-    if (!buang.length) return { dm, media: 0, rujukan: 0 };
-    const rujukan = await bersihkanRujukanMediaKedaluwarsa(new Set(buang));
-    await dbMedia(async (db) =>
-      await db`DELETE FROM public.media
-                WHERE id = ANY(${buang}::uuid[])
-                  AND kind IN ('chat_global', 'chat_pb', 'chat_clan')`);
-    return { dm, media: buang.length, rujukan };
+    if (kandidatChat.length) {
+      const penting = await kumpulkanRujukanPenting();
+      // deno-lint-ignore no-explicit-any
+      const buang = (kandidatChat as any[]).map((r) => String(r.id)).filter((id) => !penting.has(id));
+      if (buang.length) {
+        rujukan += await bersihkanRujukanMediaKedaluwarsa(new Set(buang));
+        await dbMedia(async (db) =>
+          await db`DELETE FROM public.media
+                    WHERE id = ANY(${buang}::uuid[])
+                      AND kind IN ('chat_global', 'chat_pb', 'chat_clan')`);
+        media = buang.length;
+      }
+    }
+
+    // ── Bukti bayar transaksi selesai/ditolak ──────────────────────────────────────────
+    let bukti = 0;
+    const kandidatBukti = await dbMedia(async (db) =>
+      await db`
+        SELECT id::text AS id FROM public.media
+         WHERE kind = 'bukti' AND created_at < now() - interval '3 days'
+         ORDER BY created_at ASC
+         LIMIT 500`);
+    if (kandidatBukti.length) {
+      // Status otoritatif: sqld bila aktif, selain itu Postgres.
+      // deno-lint-ignore no-explicit-any
+      let transaksi: any[] = [];
+      if (sqldKlien) {
+        const [hasil] = await sqldKlien.sql([{
+          sql: "SELECT id, proof_url, status, created_at, decided_at FROM premium_requests " +
+            "WHERE proof_url LIKE '%/media/%'",
+        }]).catch(() => [[]]);
+        transaksi = hasil as any[];
+      } else {
+        transaksi = await dbMedia(async (db) =>
+          await db`
+            SELECT id::text AS id, proof_url, status, created_at, decided_at
+              FROM public.premium_requests WHERE proof_url LIKE '%/media/%'`)
+          .catch(() => []);
+      }
+      const perMedia = new Map<string, any[]>();
+      for (const t of transaksi) {
+        const id = ekstrakMediaId(String(t.proof_url ?? ""));
+        if (!id) continue;
+        const daftar = perMedia.get(id) ?? [];
+        daftar.push(t);
+        perMedia.set(id, daftar);
+      }
+      const buangBukti: string[] = [];
+      const kosongkan: string[] = [];
+      // deno-lint-ignore no-explicit-any
+      for (const r of kandidatBukti as any[]) {
+        const id = String(r.id);
+        const terkait = perMedia.get(id) ?? [];
+        // Tanpa transaksi terkait = draf yatim; urusan sapuMediaYatim, bukan di sini.
+        if (!terkait.length) continue;
+        const semuaSelesaiLama = terkait.every((t) => {
+          const status = String(t.status ?? "").trim().toLowerCase();
+          if (!status || status === "pending" || status === "otomatis") return false;
+          const diputus = Date.parse(String(t.decided_at ?? t.created_at ?? ""));
+          return Number.isFinite(diputus) && diputus < sekarang - KEDALUWARSA_CHAT_MS;
+        });
+        if (!semuaSelesaiLama) continue;
+        buangBukti.push(id);
+        for (const t of terkait) kosongkan.push(String(t.id));
+      }
+      if (buangBukti.length) {
+        // Kosongkan proof_url dulu (catatan transaksi tetap), baru hapus binernya.
+        if (sqldKlien && kosongkan.length) {
+          await sqldKlien.sql(kosongkan.map((id) => ({
+            sql: "UPDATE premium_requests SET proof_url = '' WHERE id = ?",
+            args: [id],
+          }))).catch(() => {});
+        }
+        await dbMedia(async (db) => {
+          if (kosongkan.length) {
+            await db`UPDATE public.premium_requests SET proof_url = ''
+                      WHERE id::text = ANY(${kosongkan}::text[])`.catch(() => {});
+          }
+          await db`DELETE FROM public.media
+                    WHERE id = ANY(${buangBukti}::uuid[]) AND kind = 'bukti'`;
+        });
+        bukti = buangBukti.length;
+      }
+    }
+
+    // ── Media tidak penting: lain / feedback ───────────────────────────────────────────
+    let lain = 0;
+    let feedback = 0;
+    const kandidatLain = await dbMedia(async (db) =>
+      await db`
+        SELECT id::text AS id, kind FROM public.media
+         WHERE kind IN ('lain', 'feedback') AND created_at < now() - interval '3 days'
+         ORDER BY created_at ASC
+         LIMIT 500`);
+    if (kandidatLain.length) {
+      const penting = await kumpulkanRujukanPenting(true);
+      // Rujukan chat yang masih hidup menahan penghapusan (chatnya sendiri akan
+      // kedaluwarsa lebih dulu, lalu media ini tersapu pada putaran berikutnya).
+      const rujukanChat = new Set<string>();
+      for (const path of [
+        "inbox?kind=eq.chat&select=body&body=like.*%2Fmedia%2F*&limit=5000",
+        "global_messages?select=body&body=like.*%2Fmedia%2F*&limit=5000",
+        "clan_chat_messages?select=body&body=like.*%2Fmedia%2F*&limit=5000",
+      ]) {
+        const pesan = await rows(path).catch(() => []);
+        // deno-lint-ignore no-explicit-any
+        for (const r of pesan as any[]) {
+          for (const id of ekstrakSemuaMediaId(String(r.body ?? ""))) rujukanChat.add(id);
+        }
+      }
+      // Masukan yang merujuk media: id pesan, badan, sudah dibaca?, umur.
+      // deno-lint-ignore no-explicit-any
+      const masukan = await rows(
+        "inbox?kind=eq.feedback&select=id,body,is_read,created_at&body=like.*%2Fmedia%2F*&limit=5000",
+      ).catch(() => []) as any[];
+      const perMediaFeedback = new Map<string, any[]>();
+      for (const m of masukan) {
+        for (const id of ekstrakSemuaMediaId(String(m.body ?? ""))) {
+          const daftar = perMediaFeedback.get(id) ?? [];
+          daftar.push(m);
+          perMediaFeedback.set(id, daftar);
+        }
+      }
+      const buangLain: string[] = [];
+      const buangFeedback: string[] = [];
+      const bersihkanMasukan = new Map<string, string>();
+      // deno-lint-ignore no-explicit-any
+      for (const r of kandidatLain as any[]) {
+        const id = String(r.id);
+        if (penting.has(id) || rujukanChat.has(id)) continue;
+        const terkait = perMediaFeedback.get(id) ?? [];
+        if (terkait.length) {
+          // Hati-hati: hanya bila semua masukan terkait sudah dibaca/ditangani dan tua.
+          const boleh = terkait.every((m) =>
+            (m.is_read === true || m.is_read === 1 || m.is_read === "true") &&
+            Date.parse(String(m.created_at ?? "")) < sekarang - KEDALUWARSA_CHAT_MS
+          );
+          if (!boleh) continue;
+          for (const m of terkait) {
+            const awal = bersihkanMasukan.get(String(m.id)) ?? String(m.body ?? "");
+            bersihkanMasukan.set(
+              String(m.id),
+              buangMediaKedaluwarsaDariBody(awal, new Set([id])),
+            );
+          }
+        }
+        if (String(r.kind) === "feedback") buangFeedback.push(id);
+        else buangLain.push(id);
+      }
+      const buangSemua = [...buangLain, ...buangFeedback];
+      if (buangSemua.length) {
+        for (const [pesanId, body] of bersihkanMasukan) {
+          await rows(`inbox?id=eq.${enc(pesanId)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ body }),
+          }).then(() => rujukan++).catch(() => {});
+        }
+        await dbMedia(async (db) =>
+          await db`DELETE FROM public.media
+                    WHERE id = ANY(${buangSemua}::uuid[])
+                      AND kind IN ('lain', 'feedback')`);
+        lain = buangLain.length;
+        feedback = buangFeedback.length;
+      }
+    }
+
+    return { dm, media, rujukan, bukti, lain, feedback };
   } catch (e) {
     console.warn("sapuKedaluwarsaChat gagal (diabaikan):", (e as Error).message);
-    return { dm: 0, media: 0, rujukan: 0 };
+    return kosong;
   }
 }
 
@@ -5688,7 +5887,7 @@ async function pushScan() {
   });
 
   const mediaBersih = await sapuMediaYatim(true).catch(() => ({ global: 0, clan: 0, yatim: 0 }));
-  const kedaluwarsaChat = await sapuKedaluwarsaChat().catch(() => ({ dm: 0, media: 0, rujukan: 0 }));
+  const kedaluwarsaChat = await sapuKedaluwarsaChat().catch(() => ({ dm: 0, media: 0, rujukan: 0, bukti: 0, lain: 0, feedback: 0 }));
 
   return {
     id_dilihat: hasilMode.reduce((n, m) => n + m.ids.length, 0),
@@ -7682,6 +7881,1455 @@ async function samaAmanRahasia(a: string, b: string): Promise<boolean> {
   return beda === 0;
 }
 
+/* ------------------------------------------------------------------------ backup ---- */
+//
+// Backup HANYA data penting (bukan dump penuh), dibuat Developer/Admin dari aplikasi,
+// bisa diunduh sebagai berkas `.json.gz`, di-upload ke Google Drive, dan di-restore
+// secara upsert idempoten (baris yang tidak ada di backup TIDAK dihapus).
+//
+// ISI BACKUP (daftar putih di TABEL_BACKUP di bawah — tabel di luar daftar tidak ikut):
+//   users (tanpa token/sesi/password), app_settings (tanpa `push_state`), bans,
+//   user_mutes, packages, global_rooms (konfigurasi room, tanpa pesannya),
+//   clans + clan_roles/permissions/settings/admin_settings/members/join_requests/
+//   invites/blacklist/rejoin_cooldown/leave_log/kick_requests/chat_mutes/progression/
+//   wallets/wallet_ledger/member_contributions/daily_claims/daily_donations/
+//   level_rewards/seasons/season_standings/cosmetics/owned/equipped/gacha_items/
+//   gacha_inventory/gacha_equipped/gacha_pity/gacha_history/identity_reviews,
+//   affinity_relationships, friendships, user_xp, user_kyrstal, kyrstal_bonus_premium,
+//   user_borders, user_stiker, bookmarks, history, skip_times,
+//   premium_requests (proof_url dikosongkan), premium_checkouts (qris_payload
+//   dikosongkan), premium_midtrans (snap_token/redirect_url dikosongkan),
+//   premium_events, premium_revokes, premium_payment_log (teks dikosongkan),
+//   premium_gifts, premium_gift_claims, premium_hidden, saweria_donations (raw dibuang),
+//   staff_requests, serta media penting (avatar/background/clan/stiker/ikon/qris dan
+//   media lain yang dirujuk baris penting) lengkap dengan biner base64 + sha256 supaya
+//   benar-benar bisa di-restore, bukan sekadar daftar id.
+//
+// SENGAJA TIDAK IKUT: inbox/chat pribadi, global_messages, clan_chat_messages,
+//   clan_hall_*, episode_comments + comment_likes, foto chat/bukti/feedback,
+//   sessions, device_tokens, push_event_log, foto_harian, anime_mal (cache),
+//   skip_seek_samples, clan_activity, clan_notifications, clan_announcements,
+//   clan_admin_audit, global_reads/poll_votes/reactions, token Drive, dan rahasia env.
+//
+// Google Drive (OAuth server-side, scope `drive.file`): refresh token disimpan
+// TERENKRIPSI AES-256-GCM di `public.backup_drive_token` dengan kunci turunan
+// `KYORA_BACKUP_SECRET`. Tanpa env lengkap, endpoint Drive membalas 503 yang jelas.
+
+const DRIVE_CLIENT_ID = Deno.env.get("KYORA_GOOGLE_DRIVE_CLIENT_ID") ?? "";
+const DRIVE_CLIENT_SECRET = Deno.env.get("KYORA_GOOGLE_DRIVE_CLIENT_SECRET") ?? "";
+const DRIVE_REDIRECT_URI = Deno.env.get("KYORA_GOOGLE_DRIVE_REDIRECT_URI") ?? "";
+const BACKUP_SECRET = Deno.env.get("KYORA_BACKUP_SECRET") ?? "";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_FOLDER_NAMA = "Kyora Backup";
+/** Batas total biner media penting dalam satu backup (di atas ini backup ditolak jelas). */
+const BACKUP_MAKS_MEDIA_BYTE = 384 * 1024 * 1024;
+/** Batas badan unggahan restore (gzip atau JSON) dari aplikasi. */
+const BACKUP_MAKS_RESTORE_BYTE = 96 * 1024 * 1024;
+
+class GalatBackup extends Error {
+  status: number;
+  constructor(status: number, pesan: string) {
+    super(pesan);
+    this.status = status;
+  }
+}
+
+interface TabelBackup {
+  nama: string;
+  /** `pg` selalu Postgres; `auto` sqld bila aktif (otoritatif), selain itu Postgres. */
+  sumber: "pg" | "auto";
+  kunci: string[];
+  /** Kolom yang tidak pernah masuk backup. */
+  buang?: string[];
+  /** Kolom yang masuk sebagai string kosong; saat restore tidak menimpa nilai sekarang. */
+  kosongkan?: string[];
+}
+
+/** Urutan = urutan restore (induk sebelum anak yang merujuknya). */
+const TABEL_BACKUP: TabelBackup[] = [
+  { nama: "users", sumber: "pg", kunci: ["id"] },
+  { nama: "app_settings", sumber: "pg", kunci: ["key"] },
+  { nama: "bans", sumber: "pg", kunci: ["user_id"] },
+  { nama: "user_mutes", sumber: "auto", kunci: ["user_id"] },
+  { nama: "packages", sumber: "pg", kunci: ["id"] },
+  { nama: "global_rooms", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_roles", sumber: "pg", kunci: ["role"] },
+  { nama: "clan_role_permissions", sumber: "pg", kunci: ["role", "permission"] },
+  { nama: "clans", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_settings", sumber: "pg", kunci: ["clan_id"] },
+  { nama: "clan_admin_settings", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_members", sumber: "pg", kunci: ["clan_id", "user_id"] },
+  { nama: "clan_join_requests", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_invites", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_blacklist", sumber: "pg", kunci: ["clan_id", "user_id"] },
+  { nama: "clan_rejoin_cooldown", sumber: "pg", kunci: ["clan_id", "user_id"] },
+  { nama: "clan_leave_log", sumber: "pg", kunci: ["user_id"] },
+  { nama: "clan_kick_requests", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_chat_mutes", sumber: "pg", kunci: ["clan_id", "user_id"] },
+  { nama: "clan_progression", sumber: "pg", kunci: ["clan_id"] },
+  { nama: "clan_wallets", sumber: "pg", kunci: ["clan_id"] },
+  { nama: "clan_wallet_ledger", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_member_contributions", sumber: "pg", kunci: ["clan_id", "user_id"] },
+  { nama: "clan_daily_claims", sumber: "pg", kunci: ["user_id", "claim_date"] },
+  { nama: "clan_daily_donations", sumber: "pg", kunci: ["clan_id", "user_id", "donation_date"] },
+  { nama: "clan_level_rewards", sumber: "pg", kunci: ["clan_id", "level"] },
+  { nama: "clan_seasons", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_season_standings", sumber: "pg", kunci: ["season_id", "clan_id"] },
+  { nama: "clan_cosmetics", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_owned_cosmetics", sumber: "pg", kunci: ["clan_id", "cosmetic_id"] },
+  { nama: "clan_equipped_cosmetics", sumber: "pg", kunci: ["clan_id", "kind"] },
+  { nama: "clan_gacha_items", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_gacha_inventory", sumber: "pg", kunci: ["clan_id", "item_id"] },
+  { nama: "clan_gacha_equipped", sumber: "pg", kunci: ["clan_id", "kind"] },
+  { nama: "clan_gacha_pity", sumber: "pg", kunci: ["clan_id"] },
+  { nama: "clan_gacha_history", sumber: "pg", kunci: ["id"] },
+  { nama: "clan_identity_reviews", sumber: "pg", kunci: ["id"] },
+  { nama: "affinity_relationships", sumber: "pg", kunci: ["id"] },
+  { nama: "friendships", sumber: "pg", kunci: ["id"] },
+  { nama: "user_xp", sumber: "pg", kunci: ["user_id"] },
+  { nama: "user_kyrstal", sumber: "pg", kunci: ["user_id"] },
+  { nama: "kyrstal_bonus_premium", sumber: "pg", kunci: ["request_id"] },
+  { nama: "user_borders", sumber: "pg", kunci: ["user_id", "border_id"] },
+  { nama: "user_stiker", sumber: "pg", kunci: ["id"] },
+  { nama: "bookmarks", sumber: "auto", kunci: ["user_id", "anime_slug"] },
+  { nama: "history", sumber: "auto", kunci: ["user_id", "episode_slug"] },
+  { nama: "skip_times", sumber: "pg", kunci: ["id"] },
+  { nama: "premium_requests", sumber: "auto", kunci: ["id"], kosongkan: ["proof_url"] },
+  { nama: "premium_checkouts", sumber: "auto", kunci: ["id"], kosongkan: ["qris_payload"] },
+  { nama: "premium_midtrans", sumber: "auto", kunci: ["order_id"], kosongkan: ["snap_token", "redirect_url"] },
+  { nama: "premium_events", sumber: "pg", kunci: ["id"] },
+  { nama: "premium_revokes", sumber: "auto", kunci: ["id"] },
+  { nama: "premium_payment_log", sumber: "auto", kunci: ["id"], kosongkan: ["teks"] },
+  { nama: "premium_gifts", sumber: "auto", kunci: ["id"] },
+  { nama: "premium_gift_claims", sumber: "auto", kunci: ["gift_id", "user_id"] },
+  { nama: "premium_hidden", sumber: "auto", kunci: ["id"] },
+  { nama: "saweria_donations", sumber: "pg", kunci: ["id"], buang: ["raw"] },
+  { nama: "staff_requests", sumber: "pg", kunci: ["id"] },
+];
+
+const MEDIA_BACKUP_JENIS = ["avatar", "background", "clan", "stiker", "ikon", "qris"];
+const MEDIA_BACKUP_TERLARANG = new Set(["bukti", "chat_global", "chat_pb", "chat_clan", "feedback"]);
+const BACKUP_PENGECUALIAN = [
+  "inbox/chat pribadi", "global_messages", "clan_chat_messages", "clan_hall_*",
+  "episode_comments", "foto chat/bukti/feedback", "sessions", "device_tokens",
+  "push_event_log", "cache (anime_mal, push_state, foto_harian, skip_seek_samples)",
+  "clan_activity/clan_notifications/clan_announcements/clan_admin_audit",
+  "token Drive dan rahasia env",
+];
+
+/** Tabel token Drive + log backup; dibuat migrasi 20270217, di sini jaring pengaman runtime. */
+let skemaBackupSiap: Promise<void> | null = null;
+function siapkanSkemaBackup(): Promise<void> {
+  skemaBackupSiap ??= (async () => {
+    await dbMedia(async (db) => {
+      await db.unsafe(`
+        CREATE TABLE IF NOT EXISTS public.backup_drive_token (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          refresh_token_enc TEXT NOT NULL,
+          email TEXT NOT NULL DEFAULT '',
+          folder_id TEXT NOT NULL DEFAULT '',
+          connected_by TEXT NOT NULL DEFAULT '',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE TABLE IF NOT EXISTS public.backup_oauth_state (
+          nonce TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL DEFAULT '',
+          expires_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS public.backup_log (
+          id BIGSERIAL PRIMARY KEY,
+          aksi TEXT NOT NULL,
+          oleh TEXT NOT NULL DEFAULT '',
+          rincian JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        ALTER TABLE public.backup_drive_token ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.backup_oauth_state ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.backup_log ENABLE ROW LEVEL SECURITY;
+        REVOKE ALL ON public.backup_drive_token FROM anon, authenticated;
+        REVOKE ALL ON public.backup_oauth_state FROM anon, authenticated;
+        REVOKE ALL ON public.backup_log FROM anon, authenticated;
+      `);
+    });
+  })().catch((e) => {
+    skemaBackupSiap = null;
+    throw e;
+  });
+  return skemaBackupSiap;
+}
+
+async function catatBackup(aksi: string, oleh: string, rincian: unknown): Promise<void> {
+  try {
+    await siapkanSkemaBackup();
+    await dbMedia(async (db) =>
+      await db`INSERT INTO public.backup_log (aksi, oleh, rincian)
+               VALUES (${aksi}, ${oleh}, ${JSON.stringify(rincian ?? {})}::jsonb)`);
+  } catch { /* log tidak boleh menggagalkan backup/restore */ }
+}
+
+/** Nilai database → nilai JSON yang aman (Date, bigint, bytea, objek bersarang). */
+function nilaiJsonBackup(v: unknown): unknown {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "bigint") {
+    return v >= BigInt(Number.MIN_SAFE_INTEGER) && v <= BigInt(Number.MAX_SAFE_INTEGER)
+      ? Number(v)
+      : String(v);
+  }
+  if (v instanceof Uint8Array) return null; // biner hanya lewat bagian media
+  if (Array.isArray(v)) return v.map(nilaiJsonBackup);
+  if (typeof v === "object") {
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, nilaiJsonBackup(x)]),
+    );
+  }
+  return v;
+}
+
+const kutipIdent = (nama: string): string => {
+  if (!/^[a-z_][a-z0-9_]*$/.test(nama)) throw new GalatBackup(400, `Nama tidak valid: ${nama}`);
+  return `"${nama}"`;
+};
+
+interface KolomPg { nama: string; tipe: string; udt: string }
+const cacheKolomPg = new Map<string, KolomPg[] | null>();
+async function kolomPg(tabel: string): Promise<KolomPg[] | null> {
+  if (cacheKolomPg.has(tabel)) return cacheKolomPg.get(tabel) ?? null;
+  const baris = await dbMedia(async (db) =>
+    await db`
+      SELECT column_name AS nama, data_type AS tipe, udt_name AS udt
+        FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = ${tabel}
+         AND is_generated = 'NEVER'
+       ORDER BY ordinal_position`);
+  const hasil = (baris as KolomPg[]).length ? (baris as KolomPg[]) : null;
+  cacheKolomPg.set(tabel, hasil);
+  return hasil;
+}
+
+async function kolomSqld(tabel: string): Promise<string[] | null> {
+  if (!sqldKlien) return null;
+  try {
+    const [baris] = await sqldKlien.sql([{ sql: `PRAGMA table_info(${kutipIdent(tabel)})` }]);
+    // deno-lint-ignore no-explicit-any
+    const nama = (baris as any[]).map((r) => String(r.name));
+    return nama.length ? nama : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kolom yang boleh ikut: buang kolom rahasia/token apa pun namanya. */
+function kolomBackupSah(def: TabelBackup, semua: string[]): string[] {
+  const buang = new Set(def.buang ?? []);
+  return semua.filter((k) =>
+    !buang.has(k) && !/(token|password|secret|session)/i.test(k)
+  );
+}
+
+function bersihkanBarisBackup(
+  def: TabelBackup,
+  // deno-lint-ignore no-explicit-any
+  baris: any,
+  kolom: string[],
+  // deno-lint-ignore no-explicit-any
+): any | null {
+  if (def.nama === "app_settings" && String(baris.key) === "push_state") return null;
+  // deno-lint-ignore no-explicit-any
+  const hasil: any = {};
+  for (const k of kolom) {
+    hasil[k] = (def.kosongkan ?? []).includes(k) ? "" : nilaiJsonBackup(baris[k]);
+  }
+  return hasil;
+}
+
+/** Baca satu tabel backup (berhalaman). `null` = tabel tidak ada di server ini. */
+// deno-lint-ignore no-explicit-any
+async function bacaTabelBackup(def: TabelBackup): Promise<any[] | null> {
+  const pakaiSqld = def.sumber === "auto" && !!sqldKlien;
+  if (pakaiSqld) {
+    const kolomSemua = await kolomSqld(def.nama);
+    if (!kolomSemua) return null;
+    const kolom = kolomBackupSah(def, kolomSemua);
+    // deno-lint-ignore no-explicit-any
+    const hasil: any[] = [];
+    for (let offset = 0;; offset += 1000) {
+      const [baris] = await sqldKlien!.sql([{
+        sql: `SELECT ${kolom.map(kutipIdent).join(", ")} FROM ${kutipIdent(def.nama)} ` +
+          `ORDER BY ${def.kunci.map(kutipIdent).join(", ")} LIMIT 1000 OFFSET ${offset}`,
+      }]);
+      // deno-lint-ignore no-explicit-any
+      for (const r of baris as any[]) {
+        const bersih = bersihkanBarisBackup(def, r, kolom);
+        if (bersih) hasil.push(bersih);
+      }
+      if ((baris as unknown[]).length < 1000) break;
+    }
+    return hasil;
+  }
+  const kolomSemua = await kolomPg(def.nama);
+  if (!kolomSemua) return null;
+  const kolom = kolomBackupSah(def, kolomSemua.map((k) => k.nama));
+  const urut = def.kunci.filter((k) => kolom.includes(k));
+  // deno-lint-ignore no-explicit-any
+  const hasil: any[] = [];
+  for (let offset = 0;; offset += 1000) {
+    const baris = await dbMedia(async (db) =>
+      await db.unsafe(
+        `SELECT ${kolom.map(kutipIdent).join(", ")} FROM public.${kutipIdent(def.nama)}` +
+          (urut.length ? ` ORDER BY ${urut.map(kutipIdent).join(", ")}` : "") +
+          ` LIMIT 1000 OFFSET ${offset}`,
+      ));
+    // deno-lint-ignore no-explicit-any
+    for (const r of baris as any[]) {
+      const bersih = bersihkanBarisBackup(def, r, kolom);
+      if (bersih) hasil.push(bersih);
+    }
+    if ((baris as unknown[]).length < 1000) break;
+  }
+  return hasil;
+}
+
+function bytesKeBase64(bytes: Uint8Array): string {
+  let biner = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    biner += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(biner);
+}
+
+function base64KeBytes(teks: string): Uint8Array {
+  const biner = atob(teks);
+  const hasil = new Uint8Array(biner.length);
+  for (let i = 0; i < biner.length; i++) hasil[i] = biner.charCodeAt(i);
+  return hasil;
+}
+
+async function sha256HexBytes(bytes: Uint8Array): Promise<string> {
+  return keHex(await crypto.subtle.digest("SHA-256", bytes as unknown as BufferSource));
+}
+
+async function gzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
+  const aliran = new Blob([bytes as unknown as BlobPart]).stream()
+    .pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(aliran).arrayBuffer());
+}
+
+async function gunzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
+  const aliran = new Blob([bytes as unknown as BlobPart]).stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(aliran).arrayBuffer());
+}
+
+interface HasilBuatBackup {
+  // deno-lint-ignore no-explicit-any
+  objek: any;
+  gzip: Uint8Array;
+  namaBerkas: string;
+  ringkasan: Record<string, unknown>;
+}
+
+/** Buat objek backup + gzip-nya. Melempar GalatBackup bila media terlalu besar. */
+async function buatBackup(oleh: Identity): Promise<HasilBuatBackup> {
+  // deno-lint-ignore no-explicit-any
+  const tabel: Record<string, any[]> = {};
+  const jumlah: Record<string, number> = {};
+  const dilewati: string[] = [];
+  for (const def of TABEL_BACKUP) {
+    const baris = await bacaTabelBackup(def);
+    if (baris === null) {
+      dilewati.push(def.nama);
+      continue;
+    }
+    tabel[def.nama] = baris;
+    jumlah[def.nama] = baris.length;
+  }
+
+  // Media penting: semua kind penting + media yang dirujuk baris penting di atas
+  // (mis. avatar warisan kind `lain`), kecuali kind terlarang (chat/bukti/feedback).
+  const dirujuk = new Set<string>();
+  for (const baris of Object.values(tabel)) {
+    for (const r of baris) {
+      for (const id of ekstrakSemuaMediaId(JSON.stringify(r))) dirujuk.add(id);
+    }
+  }
+  for (const r of tabel.user_stiker ?? []) {
+    const id = ekstrakMediaId(String(r.kunci ?? ""));
+    if (id) dirujuk.add(id);
+  }
+  for (const r of tabel.app_settings ?? []) {
+    const teks = JSON.stringify(r.value ?? {});
+    for (const m of teks.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)) {
+      dirujuk.add(m[0].toLowerCase());
+    }
+  }
+  const idDirujuk = [...dirujuk];
+  const meta = await dbMedia(async (db) =>
+    idDirujuk.length
+      ? await db`
+          SELECT id::text AS id, user_id, kind, mime, ukuran, sha256, lebar, tinggi, created_at
+            FROM public.media
+           WHERE kind = ANY(${MEDIA_BACKUP_JENIS}::text[])
+              OR id = ANY(${idDirujuk}::uuid[])
+           ORDER BY created_at ASC, id ASC`
+      : await db`
+          SELECT id::text AS id, user_id, kind, mime, ukuran, sha256, lebar, tinggi, created_at
+            FROM public.media
+           WHERE kind = ANY(${MEDIA_BACKUP_JENIS}::text[])
+           ORDER BY created_at ASC, id ASC`);
+  // deno-lint-ignore no-explicit-any
+  const metaPenting = (meta as any[]).filter((m) => !MEDIA_BACKUP_TERLARANG.has(String(m.kind)));
+  const totalByte = metaPenting.reduce((n, m) => n + Number(m.ukuran || 0), 0);
+  if (totalByte > BACKUP_MAKS_MEDIA_BYTE) {
+    throw new GalatBackup(
+      413,
+      `Media penting terlalu besar untuk satu backup (${Math.round(totalByte / 1048576)} MB, ` +
+        `batas ${Math.round(BACKUP_MAKS_MEDIA_BYTE / 1048576)} MB).`,
+    );
+  }
+  // deno-lint-ignore no-explicit-any
+  const media: any[] = [];
+  for (const m of metaPenting) {
+    const [baris] = await dbMedia(async (db) =>
+      await db`SELECT data FROM public.media WHERE id = ${String(m.id)}::uuid LIMIT 1`);
+    if (!baris) continue;
+    const bytes = baris.data instanceof Uint8Array
+      ? baris.data
+      : new Uint8Array(baris.data as ArrayBuffer);
+    media.push({
+      id: String(m.id),
+      user_id: String(m.user_id),
+      kind: String(m.kind),
+      mime: String(m.mime),
+      ukuran: bytes.length,
+      sha256: String(m.sha256),
+      lebar: m.lebar === null ? null : Number(m.lebar),
+      tinggi: m.tinggi === null ? null : Number(m.tinggi),
+      created_at: nilaiJsonBackup(m.created_at),
+      data_base64: bytesKeBase64(bytes),
+    });
+  }
+
+  const dibuatAt = new Date().toISOString();
+  const checksum = await sha256HexBytes(new TextEncoder().encode(
+    JSON.stringify(tabel) + "|" + media.map((m) => `${m.id}:${m.sha256}`).join(","),
+  ));
+  const objek = {
+    format: "kyora-backup",
+    versi: 1,
+    dibuat_at: dibuatAt,
+    dibuat_oleh: oleh.email,
+    checksum,
+    pengecualian: BACKUP_PENGECUALIAN,
+    tabel_dilewati: dilewati,
+    jumlah,
+    media_jumlah: media.length,
+    media_byte: totalByte,
+    tabel,
+    media,
+  };
+  const gzip = await gzipBytes(new TextEncoder().encode(JSON.stringify(objek)));
+  const cap = dibuatAt.replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  return {
+    objek,
+    gzip,
+    namaBerkas: `kyora-backup-${cap}.json.gz`,
+    ringkasan: {
+      dibuat_at: dibuatAt,
+      checksum,
+      jumlah,
+      tabel_dilewati: dilewati,
+      media_jumlah: media.length,
+      media_byte: totalByte,
+      ukuran_gzip: gzip.length,
+    },
+  };
+}
+
+/** Parameter Postgres sesuai tipe kolom (jsonb/bool/angka/waktu dari JSON backup). */
+function parameterPg(kolom: KolomPg, v: unknown): unknown {
+  if (v === null || v === undefined) return null;
+  if (kolom.tipe === "jsonb" || kolom.tipe === "json") return JSON.stringify(v);
+  if (kolom.tipe === "boolean") return v === true || v === 1 || v === "true" || v === "1";
+  if (kolom.tipe === "ARRAY") return Array.isArray(v) ? v : [v];
+  return v;
+}
+
+function castPg(kolom: KolomPg): string {
+  if (kolom.tipe === "ARRAY") return `::${kolom.udt.replace(/^_/, "")}[]`;
+  const peta: Record<string, string> = {
+    "timestamp with time zone": "timestamptz",
+    "timestamp without time zone": "timestamp",
+    "double precision": "double precision",
+    "character varying": "varchar",
+  };
+  return `::${peta[kolom.tipe] ?? kolom.tipe}`;
+}
+
+interface HasilTabelRestore { diterima: number; berhasil: number; gagal: number }
+
+/** Upsert satu tabel Postgres (batch, jatuh ke per-baris agar kegagalan terhitung). */
+async function restoreTabelPg(
+  def: TabelBackup,
+  // deno-lint-ignore no-explicit-any
+  baris: any[],
+  galat: string[],
+): Promise<HasilTabelRestore> {
+  const hasil: HasilTabelRestore = { diterima: baris.length, berhasil: 0, gagal: 0 };
+  if (!baris.length) return hasil;
+  const kolomSemua = await kolomPg(def.nama);
+  if (!kolomSemua) {
+    hasil.gagal = baris.length;
+    galat.push(`${def.nama}: tabel tidak ada di server ini`);
+    return hasil;
+  }
+  const terlarang = new Set([...(def.buang ?? []), ...(def.kosongkan ?? [])]);
+  const kunciAda = new Set<string>();
+  for (const r of baris) for (const k of Object.keys(r ?? {})) kunciAda.add(k);
+  const kolom = kolomSemua.filter((k) =>
+    kunciAda.has(k.nama) && !terlarang.has(k.nama) && !/(token|password|secret|session)/i.test(k.nama)
+  );
+  if (!def.kunci.every((k) => kolom.some((c) => c.nama === k))) {
+    hasil.gagal = baris.length;
+    galat.push(`${def.nama}: kolom kunci ${def.kunci.join(",")} tidak lengkap di backup`);
+    return hasil;
+  }
+  const ubah = kolom.filter((k) => !def.kunci.includes(k.nama));
+  const akhiran = ubah.length
+    ? `ON CONFLICT (${def.kunci.map(kutipIdent).join(", ")}) DO UPDATE SET ` +
+      ubah.map((k) => `${kutipIdent(k.nama)} = EXCLUDED.${kutipIdent(k.nama)}`).join(", ")
+    : `ON CONFLICT (${def.kunci.map(kutipIdent).join(", ")}) DO NOTHING`;
+  const jalankan = async (potong: any[]): Promise<void> => {
+    const nilai: unknown[] = [];
+    const kelompok = potong.map((r) =>
+      "(" + kolom.map((k) => {
+        nilai.push(parameterPg(k, r[k.nama]));
+        return `$${nilai.length}${castPg(k)}`;
+      }).join(", ") + ")"
+    );
+    await dbMedia(async (db) =>
+      await db.unsafe(
+        `INSERT INTO public.${kutipIdent(def.nama)} (${kolom.map((k) => kutipIdent(k.nama)).join(", ")}) ` +
+          `VALUES ${kelompok.join(", ")} ${akhiran}`,
+        nilai,
+      ));
+  };
+  for (let i = 0; i < baris.length; i += 200) {
+    const potong = baris.slice(i, i + 200);
+    try {
+      await jalankan(potong);
+      hasil.berhasil += potong.length;
+    } catch {
+      for (const r of potong) {
+        try {
+          await jalankan([r]);
+          hasil.berhasil++;
+        } catch (e) {
+          hasil.gagal++;
+          if (galat.length < 20) galat.push(`${def.nama}: ${(e as Error).message.slice(0, 160)}`);
+        }
+      }
+    }
+  }
+  // Samakan sequence serial (mis. user_stiker.id) dengan isi hasil restore.
+  for (const k of kolom) {
+    if (!["integer", "bigint", "smallint"].includes(k.tipe)) continue;
+    await dbMedia(async (db) =>
+      await db.unsafe(
+        `SELECT setval(pg_get_serial_sequence('public.${def.nama}', '${k.nama}'), ` +
+          `GREATEST(COALESCE((SELECT MAX(${kutipIdent(k.nama)}) FROM public.${kutipIdent(def.nama)}), 1), 1)) ` +
+          `WHERE pg_get_serial_sequence('public.${def.nama}', '${k.nama}') IS NOT NULL`,
+      )).catch(() => {});
+  }
+  return hasil;
+}
+
+/** Upsert satu tabel sqld (batch, jatuh ke per-baris agar kegagalan terhitung). */
+async function restoreTabelSqld(
+  def: TabelBackup,
+  // deno-lint-ignore no-explicit-any
+  baris: any[],
+  galat: string[],
+): Promise<HasilTabelRestore> {
+  const hasil: HasilTabelRestore = { diterima: baris.length, berhasil: 0, gagal: 0 };
+  if (!baris.length) return hasil;
+  const kolomSemua = await kolomSqld(def.nama);
+  if (!kolomSemua || !sqldKlien) {
+    hasil.gagal = baris.length;
+    galat.push(`${def.nama}: tabel sqld tidak ada di server ini`);
+    return hasil;
+  }
+  const terlarang = new Set([...(def.buang ?? []), ...(def.kosongkan ?? [])]);
+  const kunciAda = new Set<string>();
+  for (const r of baris) for (const k of Object.keys(r ?? {})) kunciAda.add(k);
+  const kolom = kolomSemua.filter((k) =>
+    kunciAda.has(k) && !terlarang.has(k) && !/(token|password|secret|session)/i.test(k)
+  );
+  if (!def.kunci.every((k) => kolom.includes(k))) {
+    hasil.gagal = baris.length;
+    galat.push(`${def.nama}: kolom kunci ${def.kunci.join(",")} tidak lengkap di backup`);
+    return hasil;
+  }
+  const ubah = kolom.filter((k) => !def.kunci.includes(k));
+  const akhiran = ubah.length
+    ? `ON CONFLICT (${def.kunci.map(kutipIdent).join(", ")}) DO UPDATE SET ` +
+      ubah.map((k) => `${kutipIdent(k)} = excluded.${kutipIdent(k)}`).join(", ")
+    : `ON CONFLICT (${def.kunci.map(kutipIdent).join(", ")}) DO NOTHING`;
+  const nilaiSqld = (v: unknown): unknown => {
+    if (v === null || v === undefined) return null;
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (typeof v === "object") return JSON.stringify(v);
+    return v;
+  };
+  const jalankan = async (potong: any[]): Promise<void> => {
+    await sqldKlien!.sql([{
+      sql: `INSERT INTO ${kutipIdent(def.nama)} (${kolom.map(kutipIdent).join(", ")}) VALUES ` +
+        potong.map(() => `(${kolom.map(() => "?").join(", ")})`).join(", ") + ` ${akhiran}`,
+      args: potong.flatMap((r) => kolom.map((k) => nilaiSqld(r[k]))),
+    }]);
+  };
+  for (let i = 0; i < baris.length; i += 100) {
+    const potong = baris.slice(i, i + 100);
+    try {
+      await jalankan(potong);
+      hasil.berhasil += potong.length;
+    } catch {
+      for (const r of potong) {
+        try {
+          await jalankan([r]);
+          hasil.berhasil++;
+        } catch (e) {
+          hasil.gagal++;
+          if (galat.length < 20) galat.push(`${def.nama}: ${(e as Error).message.slice(0, 160)}`);
+        }
+      }
+    }
+  }
+  return hasil;
+}
+
+/** Restore media penting (verifikasi sha256; pemilik harus ada). */
+async function restoreMediaBackup(
+  // deno-lint-ignore no-explicit-any
+  media: any[],
+  galat: string[],
+): Promise<HasilTabelRestore> {
+  const hasil: HasilTabelRestore = { diterima: media.length, berhasil: 0, gagal: 0 };
+  for (const m of media) {
+    try {
+      const id = String(m.id ?? "").toLowerCase();
+      const kind = String(m.kind ?? "");
+      if (!REGEX_UUID.test(id)) throw new Error("id media tidak valid");
+      if (MEDIA_BACKUP_TERLARANG.has(kind) || !MEDIA_JENIS.has(kind)) {
+        throw new Error(`kind media tidak boleh di-restore: ${kind}`);
+      }
+      if (!MEDIA_MIME[String(m.mime ?? "")]) throw new Error("mime media tidak dikenal");
+      const bytes = base64KeBytes(String(m.data_base64 ?? ""));
+      if (!bytes.length || bytes.length !== Number(m.ukuran)) {
+        throw new Error("ukuran media tidak cocok");
+      }
+      const sha = await sha256HexBytes(bytes);
+      if (m.sha256 && sha !== String(m.sha256).toLowerCase()) {
+        throw new Error("sha256 media tidak cocok");
+      }
+      await dbMedia(async (db) =>
+        await db`
+          INSERT INTO public.media (id, user_id, kind, mime, ukuran, sha256, data, lebar, tinggi, created_at)
+          VALUES (${id}::uuid, ${String(m.user_id)}, ${kind}, ${String(m.mime)},
+                  ${bytes.length}, ${sha}, ${bytes},
+                  ${m.lebar === null || m.lebar === undefined ? null : Number(m.lebar)},
+                  ${m.tinggi === null || m.tinggi === undefined ? null : Number(m.tinggi)},
+                  ${String(m.created_at ?? new Date().toISOString())}::timestamptz)
+          ON CONFLICT (id) DO UPDATE SET
+            user_id = EXCLUDED.user_id, kind = EXCLUDED.kind, mime = EXCLUDED.mime,
+            ukuran = EXCLUDED.ukuran, sha256 = EXCLUDED.sha256, data = EXCLUDED.data,
+            lebar = EXCLUDED.lebar, tinggi = EXCLUDED.tinggi`);
+      hasil.berhasil++;
+    } catch (e) {
+      hasil.gagal++;
+      if (galat.length < 20) galat.push(`media: ${(e as Error).message.slice(0, 160)}`);
+    }
+  }
+  return hasil;
+}
+
+/**
+ * Restore upsert idempoten: hanya tabel daftar putih, baris di luar backup tidak
+ * dihapus, kolom kosongkan (proof_url dll.) tidak menimpa nilai sekarang.
+ */
+async function restoreBackup(objek: any, oleh: Identity): Promise<Record<string, unknown>> {
+  if (!objek || objek.format !== "kyora-backup" || Number(objek.versi) !== 1) {
+    throw new GalatBackup(400, "Berkas ini bukan backup Kyora versi 1.");
+  }
+  const tabelMasuk = (objek.tabel && typeof objek.tabel === "object") ? objek.tabel : {};
+  const mediaMasuk = Array.isArray(objek.media) ? objek.media : [];
+  if (objek.checksum) {
+    const hitung = await sha256HexBytes(new TextEncoder().encode(
+      JSON.stringify(tabelMasuk) + "|" +
+        // deno-lint-ignore no-explicit-any
+        mediaMasuk.map((m: any) => `${m.id}:${m.sha256}`).join(","),
+    ));
+    if (hitung !== String(objek.checksum)) {
+      throw new GalatBackup(400, "Checksum backup tidak cocok; berkas rusak atau diubah.");
+    }
+  }
+  const galat: string[] = [];
+  const perTabel: Record<string, HasilTabelRestore> = {};
+  const dikenal = new Set(TABEL_BACKUP.map((d) => d.nama));
+  const diabaikan = Object.keys(tabelMasuk).filter((n) => !dikenal.has(n));
+  let mediaHasil: HasilTabelRestore = { diterima: 0, berhasil: 0, gagal: 0 };
+  for (const def of TABEL_BACKUP) {
+    const baris = Array.isArray(tabelMasuk[def.nama]) ? tabelMasuk[def.nama] : [];
+    perTabel[def.nama] = def.sumber === "auto" && sqldKlien
+      ? await restoreTabelSqld(def, baris, galat)
+      : await restoreTabelPg(def, baris, galat);
+    // Media setelah users (FK pemilik), sebelum tabel yang merujuknya tampil.
+    if (def.nama === "users") mediaHasil = await restoreMediaBackup(mediaMasuk, galat);
+  }
+  const ringkasan = {
+    ok: true,
+    dibuat_at: String(objek.dibuat_at ?? ""),
+    tabel: perTabel,
+    media: mediaHasil,
+    tabel_diabaikan: diabaikan,
+    galat,
+    catatan: "Upsert idempoten: data yang tidak ada di backup tidak dihapus.",
+  };
+  await catatBackup("restore", oleh.email, {
+    dibuat_at: ringkasan.dibuat_at,
+    media: mediaHasil,
+    gagal: Object.values(perTabel).reduce((n, t) => n + t.gagal, 0) + mediaHasil.gagal,
+  });
+  return ringkasan;
+}
+
+/** Urai badan restore: gzip, JSON backup langsung, atau amplop {konfirmasi, backup}. */
+async function uraiBadanRestore(
+  bytes: Uint8Array,
+): Promise<{ objek: any; konfirmasi: string }> {
+  let teks: string;
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    teks = new TextDecoder().decode(await gunzipBytes(bytes));
+  } else {
+    teks = new TextDecoder().decode(bytes);
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(teks);
+  } catch {
+    throw new GalatBackup(400, "Isi backup bukan JSON/gzip JSON yang valid.");
+  }
+  if (parsed && parsed.format === "kyora-backup") return { objek: parsed, konfirmasi: "" };
+  if (parsed && parsed.backup) {
+    return { objek: parsed.backup, konfirmasi: String(parsed.konfirmasi ?? "") };
+  }
+  throw new GalatBackup(400, "Berkas ini bukan backup Kyora versi 1.");
+}
+
+/* ------------------------------------------------------------ Google Drive ---- */
+
+function driveBelumLengkap(): string[] {
+  const kurang: string[] = [];
+  if (!DRIVE_CLIENT_ID) kurang.push("KYORA_GOOGLE_DRIVE_CLIENT_ID");
+  if (!DRIVE_CLIENT_SECRET) kurang.push("KYORA_GOOGLE_DRIVE_CLIENT_SECRET");
+  if (!DRIVE_REDIRECT_URI) kurang.push("KYORA_GOOGLE_DRIVE_REDIRECT_URI");
+  if (!BACKUP_SECRET) kurang.push("KYORA_BACKUP_SECRET");
+  return kurang;
+}
+
+function wajibDriveSiap(): void {
+  const kurang = driveBelumLengkap();
+  if (kurang.length) {
+    throw new GalatBackup(
+      503,
+      `Google Drive belum dikonfigurasi di server. Isi env: ${kurang.join(", ")} lalu restart backend.`,
+    );
+  }
+}
+
+async function kunciBackupAes(): Promise<CryptoKey> {
+  const bahan = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(BACKUP_SECRET),
+  );
+  return await crypto.subtle.importKey("raw", bahan, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function enkripsiRahasia(teks: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: iv as unknown as BufferSource },
+    await kunciBackupAes(),
+    new TextEncoder().encode(teks),
+  ));
+  return `${bytesKeBase64(iv)}.${bytesKeBase64(cipher)}`;
+}
+
+async function dekripsiRahasia(tersimpan: string): Promise<string> {
+  const [iv64, cipher64] = tersimpan.split(".");
+  if (!iv64 || !cipher64) throw new GalatBackup(500, "Token Drive tersimpan rusak.");
+  const polos = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: base64KeBytes(iv64) as unknown as BufferSource },
+    await kunciBackupAes(),
+    base64KeBytes(cipher64) as unknown as BufferSource,
+  );
+  return new TextDecoder().decode(polos);
+}
+
+const base64urlBytes = (bytes: Uint8Array): string =>
+  bytesKeBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function tandaStateBackup(payloadB64: string): Promise<string> {
+  const kunci = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(BACKUP_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const tanda = new Uint8Array(await crypto.subtle.sign(
+    "HMAC",
+    kunci,
+    new TextEncoder().encode(payloadB64),
+  ));
+  return base64urlBytes(tanda);
+}
+
+/** State OAuth bertanda tangan + nonce sekali pakai di DB (anti-CSRF + anti-replay). */
+async function buatStateDrive(who: Identity): Promise<string> {
+  await siapkanSkemaBackup();
+  await dbMedia(async (db) =>
+    await db`DELETE FROM public.backup_oauth_state WHERE expires_at < now()`);
+  const nonce = crypto.randomUUID();
+  await dbMedia(async (db) =>
+    await db`INSERT INTO public.backup_oauth_state (nonce, user_id, expires_at)
+             VALUES (${nonce}, ${who.sub}, now() + interval '10 minutes')`);
+  const payload = base64urlBytes(new TextEncoder().encode(JSON.stringify({
+    sub: who.sub,
+    email: who.email,
+    nonce,
+    exp: Date.now() + 10 * 60_000,
+  })));
+  return `${payload}.${await tandaStateBackup(payload)}`;
+}
+
+async function konsumsiStateDrive(state: string): Promise<{ sub: string; email: string }> {
+  const [payload, tanda] = state.split(".");
+  if (!payload || !tanda) throw new GalatBackup(400, "State OAuth tidak valid.");
+  const seharusnya = await tandaStateBackup(payload);
+  if (!samaRahasiaSync(tanda, seharusnya)) {
+    throw new GalatBackup(400, "State OAuth tidak valid.");
+  }
+  let isi: any;
+  try {
+    isi = JSON.parse(new TextDecoder().decode(
+      base64KeBytes(payload.replace(/-/g, "+").replace(/_/g, "/")),
+    ));
+  } catch {
+    throw new GalatBackup(400, "State OAuth tidak valid.");
+  }
+  if (!isi.nonce || Number(isi.exp) < Date.now()) {
+    throw new GalatBackup(400, "State OAuth sudah kedaluwarsa; mulai lagi dari aplikasi.");
+  }
+  await siapkanSkemaBackup();
+  const terpakai = await dbMedia(async (db) =>
+    await db`DELETE FROM public.backup_oauth_state
+              WHERE nonce = ${String(isi.nonce)} AND expires_at > now()
+              RETURNING user_id`);
+  if (!terpakai.length || String(terpakai[0].user_id) !== String(isi.sub)) {
+    throw new GalatBackup(400, "State OAuth sudah dipakai atau tidak dikenal.");
+  }
+  return { sub: String(isi.sub), email: String(isi.email ?? "") };
+}
+
+interface TokenDriveTersimpan {
+  refreshToken: string;
+  email: string;
+  folderId: string;
+  connectedBy: string;
+  updatedAt: string;
+}
+
+async function bacaTokenDrive(): Promise<TokenDriveTersimpan | null> {
+  await siapkanSkemaBackup();
+  const [baris] = await dbMedia(async (db) =>
+    await db`SELECT refresh_token_enc, email, folder_id, connected_by, updated_at
+               FROM public.backup_drive_token WHERE id = 1 LIMIT 1`);
+  if (!baris) return null;
+  return {
+    refreshToken: await dekripsiRahasia(String(baris.refresh_token_enc)),
+    email: String(baris.email ?? ""),
+    folderId: String(baris.folder_id ?? ""),
+    connectedBy: String(baris.connected_by ?? ""),
+    updatedAt: String(nilaiJsonBackup(baris.updated_at) ?? ""),
+  };
+}
+
+let cacheAksesDrive: { token: string; sampai: number } | null = null;
+async function aksesTokenDrive(): Promise<string> {
+  wajibDriveSiap();
+  if (cacheAksesDrive && cacheAksesDrive.sampai > Date.now()) return cacheAksesDrive.token;
+  const tersimpan = await bacaTokenDrive();
+  if (!tersimpan) {
+    throw new GalatBackup(409, "Google Drive belum terhubung. Hubungkan dulu dari panel Developer.");
+  }
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    signal: AbortSignal.timeout(20_000),
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: DRIVE_CLIENT_ID,
+      client_secret: DRIVE_CLIENT_SECRET,
+      refresh_token: tersimpan.refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new GalatBackup(
+      502,
+      "Gagal memperbarui akses Google Drive; hubungkan ulang Drive dari panel Developer.",
+    );
+  }
+  cacheAksesDrive = {
+    token: String(data.access_token),
+    sampai: Date.now() + Math.max(60, Number(data.expires_in ?? 3600) - 120) * 1000,
+  };
+  return cacheAksesDrive.token;
+}
+
+async function driveApi(path: string, init: RequestInit = {}): Promise<any> {
+  const token = await aksesTokenDrive();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/${path}`, {
+    signal: AbortSignal.timeout(60_000),
+    ...init,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...((init.headers as Record<string, string>) ?? {}),
+    },
+  });
+  const teks = await res.text();
+  let data: any = {};
+  try {
+    data = teks ? JSON.parse(teks) : {};
+  } catch { /* biarkan kosong */ }
+  if (!res.ok) {
+    throw new GalatBackup(
+      502,
+      `Google Drive menolak permintaan (HTTP ${res.status}): ` +
+        String(data?.error?.message ?? teks).slice(0, 200),
+    );
+  }
+  return data;
+}
+
+/** Folder `Kyora Backup` di Drive (dibuat sekali, id-nya disimpan). */
+async function folderDrive(): Promise<string> {
+  const tersimpan = await bacaTokenDrive();
+  if (tersimpan?.folderId) return tersimpan.folderId;
+  const q = encodeURIComponent(
+    `name = '${DRIVE_FOLDER_NAMA}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+  );
+  const daftar = await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
+  let id = String(daftar.files?.[0]?.id ?? "");
+  if (!id) {
+    const dibuat = await driveApi("files?fields=id,name", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: DRIVE_FOLDER_NAMA,
+        mimeType: "application/vnd.google-apps.folder",
+      }),
+    });
+    id = String(dibuat.id ?? "");
+  }
+  if (!id) throw new GalatBackup(502, "Folder Kyora Backup di Drive gagal dibuat.");
+  await dbMedia(async (db) =>
+    await db`UPDATE public.backup_drive_token SET folder_id = ${id} WHERE id = 1`);
+  return id;
+}
+
+async function uploadBackupKeDrive(
+  namaBerkas: string,
+  gzip: Uint8Array,
+): Promise<{ id: string; name: string; size: number; created_at: string }> {
+  const folderId = await folderDrive();
+  const token = await aksesTokenDrive();
+  const batas = `kyora-${crypto.randomUUID()}`;
+  const kepala = new TextEncoder().encode(
+    `--${batas}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify({ name: namaBerkas, parents: [folderId] }) +
+      `\r\n--${batas}\r\ncontent-type: application/gzip\r\n\r\n`,
+  );
+  const ekor = new TextEncoder().encode(`\r\n--${batas}--`);
+  const badan = new Uint8Array(kepala.length + gzip.length + ekor.length);
+  badan.set(kepala, 0);
+  badan.set(gzip, kepala.length);
+  badan.set(ekor, kepala.length + gzip.length);
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime",
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(180_000),
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": `multipart/related; boundary=${batas}`,
+      },
+      body: badan as unknown as BodyInit,
+    },
+  );
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok || !data.id) {
+    throw new GalatBackup(
+      502,
+      `Upload ke Google Drive gagal (HTTP ${res.status}): ` +
+        String(data?.error?.message ?? "").slice(0, 200),
+    );
+  }
+  return {
+    id: String(data.id),
+    name: String(data.name ?? namaBerkas),
+    size: Number(data.size ?? gzip.length),
+    created_at: String(data.createdTime ?? ""),
+  };
+}
+
+async function daftarBackupDrive(): Promise<any[]> {
+  const folderId = await folderDrive();
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+  const data = await driveApi(
+    `files?q=${q}&orderBy=createdTime desc&pageSize=100` +
+      "&fields=files(id,name,size,createdTime,mimeType,md5Checksum)",
+  );
+  // deno-lint-ignore no-explicit-any
+  return (data.files ?? []).map((f: any) => ({
+    id: String(f.id),
+    name: String(f.name ?? ""),
+    size: Number(f.size ?? 0),
+    created_at: String(f.createdTime ?? ""),
+    mime_type: String(f.mimeType ?? ""),
+    md5: String(f.md5Checksum ?? ""),
+  }));
+}
+
+/** Unduh satu berkas backup dari folder Kyora Backup (di luar folder itu ditolak). */
+async function unduhBackupDrive(fileId: string): Promise<{ name: string; bytes: Uint8Array }> {
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId)) {
+    throw new GalatBackup(400, "file_id Drive tidak valid.");
+  }
+  const folderId = await folderDrive();
+  const meta = await driveApi(
+    `files/${encodeURIComponent(fileId)}?fields=id,name,parents,size,mimeType`,
+  );
+  if (!Array.isArray(meta.parents) || !meta.parents.includes(folderId)) {
+    throw new GalatBackup(403, "Berkas itu bukan backup di folder Kyora Backup.");
+  }
+  if (Number(meta.size ?? 0) > BACKUP_MAKS_RESTORE_BYTE) {
+    throw new GalatBackup(413, "Berkas backup di Drive terlalu besar untuk di-restore.");
+  }
+  const token = await aksesTokenDrive();
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+    { signal: AbortSignal.timeout(180_000), headers: { authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) throw new GalatBackup(502, `Unduh dari Google Drive gagal (HTTP ${res.status}).`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > BACKUP_MAKS_RESTORE_BYTE) {
+    throw new GalatBackup(413, "Berkas backup di Drive terlalu besar untuk di-restore.");
+  }
+  return { name: String(meta.name ?? "kyora-backup.json.gz"), bytes };
+}
+
+/* ------------------------------------------------------------- rute backup ---- */
+
+/** Baca JSON kecil (bukan badan restore) dengan batas ketat. */
+async function bacaJsonKecil(req: Request): Promise<any> {
+  const bytes = await bacaBodyBerbatas(req, 64 * 1024);
+  if (bytes === null) throw new GalatBackup(413, "Isi permintaan terlalu besar.");
+  if (!bytes.length) return {};
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new GalatBackup(400, "JSON tidak valid.");
+  }
+}
+
+function halamanCallbackDrive(judul: string, isi: string, status = 200): Response {
+  const aman = (t: string) =>
+    t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return new Response(
+    `<!doctype html><html lang="id"><head><meta charset="utf-8">` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+      `<title>${aman(judul)}</title></head>` +
+      `<body style="font-family:sans-serif;padding:24px;line-height:1.5">` +
+      `<h2>${aman(judul)}</h2><p>${aman(isi)}</p></body></html>`,
+    { status, headers: { "content-type": "text/html; charset=utf-8", ...HEADER_AMAN } },
+  );
+}
+
+/**
+ * Rute `/backup/*`. Mengembalikan `null` bila bukan rute backup.
+ *
+ * Kontrak untuk aplikasi (semua kecuali callback wajib header sesi/ID token +
+ * `x-kyora-token` seperti rute lain; balasan JSON berbentuk `{data}` / `{error}`):
+ *   GET  /backup/info                 (Developer/Admin) isi & pengecualian backup
+ *   POST /backup/buat                 (Developer/Admin) -> berkas .json.gz (biner)
+ *   POST /backup/restore              (Developer) badan gzip/JSON backup,
+ *                                     header `x-kyora-konfirmasi: RESTORE`
+ *   GET  /backup/drive/status         (Developer) konfigurasi + koneksi Drive
+ *   POST /backup/drive/mulai          (Developer) -> {url} consent Google
+ *   GET  /backup/drive/callback       (publik, dijaga state OAuth) halaman HTML
+ *   POST /backup/drive/putuskan       (Developer) cabut + hapus token Drive
+ *   POST /backup/drive/upload         (Developer) buat backup lalu upload ke Drive
+ *   GET  /backup/drive/daftar         (Developer) daftar berkas di folder Drive
+ *   POST /backup/drive/unduh          (Developer) {file_id} -> berkas .json.gz
+ *   POST /backup/drive/restore        (Developer) {file_id, konfirmasi:"RESTORE"}
+ * Alias panel aplikasi: GET /admin/backup/status, GET /admin/backup/drive/login,
+ *   POST /admin/backup/drive/putus, POST /admin/backup/buat (buat + upload bila Drive
+ *   terhubung -> {nama,ukuran,waktu,terupload_drive}), GET /admin/backup/drive/daftar
+ *   (-> {items:[{id,nama,ukuran,waktu}]}), POST /admin/backup/drive/restore {id}
+ *   (konfirmasi dialog di klien).
+ */
+async function tanganiRuteBackup(
+  req: Request,
+  path: string,
+  method: string,
+  q: URLSearchParams,
+): Promise<Response | null> {
+  // Alias kompatibilitas panel aplikasi (`/admin/backup/*`, bentuk balasan lama).
+  const aliasAdmin = path === "/admin/backup" || path.startsWith("/admin/backup/");
+  if (aliasAdmin) {
+    const peta: Record<string, string> = {
+      "/admin/backup/status": "/backup/drive/status",
+      "/admin/backup/drive/login": "/backup/drive/mulai",
+      "/admin/backup/drive/putus": "/backup/drive/putuskan",
+      "/admin/backup/drive/daftar": "/backup/drive/daftar",
+      "/admin/backup/drive/restore": "/backup/drive/restore",
+    };
+    if (path !== "/admin/backup/buat" && !peta[path]) return fail(404, "Rute backup tidak dikenal.");
+    if (peta[path]) path = peta[path];
+  }
+  if (!aliasAdmin && path !== "/backup" && !path.startsWith("/backup/")) return null;
+  try {
+    // Callback OAuth datang dari browser Google: tanpa header aplikasi. Keamanannya
+    // state bertanda tangan + nonce sekali pakai yang dibuat Developer saat /mulai.
+    if (path === "/backup/drive/callback" && method === "GET") {
+      wajibDriveSiap();
+      const galatGoogle = q.get("error") ?? "";
+      if (galatGoogle) {
+        return halamanCallbackDrive(
+          "Google Drive tidak terhubung",
+          `Google menolak/membatalkan izin (${galatGoogle}). Kembali ke aplikasi Kyora dan coba lagi.`,
+          400,
+        );
+      }
+      const code = q.get("code") ?? "";
+      const state = q.get("state") ?? "";
+      if (!code || !state) {
+        return halamanCallbackDrive("Google Drive tidak terhubung", "Kode/state OAuth kosong.", 400);
+      }
+      const siapa = await konsumsiStateDrive(state);
+      // Pastikan yang memulai memang masih Developer saat callback tiba.
+      if (!(await bolehPanel({ sub: siapa.sub, email: siapa.email, name: "", avatar: "" }))) {
+        return halamanCallbackDrive(
+          "Google Drive tidak terhubung",
+          "Akun yang memulai koneksi bukan Developer.",
+          403,
+        );
+      }
+      const res = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        signal: AbortSignal.timeout(20_000),
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: DRIVE_CLIENT_ID,
+          client_secret: DRIVE_CLIENT_SECRET,
+          redirect_uri: DRIVE_REDIRECT_URI,
+          grant_type: "authorization_code",
+        }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || !data.refresh_token) {
+        return halamanCallbackDrive(
+          "Google Drive tidak terhubung",
+          "Google tidak memberikan refresh token. Putuskan akses Kyora di akun Google " +
+            "lalu hubungkan lagi dari aplikasi.",
+          502,
+        );
+      }
+      await siapkanSkemaBackup();
+      const encToken = await enkripsiRahasia(String(data.refresh_token));
+      await dbMedia(async (db) =>
+        await db`
+          INSERT INTO public.backup_drive_token (id, refresh_token_enc, email, folder_id, connected_by, updated_at)
+          VALUES (1, ${encToken}, '', '', ${siapa.email}, now())
+          ON CONFLICT (id) DO UPDATE SET
+            refresh_token_enc = EXCLUDED.refresh_token_enc, email = '',
+            folder_id = '', connected_by = EXCLUDED.connected_by, updated_at = now()`);
+      cacheAksesDrive = null;
+      // Email akun Drive + folder disiapkan sekalian; kegagalannya tidak membatalkan koneksi.
+      try {
+        const tentang = await driveApi("about?fields=user(emailAddress,displayName)");
+        const emailDrive = String(tentang.user?.emailAddress ?? "");
+        if (emailDrive) {
+          await dbMedia(async (db) =>
+            await db`UPDATE public.backup_drive_token SET email = ${emailDrive} WHERE id = 1`);
+        }
+        await folderDrive();
+      } catch { /* status akan menampilkannya nanti */ }
+      await catatBackup("drive_hubung", siapa.email, {});
+      return halamanCallbackDrive(
+        "Google Drive terhubung",
+        "Backup Kyora sekarang bisa di-upload ke folder Kyora Backup. Kembali ke aplikasi Kyora.",
+      );
+    }
+
+    const who = await identify(req);
+    if (!who) return fail(401, "Login Google diperlukan");
+    const developer = await bolehPanel(who);
+    const admin = developer || (await bolehPanelAdmin(who));
+    const wajibAdmin = () => {
+      if (!admin) throw new GalatBackup(403, "Hanya Developer/Admin yang boleh memakai backup.");
+    };
+    const wajibDeveloper = () => {
+      if (!developer) throw new GalatBackup(403, "Hanya Developer yang boleh memakai fitur ini.");
+    };
+
+    if (path === "/backup/info" && method === "GET") {
+      wajibAdmin();
+      const kurang = driveBelumLengkap();
+      let terhubung = false;
+      let emailDrive = "";
+      if (!kurang.length) {
+        const tersimpan = await bacaTokenDrive().catch(() => null);
+        terhubung = !!tersimpan;
+        emailDrive = tersimpan?.email ?? "";
+      }
+      return ok({
+        tabel: TABEL_BACKUP.map((d) => d.nama),
+        media_jenis: MEDIA_BACKUP_JENIS,
+        pengecualian: BACKUP_PENGECUALIAN,
+        maks_media_byte: BACKUP_MAKS_MEDIA_BYTE,
+        maks_restore_byte: BACKUP_MAKS_RESTORE_BYTE,
+        drive: {
+          terkonfigurasi: kurang.length === 0,
+          env_kurang: kurang,
+          terhubung,
+          email: emailDrive,
+          folder: DRIVE_FOLDER_NAMA,
+        },
+      });
+    }
+
+    if (aliasAdmin && path === "/admin/backup/buat" && method === "POST") {
+      wajibAdmin();
+      await bacaJsonKecil(req).catch(() => ({}));
+      const hasil = await buatBackup(who);
+      let terupload = false;
+      let berkas: unknown = null;
+      if (!driveBelumLengkap().length && await bacaTokenDrive().catch(() => null)) {
+        berkas = await uploadBackupKeDrive(hasil.namaBerkas, hasil.gzip);
+        terupload = true;
+      }
+      await catatBackup("buat", who.email, { ...hasil.ringkasan, terupload_drive: terupload });
+      return ok({
+        nama: hasil.namaBerkas,
+        ukuran: hasil.gzip.length,
+        waktu: String(hasil.ringkasan.dibuat_at ?? ""),
+        terupload_drive: terupload,
+        berkas,
+        ringkasan: hasil.ringkasan,
+      });
+    }
+
+    if (path === "/backup/buat" && method === "POST") {
+      wajibAdmin();
+      await bacaJsonKecil(req).catch(() => ({}));
+      const hasil = await buatBackup(who);
+      await catatBackup("buat", who.email, hasil.ringkasan);
+      return new Response(hasil.gzip as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "content-type": "application/gzip",
+          "content-disposition": `attachment; filename="${hasil.namaBerkas}"`,
+          "x-kyora-backup-nama": hasil.namaBerkas,
+          ...HEADER_AMAN,
+        },
+      });
+    }
+
+    if (path === "/backup/restore" && method === "POST") {
+      wajibDeveloper();
+      const bytes = await bacaBodyBerbatas(req, BACKUP_MAKS_RESTORE_BYTE);
+      if (bytes === null) throw new GalatBackup(413, "Berkas backup terlalu besar.");
+      if (!bytes.length) throw new GalatBackup(400, "Berkas backup kosong.");
+      const { objek, konfirmasi } = await uraiBadanRestore(bytes);
+      const sah = konfirmasi === "RESTORE" ||
+        (req.headers.get("x-kyora-konfirmasi") ?? "") === "RESTORE" ||
+        (q.get("konfirmasi") ?? "") === "RESTORE";
+      if (!sah) {
+        throw new GalatBackup(
+          400,
+          'Restore butuh konfirmasi: kirim header x-kyora-konfirmasi: RESTORE.',
+        );
+      }
+      return ok(await restoreBackup(objek, who));
+    }
+
+    if (path === "/backup/drive/status" && method === "GET") {
+      if (aliasAdmin) wajibAdmin();
+      else wajibDeveloper();
+      const kurang = driveBelumLengkap();
+      if (kurang.length) {
+        return ok({
+          terkonfigurasi: false,
+          konfigurasi_siap: false,
+          env_kurang: kurang,
+          terhubung: false,
+          drive_terhubung: false,
+          email: "",
+          drive_email: "",
+          folder: DRIVE_FOLDER_NAMA,
+          pesan: `Google Drive belum dikonfigurasi di server. Isi env: ${kurang.join(", ")} lalu restart backend.`,
+        });
+      }
+      const tersimpan = await bacaTokenDrive();
+      return ok({
+        terkonfigurasi: true,
+        konfigurasi_siap: true,
+        env_kurang: [],
+        terhubung: !!tersimpan,
+        drive_terhubung: !!tersimpan,
+        email: tersimpan?.email ?? "",
+        drive_email: tersimpan?.email ?? "",
+        folder: DRIVE_FOLDER_NAMA,
+        folder_id: tersimpan?.folderId ?? "",
+        terhubung_oleh: tersimpan?.connectedBy ?? "",
+        terhubung_pada: tersimpan?.updatedAt ?? "",
+      });
+    }
+
+    if (path === "/backup/drive/mulai" && (method === "POST" || (aliasAdmin && method === "GET"))) {
+      wajibDeveloper();
+      wajibDriveSiap();
+      await bacaJsonKecil(req).catch(() => ({}));
+      const state = await buatStateDrive(who);
+      const url = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+        client_id: DRIVE_CLIENT_ID,
+        redirect_uri: DRIVE_REDIRECT_URI,
+        response_type: "code",
+        scope: DRIVE_SCOPE,
+        access_type: "offline",
+        prompt: "consent",
+        state,
+      }).toString();
+      return ok({ url, kedaluwarsa_dalam_detik: 600 });
+    }
+
+    if (path === "/backup/drive/putuskan" && method === "POST") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      await bacaJsonKecil(req).catch(() => ({}));
+      const tersimpan = await bacaTokenDrive();
+      if (tersimpan) {
+        await fetch("https://oauth2.googleapis.com/revoke", {
+          method: "POST",
+          signal: AbortSignal.timeout(20_000),
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ token: tersimpan.refreshToken }),
+        }).catch(() => null);
+      }
+      await siapkanSkemaBackup();
+      await dbMedia(async (db) =>
+        await db`DELETE FROM public.backup_drive_token WHERE id = 1`);
+      cacheAksesDrive = null;
+      await catatBackup("drive_putus", who.email, {});
+      return ok({ ok: true, terhubung: false });
+    }
+
+    if (path === "/backup/drive/upload" && method === "POST") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      await bacaJsonKecil(req).catch(() => ({}));
+      const hasil = await buatBackup(who);
+      const berkas = await uploadBackupKeDrive(hasil.namaBerkas, hasil.gzip);
+      await catatBackup("drive_upload", who.email, { berkas, ...hasil.ringkasan });
+      return ok({ ok: true, berkas, ringkasan: hasil.ringkasan });
+    }
+
+    if (path === "/backup/drive/daftar" && method === "GET") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      const berkas = await daftarBackupDrive();
+      return ok({
+        folder: DRIVE_FOLDER_NAMA,
+        berkas,
+        // Bentuk alias panel aplikasi.
+        items: berkas.map((f) => ({
+          id: f.id,
+          nama: f.name,
+          ukuran: f.size,
+          waktu: f.created_at,
+        })),
+      });
+    }
+
+    if (path === "/backup/drive/unduh" && method === "POST") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      const payload = await bacaJsonKecil(req);
+      const { name, bytes } = await unduhBackupDrive(String(payload.file_id ?? ""));
+      await catatBackup("drive_unduh", who.email, { nama: name, ukuran: bytes.length });
+      return new Response(bytes as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "content-type": "application/gzip",
+          "content-disposition": `attachment; filename="${name.replace(/"/g, "")}"`,
+          "x-kyora-backup-nama": name,
+          ...HEADER_AMAN,
+        },
+      });
+    }
+
+    if (path === "/backup/drive/restore" && method === "POST") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      const payload = await bacaJsonKecil(req);
+      // Alias panel aplikasi sudah mengonfirmasi lewat dialog di klien.
+      if (!aliasAdmin && String(payload.konfirmasi ?? "") !== "RESTORE") {
+        throw new GalatBackup(400, 'Restore butuh konfirmasi: kirim {"konfirmasi":"RESTORE"}.');
+      }
+      const { name, bytes } = await unduhBackupDrive(
+        String(payload.file_id ?? payload.id ?? ""),
+      );
+      const { objek } = await uraiBadanRestore(bytes);
+      const hasil = await restoreBackup(objek, who);
+      await catatBackup("drive_restore", who.email, { nama: name });
+      return ok({ ...hasil, berkas: name });
+    }
+
+    return fail(404, "Rute backup tidak dikenal.");
+  } catch (e) {
+    if (e instanceof GalatBackup) {
+      if (path === "/backup/drive/callback") {
+        return halamanCallbackDrive("Google Drive tidak terhubung", e.message, e.status);
+      }
+      return fail(e.status, e.message);
+    }
+    console.error("[kyora] backup gagal:", method, path, (e as Error).message);
+    if (path === "/backup/drive/callback") {
+      return halamanCallbackDrive(
+        "Google Drive tidak terhubung",
+        "Terjadi kesalahan di server. Coba lagi dari aplikasi Kyora.",
+        500,
+      );
+    }
+    return fail(500, pesanGalatRamah(e));
+  }
+}
+
+
 Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): Promise<Response> => {
   const url = new URL(req.url);
 
@@ -7725,6 +9373,7 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
   // Tebakan token API yang salah dibatasi lebih ketat lagi (10 salah per menit per IP).
   if (
     API_TOKEN && path !== "/push/scan" && path !== "/img" && path !== "/webhook/dana" && path !== "/webhook/midtrans" &&
+    path !== "/backup/drive/callback" &&
     !((method === "GET" || method === "HEAD") && path.startsWith("/media/")) &&
     !samaRahasiaSync(req.headers.get("x-kyora-token") ?? "", API_TOKEN)
   ) {
@@ -7872,6 +9521,9 @@ Deno.serve({ port: PORT }, async (req: Request, info?: Deno.ServeHandlerInfo): P
       },
     });
     if (balasanKyroom) return balasanKyroom;
+
+    const balasanBackup = await tanganiRuteBackup(req, path, method, q);
+    if (balasanBackup) return balasanBackup;
 
 
     /* ------------------------------------------------------------------ panel VPS ---- */

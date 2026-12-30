@@ -123,3 +123,26 @@ Jangan mengimpor dump dari database lain.
 Berkas yang lebih tua dari 14 hari dihapus otomatis (`find ... -mtime +14`). Simpan salinan
 `~/backup` di tempat lain (mis. `scp` ke laptop) — backup yang hanya ada di VPS ikut hilang
 bila VPS hilang.
+
+## Backup data penting dari aplikasi (panel Developer) + Google Drive
+
+Selain backup ZIP penuh di atas, backend menyediakan backup **hanya data penting**
+berformat `kyora-backup-<waktu>.json.gz` dari panel Developer aplikasi: pengguna
+(tanpa token/sesi), pengaturan, clan + anggota/peran/progres/dompet, afinitas,
+pertemanan, XP/Kyrstal, catatan Premium/paket/transaksi (tanpa foto bukti),
+kosmetik/koleksi/stiker, bookmark/riwayat, ban, dan media penting
+(avatar/background/clan/stiker/ikon/QRIS) lengkap dengan binernya. Chat pribadi,
+chat global/clan, komentar, foto chat/bukti/feedback, sesi, token perangkat, log
+push, dan cache **tidak** ikut. Restore bersifat upsert idempoten (data yang tidak
+ada di backup tidak dihapus) dan butuh konfirmasi `RESTORE` di aplikasi.
+
+Berkas itu bisa diunduh ke HP, atau di-upload ke folder **Kyora Backup** di Google
+Drive dan di-restore langsung dari sana. Konfigurasi Drive (OAuth server-side,
+scope `drive.file`) ada di `vps/.env.example`: isi
+`KYORA_GOOGLE_DRIVE_CLIENT_ID`, `KYORA_GOOGLE_DRIVE_CLIENT_SECRET`,
+`KYORA_GOOGLE_DRIVE_REDIRECT_URI` (persis
+`<PUBLIC_URL>/functions/v1/kyora/backup/drive/callback`, wajib HTTPS/domain dan
+didaftarkan sama persis di Google Cloud Console), dan `KYORA_BACKUP_SECRET`
+(rahasia acak panjang; mengenkripsi refresh token Drive di database). Tanpa env
+lengkap endpoint Drive membalas 503 "belum dikonfigurasi"; backup unduh/restore
+berkas tetap jalan. Migrasi tabelnya: `20270217_kyora_backup_drive`.

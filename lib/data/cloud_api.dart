@@ -168,6 +168,7 @@ class CloudApi {
     Json? body,
     Map<String, String> query = const {},
     bool retry = true,
+    Duration timeout = const Duration(seconds: 25),
   }) async {
     final ruangUid = _cacheUid;
     final ruangGenerasi = _cacheGenerasi;
@@ -197,8 +198,8 @@ class CloudApi {
       });
       if (method != 'GET') request.body = jsonEncode(body ?? {});
       final response = await http.Response.fromStream(
-        await _client.send(request).timeout(const Duration(seconds: 25)),
-      ).timeout(const Duration(seconds: 25));
+        await _client.send(request).timeout(timeout),
+      ).timeout(timeout);
       Json result;
       try {
         result = objectOf(jsonDecode(response.body));
@@ -224,6 +225,7 @@ class CloudApi {
             body: body,
             query: query,
             retry: false,
+            timeout: timeout,
           );
         }
       }
@@ -248,6 +250,7 @@ class CloudApi {
                 path.startsWith('/kyroom') ||
                 path.startsWith('/game') ||
                 path.startsWith('/push') ||
+                path.startsWith('/admin/backup') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429].contains(response.statusCode) &&
             reason.isNotEmpty &&
@@ -1703,6 +1706,60 @@ class CloudApi {
   Future<void> markSystemFeedbackRead() =>
       call('POST', '/system/feedback/read');
 
+  /* ------------------------------------------------- Backup developer ---- */
+
+  // Panel Backup khusus Developer/Admin: backup dibuat & direstore di
+  // server, salinannya disimpan di Google Drive yang terhubung lewat
+  // OAuth (consent dibuka di browser, token tidak pernah singgah di app).
+
+  Future<StatusBackup> backupStatus() async => StatusBackup.fromJson(
+    objectOf((await call('GET', '/admin/backup/status'))['data']),
+  );
+
+  /// URL consent Google untuk menghubungkan Drive; dibuka di browser.
+  Future<String> backupDriveLoginUrl() async {
+    final url = textOf(
+      objectOf((await call('GET', '/admin/backup/drive/login'))['data'])['url'],
+    );
+    if (url.isEmpty) {
+      throw const AppFailure(
+        'Server tidak mengembalikan tautan login Google Drive.',
+      );
+    }
+    return url;
+  }
+
+  Future<void> backupDrivePutus() =>
+      call('POST', '/admin/backup/drive/putus');
+
+  /// Buat backup di server lalu upload ke Drive. Prosesnya bisa lama
+  /// (dump + upload), jadi batas waktunya lebih longgar dari panggilan
+  /// biasa. [HasilBackup.teruploadDrive] membedakan backup yang sudah
+  /// sampai di Drive dari yang baru tersimpan di server.
+  Future<HasilBackup> backupBuat() async => HasilBackup.fromJson(
+    objectOf(
+      (await call(
+        'POST',
+        '/admin/backup/buat',
+        timeout: const Duration(minutes: 3),
+      ))['data'],
+    ),
+  );
+
+  Future<List<ItemBackup>> backupDriveDaftar() async => objectsOf(
+    objectOf(
+      (await call('GET', '/admin/backup/drive/daftar'))['data'],
+    )['items'],
+  ).map(ItemBackup.fromJson).toList();
+
+  /// Restore backup Drive [id] menimpa data server saat ini.
+  Future<void> backupDriveRestore(String id) => call(
+    'POST',
+    '/admin/backup/drive/restore',
+    body: {'id': id},
+    timeout: const Duration(minutes: 3),
+  );
+
   /* -------------------------------------------------------------------- Push ---- */
 
   Future<void> registerDevice({
@@ -1928,6 +1985,76 @@ class CloudApi {
       ))['data'],
     ),
   );
+}
+
+/// Keadaan Google Drive untuk panel Backup Developer/Admin.
+class StatusBackup {
+  const StatusBackup({
+    required this.terhubung,
+    required this.email,
+    required this.konfigurasiSiap,
+  });
+
+  factory StatusBackup.fromJson(Json j) => StatusBackup(
+    terhubung: j['drive_terhubung'] == true,
+    email: textOf(j['drive_email']),
+    konfigurasiSiap: j['konfigurasi_siap'] == true,
+  );
+
+  final bool terhubung;
+
+  /// Email akun Drive yang terhubung, kosong bila belum terhubung.
+  final String email;
+
+  /// `false` = kredensial OAuth Drive di server belum lengkap, login
+  /// Drive belum bisa dimulai dari aplikasi.
+  final bool konfigurasiSiap;
+}
+
+/// Satu berkas backup di Google Drive. [waktu] disimpan mentah (ISO
+/// atau epoch dari server); pemformatan tampilan urusan UI.
+class ItemBackup {
+  const ItemBackup({
+    required this.id,
+    required this.nama,
+    required this.ukuran,
+    required this.waktu,
+  });
+
+  factory ItemBackup.fromJson(Json j) => ItemBackup(
+    id: textOf(j['id']),
+    nama: textOf(j['nama'], 'Backup'),
+    ukuran: intOf(j['ukuran']),
+    waktu: textOf(j['waktu']),
+  );
+
+  final String id, nama, waktu;
+
+  /// Ukuran berkas dalam byte.
+  final int ukuran;
+}
+
+/// Hasil `POST /admin/backup/buat`.
+class HasilBackup {
+  const HasilBackup({
+    required this.nama,
+    required this.ukuran,
+    required this.waktu,
+    required this.teruploadDrive,
+  });
+
+  factory HasilBackup.fromJson(Json j) => HasilBackup(
+    nama: textOf(j['nama'], 'Backup'),
+    ukuran: intOf(j['ukuran']),
+    waktu: textOf(j['waktu']),
+    teruploadDrive: j['terupload_drive'] == true,
+  );
+
+  final String nama, waktu;
+
+  /// Ukuran berkas dalam byte.
+  final int ukuran;
+  final bool teruploadDrive;
 }
 
 /// Satu saran @mention di kolom tulis chat (cerminan `SaranTag` Kotlin).

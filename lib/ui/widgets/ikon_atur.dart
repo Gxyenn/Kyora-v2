@@ -18,6 +18,7 @@ enum AturIkon {
   cache,
   transaksi,
   masukan,
+  backup,
   kebijakan,
   info,
 }
@@ -248,6 +249,29 @@ class _PelukisAtur extends CustomPainter {
         canvas.drawPath(pesawat, isi);
         canvas.drawPath(pesawat, garis);
         canvas.drawLine(const Offset(10.5, 13.5), const Offset(21, 3), garis);
+      case AturIkon.backup:
+        // Awan dengan panah naik: backup terupload ke Drive.
+        final awan = Path()
+          ..moveTo(6.5, 18.5)
+          ..cubicTo(3.8, 18.5, 2.5, 16.6, 2.5, 14.6)
+          ..cubicTo(2.5, 12.7, 3.9, 11.2, 5.7, 11)
+          ..cubicTo(6.3, 7.9, 8.9, 5.8, 12, 5.8)
+          ..cubicTo(15, 5.8, 17.3, 7.8, 18, 10.6)
+          ..cubicTo(19.9, 11, 21.3, 12.6, 21.3, 14.6)
+          ..cubicTo(21.3, 16.8, 19.6, 18.5, 17.4, 18.5)
+          ..close();
+        canvas.drawPath(awan, isi);
+        canvas.drawPath(awan, garis);
+        final naik = 2 * (1 - muncul);
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 16.5 + naik)
+            ..lineTo(12, 10.5 + naik)
+            ..moveTo(9.8, 12.7 + naik)
+            ..lineTo(12, 10.5 + naik)
+            ..lineTo(14.2, 12.7 + naik),
+          garis,
+        );
       case AturIkon.kebijakan:
         // Gembok yang mengunci.
         final naik = 2.5 * (1 - muncul);

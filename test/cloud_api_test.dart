@@ -340,4 +340,57 @@ void main() {
     expect(seen.last, contains('POST /skip/sample?'));
     api.dispose();
   });
+
+  test('backup developer routes follow the /admin/backup contract', () async {
+    final seen = <String>[];
+    final api = CloudApi(
+      baseUrl: _testCloud,
+      appToken: 'test',
+      client: MockClient((r) async {
+        final path = r.url.path.replaceFirst('/functions/v1/kyora', '');
+        seen.add('${r.method} $path ${r.body}');
+        return http.Response(switch (path) {
+          '/admin/backup/status' =>
+            '{"data":{"drive_terhubung":true,'
+                '"drive_email":"dev@kyora.test","konfigurasi_siap":true}}',
+          '/admin/backup/drive/login' =>
+            '{"data":{"url":"https://accounts.google.test/consent"}}',
+          '/admin/backup/buat' =>
+            '{"data":{"nama":"kyora-2026-12-31.zip","ukuran":1468006,'
+                '"waktu":"2026-12-31T00:40:00Z","terupload_drive":true}}',
+          '/admin/backup/drive/daftar' =>
+            '{"data":{"items":[{"id":"drive-1",'
+                '"nama":"kyora-2026-12-31.zip","ukuran":1468006,'
+                '"waktu":"2026-12-31T00:40:00Z"}]}}',
+          _ => '{"data":{"ok":true}}',
+        }, 200);
+      }),
+    );
+    final status = await api.backupStatus();
+    expect(status.terhubung, true);
+    expect(status.email, 'dev@kyora.test');
+    expect(status.konfigurasiSiap, true);
+    expect(
+      await api.backupDriveLoginUrl(),
+      'https://accounts.google.test/consent',
+    );
+    final hasil = await api.backupBuat();
+    expect(hasil.nama, 'kyora-2026-12-31.zip');
+    expect(hasil.ukuran, 1468006);
+    expect(hasil.teruploadDrive, true);
+    final daftar = await api.backupDriveDaftar();
+    expect(daftar.single.id, 'drive-1');
+    expect(daftar.single.waktu, '2026-12-31T00:40:00Z');
+    await api.backupDriveRestore('drive-1');
+    await api.backupDrivePutus();
+    expect(seen, [
+      'GET /admin/backup/status ',
+      'GET /admin/backup/drive/login ',
+      'POST /admin/backup/buat {}',
+      'GET /admin/backup/drive/daftar ',
+      'POST /admin/backup/drive/restore {"id":"drive-1"}',
+      'POST /admin/backup/drive/putus {}',
+    ]);
+    api.dispose();
+  });
 }

@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/ikon_atur.dart';
 import '../widgets/level.dart';
 import '../widgets/mode_sheet.dart';
+import 'backup_screen.dart';
 import 'feedback_screen.dart';
 import 'onboarding_screen.dart';
 import 'panel_trx_screen.dart';
@@ -482,6 +483,13 @@ class SettingsScreen extends StatelessWidget {
                     judul: 'Masukan pengguna',
                     keterangan: 'Saran & laporan bug',
                     onTap: () => openPage(context, const SystemScreen()),
+                  ),
+                if (isStaff || isOwner)
+                  _Baris(
+                    ikon: AturIkon.backup,
+                    judul: 'Backup',
+                    keterangan: 'Backup server ke Google Drive',
+                    onTap: () => openPage(context, const BackupScreen()),
                   ),
               ]),
             _Kelompok('APLIKASI', [
