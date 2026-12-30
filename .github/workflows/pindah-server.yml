@@ -1,0 +1,28 @@
+name: Pindah server ke kyora-server
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pindah-server.yml"]
+
+permissions:
+  contents: write
+
+concurrency: pindah-server
+
+jobs:
+  hapus-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hapus folder server dari repo aplikasi
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch backend vps sql start.sh docs/VPS.md .github/workflows/pindah-server.yml
+          if git diff --cached --quiet; then
+            echo "Tidak ada yang dihapus."
+            exit 0
+          fi
+          git commit -m "Server pindah ke repo kyora-server, hapus salinan dari Kyora-v2"
+          git push origin HEAD:main
