@@ -443,16 +443,17 @@ atur_sumber_data() {
   pilih "Sumber data awal" \
     "Install bersih — database baru (0 data)" \
     "Restore dari berkas lokal (.json.gz / .zip / .dump / .sql.gz)" \
-    "Restore dari Google Drive (login Google dari aplikasi)" || return 0
+    "Restore dari Google Drive (login Google dari panel/aplikasi)" || return 0
   case "$PILIH" in
     0) RESTORE_MODE="bersih"; BACKUP_FILE=""; RESTORE_PENTING="" ;;
     1) RESTORE_MODE="lokal"; pilih_berkas_backup || true ;;
     2) RESTORE_MODE="drive"; BACKUP_FILE=""; RESTORE_PENTING=""
        judul "Restore dari Google Drive"
        printf '  Server dipasang bersih dulu. Sesudah jalan:\n'
-       printf '    1. Buka aplikasi Kyora, login akun Developer.\n'
-       printf '    2. Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
-       printf '    3. Kembali ke terminal ini, menu Backup dibuka untuk restore dari Drive.\n\n'
+       printf '    1. Menu Backup dibuka: pilih Login Google Drive, buka URL-nya di\n'
+       printf '       HP/browser, izinkan, lalu tempel kode callback ke terminal.\n'
+       printf '       (Atau login dari aplikasi: Pengaturan → Pengelolaan → Backup.)\n'
+       printf '    2. Sesudah terhubung, pilih Restore → Dari Google Drive.\n\n'
        printf '  Syarat server: env KYORA_GOOGLE_DRIVE_CLIENT_SECRET + KYORA_BACKUP_SECRET terisi.\n'
        jeda ;;
   esac
@@ -719,7 +720,7 @@ else
   pilih "KYORA · PEMASANGAN SERVER — pilih cara mulai" \
     "Install bersih — server baru (database kosong / 0 data)" \
     "Restore dari berkas lokal (.json.gz / .zip / .dump / .sql.gz)" \
-    "Restore dari Google Drive (login Google dari aplikasi)" || { printf '\033[?25h\n'; exit 0; }
+    "Restore dari Google Drive (login Google dari panel/aplikasi)" || { printf '\033[?25h\n'; exit 0; }
   case "$PILIH" in
     1) RESTORE_MODE="lokal"; pilih_berkas_backup || true ;;
     2) RESTORE_MODE="drive" ;;
@@ -731,9 +732,10 @@ tulis_limit_bawaan
 if [ "$RESTORE_MODE" = "drive" ] || [ -n "$RESTORE_PENTING" ]; then
   printf '\n%sLangkah terakhir: restore backup.%s\n' "$C_TEBAL" "$C_MATI"
   if [ "$RESTORE_MODE" = "drive" ]; then
-    printf '  1. Buka aplikasi Kyora, login akun Developer.\n'
-    printf '  2. Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
-    printf '  3. Sesudah itu tekan Enter di sini: menu Backup dibuka, pilih Restore → Dari Google Drive.\n'
+    printf '  1. Tekan Enter di sini: menu Backup dibuka.\n'
+    printf '  2. Pilih Login Google Drive, buka URL-nya di HP/browser, izinkan,\n'
+    printf '     lalu tempel kode callback ke terminal (atau login dari aplikasi).\n'
+    printf '  3. Pilih Restore → Dari Google Drive.\n'
   else
     printf '  Berkas %s sudah disiapkan di %s.\n' "$(basename "$RESTORE_PENTING")" "${BACKUP_DIR:-$HOME/backup}"
     printf '  Tekan Enter: menu Backup dibuka, pilih Restore → Dari lokal, lalu berkas itu.\n'

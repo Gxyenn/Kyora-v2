@@ -1553,7 +1553,8 @@ jalankan_berkas_sql() {
 # Backup "penting" (.json.gz) dibuat backend: data inti + media, bukan ZIP pindah
 # server. Semua panggilan memakai api()/api_berkas()/api_unduh_berkas() yang sama
 # (identitas Developer lewat KYORA_PANEL_TOKEN); tidak ada token baru di sini.
-# Login Google TIDAK bisa dari CLI — menghubungkan Drive dilakukan dari aplikasi.
+# Login Google Drive bisa dari panel ini (menu Login Google Drive: buka URL
+# di HP/browser, tempel kode/URL callback ke terminal) atau dari aplikasi.
 
 drive_status_ringkas() { # satu baris status Drive untuk judul menu backup
   local r
@@ -1567,8 +1568,43 @@ if kurang or not d.get("terkonfigurasi", d.get("konfigurasi_siap")):
 elif d.get("terhubung") or d.get("drive_terhubung"):
     print("Google Drive: terhubung sebagai %s" % (d.get("email") or d.get("drive_email") or "-"))
 else:
-    print("Google Drive: belum terhubung — login Google dari aplikasi Kyora (Developer)")'
+    print("Google Drive: belum terhubung — pilih Login Google Drive di menu ini, atau login dari aplikasi")'
 }
+drive_login_panel() {
+  local r url state redirect_uri tempelan badan hasil
+  printf '%sLogin Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Hubungkan Google Drive developer tanpa aplikasi Kyora:\n'
+  printf '  1. Buka URL login yang tampil di HP/browser, login, izinkan akses Drive.\n'
+  printf '  2. Browser diarahkan ke halaman callback: salin kode yang tampil,\n'
+  printf '     atau salin URL lengkapnya dari address bar (sama saja).\n'
+  printf '  3. Tempel kode/URL itu di terminal ini (berlaku 10 menit, sekali pakai).\n\n'
+  r="$(api POST /backup/drive/panel/mulai '{}')" || return 1
+  local -a baris=()
+  mapfile -t baris < <(printf '%s' "$r" | python3 -I -c 'import json,sys
+try: d=json.load(sys.stdin) or {}
+except Exception: d={}
+for k in ("url","state","redirect_uri"): print(d.get(k) or "")')
+  url="${baris[0]:-}"; state="${baris[1]:-}"; redirect_uri="${baris[2]:-}"
+  [ -n "$url" ] && [ -n "$state" ] || { echo "  Backend tidak memberi URL login. Coba lagi."; return 1; }
+  printf '  Buka URL ini di HP/browser:\n\n  %s%s%s\n\n' "$C_BIRU" "$url" "$C_MATI"
+  if [ -n "$redirect_uri" ]; then
+    printf '  Konfigurasi sekali: redirect URI berikut harus terdaftar di Google\n'
+    printf '  Cloud Console (OAuth client Web -> Authorized redirect URIs):\n'
+    printf '    %s\n' "$redirect_uri"
+    printf '  Bila Google bilang redirect_uri_mismatch, daftarkan URI persis itu,\n'
+    printf '  tunggu sebentar, lalu ulangi menu ini.\n\n'
+  fi
+  read -r -p "  Tempel kode/URL callback di sini (kosong = batal): " tempelan || true
+  [ -n "$tempelan" ] || { echo "  Dibatalkan."; return 0; }
+  badan="$(TEMPELAN="$tempelan" STATE="$state" python3 -I -c 'import json,os;print(json.dumps({"tempelan":os.environ["TEMPELAN"],"state":os.environ["STATE"]}))')"
+  echo "  Menukar kode ke Google & menyimpan koneksi Drive…"
+  hasil="$(api POST /backup/drive/panel/selesai "$badan")" || return 1
+  printf '%s' "$hasil" | OK="$C_HIJAU" NO="$C_MATI" python3 -I -c 'import json,sys,os
+d=json.load(sys.stdin) or {}; e=os.environ
+print("  %sok Google Drive terhubung%s" % (e["OK"], e["NO"]) + ((" sebagai %s" % d["email"]) if d.get("email") else "") + ".")
+print("  Backup/restore Drive dari menu ini sekarang langsung bisa.")'
+}
+
 drive_upload() {
   local r API_TIMEOUT=900
   printf '%sBackup ke Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
@@ -1727,13 +1763,15 @@ menu_backup_drive() {
     status="$(drive_status_ringkas)"
     pilih "Backup (yang penting saja, bukan full)
  $status" \
+        "Login Google Drive" \
         "Backup ke lokal" \
         "Backup ke Google Drive" \
         "Restore (lokal / Google Drive)" || return 0
     case "$PILIH" in
-      0) backup_lokal_buat ;;
-      1) drive_upload ;;
-      2) menu_restore ;;
+      0) drive_login_panel ;;
+      1) backup_lokal_buat ;;
+      2) drive_upload ;;
+      3) menu_restore ;;
     esac
     jeda
   done

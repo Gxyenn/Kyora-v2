@@ -91,11 +91,12 @@ penjelasan_item() { # penjelasan_item "label pilihan" -> satu-dua kalimat
     # ---- database & backup ----
     "Backup") echo "Simpan data yang penting saja (bukan full) ke lokal atau Google Drive, dan restore bila perlu. Dipakai sebelum pindah server." ;;
     "Backup ke lokal") echo "Buat backup data penting dan simpan berkasnya di VPS ini (folder ~/backup). Unduh berkasnya bila mau disimpan di tempat lain." ;;
-    "Backup ke Google Drive") echo "Buat backup data penting lalu upload ke Google Drive developer (folder Kyora Backup). Login Google dilakukan dari aplikasi." ;;
-    "Restore dari Google Drive"*|"Pasang + restore Google Drive"*) echo "Pasang server bersih dulu, lalu restore backup penting dari Google Drive. Login Google dilakukan dari aplikasi Kyora sesudah server jalan." ;;
+    "Login Google Drive") echo "Hubungkan Google Drive developer dari panel ini tanpa aplikasi: buka URL login di HP/browser, izinkan, lalu tempel kode/URL callback ke terminal. Sesudah terhubung, backup/restore Drive langsung bisa dari menu ini. Login dari aplikasi juga tetap bisa." ;;
+    "Backup ke Google Drive") echo "Buat backup data penting lalu upload ke Google Drive developer (folder Kyora Backup). Harus sudah login Google Drive, dari menu Login Google Drive di panel ini atau dari aplikasi." ;;
+    "Restore dari Google Drive"*|"Pasang + restore Google Drive"*) echo "Pasang server bersih dulu, lalu restore backup penting dari Google Drive. Login Google Drive dari menu Backup panel server (atau aplikasi Kyora) sesudah server jalan." ;;
     "Restore"*) echo "Kembalikan data dari backup. Data sekarang ditimpa isi backup (yang di luar backup tidak dihapus). Wajib ketik RESTORE." ;;
     "Dari lokal"*) echo "Restore dari berkas backup yang ada di VPS ini (~/backup)." ;;
-    "Dari Google Drive") echo "Restore dari backup di Google Drive. Harus sudah login Google dari aplikasi Kyora." ;;
+    "Dari Google Drive") echo "Restore dari backup di Google Drive. Harus sudah login Google Drive, dari menu Login Google Drive di panel ini atau dari aplikasi." ;;
     "SQL") echo "Alat menjalankan perintah SQL langsung ke database. Berbahaya bila salah: bisa mengubah/menghapus data. Hanya untuk yang paham." ;;
     "Postgres") echo "Jalankan SQL ke database utama (akun, clan, VIP, dll)." ;;
     "sqld") echo "Jalankan SQL ke database chat/komentar (sqld/libSQL)." ;;
@@ -141,7 +142,7 @@ penjelasan_menu() { # penjelasan_menu "judul menu"
     Aplikasi) echo "Pengaturan yang dirasakan semua pengguna aplikasi." ;;
     Server) echo "Urusan mesin server: update, restart, log, alamat, diagnosa." ;;
     "Database & Backup") echo "Backup/restore data penting dan alat database." ;;
-    Backup*) echo "Backup hanya yang penting saja, bukan full. Dua pilihan: ke lokal atau ke Google Drive, plus restore." ;;
+    Backup*) echo "Backup hanya yang penting saja, bukan full. Login Google Drive bisa dari menu ini, lalu backup ke lokal/Google Drive dan restore." ;;
     Restore*) echo "Kembalikan data dari backup lokal atau Google Drive. Wajib ketik RESTORE sebagai konfirmasi." ;;
     SQL) echo "Jalankan SQL langsung. Berbahaya bila salah, hanya untuk yang paham." ;;
     Setelan*) echo "Isi .env server. Mengubah nilai akan menyalakan ulang backend." ;;

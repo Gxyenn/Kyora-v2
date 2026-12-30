@@ -560,7 +560,7 @@ pilih_data() {
   printf '  2) Restore dari berkas lokal (.zip / .dump / .sql.gz / .sql di VPS ini).\n'
   printf '     Data lama kembali seperti semula, untuk pindah server.\n'
   printf '  3) Restore dari Google Drive — server dipasang bersih dulu, lalu login\n'
-  printf '     Google dari aplikasi Kyora dan restore lewat menu Backup.\n\n'
+  printf '     Google Drive dari menu Backup panel server dan restore dari sana.\n\n'
   local j=""
   tanya j "Pilih sumber data (1/2/3)" "1"
   if [ "$j" = "3" ]; then
@@ -1023,9 +1023,10 @@ ringkasan() {
   printf '%sLangkah tersisa di sisi kamu:%s\n' "$C_TEBAL" "$C_MATI"
   step=1
   if [ "$RESTORE_DRIVE" = "1" ]; then
-    printf '  %d. RESTORE GOOGLE DRIVE: buka aplikasi Kyora, login Developer,\n' "$step"; step=$((step+1))
-    printf '     Pengaturan → Pengelolaan → Backup → Login Google, izinkan Drive.\n'
-    printf '     Lalu di VPS: ./start.sh --backup-drive → Restore → Dari Google Drive.\n'
+    printf '  %d. RESTORE GOOGLE DRIVE: di VPS jalankan ./start.sh --backup-drive,\n' "$step"; step=$((step+1))
+    printf '     pilih Login Google Drive, buka URL-nya di HP/browser, izinkan,\n'
+    printf '     tempel kode callback ke terminal, lalu Restore → Dari Google Drive.\n'
+    printf '     (Login dari aplikasi Kyora juga bisa.)\n'
   fi
   if [ -z "$(env_ambil DANA_WEBHOOK_SECRET)" ]; then
     printf '  %d. Isi DANA_WEBHOOK_SECRET di .env — tanpa ini pembayaran otomatis menolak notifikasi.\n' "$step"; step=$((step+1))

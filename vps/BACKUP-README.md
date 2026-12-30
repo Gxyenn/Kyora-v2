@@ -139,13 +139,23 @@ ada di backup tidak dihapus) dan butuh konfirmasi `RESTORE` di aplikasi.
 Berkas itu bisa diunduh ke HP, atau di-upload ke folder **Kyora Backup** di Google
 Drive dan di-restore langsung dari sana.
 
-### Login Google saja (dari aplikasi)
+### Login Google (dari panel server atau aplikasi)
 
-Developer cukup membuka panel **Backup** di aplikasi lalu mengetuk **Login Google**
-sekali: akun Google yang sama dengan login aplikasi diminta izin tambahan
-`drive.file`, server auth code-nya ditukar backend dan refresh token disimpan
-terenkripsi di database. Tidak ada lagi langkah OAuth manual/browser dan tidak
-perlu redirect URI.
+Dua cara, hasil akhirnya sama (refresh token terenkripsi di database):
+
+1. **Dari panel server (tanpa aplikasi)** — `./start.sh --backup-drive` →
+   **Login Google Drive**. Panel menampilkan URL login Google; buka di
+   HP/browser, login dan izinkan akses Drive, lalu browser diarahkan ke
+   halaman callback backend yang menampilkan **kode**. Salin kode itu (atau
+   URL lengkap halaman callback dari address bar) dan tempel ke terminal.
+   Backend menukar kode jadi refresh token dan menyimpannya terenkripsi;
+   status menu Backup langsung menampilkan email Drive yang terhubung, dan
+   backup/restore Drive dari panel langsung bisa. Kode berlaku 10 menit dan
+   hanya bisa dipakai sekali.
+2. **Dari aplikasi** — Developer membuka panel **Backup** di aplikasi lalu
+   mengetuk **Login Google** sekali: akun Google yang sama dengan login
+   aplikasi diminta izin tambahan `drive.file`, server auth code-nya ditukar
+   backend. Cara ini tidak perlu redirect URI.
 
 Konfigurasi sekali di server (`vps/.env`, lihat `vps/.env.example`): aktifkan
 Google Drive API di Google Cloud Console, lalu isi
@@ -154,15 +164,23 @@ login Google; client ID-nya otomatis memakai client login) dan
 `KYORA_BACKUP_SECRET` (rahasia acak panjang; mengenkripsi refresh token Drive —
 menggantinya memutus koneksi Drive), lalu restart backend. Tanpa dua env itu
 endpoint Drive membalas 503 "belum dikonfigurasi"; backup unduh/restore berkas
-tetap jalan. Jalur browser lama (`KYORA_GOOGLE_DRIVE_REDIRECT_URI` + callback)
-tetap tersedia sebagai cadangan bila redirect URI diisi. Migrasi tabelnya:
-`20270217_kyora_backup_drive`.
+tetap jalan. Migrasi tabelnya: `20270217_kyora_backup_drive`.
+
+Konfigurasi sekali khusus login dari panel: redirect URI callback harus
+terdaftar di Google Cloud Console pada OAuth client Web yang sama
+(**Authorized redirect URIs**). Panel menampilkan URI persisnya saat login.
+URI itu diambil dari `KYORA_GOOGLE_DRIVE_REDIRECT_URI` bila diisi; bila
+kosong, diturunkan dari alamat publik HTTPS menjadi
+`<PUBLIC_URL>/functions/v1/kyora/backup/drive/callback`. Bila alamat publik
+masih HTTP/IP (belum HTTPS), login dari panel belum bisa: isi
+`KYORA_GOOGLE_DRIVE_REDIRECT_URI` dengan URI HTTPS callback di atas,
+daftarkan di Console, restart backend — atau login dari aplikasi. Bila
+Google menampilkan `redirect_uri_mismatch`, URI yang didaftarkan belum sama
+persis dengan yang ditampilkan panel.
 
 ### Menu start.sh
 
 Di VPS: `./start.sh --backup-drive` (atau panel → **Database & Backup** →
-**Backup penting & Google Drive**) berisi status koneksi Drive, buat backup
-penting + upload ke Drive, daftar backup Drive, restore dari Drive, restore
-dari berkas `.json.gz` lokal, dan buat backup penting ke berkas lokal
-(`~/backup`). Restore wajib mengetik `RESTORE`. Login Google Drive-nya sendiri
-tetap dari aplikasi sebagai Developer, bukan dari CLI.
+**Backup**) berisi Login Google Drive (langsung dari panel, tanpa aplikasi),
+backup ke lokal, backup ke Google Drive, dan restore (lokal/Google Drive).
+Restore wajib mengetik `RESTORE`.
