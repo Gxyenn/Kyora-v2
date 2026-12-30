@@ -35,6 +35,24 @@ void main() {
       api.dispose();
     },
   );
+  test('google client id diambil dari konfigurasi server', () async {
+    late http.Request request;
+    final api = CloudApi(
+      baseUrl: _testCloud,
+      appToken: 'application-test',
+      client: MockClient((r) async {
+        request = r;
+        return http.Response(
+          '{"data":{"google_client_id":"abc.apps.googleusercontent.com"}}',
+          200,
+        );
+      }),
+    );
+    expect(await api.googleClientId(), 'abc.apps.googleusercontent.com');
+    expect(request.url.path, endsWith('/app/config'));
+    expect(request.headers['x-kyora-token'], 'application-test');
+    api.dispose();
+  });
   test('401 retries only once with a refreshed session', () async {
     var requests = 0;
     var refreshes = 0;

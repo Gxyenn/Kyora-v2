@@ -36,7 +36,7 @@ abstract final class AppConfig {
   static String get catalogBase => '$backendUrl/anime';
 
   static const googleClientId =
-      '836836326925-q767ho4qqb306mnlhj13kshl0nm1p493.apps.googleusercontent.com';
+      '836836326925-3rque0crpp4i3r1nig4nee60cg0s3tkv.apps.googleusercontent.com';
 
   /// Token bersama APK ↔ backend (`x-kyora-token`), bukan token akun.
   static const cloudToken = String.fromEnvironment('KYORA_API_TOKEN');

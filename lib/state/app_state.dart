@@ -91,10 +91,17 @@ class AppState extends ChangeNotifier {
            const FlutterSecureStorage(
              aOptions: AndroidOptions(encryptedSharedPreferences: true),
            ),
+       _googleSuntikan = google != null,
+       _googleClientIdAktif =
+           preferences.getString('google_client_id') ??
+           AppConfig.googleClientId,
        google =
            google ??
            GoogleSignIn(
-             serverClientId: AppConfig.googleClientId,
+             // Cache terakhir dari server; disegarkan sebelum login.
+             serverClientId:
+                 preferences.getString('google_client_id') ??
+                 AppConfig.googleClientId,
              scopes: const ['email', 'profile'],
            ) {
     this.cloud.refreshSession = _refreshSession;
@@ -147,7 +154,9 @@ class AppState extends ChangeNotifier {
   final CatalogApi catalog;
   final CloudApi cloud;
   final FlutterSecureStorage storage;
-  final GoogleSignIn google;
+  GoogleSignIn google;
+  final bool _googleSuntikan;
+  String _googleClientIdAktif;
   UserProfile? user;
   int? userXp;
   XpGain? xpPopup;
@@ -531,6 +540,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Samakan client ID Google dengan server sebelum login: server sumber
+  /// kebenaran (`GET /app/config`), hasil di-cache di preferences. Server
+  /// tidak terjangkau → cache terakhir, terakhir fallback tertanam.
+  /// Instance suntikan test tidak pernah ditimpa.
+  Future<void> _siapkanGoogleDariServer() async {
+    if (_googleSuntikan) return;
+    String id;
+    try {
+      id = (await cloud.googleClientId()).trim();
+    } catch (_) {
+      return;
+    }
+    if (!id.endsWith('.apps.googleusercontent.com')) return;
+    await preferences.setString('google_client_id', id);
+    if (id == _googleClientIdAktif) return;
+    _googleClientIdAktif = id;
+    google = GoogleSignIn(
+      serverClientId: id,
+      scopes: const ['email', 'profile'],
+    );
+  }
+
   Future<void> signIn({bool forcePicker = false}) async {
     if (busy || !termsAccepted) return;
     busy = true;
@@ -538,6 +569,7 @@ class AppState extends ChangeNotifier {
     statusMuat = 'Menghubungkan server';
     notifyListeners();
     try {
+      await _siapkanGoogleDariServer();
       if (forcePicker) {
         try {
           await google.signOut();
@@ -682,6 +714,7 @@ class AppState extends ChangeNotifier {
   Future<bool> _refreshSession() async {
     final generation = _generation;
     try {
+      await _siapkanGoogleDariServer();
       final account = await google.signInSilently(reAuthenticate: true);
       final token = (await account?.authentication)?.idToken;
       if (token == null || generation != _generation) return false;

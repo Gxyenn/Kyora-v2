@@ -1615,6 +1615,20 @@ class CloudApi {
   Future<RemoteConfig> remoteConfig() async =>
       RemoteConfig.fromJson(objectOf((await call('GET', '/settings'))['data']));
 
+  /// Client ID Google efektif menurut server (`GET /app/config`).
+  /// Dipanggil sebelum login; `retry: false` supaya 401 di sini tidak
+  /// memicu refresh sesi (yang justru butuh client ID ini).
+  Future<String> googleClientId() async => textOf(
+    objectOf(
+      (await call(
+        'GET',
+        '/app/config',
+        retry: false,
+        timeout: const Duration(seconds: 8),
+      ))['data'],
+    )['google_client_id'],
+  );
+
   // putSetting (PUT /settings) dihapus: satu-satunya pemanggilnya sheet
   // filter kata, yang di Kotlin komponennya (FilterKataPanel) sudah tidak
   // terjangkau navigasi. Pengaturan jauh diubah lewat panel VPS.
