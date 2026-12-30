@@ -1709,30 +1709,12 @@ class CloudApi {
   /* ------------------------------------------------- Backup developer ---- */
 
   // Panel Backup khusus Developer/Admin: backup dibuat & direstore di
-  // server, salinannya disimpan di Google Drive yang dihubungkan lewat
-  // Login Google di aplikasi. Aplikasi hanya mengirim server auth code
-  // sekali pakai; token Drive tidak pernah singgah di app.
+  // server, salinannya disimpan di Google Drive yang dihubungkan dari
+  // panel server, bukan dari aplikasi.
 
   Future<StatusBackup> backupStatus() async => StatusBackup.fromJson(
     objectOf((await call('GET', '/admin/backup/status'))['data']),
   );
-
-  /// Hubungkan Drive dari server auth code hasil Login Google di app.
-  /// Server menukarnya jadi refresh token terenkripsi di server dan
-  /// membalas status terhubung + email akun Drive.
-  Future<StatusBackup> backupDriveHubung(String code) async =>
-      StatusBackup.fromJson(
-        objectOf(
-          (await call(
-            'POST',
-            '/admin/backup/drive/hubung',
-            body: {'code': code},
-          ))['data'],
-        ),
-      );
-
-  Future<void> backupDrivePutus() =>
-      call('POST', '/admin/backup/drive/putus');
 
   /// Buat backup di server lalu upload ke Drive. Prosesnya bisa lama
   /// (dump + upload), jadi batas waktunya lebih longgar dari panggilan
@@ -2008,8 +1990,8 @@ class StatusBackup {
   /// Email akun Drive yang terhubung, kosong bila belum terhubung.
   final String email;
 
-  /// `false` = secret Drive/backup di server belum diisi, Login Google
-  /// untuk Drive belum bisa dimulai dari aplikasi.
+  /// `false` = secret Drive/backup di server belum diisi, Drive belum
+  /// bisa dihubungkan dari panel server.
   final bool konfigurasiSiap;
 }
 

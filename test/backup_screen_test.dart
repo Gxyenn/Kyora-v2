@@ -13,25 +13,11 @@ class _FakeCloud extends CloudApi {
 
   StatusBackup status;
   int statusCalls = 0;
-  int hubungCalls = 0;
-  String? hubungCode;
   String? restoredId;
 
   @override
   Future<StatusBackup> backupStatus() async {
     statusCalls++;
-    return status;
-  }
-
-  @override
-  Future<StatusBackup> backupDriveHubung(String code) async {
-    hubungCalls++;
-    hubungCode = code;
-    status = const StatusBackup(
-      terhubung: true,
-      email: 'dev@kyora.test',
-      konfigurasiSiap: true,
-    );
     return status;
   }
 
@@ -51,10 +37,6 @@ class _FakeCloud extends CloudApi {
 
 class _FakeApp extends AppState {
   _FakeApp(super.preferences, {required super.cloud});
-
-  @override
-  Future<StatusBackup> hubungkanDriveBackup() =>
-      cloud.backupDriveHubung('kode-uji');
 }
 
 Future<_FakeCloud> _mount(
@@ -99,7 +81,8 @@ void main() {
     expect(find.text('Google Drive'), findsOneWidget);
     expect(find.text('Terhubung'), findsOneWidget);
     expect(find.text('dev@kyora.test'), findsOneWidget);
-    expect(find.text('Putuskan Drive'), findsOneWidget);
+    expect(find.text('Login Google'), findsNothing);
+    expect(find.text('Putuskan Drive'), findsNothing);
     expect(find.text('Buat & Upload Backup ke Drive'), findsOneWidget);
     expect(find.text('Backup di Drive'), findsOneWidget);
     expect(find.text('1 backup'), findsOneWidget);
@@ -140,40 +123,31 @@ void main() {
     expect(cloud.statusCalls, 0);
   });
 
-  testWidgets(
-    'belum terhubung: Login Google sekali ketuk menghubungkan Drive',
-    (tester) async {
-      final cloud = await _mount(
-        tester,
-        user: {'id': 'dev', 'email': 'dev@kyora.test', 'is_developer': true},
-        status: const StatusBackup(
-          terhubung: false,
-          email: '',
-          konfigurasiSiap: true,
-        ),
-      );
+  testWidgets('belum terhubung: diarahkan hubungkan dari panel server', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      user: {'id': 'dev', 'email': 'dev@kyora.test', 'is_developer': true},
+      status: const StatusBackup(
+        terhubung: false,
+        email: '',
+        konfigurasiSiap: true,
+      ),
+    );
 
-      expect(find.text('Belum terhubung'), findsWidgets);
-      expect(find.text('Login Google'), findsOneWidget);
-      await tester.tap(find.text('Login Google'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Belum terhubung'), findsWidgets);
+    expect(find.text('Login Google'), findsNothing);
+    expect(
+      find.textContaining('Hubungkan Google Drive dari panel server'),
+      findsWidgets,
+    );
+  });
 
-      expect(cloud.hubungCalls, 1);
-      expect(cloud.hubungCode, 'kode-uji');
-      expect(
-        find.text('Google Drive terhubung sebagai dev@kyora.test.'),
-        findsOneWidget,
-      );
-      expect(find.text('Terhubung'), findsOneWidget);
-      expect(find.text('dev@kyora.test'), findsOneWidget);
-      expect(find.text('Putuskan Drive'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-    },
-  );
-
-  testWidgets('konfigurasi belum lengkap: Login Google mati', (tester) async {
-    final cloud = await _mount(
+  testWidgets('konfigurasi belum lengkap: tanpa tombol Login Google', (
+    tester,
+  ) async {
+    await _mount(
       tester,
       user: {'id': 'admin', 'email': 'admin@kyora.test', 'role': 'admin'},
       status: const StatusBackup(
@@ -185,10 +159,7 @@ void main() {
 
     expect(find.text('Konfigurasi belum lengkap'), findsOneWidget);
     expect(find.text('Konfigurasi belum lengkap di server'), findsOneWidget);
-    expect(find.textContaining('diisi sekali'), findsOneWidget);
-    expect(find.text('Login Google'), findsOneWidget);
-    await tester.tap(find.text('Login Google'));
-    await tester.pump();
-    expect(cloud.hubungCalls, 0);
+    expect(find.textContaining('panel server'), findsWidgets);
+    expect(find.text('Login Google'), findsNothing);
   });
 }

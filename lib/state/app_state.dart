@@ -701,40 +701,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Hubungkan Google Drive backup lewat Login Google sekali ketuk
-  /// (panel Backup Developer). Instance terpisah dari login aplikasi:
-  /// client yang sama, scope tambahan `drive.file`, dan
-  /// `forceCodeForRefreshToken` supaya server menerima refresh token.
-  /// Aplikasi hanya meneruskan server auth code sekali pakai ke server;
-  /// token Drive tidak disimpan di aplikasi.
-  Future<StatusBackup> hubungkanDriveBackup() async {
-    final googleDrive = GoogleSignIn(
-      serverClientId: AppConfig.googleClientId,
-      scopes: const ['email', 'https://www.googleapis.com/auth/drive.file'],
-      forceCodeForRefreshToken: true,
-    );
-    final GoogleSignInAccount? akun;
-    try {
-      akun = await googleDrive.signIn();
-    } catch (_) {
-      throw const AppFailure(
-        'Login Google gagal. Periksa koneksi lalu coba lagi.',
-      );
-    }
-    if (akun == null) {
-      throw const AppFailure(
-        'Login Google dibatalkan. Google Drive belum terhubung.',
-      );
-    }
-    final code = akun.serverAuthCode;
-    if (code == null || code.isEmpty) {
-      throw const AppFailure(
-        'Google tidak memberikan kode izin Drive. Ketuk Login Google lagi.',
-      );
-    }
-    return cloud.backupDriveHubung(code);
-  }
-
   /// Pulihkan profil dari token sesi yang masih tersimpan (token ada,
   /// profil hilang). Berhasil: pengguna kembali masuk tanpa login ulang.
   /// Gagal: tetap di layar masuk-ulang, sesi tidak dihapus.

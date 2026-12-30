@@ -10,9 +10,8 @@ import '../widgets/common.dart';
 
 /// Panel Backup — khusus Developer/Admin (pola staf yang sama dengan
 /// Masukan pengguna di Pengaturan). Backup dibuat & direstore di server;
-/// salinannya disimpan di Google Drive yang dihubungkan lewat Login
-/// Google sekali ketuk di aplikasi, jadi token Drive tidak pernah
-/// singgah di aplikasi.
+/// salinannya disimpan di Google Drive yang dihubungkan dari panel
+/// server, bukan dari aplikasi.
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
   @override
@@ -26,7 +25,7 @@ class _BackupScreenState extends State<BackupScreen> {
   String? _galat;
   String? _galatDaftar;
 
-  /// Aksi yang sedang berjalan: `login`/`buat`/`putus`/`restore:<id>`.
+  /// Aksi yang sedang berjalan: `buat`/`restore:<id>`.
   /// Selama terisi semua tombol mati supaya aksi tidak dobel.
   String? _sibuk;
 
@@ -106,18 +105,6 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  Future<void> _loginDrive() => _jalankan('login', () async {
-    final status = await context.read<AppState>().hubungkanDriveBackup();
-    if (!mounted) return;
-    message(
-      context,
-      status.email.isEmpty
-          ? 'Google Drive terhubung.'
-          : 'Google Drive terhubung sebagai ${status.email}.',
-    );
-    await _muat(senyap: true);
-  });
-
   Future<void> _buatBackup() => _jalankan('buat', () async {
     final hasil = await context.read<AppState>().cloud.backupBuat();
     if (!mounted) return;
@@ -127,32 +114,11 @@ class _BackupScreenState extends State<BackupScreen> {
           ? 'Backup ${hasil.nama} dibuat dan terupload ke Google Drive '
                 '(${_ukuranTeks(hasil.ukuran)}).'
           : 'Backup ${hasil.nama} dibuat di server, tapi belum terupload '
-                'ke Google Drive. Hubungkan Drive lalu buat backup lagi.',
+                'ke Google Drive. Hubungkan Drive dari panel server '
+                'lalu buat backup lagi.',
     );
     await _muat(senyap: true);
   });
-
-  Future<void> _putusDrive() async {
-    final ok = await showDialogHalus<bool>(
-      context: context,
-      builder: (_) => const KyoraAlertDialog(
-        judul: 'Putuskan Google Drive?',
-        isi:
-            'Backup yang sudah ada di Drive tetap tersimpan di sana. '
-            'Backup berikutnya tidak akan terupload sampai Drive '
-            'dihubungkan lagi.',
-        labelKonfirmasi: 'Putuskan',
-        bahaya: true,
-      ),
-    );
-    if (ok != true || !mounted) return;
-    await _jalankan('putus', () async {
-      await context.read<AppState>().cloud.backupDrivePutus();
-      if (!mounted) return;
-      message(context, 'Google Drive sudah diputuskan.');
-      await _muat(senyap: true);
-    });
-  }
 
   Future<void> _restore(ItemBackup item) async {
     final ok = await showDialogHalus<bool>(
@@ -265,10 +231,9 @@ class _BackupScreenState extends State<BackupScreen> {
     final penjelasan = status.terhubung
         ? 'Backup baru akan diupload ke akun Drive ini.'
         : !status.konfigurasiSiap
-        ? 'Login Google belum bisa dimulai. Secret Google Drive & '
-              'backup di server perlu diisi sekali, lalu muat ulang '
-              'panel ini.'
-        : 'Ketuk Login Google untuk menghubungkan akun Drive dan '
+        ? 'Secret Google Drive & backup di server perlu diisi '
+              'sekali, lalu hubungkan Drive dari panel server.'
+        : 'Hubungkan Google Drive dari panel server untuk '
               'menyimpan salinan backup di luar server.';
     return Container(
       padding: const EdgeInsets.all(18),
@@ -348,23 +313,6 @@ class _BackupScreenState extends State<BackupScreen> {
               height: 17 / 12,
             ),
           ),
-          const SizedBox(height: 14),
-          if (status.terhubung)
-            _Tombol(
-              label: 'Putuskan Drive',
-              warnaTeks: K.rose,
-              sibuk: _sibuk == 'putus',
-              onTap: _sibuk == null ? _putusDrive : null,
-            )
-          else
-            _Tombol(
-              label: 'Login Google',
-              utama: true,
-              sibuk: _sibuk == 'login',
-              onTap: _sibuk == null && status.konfigurasiSiap
-                  ? _loginDrive
-                  : null,
-            ),
         ],
       ),
     );
@@ -387,8 +335,9 @@ class _BackupScreenState extends State<BackupScreen> {
       Text(
         status.terhubung
             ? 'Backup dibuat di server, lalu diupload ke Google Drive.'
-            : 'Drive belum terhubung — backup hanya tersimpan di server '
-                  'sampai Drive dihubungkan.',
+            : 'Drive belum terhubung — hubungkan dari panel server. '
+                  'Backup hanya tersimpan di server sampai Drive '
+                  'terhubung.',
         textAlign: TextAlign.center,
         style: const TextStyle(color: K.muted, fontSize: 11.5),
       ),
@@ -399,8 +348,8 @@ class _BackupScreenState extends State<BackupScreen> {
     final Widget isi;
     if (!status.terhubung) {
       isi = const _KotakKosong(
-        'Belum ada daftar backup. Hubungkan Google Drive dulu untuk '
-        'melihat backup yang tersimpan di sana.',
+        'Belum ada daftar backup. Hubungkan Google Drive dari '
+        'panel server untuk melihat backup yang tersimpan di sana.',
       );
     } else if (_galatDaftar != null) {
       isi = Container(
