@@ -386,17 +386,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.alphaBlend(K.accent.withValues(alpha: .10), K.latarAtas),
+            Color.alphaBlend(K.accent.withValues(alpha: .07), K.latarAtas),
             K.latarTengah,
           ],
-          stops: const [0, .55],
+          stops: const [0, .82],
         ),
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: K.accent.withValues(alpha: .16),
-            blurRadius: 32,
-            offset: const Offset(0, 14),
+            color: K.accent.withValues(alpha: .088),
+            blurRadius: 61,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
@@ -415,7 +415,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   shiftX: p.backgroundShiftX,
                   shiftY: p.backgroundShiftY,
                   radius: 0,
-                  pudarBawah: 160,
+                  pudarBawah: 190,
                 ),
                 // Backdrop melebur ke warna kartu, bukan berhenti sebagai
                 // foto kotak di atas permukaan lain.
@@ -428,10 +428,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            K.latarTengah.withValues(alpha: .55),
+                            K.latarTengah.withValues(alpha: .34),
                             K.latarTengah,
                           ],
-                          stops: const [.42, .78, 1],
+                          stops: const [.26, .64, 1],
                         ),
                       ),
                     ),
@@ -491,8 +491,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       // Halo lembut warna aksen/emas di belakang frame:
                       // momen utama profil, bukan dekorasi di mana-mana.
                       Container(
-                        width: 178,
-                        height: 178,
+                        width: 216,
+                        height: 216,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
@@ -500,14 +500,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               (p.isAdmin || p.isDeveloper
                                       ? K.gold
                                       : K.accent)
-                                  .withValues(alpha: .34),
+                                  .withValues(alpha: .20),
                               (p.isAdmin || p.isDeveloper
                                       ? K.gold
                                       : K.accent)
-                                  .withValues(alpha: .10),
+                                  .withValues(alpha: .055),
                               Colors.transparent,
                             ],
-                            stops: const [0, .55, 1],
+                            stops: const [0, .42, 1],
                           ),
                         ),
                       ),
@@ -1057,18 +1057,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                pink.withValues(alpha: .34),
-                K.rose.withValues(alpha: .16),
-                pink.withValues(alpha: .05),
+                pink.withValues(alpha: .24),
+                K.rose.withValues(alpha: .11),
+                pink.withValues(alpha: .035),
               ],
               stops: const [0, .55, 1],
             ),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: pink.withValues(alpha: .18),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
+                color: pink.withValues(alpha: .099),
+                blurRadius: 46,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
@@ -1103,9 +1103,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: pink.withValues(alpha: .45),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
+                              color: pink.withValues(alpha: .247),
+                              blurRadius: 19,
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
@@ -1284,9 +1284,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       borderRadius: BorderRadius.circular(22),
       boxShadow: [
         BoxShadow(
-          color: warna.withValues(alpha: .12),
-          blurRadius: 18,
-          offset: const Offset(0, 8),
+          color: warna.withValues(alpha: .066),
+          blurRadius: 34,
+          offset: const Offset(0, 4),
         ),
       ],
     ),
@@ -1533,8 +1533,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       boxShadow: [
         BoxShadow(
           color: Color(0x59F59E0B),
-          blurRadius: 20,
-          offset: Offset(0, 9),
+          blurRadius: 38,
+          offset: Offset(0, 4),
         ),
       ],
     ),
@@ -1574,9 +1574,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           borderRadius: BorderRadius.circular(50),
           boxShadow: [
             BoxShadow(
-              color: K.action.withValues(alpha: .38),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
+              color: K.action.withValues(alpha: .209),
+              blurRadius: 42,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
@@ -1631,9 +1631,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: K.accent.withValues(alpha: .14),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: K.accent.withValues(alpha: .077),
+            blurRadius: 46,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -1671,9 +1671,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: .35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8),
+                        color: Colors.black.withValues(alpha: .192),
+                        blurRadius: 30,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
@@ -1730,9 +1730,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                             borderRadius: BorderRadius.circular(50),
                             boxShadow: [
                               BoxShadow(
-                                color: K.action.withValues(alpha: .35),
-                                blurRadius: 14,
-                                offset: const Offset(0, 6),
+                                color: K.action.withValues(alpha: .192),
+                                blurRadius: 27,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                           ),
@@ -1790,8 +1790,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               behavior: HitTestBehavior.opaque,
               onTap: () => setState(() => _tab = i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(
@@ -1801,9 +1801,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   boxShadow: _tab == i
                       ? [
                           BoxShadow(
-                            color: K.action.withValues(alpha: .35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 7),
+                            color: K.action.withValues(alpha: .192),
+                            blurRadius: 30,
+                            offset: const Offset(0, 4),
                           ),
                         ]
                       : null,
@@ -2394,7 +2394,7 @@ class _MasukProfilState extends State<_MasukProfil>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 560),
+    duration: const Duration(milliseconds: 780),
   );
   bool _jalan = false;
   late final CurvedAnimation _kurva = CurvedAnimation(
@@ -2428,7 +2428,7 @@ class _MasukProfilState extends State<_MasukProfil>
       opacity: _kurva,
       child: SlideTransition(
         position: _kurva.drive(
-          Tween(begin: const Offset(0, .018), end: Offset.zero),
+          Tween(begin: const Offset(0, .010), end: Offset.zero),
         ),
         child: widget.child,
       ),
@@ -2633,7 +2633,7 @@ class _DialogMuteState extends State<_DialogMute> {
                 height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: K.rose.withValues(alpha: .16),
+                  color: K.rose.withValues(alpha: .11),
                 ),
                 child: Icon(KyoraIcons.lock, color: K.rose, size: 18),
               ),
