@@ -17,6 +17,8 @@
 #      ./panel.sh --alamat ip                    kembali memakai IP VPS (http)
 #      ./panel.sh --kyrstal                      langsung ke menu gift Kyrstal
 #      ./panel.sh --kyrstal 12345 500            gift 500 Kyrstal ke ID publik 12345 (tetap konfirmasi)
+#      ./panel.sh --backup-drive                 langsung ke menu Backup penting & Google Drive
+#                                                (status, upload, daftar, restore; login Google dari aplikasi)
 #
 #  Dashboard hanya membaca status; aksi mengubah data selalu minta konfirmasi atau input.
 # =============================================================================
@@ -30,6 +32,7 @@ SEKALI=0
 ALAMAT_CLI=""
 LANGSUNG_LIMIT=0
 LANGSUNG_KYRSTAL=0
+LANGSUNG_BACKUP_DRIVE=0
 KYRSTAL_ID=""
 KYRSTAL_JUMLAH=""
 SIKLUS=0
@@ -53,6 +56,7 @@ while [ $# -gt 0 ]; do
     --interval)       INTERVAL="${2:-3}"; shift ;;
     --alamat)         ALAMAT_CLI="${2:-}"; shift ;;
     --limit|--limit-gift|--limit-reset) LANGSUNG_LIMIT=1 ;;
+    --backup-drive) LANGSUNG_BACKUP_DRIVE=1 ;;
     --kyrstal|--gift-kyrstal)
       LANGSUNG_KYRSTAL=1
       case "${2:-}" in ""|--*) ;; *) KYRSTAL_ID="${2#\#}"; KYRSTAL_JUMLAH="${3:-}"; shift; [ $# -le 1 ] || shift ;; esac ;;
@@ -545,7 +549,11 @@ curl_cron() { # konfigurasi curl di stdin → isi balasan di stdout; KODE_HTTP =
     return 1
   fi
   tmp="$(mktemp)" || return 1
-  out="$(dc exec -T cron curl -sS -m 120 -w '\n%{http_code}' -K - 2>"$tmp")"
+  # Batas waktu bawaan 120 dtk; operasi backup (upload/restore Drive) boleh menaikkannya
+  # lewat API_TIMEOUT lokal di pemanggil, mis. `local API_TIMEOUT=900`.
+  local batas=120
+  case "${API_TIMEOUT:-}" in ''|*[!0-9]*) ;; *) batas="$API_TIMEOUT" ;; esac
+  out="$(dc exec -T cron curl -sS -m "$batas" -w '\n%{http_code}' -K - 2>"$tmp")"
   rc=$?
   err="$(tr -d '\r' <"$tmp" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n1)"
   rm -f "$tmp"
@@ -567,21 +575,23 @@ curl_cron() { # konfigurasi curl di stdin → isi balasan di stdout; KODE_HTTP =
   printf '%s' "$out"
 }
 
-api_berkas() { # api_berkas JALUR BERKAS MIME → isi "data" di stdout
-  local jalur="$1" berkas="$2" mime="$3" cfg hasil rc
+api_berkas() { # api_berkas JALUR BERKAS MIME [HEADER_TAMBAHAN] [BATAS_DETIK] → isi "data" di stdout
+  local jalur="$1" berkas="$2" mime="$3" header="${4:-}" batas="${5:-120}" cfg hasil rc
+  case "$batas" in ''|*[!0-9]*) batas=120 ;; esac
   [ -f "$berkas" ] || { echo "  Berkas tidak ditemukan: $berkas" >&2; return 1; }
   command -v python3 >/dev/null 2>&1 || { echo "  python3 diperlukan: apt install -y python3" >&2; return 1; }
   cfg="$(mktemp)" && hasil="$(mktemp)" || return 1
   chmod 600 "$cfg"
-  TK="$(env_ambil KYORA_API_TOKEN)" PT="$(env_ambil KYORA_PANEL_TOKEN)" JALUR="$jalur" MIME="$mime" python3 -I -c 'import os
+  TK="$(env_ambil KYORA_API_TOKEN)" PT="$(env_ambil KYORA_PANEL_TOKEN)" JALUR="$jalur" MIME="$mime" HEADER="$header" python3 -I -c 'import os
 e=os.environ
 def q(s): return "\"" + s.replace("\\","\\\\").replace("\"","\\\"") + "\""
-for baris in ["url = "+q("http://kyora:8787"+e["JALUR"]),
-              "request = "+q("POST"),
-              "header = "+q("x-kyora-token: "+e["TK"]),
-              "header = "+q("x-kyora-panel: "+e["PT"]),
-              "header = "+q("content-type: "+e["MIME"])]:
-    print(baris)' >"$cfg" || { rm -f "$cfg" "$hasil"; echo "  Gagal menyiapkan permintaan." >&2; return 1; }
+baris=["url = "+q("http://kyora:8787"+e["JALUR"]),
+       "request = "+q("POST"),
+       "header = "+q("x-kyora-token: "+e["TK"]),
+       "header = "+q("x-kyora-panel: "+e["PT"]),
+       "header = "+q("content-type: "+e["MIME"])]
+if e.get("HEADER"): baris.append("header = "+q(e["HEADER"]))
+for b in baris: print(b)' >"$cfg" || { rm -f "$cfg" "$hasil"; echo "  Gagal menyiapkan permintaan." >&2; return 1; }
 
   # Konfigurasi curl (berisi token) dikirim lewat stdin ke berkas sementara DI DALAM
   # container, lalu berkas gambar dikirim sebagai stdin pada panggilan kedua. Dengan begitu
@@ -593,7 +603,7 @@ for baris in ["url = "+q("http://kyora:8787"+e["JALUR"]),
   fi
   rm -f "$cfg"
   # shellcheck disable=SC2016  # $kode sengaja diekspansi di dalam container.
-  if ! dc exec -T cron sh -c 'curl -sS -m 120 -w "\n%{http_code}" -K /tmp/kyora-unggah.cfg --data-binary @-; kode=$?; rm -f /tmp/kyora-unggah.cfg; exit $kode' <"$berkas" >"$hasil" 2>/dev/null; then
+  if ! dc exec -T cron sh -c 'curl -sS -m "$1" -w "\n%{http_code}" -K /tmp/kyora-unggah.cfg --data-binary @-; kode=$?; rm -f /tmp/kyora-unggah.cfg; exit $kode' sh "$batas" <"$berkas" >"$hasil" 2>/dev/null; then
     rm -f "$hasil"
     echo "  Backend tidak menjawab saat mengunggah berkas. Cek menu Server → Lihat log." >&2
     return 1
@@ -611,6 +621,73 @@ print(json.dumps(d.get("data") if isinstance(d,dict) else d))' <"$hasil"
   rc=$?
   rm -f "$hasil"
   return $rc
+}
+
+api_unduh_berkas() { # api_unduh_berkas JALUR FOLDER_TUJUAN [json] → path berkas .json.gz hasil di stdout
+  # Kebalikan api_berkas: POST kecil, jawaban biner (gzip) disimpan ke folder tujuan.
+  # Badan biner tidak pernah lewat variabel shell: curl di container cron menulisnya ke
+  # berkas sementara container, lalu disalin utuh ke berkas sementara di folder tujuan
+  # dan diganti nama setelah kode HTTP + magic gzip terbukti benar.
+  local jalur="$1" folder="$2" badan="${3:-}" cfg hdr tmp kode rc nama tujuan sfx="$$"
+  command -v python3 >/dev/null 2>&1 || { echo "  python3 diperlukan: apt install -y python3" >&2; return 1; }
+  mkdir -p "$folder" || { echo "  Folder tujuan tidak bisa dibuat: $folder" >&2; return 1; }
+  cfg="$(mktemp)" && hdr="$(mktemp)" && tmp="$(mktemp "$folder/.kyora-unduh.XXXXXX")" || return 1
+  chmod 600 "$cfg" "$tmp"
+  TK="$(env_ambil KYORA_API_TOKEN)" PT="$(env_ambil KYORA_PANEL_TOKEN)" JALUR="$jalur" BADAN="$badan" python3 -I -c 'import os
+e=os.environ
+def q(s): return "\"" + s.replace("\\","\\\\").replace("\"","\\\"") + "\""
+c=["url = "+q("http://kyora:8787"+e["JALUR"]),"request = "+q("POST"),
+   "header = "+q("x-kyora-token: "+e["TK"]),
+   "header = "+q("x-kyora-panel: "+e["PT"])]
+if e["BADAN"]: c+=["header = "+q("content-type: application/json"),"data-raw = "+q(e["BADAN"])]
+print("\n".join(c))' >"$cfg" || { rm -f "$cfg" "$hdr" "$tmp"; echo "  Gagal menyiapkan permintaan." >&2; return 1; }
+  if ! dc exec -T cron sh -c 'umask 077; cat > "/tmp/kyora-unduh-$1.cfg"' sh "$sfx" <"$cfg"; then
+    rm -f "$cfg" "$hdr" "$tmp"
+    echo "  Container cron tidak bisa menerima berkas (mati atau belum siap)." >&2
+    return 1
+  fi
+  rm -f "$cfg"
+  kode="$(dc exec -T cron sh -c 'curl -sS -m 900 -K "/tmp/kyora-unduh-$1.cfg" -D "/tmp/kyora-unduh-$1.hdr" -o "/tmp/kyora-unduh-$1.bin" -w "%{http_code}"; k=$?; rm -f "/tmp/kyora-unduh-$1.cfg"; exit $k' sh "$sfx" 2>/dev/null)"
+  rc=$?
+  if [ "$rc" -ne 0 ] || ! [[ "$kode" =~ ^[0-9]{3}$ ]] || [ "$kode" = "000" ]; then
+    dc exec -T cron rm -f "/tmp/kyora-unduh-$sfx.hdr" "/tmp/kyora-unduh-$sfx.bin" >/dev/null 2>&1
+    rm -f "$hdr" "$tmp"
+    echo "  Backend tidak menjawab saat membuat backup. Cek menu Server → Lihat log." >&2
+    return 1
+  fi
+  KODE_HTTP="$kode"
+  dc exec -T cron cat "/tmp/kyora-unduh-$sfx.hdr" >"$hdr" 2>/dev/null
+  if ! dc exec -T cron cat "/tmp/kyora-unduh-$sfx.bin" >"$tmp" 2>/dev/null; then
+    dc exec -T cron rm -f "/tmp/kyora-unduh-$sfx.hdr" "/tmp/kyora-unduh-$sfx.bin" >/dev/null 2>&1
+    rm -f "$hdr" "$tmp"
+    echo "  Berkas backup gagal disalin dari container cron." >&2
+    return 1
+  fi
+  dc exec -T cron rm -f "/tmp/kyora-unduh-$sfx.hdr" "/tmp/kyora-unduh-$sfx.bin" >/dev/null 2>&1
+  if [[ "$kode" != 2* ]]; then
+    # Badan jawaban bukan gzip melainkan JSON error.
+    KODE="$kode" python3 -I -c 'import json,sys,os
+kode=os.environ.get("KODE") or "?"
+try: d=json.load(sys.stdin)
+except Exception: sys.exit("  Jawaban backend tidak terbaca (HTTP %s)." % kode)
+if isinstance(d,dict) and "error" in d: sys.exit("  Gagal (HTTP %s): %s" % (kode, d["error"]))
+sys.exit("  Backend menolak permintaan (HTTP %s)." % kode)' <"$tmp" >&2
+    rm -f "$hdr" "$tmp"
+    return 1
+  fi
+  nama="$(grep -i '^x-kyora-backup-nama:' "$hdr" 2>/dev/null | head -n1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//')"
+  rm -f "$hdr"
+  nama="${nama##*/}"
+  case "$nama" in ''|.|..|*[!A-Za-z0-9._-]*) nama="kyora-backup-$(date +%Y%m%d-%H%M%S).json.gz" ;; esac
+  if [ ! -s "$tmp" ] || [ "$(head -c 2 "$tmp" | od -An -tx1 | tr -d ' \n')" != "1f8b" ]; then
+    rm -f "$tmp"
+    echo "  Jawaban backend bukan berkas gzip backup; tidak disimpan." >&2
+    return 1
+  fi
+  tujuan="$folder/$nama"
+  [ -e "$tujuan" ] && tujuan="$folder/${nama%.json.gz}-$(date +%H%M%S).json.gz"
+  mv "$tmp" "$tujuan" && chmod 600 "$tujuan" || { rm -f "$tmp"; echo "  Gagal menyimpan berkas ke $tujuan" >&2; return 1; }
+  printf '%s' "$tujuan"
 }
 
 js() { # js kunci=teks kunci:=json → objek JSON
@@ -1552,6 +1629,205 @@ jalankan_berkas_sql() {
   dc exec -T db psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 < "$berkas"
 }
 
+# ------------------------------------------- backup penting & Google Drive --
+# Backup "penting" (.json.gz) dibuat backend: data inti + media, bukan ZIP pindah
+# server. Semua panggilan memakai api()/api_berkas()/api_unduh_berkas() yang sama
+# (identitas Developer lewat KYORA_PANEL_TOKEN); tidak ada token baru di sini.
+# Login Google TIDAK bisa dari CLI — menghubungkan Drive dilakukan dari aplikasi.
+
+drive_status() { # tampilkan status koneksi Drive (terhubung / belum / env kurang)
+  local r
+  printf '%sStatus Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  r="$(api GET /backup/drive/status)" || return 1
+  printf '%s' "$r" | OK="$C_HIJAU" NO="$C_MATI" KUNING="$C_KUNING" python3 -I -c 'import json,sys,os
+d=json.load(sys.stdin) or {}; e=os.environ
+kurang=d.get("env_kurang") or []
+print("  Folder Drive : %s" % (d.get("folder") or "Kyora Backup"))
+if kurang or not d.get("terkonfigurasi", d.get("konfigurasi_siap")):
+    print("  Status       : %s!! belum dikonfigurasi di server%s" % (e["KUNING"], e["NO"]))
+    if kurang: print("  Env kurang   : %s" % ", ".join(str(k) for k in kurang))
+    if d.get("pesan"): print("  %s" % d["pesan"])
+    print("  Isi env itu di vps/.env lalu nyalakan ulang backend (menu Server).")
+elif d.get("terhubung") or d.get("drive_terhubung"):
+    print("  Status       : %sok terhubung sebagai %s%s" % (e["OK"], d.get("email") or d.get("drive_email") or "-", e["NO"]))
+    if d.get("terhubung_oleh"): print("  Terhubung oleh: %s" % d["terhubung_oleh"])
+    if d.get("terhubung_pada"): print("  Terhubung pada: %s" % d["terhubung_pada"])
+else:
+    print("  Status       : %s!! belum terhubung%s" % (e["KUNING"], e["NO"]))
+    print("  Konfigurasi server sudah siap, tinggal login Google dari aplikasi.")
+print()
+print("  Login/hubungkan Google Drive tidak bisa dari CLI ini: lakukan dari")
+print("  aplikasi Kyora sebagai Developer, lalu kembali ke menu ini.")'
+}
+
+drive_upload() {
+  local r API_TIMEOUT=900
+  printf '%sBuat backup penting + upload ke Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Backend membuat backup penting (.json.gz: data inti + media) lalu\n'
+  printf '  meng-upload-nya ke folder Drive. Bisa memakan waktu beberapa menit.\n\n'
+  yakin "Buat backup penting sekarang dan upload ke Google Drive?" || return 0
+  echo "  Membuat & meng-upload backup… (jangan tutup terminal ini)"
+  r="$(api POST /backup/drive/upload '{}')" || return 1
+  printf '%s' "$r" | OK="$C_HIJAU" NO="$C_MATI" python3 -I -c 'import json,sys,os
+d=json.load(sys.stdin) or {}; e=os.environ
+b=d.get("berkas") or {}; s=d.get("ringkasan") or {}
+def uk(n):
+    try: n=float(n)
+    except (TypeError,ValueError): return "-"
+    for u in ("B","KB","MB","GB"):
+        if n<1024 or u=="GB": return ("%d %s" % (n,u)) if u=="B" else (("%.1f %s" % (n,u)).replace(".",","))
+        n/=1024
+print("  %sok Backup ter-upload ke Google Drive.%s" % (e["OK"], e["NO"]))
+if b.get("name"): print("  Berkas : %s (%s)" % (b["name"], uk(b.get("size"))))
+if b.get("created_at"): print("  Waktu  : %s" % b["created_at"])
+if s.get("dibuat_at"): print("  Dibuat : %s" % s["dibuat_at"])
+if s.get("media_jumlah") is not None: print("  Media  : %s berkas (%s)" % (s["media_jumlah"], uk(s.get("media_byte"))))
+if s.get("tabel_dilewati"): print("  Tabel dilewati: %s" % ", ".join(str(t) for t in s["tabel_dilewati"]))'
+}
+
+DRIVE_ID=(); DRIVE_LABEL=()
+drive_daftar_ambil() { # isi DRIVE_ID[] & DRIVE_LABEL[] dari Drive; gagal/kosong → return 1
+  local r
+  DRIVE_ID=(); DRIVE_LABEL=()
+  r="$(api GET /backup/drive/daftar)" || return 1
+  local i l
+  while IFS=$'\t' read -r i l; do DRIVE_ID+=("$i"); DRIVE_LABEL+=("$l"); done < <(
+    printf '%s' "$r" | python3 -I -c 'import json,sys
+from datetime import datetime
+def uk(n):
+    try: n=float(n)
+    except (TypeError,ValueError): return "-"
+    for u in ("B","KB","MB","GB"):
+        if n<1024 or u=="GB": return ("%d %s" % (n,u)) if u=="B" else (("%.1f %s" % (n,u)).replace(".",","))
+        n/=1024
+def tgl(s):
+    try: return datetime.fromisoformat(str(s).replace("Z","+00:00")).astimezone().strftime("%d-%m-%Y %H.%M")
+    except Exception: return str(s or "-")[:16]
+try: d=json.load(sys.stdin) or {}
+except Exception: d={}
+for f in d.get("berkas") or d.get("items") or []:
+    if not isinstance(f,dict) or not f.get("id"): continue
+    nama=str(f.get("name") or f.get("nama") or "-")
+    label="%s  (%s)  ·  %s" % (nama, uk(f.get("size", f.get("ukuran"))), tgl(f.get("created_at") or f.get("waktu")))
+    print("%s\t%s" % (f["id"], "".join(c if c.isprintable() else " " for c in label)))')
+  if [ "${#DRIVE_ID[@]}" -eq 0 ]; then
+    echo "  Belum ada backup di folder Google Drive."
+    echo "  Buat dulu lewat menu \"Buat backup penting + upload ke Google Drive\"."
+    return 1
+  fi
+}
+
+drive_daftar() {
+  printf '%sDaftar backup di Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  drive_daftar_ambil || return 1
+  local i
+  for i in "${!DRIVE_LABEL[@]}"; do printf '  %2d  %s\n' $((i+1)) "${DRIVE_LABEL[$i]}"; done
+}
+
+cetak_hasil_restore() { # cetak_hasil_restore "$json_data"
+  printf '%s' "$1" | OK="$C_HIJAU" NO="$C_MATI" KUNING="$C_KUNING" python3 -I -c 'import json,sys,os
+d=json.load(sys.stdin) or {}; e=os.environ
+print("  %sok Restore selesai.%s" % (e["OK"], e["NO"]))
+if d.get("berkas"): print("  Berkas : %s" % d["berkas"])
+if d.get("dibuat_at"): print("  Backup dibuat pada: %s" % d["dibuat_at"])
+tabel=d.get("tabel") or {}
+if isinstance(tabel,dict) and tabel:
+    b=sum(int((v or {}).get("berhasil") or 0) for v in tabel.values() if isinstance(v,dict))
+    g=sum(int((v or {}).get("gagal") or 0) for v in tabel.values() if isinstance(v,dict))
+    print("  Baris tabel: %d berhasil, %d gagal (%d tabel)" % (b, g, len(tabel)))
+m=d.get("media") or {}
+if isinstance(m,dict) and m:
+    print("  Media: %s berhasil, %s gagal" % (m.get("berhasil",0), m.get("gagal",0)))
+if d.get("tabel_diabaikan"): print("  Tabel diabaikan: %s" % ", ".join(str(t) for t in d["tabel_diabaikan"]))
+for g in (d.get("galat") or [])[:10]: print("  %s!! %s%s" % (e["KUNING"], g, e["NO"]))
+if d.get("catatan"): print("  Catatan: %s" % d["catatan"])'
+}
+
+konfirmasi_restore() { # konfirmasi tegas: harus mengetik RESTORE persis
+  local j=""
+  printf '\n  %s!! Restore menimpa data sekarang dengan isi backup (upsert:%s\n' "$C_KUNING" "$C_MATI"
+  printf '     baris yang sama diganti versi backup; data di luar backup tidak dihapus).\n'
+  printf '     Disarankan buat backup dulu (upload Drive / berkas lokal) sebelum lanjut.\n\n'
+  read -r -p "  Ketik RESTORE untuk melanjutkan (selain itu batal): " j || true
+  [ "$j" = "RESTORE" ] || { echo "  Dibatalkan."; return 1; }
+}
+
+drive_restore() {
+  local r API_TIMEOUT=900
+  printf '%sRestore dari Google Drive%s\n\n' "$C_TEBAL" "$C_MATI"
+  drive_daftar_ambil || return 1
+  pilih "Pilih backup Drive untuk di-restore" "${DRIVE_LABEL[@]}" || return 0
+  printf '  Dipilih: %s\n' "${DRIVE_LABEL[$PILIH]}"
+  konfirmasi_restore || return 0
+  echo "  Mengunduh & me-restore backup dari Drive… (jangan tutup terminal ini)"
+  r="$(api POST /backup/drive/restore "$(js "file_id=${DRIVE_ID[$PILIH]}" "konfirmasi=RESTORE")")" || return 1
+  cetak_hasil_restore "$r"
+}
+
+restore_berkas_lokal() {
+  local -a f=() label=()
+  mapfile -t f < <(ls -1t "$BK"/*.json.gz 2>/dev/null | head -15)
+  local b sz target="" r
+  for b in "${f[@]}"; do
+    sz="$(du -h "$b" 2>/dev/null | awk '{print $1}')"
+    label+=("$(basename "$b")  (${sz:-?})")
+  done
+  label+=("Ketik lokasi berkas .json.gz sendiri (mis. hasil upload scp/SFTP)...")
+  printf '%sRestore dari berkas .json.gz lokal%s\n\n' "$C_TEBAL" "$C_MATI"
+  pilih "Pilih backup penting lokal untuk di-restore" "${label[@]}" || return 0
+  if [ "$PILIH" -lt "${#f[@]}" ]; then
+    target="${f[$PILIH]}"
+  else
+    tanya target "Lokasi berkas .json.gz" ""
+    target="${target/#\~/$HOME}"
+  fi
+  [ -s "$target" ] || { echo "  Berkas tidak ditemukan atau kosong: $target"; return 0; }
+  case "$target" in
+    *.json.gz|*.gz)
+      [ "$(head -c 2 "$target" | od -An -tx1 | tr -d ' \n')" = "1f8b" ] || {
+        echo "  Berkas ini bukan gzip yang valid: $target"; return 0; } ;;
+    *.json) ;;
+    *) echo "  Format tidak didukung (pakai .json.gz backup penting): $target"; return 0 ;;
+  esac
+  printf '  Dipilih: %s\n' "$target"
+  konfirmasi_restore || return 0
+  echo "  Mengirim & me-restore berkas… (jangan tutup terminal ini)"
+  r="$(api_berkas /backup/restore "$target" application/gzip "x-kyora-konfirmasi: RESTORE" 900)" || return 1
+  cetak_hasil_restore "$r"
+}
+
+backup_lokal_buat() {
+  local berkas sz
+  printf '%sBuat backup penting ke berkas lokal%s\n\n' "$C_TEBAL" "$C_MATI"
+  printf '  Backend membuat backup penting (.json.gz: data inti + media) lalu\n'
+  printf '  berkasnya disimpan ke %s (izin 600). Ini bukan ZIP pindah server.\n\n' "$BK"
+  yakin "Buat backup penting sekarang ke $BK?" || return 0
+  echo "  Membuat & mengunduh backup… (jangan tutup terminal ini)"
+  berkas="$(api_unduh_berkas /backup/buat "$BK" '{}')" || return 1
+  sz="$(du -h "$berkas" 2>/dev/null | awk '{print $1}')"
+  printf '  %sok Backup tersimpan: %s (%s)%s\n' "$C_HIJAU" "$berkas" "${sz:-?}" "$C_MATI"
+}
+
+menu_backup_drive() {
+  while pilih "Backup penting & Google Drive" \
+      "Status koneksi Google Drive" \
+      "Buat backup penting + upload ke Google Drive" \
+      "Daftar backup di Google Drive" \
+      "Restore dari Google Drive" \
+      "Restore dari berkas .json.gz lokal" \
+      "Buat backup penting ke berkas lokal ($BK)"; do
+    case "$PILIH" in
+      0) drive_status ;;
+      1) drive_upload ;;
+      2) drive_daftar ;;
+      3) drive_restore ;;
+      4) restore_berkas_lokal ;;
+      5) backup_lokal_buat ;;
+    esac
+    jeda
+  done
+}
+
 menu_database() {
   while pilih "Database & Backup" \
       "Backup pintar penuh sekarang (verifikasi SHA-256)" \
@@ -1559,6 +1835,7 @@ menu_database() {
       "Daftar backup" \
       "Periksa & verifikasi isi backup ZIP" \
       "Pulihkan dari backup (ZIP / dump / path sendiri)" \
+      "Backup penting & Google Drive" \
       "Panduan pindah server (perintah siap salin)" \
       "Jalankan SQL (Postgres)" \
       "Jalankan SQL (sqld: chat, gift, transaksi)" \
@@ -1573,14 +1850,15 @@ menu_database() {
       2) daftar_backup ;;
       3) cek_backup ;;
       4) pulihkan_postgres ;;
-      5) info_pindah_server ;;
-      6) jalankan_sql Postgres ;;
-      7) jalankan_sql sqld ;;
-      8) jalankan_berkas_sql ;;
-      9) dc exec db psql -U postgres -d postgres ;;
-      10) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20" ;;
-      11) bash "$DIR/media.sh" ;;
-      12) sql_jalan ;;
+      5) menu_backup_drive ;;
+      6) info_pindah_server ;;
+      7) jalankan_sql Postgres ;;
+      8) jalankan_sql sqld ;;
+      9) jalankan_berkas_sql ;;
+      10) dc exec db psql -U postgres -d postgres ;;
+      11) sql_pg "SELECT relname AS tabel, n_live_tup AS perkiraan_baris, pg_size_pretty(pg_total_relation_size(relid)) AS ukuran FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 20" ;;
+      12) bash "$DIR/media.sh" ;;
+      13) sql_jalan ;;
     esac
     jeda
   done
@@ -2002,6 +2280,15 @@ if [ "$LANGSUNG_LIMIT" = 1 ]; then
   [ -t 0 ] && [ -t 1 ] || { echo "Menu perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }
   hitung_lebar
   limit_gift
+  exit $?
+fi
+
+# Pintasan dari start.sh: ./start.sh --backup-drive → langsung ke menu Backup penting & Google Drive.
+if [ "$LANGSUNG_BACKUP_DRIVE" = 1 ]; then
+  [ -t 0 ] && [ -t 1 ] || { echo "Menu perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }
+  hitung_lebar
+  siapkan_panel
+  menu_backup_drive
   exit $?
 fi
 

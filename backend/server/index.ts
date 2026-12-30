@@ -7911,11 +7911,17 @@ async function samaAmanRahasia(a: string, b: string): Promise<boolean> {
 //   skip_seek_samples, clan_activity, clan_notifications, clan_announcements,
 //   clan_admin_audit, global_reads/poll_votes/reactions, token Drive, dan rahasia env.
 //
-// Google Drive (OAuth server-side, scope `drive.file`): refresh token disimpan
-// TERENKRIPSI AES-256-GCM di `public.backup_drive_token` dengan kunci turunan
-// `KYORA_BACKUP_SECRET`. Tanpa env lengkap, endpoint Drive membalas 503 yang jelas.
+// Google Drive (scope `drive.file`): Developer ketuk Login Google di aplikasi,
+// server auth code-nya ditukar server jadi refresh token yang disimpan TERENKRIPSI
+// AES-256-GCM di `public.backup_drive_token` dengan kunci turunan
+// `KYORA_BACKUP_SECRET`. Client ID memakai client login Google yang sama, jadi
+// konfigurasi wajib di server tinggal `KYORA_GOOGLE_DRIVE_CLIENT_SECRET` +
+// `KYORA_BACKUP_SECRET` (redirect URI hanya untuk jalur consent browser lama).
+// Tanpa secret lengkap, endpoint Drive membalas 503 yang jelas.
 
-const DRIVE_CLIENT_ID = Deno.env.get("KYORA_GOOGLE_DRIVE_CLIENT_ID") ?? "";
+// Sama dengan client login Google aplikasi kecuali ditimpa env khusus Drive.
+const DRIVE_CLIENT_ID = Deno.env.get("KYORA_GOOGLE_DRIVE_CLIENT_ID") ||
+  GOOGLE_CLIENT_ID;
 const DRIVE_CLIENT_SECRET = Deno.env.get("KYORA_GOOGLE_DRIVE_CLIENT_SECRET") ?? "";
 const DRIVE_REDIRECT_URI = Deno.env.get("KYORA_GOOGLE_DRIVE_REDIRECT_URI") ?? "";
 const BACKUP_SECRET = Deno.env.get("KYORA_BACKUP_SECRET") ?? "";
@@ -8630,9 +8636,8 @@ async function uraiBadanRestore(
 
 function driveBelumLengkap(): string[] {
   const kurang: string[] = [];
-  if (!DRIVE_CLIENT_ID) kurang.push("KYORA_GOOGLE_DRIVE_CLIENT_ID");
+  // Client ID jatuh ke client login Google; redirect URI hanya jalur browser lama.
   if (!DRIVE_CLIENT_SECRET) kurang.push("KYORA_GOOGLE_DRIVE_CLIENT_SECRET");
-  if (!DRIVE_REDIRECT_URI) kurang.push("KYORA_GOOGLE_DRIVE_REDIRECT_URI");
   if (!BACKUP_SECRET) kurang.push("KYORA_BACKUP_SECRET");
   return kurang;
 }
@@ -8849,6 +8854,73 @@ async function folderDrive(): Promise<string> {
   return id;
 }
 
+/**
+ * Tukar authorization code Google jadi refresh token. Jalur aplikasi
+ * (server auth code dari Login Google) tanpa `redirect_uri`; jalur consent
+ * browser lama wajib mengirim redirect URI yang sama seperti saat /mulai.
+ */
+async function tukarCodeDrive(code: string, redirectUri = ""): Promise<string> {
+  const body = new URLSearchParams({
+    code,
+    client_id: DRIVE_CLIENT_ID,
+    client_secret: DRIVE_CLIENT_SECRET,
+    grant_type: "authorization_code",
+  });
+  if (redirectUri) body.set("redirect_uri", redirectUri);
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    signal: AbortSignal.timeout(20_000),
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok || !data.refresh_token) {
+    throw new GalatBackup(
+      502,
+      "Google tidak memberikan refresh token. Ketuk Login Google lagi di panel " +
+        "Backup; bila tetap gagal, putuskan akses Kyora di akun Google lalu ulangi.",
+    );
+  }
+  return String(data.refresh_token);
+}
+
+/**
+ * Simpan refresh token Drive TERENKRIPSI (satu baris, menggantikan koneksi
+ * lama), lalu isi email akun Drive + siapkan folder `Kyora Backup`.
+ * Kegagalan email/folder tidak membatalkan koneksi. Mengembalikan email Drive.
+ */
+async function simpanKoneksiDrive(
+  refreshToken: string,
+  olehEmail: string,
+): Promise<string> {
+  await siapkanSkemaBackup();
+  const encToken = await enkripsiRahasia(refreshToken);
+  await dbMedia(async (db) =>
+    await db`
+      INSERT INTO public.backup_drive_token (id, refresh_token_enc, email, folder_id, connected_by, updated_at)
+      VALUES (1, ${encToken}, '', '', ${olehEmail}, now())
+      ON CONFLICT (id) DO UPDATE SET
+        refresh_token_enc = EXCLUDED.refresh_token_enc, email = '',
+        folder_id = '', connected_by = EXCLUDED.connected_by, updated_at = now()`);
+  cacheAksesDrive = null;
+  let emailDrive = "";
+  try {
+    const tentang = await driveApi("about?fields=user(emailAddress,displayName)");
+    emailDrive = String(tentang.user?.emailAddress ?? "");
+    if (emailDrive) {
+      await dbMedia(async (db) =>
+        await db`UPDATE public.backup_drive_token SET email = ${emailDrive} WHERE id = 1`);
+    }
+    await folderDrive();
+  } catch { /* status akan menampilkannya nanti */ }
+  await catatBackup(
+    "drive_hubung",
+    olehEmail,
+    emailDrive ? { drive_email: emailDrive } : {},
+  );
+  return emailDrive;
+}
+
 async function uploadBackupKeDrive(
   namaBerkas: string,
   gzip: Uint8Array,
@@ -8977,15 +9049,19 @@ function halamanCallbackDrive(judul: string, isi: string, status = 200): Respons
  *   POST /backup/restore              (Developer) badan gzip/JSON backup,
  *                                     header `x-kyora-konfirmasi: RESTORE`
  *   GET  /backup/drive/status         (Developer) konfigurasi + koneksi Drive
- *   POST /backup/drive/mulai          (Developer) -> {url} consent Google
+ *   POST /backup/drive/hubung         (Developer) {code} server auth code dari
+ *                                     Login Google di aplikasi -> status terhubung
+ *   POST /backup/drive/mulai          (Developer) -> {url} consent browser lama
+ *                                     (cadangan; butuh redirect URI di server)
  *   GET  /backup/drive/callback       (publik, dijaga state OAuth) halaman HTML
  *   POST /backup/drive/putuskan       (Developer) cabut + hapus token Drive
  *   POST /backup/drive/upload         (Developer) buat backup lalu upload ke Drive
  *   GET  /backup/drive/daftar         (Developer) daftar berkas di folder Drive
  *   POST /backup/drive/unduh          (Developer) {file_id} -> berkas .json.gz
  *   POST /backup/drive/restore        (Developer) {file_id, konfirmasi:"RESTORE"}
- * Alias panel aplikasi: GET /admin/backup/status, GET /admin/backup/drive/login,
- *   POST /admin/backup/drive/putus, POST /admin/backup/buat (buat + upload bila Drive
+ * Alias panel aplikasi: GET /admin/backup/status,
+ *   POST /admin/backup/drive/hubung {code}, GET /admin/backup/drive/login (browser
+ *   lama), POST /admin/backup/drive/putus, POST /admin/backup/buat (buat + upload bila Drive
  *   terhubung -> {nama,ukuran,waktu,terupload_drive}), GET /admin/backup/drive/daftar
  *   (-> {items:[{id,nama,ukuran,waktu}]}), POST /admin/backup/drive/restore {id}
  *   (konfirmasi dialog di klien).
@@ -9001,6 +9077,7 @@ async function tanganiRuteBackup(
   if (aliasAdmin) {
     const peta: Record<string, string> = {
       "/admin/backup/status": "/backup/drive/status",
+      "/admin/backup/drive/hubung": "/backup/drive/hubung",
       "/admin/backup/drive/login": "/backup/drive/mulai",
       "/admin/backup/drive/putus": "/backup/drive/putuskan",
       "/admin/backup/drive/daftar": "/backup/drive/daftar",
@@ -9015,6 +9092,13 @@ async function tanganiRuteBackup(
     // state bertanda tangan + nonce sekali pakai yang dibuat Developer saat /mulai.
     if (path === "/backup/drive/callback" && method === "GET") {
       wajibDriveSiap();
+      if (!DRIVE_REDIRECT_URI) {
+        return halamanCallbackDrive(
+          "Google Drive tidak terhubung",
+          "Login Google Drive sekarang dari aplikasi Kyora: buka panel Backup lalu ketuk Login Google.",
+          409,
+        );
+      }
       const galatGoogle = q.get("error") ?? "";
       if (galatGoogle) {
         return halamanCallbackDrive(
@@ -9037,48 +9121,8 @@ async function tanganiRuteBackup(
           403,
         );
       }
-      const res = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        signal: AbortSignal.timeout(20_000),
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: DRIVE_CLIENT_ID,
-          client_secret: DRIVE_CLIENT_SECRET,
-          redirect_uri: DRIVE_REDIRECT_URI,
-          grant_type: "authorization_code",
-        }),
-      });
-      const data: any = await res.json().catch(() => ({}));
-      if (!res.ok || !data.refresh_token) {
-        return halamanCallbackDrive(
-          "Google Drive tidak terhubung",
-          "Google tidak memberikan refresh token. Putuskan akses Kyora di akun Google " +
-            "lalu hubungkan lagi dari aplikasi.",
-          502,
-        );
-      }
-      await siapkanSkemaBackup();
-      const encToken = await enkripsiRahasia(String(data.refresh_token));
-      await dbMedia(async (db) =>
-        await db`
-          INSERT INTO public.backup_drive_token (id, refresh_token_enc, email, folder_id, connected_by, updated_at)
-          VALUES (1, ${encToken}, '', '', ${siapa.email}, now())
-          ON CONFLICT (id) DO UPDATE SET
-            refresh_token_enc = EXCLUDED.refresh_token_enc, email = '',
-            folder_id = '', connected_by = EXCLUDED.connected_by, updated_at = now()`);
-      cacheAksesDrive = null;
-      // Email akun Drive + folder disiapkan sekalian; kegagalannya tidak membatalkan koneksi.
-      try {
-        const tentang = await driveApi("about?fields=user(emailAddress,displayName)");
-        const emailDrive = String(tentang.user?.emailAddress ?? "");
-        if (emailDrive) {
-          await dbMedia(async (db) =>
-            await db`UPDATE public.backup_drive_token SET email = ${emailDrive} WHERE id = 1`);
-        }
-        await folderDrive();
-      } catch { /* status akan menampilkannya nanti */ }
-      await catatBackup("drive_hubung", siapa.email, {});
+      const refreshToken = await tukarCodeDrive(code, DRIVE_REDIRECT_URI);
+      await simpanKoneksiDrive(refreshToken, siapa.email);
       return halamanCallbackDrive(
         "Google Drive terhubung",
         "Backup Kyora sekarang bisa di-upload ke folder Kyora Backup. Kembali ke aplikasi Kyora.",
@@ -9210,9 +9254,41 @@ async function tanganiRuteBackup(
       });
     }
 
+    if (path === "/backup/drive/hubung" && method === "POST") {
+      wajibDeveloper();
+      wajibDriveSiap();
+      const payload = await bacaJsonKecil(req);
+      const code = String(payload?.code ?? "").trim();
+      if (!code) {
+        throw new GalatBackup(
+          400,
+          "Kode login Google kosong. Ketuk Login Google di panel Backup lalu coba lagi.",
+        );
+      }
+      // Server auth code dari aplikasi ditukar tanpa redirect_uri.
+      const refreshToken = await tukarCodeDrive(code);
+      const emailDrive = await simpanKoneksiDrive(refreshToken, who.email);
+      return ok({
+        ok: true,
+        terkonfigurasi: true,
+        konfigurasi_siap: true,
+        terhubung: true,
+        drive_terhubung: true,
+        email: emailDrive,
+        drive_email: emailDrive,
+        folder: DRIVE_FOLDER_NAMA,
+      });
+    }
+
     if (path === "/backup/drive/mulai" && (method === "POST" || (aliasAdmin && method === "GET"))) {
       wajibDeveloper();
       wajibDriveSiap();
+      if (!DRIVE_REDIRECT_URI) {
+        throw new GalatBackup(
+          409,
+          "Login Google Drive sekarang dari aplikasi Kyora: buka panel Backup lalu ketuk Login Google.",
+        );
+      }
       await bacaJsonKecil(req).catch(() => ({}));
       const state = await buatStateDrive(who);
       const url = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({

@@ -1709,25 +1709,27 @@ class CloudApi {
   /* ------------------------------------------------- Backup developer ---- */
 
   // Panel Backup khusus Developer/Admin: backup dibuat & direstore di
-  // server, salinannya disimpan di Google Drive yang terhubung lewat
-  // OAuth (consent dibuka di browser, token tidak pernah singgah di app).
+  // server, salinannya disimpan di Google Drive yang dihubungkan lewat
+  // Login Google di aplikasi. Aplikasi hanya mengirim server auth code
+  // sekali pakai; token Drive tidak pernah singgah di app.
 
   Future<StatusBackup> backupStatus() async => StatusBackup.fromJson(
     objectOf((await call('GET', '/admin/backup/status'))['data']),
   );
 
-  /// URL consent Google untuk menghubungkan Drive; dibuka di browser.
-  Future<String> backupDriveLoginUrl() async {
-    final url = textOf(
-      objectOf((await call('GET', '/admin/backup/drive/login'))['data'])['url'],
-    );
-    if (url.isEmpty) {
-      throw const AppFailure(
-        'Server tidak mengembalikan tautan login Google Drive.',
+  /// Hubungkan Drive dari server auth code hasil Login Google di app.
+  /// Server menukarnya jadi refresh token terenkripsi di server dan
+  /// membalas status terhubung + email akun Drive.
+  Future<StatusBackup> backupDriveHubung(String code) async =>
+      StatusBackup.fromJson(
+        objectOf(
+          (await call(
+            'POST',
+            '/admin/backup/drive/hubung',
+            body: {'code': code},
+          ))['data'],
+        ),
       );
-    }
-    return url;
-  }
 
   Future<void> backupDrivePutus() =>
       call('POST', '/admin/backup/drive/putus');
@@ -2006,8 +2008,8 @@ class StatusBackup {
   /// Email akun Drive yang terhubung, kosong bila belum terhubung.
   final String email;
 
-  /// `false` = kredensial OAuth Drive di server belum lengkap, login
-  /// Drive belum bisa dimulai dari aplikasi.
+  /// `false` = secret Drive/backup di server belum diisi, Login Google
+  /// untuk Drive belum bisa dimulai dari aplikasi.
   final bool konfigurasiSiap;
 }
 

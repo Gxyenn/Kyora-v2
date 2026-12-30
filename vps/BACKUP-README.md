@@ -137,12 +137,32 @@ push, dan cache **tidak** ikut. Restore bersifat upsert idempoten (data yang tid
 ada di backup tidak dihapus) dan butuh konfirmasi `RESTORE` di aplikasi.
 
 Berkas itu bisa diunduh ke HP, atau di-upload ke folder **Kyora Backup** di Google
-Drive dan di-restore langsung dari sana. Konfigurasi Drive (OAuth server-side,
-scope `drive.file`) ada di `vps/.env.example`: isi
-`KYORA_GOOGLE_DRIVE_CLIENT_ID`, `KYORA_GOOGLE_DRIVE_CLIENT_SECRET`,
-`KYORA_GOOGLE_DRIVE_REDIRECT_URI` (persis
-`<PUBLIC_URL>/functions/v1/kyora/backup/drive/callback`, wajib HTTPS/domain dan
-didaftarkan sama persis di Google Cloud Console), dan `KYORA_BACKUP_SECRET`
-(rahasia acak panjang; mengenkripsi refresh token Drive di database). Tanpa env
-lengkap endpoint Drive membalas 503 "belum dikonfigurasi"; backup unduh/restore
-berkas tetap jalan. Migrasi tabelnya: `20270217_kyora_backup_drive`.
+Drive dan di-restore langsung dari sana.
+
+### Login Google saja (dari aplikasi)
+
+Developer cukup membuka panel **Backup** di aplikasi lalu mengetuk **Login Google**
+sekali: akun Google yang sama dengan login aplikasi diminta izin tambahan
+`drive.file`, server auth code-nya ditukar backend dan refresh token disimpan
+terenkripsi di database. Tidak ada lagi langkah OAuth manual/browser dan tidak
+perlu redirect URI.
+
+Konfigurasi sekali di server (`vps/.env`, lihat `vps/.env.example`): aktifkan
+Google Drive API di Google Cloud Console, lalu isi
+`KYORA_GOOGLE_DRIVE_CLIENT_SECRET` (secret OAuth client Web yang sama dengan
+login Google; client ID-nya otomatis memakai client login) dan
+`KYORA_BACKUP_SECRET` (rahasia acak panjang; mengenkripsi refresh token Drive —
+menggantinya memutus koneksi Drive), lalu restart backend. Tanpa dua env itu
+endpoint Drive membalas 503 "belum dikonfigurasi"; backup unduh/restore berkas
+tetap jalan. Jalur browser lama (`KYORA_GOOGLE_DRIVE_REDIRECT_URI` + callback)
+tetap tersedia sebagai cadangan bila redirect URI diisi. Migrasi tabelnya:
+`20270217_kyora_backup_drive`.
+
+### Menu start.sh
+
+Di VPS: `./start.sh --backup-drive` (atau panel → **Database & Backup** →
+**Backup penting & Google Drive**) berisi status koneksi Drive, buat backup
+penting + upload ke Drive, daftar backup Drive, restore dari Drive, restore
+dari berkas `.json.gz` lokal, dan buat backup penting ke berkas lokal
+(`~/backup`). Restore wajib mengetik `RESTORE`. Login Google Drive-nya sendiri
+tetap dari aplikasi sebagai Developer, bukan dari CLI.

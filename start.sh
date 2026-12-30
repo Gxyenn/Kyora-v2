@@ -39,6 +39,10 @@
 #      ./start.sh --kyrstal              buka menu gift Kyrstal
 #      ./start.sh --kyrstal 12345 500    kirim 500 Kyrstal ke ID publik 12345 (tetap konfirmasi)
 #
+#  Backup penting & Google Drive (server sudah terpasang):
+#      ./start.sh --backup-drive         buka menu status/upload/daftar/restore Drive
+#                                        (login Google dari aplikasi, bukan dari CLI)
+#
 #  Limit stiker & foto chat (ditulis ke .env, backend dinyalakan ulang):
 #      ./start.sh --stiker-maks 30 --foto-harian 10
 #      stiker maks per akun (URL di server) · foto chat maks per akun per hari (reset 00.00 WIB)
@@ -673,6 +677,10 @@ while [ $# -gt 0 ]; do
       [ -f "$VPS/panel.sh" ] || { echo "  vps/panel.sh tidak ditemukan di $ROOT." >&2; exit 1; }
       [ -t 0 ] && [ -t 1 ] || { echo "  Menu perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }
       exec bash "$VPS/panel.sh" --limit ;;
+    --backup-drive)
+      [ -f "$VPS/panel.sh" ] || { echo "  vps/panel.sh tidak ditemukan di $ROOT." >&2; exit 1; }
+      [ -t 0 ] && [ -t 1 ] || { echo "  Menu perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }
+      exec bash "$VPS/panel.sh" --backup-drive ;;
     --kyrstal|--gift-kyrstal)
       [ -f "$VPS/panel.sh" ] || { echo "  vps/panel.sh tidak ditemukan di $ROOT." >&2; exit 1; }
       [ -t 0 ] && [ -t 1 ] || { echo "  Gift Kyrstal perlu terminal interaktif (jalankan lewat ssh)." >&2; exit 1; }

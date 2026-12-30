@@ -11,9 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeCloud extends CloudApi {
   _FakeCloud(this.status) : super(baseUrl: 'https://x.test', appToken: 't');
 
-  final StatusBackup status;
+  StatusBackup status;
   int statusCalls = 0;
-  int loginCalls = 0;
+  int hubungCalls = 0;
+  String? hubungCode;
   String? restoredId;
 
   @override
@@ -23,9 +24,15 @@ class _FakeCloud extends CloudApi {
   }
 
   @override
-  Future<String> backupDriveLoginUrl() async {
-    loginCalls++;
-    return 'https://accounts.google.test/consent';
+  Future<StatusBackup> backupDriveHubung(String code) async {
+    hubungCalls++;
+    hubungCode = code;
+    status = const StatusBackup(
+      terhubung: true,
+      email: 'dev@kyora.test',
+      konfigurasiSiap: true,
+    );
+    return status;
   }
 
   @override
@@ -42,6 +49,14 @@ class _FakeCloud extends CloudApi {
   Future<void> backupDriveRestore(String id) async => restoredId = id;
 }
 
+class _FakeApp extends AppState {
+  _FakeApp(super.preferences, {required super.cloud});
+
+  @override
+  Future<StatusBackup> hubungkanDriveBackup() =>
+      cloud.backupDriveHubung('kode-uji');
+}
+
 Future<_FakeCloud> _mount(
   WidgetTester tester, {
   required Map<String, dynamic> user,
@@ -51,7 +66,7 @@ Future<_FakeCloud> _mount(
   FlutterSecureStorage.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final cloud = _FakeCloud(status);
-  final app = AppState(prefs, cloud: cloud)..user = UserProfile.fromJson(user);
+  final app = _FakeApp(prefs, cloud: cloud)..user = UserProfile.fromJson(user);
   addTearDown(app.dispose);
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1;
@@ -125,7 +140,39 @@ void main() {
     expect(cloud.statusCalls, 0);
   });
 
-  testWidgets('konfigurasi belum lengkap: login Drive mati', (tester) async {
+  testWidgets(
+    'belum terhubung: Login Google sekali ketuk menghubungkan Drive',
+    (tester) async {
+      final cloud = await _mount(
+        tester,
+        user: {'id': 'dev', 'email': 'dev@kyora.test', 'is_developer': true},
+        status: const StatusBackup(
+          terhubung: false,
+          email: '',
+          konfigurasiSiap: true,
+        ),
+      );
+
+      expect(find.text('Belum terhubung'), findsWidgets);
+      expect(find.text('Login Google'), findsOneWidget);
+      await tester.tap(find.text('Login Google'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(cloud.hubungCalls, 1);
+      expect(cloud.hubungCode, 'kode-uji');
+      expect(
+        find.text('Google Drive terhubung sebagai dev@kyora.test.'),
+        findsOneWidget,
+      );
+      expect(find.text('Terhubung'), findsOneWidget);
+      expect(find.text('dev@kyora.test'), findsOneWidget);
+      expect(find.text('Putuskan Drive'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets('konfigurasi belum lengkap: Login Google mati', (tester) async {
     final cloud = await _mount(
       tester,
       user: {'id': 'admin', 'email': 'admin@kyora.test', 'role': 'admin'},
@@ -138,9 +185,10 @@ void main() {
 
     expect(find.text('Konfigurasi belum lengkap'), findsOneWidget);
     expect(find.text('Konfigurasi belum lengkap di server'), findsOneWidget);
-    expect(find.text('Login Google Drive'), findsOneWidget);
-    await tester.tap(find.text('Login Google Drive'));
+    expect(find.textContaining('diisi sekali'), findsOneWidget);
+    expect(find.text('Login Google'), findsOneWidget);
+    await tester.tap(find.text('Login Google'));
     await tester.pump();
-    expect(cloud.loginCalls, 0);
+    expect(cloud.hubungCalls, 0);
   });
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
-import '../../core/system_controls.dart';
 import '../../data/cloud_api.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
@@ -11,16 +10,16 @@ import '../widgets/common.dart';
 
 /// Panel Backup — khusus Developer/Admin (pola staf yang sama dengan
 /// Masukan pengguna di Pengaturan). Backup dibuat & direstore di server;
-/// salinannya disimpan di Google Drive yang dihubungkan lewat consent
-/// browser, jadi token Drive tidak pernah singgah di aplikasi.
+/// salinannya disimpan di Google Drive yang dihubungkan lewat Login
+/// Google sekali ketuk di aplikasi, jadi token Drive tidak pernah
+/// singgah di aplikasi.
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
   @override
   State<BackupScreen> createState() => _BackupScreenState();
 }
 
-class _BackupScreenState extends State<BackupScreen>
-    with WidgetsBindingObserver {
+class _BackupScreenState extends State<BackupScreen> {
   StatusBackup? _status;
   List<ItemBackup> _daftar = const [];
   bool _memuat = true;
@@ -43,22 +42,7 @@ class _BackupScreenState extends State<BackupScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _muat();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Kembali dari browser consent Google: status Drive mungkin berubah.
-    if (state == AppLifecycleState.resumed && !_memuat && _sibuk == null) {
-      _muat(senyap: true);
-    }
   }
 
   Future<void> _muat({bool senyap = false}) async {
@@ -123,15 +107,15 @@ class _BackupScreenState extends State<BackupScreen>
   }
 
   Future<void> _loginDrive() => _jalankan('login', () async {
-    final url = await context.read<AppState>().cloud.backupDriveLoginUrl();
-    final terbuka = await SystemControls.openUrl(url);
+    final status = await context.read<AppState>().hubungkanDriveBackup();
     if (!mounted) return;
     message(
       context,
-      terbuka
-          ? 'Selesaikan login Google Drive di browser, lalu kembali ke Kyora.'
-          : 'Browser tidak bisa dibuka. Coba lagi dari HP ini.',
+      status.email.isEmpty
+          ? 'Google Drive terhubung.'
+          : 'Google Drive terhubung sebagai ${status.email}.',
     );
+    await _muat(senyap: true);
   });
 
   Future<void> _buatBackup() => _jalankan('buat', () async {
@@ -281,10 +265,11 @@ class _BackupScreenState extends State<BackupScreen>
     final penjelasan = status.terhubung
         ? 'Backup baru akan diupload ke akun Drive ini.'
         : !status.konfigurasiSiap
-        ? 'Login Drive belum bisa dimulai. Lengkapi konfigurasi Google '
-              'Drive di server dulu, lalu muat ulang panel ini.'
-        : 'Hubungkan akun Google Drive untuk menyimpan salinan backup '
-              'di luar server.';
+        ? 'Login Google belum bisa dimulai. Secret Google Drive & '
+              'backup di server perlu diisi sekali, lalu muat ulang '
+              'panel ini.'
+        : 'Ketuk Login Google untuk menghubungkan akun Drive dan '
+              'menyimpan salinan backup di luar server.';
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -373,8 +358,7 @@ class _BackupScreenState extends State<BackupScreen>
             )
           else
             _Tombol(
-              label: 'Login Google Drive',
-              ikon: KyoraIcons.openInNew,
+              label: 'Login Google',
               utama: true,
               sibuk: _sibuk == 'login',
               onTap: _sibuk == null && status.konfigurasiSiap

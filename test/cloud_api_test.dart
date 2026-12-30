@@ -353,8 +353,9 @@ void main() {
           '/admin/backup/status' =>
             '{"data":{"drive_terhubung":true,'
                 '"drive_email":"dev@kyora.test","konfigurasi_siap":true}}',
-          '/admin/backup/drive/login' =>
-            '{"data":{"url":"https://accounts.google.test/consent"}}',
+          '/admin/backup/drive/hubung' =>
+            '{"data":{"drive_terhubung":true,'
+                '"drive_email":"dev@kyora.test","konfigurasi_siap":true}}',
           '/admin/backup/buat' =>
             '{"data":{"nama":"kyora-2026-12-31.zip","ukuran":1468006,'
                 '"waktu":"2026-12-31T00:40:00Z","terupload_drive":true}}',
@@ -370,10 +371,10 @@ void main() {
     expect(status.terhubung, true);
     expect(status.email, 'dev@kyora.test');
     expect(status.konfigurasiSiap, true);
-    expect(
-      await api.backupDriveLoginUrl(),
-      'https://accounts.google.test/consent',
-    );
+    final terhubung = await api.backupDriveHubung('kode-uji');
+    expect(terhubung.terhubung, true);
+    expect(terhubung.email, 'dev@kyora.test');
+    expect(terhubung.konfigurasiSiap, true);
     final hasil = await api.backupBuat();
     expect(hasil.nama, 'kyora-2026-12-31.zip');
     expect(hasil.ukuran, 1468006);
@@ -385,7 +386,7 @@ void main() {
     await api.backupDrivePutus();
     expect(seen, [
       'GET /admin/backup/status ',
-      'GET /admin/backup/drive/login ',
+      'POST /admin/backup/drive/hubung {"code":"kode-uji"}',
       'POST /admin/backup/buat {}',
       'GET /admin/backup/drive/daftar ',
       'POST /admin/backup/drive/restore {"id":"drive-1"}',
