@@ -4,6 +4,7 @@ import '../../core/title_pref.dart';
 import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'cahaya_soft.dart';
 import 'common.dart';
 
 /// Kartu sorotan Beranda versi Kyora: poster berpotongan miring, pita nomor
@@ -136,10 +137,15 @@ class KartuSorotan extends StatelessWidget {
                                 Expanded(
                                   child: _Angka('SKOR', '★ ${anime.score}'),
                                 ),
-                              const Icon(
-                                KyoraIcons.playArrow,
-                                color: K.text,
-                                size: 24,
+                              CahayaSoft(
+                                warna: K.accent,
+                                intensitas: .8,
+                                sebaran: 12,
+                                child: const Icon(
+                                  KyoraIcons.playArrow,
+                                  color: K.text,
+                                  size: 24,
+                                ),
                               ),
                             ],
                           ),
@@ -389,15 +395,21 @@ class GenrePilihan extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Genre Pilihan',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: K.text,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                    CahayaSoft(
+                      warna: K.accent,
+                      intensitas: .55,
+                      sebaran: 18,
+                      posisi: const Alignment(-.55, 0),
+                      child: const Text(
+                        'Genre Pilihan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: K.text,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
                       ),
                     ),
                     Text(
@@ -528,14 +540,23 @@ class _UbinGenre extends StatelessWidget {
                 child: Row(
                   spacing: 8,
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .22),
-                        borderRadius: BorderRadius.circular(10),
+                    CahayaSoft(
+                      warna: Colors.white,
+                      intensitas: .7,
+                      sebaran: 12,
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          gaya.ikon,
+                          size: 18,
+                          color: Colors.white,
+                        ),
                       ),
-                      child: Icon(gaya.ikon, size: 18, color: Colors.white),
                     ),
                     Expanded(
                       child: Text(

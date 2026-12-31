@@ -11,6 +11,7 @@ import '../widgets/warna_nama.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/beranda_pilihan.dart';
+import '../widgets/cahaya_soft.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_kyora.dart';
 import '../widgets/lencana_vip.dart';
@@ -456,15 +457,25 @@ class _JudulSeksi extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
-            judul,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: K.text,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            // Cahaya aksen samar berkumpul di awal judul seksi.
+            child: CahayaSoft(
+              warna: K.accent,
+              intensitas: .55,
+              sebaran: 18,
+              posisi: const Alignment(-.55, 0),
+              child: Text(
+                judul,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: K.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
             ),
           ),
         ),
@@ -605,63 +616,73 @@ class _PremiumBanner extends StatelessWidget {
         : habis
         ? 'Aktifkan'
         : 'Beli';
-    return Material(
-      color: K.surface,
-      borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-          child: Row(
-            children: [
-              const LencanaVip(besar: true),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      judulBanner,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: K.text,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    for (final teks in [baris, ajakan])
+    // Cahaya warna lencana VIP berkumpul di kiri, memudar ke kanan.
+    return CahayaSoft(
+      warna: K.action,
+      intensitas: .75,
+      sebaran: 22,
+      posisi: const Alignment(-.72, 0),
+      child: Material(
+        color: K.surface,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Row(
+              children: [
+                const LencanaVip(besar: true),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        teks,
+                        judulBanner,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: K.muted, fontSize: 11.5),
+                        style: const TextStyle(
+                          color: K.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  gradient: K.primaryBrush,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Text(
-                  tombol,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                      const SizedBox(height: 3),
+                      for (final teks in [baris, ajakan])
+                        Text(
+                          teks,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: K.muted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: K.primaryBrush,
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: Text(
+                    tombol,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -848,7 +869,8 @@ class _TombolHeaderState extends State<_TombolHeader> {
   );
 }
 
-/// Hero bergiliran — port `PopularHeroCarousel` & `FeaturedBrowseCard` Kotlin.
+/// Hero bergiliran — port `PopularHeroCarousel` dan
+/// `FeaturedBrowseCard` Kotlin.
 class _PopularHeroCarousel extends StatefulWidget {
   const _PopularHeroCarousel({required this.items, required this.onOpen});
   final List<Anime> items;

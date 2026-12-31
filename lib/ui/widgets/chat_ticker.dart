@@ -8,6 +8,7 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
+import 'cahaya_soft.dart';
 import 'common.dart';
 import '../kyora_icons.dart';
 
@@ -140,7 +141,13 @@ class _ChatTickerState extends State<ChatTicker> {
           child: Row(
             children: [
               const SizedBox(width: 10),
-              _ikon(),
+              // Cahaya mengikuti warna ikon chat (aksen pekat).
+              CahayaSoft(
+                warna: K.action,
+                intensitas: .9,
+                sebaran: 10,
+                child: _ikon(),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: _pesan.isEmpty && !_pernahMuat

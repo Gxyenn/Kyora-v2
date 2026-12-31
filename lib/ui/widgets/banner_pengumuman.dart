@@ -8,6 +8,7 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'cahaya_soft.dart';
 import 'common.dart';
 
 /// Pengumuman terbaru di Beranda. Diketuk membuka halaman Pengumuman.
@@ -115,19 +116,12 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
     final radius = BorderRadius.circular(22);
     return Padding(
       padding: const EdgeInsets.only(bottom: K.space16),
-      child: DecoratedBox(
-        // Cahaya lembut di sekitar kartu, lebih terang saat ada yang baru.
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(
-              color: K.accent.withValues(alpha: baru ? .24 : .12),
-              blurRadius: 22,
-              spreadRadius: -6,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
+      // Cahaya aksen di sekitar kartu, lebih terang saat ada yang baru.
+      child: CahayaSoft(
+        warna: K.accent,
+        intensitas: baru ? 1 : .7,
+        sebaran: 24,
+        posisi: const Alignment(-.72, 0),
         child: Material(
           color: Colors.transparent,
           borderRadius: radius,
@@ -170,17 +164,22 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: K.accent.withValues(alpha: .24),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Icon(
-                            KyoraIcons.campaign,
-                            color: K.text,
-                            size: 24,
+                        CahayaSoft(
+                          warna: K.accent,
+                          intensitas: .8,
+                          sebaran: 14,
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: K.accent.withValues(alpha: .24),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Icon(
+                              KyoraIcons.campaign,
+                              color: K.text,
+                              size: 24,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),

@@ -10,6 +10,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/podium_papan.dart';
 import '../widgets/pratinjau_papan.dart';
+import '../widgets/cahaya_soft.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
@@ -429,77 +430,83 @@ class _KartuMenu extends StatelessWidget {
     label: menu.judul,
     child: _Tekan(
       onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: SizedBox(
-          height: 132,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [menu.warna, menu.warna2],
+      // Cahaya halus mengikuti warna kartu, muat di jarak antar kartu.
+      child: CahayaSoft(
+        warna: menu.warna,
+        intensitas: .7,
+        sebaran: 12,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: SizedBox(
+            height: 132,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [menu.warna, menu.warna2],
+                ),
               ),
-            ),
-            child: AnimatedBuilder(
-              animation: fase,
-              builder: (context, _) {
-                final sudut = (fase.value + menu.geser) * 2 * math.pi;
-                final ayun = math.sin(sudut) * 10;
-                return CustomPaint(
-                  painter: _BolaMenu(ayun),
-                  foregroundPainter: _Kilau(faseKilau),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        right: 14,
-                        top: 14 + math.sin(sudut) * 4,
-                        child: Transform.rotate(
-                          angle: math.sin(sudut) * 6 * math.pi / 180,
-                          child: Container(
-                            width: 58,
-                            height: 58,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: .22),
+              child: AnimatedBuilder(
+                animation: fase,
+                builder: (context, _) {
+                  final sudut = (fase.value + menu.geser) * 2 * math.pi;
+                  final ayun = math.sin(sudut) * 10;
+                  return CustomPaint(
+                    painter: _BolaMenu(ayun),
+                    foregroundPainter: _Kilau(faseKilau),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: 14,
+                          top: 14 + math.sin(sudut) * 4,
+                          child: Transform.rotate(
+                            angle: math.sin(sudut) * 6 * math.pi / 180,
+                            child: Container(
+                              width: 58,
+                              height: 58,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: .22),
+                              ),
+                              child: _ikon(),
                             ),
-                            child: _ikon(),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 14,
-                        right: 14,
-                        bottom: 14,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              menu.judul,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                        Positioned(
+                          left: 14,
+                          right: 14,
+                          bottom: 14,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                menu.judul,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                            Text(
-                              menu.subjudul,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: .85),
-                                fontSize: 11.5,
+                              Text(
+                                menu.subjudul,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: .85),
+                                  fontSize: 11.5,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -783,18 +790,24 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: K.gold.withValues(alpha: .16),
-                    ),
-                    child: const Icon(
-                      Icons.emoji_events_rounded,
-                      size: 16,
-                      color: K.gold,
+                  // Cahaya emas samar di ikon trofi papan peringkat.
+                  CahayaSoft(
+                    warna: K.gold,
+                    intensitas: .8,
+                    sebaran: 10,
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: K.gold.withValues(alpha: .16),
+                      ),
+                      child: const Icon(
+                        Icons.emoji_events_rounded,
+                        size: 16,
+                        color: K.gold,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

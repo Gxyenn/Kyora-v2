@@ -9,6 +9,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/warna_nama.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/cahaya_soft.dart';
 import '../widgets/common.dart';
 import '../widgets/ikon_atur.dart';
 import '../widgets/level.dart';
@@ -634,29 +635,35 @@ class _PilihanAksen extends StatelessWidget {
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: terpilih ? Colors.white : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: DecoratedBox(
+          // Cahaya mengikuti warna aksen; terpilih lebih terasa.
+          CahayaSoft(
+            warna: aksen.primaryColor,
+            intensitas: terpilih ? .85 : .5,
+            sebaran: 10,
+            child: Container(
+              width: 52,
+              height: 52,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [aksen.primaryColor, Color(aksen.actionFrom)],
+                border: Border.all(
+                  color: terpilih ? Colors.white : Colors.transparent,
+                  width: 2,
                 ),
               ),
-              child: terpilih
-                  ? const Icon(Icons.check_rounded, color: Colors.white)
-                  : null,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [aksen.primaryColor, Color(aksen.actionFrom)],
+                  ),
+                ),
+                child: terpilih
+                    ? const Icon(Icons.check_rounded, color: Colors.white)
+                    : null,
+              ),
             ),
           ),
           const SizedBox(height: 6),
@@ -710,32 +717,38 @@ class _LencanaIkon extends StatelessWidget {
 
   final AturIkon ikon;
 
+  // Cahaya aksen sangat samar, sama di semua baris menu.
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 46,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Transform.rotate(
-          angle: -0.2,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  K.accent.withValues(alpha: .38),
-                  K.accent.withValues(alpha: .08),
-                ],
+  Widget build(BuildContext context) => CahayaSoft(
+    warna: K.accent,
+    intensitas: .45,
+    sebaran: 10,
+    child: SizedBox.square(
+      dimension: 46,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Transform.rotate(
+            angle: -0.2,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    K.accent.withValues(alpha: .38),
+                    K.accent.withValues(alpha: .08),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        KyoraAturIcon(ikon),
-      ],
+          KyoraAturIcon(ikon),
+        ],
+      ),
     ),
   );
 }

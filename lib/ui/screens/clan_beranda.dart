@@ -15,6 +15,7 @@ import '../widgets/clan_aliran.dart';
 import '../widgets/clan_gaya.dart';
 import '../widgets/papan_intip.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/cahaya_soft.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
@@ -217,7 +218,7 @@ class _HeroClanState extends State<HeroClan> {
         ? 'Level maksimum tercapai'
         : '${ribuan(p.xp)} / ${ribuan(p.nextLevelXp)} EXP ke Lv ${level + 1}';
     final bentuk = BorderRadius.circular(GayaClan.radiusKartu);
-    return Container(
+    final kartu = Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: K.kartuTipis, borderRadius: bentuk),
       child: AliranWarnaClan(
@@ -440,6 +441,15 @@ class _HeroClanState extends State<HeroClan> {
           ),
         ),
       ),
+    );
+    // Cahaya sangat halus warna clan di sekeliling kartu hero;
+    // aliran warna di dalam kartu tetap seperti sebelumnya.
+    return CahayaSoft(
+      warna: aksen,
+      intensitas: .5,
+      sebaran: 16,
+      posisi: const Alignment(-.72, -.25),
+      child: kartu,
     );
   }
 }
@@ -2101,14 +2111,20 @@ class MenuKelolaClan extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: warna.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+              // Cahaya samar mengikuti warna ikon di kartu kaca.
+              CahayaSoft(
+                warna: warna,
+                intensitas: .55,
+                sebaran: 9,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: warna.withValues(alpha: .14),
+                    borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
+                  ),
+                  child: Icon(ikon, size: 18, color: warna),
                 ),
-                child: Icon(ikon, size: 18, color: warna),
               ),
               const SizedBox(width: 10),
               Expanded(

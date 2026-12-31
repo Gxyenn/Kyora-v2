@@ -12,6 +12,7 @@ import '../screens/kyroom_screen.dart';
 import '../screens/profile_screen.dart' show CollectionScreen;
 import '../theme.dart';
 import 'avatar_frame.dart';
+import 'cahaya_soft.dart';
 import 'common.dart';
 import 'ikon_kyora.dart';
 import 'lencana_vip.dart';
@@ -364,7 +365,13 @@ class _KartuPremium extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const LencanaVip(besar: true),
+              // Cahaya warna lencana VIP, sama seperti banner Beranda.
+              CahayaSoft(
+                warna: K.action,
+                intensitas: .8,
+                sebaran: 12,
+                child: const LencanaVip(besar: true),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -451,18 +458,24 @@ class _KartuKlaim extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: aksen.withValues(alpha: .22),
-                  ),
-                  child: Icon(
-                    Icons.alternate_email_rounded,
-                    color: aksen,
-                    size: 22,
+                // Cahaya aksen samar di ikon @username.
+                CahayaSoft(
+                  warna: aksen,
+                  intensitas: .8,
+                  sebaran: 10,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: aksen.withValues(alpha: .22),
+                    ),
+                    child: Icon(
+                      Icons.alternate_email_rounded,
+                      color: aksen,
+                      size: 22,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -648,28 +661,28 @@ class UbinMenu extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(13),
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: warna,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: warna.last.withValues(alpha: .35),
-                    blurRadius: 14,
+            // Cahaya mengikuti warna ubin, menggantikan bayangan blur.
+            CahayaSoft(
+              warna: warna.last,
+              intensitas: .9,
+              sebaran: 12,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: warna,
                   ),
-                ],
-              ),
-              child: Center(
-                child: GambarIkonKyora(
-                  ikon,
-                  size: 27,
-                  isi: Colors.white.withValues(alpha: .32),
+                ),
+                child: Center(
+                  child: GambarIkonKyora(
+                    ikon,
+                    size: 27,
+                    isi: Colors.white.withValues(alpha: .32),
+                  ),
                 ),
               ),
             ),
