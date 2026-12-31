@@ -199,7 +199,7 @@ class Anime {
     relation: textOf(json['relation']),
     synopsis: textOf(json['synopsis']),
     // Kartu donghua membawa `network`, kartu komik `author`/`theme`
-    // sebagai pengganti studio/genre (VelyDocs v3).
+    // sebagai pengganti studio/genre (katalog lokal server).
     studio: textOf(
       json['studio'],
       textOf(json['studios'], textOf(json['network'], textOf(json['author']))),
@@ -898,7 +898,7 @@ class VideoStream {
     final lower = url.toLowerCase();
     final path = lower.split('?').first;
     final t = type.toLowerCase();
-    // VelyDocs v3 memakai type `m3u8`/`mp4`, bukan `hls`.
+    // Katalog lokal memakai type `m3u8`/`mp4`, bukan `hls`.
     return t == 'hls' ||
         t == 'm3u8' ||
         t.contains('mpegurl') ||
@@ -1160,7 +1160,7 @@ class EpisodeVideo {
     if (get('User-Agent') == null) {
       props['User-Agent'] = AppConfig.streamAgent;
     }
-    // Header dari response API adalah yang wajib (VelyDocs v3: baca
+    // Header dari response API adalah yang wajib (katalog lokal: baca
     // `streams[].headers` dinamis, jangan hardcode). Pasangan
     // Referer/Origin dilengkapi dari header API dulu; header tetap per
     // host hanya mengisi yang masih kosong — sebelumnya ia menimpa
@@ -1197,7 +1197,7 @@ class EpisodeVideo {
 }
 
 /// URL unduhan langsung dari tautan unduhan katalog. `downloads[]`
-/// VelyDocs v3 berisi halaman host (mis. `pixeldrain.com/u/<id>`),
+/// Katalog lokal berisi halaman host (mis. `pixeldrain.com/u/<id>`),
 /// bukan berkas; bentuk langsungnya `pixeldrain.com/api/file/<id>`
 /// (sama seperti stream donghua di dokumentasi). URL lain apa adanya.
 String urlUnduhLangsung(String url) {
