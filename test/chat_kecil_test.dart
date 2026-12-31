@@ -148,12 +148,14 @@ Future<AppState> _app(_Server server) async {
   return AppState(prefs, cloud: server.cloud);
 }
 
-Finder _gambarUrl(String url) => find.byWidgetPredicate(
-  (w) =>
-      w is Image &&
-      w.image is NetworkImage &&
-      (w.image as NetworkImage).url == url,
-);
+Finder _gambarUrl(String url) => find.byWidgetPredicate((w) {
+  if (w is! Image) return false;
+  // cacheWidth membungkus NetworkImage dalam ResizeImage.
+  final provider = w.image is ResizeImage
+      ? (w.image as ResizeImage).imageProvider
+      : w.image;
+  return provider is NetworkImage && provider.url == url;
+});
 
 /// Semua Image.network di test dijawab PNG 1x1 supaya tidak ada
 /// NetworkImageLoadException (HttpClient test bawaan menjawab 400).
