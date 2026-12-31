@@ -146,9 +146,17 @@ class _ChatTickerState extends State<ChatTicker> {
                 child: _pesan.isEmpty && !_pernahMuat
                     ? const Row(
                         children: [
-                          Skeleton(width: 120, height: 34, radius: 17),
+                          // Fleksibel: lebar tetap overflow di layar
+                          // sempit (320dp ruangnya hanya ±202).
+                          Flexible(
+                            flex: 3,
+                            child: Skeleton(height: 34, radius: 17),
+                          ),
                           SizedBox(width: 8),
-                          Skeleton(width: 84, height: 34, radius: 17),
+                          Flexible(
+                            flex: 2,
+                            child: Skeleton(height: 34, radius: 17),
+                          ),
                         ],
                       )
                     : _pesan.isEmpty

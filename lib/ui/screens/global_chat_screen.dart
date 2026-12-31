@@ -639,13 +639,14 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       }
     }
     if (target == null) {
-      if (diam) return;
+      if (diam || !mounted) return;
       message(
         context,
         const AppFailure('Pesan yang dibalas tidak ada di sini.'),
       );
       return;
     }
+    if (!mounted || !target.mounted) return;
     setState(() => _highlight = id);
     await Scrollable.ensureVisible(target, alignment: .35, duration: K.motion);
     await Future<void>.delayed(const Duration(seconds: 2));
