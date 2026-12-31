@@ -251,8 +251,11 @@ class CloudApi {
                 path.startsWith('/game') ||
                 path.startsWith('/push') ||
                 path.startsWith('/admin/backup') ||
+                // Chat AI: 503 (mati/belum dipasang) dan 429 (kuota
+                // habis/terlalu cepat) berisi pesan ramah untuk pengguna.
+                path.startsWith('/ai/') ||
                 path == '/feedback') &&
-            const [400, 403, 409, 429].contains(response.statusCode) &&
+            const [400, 403, 409, 429, 503].contains(response.statusCode) &&
             reason.isNotEmpty &&
             reason.length <= 160 &&
             !reason.contains('://')) {
@@ -265,6 +268,7 @@ class CloudApi {
           409 =>
             'Perubahan belum bisa disimpan. Coba nama lain atau tunggu jeda perubahan.',
           429 => 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
+          503 => 'Layanan sedang tidak tersedia. Coba lagi nanti.',
           _ => 'Server belum bisa memproses permintaan. Coba lagi nanti.',
         }, status: response.statusCode);
       }

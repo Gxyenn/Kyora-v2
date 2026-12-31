@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
 import 'afinitas_screen.dart';
+import 'ai_chat_screen.dart';
 import 'catur_screen.dart';
 import 'clan_screen.dart';
 import 'kyroom_screen.dart';
@@ -24,7 +25,7 @@ import '../widgets/mode_ringan.dart';
 
 /// Explore — port `ExploreScreen.kt`: banner pratinjau peringkat
 /// Giveaway/Level/Clan yang bergeser sungguhan dan berganti otomatis,
-/// lalu lima kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
+/// lalu enam kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
 /// **dalam tab** (navigator bersarang) dan navbar **disembunyikan** selama
 /// sub-layar itu terbuka (Kotlin `gameLayarPenuh`), Gacha membuka toko.
 class ExploreScreen extends StatefulWidget {
@@ -101,6 +102,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   Navigator.of(context, rootNavigator: true).context,
                   const KyrstalScreen(),
                 );
+              case 'Chat AI':
+                openPage(
+                  Navigator.of(context, rootNavigator: true).context,
+                  const AiChatScreen(),
+                );
             }
           },
         ),
@@ -140,6 +146,7 @@ const _menu = [
   _Menu('Gacha', 'Summon border', Color(0xFF7052E8), Color(0xFF3B1FA8)),
   _Menu('Game', 'Duel catur', Color(0xFF14B8A6), Color(0xFF047857)),
   _Menu('Kyroom', 'Ngobrol suara', Color(0xFFF59E0B), Color(0xFFE11D48)),
+  _Menu('Chat AI', 'Tanya Kyora', Color(0xFF8B5CF6), Color(0xFF0891B2)),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -202,7 +209,8 @@ class _ExploreUtamaState extends State<_ExploreUtama>
   /// Kartu kiri meluncur dari kiri, kartu kanan dari kanan, bergantian.
   Widget _kartu(int i) => _Masuk(
     animasi: _masuk,
-    mulai: .22 + i * .09,
+    // Enam kartu: kartu terakhir harus selesai sebelum animasi habis.
+    mulai: .20 + i * .07,
     durasi: .42,
     dari: Offset(i.isEven ? -56 : 56, 28),
     child: _KartuMenu(
@@ -406,6 +414,11 @@ class _KartuMenu extends StatelessWidget {
     'Gacha' => const _IkonKyrstal(34),
     'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
     'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
+    'Chat AI' => const Icon(
+      Icons.auto_awesome_rounded,
+      color: Colors.white,
+      size: 34,
+    ),
     // ClanCrestActive belum ada di font ikon; perisai pendekatan terdekat.
     _ => const Icon(Icons.shield_rounded, color: Colors.white, size: 34),
   };
