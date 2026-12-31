@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/models.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'cahaya_soft.dart';
 import 'common.dart';
 import 'pemutar_ui.dart';
 
@@ -69,10 +70,15 @@ class KepalaPilihan extends StatelessWidget {
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onSemua,
-        child: Container(
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .16),
+            gradient: semua ? K.primaryBrush : null,
+            color: semua ? null : K.accent.withValues(alpha: .16),
             borderRadius: BorderRadius.circular(50),
           ),
           child: Text(
@@ -101,7 +107,12 @@ class KepalaUnduh extends StatelessWidget {
   final VoidCallback onTutup;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => CahayaSoft(
+    warna: K.accent,
+    intensitas: .8,
+    sebaran: 16,
+    posisi: const Alignment(-.72, 0),
+    child: Container(
     margin: const EdgeInsets.only(bottom: 18),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
@@ -123,14 +134,20 @@ class KepalaUnduh extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 3,
             children: [
-              const Text(
-                'UNDUH',
-                style: TextStyle(
-                  color: K.muted,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.6,
-                ),
+              Row(
+                spacing: 6,
+                children: [
+                  Icon(KyoraIcons.download, size: 13, color: K.accent),
+                  const Text(
+                    'UNDUH',
+                    style: TextStyle(
+                      color: K.muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                ],
               ),
               Text(
                 judul,
@@ -152,6 +169,7 @@ class KepalaUnduh extends StatelessWidget {
           icon: const Icon(KyoraIcons.close, size: 16, color: K.text),
         ),
       ],
+    ),
     ),
   );
 }
@@ -201,13 +219,29 @@ class PilihanResolusi extends StatelessWidget {
           child: Row(
             spacing: 10,
             children: [
+              CahayaSoft(
+                warna: K.accent,
+                intensitas: .8,
+                sebaran: 10,
+                child: Icon(
+                  KyoraIcons.highQuality,
+                  size: 18,
+                  color: K.accent,
+                ),
+              ),
               Expanded(
-                child: Text(
-                  _label(terpilih),
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  child: Text(
+                    _label(terpilih),
+                    key: ValueKey(terpilih),
+                    style: const TextStyle(
+                      color: K.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -247,7 +281,11 @@ class PetakUnduh extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 15),
           decoration: BoxDecoration(
             color: aktif
@@ -270,12 +308,22 @@ class PetakUnduh extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
-                aktif
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                size: 20,
-                color: aktif ? K.accent : K.muted,
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                transitionBuilder: (child, anim) => ScaleTransition(
+                  scale: anim,
+                  child: FadeTransition(opacity: anim, child: child),
+                ),
+                child: Icon(
+                  aktif
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  key: ValueKey(aktif),
+                  size: 20,
+                  color: aktif ? K.accent : K.muted,
+                ),
               ),
             ],
           ),
@@ -303,14 +351,23 @@ class TombolUnduh extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
+      child: CahayaSoft(
+        warna: K.accent,
+        intensitas: onTap == null ? 0 : .9,
+        sebaran: 16,
+        child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
         height: 48,
         width: double.infinity,
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          gradient: onTap == null ? null : K.primaryBrush,
           color: onTap == null
               ? Colors.white.withValues(alpha: .05)
-              : K.accent.withValues(alpha: .22),
+              : null,
           borderRadius: BorderRadius.circular(50),
         ),
         child: Row(
@@ -325,15 +382,22 @@ class TombolUnduh extends StatelessWidget {
             else
               Icon(KyoraIcons.download, color: warna, size: 18),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: warna,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
+            AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              child: Text(
+                label,
+                key: ValueKey(label),
+                style: TextStyle(
+                  color: warna,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
+        ),
         ),
       ),
     );

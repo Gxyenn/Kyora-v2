@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart' show formatWaktuPlayer;
 import '../theme.dart';
+import 'cahaya_soft.dart';
 import 'kyora_komponen.dart';
 import 'efek_ketuk.dart';
 
@@ -29,7 +30,7 @@ class PilJudul extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: 'Kembali',
     child: Material(
-      color: Colors.black.withValues(alpha: .42),
+      color: K.sheetSurface.withValues(alpha: .78),
       borderRadius: BorderRadius.circular(50),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -40,14 +41,19 @@ class PilJudul extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .12),
-                  shape: BoxShape.circle,
+              CahayaSoft(
+                warna: K.accent,
+                intensitas: .8,
+                sebaran: 10,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    gradient: K.ikonBrush,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(ikon, color: Colors.white, size: 14),
                 ),
-                child: Icon(ikon, color: Colors.white, size: 14),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -139,15 +145,23 @@ class _TombolPemutarState extends State<TombolPemutar>
     warna: Colors.white,
     percikan: false,
     membal: -.08,
-    child: IconButton(
+    child: CahayaSoft(
+      warna: K.accent,
+      intensitas: widget.latar ? .55 : 0,
+      sebaran: 12,
+      child: IconButton(
       tooltip: widget.label,
       onPressed: widget.onTap == null ? null : _ketuk,
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: widget.latar
-            ? Colors.black.withValues(alpha: .42)
+            ? Color.lerp(
+                K.sheetSurface,
+                K.accent,
+                .14,
+              )!.withValues(alpha: .78)
             : Colors.transparent,
-        disabledBackgroundColor: Colors.black.withValues(alpha: .42),
+        disabledBackgroundColor: K.sheetSurface.withValues(alpha: .55),
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white.withValues(alpha: .22),
         minimumSize: Size.square(widget.ukuran),
@@ -161,6 +175,7 @@ class _TombolPemutarState extends State<TombolPemutar>
           icon: widget.icon,
           size: widget.ikon ?? widget.ukuran * .48,
         ),
+      ),
       ),
     ),
   );
@@ -212,16 +227,26 @@ class PilPemutar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
-    child: Material(
-      color: aktif
-          ? K.accent.withValues(alpha: .88)
-          : Colors.black.withValues(alpha: .46),
-      borderRadius: BorderRadius.circular(50),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    child: CahayaSoft(
+      warna: K.accent,
+      intensitas: aktif ? .9 : .4,
+      sebaran: 12,
+      child: Material(
+        color: aktif
+            ? Colors.transparent
+            : K.sheetSurface.withValues(alpha: .78),
+        borderRadius: BorderRadius.circular(50),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            decoration: aktif
+                ? BoxDecoration(
+                    gradient: K.primaryBrush,
+                    borderRadius: BorderRadius.circular(50),
+                  )
+                : null,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -241,6 +266,7 @@ class PilPemutar extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),
@@ -409,7 +435,7 @@ class _SeekBarPemutarState extends State<SeekBarPemutar> {
                     child: Container(
                       height: tebal,
                       decoration: BoxDecoration(
-                        color: K.accent,
+                        gradient: K.ikonBrush,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -425,6 +451,12 @@ class _SeekBarPemutarState extends State<SeekBarPemutar> {
                       decoration: BoxDecoration(
                         color: K.accent.withValues(alpha: .22),
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: K.accent.withValues(alpha: .45),
+                            blurRadius: 10,
+                          ),
+                        ],
                       ),
                       alignment: Alignment.center,
                       child: Container(
@@ -548,14 +580,19 @@ class KepalaSheetPemutar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: K.accent.withValues(alpha: .16),
-          borderRadius: BorderRadius.circular(13),
+      CahayaSoft(
+        warna: K.accent,
+        intensitas: .9,
+        sebaran: 14,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: K.accent.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(ikon, color: K.accent, size: 19),
         ),
-        child: Icon(ikon, color: K.accent, size: 19),
       ),
       const SizedBox(width: 11),
       Expanded(
@@ -605,14 +642,23 @@ class BarisPilihanPemutar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: terpilih
-        ? K.accent.withValues(alpha: .18)
-        : Colors.white.withValues(alpha: .05),
+    color: Colors.transparent,
     borderRadius: BorderRadius.circular(16),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: aktif ? onTap : null,
-      child: Padding(
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: terpilih
+              ? K.accent.withValues(alpha: .18)
+              : Colors.white.withValues(alpha: .05),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         child: Row(
           children: [
@@ -640,24 +686,37 @@ class BarisPilihanPemutar extends StatelessWidget {
               ),
             ],
             const SizedBox(width: 12),
-            Container(
+            AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
               width: 21,
               height: 21,
               decoration: BoxDecoration(
+                gradient: terpilih ? K.ikonBrush : null,
                 color: terpilih
-                    ? K.accent
+                    ? null
                     : Colors.white.withValues(alpha: .08),
                 shape: BoxShape.circle,
               ),
-              child: terpilih
-                  ? const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    )
-                  : null,
+              child: AnimatedScale(
+                scale: terpilih ? 1 : .4,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                child: terpilih
+                    ? const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 14,
+                      )
+                    : null,
+              ),
             ),
           ],
+        ),
         ),
       ),
     ),

@@ -20,6 +20,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
+import '../widgets/cahaya_soft.dart';
 import '../widgets/chat_ticker.dart';
 import '../widgets/pemutar_ui.dart';
 import '../widgets/unduh_sheet.dart';
@@ -1418,6 +1419,26 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Durasi transisi fill/fit: smooth dan calm, mati di PiP dan
+  /// bila animasi sistem dimatikan.
+  Duration get _durasiSkala =>
+      _inPip || MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 420);
+
+  /// Kotak pemutar yang rasionya beranimasi halus saat ganti
+  /// fill/fit, bukan lompat ke ukuran baru.
+  Widget _kotakPlayerAnimasi() => TweenAnimationBuilder<double>(
+    tween: Tween(
+      end: rasioKotakPlayer(aspekVideo: _aspekVideo(), fill: _fill),
+    ),
+    duration: _durasiSkala,
+    curve: Curves.easeOutCubic,
+    builder: (_, rasio, child) =>
+        AspectRatio(aspectRatio: rasio, child: child),
+    child: _playerArea(),
+  );
+
   @override
   Widget build(BuildContext context) {
     // Episode yang berkasnya sudah terunduh adalah halaman luring:
@@ -1454,24 +1475,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       else if (mendatar)
                         SizedBox(
                           height: ukuranLayar.height * 0.72,
-                          child: Center(
-                            child: AspectRatio(
-                              aspectRatio: rasioKotakPlayer(
-                                aspekVideo: _aspekVideo(),
-                                fill: _fill,
-                              ),
-                              child: _playerArea(),
-                            ),
-                          ),
+                          child: Center(child: _kotakPlayerAnimasi()),
                         )
                       else
-                        AspectRatio(
-                          aspectRatio: rasioKotakPlayer(
-                            aspekVideo: _aspekVideo(),
-                            fill: _fill,
-                          ),
-                          child: _playerArea(),
-                        ),
+                        _kotakPlayerAnimasi(),
                       Expanded(child: _halaman(context)),
                     ],
                   ),
@@ -1905,21 +1912,34 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             children: [
               if (player != null && value!.isInitialized)
                 Center(
-                  child: _fill
-                      ? SizedBox.expand(
-                          child: FittedBox(
-                            fit: BoxFit.fill,
-                            child: SizedBox(
-                              width: value.size.width,
-                              height: value.size.height,
-                              child: VideoPlayer(player),
-                            ),
+                  child: Builder(
+                    builder: (_) {
+                      // Fit: gambar utuh sebesar mungkin di kotak.
+                      // Fill: diregangkan memenuhi kotak. Ukurannya
+                      // beranimasi di antara keduanya saat diganti.
+                      final aspek = value.aspectRatio;
+                      var fitW = width;
+                      var fitH = width / aspek;
+                      if (fitH > height) {
+                        fitH = height;
+                        fitW = height * aspek;
+                      }
+                      return AnimatedContainer(
+                        duration: _durasiSkala,
+                        curve: Curves.easeOutCubic,
+                        width: _fill ? width : fitW,
+                        height: _fill ? height : fitH,
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox(
+                            width: value.size.width,
+                            height: value.size.height,
+                            child: VideoPlayer(player),
                           ),
-                        )
-                      : AspectRatio(
-                          aspectRatio: value.aspectRatio,
-                          child: VideoPlayer(player),
                         ),
+                      );
+                    },
+                  ),
                 ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -2127,35 +2147,39 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                     message: value?.isPlaying == true
                                         ? 'Jeda'
                                         : 'Putar',
-                                    child: Material(
-                                      color: Colors.black.withValues(
-                                        alpha: .48,
-                                      ),
-                                      shape: CircleBorder(
-                                        side: BorderSide(
-                                          color: K.accent.withValues(
-                                            alpha: .75,
-                                          ),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: InkWell(
-                                        onTap: _togglePlay,
-                                        child: SizedBox(
-                                          width: 64,
-                                          height: 64,
-                                          child: Center(
-                                            child: buffering
-                                                ? const LoadingVideo(size: 40)
-                                                : IkonBerganti(
-                                                    icon:
-                                                        value?.isPlaying == true
-                                                        ? KyoraIcons.pause
-                                                        : KyoraIcons.playArrow,
-                                                    color: Colors.white,
-                                                    size: 27,
-                                                  ),
+                                    child: CahayaSoft(
+                                      warna: K.accent,
+                                      intensitas: 1,
+                                      sebaran: 24,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        shape: const CircleBorder(),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                          onTap: _togglePlay,
+                                          child: Container(
+                                            width: 64,
+                                            height: 64,
+                                            decoration: BoxDecoration(
+                                              gradient: K.primaryBrush,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Center(
+                                              child: buffering
+                                                  ? const LoadingVideo(
+                                                      size: 40,
+                                                    )
+                                                  : IkonBerganti(
+                                                      icon:
+                                                          value?.isPlaying ==
+                                                              true
+                                                          ? KyoraIcons.pause
+                                                          : KyoraIcons
+                                                                .playArrow,
+                                                      color: Colors.white,
+                                                      size: 27,
+                                                    ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -2186,7 +2210,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: .42),
+                              color: K.sheetSurface.withValues(alpha: .78),
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Row(
@@ -2258,32 +2282,72 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (_aspectBadge != null)
-                Positioned(
-                  top: 60,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .62),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: Text(
-                        _aspectBadge!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
+              Positioned(
+                top: 60,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: _durasiSkala,
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: const Offset(0, -.35),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: ScaleTransition(
+                          scale: Tween(begin: .92, end: 1.0).animate(anim),
+                          child: child,
                         ),
                       ),
                     ),
+                    child: _aspectBadge == null
+                        ? const SizedBox.shrink()
+                        : CahayaSoft(
+                            key: ValueKey(_aspectBadge),
+                            warna: K.accent,
+                            intensitas: .9,
+                            sebaran: 16,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: K.sheetSurface.withValues(alpha: .92),
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 8,
+                                children: [
+                                  Icon(
+                                    KyoraIcons.aspectRatio,
+                                    size: 15,
+                                    color: K.accent,
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      _aspectBadge!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                   ),
                 ),
+              ),
               if (_tahanMaju != null)
                 Positioned(
                   top: 14,
