@@ -131,6 +131,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             avatarFrame: item.fromAvatarFrame,
           ),
         ),
+        ringan: true,
       );
     } else if (item.isTag && item.refSlug == 'clan') {
       await openPage(context, const ClanScreen());
@@ -141,6 +142,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           roomId: item.refSlug.isEmpty ? null : item.refSlug,
           pesanAwal: item.replyId.isEmpty ? null : item.replyId,
         ),
+        ringan: true,
       );
     } else if (item.isFriend) {
       await openPage(context, const ChatManagerScreen());

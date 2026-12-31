@@ -50,9 +50,9 @@ class _ChatTickerState extends State<ChatTicker> {
   void initState() {
     super.initState();
     _pulihkan();
-    // Polling ringan 4 dtk (hanya 10 pesan terakhir) + muat seketika
+    // Polling ringan 8 dtk (hanya 10 pesan terakhir) + muat seketika
     // begitu push chat masuk, supaya banner tidak terasa tertinggal.
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) => _load());
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) => _load());
     ChatAktif.sinyal.addListener(_load);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }

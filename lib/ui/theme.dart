@@ -746,9 +746,9 @@ class _HujanSaljuState extends State<_HujanSalju>
     with SingleTickerProviderStateMixin {
   final ValueNotifier<double> _detik = ValueNotifier(0);
   late final Ticker _ticker = createTicker((lewat) {
-    // Salju jatuh pelan: ~30fps sudah mulus dan separuh lebih hemat.
+    // Salju jatuh pelan: ~20fps sudah mulus dan jauh lebih hemat.
     final detik = lewat.inMicroseconds / 1000000;
-    if (detik < _detik.value || detik - _detik.value >= .03) {
+    if (detik < _detik.value || detik - _detik.value >= .05) {
       _detik.value = detik;
     }
   });
@@ -793,7 +793,7 @@ class _Salju {
 }
 
 final List<_Salju> _daftarSalju = List.generate(
-  64,
+  40,
   (i) => _Salju(math.Random(i * 7919 + 31)),
 );
 

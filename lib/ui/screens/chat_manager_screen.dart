@@ -161,7 +161,7 @@ class _ChatManagerScreenState extends State<ChatManagerScreen> {
   }
 
   Future<void> _open({ChatPerson? peer}) async {
-    await openPage(context, GlobalChatScreen(peer: peer));
+    await openPage(context, GlobalChatScreen(peer: peer), ringan: true);
     if (mounted) await _load();
   }
 

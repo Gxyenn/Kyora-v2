@@ -227,12 +227,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void _open(Anime anime) => openPage(context, DetailScreen(slug: anime.slug));
 
   Future<void> _openChat() async {
-    await openPage(context, const GlobalChatScreen());
+    await openPage(context, const GlobalChatScreen(), ringan: true);
     if (mounted) await _loadUnread();
   }
 
   Future<void> _openPengumuman(String roomId) =>
-      openPage(context, GlobalChatScreen(roomId: roomId));
+      openPage(context, GlobalChatScreen(roomId: roomId), ringan: true);
 
   Future<void> _openChatManager() async {
     await openPage(context, const ChatManagerScreen());

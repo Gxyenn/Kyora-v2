@@ -334,6 +334,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         publicId: p.publicId,
       ),
     ),
+    ringan: true,
   );
 
   void _bukaProfil(String userId) {

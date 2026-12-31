@@ -44,15 +44,25 @@ const Duration durasiGerakKyora = Duration(milliseconds: 320);
 /// Buka halaman dengan transisi premium Kyora (semua halaman yang
 /// dibuka lewat sini terasa sama). Halaman yang ditinggalkan ikut
 /// menyusut sangat tipis lewat animasi sekunder.
-Future<T?> openPage<T>(BuildContext context, Widget page) =>
-    Navigator.of(context).push<T>(
-      PageRouteBuilder<T>(
-        transitionDuration: _durasiRoute(context, 280, 150),
-        reverseTransitionDuration: _durasiRoute(context, 220, 120),
-        pageBuilder: (context, animation, secondary) => page,
-        transitionsBuilder: transisiHalamanKyora,
-      ),
-    );
+Future<T?> openPage<T>(
+  BuildContext context,
+  Widget page, {
+  bool ringan = false,
+}) => Navigator.of(context).push<T>(
+  PageRouteBuilder<T>(
+    transitionDuration: _durasiRoute(context, ringan ? 170 : 280, 150),
+    reverseTransitionDuration: _durasiRoute(context, ringan ? 140 : 220, 120),
+    pageBuilder: (context, animation, secondary) => page,
+    transitionsBuilder: (context, animation, secondary, child) =>
+        transisiHalamanKyora(
+          context,
+          animation,
+          secondary,
+          child,
+          ringan: ringan,
+        ),
+  ),
+);
 
 Duration _durasiRoute(BuildContext context, int penuh, int ringan) {
   if (MediaQuery.disableAnimationsOf(context)) return Duration.zero;
@@ -124,9 +134,14 @@ class TabMasukHalus extends StatefulWidget {
     super.key,
     required this.aktif,
     this.arah = 1,
+    this.penuh = false,
     required this.child,
   });
   final bool aktif;
+
+  /// Animasi penuh hanya untuk Explore; tab lain fade singkat saja
+  /// supaya pindah tab terasa seketika di HP kelas bawah.
+  final bool penuh;
 
   /// 1 bila pindah ke tab kanan, -1 ke tab kiri.
   final int arah;
@@ -139,8 +154,14 @@ class _TabMasukHalusState extends State<TabMasukHalus>
     with SingleTickerProviderStateMixin {
   late final AnimationController _kontrol = AnimationController(
     vsync: this,
-    duration: durasiGerakKyora,
+    duration: widget.penuh
+        ? durasiGerakKyora
+        : const Duration(milliseconds: 180),
     value: 1,
+  );
+  late final CurvedAnimation _gerak = CurvedAnimation(
+    parent: _kontrol,
+    curve: Curves.easeOutQuart,
   );
   bool _pernahAktif = false;
 
@@ -172,23 +193,23 @@ class _TabMasukHalusState extends State<TabMasukHalus>
 
   @override
   void dispose() {
+    _gerak.dispose();
     _kontrol.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final gerak = CurvedAnimation(parent: _kontrol, curve: Curves.easeOutQuart);
-    if (ModeRingan.aktifDi(context)) {
-      return FadeTransition(opacity: gerak, child: widget.child);
+    if (!widget.penuh || ModeRingan.aktifDi(context)) {
+      return FadeTransition(opacity: _gerak, child: widget.child);
     }
     return FadeTransition(
-      opacity: gerak,
+      opacity: _gerak,
       child: SlideTransition(
         position: Tween(
           begin: Offset(.03 * widget.arah, 0),
           end: Offset.zero,
-        ).animate(gerak),
+        ).animate(_gerak),
         child: RepaintBoundary(child: widget.child),
       ),
     );
@@ -229,7 +250,7 @@ class _MunculSaatScrollState extends State<MunculSaatScroll>
     with SingleTickerProviderStateMixin {
   late final AnimationController _kontrol = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
+    duration: const Duration(milliseconds: 260),
     value: MunculSaatScroll._sudahMuncul.contains(widget.penanda) ? 1 : 0,
   );
   ScrollPosition? _posisi;
@@ -324,7 +345,7 @@ class _MunculSaatScrollState extends State<MunculSaatScroll>
     listenable: _kontrol,
     builder: (context, child) {
       if (_kontrol.value >= 1) return child!;
-      final jeda = (widget.urutan.clamp(0, 5) * 35) / 340;
+      final jeda = (widget.urutan.clamp(0, 5) * 25) / 260;
       final gerak = CurvedAnimation(
         parent: _kontrol,
         curve: Interval(jeda, 1, curve: Curves.easeOutQuart),
@@ -333,13 +354,10 @@ class _MunculSaatScrollState extends State<MunculSaatScroll>
         opacity: gerak,
         child: SlideTransition(
           position: Tween(
-            begin: const Offset(0, .045),
+            begin: const Offset(0, .025),
             end: Offset.zero,
           ).animate(gerak),
-          child: ScaleTransition(
-            scale: Tween(begin: .985, end: 1.0).animate(gerak),
-            child: child,
-          ),
+          child: child,
         ),
       );
     },
@@ -1406,6 +1424,8 @@ class _AnimasiHematState extends State<AnimasiHemat> {
   ScrollPosition? _posisi;
   Animation<double>? _transisi;
   bool _aktif = false;
+  double _cekTerakhir = -1e9;
+  bool _cekTerjadwal = false;
 
   @override
   void didChangeDependencies() {
@@ -1425,7 +1445,24 @@ class _AnimasiHematState extends State<AnimasiHemat> {
 
   void _status(AnimationStatus _) => _nanti();
 
-  void _nanti() => WidgetsBinding.instance.addPostFrameCallback((_) => _cek());
+  void _nanti() {
+    // Gulir memicu listener tiap frame untuk semua item chat; cukup
+    // periksa ulang tiap ~120px geseran supaya scroll tidak berebut
+    // dengan pengukuran posisi puluhan gelembung.
+    final piksel = _posisi?.pixels;
+    if (piksel != null &&
+        _transisi?.isCompleted != false &&
+        (piksel - _cekTerakhir).abs() < 120) {
+      return;
+    }
+    if (_cekTerjadwal) return;
+    _cekTerjadwal = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cekTerjadwal = false;
+      _cekTerakhir = _posisi?.pixels ?? _cekTerakhir;
+      _cek();
+    });
+  }
 
   void _cek() {
     if (!mounted) return;

@@ -46,6 +46,7 @@ Future<void> bukaTujuanPush(
           ),
           pesanAwal: pesan.isEmpty ? null : pesan,
         ),
+        ringan: true,
       );
     case PushTujuan.globalRoom:
       await openPage(
@@ -54,6 +55,7 @@ Future<void> bukaTujuanPush(
           roomId: p.room.isEmpty ? null : p.room,
           pesanAwal: pesan.isEmpty ? null : pesan,
         ),
+        ringan: true,
       );
     case PushTujuan.clan:
       await openPage(context, const ClanScreen());

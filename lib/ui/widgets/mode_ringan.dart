@@ -86,14 +86,15 @@ Widget transisiHalamanKyora(
   BuildContext context,
   Animation<double> animation,
   Animation<double> secondary,
-  Widget child,
-) {
+  Widget child, {
+  bool ringan = false,
+}) {
   final isi = _JedaHiasan(
     animation: animation,
     child: RepaintBoundary(child: child),
   );
   final pudar = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-  if (ModeRingan.aktifDi(context)) {
+  if (ringan || ModeRingan.aktifDi(context)) {
     return FadeTransition(opacity: pudar, child: isi);
   }
   return FadeTransition(

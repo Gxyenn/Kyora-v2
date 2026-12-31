@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/physics.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'mode_ringan.dart';
 import 'podium_papan.dart';
 
 /// Komponen bersama Kyora — port `KyoraPopup.kt`, `Sheets.kt`,
@@ -592,27 +594,57 @@ class KyoraSkeleton extends StatefulWidget {
   State<KyoraSkeleton> createState() => _KyoraSkeletonState();
 }
 
-class _KyoraSkeletonState extends State<KyoraSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _fase = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-    value: (DateTime.now().millisecondsSinceEpoch % 1600) / 1600,
-  );
+/// Satu jam bersama semua balok skeleton: dulu tiap balok punya
+/// AnimationController sendiri yang membangun ulang tiap frame —
+/// Beranda bisa punya puluhan balok. Sekarang satu timer 20fps
+/// menggerakkan semuanya, dan berhenti saat balok terakhir hilang.
+class _JamSkeleton extends ChangeNotifier {
+  static final _JamSkeleton bersama = _JamSkeleton();
+  Timer? _timer;
+  int _pemakai = 0;
+
+  double get fase =>
+      (DateTime.now().millisecondsSinceEpoch % 1600) / 1600;
+
+  void pakai() {
+    _pemakai++;
+    _timer ??= Timer.periodic(
+      const Duration(milliseconds: 50),
+      (_) => notifyListeners(),
+    );
+  }
+
+  void lepas() {
+    if (--_pemakai <= 0) {
+      _pemakai = 0;
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+}
+
+class _KyoraSkeletonState extends State<KyoraSkeleton> {
+  bool _bergerak = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _fase.stop();
-    } else if (!_fase.isAnimating) {
-      _fase.repeat();
+    final bergerak =
+        !MediaQuery.disableAnimationsOf(context) &&
+        !ModeRingan.aktifDi(context) &&
+        TickerMode.of(context);
+    if (bergerak == _bergerak) return;
+    _bergerak = bergerak;
+    if (bergerak) {
+      _JamSkeleton.bersama.pakai();
+    } else {
+      _JamSkeleton.bersama.lepas();
     }
   }
 
   @override
   void dispose() {
-    _fase.dispose();
+    if (_bergerak) _JamSkeleton.bersama.lepas();
     super.dispose();
   }
 
@@ -622,13 +654,13 @@ class _KyoraSkeletonState extends State<KyoraSkeleton>
     child: SizedBox(
       width: widget.width,
       height: widget.height,
-      child: AnimatedBuilder(
-        animation: _fase,
+      child: ListenableBuilder(
+        listenable: _JamSkeleton.bersama,
         builder: (_, _) => CustomPaint(
           painter: _PelukisSkeleton(
             context,
             MediaQuery.sizeOf(context).width,
-            _fase.value,
+            _bergerak ? _JamSkeleton.bersama.fase : 0,
             widget.borderRadius ?? BorderRadius.circular(widget.radius),
             widget.dasar,
           ),

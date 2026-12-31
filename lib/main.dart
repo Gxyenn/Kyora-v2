@@ -39,6 +39,11 @@ import 'ui/widgets/mode_ringan.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // HP RAM kecil: cache gambar terdekode dibatasi 64MB/300 gambar
+  // (bawaan 100MB) supaya poster tidak menendang halaman dari memori.
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 64 << 20
+    ..maximumSize = 300;
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -939,6 +944,7 @@ class _ShellState extends State<_Shell> with RestorationMixin {
                         visited.contains(1)
                             ? TabMasukHalus(
                                 aktif: tab == 1,
+                                penuh: true,
                                 arah: _arahTab,
                                 child: TickerMode(
                                   enabled: tab == 1,

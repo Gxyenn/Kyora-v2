@@ -35,10 +35,6 @@ const _tab = [
 
 class _KyoraNavBarState extends State<KyoraNavBar>
     with TickerProviderStateMixin {
-  /// Salju cukup menumpuk sekali per sesi; navbar yang muncul lagi langsung
-  /// tebal.
-  static bool _sudahMenumpuk = false;
-
   late final AnimationController _geser;
   late final AnimationController _salju;
 
@@ -51,13 +47,15 @@ class _KyoraNavBarState extends State<KyoraNavBar>
     super.initState();
     _geser = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 420),
+      duration: const Duration(milliseconds: 300),
       value: 1,
     );
+    // Salju navbar langsung tebal: animasi menumpuk 9 detik memaksa
+    // navbar melukis ulang tiap frame tanpa terlihat berarti.
     _salju = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 9),
-      value: _sudahMenumpuk ? 1 : 0,
+      value: 1,
     );
   }
 
@@ -67,8 +65,6 @@ class _KyoraNavBarState extends State<KyoraNavBar>
     if (MediaQuery.disableAnimationsOf(context)) {
       _geser.value = 1;
       _salju.value = 1;
-    } else if (!_salju.isCompleted && !_salju.isAnimating) {
-      _salju.forward().then((_) => _sudahMenumpuk = true);
     }
   }
 
@@ -173,7 +169,7 @@ class _KyoraNavBarState extends State<KyoraNavBar>
                                 boxShadow: [
                                   BoxShadow(
                                     color: K.action.withValues(alpha: .45),
-                                    blurRadius: 14,
+                                    blurRadius: 8,
                                     offset: const Offset(0, 4),
                                   ),
                                 ],

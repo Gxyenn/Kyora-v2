@@ -621,7 +621,23 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   }
 
   Future<void> _jumpTo(String id, {bool diam = false}) async {
-    final target = _keys[id]?.currentContext;
+    var target = _keys[id]?.currentContext;
+    if (target == null && _scroll.hasClients) {
+      // Gelembung lama belum dibangun builder: gulir kira-kira ke
+      // posisinya dulu, baru tepatkan dengan ensureVisible.
+      final i = _messages.indexWhere((m) => m.id == id);
+      if (i >= 0 && _messages.length > 1) {
+        final posisi = _scroll.position;
+        final fraksi = (_messages.length - 1 - i) / (_messages.length - 1);
+        await _scroll.animateTo(
+          posisi.maxScrollExtent * fraksi,
+          duration: K.motion,
+          curve: Curves.easeOut,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        target = _keys[id]?.currentContext;
+      }
+    }
     if (target == null) {
       if (diam) return;
       message(
@@ -1112,36 +1128,42 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
       );
     }
     final announcement = _room?.isAnnouncement ?? false;
-    // Semua (maks 50) dibangun sekaligus supaya lompat ke kutipan selalu bisa.
-    final daftar = Align(
-      // Pesan yang masih sedikit mulai dari atas di semua chat (global,
-      // clan, pribadi); bila sudah panjang gulirannya tetap membuka di
-      // pesan terbaru.
-      alignment: Alignment.topCenter,
-      child: SingleChildScrollView(
-        controller: _scroll,
-        reverse: true,
-        padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
-        child: Column(
-          children: [
-            for (var i = 0; i < _messages.length; i++)
-              // Animasi bingkai/nama tidak ikut melukis ulang gelembung lain.
-              AnimasiHemat(
-                key: ValueKey('pesan-${_messages[i].id}'),
-                child: _bubble(
-                  _messages[i],
-                  mine: !announcement && _messages[i].userId == userId,
-                  own: _messages[i].userId == userId,
-                  owner: owner,
-                  announcement: announcement,
-                  showAuthor:
-                      i == 0 || _messages[i - 1].userId != _messages[i].userId,
-                ),
-              ),
-          ],
-        ),
+    Widget gelembung(int i) => AnimasiHemat(
+      key: ValueKey('pesan-${_messages[i].id}'),
+      child: _bubble(
+        _messages[i],
+        mine: !announcement && _messages[i].userId == userId,
+        own: _messages[i].userId == userId,
+        owner: owner,
+        announcement: announcement,
+        showAuthor: i == 0 || _messages[i - 1].userId != _messages[i].userId,
       ),
     );
+    // Pesan sedikit: kolom mulai dari atas. Pesan banyak: builder
+    // terbalik yang hanya membangun gelembung dekat layar — dulu semua
+    // (maks 50) dibangun sekaligus, itu yang bikin buka chat berat.
+    final daftar = _messages.length <= 8
+        ? Align(
+            alignment: Alignment.topCenter,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              reverse: true,
+              padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < _messages.length; i++) gelembung(i),
+                ],
+              ),
+            ),
+          )
+        : ListView.builder(
+            controller: _scroll,
+            reverse: true,
+            cacheExtent: 600,
+            padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
+            itemCount: _messages.length,
+            itemBuilder: (_, i) => gelembung(_messages.length - 1 - i),
+          );
     return Stack(
       children: [
         daftar,
@@ -1323,6 +1345,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                       // Fit seperti Kotlin (ContentScale.Fit): GIF/stiker
                       // tidak terpotong cover.
                       fit: BoxFit.contain,
+                      cacheWidth: urlGif(msg.sticker) ? null : 384,
                       errorBuilder: (_, _, _) => const SizedBox(
                         width: 128,
                         height: 128,

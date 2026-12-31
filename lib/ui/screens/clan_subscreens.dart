@@ -864,6 +864,7 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
                 )
               : ListView.builder(
                   controller: _scroll,
+                  cacheExtent: 600,
                   padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
                   itemCount: _messages.length,
                   itemBuilder: (_, i) => AnimasiHemat(

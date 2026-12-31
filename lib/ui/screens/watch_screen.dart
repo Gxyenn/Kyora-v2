@@ -1599,7 +1599,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final tadiMain = player?.value.isPlaying ?? false;
     if (tadiMain) await player?.pause();
     if (!mounted) return;
-    await openPage(context, const GlobalChatScreen());
+    await openPage(context, const GlobalChatScreen(), ringan: true);
     if (mounted && tadiMain && identical(player, _player)) {
       await player?.play();
     }
