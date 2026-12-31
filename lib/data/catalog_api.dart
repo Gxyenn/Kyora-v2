@@ -183,6 +183,7 @@ class CatalogApi {
     if (!fresh && cache) {
       final local = _memory.ambil(key) ?? _read(key);
       if (local != null &&
+          !_daftarKosong(local['body']) &&
           _sekarang().millisecondsSinceEpoch - intOf(local['at']) <
               ttl.inMilliseconds) {
         return objectOf(local['body']);
@@ -199,6 +200,11 @@ class CatalogApi {
     } finally {
       _pending.remove(pendingKey);
     }
+  }
+
+  static bool _daftarKosong(Object? body) {
+    final data = body is Map ? body['data'] : null;
+    return data is List && data.isEmpty;
   }
 
   Json? _read(String key) {
@@ -252,7 +258,8 @@ class CatalogApi {
       if (result['success'] == false) {
         throw const AppFailure('Data belum tersedia. Coba lagi nanti.');
       }
-      if (cache) {
+      // Daftar kosong tidak disimpan supaya permintaan berikutnya ke server lagi.
+      if (cache && !_daftarKosong(result)) {
         final entry = <String, dynamic>{
           'at': _sekarang().millisecondsSinceEpoch,
           'body': result,

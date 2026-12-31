@@ -358,7 +358,9 @@ class GenrePilihan extends StatelessWidget {
     required this.pad,
     required this.onGenre,
     required this.onSemua,
+    this.memuat = false,
   });
+  final bool memuat;
   final List<Genre> genres;
   final double pad;
   final ValueChanged<Genre> onGenre;
@@ -428,6 +430,25 @@ class GenrePilihan extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (tampil.isEmpty && memuat)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: const Row(
+              spacing: 10,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Column(
+                    spacing: 10,
+                    children: [
+                      Skeleton(width: 130, height: 56, radius: 18),
+                      Skeleton(width: 130, height: 56, radius: 18),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(horizontal: pad),

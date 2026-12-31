@@ -60,6 +60,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _sedangMuatKatalog = false;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
+
+  /// Selama true, seksi yang masih kosong menampilkan skeleton.
+  bool _masihMencoba = true;
   String? _errorOngoing;
   String? _errorCompleted;
 
@@ -96,10 +99,17 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Muat pertama (termasuk sesudah ganti akun). Bila ada seksi yang gagal
   /// atau kosong, minta ulang langsung ke server, tidak menunggu 90 detik.
   Future<void> _muatAwal([int percobaan = 0]) async {
+    if (!_masihMencoba && percobaan == 0) {
+      setState(() => _masihMencoba = true);
+    }
     await _load(refresh: percobaan > 0);
+    if (!mounted) return;
     final lengkap =
         _ongoing.isNotEmpty && _completed.isNotEmpty && _genres.isNotEmpty;
-    if (!mounted || lengkap || percobaan >= 3) return;
+    if (lengkap || percobaan >= 3) {
+      setState(() => _masihMencoba = false);
+      return;
+    }
     // Timer (bukan Future.delayed) supaya bisa dibatalkan saat layar ditutup.
     _timerUlang = Timer(
       Duration(seconds: 2 * (percobaan + 1)),
@@ -288,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _PopularHeroCarousel(items: heroItems, onOpen: _open),
                 ),
               ),
-            ] else if (_loadingOngoing) ...[
+            ] else if (_loadingOngoing || _masihMencoba) ...[
               MasukHalus(
                 urutan: 2,
                 child: Padding(
@@ -318,6 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: K.space24),
             GenrePilihan(
               genres: _genres,
+              memuat: _masihMencoba,
               pad: pad,
               onGenre: _openGenre,
               onSemua: _genres.isEmpty ? null : _showAllGenres,
@@ -332,17 +343,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: K.space12),
-            if (_loadingOngoing && ongoingUnik.isEmpty)
+            if ((_loadingOngoing || _masihMencoba) && ongoingUnik.isEmpty)
               _SkeletonRail(pad: pad)
             else if (_errorOngoing != null && ongoingUnik.isEmpty)
               StatusPanel(
                 title: _errorOngoing!,
-                onRetry: () => _load(refresh: true),
+                onRetry: _muatAwal,
               )
             else if (ongoingUnik.isEmpty)
-              const StatusPanel(
+              StatusPanel(
                 title: 'Belum ada data',
                 icon: KyoraIcons.movieCreation,
+                onRetry: _muatAwal,
               )
             else
               AnimeRail(
@@ -365,17 +377,18 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: K.space12),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: pad),
-              child: _loadingCompleted && selesaiUnik.isEmpty
+              child: (_loadingCompleted || _masihMencoba) && selesaiUnik.isEmpty
                   ? const AnimeListSkeleton(count: 4)
                   : _errorCompleted != null && selesaiUnik.isEmpty
                   ? StatusPanel(
                       title: _errorCompleted!,
-                      onRetry: () => _load(refresh: true),
+                      onRetry: _muatAwal,
                     )
                   : selesaiUnik.isEmpty
-                  ? const StatusPanel(
+                  ? StatusPanel(
                       title: 'Belum ada data',
                       icon: KyoraIcons.movieCreation,
+                      onRetry: _muatAwal,
                     )
                   : Column(
                       children: [
