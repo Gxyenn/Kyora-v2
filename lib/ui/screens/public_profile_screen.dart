@@ -1572,24 +1572,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         color: K.muted.withValues(alpha: _T.tintPermukaan),
         borderRadius: BorderRadius.circular(_T.rPil),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.person_off_rounded,
-            color: K.muted,
-            size: _T.ikon,
-          ),
-          const SizedBox(width: _T.gapIkon),
-          Flexible(
-            child: Text(
-              'Permintaan ditutup',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _T.gaya(_T.isi, K.muted, FontWeight.w700),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.person_off_rounded,
+              color: K.muted,
+              size: _T.ikon,
             ),
-          ),
-        ],
+            const SizedBox(width: _T.gapIkon),
+            Expanded(
+              child: Text(
+                'Permintaan ditutup',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _T.gaya(_T.isi, K.muted, FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1653,25 +1655,29 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IkonTabler(ikon, size: _T.ikon),
-                const SizedBox(width: _T.gapIkon),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _T.gaya(
-                      _T.isi,
-                      Colors.white,
-                      FontWeight.w800,
-                      jarakHuruf: -.1,
+            // Ikon tetap di kiri, teks ellipsis sebelum tepi kanan:
+            // padding sama di kedua sisi, tidak mentok ujung tombol.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  IkonTabler(ikon, size: _T.ikon),
+                  const SizedBox(width: _T.gapIkon),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _T.gaya(
+                        _T.isi,
+                        Colors.white,
+                        FontWeight.w800,
+                        jarakHuruf: -.1,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
