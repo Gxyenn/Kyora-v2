@@ -139,20 +139,36 @@ class KyoraApp extends StatelessWidget {
 
 enum _EntryGate { splash, onboarding, login, app }
 
-/// Pekerjaan selama splash: sesi dulu, lalu isi Beranda dipanaskan ke cache
-/// (hanya halaman pertama) supaya Beranda langsung terisi.
+/// Pekerjaan selama splash, semua dipusatkan dan paralel: pemulihan sesi
+/// berjalan bersamaan dengan preload katalog Beranda (ongoing, completed,
+/// popular, genre, jadwal mode awal) ke cache yang sama dengan Beranda,
+/// jadi masuk Beranda data sudah siap tanpa request dobel.
+///
+/// Splash tidak menggantung: preload ditunggu maks. 6 detik; lewat itu
+/// tetap masuk Beranda (skeleton) dan request yang sama menyusul mengisi
+/// cache — Beranda bergabung ke request berjalan, bukan mengulang.
 Future<void> _siapkan(AppState app, void Function(String) status) async {
-  await app.initialize(onStatus: status);
   status('Memuat update terbaru');
-  try {
-    await Future.wait<Object>([
-      app.catalog.list('ongoing'),
-      app.catalog.list('completed'),
-      app.catalog.genres(),
-    ]).timeout(const Duration(seconds: 8));
-  } catch (_) {
-    // Beranda memuat ulang sendiri bila gagal atau kelamaan.
+  Future<void> aman(Future<Object?> kerja) async {
+    try {
+      await kerja;
+    } catch (_) {
+      // Satu bagian gagal tidak menjatuhkan preload lain; Beranda
+      // memuat ulang sendiri bagian itu.
+    }
   }
+
+  final preload = Future.wait([
+    aman(app.catalog.list('ongoing')),
+    aman(app.catalog.list('completed')),
+    aman(app.catalog.list('popular')),
+    aman(app.catalog.genres()),
+    aman(app.catalog.schedule()),
+  ]);
+  await Future.wait([
+    app.initialize(onStatus: status),
+    preload.timeout(const Duration(seconds: 6), onTimeout: () => []),
+  ]);
 }
 
 /// Gerbang masuk aplikasi — port `EntryGate` di `MainActivity.kt`.

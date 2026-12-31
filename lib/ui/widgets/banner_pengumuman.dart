@@ -8,6 +8,7 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'common.dart';
 
 /// Pengumuman terbaru di Beranda. Diketuk membuka halaman Pengumuman.
 /// Tidak tampil sama sekali bila belum ada pengumuman.
@@ -25,6 +26,10 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
   Timer? _timer;
   bool _busy = false;
   bool _dibuka = false;
+
+  /// Muat pertama selesai (berhasil/gagal): sebelum itu tampil skeleton,
+  /// bukan ruang kosong yang lalu terisi tiba-tiba.
+  bool _pernahMuat = false;
 
   @override
   void initState() {
@@ -64,7 +69,10 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
       final cloud = context.read<AppState>().cloud;
       final rooms = await cloud.globalRooms();
       final room = rooms.where((r) => r.isAnnouncement).firstOrNull;
-      if (room == null) return;
+      if (room == null) {
+        if (mounted) setState(() => _pernahMuat = true);
+        return;
+      }
       final pesan = await cloud.globalMessages(room.id);
       if (!mounted) return;
       if (room.unread > (_room?.unread ?? 0)) _dibuka = false;
@@ -76,6 +84,7 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
       // Banner hanya pelengkap; dicoba lagi pada putaran berikutnya.
     } finally {
       _busy = false;
+      if (mounted && !_pernahMuat) setState(() => _pernahMuat = true);
     }
   }
 
@@ -91,7 +100,17 @@ class _BannerPengumumanState extends State<BannerPengumuman> {
   Widget build(BuildContext context) {
     final room = _room;
     final pesan = _pesan;
-    if (room == null || pesan == null) return const SizedBox.shrink();
+    if (room == null || pesan == null) {
+      // Selama muat pertama: skeleton seukuran banner (isi ±74 +
+      // jarak bawah 16). Sesudahnya, tanpa pengumuman = tidak tampil.
+      if (!_pernahMuat) {
+        return const Padding(
+          padding: EdgeInsets.only(bottom: K.space16),
+          child: Skeleton(height: 74, radius: 22),
+        );
+      }
+      return const SizedBox.shrink();
+    }
     final baru = !_dibuka && room.unread > 0;
     final radius = BorderRadius.circular(22);
     return Padding(

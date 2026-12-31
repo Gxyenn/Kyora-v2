@@ -14,9 +14,9 @@ import 'splash_fx.dart';
 /// Walet terbang lalu melebur jadi logo (`splash_fx.dart`). Splash baru keluar
 /// setelah animasi DAN server selesai, mana pun yang lebih lama.
 ///
-/// Selama tampil server diperiksa (`/health`, maks. 20 detik) dan koneksi
-/// ditunggu; perilaku gerbang itu tidak berubah. Reduced-motion membuat
-/// masuk/keluar seketika.
+/// Selama tampil server diperiksa (`/health`, maks. 20 detik), koneksi
+/// ditunggu, dan [prepare] (sesi + preload katalog) berjalan paralel
+/// sejak awal. Reduced-motion membuat masuk/keluar seketika.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
@@ -102,6 +102,12 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _jalan() async {
+    // Beban berat (sesi + preload katalog Beranda) dimulai seketika dan
+    // berjalan paralel dengan cek koneksi/server selama animasi splash,
+    // bukan baru sesudahnya. Hasilnya ditunggu di bawah.
+    final persiapan = widget.prepare?.call((s) {
+      if (mounted) setState(() => _status = s);
+    });
     // Tanpa internet splash tetap menunggu (tanpa batas), cermin Kotlin:
     // popup offline di gerbang yang memberi jalan pintas ke Unduhan.
     final cekOnline =
@@ -128,11 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
       await Future<void>.delayed(const Duration(milliseconds: 1500));
     }
     if (!_hidup) return;
-    if (widget.prepare != null) {
-      await widget.prepare!((s) {
-        if (mounted) setState(() => _status = s);
-      });
-    }
+    if (persiapan != null) await persiapan;
     if (!mounted) return;
     // Server sudah siap: tetap tunggu animasi tuntas.
     await _animasiSelesai.future;

@@ -358,6 +358,7 @@ class GenrePilihan extends StatelessWidget {
     required this.pad,
     required this.onGenre,
     required this.onSemua,
+    this.onCobaLagi,
     this.memuat = false,
     this.jenis = 'anime',
   });
@@ -369,6 +370,9 @@ class GenrePilihan extends StatelessWidget {
   final double pad;
   final ValueChanged<Genre> onGenre;
   final VoidCallback? onSemua;
+
+  /// Jalan keluar bila genre kosong sesudah loading selesai.
+  final VoidCallback? onCobaLagi;
 
   @override
   Widget build(BuildContext context) {
@@ -439,6 +443,8 @@ class GenrePilihan extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: pad),
           child: tampil.isEmpty && memuat
               ? const _SkeletonGenre()
+              : tampil.isEmpty
+              ? _GenreKosong(onCobaLagi: onCobaLagi)
               : Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
@@ -550,6 +556,41 @@ class _UbinGenre extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+
+/// Genre kosong sesudah loading selesai: setinggi dua baris ubin
+/// (54 + 10 + 54) supaya seksi di bawah tidak melompat, dengan
+/// tombol coba lagi.
+class _GenreKosong extends StatelessWidget {
+  const _GenreKosong({this.onCobaLagi});
+  final VoidCallback? onCobaLagi;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 118,
+    // Di dalam gulir horizontal lebar tidak terbatas: paku selebar layar
+    // dikurangi padding seksi (20 x 2) supaya Expanded sah.
+    width: MediaQuery.sizeOf(context).width - 40,
+    child: Row(
+      children: [
+        const Icon(Icons.category_rounded, size: 22, color: K.muted),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Text(
+            'Genre belum bisa dimuat',
+            style: TextStyle(color: K.muted, fontSize: 13),
+          ),
+        ),
+        if (onCobaLagi != null)
+          TextButton.icon(
+            onPressed: onCobaLagi,
+            icon: const Icon(KyoraIcons.refresh, size: 18),
+            label: const Text('Coba lagi'),
+          ),
+      ],
     ),
   );
 }

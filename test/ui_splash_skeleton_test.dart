@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/models.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
+import 'package:kyora/ui/widgets/beranda_pilihan.dart';
 import 'package:kyora/ui/widgets/common.dart';
 import 'package:kyora/ui/widgets/podium_papan.dart';
 
@@ -414,6 +415,53 @@ void main() {
       final poster = tester.getSize(find.byType(KyoraSkeleton).first);
       expect(poster.width, closeTo((390 - 32) * .42, 0.1));
       expect(poster.height, closeTo(poster.width / .66, 0.1));
+    });
+
+    testWidgets('genre Beranda: loading skeleton, kosong ada coba lagi', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Widget bungkus(Widget anak) => MaterialApp(
+        theme: K.theme,
+        builder: (context, inner) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: inner!,
+        ),
+        home: Scaffold(body: anak),
+      );
+      await tester.pumpWidget(
+        bungkus(
+          GenrePilihan(
+            genres: const [],
+            memuat: true,
+            pad: 20,
+            onGenre: (_) {},
+            onSemua: null,
+          ),
+        ),
+      );
+      // Loading: skeleton ubin, bukan kosong/"belum ada data".
+      expect(find.byType(Skeleton), findsWidgets);
+      expect(find.text('Genre belum bisa dimuat'), findsNothing);
+      var coba = 0;
+      await tester.pumpWidget(
+        bungkus(
+          GenrePilihan(
+            genres: const [],
+            pad: 20,
+            onGenre: (_) {},
+            onSemua: null,
+            onCobaLagi: () => coba++,
+          ),
+        ),
+      );
+      expect(find.text('Genre belum bisa dimuat'), findsOneWidget);
+      await tester.tap(find.text('Coba lagi'));
+      expect(coba, 1);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('satu label aksesibilitas per varian, diam saat '

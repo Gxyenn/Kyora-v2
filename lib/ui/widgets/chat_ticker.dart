@@ -8,6 +8,7 @@ import '../../data/push_service.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import 'avatar_frame.dart';
+import 'common.dart';
 import '../kyora_icons.dart';
 
 /// Jumlah pesan terakhir yang dijejer di ticker.
@@ -39,6 +40,10 @@ class _ChatTickerState extends State<ChatTicker> {
   String? _roomId;
   Timer? _timer;
   bool _busy = false;
+
+  /// Muat pertama selesai: sebelum itu gelembung skeleton, bukan teks
+  /// kosong "Obrolan Global".
+  bool _pernahMuat = false;
   final _gulir = ScrollController();
 
   @override
@@ -117,6 +122,7 @@ class _ChatTickerState extends State<ChatTicker> {
       // Ticker hanya pelengkap; dicoba lagi pada putaran berikutnya.
     } finally {
       _busy = false;
+      if (mounted && !_pernahMuat) setState(() => _pernahMuat = true);
     }
   }
 
@@ -137,7 +143,15 @@ class _ChatTickerState extends State<ChatTicker> {
               _ikon(),
               const SizedBox(width: 10),
               Expanded(
-                child: _pesan.isEmpty
+                child: _pesan.isEmpty && !_pernahMuat
+                    ? const Row(
+                        children: [
+                          Skeleton(width: 120, height: 34, radius: 17),
+                          SizedBox(width: 8),
+                          Skeleton(width: 84, height: 34, radius: 17),
+                        ],
+                      )
+                    : _pesan.isEmpty
                     ? const Text(
                         'Obrolan Global',
                         style: TextStyle(color: K.muted, fontSize: 12),
