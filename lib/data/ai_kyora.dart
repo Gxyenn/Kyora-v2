@@ -220,7 +220,10 @@ class PesanAi {
     this.langkah = const [],
   });
 
-  const PesanAi.user(this.content) : role = 'user', hasil = const [];
+  const PesanAi.user(this.content)
+    : role = 'user',
+      hasil = const [],
+      langkah = const [];
   const PesanAi.assistant(
     this.content, {
     this.hasil = const [],
