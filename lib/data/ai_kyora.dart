@@ -39,7 +39,7 @@ class StatusAi {
   const StatusAi({
     required this.aktif,
     required this.siap,
-    this.nama = 'Ky',
+    this.nama = 'Kyoai',
     required this.model,
     required this.developer,
     required this.kuota,
@@ -48,7 +48,7 @@ class StatusAi {
   factory StatusAi.fromJson(Json j) => StatusAi(
     aktif: j['aktif'] == true,
     siap: j['siap'] == true,
-    nama: textOf(j['nama'], 'Ky'),
+    nama: textOf(j['nama'], 'Kyoai'),
     // Server hanya mengirim nama model ke Developer.
     model: textOf(j['model']),
     developer: j['developer'] == true,
@@ -81,13 +81,13 @@ class StatusAi {
   /// Alasan chat belum bisa dipakai, untuk ditampilkan apa adanya.
   /// Kosong bila [bisaChat].
   String get alasanBelumBisa {
-    if (!aktif) return 'Ky sedang dimatikan oleh developer.';
+    if (!aktif) return 'Kyoai sedang dimatikan oleh developer.';
     if (!siap) {
-      return 'Ky belum disiapkan: '
+      return 'Kyoai belum disiapkan: '
           'API key Gemini belum diisi di server.';
     }
     if (kuota.habis) {
-      return 'Kuota chat dengan Ky kamu sudah habis. '
+      return 'Kuota chat dengan Kyoai kamu sudah habis. '
           'Pengguna VIP dapat jatah lebih besar.';
     }
     return '';

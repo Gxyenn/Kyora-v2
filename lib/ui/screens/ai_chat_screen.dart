@@ -11,10 +11,11 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/kyoai_fx.dart';
 import '../widgets/markdown_ai.dart';
 import 'detail_screen.dart';
 
-/// Ky, asisten Kyora: tanya-jawab dengan AI di server (Gemini).
+/// Kyoai, asisten Kyora: tanya-jawab dengan AI di server (Gemini).
 /// Riwayat tersimpan di server per pengguna selama 3 hari, jadi
 /// keluar/back tidak hilang. Tampilan Developer sama seperti user;
 /// hanya perintah kelola lewat chat dan nama model di subjudul
@@ -26,10 +27,7 @@ class AiChatScreen extends StatefulWidget {
   State<AiChatScreen> createState() => _AiChatScreenState();
 }
 
-/// Permukaan solid Ky (bukan kaca transparan, tanpa border),
-/// diturunkan dari token latar tema supaya ikut palet aplikasi.
-Color get _permukaanAi =>
-    Color.alphaBlend(Colors.white.withValues(alpha: .06), K.latarTengah);
+Color get _permukaanAi => permukaanKyoai;
 Color get _permukaanKartuAi =>
     Color.alphaBlend(Colors.white.withValues(alpha: .035), K.latarTengah);
 
@@ -183,7 +181,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _proses = const [];
         _prosesSelesai = 0;
         if (hasil.balasan.isEmpty) {
-          _galatKirim = 'Ky belum memberi balasan. Coba lagi.';
+          _galatKirim = 'Kyoai belum memberi balasan. Coba lagi.';
         } else {
           _status = _status?.copyWith(kuota: hasil.kuota);
           _baru = _pesan.last;
@@ -223,7 +221,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       builder: (_) => const KyoraAlertDialog(
         judul: 'Hapus riwayat chat?',
         isi:
-            'Semua riwayat chat dengan Ky kamu dihapus dari server '
+            'Semua riwayat chat dengan Kyoai kamu dihapus dari server '
             'tidak bisa dikembalikan. Chat baru mulai bersih.',
         labelKonfirmasi: 'Ya, hapus',
         bahaya: true,
@@ -238,7 +236,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _sesi.simpan();
         _galatKirim = null;
       });
-      message(context, 'Riwayat chat dengan Ky terhapus.');
+      message(context, 'Riwayat chat dengan Kyoai terhapus.');
     } catch (e) {
       if (mounted) message(context, e);
     }
@@ -266,8 +264,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final status = _status;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
+      body: LatarKyoai(
+        child: SafeArea(
+          child: Column(
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(pad - 8, 4, pad - 8, 4),
@@ -278,12 +277,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: Icon(KyoraIcons.arrowBack, color: K.accent),
                   ),
+                  BolaKyoai(ukuran: 36, sibuk: _mengirim),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          status?.nama ?? 'Ky',
+                          status?.nama ?? 'Kyoai',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.headlineMedium,
@@ -313,6 +314,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             Expanded(child: _isi(pad)),
             if (status != null) _kolomKirim(pad, status),
           ],
+          ),
         ),
       ),
     );
@@ -327,7 +329,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         );
       }
       return StatusPanel(
-        title: 'Ky belum bisa dimuat',
+        title: 'Kyoai belum bisa dimuat',
         subtitle: _galatStatus,
         onRetry: _muatStatus,
       );
@@ -358,14 +360,20 @@ class _AiChatScreenState extends State<AiChatScreen> {
           tween: Tween(begin: identical(pesan, _baru) ? 0 : 1, end: 1),
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 260),
+              : const Duration(milliseconds: 380),
           curve: Curves.easeOutCubic,
           onEnd: () => _baru = null,
           builder: (_, t, child) => Opacity(
             opacity: t,
             child: Transform.translate(
-              offset: Offset(0, (1 - t) * 10),
-              child: child,
+              offset: Offset((pesan.dariUser ? 24 : -24) * (1 - t), (1 - t) * 10),
+              child: Transform.scale(
+                scale: .96 + .04 * t,
+                alignment: pesan.dariUser
+                    ? Alignment.bottomRight
+                    : Alignment.bottomLeft,
+                child: child,
+              ),
             ),
           ),
           child: _Gelembung(pesan),
@@ -380,20 +388,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       MasukHalus(
         child: Column(
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _permukaanAi,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: K.accent,
-                size: 30,
-              ),
-            ),
+            const BolaKyoai(ukuran: 76),
             const SizedBox(height: 18),
             Text(
               'Halo, aku ${status.nama}!',
@@ -543,7 +538,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   decoration: InputDecoration(
                     hintText: bisa
                         ? 'Tanya apa saja…'
-                        : 'Ky belum tersedia',
+                        : 'Kyoai belum tersedia',
                     counterText: '',
                     filled: true,
                     fillColor: _permukaanAi,
@@ -561,7 +556,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(26),
-                      borderSide: BorderSide.none,
+                      borderSide: const BorderSide(color: kyoaiUngu, width: 1.4),
                     ),
                     disabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(26),
@@ -577,7 +572,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: bisa && !_mengirim ? K.action : K.secondary,
+                  color: bisa && !_mengirim ? null : K.secondary,
+                  gradient: bisa && !_mengirim ? kyoaiGradasi : null,
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
@@ -624,9 +620,15 @@ class _Gelembung extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     // Solid, tidak transparan: terbaca di atas latar.
-                    color: sendiri
-                        ? Color.lerp(K.action, K.latarAtas, .22)
-                        : _permukaanAi,
+                    color: sendiri ? null : _permukaanAi,
+                    gradient: sendiri
+                        ? const LinearGradient(
+                            colors: [Color(0xFF6D4AE0), Color(0xFF2F6FD6)],
+                          )
+                        : null,
+                    border: sendiri
+                        ? null
+                        : Border.all(color: kyoaiUngu.withValues(alpha: .28)),
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -812,8 +814,8 @@ class _ProsesAiState extends State<_ProsesAi>
                           width: 6,
                           height: 6,
                           margin: const EdgeInsets.only(right: 4),
-                          decoration: BoxDecoration(
-                            color: K.accent,
+                          decoration: const BoxDecoration(
+                            gradient: kyoaiGradasi,
                             shape: BoxShape.circle,
                           ),
                         ),

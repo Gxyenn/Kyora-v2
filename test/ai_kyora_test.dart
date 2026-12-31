@@ -34,7 +34,7 @@ void main() {
       expect(status.aktif, isTrue);
       expect(status.siap, isTrue);
       expect(status.model, 'kyora-mini');
-      expect(status.nama, 'Ky');
+      expect(status.nama, 'Kyoai');
       expect(status.developer, isFalse);
       expect(status.kuota.tanpaBatas, isFalse);
       expect(status.kuota.habis, isFalse);
