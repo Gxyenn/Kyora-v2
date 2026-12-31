@@ -306,6 +306,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   // pengguna untuk persenjataan auto-enter saat Home ditekan.
   bool _inPip = false;
   bool _inginMain = true;
+  // Video sedang jalan saat aplikasi ditinggalkan (Home/app lain):
+  // dijeda di latar, lalu dilanjutkan otomatis saat kembali.
+  bool _lanjutSaatBalik = false;
   DateTime? _pipAkanMasukAt;
   String? _tandaSinkronPlatform;
 
@@ -485,20 +488,42 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         unawaited(SystemControls.setBrightness(_brightness));
       }
       _pipAkanMasukAt = null;
+      // Balik ke aplikasi: lanjutkan hanya bila sebelum keluar video
+      // memang sedang jalan. Yang sengaja dijeda pengguna tetap jeda,
+      // posisi tidak diubah sama sekali.
+      final player = _player;
+      if (_lanjutSaatBalik &&
+          player != null &&
+          player.value.isInitialized &&
+          !player.value.isCompleted &&
+          _error == null) {
+        _inginMain = true;
+        unawaited(player.play());
+        if (_controls) _scheduleHide();
+      }
+      _lanjutSaatBalik = false;
       _sinkronPlatform(paksa: true);
       return;
     }
-    if (state == AppLifecycleState.inactive ||
+    // inactive = panel notifikasi/quick settings (hotspot dll)
+    // ditarik, notif masuk, atau dialog sistem: aplikasi masih di
+    // depan, video harus tetap berjalan. Jangan jeda di sini.
+    if (state == AppLifecycleState.inactive) return;
+    // hidden/paused = benar-benar keluar aplikasi (Home/app lain):
+    // jeda video, ingat apakah tadi sedang jalan untuk dilanjutkan.
+    if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
       if (_brightnessChanged) unawaited(SystemControls.resetBrightness());
       unawaited(_persist());
-      // Masuk PiP memicu inactive/paused juga, padahal jendela video
+      // Masuk PiP memicu hidden/paused juga, padahal jendela video
       // masih terlihat: jangan jeda. Urutan callback mode PiP vs
       // lifecycle tidak dijamin, jadi tanyakan langsung ke native.
       if (_sedangMasukPip) return;
       unawaited(
         SystemControls.isInPip().then((diPip) {
           if (diPip || _sedangMasukPip || _disposed) return;
+          _lanjutSaatBalik =
+              _inginMain && (_player?.value.isPlaying ?? false);
           _inginMain = false;
           _player?.pause();
           _sinkronPlatform(paksa: true);
@@ -1124,6 +1149,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final player = _player;
     if (player == null) return;
     _inginMain = !player.value.isPlaying;
+    _lanjutSaatBalik = false;
     player.value.isPlaying ? player.pause() : player.play();
     if (tampilkanKontrol) {
       setState(() => _controls = true);
