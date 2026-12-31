@@ -146,7 +146,7 @@ enum _EntryGate { splash, onboarding, login, app }
 
 /// Pekerjaan selama splash, semua dipusatkan dan paralel: pemulihan sesi
 /// berjalan bersamaan dengan preload katalog Beranda (ongoing, completed,
-/// popular, genre, jadwal mode awal) ke cache yang sama dengan Beranda,
+/// genre mode awal) ke cache yang sama dengan Beranda,
 /// jadi masuk Beranda data sudah siap tanpa request dobel.
 ///
 /// Splash tidak menggantung: preload ditunggu maks. 6 detik; lewat itu
@@ -166,9 +166,7 @@ Future<void> _siapkan(AppState app, void Function(String) status) async {
   final preload = Future.wait([
     aman(app.catalog.list('ongoing')),
     aman(app.catalog.list('completed')),
-    aman(app.catalog.list('popular')),
     aman(app.catalog.genres()),
-    aman(app.catalog.schedule()),
   ]);
   await Future.wait([
     app.initialize(onStatus: status),

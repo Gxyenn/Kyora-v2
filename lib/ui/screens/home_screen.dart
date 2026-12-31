@@ -81,8 +81,9 @@ class _HomeScreenState extends State<HomeScreen> {
     // - 10 dtk: refreshInbox/badge + ticker chat global (di ChatTicker);
     //   tiap putaran ke-3 (30 dtk) permintaan afinitas/teman masuk +
     //   sinkron balasan komentar.
-    // - 90 dtk: seksi katalog ongoing + completed disegarkan di tempat
-    //   (genre tidak ikut, isi lama tidak dikosongkan).
+    // - 5 mnt: seksi katalog ongoing + completed disegarkan di tempat
+    //   (genre tidak ikut, isi lama tidak dikosongkan). Refresh melewati
+    //   cache aplikasi, jadi jangan terlalu sering membebani VelyDocs.
     _timerPolling = Timer.periodic(const Duration(seconds: 10), (_) {
       if (!_diDepan) return;
       _putaranPolling++;
@@ -93,14 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(app.sinkronBalasanKomentar());
       }
     });
-    _timerKatalog = Timer.periodic(const Duration(seconds: 90), (_) {
+    _timerKatalog = Timer.periodic(const Duration(minutes: 5), (_) {
       if (!_diDepan || _sedangMuatKatalog) return;
       unawaited(_load(refresh: true, termasukGenre: false));
     });
   }
 
   /// Muat pertama (termasuk sesudah ganti akun). Bila ada seksi yang gagal
-  /// atau kosong, minta ulang langsung ke server, tidak menunggu 90 detik.
+  /// atau kosong, minta ulang langsung ke server, tidak menunggu timer katalog.
   Future<void> _muatAwal([int percobaan = 0]) async {
     await _load(refresh: percobaan > 0);
     final lengkap =
