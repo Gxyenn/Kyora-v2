@@ -489,7 +489,7 @@ class _PanelNobarState extends State<PanelNobar> {
                     final aktif = e.slug == sesi.room?.nobar?.eps;
                     return Material(
                       color: aktif
-                          ? K.accent.withValues(alpha: .22)
+                          ? Colors.white.withValues(alpha: .18)
                           : Colors.white.withValues(alpha: .05),
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(

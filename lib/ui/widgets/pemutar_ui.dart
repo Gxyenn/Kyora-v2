@@ -7,11 +7,12 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart' show formatWaktuPlayer;
 import '../theme.dart';
-import 'cahaya_soft.dart';
 import 'kyora_komponen.dart';
 import 'efek_ketuk.dart';
 
 /// Kontrol pemutar yang dipakai bersama oleh Watch dan nobar Kyroom.
+/// Tema player hitam-putih/abu netral; satu-satunya warna adalah bar
+/// progres seekbar yang mengikuti aksen tema.
 
 class PilJudul extends StatelessWidget {
   const PilJudul({
@@ -41,19 +42,14 @@ class PilJudul extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CahayaSoft(
-                warna: K.accent,
-                intensitas: .8,
-                sebaran: 10,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    gradient: K.ikonBrush,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(ikon, color: Colors.white, size: 14),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
                 ),
+                child: Icon(ikon, color: Colors.black, size: 14),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -145,23 +141,15 @@ class _TombolPemutarState extends State<TombolPemutar>
     warna: Colors.white,
     percikan: false,
     membal: -.08,
-    child: CahayaSoft(
-      warna: K.accent,
-      intensitas: widget.latar ? .55 : 0,
-      sebaran: 12,
-      child: IconButton(
+    child: IconButton(
       tooltip: widget.label,
       onPressed: widget.onTap == null ? null : _ketuk,
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         backgroundColor: widget.latar
-            ? Color.lerp(
-                K.sheetSurface,
-                K.accent,
-                .14,
-              )!.withValues(alpha: .78)
+            ? Colors.black.withValues(alpha: .45)
             : Colors.transparent,
-        disabledBackgroundColor: K.sheetSurface.withValues(alpha: .55),
+        disabledBackgroundColor: Colors.black.withValues(alpha: .3),
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white.withValues(alpha: .22),
         minimumSize: Size.square(widget.ukuran),
@@ -175,7 +163,6 @@ class _TombolPemutarState extends State<TombolPemutar>
           icon: widget.icon,
           size: widget.ikon ?? widget.ukuran * .48,
         ),
-      ),
       ),
     ),
   );
@@ -227,38 +214,30 @@ class PilPemutar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
-    child: CahayaSoft(
-      warna: K.accent,
-      intensitas: aktif ? .9 : .4,
-      sebaran: 12,
-      child: Material(
-        color: aktif
-            ? Colors.transparent
-            : K.sheetSurface.withValues(alpha: .78),
-        borderRadius: BorderRadius.circular(50),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            decoration: aktif
-                ? BoxDecoration(
-                    gradient: K.primaryBrush,
-                    borderRadius: BorderRadius.circular(50),
-                  )
-                : null,
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    child: Material(
+      color: aktif ? Colors.white : Colors.black.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(50),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: Colors.white),
+              Icon(
+                icon,
+                size: 14,
+                color: aktif ? Colors.black : Colors.white,
+              ),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   teks,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: aktif ? Colors.black : Colors.white,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.4,
@@ -266,7 +245,6 @@ class PilPemutar extends StatelessWidget {
                 ),
               ),
             ],
-          ),
           ),
         ),
       ),
@@ -479,7 +457,7 @@ class _SeekBarPemutarState extends State<SeekBarPemutar> {
   }
 }
 
-/// Loading video: cincin aksen berputar dengan ikon play di tengah,
+/// Loading video: cincin putih berputar dengan ikon play di tengah,
 /// di atas lingkaran kaca gelap. Tanpa logo.
 class LoadingVideo extends StatefulWidget {
   const LoadingVideo({super.key, this.size = 64});
@@ -523,7 +501,7 @@ class _LoadingVideoState extends State<LoadingVideo>
                 size: Size.square(widget.size * .78),
                 painter: _PelukisCincinLoading(
                   fase: diam ? .25 : _putar.value,
-                  warna: K.accent,
+                  warna: Colors.white,
                 ),
               ),
             ),
@@ -565,7 +543,7 @@ class _PelukisCincinLoading extends CustomPainter {
       old.fase != fase || old.warna != warna;
 }
 
-/// Kepala sheet pemutar: ikon dalam kotak kaca aksen, judul, subjudul.
+/// Kepala sheet pemutar: ikon dalam kotak abu netral, judul, subjudul.
 /// Dipakai sheet Watch dan nobar supaya popupnya satu bahasa visual.
 class KepalaSheetPemutar extends StatelessWidget {
   const KepalaSheetPemutar({
@@ -580,19 +558,14 @@ class KepalaSheetPemutar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      CahayaSoft(
-        warna: K.accent,
-        intensitas: .9,
-        sebaran: 14,
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .16),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(ikon, color: K.accent, size: 19),
+      Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(13),
         ),
+        child: Icon(ikon, color: Colors.white, size: 19),
       ),
       const SizedBox(width: 11),
       Expanded(
@@ -625,8 +598,8 @@ class KepalaSheetPemutar extends StatelessWidget {
   );
 }
 
-/// Baris pilihan sheet pemutar: kaca tipis, terpilih tint aksen dengan
-/// lingkaran centang aksen. Tanpa isian aksen penuh dan tanpa garis tepi.
+/// Baris pilihan sheet pemutar: abu tipis, terpilih abu terang dengan
+/// lingkaran centang putih. Tanpa warna dan tanpa garis tepi.
 class BarisPilihanPemutar extends StatelessWidget {
   const BarisPilihanPemutar({
     super.key,
@@ -654,7 +627,7 @@ class BarisPilihanPemutar extends StatelessWidget {
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: terpilih
-              ? K.accent.withValues(alpha: .18)
+              ? Colors.white.withValues(alpha: .16)
               : Colors.white.withValues(alpha: .05),
           borderRadius: BorderRadius.circular(16),
         ),
@@ -694,9 +667,8 @@ class BarisPilihanPemutar extends StatelessWidget {
               width: 21,
               height: 21,
               decoration: BoxDecoration(
-                gradient: terpilih ? K.ikonBrush : null,
                 color: terpilih
-                    ? null
+                    ? Colors.white
                     : Colors.white.withValues(alpha: .08),
                 shape: BoxShape.circle,
               ),
@@ -709,7 +681,7 @@ class BarisPilihanPemutar extends StatelessWidget {
                 child: terpilih
                     ? const Icon(
                         Icons.check_rounded,
-                        color: Colors.white,
+                        color: Colors.black,
                         size: 14,
                       )
                     : null,
@@ -737,7 +709,7 @@ Future<void> tampilMenuPilihan(
   final kiriAtas = kotak.localToGlobal(Offset.zero, ancestor: layar);
   final pilih = await showMenu<VoidCallback>(
     context: tombol,
-    color: K.lembarWarna,
+    color: const Color(0xFF161616),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     constraints: BoxConstraints(minWidth: kotak.size.width),
     position: RelativeRect.fromLTRB(
@@ -765,7 +737,7 @@ Future<void> tampilMenuPilihan(
                 ),
               ),
               if (o.terpilih)
-                Icon(Icons.check_rounded, size: 18, color: K.accent),
+                const Icon(Icons.check_rounded, size: 18, color: Colors.white),
             ],
           ),
         ),
@@ -788,7 +760,7 @@ void tampilPengaturanPemutar(
   if (aktif < 0) aktif = 0;
   Widget pil(String teks, bool nyala, VoidCallback? onTap, Color latar) =>
       Material(
-        color: nyala ? K.accent : latar,
+        color: nyala ? Colors.white : latar,
         borderRadius: BorderRadius.circular(50),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -798,7 +770,11 @@ void tampilPengaturanPemutar(
             child: Text(
               teks,
               style: TextStyle(
-                color: onTap == null ? Colors.white38 : Colors.white,
+                color: onTap == null
+                    ? Colors.white38
+                    : nyala
+                    ? Colors.black
+                    : Colors.white,
                 fontSize: 13,
                 fontWeight: nyala ? FontWeight.w800 : FontWeight.w600,
               ),

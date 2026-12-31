@@ -20,7 +20,6 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
-import '../widgets/cahaya_soft.dart';
 import '../widgets/chat_ticker.dart';
 import '../widgets/pemutar_ui.dart';
 import '../widgets/unduh_sheet.dart';
@@ -2173,11 +2172,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                     message: value?.isPlaying == true
                                         ? 'Jeda'
                                         : 'Putar',
-                                    child: CahayaSoft(
-                                      warna: K.accent,
-                                      intensitas: 1,
-                                      sebaran: 24,
-                                      child: Material(
+                                    child: Material(
                                         color: Colors.transparent,
                                         shape: const CircleBorder(),
                                         clipBehavior: Clip.antiAlias,
@@ -2186,8 +2181,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                           child: Container(
                                             width: 64,
                                             height: 64,
-                                            decoration: BoxDecoration(
-                                              gradient: K.primaryBrush,
+                                            decoration: const BoxDecoration(
+                                              color: Colors.white,
                                               shape: BoxShape.circle,
                                             ),
                                             child: Center(
@@ -2202,13 +2197,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                                           ? KyoraIcons.pause
                                                           : KyoraIcons
                                                                 .playArrow,
-                                                      color: Colors.white,
+                                                      color: Colors.black,
                                                       size: 27,
                                                     ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 30),
@@ -2332,12 +2326,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     ),
                     child: _aspectBadge == null
                         ? const SizedBox.shrink()
-                        : CahayaSoft(
+                        : Container(
                             key: ValueKey(_aspectBadge),
-                            warna: K.accent,
-                            intensitas: .9,
-                            sebaran: 16,
-                            child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 8,
@@ -2350,10 +2340,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 8,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     KyoraIcons.aspectRatio,
                                     size: 15,
-                                    color: K.accent,
+                                    color: Colors.white,
                                   ),
                                   Flexible(
                                     child: Text(
@@ -2369,7 +2359,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   ),
                                 ],
                               ),
-                            ),
                           ),
                   ),
                 ),
@@ -2669,7 +2658,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
                 child: Row(
                   children: [
-                    Icon(KyoraIcons.info, color: K.accent, size: 15),
+                    Icon(KyoraIcons.info, color: Colors.white70, size: 15),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -2983,7 +2972,7 @@ class _HasilSiap {
   final String? deskripsiError;
 }
 
-/// Pil gradien overlay error — port `PillButton` Kotlin (radius 12,
+/// Pil putih overlay error — port `PillButton` Kotlin (radius 12,
 /// padding 20x10, teks 11.5 bold).
 class _PilError extends StatelessWidget {
   const _PilError({required this.label, required this.onTap});
@@ -2999,13 +2988,13 @@ class _PilError extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(
-          gradient: K.primaryBrush,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           label,
           style: const TextStyle(
-            color: Colors.white,
+            color: Colors.black,
             fontSize: 11.5,
             fontWeight: FontWeight.bold,
           ),
