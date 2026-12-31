@@ -34,6 +34,7 @@ void main() {
       expect(status.aktif, isTrue);
       expect(status.siap, isTrue);
       expect(status.model, 'kyora-mini');
+      expect(status.nama, 'Kyora AI');
       expect(status.developer, isFalse);
       expect(status.kuota.tanpaBatas, isFalse);
       expect(status.kuota.habis, isFalse);
@@ -127,6 +128,10 @@ void main() {
         'kuota_user': 20,
         'kuota_vip': 100,
         'persona': 'Jawab singkat.',
+        'nama': 'Kyora-chan',
+        'keamanan': 'santai',
+        'penolakan': 'tegas',
+        'kata_blokir': ['frasa rahasia'],
         'model': 'kyora-mini',
         'siap': true,
         'pemakaian_hari_ini': 42,
@@ -135,6 +140,10 @@ void main() {
       expect(kelola.kuotaUser, 20);
       expect(kelola.kuotaVip, 100);
       expect(kelola.persona, 'Jawab singkat.');
+      expect(kelola.nama, 'Kyora-chan');
+      expect(kelola.keamanan, 'santai');
+      expect(kelola.penolakan, 'tegas');
+      expect(kelola.kataBlokir, ['frasa rahasia']);
       expect(kelola.pemakaianHariIni, 42);
       expect(kelola.pemakaian7Hari, 300);
     });
@@ -287,6 +296,68 @@ void main() {
       expect(balasan.hasil.first.slugPenuh, 'dh--soul-land');
       expect(balasan.hasil.first.labelJenis, 'Donghua');
       expect(balasan.hasil.first.ringkas, contains('Episode 10'));
+    });
+
+    test('langkah proses terparse dan tebakan sesuai maksud', () {
+      final balasan = BalasanAi.fromJson({
+        'balasan': 'Ketemu!',
+        'kuota': {'batas': 20, 'terpakai': 1, 'sisa': 19},
+        'langkah': [
+          {'jenis': 'cari', 'label': 'Mencari anime…'},
+          {'jenis': 'detail', 'label': 'Membuka detail…'},
+        ],
+      });
+      expect(balasan.langkah.map((l) => l.jenis), ['cari', 'detail']);
+      expect(
+        langkahTebakanAi('jadwal anime hari ini').first.jenis,
+        'jadwal',
+      );
+      expect(
+        langkahTebakanAi('cari anime action').first.jenis,
+        'cari',
+      );
+      expect(
+        langkahTebakanAi('status server', developer: true).first.jenis,
+        'kelola',
+      );
+      expect(langkahTebakanAi('halo').first.jenis, 'berpikir');
+    });
+
+    test('riwayat tersimpan terparse dan bisa dihapus', () async {
+      final catat = <http.Request>[];
+      final api = _api(
+        (r) async => http.Response(
+          jsonEncode({
+            'data': r.method == 'DELETE'
+                ? {'terhapus': true}
+                : {
+                    'pesan': [
+                      {'role': 'user', 'content': 'halo', 'hasil': []},
+                      {
+                        'role': 'assistant',
+                        'content': 'hai!',
+                        'hasil': [
+                          {
+                            'jenis': 'anime',
+                            'slug': 'frieren',
+                            'judul': 'Frieren',
+                          },
+                        ],
+                      },
+                    ],
+                  },
+          }),
+          200,
+        ),
+        catat: catat,
+      );
+      final riwayat = await api.aiRiwayat();
+      expect(riwayat.length, 2);
+      expect(riwayat.last.hasil.first.judul, 'Frieren');
+      await api.aiHapusRiwayat();
+      expect(catat.first.url.path, endsWith('/ai/riwayat'));
+      expect(catat.last.method, 'DELETE');
+      api.dispose();
     });
 
     test('balasan lama tanpa hasil tetap terparse', () {

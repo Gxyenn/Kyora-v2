@@ -38,6 +38,7 @@ class StatusAi {
   const StatusAi({
     required this.aktif,
     required this.siap,
+    this.nama = 'Kyora AI',
     required this.model,
     required this.developer,
     required this.kuota,
@@ -46,6 +47,8 @@ class StatusAi {
   factory StatusAi.fromJson(Json j) => StatusAi(
     aktif: j['aktif'] == true,
     siap: j['siap'] == true,
+    nama: textOf(j['nama'], 'Kyora AI'),
+    // Server hanya mengirim nama model ke Developer.
     model: textOf(j['model']),
     developer: j['developer'] == true,
     kuota: KuotaAi.fromJson(objectOf(j['kuota'])),
@@ -53,6 +56,11 @@ class StatusAi {
 
   final bool aktif;
   final bool siap;
+
+  /// Nama AI yang diatur Developer (tampil untuk semua user).
+  final String nama;
+
+  /// Nama model teknis; kosong untuk user biasa dan admin.
   final String model;
   final bool developer;
   final KuotaAi kuota;
@@ -60,6 +68,7 @@ class StatusAi {
   StatusAi copyWith({bool? aktif, bool? siap, KuotaAi? kuota}) => StatusAi(
     aktif: aktif ?? this.aktif,
     siap: siap ?? this.siap,
+    nama: nama,
     model: model,
     developer: developer,
     kuota: kuota ?? this.kuota,
@@ -145,22 +154,87 @@ class HasilKatalogAi {
   ].join(' · ');
 }
 
+/// Satu langkah proses yang dilakukan server (cari/jadwal/detail/
+/// kelola/berpikir), dianimasikan aplikasi sebelum jawaban diketik.
+class LangkahAi {
+  const LangkahAi({required this.jenis, required this.label});
+
+  factory LangkahAi.fromJson(Json j) => LangkahAi(
+    jenis: textOf(j['jenis'], 'berpikir'),
+    label: textOf(j['label'], 'Berpikir…'),
+  );
+
+  final String jenis;
+  final String label;
+}
+
+/// Tebakan langkah dari teks user, ditampilkan selagi menunggu server.
+/// Langkah resmi dari respons server menggantikannya sesudah tiba.
+List<LangkahAi> langkahTebakanAi(String teks, {bool developer = false}) {
+  final t = teks.toLowerCase();
+  if (developer &&
+      RegExp(
+        r'\b(status server|restart|perbarui backend|backup|'
+        r'nyalakan ai|matikan ai|pemakaian ai|kuota|persona|nama ai|'
+        r'keamanan ai|penolakan|blokir kata|cari user|beri vip|'
+        r'cabut vip|mute|unmute|ban|unban|bantuan kelola)\b',
+      ).hasMatch(t)) {
+    return const [
+      LangkahAi(jenis: 'kelola', label: 'Menjalankan perintah kelola…'),
+    ];
+  }
+  if (RegExp(r'\b(jadwal|rilis|tayang)\b').hasMatch(t) &&
+      RegExp(
+        r'\b(hari ini|besok|senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b',
+      ).hasMatch(t)) {
+    return const [
+      LangkahAi(jenis: 'jadwal', label: 'Mengecek jadwal…'),
+      LangkahAi(jenis: 'berpikir', label: 'Berpikir…'),
+    ];
+  }
+  if (RegExp(
+    r'\b(rekomendasi|rekomendasikan|populer|trending)\b',
+  ).hasMatch(t)) {
+    return const [
+      LangkahAi(jenis: 'rekomendasi', label: 'Mencari rekomendasi…'),
+      LangkahAi(jenis: 'berpikir', label: 'Berpikir…'),
+    ];
+  }
+  if (RegExp(
+    r'\b(cari|carikan|detail|sinopsis|tentang|info|episode|chapter)\b',
+  ).hasMatch(t)) {
+    return const [
+      LangkahAi(jenis: 'cari', label: 'Mencari anime…'),
+      LangkahAi(jenis: 'detail', label: 'Membuka detail…'),
+      LangkahAi(jenis: 'berpikir', label: 'Berpikir…'),
+    ];
+  }
+  return const [LangkahAi(jenis: 'berpikir', label: 'Berpikir…')];
+}
+
 class PesanAi {
   const PesanAi({
     required this.role,
     required this.content,
     this.hasil = const [],
+    this.langkah = const [],
   });
 
   const PesanAi.user(this.content) : role = 'user', hasil = const [];
-  const PesanAi.assistant(this.content, {this.hasil = const []})
-    : role = 'assistant';
+  const PesanAi.assistant(
+    this.content, {
+    this.hasil = const [],
+    this.langkah = const [],
+  }) : role = 'assistant';
 
   final String role;
   final String content;
 
   /// Hasil katalog yang menyertai balasan AI (tidak ikut dikirim ulang).
   final List<HasilKatalogAi> hasil;
+
+  /// Langkah proses server untuk balasan ini (animasi selesai).
+  final List<LangkahAi> langkah;
 
   bool get dariUser => role == 'user';
 
@@ -182,6 +256,7 @@ class BalasanAi {
     required this.balasan,
     required this.kuota,
     this.hasil = const [],
+    this.langkah = const [],
   });
 
   factory BalasanAi.fromJson(Json j) => BalasanAi(
@@ -193,11 +268,17 @@ class BalasanAi {
           if (h is Map && textOf(objectOf(h)['slug']).isNotEmpty)
             HasilKatalogAi.fromJson(objectOf(h)),
     ],
+    langkah: [
+      if (j['langkah'] is List)
+        for (final l in j['langkah'] as List)
+          if (l is Map) LangkahAi.fromJson(objectOf(l)),
+    ],
   );
 
   final String balasan;
   final KuotaAi kuota;
   final List<HasilKatalogAi> hasil;
+  final List<LangkahAi> langkah;
 }
 
 /// Isi panel kelola AI (developer saja).
@@ -207,6 +288,10 @@ class KelolaAi {
     required this.kuotaUser,
     required this.kuotaVip,
     required this.persona,
+    this.nama = 'Kyora AI',
+    this.keamanan = 'ketat',
+    this.penolakan = 'santai',
+    this.kataBlokir = const [],
     required this.model,
     required this.siap,
     required this.pemakaianHariIni,
@@ -220,6 +305,13 @@ class KelolaAi {
     // Persona bisa berisi spasi/baris baru yang berarti; jangan di-trim
     // seperti textOf, cukup pastikan berupa teks.
     persona: j['persona']?.toString() ?? '',
+    nama: textOf(j['nama'], 'Kyora AI'),
+    keamanan: textOf(j['keamanan'], 'ketat'),
+    penolakan: textOf(j['penolakan'], 'santai'),
+    kataBlokir: [
+      if (j['kata_blokir'] is List)
+        for (final k in j['kata_blokir'] as List) k.toString(),
+    ],
     model: textOf(j['model']),
     siap: j['siap'] == true,
     pemakaianHariIni: intOf(j['pemakaian_hari_ini']),
@@ -230,6 +322,14 @@ class KelolaAi {
   final int kuotaUser;
   final int kuotaVip;
   final String persona;
+  final String nama;
+
+  /// `ketat` atau `santai` (inti berbahaya selalu ditolak).
+  final String keamanan;
+
+  /// `santai` (lucu) atau `tegas`.
+  final String penolakan;
+  final List<String> kataBlokir;
   final String model;
   final bool siap;
   final int pemakaianHariIni;
@@ -240,6 +340,10 @@ class KelolaAi {
     kuotaUser: kuotaUser,
     kuotaVip: kuotaVip,
     persona: persona,
+    nama: nama,
+    keamanan: keamanan,
+    penolakan: penolakan,
+    kataBlokir: kataBlokir,
     model: model,
     siap: siap,
     pemakaianHariIni: pemakaianHariIni,
@@ -303,6 +407,10 @@ extension AiApi on CloudApi {
     int? kuotaUser,
     int? kuotaVip,
     String? persona,
+    String? nama,
+    String? keamanan,
+    String? penolakan,
+    List<String>? kataBlokir,
   }) async => KelolaAi.fromJson(
     objectOf(
       (await call(
@@ -313,10 +421,39 @@ extension AiApi on CloudApi {
           'kuota_user': ?kuotaUser,
           'kuota_vip': ?kuotaVip,
           'persona': ?persona,
+          'nama': ?nama,
+          'keamanan': ?keamanan,
+          'penolakan': ?penolakan,
+          'kata_blokir': ?kataBlokir,
         },
       ))['data'],
     ),
   );
+
+  /// Riwayat Chat AI tersimpan milik sendiri (3 hari, lalu terhapus).
+  Future<List<PesanAi>> aiRiwayat() async {
+    final data = objectOf((await call('GET', '/ai/riwayat'))['data']);
+    return [
+      if (data['pesan'] is List)
+        for (final m in data['pesan'] as List)
+          if (m is Map)
+            PesanAi(
+              role: textOf(objectOf(m)['role'], 'user'),
+              content: objectOf(m)['content']?.toString() ?? '',
+              hasil: [
+                if (objectOf(m)['hasil'] is List)
+                  for (final h in objectOf(m)['hasil'] as List)
+                    if (h is Map &&
+                        textOf(objectOf(h)['slug']).isNotEmpty)
+                      HasilKatalogAi.fromJson(objectOf(h)),
+              ],
+            ),
+    ];
+  }
+
+  Future<void> aiHapusRiwayat() async {
+    await call('DELETE', '/ai/riwayat');
+  }
 
   /// Antrekan satu aksi tetap: `status`, `restart-backend`,
   /// `restart-full`, `perbarui`, `backup-pintar`, atau `backup-full`.
