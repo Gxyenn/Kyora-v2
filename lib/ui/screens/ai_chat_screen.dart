@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
 import '../../data/ai_kyora.dart';
+import '../../data/sesi_ai.dart';
 import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
@@ -27,6 +28,7 @@ class AiChatScreen extends StatefulWidget {
 /// Permukaan solid Chat AI (bukan kaca transparan).
 const _solidAi = Color(0xFF232130);
 const _solidKartuAi = Color(0xFF201E2B);
+const _garisAi = Color(0xFF34313F);
 
 class _AiChatScreenState extends State<AiChatScreen> {
   static const _saran = [
@@ -38,7 +40,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
   final TextEditingController _input = TextEditingController();
   final ScrollController _gulir = ScrollController();
-  final List<PesanAi> _pesan = [];
+  late final SesiAi _sesi;
+  List<PesanAi> get _pesan => _sesi.pesan;
   StatusAi? _status;
   bool _memuatStatus = true;
   bool _mengirim = false;
@@ -47,20 +50,28 @@ class _AiChatScreenState extends State<AiChatScreen> {
   List<LangkahAi> _proses = const [];
   int _prosesSelesai = 0;
   Timer? _timerProses;
-  int _ketikIndeks = -1;
-  int _ketikKarakter = 0;
-  Timer? _timerKetik;
+  PesanAi? _baru;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _muatStatus());
+    final app = context.read<AppState>();
+    _sesi = SesiAi.untuk(app.preferences, app.user?.id ?? '');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_sesi.tunggu != null) {
+        _mintaBalasan();
+      } else if (_pesan.isNotEmpty && _pesan.last.dariUser) {
+        setState(() => _galatKirim = 'Balasan belum diterima.');
+      }
+      _muatStatus();
+      _keBawah();
+    });
   }
 
   @override
   void dispose() {
     _timerProses?.cancel();
-    _timerKetik?.cancel();
     _input.dispose();
     _gulir.dispose();
     super.dispose();
@@ -82,12 +93,24 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _memuatStatus = false;
         _galatStatus = null;
       });
-      if (_pesan.isEmpty) {
+      if (_sesi.tunggu == null) {
         final riwayat = await cloud.aiRiwayat().catchError(
           (_) => const <PesanAi>[],
         );
-        if (!mounted || riwayat.isEmpty || _pesan.isNotEmpty) return;
-        setState(() => _pesan.addAll(riwayat));
+        // Salinan lokal hanya diganti bila server sama lengkapnya.
+        if (!mounted ||
+            _sesi.tunggu != null ||
+            riwayat.isEmpty ||
+            riwayat.length < _pesan.length) {
+          return;
+        }
+        setState(() {
+          _pesan
+            ..clear()
+            ..addAll(riwayat);
+          _galatKirim = null;
+        });
+        _sesi.simpan();
         _keBawah();
       }
     } catch (e) {
@@ -123,6 +146,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     }
     setState(() {
       _pesan.add(PesanAi.user(teks));
+      _sesi.simpan();
       _input.clear();
       _proses = langkahTebakanAi(teks, developer: status.developer);
       _prosesSelesai = 0;
@@ -148,44 +172,20 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _mulaiAnimasiProses();
     _keBawah();
     try {
-      final hasil = await context.read<AppState>().cloud.aiChat(_pesan);
+      final cloud = context.read<AppState>().cloud;
+      final hasil = await _sesi.minta(() => cloud.aiChat(List.of(_pesan)));
       if (!mounted) return;
       _timerProses?.cancel();
-      if (hasil.balasan.isEmpty) {
-        setState(() {
+      setState(() {
+        _proses = const [];
+        _prosesSelesai = 0;
+        if (hasil.balasan.isEmpty) {
           _galatKirim = 'AI belum memberi balasan. Coba lagi.';
-          _proses = const [];
-        });
-      } else {
-        // Langkah resmi dari server dianimasikan selesai berurutan,
-        // lalu jawaban diketik bertahap (ketuk gelembung = tampil semua).
-        final langkah = hasil.langkah.isEmpty ? _proses : hasil.langkah;
-        setState(() {
-          _proses = langkah;
-          _prosesSelesai = 0;
+        } else {
           _status = _status?.copyWith(kuota: hasil.kuota);
-        });
-        for (var i = 1; i <= langkah.length; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 380));
-          if (!mounted) return;
-          setState(() => _prosesSelesai = i);
-          _keBawah();
+          _baru = _pesan.last;
         }
-        setState(() {
-          _pesan.add(
-            PesanAi.assistant(
-              hasil.balasan,
-              hasil: hasil.hasil,
-              langkah: langkah,
-            ),
-          );
-          _proses = const [];
-          _prosesSelesai = 0;
-          _ketikIndeks = _pesan.length - 1;
-          _ketikKarakter = 0;
-        });
-        _mulaiMengetik();
-      }
+      });
     } catch (e) {
       _timerProses?.cancel();
       if (mounted) setState(() => _proses = const []);
@@ -214,39 +214,6 @@ class _AiChatScreenState extends State<AiChatScreen> {
     });
   }
 
-  void _mulaiMengetik() {
-    _timerKetik?.cancel();
-    if (_ketikIndeks < 0 || _ketikIndeks >= _pesan.length) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      setState(() {
-        _ketikKarakter = _pesan[_ketikIndeks].content.length;
-        _ketikIndeks = -1;
-      });
-      return;
-    }
-    _timerKetik = Timer.periodic(const Duration(milliseconds: 24), (_) {
-      if (!mounted || _ketikIndeks < 0) {
-        _timerKetik?.cancel();
-        return;
-      }
-      final penuh = _pesan[_ketikIndeks].content.length;
-      setState(() {
-        _ketikKarakter = math.min(penuh, _ketikKarakter + 3);
-        if (_ketikKarakter >= penuh) {
-          _ketikIndeks = -1;
-          _timerKetik?.cancel();
-        }
-      });
-      _keBawah();
-    });
-  }
-
-  void _selesaikanKetik() {
-    if (_ketikIndeks < 0) return;
-    _timerKetik?.cancel();
-    setState(() => _ketikIndeks = -1);
-  }
-
   Future<void> _hapusRiwayat() async {
     final yakin = await showDialogHalus<bool>(
       context: context,
@@ -263,10 +230,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     try {
       await context.read<AppState>().cloud.aiHapusRiwayat();
       if (!mounted) return;
-      _timerKetik?.cancel();
       setState(() {
         _pesan.clear();
-        _ketikIndeks = -1;
+        _sesi.simpan();
         _galatKirim = null;
       });
       message(context, 'Riwayat Chat AI terhapus.');
@@ -301,7 +267,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final status = _status;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: K.latarAtas,
       body: SafeArea(
         child: Column(
           children: [
@@ -362,7 +328,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
   Widget _isi(double pad) {
     final status = _status;
-    if (status == null) {
+    if (status == null && _pesan.isEmpty) {
       if (_memuatStatus) {
         return const Center(
           child: CircularProgressIndicator(strokeWidth: 2.5),
@@ -374,7 +340,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         onRetry: _muatStatus,
       );
     }
-    if (_pesan.isEmpty && !_mengirim) return _keadaanAwal(pad, status);
+    if (_pesan.isEmpty && !_mengirim) return _keadaanAwal(pad, status!);
     return ListView.builder(
       controller: _gulir,
       padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
@@ -394,11 +360,23 @@ class _AiChatScreenState extends State<AiChatScreen> {
         if (j >= _pesan.length) {
           return _ProsesAi(_proses, selesai: _prosesSelesai);
         }
-        final mengetik = j == _ketikIndeks;
-        return _Gelembung(
-          _pesan[j],
-          tampilKarakter: mengetik ? _ketikKarakter : null,
-          onKetuk: mengetik ? _selesaikanKetik : null,
+        final pesan = _pesan[j];
+        return TweenAnimationBuilder<double>(
+          key: ObjectKey(pesan),
+          tween: Tween(begin: identical(pesan, _baru) ? 0 : 1, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          onEnd: () => _baru = null,
+          builder: (_, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * 10),
+              child: child,
+            ),
+          ),
+          child: _Gelembung(pesan),
         );
       },
     );
@@ -517,7 +495,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
               decoration: BoxDecoration(
-                color: K.rose.withValues(alpha: .12),
+                color: Color.alphaBlend(
+                  K.rose.withValues(alpha: .14),
+                  K.latarAtas,
+                ),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -626,23 +607,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
 }
 
 class _Gelembung extends StatelessWidget {
-  const _Gelembung(this.pesan, {this.tampilKarakter, this.onKetuk});
+  const _Gelembung(this.pesan);
   final PesanAi pesan;
-
-  /// Jumlah karakter yang sudah "diketik" (null = tampil semua).
-  final int? tampilKarakter;
-  final VoidCallback? onKetuk;
 
   @override
   Widget build(BuildContext context) {
     final sendiri = pesan.dariUser;
-    final mengetik = tampilKarakter != null;
-    final teks = mengetik
-        ? pesan.content.substring(
-            0,
-            tampilKarakter!.clamp(0, pesan.content.length),
-          )
-        : pesan.content;
+    final teks = pesan.content;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Align(
@@ -654,9 +625,7 @@ class _Gelembung extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: onKetuk,
-                child: Container(
+              Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -666,6 +635,7 @@ class _Gelembung extends StatelessWidget {
                     color: sendiri
                         ? Color.lerp(K.action, K.latarAtas, .22)
                         : _solidAi,
+                    border: sendiri ? null : Border.all(color: _garisAi),
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -682,10 +652,9 @@ class _Gelembung extends StatelessWidget {
                             height: 1.45,
                           ),
                         )
-                      : MarkdownAi(mengetik ? '$teks▍' : teks),
-                ),
+                      : MarkdownAi(teks),
               ),
-              if (!mengetik && pesan.hasil.isNotEmpty) ...[
+              if (pesan.hasil.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 for (final h in pesan.hasil.take(6))
                   Padding(
@@ -781,85 +750,104 @@ class _KartuHasilAi extends StatelessWidget {
   }
 }
 
-/// Langkah proses AI: ikon per pekerjaan, centang saat selesai,
-/// titik berdenyut pada langkah yang sedang berjalan.
-class _ProsesAi extends StatelessWidget {
+/// Indikator proses: tiga titik bergelombang dan satu label langkah.
+class _ProsesAi extends StatefulWidget {
   const _ProsesAi(this.langkah, {required this.selesai});
   final List<LangkahAi> langkah;
   final int selesai;
 
-  IconData _ikon(String jenis) => switch (jenis) {
-    'cari' => KyoraIcons.search,
-    'jadwal' => KyoraIcons.calendarMonth,
-    'detail' => KyoraIcons.movieCreation,
-    'rekomendasi' => Icons.auto_awesome_rounded,
-    'kelola' => KyoraIcons.adminPanelSettings,
-    'keamanan' => KyoraIcons.lock,
-    _ => Icons.psychology_rounded,
-  };
+  @override
+  State<_ProsesAi> createState() => _ProsesAiState();
+}
+
+class _ProsesAiState extends State<_ProsesAi>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _denyut = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: const BoxDecoration(
-          color: _solidAi,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-            bottomLeft: Radius.circular(6),
-            bottomRight: Radius.circular(20),
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _denyut.stop();
+    } else if (!_denyut.isAnimating) {
+      _denyut.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _denyut.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = math.min(widget.selesai, widget.langkah.length - 1);
+    final label = widget.langkah[i].label;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: _solidAi,
+            border: Border.all(color: _garisAi),
+            borderRadius: BorderRadius.circular(20),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < langkah.length; i++)
-              Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
-                child: Row(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _denyut,
+                builder: (_, _) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (i < selesai)
-                      const Icon(
-                        KyoraIcons.checkCircle,
-                        color: K.success,
-                        size: 17,
-                      )
-                    else if (i == selesai)
-                      const SizedBox(
-                        width: 17,
-                        height: 17,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Icon(_ikon(langkah[i].jenis),
-                          color: K.muted, size: 17),
-                    const SizedBox(width: 8),
-                    Icon(_ikon(langkah[i].jenis), color: K.accent, size: 16),
-                    const SizedBox(width: 6),
-                    Text(
-                      langkah[i].label,
-                      style: TextStyle(
-                        color: i <= selesai ? K.text : K.muted,
-                        fontSize: 13,
-                        fontWeight: i == selesai
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                    for (var t = 0; t < 3; t++)
+                      Transform.translate(
+                        offset: Offset(
+                          0,
+                          -3 *
+                              math.max(
+                                0,
+                                math.sin(
+                                  (_denyut.value - t * .15) * 2 * math.pi,
+                                ),
+                              ),
+                        ),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(right: 4),
+                          decoration: BoxDecoration(
+                            color: K.accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
-          ],
+              const SizedBox(width: 6),
+              Flexible(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    label,
+                    key: ValueKey(label),
+                    style: const TextStyle(color: K.muted, fontSize: 13),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ------------------------------------------------- panel kelola developer ----
@@ -1151,7 +1139,7 @@ class _PanelKelolaAiState extends State<_PanelKelolaAi> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final kelola = _kelola;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: K.latarAtas,
       body: SafeArea(
         child: Column(
           children: [
