@@ -264,4 +264,37 @@ void main() {
       api.dispose();
     });
   });
+
+  group('hasil katalog balasan AI', () {
+    test('hasil search terparse dan slug mode ditandai', () {
+      final balasan = BalasanAi.fromJson({
+        'balasan': 'Ketemu nih!',
+        'kuota': {'batas': null, 'terpakai': 0, 'sisa': null},
+        'hasil': [
+          {
+            'jenis': 'donghua',
+            'slug': 'soul-land',
+            'judul': 'Soul Land',
+            'poster': 'https://img.test/sl.jpg',
+            'episode': 'Episode 10',
+            'status': 'Ongoing',
+            'rating': '8.5',
+          },
+          {'jenis': 'anime', 'slug': '', 'judul': 'Tanpa slug'},
+        ],
+      });
+      expect(balasan.hasil.length, 1);
+      expect(balasan.hasil.first.slugPenuh, 'dh--soul-land');
+      expect(balasan.hasil.first.labelJenis, 'Donghua');
+      expect(balasan.hasil.first.ringkas, contains('Episode 10'));
+    });
+
+    test('balasan lama tanpa hasil tetap terparse', () {
+      final balasan = BalasanAi.fromJson({
+        'balasan': 'Halo!',
+        'kuota': {'batas': 20, 'terpakai': 1, 'sisa': 19},
+      });
+      expect(balasan.hasil, isEmpty);
+    });
+  });
 }

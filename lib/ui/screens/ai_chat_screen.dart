@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'detail_screen.dart';
 
 /// Chat AI Kyora: tanya-jawab dengan AI lokal di server sendiri.
 /// Riwayat hanya sesi ini (state halaman), dikirim maks 12 pesan
@@ -91,7 +92,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final teks = (teksSaran ?? _input.text).trim();
     final status = _status;
     if (teks.isEmpty || _mengirim || status == null) return;
-    if (!status.bisaChat) {
+    // Developer tetap bisa mengirim walau AI mati/belum siap: perintah
+    // kelola lewat chat dijalankan server tanpa model.
+    if (!status.bisaChat && !status.developer) {
       setState(() => _galatKirim = status.alasanBelumBisa);
       return;
     }
@@ -118,7 +121,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         if (hasil.balasan.isEmpty) {
           _galatKirim = 'AI belum memberi balasan. Coba lagi.';
         } else {
-          _pesan.add(PesanAi.assistant(hasil.balasan));
+          _pesan.add(PesanAi.assistant(hasil.balasan, hasil: hasil.hasil));
         }
         _status = _status?.copyWith(kuota: hasil.kuota);
       });
@@ -262,8 +265,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
             const SizedBox(height: 8),
             Text(
               status.bisaChat
-                  ? 'Tanya soal anime, jadwal tayang, atau rekomendasi '
-                        'tontonan. Jawaban AI bisa saja keliru.'
+                  ? (status.developer
+                        ? 'Halo Developer! Tanya anime/jadwal, atau perintah '
+                              'kelola langsung: "status server", "cari user …", '
+                              '"backup pintar". Ketik "bantuan kelola" buat daftarnya.'
+                        : 'Tanya soal anime, jadwal tayang, atau rekomendasi '
+                              'tontonan. Jawaban AI bisa saja keliru.')
                   : status.alasanBelumBisa,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -323,7 +330,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   );
 
   Widget _kolomKirim(double pad, StatusAi status) {
-    final bisa = status.bisaChat;
+    final bisa = status.bisaChat || status.developer;
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, 4, pad, 12),
       child: Column(
@@ -453,27 +460,123 @@ class _Gelembung extends StatelessWidget {
         alignment: sendiri ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * .8,
+            maxWidth: MediaQuery.sizeOf(context).width * .85,
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: sendiri ? K.chatBubbleSendiri : K.chatBubbleLain,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(20),
-                topRight: const Radius.circular(20),
-                bottomLeft: Radius.circular(sendiri ? 20 : 6),
-                bottomRight: Radius.circular(sendiri ? 6 : 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: sendiri ? K.chatBubbleSendiri : K.chatBubbleLain,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(20),
+                    topRight: const Radius.circular(20),
+                    bottomLeft: Radius.circular(sendiri ? 20 : 6),
+                    bottomRight: Radius.circular(sendiri ? 6 : 20),
+                  ),
+                ),
+                child: SelectableText(
+                  pesan.content,
+                  style: const TextStyle(
+                    color: K.text,
+                    fontSize: 14.5,
+                    height: 1.45,
+                  ),
+                ),
               ),
-            ),
-            child: SelectableText(
-              pesan.content,
-              style: const TextStyle(
-                color: K.text,
-                fontSize: 14.5,
-                height: 1.45,
+              if (pesan.hasil.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final h in pesan.hasil.take(6))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _KartuHasilAi(h),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu hasil katalog di bawah balasan AI: ketuk membuka detail judul.
+class _KartuHasilAi extends StatelessWidget {
+  const _KartuHasilAi(this.hasil);
+  final HasilKatalogAi hasil;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => openPage(context, DetailScreen(slug: hasil.slugPenuh)),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 40,
+                  height: 56,
+                  child: hasil.poster.isEmpty
+                      ? Container(
+                          color: K.pilihanBrush,
+                          child: Icon(
+                            KyoraIcons.playArrow,
+                            color: K.accent,
+                            size: 18,
+                          ),
+                        )
+                      : Image.network(
+                          hasil.poster,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: K.pilihanBrush,
+                            child: Icon(
+                              KyoraIcons.playArrow,
+                              color: K.accent,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasil.judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: K.text,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasil.ringkas,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: K.muted, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(KyoraIcons.chevronRight, color: K.muted, size: 18),
+            ],
           ),
         ),
       ),

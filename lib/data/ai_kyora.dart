@@ -81,14 +81,83 @@ class StatusAi {
   }
 }
 
-class PesanAi {
-  const PesanAi({required this.role, required this.content});
+/// Satu hasil katalog dari balasan AI (search/jadwal/rekomendasi),
+/// ditampilkan sebagai kartu ketuk-untuk-detail di bawah gelembung.
+class HasilKatalogAi {
+  const HasilKatalogAi({
+    required this.jenis,
+    required this.slug,
+    required this.judul,
+    this.poster = '',
+    this.episode = '',
+    this.status = '',
+    this.rating = '',
+  });
 
-  const PesanAi.user(this.content) : role = 'user';
-  const PesanAi.assistant(this.content) : role = 'assistant';
+  factory HasilKatalogAi.fromJson(Json j) => HasilKatalogAi(
+    jenis: textOf(j['jenis'], 'anime'),
+    slug: textOf(j['slug']),
+    judul: textOf(j['judul']),
+    poster: textOf(j['poster']),
+    episode: textOf(j['episode']),
+    status: textOf(j['status']),
+    rating: textOf(j['rating']),
+  );
+
+  final String jenis;
+  final String slug;
+  final String judul;
+  final String poster;
+  final String episode;
+  final String status;
+  final String rating;
+
+  /// Slug dengan awalan mode katalog (sama seperti penanda CatalogApi),
+  /// supaya DetailScreen membuka katalog yang benar.
+  String get slugPenuh {
+    const awalan = {
+      'donghua': 'dh--',
+      'manga': 'mg--',
+      'manhwa': 'mw--',
+      'manhua': 'mh--',
+    };
+    final p = awalan[jenis] ?? '';
+    if (p.isEmpty || slug.startsWith(p)) return slug;
+    return '$p$slug';
+  }
+
+  String get labelJenis => switch (jenis) {
+    'donghua' => 'Donghua',
+    'manga' => 'Manga',
+    'manhwa' => 'Manhwa',
+    'manhua' => 'Manhua',
+    _ => 'Anime',
+  };
+
+  String get ringkas => [
+    labelJenis,
+    if (episode.isNotEmpty) episode,
+    if (status.isNotEmpty) status,
+    if (rating.isNotEmpty) '★ $rating',
+  ].join(' · ');
+}
+
+class PesanAi {
+  const PesanAi({
+    required this.role,
+    required this.content,
+    this.hasil = const [],
+  });
+
+  const PesanAi.user(this.content) : role = 'user', hasil = const [];
+  const PesanAi.assistant(this.content, {this.hasil = const []})
+    : role = 'assistant';
 
   final String role;
   final String content;
+
+  /// Hasil katalog yang menyertai balasan AI (tidak ikut dikirim ulang).
+  final List<HasilKatalogAi> hasil;
 
   bool get dariUser => role == 'user';
 
@@ -106,15 +175,26 @@ List<PesanAi> riwayatUntukKirim(List<PesanAi> pesan, {int maks = 12}) {
 }
 
 class BalasanAi {
-  const BalasanAi({required this.balasan, required this.kuota});
+  const BalasanAi({
+    required this.balasan,
+    required this.kuota,
+    this.hasil = const [],
+  });
 
   factory BalasanAi.fromJson(Json j) => BalasanAi(
     balasan: textOf(j['balasan']),
     kuota: KuotaAi.fromJson(objectOf(j['kuota'])),
+    hasil: [
+      if (j['hasil'] is List)
+        for (final h in j['hasil'] as List)
+          if (h is Map && textOf(objectOf(h)['slug']).isNotEmpty)
+            HasilKatalogAi.fromJson(objectOf(h)),
+    ],
   );
 
   final String balasan;
   final KuotaAi kuota;
+  final List<HasilKatalogAi> hasil;
 }
 
 /// Isi panel kelola AI (developer saja).
