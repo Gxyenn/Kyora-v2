@@ -201,7 +201,8 @@ class _HomeScreenState extends State<HomeScreen> {
               final g = await api.genres(mode: mode, refresh: refresh);
               if (!mounted) return;
               setState(() {
-                _genres = g;
+                // Hasil kosong tidak menimpa genre yang sudah tampil.
+                if (g.isNotEmpty) _genres = g;
                 _loadingGenre = false;
               });
             } catch (_) {

@@ -423,23 +423,28 @@ class CatalogApi {
     );
   }
 
-  Future<List<Genre>> genres({String? mode, bool refresh = false}) async =>
-      objectsOf(
-            (await request(
-              'genres',
-              fresh: refresh,
-              query: refresh ? const {'refresh': 'true'} : const {},
-              mode: normalisasiMode(mode ?? _mode),
-            ))['data'],
-          )
-          .map(Genre.fromJson)
-          .where(
-            (g) =>
-                g.slug.isNotEmpty &&
-                !'${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
-          )
-          .toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  Future<List<Genre>> genres({String? mode, bool refresh = false}) async {
+    Future<List<Genre>> ambil(bool segar) async => objectsOf(
+      (await request(
+        'genres',
+        fresh: segar,
+        query: segar ? const {'refresh': 'true'} : const {},
+        mode: normalisasiMode(mode ?? _mode),
+      ))['data'],
+    ).map(Genre.fromJson).where(
+      (g) =>
+          g.slug.isNotEmpty &&
+          !'${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
+    ).toList()
+      ..sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+    final hasil = await ambil(refresh);
+    // Daftar genre kosong (cache server kosong lama) dicoba sekali
+    // lagi dengan refresh supaya server scrape ulang.
+    if (hasil.isEmpty && !refresh) return ambil(true);
+    return hasil;
+  }
 
   /// Detail cache-first [ttlDetail]: salinan yang umurnya di bawah 3
   /// menit langsung dipakai tanpa jaringan (bolak-balik halaman tidak
