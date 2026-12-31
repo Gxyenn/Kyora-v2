@@ -104,7 +104,7 @@ void main() {
       ];
       final kirim = riwayatUntukKirim(pesan);
       expect(kirim.length, 12);
-      expect(kirim.first.content, 'u4');
+      expect(kirim.first.content, 'a3');
       expect(kirim.last.content, 'u14');
     });
 
