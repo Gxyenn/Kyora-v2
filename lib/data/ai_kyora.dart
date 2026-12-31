@@ -169,6 +169,15 @@ class LangkahAi {
   final String label;
 }
 
+/// Batas kata per pesan Chat AI, sama dengan server.
+const maksKataAi = 500;
+
+/// Hitung kata: pisah spasi/whitespace, yang kosong diabaikan.
+int hitungKataAi(String teks) {
+  final bersih = teks.trim();
+  return bersih.isEmpty ? 0 : bersih.split(RegExp(r'\s+')).length;
+}
+
 /// Tebakan langkah dari teks user, ditampilkan selagi menunggu server.
 /// Langkah resmi dari respons server menggantikannya sesudah tiba.
 List<LangkahAi> langkahTebakanAi(String teks, {bool developer = false}) {

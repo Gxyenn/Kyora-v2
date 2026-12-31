@@ -37,7 +37,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     'Anime apa yang tayang hari ini?',
     'Rekomendasi anime buat ditonton malam ini',
   ];
-  static const _maksInput = 1000;
+  // Batasnya 500 kata per pesan; karakter dilonggarkan supaya
+  // 500 kata yang sah tidak terpotong duluan.
+  static const _maksInput = 10000;
 
   final TextEditingController _input = TextEditingController();
   final ScrollController _gulir = ScrollController();
@@ -139,6 +141,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final teks = (teksSaran ?? _input.text).trim();
     final status = _status;
     if (teks.isEmpty || _mengirim || status == null) return;
+    if (hitungKataAi(teks) > maksKataAi) {
+      setState(
+        () => _galatKirim =
+            'Waduh, pesanmu kepanjangan 😭 Batasnya 500 kata per '
+            'pesan ya. Ringkas sedikit lalu kirim lagi, nanti kubantu!',
+      );
+      return;
+    }
     // Developer tetap bisa mengirim walau AI mati/belum siap: perintah
     // kelola lewat chat dijalankan server tanpa model.
     if (!status.bisaChat && !status.developer) {

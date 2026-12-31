@@ -279,4 +279,21 @@ void main() {
       expect(balasan.hasil, isEmpty);
     });
   });
+
+  group('batas kata pesan AI', () {
+    test('hitung kata pisah spasi, kosong diabaikan', () {
+      expect(hitungKataAi(''), 0);
+      expect(hitungKataAi('  \n\t '), 0);
+      expect(hitungKataAi('satu  dua\ntiga\tempat'), 4);
+    });
+
+    test('batasnya 500 kata', () {
+      expect(maksKataAi, 500);
+      expect(hitungKataAi(List.filled(500, 'halo').join(' ')), 500);
+      expect(
+        hitungKataAi(List.filled(501, 'halo').join(' ')) > maksKataAi,
+        isTrue,
+      );
+    });
+  });
 }
