@@ -199,7 +199,7 @@ class Anime {
     relation: textOf(json['relation']),
     synopsis: textOf(json['synopsis']),
     // Kartu donghua membawa `network`, kartu komik `author`/`theme`
-    // sebagai pengganti studio/genre (katalog lokal server).
+    // sebagai pengganti studio/genre (VelyDocs v3).
     studio: textOf(
       json['studio'],
       textOf(json['studios'], textOf(json['network'], textOf(json['author']))),
@@ -212,7 +212,8 @@ class Anime {
       return g.isNotEmpty || theme.isEmpty ? g : [theme];
     }(),
     // Kotlin `tanggal`: aired/released/.../updated, hanya tanggal mulai.
-    // Untuk komik ini teks relatif ("3 jam lalu") sumber jadwal rilis.
+    // Kartu komik mengutamakan `updated` relatif ("3 jam lalu") sebagai
+    // sumber jadwal rilis, bukan tanggal rilis pertamanya.
     tanggal: _tanggal(json),
     tanggalTamat: _tanggalTamat(json),
     totalEpisodes: textOf(
@@ -223,14 +224,34 @@ class Anime {
     explicit: textOf(json['explicit']),
   );
   static String _tanggal(Json json) {
-    for (final k in const [
-      'aired',
-      'released',
-      'release_date',
-      'start_date',
-      'updated',
-      'updated_at',
-    ]) {
+    // Komik VelyDocs: `updated` adalah waktu chapter terbaru; field
+    // tanggal rilis (bila ikut) tidak boleh menutupinya, kalau tidak
+    // sintesis jadwal komik membaca tanggal lama dan membuang judulnya.
+    final komik =
+        const {
+          'manga',
+          'manhwa',
+          'manhua',
+          'comic',
+        }.contains(textOf(json['type']).toLowerCase()) ||
+        textOf(json['latest_chapter_slug']).isNotEmpty;
+    for (final k in komik
+        ? const [
+            'updated',
+            'updated_at',
+            'aired',
+            'released',
+            'release_date',
+            'start_date',
+          ]
+        : const [
+            'aired',
+            'released',
+            'release_date',
+            'start_date',
+            'updated',
+            'updated_at',
+          ]) {
       final v = textOf(json[k]);
       if (v.isNotEmpty) return v.split(' s/d').first.trim();
     }
@@ -901,7 +922,7 @@ class VideoStream {
     final lower = url.toLowerCase();
     final path = lower.split('?').first;
     final t = type.toLowerCase();
-    // Katalog lokal memakai type `m3u8`/`mp4`, bukan `hls`.
+    // VelyDocs v3 memakai type `m3u8`/`mp4`, bukan `hls`.
     return t == 'hls' ||
         t == 'm3u8' ||
         t.contains('mpegurl') ||
@@ -1163,7 +1184,7 @@ class EpisodeVideo {
     if (get('User-Agent') == null) {
       props['User-Agent'] = AppConfig.streamAgent;
     }
-    // Header dari response API adalah yang wajib (katalog lokal: baca
+    // Header dari response API adalah yang wajib (VelyDocs v3: baca
     // `streams[].headers` dinamis, jangan hardcode). Pasangan
     // Referer/Origin dilengkapi dari header API dulu; header tetap per
     // host hanya mengisi yang masih kosong — sebelumnya ia menimpa
@@ -1200,7 +1221,7 @@ class EpisodeVideo {
 }
 
 /// URL unduhan langsung dari tautan unduhan katalog. `downloads[]`
-/// Katalog lokal berisi halaman host (mis. `pixeldrain.com/u/<id>`),
+/// VelyDocs v3 berisi halaman host (mis. `pixeldrain.com/u/<id>`),
 /// bukan berkas; bentuk langsungnya `pixeldrain.com/api/file/<id>`
 /// (sama seperti stream donghua di dokumentasi). URL lain apa adanya.
 String urlUnduhLangsung(String url) {

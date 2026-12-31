@@ -956,8 +956,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     var server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
     if (server == null || !server.available) return;
     if (server.streams.isEmpty) {
-      // Stream server lain bisa baru dikirim server setelah dipilih
-      // lewat `?server=`: ambil ulang episode untuk
+      // Stream server lain bisa baru dikirim upstream setelah dipilih
+      // lewat `?server=` (VelyDocs v3): ambil ulang episode untuk
       // server itu, bukan menyembunyikan pilihannya.
       try {
         video = await _app.catalog.episode(_episode.slug, server: nomor);
@@ -2667,7 +2667,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Sumber unduhan per resolusi untuk satu episode.
   Map<String, List<DownloadSource>> _sumberUnduh(EpisodeVideo video) {
     final hasil = <String, List<DownloadSource>>{};
-    // Stream langsung dari semua server lebih dulu: `downloads[]`
+    // Stream langsung dari semua server lebih dulu: `downloads[]` v3
     // berisi halaman host (mis. pixeldrain.com/u/…), bukan berkas,
     // jadi hanya cadangan bila tidak ada stream sama sekali.
     final sorted = semuaStreamUnduh(video, video.selectedServer)

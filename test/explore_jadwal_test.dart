@@ -14,6 +14,7 @@ void main() {
       expect(umurHariRilis('5 menit lalu'), 0);
       expect(umurHariRilis('3 jam lalu'), 0);
       expect(umurHariRilis('Baru saja'), 0);
+      expect(umurHariRilis('Hari ini'), 0);
       expect(umurHariRilis('Kemarin'), 1);
     });
 
@@ -26,7 +27,7 @@ void main() {
       expect(umurHariRilis('20 Jun 2026'), isNull);
     });
 
-    test('tanggal mutlak ISO dan DD/MM/YYYY dari server', () {
+    test('tanggal mutlak ISO dan DD/MM/YYYY bila diteruskan proksi', () {
       final kini = DateTime(2026, 12, 31, 22);
       expect(
         umurHariRilis('2026-12-31T10:00:00.000Z', sekarang: kini),
@@ -52,6 +53,8 @@ void main() {
       expect(hari.map((d) => d.day), ['Rabu', 'Selasa', 'Senin', 'Kamis']);
       expect(hari.map((d) => d.slug), ['rabu', 'selasa', 'senin', 'kamis']);
       expect(hari.first.count, 2);
+      expect(hari.first.isToday, isTrue);
+      expect(hari[1].isToday, isFalse);
       expect(hari.first.items.map((a) => a.slug), ['mg--b', 'mg--d']);
     });
 
@@ -71,6 +74,32 @@ void main() {
         sintesisJadwalKomik([_anime('mg--a', '1 bulan lalu')], sekarang: rabu),
         isEmpty,
       );
+    });
+  });
+
+  group('field updated kartu katalog', () {
+    test('komik mengutamakan updated relatif atas tanggal rilis', () {
+      final komik = Anime.fromJson({
+        'slug': 'judul',
+        'title': 'Judul',
+        'type': 'Manhwa',
+        'released': '04/10/2019',
+        'updated': '5 jam lalu',
+        'latest_chapter_slug': 'judul-chapter-252',
+      });
+      expect(komik.tanggal, '5 jam lalu');
+      expect(umurHariRilis(komik.tanggal), 0);
+    });
+
+    test('anime tetap mengutamakan aired atas updated', () {
+      final anime = Anime.fromJson({
+        'slug': 'judul',
+        'title': 'Judul',
+        'type': 'Anime',
+        'aired': 'Oct 20, 1999',
+        'updated': '1 jam lalu',
+      });
+      expect(anime.tanggal, 'Oct 20, 1999');
     });
   });
 

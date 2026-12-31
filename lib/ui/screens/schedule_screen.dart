@@ -89,7 +89,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   static int _indeksHariIni(List<ScheduleDay> days) {
-    // Hari ini menurut server (WIB), bukan zona perangkat.
+    // Hari ini menurut `is_today` upstream/proksi (WIB) bila dikirim;
+    // VelyDocs tanpa field itu jatuh ke hari perangkat di bawah.
     final dariServer = days.indexWhere((d) => d.isToday);
     if (dariServer >= 0) return dariServer;
     final names = switch (DateTime.now().weekday) {

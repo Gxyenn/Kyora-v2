@@ -5,10 +5,10 @@
 /// `KYORA_BACKEND_URL` / GitHub `vars.KYORA_BACKEND_URL`), jadi tidak ada alamat
 /// server yang dipaku di kode.
 ///
-/// Seluruh katalog dilayani backend sendiri (`<backend>/anime/...`):
-/// server scrape sumbernya dan cache di Postgres, tanpa kunci katalog.
-/// Parameter `source` tidak pernah dikirim (rute katalog membalas 404
-/// bila ada).
+/// Seluruh katalog lewat proksi backend (`<backend>/anime/...`) ke
+/// VelyDocs, bukan penyedia langsung: kunci katalog hanya hidup sebagai
+/// secret server. Parameter `source` tidak pernah dikirim (penyedia
+/// membalas 404 bila ada).
 abstract final class AppConfig {
   /// Developer Utama, sama dengan `AccountConfig.isOwner` di Kotlin. Server
   /// tetap yang menegakkan izinnya; ini hanya menentukan tombol yang tampil.
@@ -33,7 +33,7 @@ abstract final class AppConfig {
   /// Server akun/komentar/sinkronisasi (`KyoraCloud`).
   static String get cloudBase => backendUrl;
 
-  /// Katalog lokal di backend sendiri (`<backend>/anime`).
+  /// Proksi katalog VelyDocs di backend (`<backend>/anime`).
   static String get catalogBase => '$backendUrl/anime';
 
   static const googleClientId =

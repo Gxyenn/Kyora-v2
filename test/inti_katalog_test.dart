@@ -173,6 +173,7 @@ void main() {
                 {
                   'day': 'Senin',
                   'day_slug': 'senin',
+                  'is_today': true,
                   'count': 2,
                   'items': [
                     {'slug': 'aman', 'title': 'Aman'},
@@ -188,6 +189,8 @@ void main() {
       final days = await api.schedule();
       expect(days.single.items.map((a) => a.slug), ['aman']);
       expect(days.single.count, 1);
+      // is_today tidak boleh hilang saat saringan merekonstruksi hari.
+      expect(days.single.isToday, isTrue);
       api.dispose();
     });
 

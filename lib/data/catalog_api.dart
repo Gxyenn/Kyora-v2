@@ -70,8 +70,8 @@ class CatalogApi {
   bool _ruangSama(String? uid, int generasi) =>
       uid == _cacheUid && generasi == _cacheGenerasi;
 
-  /// Mode katalog yang didukung UI + katalog lokal server. Mode
-  /// `music` belum punya mode UI maupun rute server, jadi ditolak
+  /// Mode katalog yang didukung UI + proksi VelyDocs. `music` VelyDocs
+  /// belum punya mode UI maupun rute proksi, jadi tidak diterima di sini
   /// (nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404).
   static const modeDidukung = ['anime', 'donghua', 'manga', 'manhwa', 'manhua'];
   static String normalisasiMode(String? value) {
@@ -147,8 +147,8 @@ class CatalogApi {
   }
 
   Uri uri(String path, [Map<String, String> query = const {}, String? mode]) {
-    // Parameter legacy `source`/`src`/`provider` membuat katalog
-    // lokal server membalas 404; tidak ada kunci katalog yang dikirim
+    // Parameter legacy `source`/`src`/`provider` membuat VelyDocs v3
+    // membalas 404; kunci katalog urusan server dan tidak pernah dikirim
     // klien. Saring di satu-satunya pembangun URL katalog ini.
     final bersih = Map<String, String>.of(query)
       ..removeWhere(
@@ -189,7 +189,7 @@ class CatalogApi {
       }
     }
     // Request fresh tidak ikut antrean request normal yang sedang jalan
-    // (hasilnya bisa dari cache server lama).
+    // (hasilnya bisa dari cache upstream lama).
     final pendingKey = fresh ? '$key#fresh' : key;
     if (_pending.containsKey(pendingKey)) return _pending[pendingKey]!;
     final work = _fetch(path, query, key, cache, fresh, m);
@@ -237,8 +237,8 @@ class CatalogApi {
           )
           .timeout(const Duration(seconds: 35));
       if (response.statusCode != 200) {
-        // Petakan status katalog lokal server (400/401/403/404/429/502)
-        // ke pesan aman tanpa menggemakan body server ke UI/log.
+        // Petakan status VelyDocs v3 (400/401/403/404/429/502) ke pesan
+        // aman tanpa menggemakan body upstream ke UI/log.
         throw AppFailure(switch (response.statusCode) {
           400 => 'Permintaan katalog tidak valid.',
           401 || 403 => 'Judul ini tidak tersedia di Kyora.',
@@ -312,14 +312,14 @@ class CatalogApi {
     final params = <String, String>{
       'page': '$page',
       if (query != null && query.isNotEmpty) 'q': query,
-      // `orderby` hanya ada di recommended anime/donghua; komik tidak.
+      // `orderby` hanya ada di recommended anime/donghua v3; komik tidak.
       if (action == 'recommended' && !isKomikMode(m))
         'orderby':
             const {'rating', 'views', 'latest', 'title'}.contains(orderby)
             ? orderby!
             : 'rating',
-      // Refresh harus sampai ke server (bypass cache katalog server),
-      // bukan hanya melewati cache lokal klien.
+      // Refresh harus sampai ke upstream (bypass cache VelyDocs), bukan
+      // hanya melewati cache lokal klien.
       if (refresh) 'refresh': 'true',
     };
     // Mode dipaku selama satu panggilan: ganti mode di tengah request
@@ -440,8 +440,8 @@ class CatalogApi {
         (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
     final hasil = await ambil(refresh);
-    // Daftar genre kosong (cache server kosong lama) dicoba sekali
-    // lagi dengan refresh supaya server scrape ulang.
+    // Daftar genre kosong (cache upstream kosong lama) dicoba sekali
+    // lagi dengan refresh supaya upstream memuat ulang.
     if (hasil.isEmpty && !refresh) return ambil(true);
     return hasil;
   }
@@ -449,7 +449,7 @@ class CatalogApi {
   /// Detail cache-first [ttlDetail]: salinan yang umurnya di bawah 3
   /// menit langsung dipakai tanpa jaringan (bolak-balik halaman tidak
   /// membakar kuota); lewat dari itu diambil segar dengan
-  /// `refresh=true` menembus cache katalog server; kegagalan jaringan
+  /// `refresh=true` menembus cache upstream; kegagalan jaringan
   /// jatuh ke salinan basi yang ada (cermin `detailTerbaru` Kotlin).
   Future<AnimeDetail> _detail(String slug) {
     if (_details.containsKey(slug)) return _details[slug]!;
@@ -476,7 +476,7 @@ class CatalogApi {
         );
         if (m == 'anime') return raw;
         // Tandai slug pada payload mentah (bukan lewat toJson yang
-        // membuang synopsis/genres/updated kartu rekomendasi).
+        // membuang synopsis/genres/updated kartu rekomendasi v3).
         Map<String, dynamic> markCard(Json j) => {
           ...j,
           'slug': _tandaiUntuk(textOf(j['slug']), m),
@@ -533,9 +533,9 @@ class CatalogApi {
     return value;
   }
 
-  /// Episode anime/donghua. [server] diteruskan sebagai `?server=`
+  /// Episode anime/donghua. [server] diteruskan sebagai `?server=` v3
   /// (1/2/3) bila pemanggil memang memilih server yang stream-nya belum
-  /// ikut di response awal; tanpa itu server bawaan katalog dipakai dan
+  /// ikut di response awal; tanpa itu server bawaan upstream dipakai dan
   /// seluruh `servers[]` tetap dibaca.
   ///
   /// Hasilnya di-cache **memori saja** maks [ttlStream] (URL stream
@@ -664,8 +664,8 @@ class CatalogApi {
       (await request(
         'schedule',
         mode: m,
-        // Filter hari: senin..minggu; nilai lain tidak dikirim
-        // (server membalas 400 untuk `day` tak dikenal).
+        // Filter hari v3: senin..minggu; nilai lain tidak dikirim
+        // (upstream membalas 400 untuk `day` tak dikenal).
         query:
             const {
               'senin',
@@ -705,6 +705,9 @@ class CatalogApi {
             day: d.day,
             slug: d.slug,
             count: items.length,
+            // `is_today` dari upstream/proksi (WIB) diteruskan apa adanya;
+            // tanpa field itu layar jatuh ke hari perangkat.
+            isToday: d.isToday,
             items: items,
           );
         }(),
@@ -893,6 +896,7 @@ int? umurHariRilis(String teks, {DateTime? sekarang}) {
       t.contains('minute')) {
     return 0;
   }
+  if (t.contains('hari ini') || t.contains('today')) return 0;
   if (t.contains('kemarin') || t.contains('yesterday')) return 1;
   final hari = int.tryParse(
     RegExp(r'(\d+)\s*(?:hari|days?)').firstMatch(t)?[1] ?? '',
@@ -902,8 +906,12 @@ int? umurHariRilis(String teks, {DateTime? sekarang}) {
     RegExp(r'(\d+)\s*(?:minggu|weeks?)').firstMatch(t)?[1] ?? '',
   );
   if (minggu != null) return minggu == 0 ? 0 : null;
-  // Tanggal mutlak dari server: ISO (updated_at) atau DD/MM/YYYY (cache lama).
+  // Tanggal mutlak bila proksi meneruskannya: ISO (updated_at) atau
+  // DD/MM/YYYY. VelyDocs sendiri mengirim `updated` relatif di atas.
   DateTime? tanggal = DateTime.tryParse(teks.trim());
+  // ISO berzona (Z/offset) dibandingkan dalam tanggal lokal perangkat,
+  // bukan komponen UTC-nya (selisih sehari dekat tengah malam WIB).
+  if (tanggal != null && tanggal.isUtc) tanggal = tanggal.toLocal();
   if (tanggal == null) {
     final m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(teks.trim());
     if (m != null) {
@@ -954,6 +962,7 @@ List<ScheduleDay> sintesisJadwalKomik(List<Anime> semua, {DateTime? sekarang}) {
           day: nama,
           slug: nama.toLowerCase(),
           count: daftar.length,
+          isToday: umur == 0,
           items: daftar,
         );
       }(),
