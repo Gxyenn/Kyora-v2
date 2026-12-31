@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _unread = 0;
   Timer? _timerPolling;
   Timer? _timerKatalog;
+  Timer? _timerUlang;
   int _putaranPolling = 0;
   bool _sedangMuatKatalog = false;
   bool _loadingOngoing = true;
@@ -94,19 +95,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Muat pertama (termasuk sesudah ganti akun). Bila ada seksi yang gagal
   /// atau kosong, minta ulang langsung ke server, tidak menunggu 90 detik.
-  Future<void> _muatAwal() async {
-    await _load();
-    for (var i = 1; i <= 3; i++) {
-      if (!mounted ||
-          (_ongoing.isNotEmpty &&
-              _completed.isNotEmpty &&
-              _genres.isNotEmpty)) {
-        return;
-      }
-      await Future<void>.delayed(Duration(seconds: 2 * i));
-      if (!mounted) return;
-      await _load(refresh: true);
-    }
+  Future<void> _muatAwal([int percobaan = 0]) async {
+    await _load(refresh: percobaan > 0);
+    final lengkap =
+        _ongoing.isNotEmpty && _completed.isNotEmpty && _genres.isNotEmpty;
+    if (!mounted || lengkap || percobaan >= 3) return;
+    // Timer (bukan Future.delayed) supaya bisa dibatalkan saat layar ditutup.
+    _timerUlang = Timer(
+      Duration(seconds: 2 * (percobaan + 1)),
+      () => unawaited(_muatAwal(percobaan + 1)),
+    );
   }
 
   bool get _diDepan {
@@ -120,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _timerPolling?.cancel();
     _timerKatalog?.cancel();
+    _timerUlang?.cancel();
     super.dispose();
   }
 
