@@ -186,7 +186,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
     if (pager.loadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: KyoraFaceLoading(size: 46)),
+        child: KyoraListSkeleton(count: 2),
       );
     }
     return const SizedBox(height: 1);
@@ -277,12 +277,14 @@ class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
     final mode = api.mode;
     final slug = _pilih!;
     final status = _status;
-    _pager = PagerKatalog(
+    late final PagerKatalog pager;
+    pager = PagerKatalog(
       (page) async {
         final hasil = await api.list(
           'genre/${Uri.encodeComponent(slug)}',
           page: page,
           mode: mode,
+          refresh: pager.memaksaSegar,
         );
         hasil.items.removeWhere((a) => !status.cocok(a));
         return hasil;
@@ -291,7 +293,8 @@ class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
         if (mounted) setState(() {});
       },
     );
-    unawaited(_pager!.refresh());
+    _pager = pager;
+    unawaited(pager.refresh());
   }
 
   Future<void> _muatGenre() async {
@@ -655,12 +658,19 @@ class _TypeBrowseScreenState extends State<TypeBrowseScreen> {
   void _buatPager(String slug) {
     final api = context.read<AppState>().catalog;
     final mode = api.mode;
-    _pager = PagerKatalog(
-      (page) => api.jelajahTipe(slug, page: page, mode: mode),
+    late final PagerKatalog pager;
+    pager = PagerKatalog(
+      (page) => api.jelajahTipe(
+        slug,
+        page: page,
+        mode: mode,
+        refresh: pager.memaksaSegar,
+      ),
       onChanged: () {
         if (mounted) setState(() {});
       },
     );
+    _pager = pager;
     unawaited(_pager.refresh());
   }
 
@@ -742,12 +752,19 @@ class _AzBrowseScreenState extends State<AzBrowseScreen> {
   void _buatPager(String huruf) {
     final api = context.read<AppState>().catalog;
     final mode = api.mode;
-    _pager = PagerKatalog(
-      (page) => api.byLetter(huruf, page: page, mode: mode),
+    late final PagerKatalog pager;
+    pager = PagerKatalog(
+      (page) => api.byLetter(
+        huruf,
+        page: page,
+        mode: mode,
+        refresh: pager.memaksaSegar,
+      ),
       onChanged: () {
         if (mounted) setState(() {});
       },
     );
+    _pager = pager;
     unawaited(_pager.refresh());
   }
 

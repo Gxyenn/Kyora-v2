@@ -172,4 +172,33 @@ void main() {
       api.dispose();
     },
   );
+  test('muat ulang daftar dan genre melewati cache HP dan server', () async {
+    final alamat = <Uri>[];
+    final api = CatalogApi(
+      prefs,
+      baseUrl: _testBase,
+      client: MockClient((r) async {
+        alamat.add(r.url);
+        return http.Response(
+          '{"data":[{"slug":"a","title":"A","name":"Action"}]}',
+          200,
+        );
+      }),
+    );
+    late final PagerKatalog pager;
+    pager = PagerKatalog(
+      (page) => api.list('genre/a', page: page, refresh: pager.memaksaSegar),
+    );
+    await pager.refresh();
+    await pager.refresh();
+    await api.genres();
+    await api.genres(refresh: true);
+    expect(alamat.map((u) => u.queryParameters['refresh']), [
+      null,
+      'true',
+      null,
+      'true',
+    ]);
+    api.dispose();
+  });
 }

@@ -21,7 +21,7 @@ class _FakeCatalog extends CatalogApi {
   Future<CatalogPage> Function(String mode, String? query, int page)? handler;
 
   @override
-  Future<List<Genre>> genres({String? mode}) async => [
+  Future<List<Genre>> genres({String? mode, bool refresh = false}) async => [
     const Genre('Action', 'action'),
   ];
 

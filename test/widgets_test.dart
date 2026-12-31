@@ -25,7 +25,7 @@ import 'package:kyora/ui/kyora_icons.dart';
 class FixtureCatalog extends CatalogApi {
   FixtureCatalog(super.preferences);
   @override
-  Future<List<Genre>> genres({String? mode}) async => [
+  Future<List<Genre>> genres({String? mode, bool refresh = false}) async => [
     const Genre('Action', 'action'),
   ];
   @override

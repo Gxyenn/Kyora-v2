@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _sedangMuatKatalog = false;
   bool _loadingOngoing = true;
   bool _loadingCompleted = true;
+  bool _loadingGenre = true;
   String? _errorOngoing;
   String? _errorCompleted;
 
@@ -146,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final mode = api.mode;
     if (!refresh) {
       setState(() {
+        if (_genres.isEmpty) _loadingGenre = true;
         if (_ongoing.isEmpty) _loadingOngoing = true;
         if (_completed.isEmpty) _loadingCompleted = true;
         _errorOngoing = null;
@@ -196,10 +198,15 @@ class _HomeScreenState extends State<HomeScreen> {
         if (termasukGenre)
           () async {
             try {
-              final g = await api.genres(mode: mode);
+              final g = await api.genres(mode: mode, refresh: refresh);
               if (!mounted) return;
-              setState(() => _genres = g);
-            } catch (_) {}
+              setState(() {
+                _genres = g;
+                _loadingGenre = false;
+              });
+            } catch (_) {
+              if (mounted) setState(() => _loadingGenre = false);
+            }
           }(),
       ]);
     } finally {
@@ -318,6 +325,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: K.space24),
             GenrePilihan(
               genres: _genres,
+              memuat: _loadingGenre,
+              jenis: app.appModeLabel.toLowerCase(),
               pad: pad,
               onGenre: _openGenre,
               onSemua: _genres.isEmpty ? null : _showAllGenres,

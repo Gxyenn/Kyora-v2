@@ -348,16 +348,30 @@ class CatalogApi {
     return result;
   }
 
-  Future<CatalogPage> byType(String slug, {int page = 1, String? mode}) =>
-      list('type/${Uri.encodeComponent(slug)}', page: page, mode: mode);
+  Future<CatalogPage> byType(
+    String slug, {
+    int page = 1,
+    String? mode,
+    bool refresh = false,
+  }) => list(
+    'type/${Uri.encodeComponent(slug)}',
+    page: page,
+    mode: mode,
+    refresh: refresh,
+  );
 
   /// Jelajah tipe persis Kotlin: katalog komik tidak punya endpoint tipe,
   /// pilihannya daftar yang tersedia (`ongoing`/`completed`/`popular`).
-  Future<CatalogPage> jelajahTipe(String slug, {int page = 1, String? mode}) {
+  Future<CatalogPage> jelajahTipe(
+    String slug, {
+    int page = 1,
+    String? mode,
+    bool refresh = false,
+  }) {
     final m = normalisasiMode(mode ?? _mode);
     return isKomikMode(m)
-        ? list(slug, page: page, mode: m)
-        : byType(slug, page: page, mode: m);
+        ? list(slug, page: page, mode: m, refresh: refresh)
+        : byType(slug, page: page, mode: m, refresh: refresh);
   }
 
   /// A–Z: endpoint `az` sudah tidak ada, jadi beberapa halaman pencarian
@@ -369,6 +383,7 @@ class CatalogApi {
     String letter, {
     int page = 1,
     String? mode,
+    bool refresh = false,
   }) async {
     final m = normalisasiMode(mode ?? _mode);
     final huruf = letter.trim().isEmpty ? '' : letter.trim().substring(0, 1);
@@ -388,7 +403,13 @@ class CatalogApi {
     var dibaca = 0;
     var next = 0;
     while (hasil.length < 12 && lanjut && dibaca < 4) {
-      final hal = await list('search', page: p, query: kueri, mode: m);
+      final hal = await list(
+        'search',
+        page: p,
+        query: kueri,
+        mode: m,
+        refresh: refresh,
+      );
       hasil.addAll(hal.items.where(cocok));
       lanjut = hal.hasNext;
       next = hal.nextPage;
@@ -402,10 +423,12 @@ class CatalogApi {
     );
   }
 
-  Future<List<Genre>> genres({String? mode}) async =>
+  Future<List<Genre>> genres({String? mode, bool refresh = false}) async =>
       objectsOf(
             (await request(
               'genres',
+              fresh: refresh,
+              query: refresh ? const {'refresh': 'true'} : const {},
               mode: normalisasiMode(mode ?? _mode),
             ))['data'],
           )
@@ -763,6 +786,10 @@ class PagerKatalog {
   bool loading = false;
   bool loadingMore = false;
   bool hasMore = true;
+
+  /// True selama muat ulang atas daftar yang sudah pernah dimuat (tarik untuk
+  /// menyegarkan / coba lagi): pemuat harus melewati cache HP dan server.
+  bool memaksaSegar = false;
   Object? error;
   Object? errorMore;
   int _nextPage = 1;
@@ -774,6 +801,7 @@ class PagerKatalog {
   /// diabaikan diam-diam (isi lama tetap tampil, persis Kotlin).
   Future<void> refresh() async {
     final gen = ++_generation;
+    memaksaSegar = items.isNotEmpty || error != null;
     loading = true;
     error = null;
     errorMore = null;
@@ -804,6 +832,7 @@ class PagerKatalog {
       }
     } finally {
       if (gen == _generation) {
+        memaksaSegar = false;
         loading = false;
         _beriTahu();
       }

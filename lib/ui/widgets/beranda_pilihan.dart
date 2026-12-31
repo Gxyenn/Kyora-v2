@@ -358,8 +358,14 @@ class GenrePilihan extends StatelessWidget {
     required this.pad,
     required this.onGenre,
     required this.onSemua,
+    this.memuat = false,
+    this.jenis = 'anime',
   });
   final List<Genre> genres;
+  final bool memuat;
+
+  /// Nama mode konten aktif (anime, donghua, manga, …).
+  final String jenis;
   final double pad;
   final ValueChanged<Genre> onGenre;
   final VoidCallback? onSemua;
@@ -375,11 +381,11 @@ class GenrePilihan extends StatelessWidget {
           child: Row(
             spacing: 8,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Genre Pilihan',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -391,10 +397,10 @@ class GenrePilihan extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Jelajahi anime sesuai selera',
+                      'Jelajahi $jenis sesuai selera',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: K.muted, fontSize: 12),
+                      style: const TextStyle(color: K.muted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -431,7 +437,9 @@ class GenrePilihan extends StatelessWidget {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(horizontal: pad),
-          child: Row(
+          child: tampil.isEmpty && memuat
+              ? const _SkeletonGenre()
+              : Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 10,
             children: [
@@ -453,6 +461,26 @@ class GenrePilihan extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Kerangka dua baris ubin genre, seukuran [_UbinGenre].
+class _SkeletonGenre extends StatelessWidget {
+  const _SkeletonGenre();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    spacing: 10,
+    children: [
+      for (var i = 0; i < 3; i++)
+        Column(
+          spacing: 10,
+          children: [
+            Skeleton(width: 144, height: 54, radius: 18),
+            Skeleton(width: 144, height: 54, radius: 18),
+          ],
+        ),
+    ],
+  );
 }
 
 class _UbinGenre extends StatelessWidget {
