@@ -237,15 +237,32 @@ class CatalogApi {
           )
           .timeout(const Duration(seconds: 35));
       if (response.statusCode != 200) {
-        // Petakan status VelyDocs v3 (400/401/403/404/429/502) ke pesan
-        // aman tanpa menggemakan body upstream ke UI/log.
-        throw AppFailure(switch (response.statusCode) {
-          400 => 'Permintaan katalog tidak valid.',
-          401 || 403 => 'Judul ini tidak tersedia di Kyora.',
-          404 => 'Judul atau episode ini tidak ditemukan.',
-          429 => 'Katalog sedang sibuk. Tunggu sebentar lalu coba lagi.',
-          502 || 503 => 'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
-          _ => 'Katalog belum bisa dimuat. Coba lagi.',
+        // Bedakan penyebabnya dari kode server Kyora: katalog belum
+        // diatur (API key VelyDocs kosong), key ditolak, VelyDocs tidak
+        // terjangkau, atau judul/episode memang tidak ada. Body upstream
+        // tidak digemakan ke UI/log, hanya kodenya yang dibaca.
+        var kode = '';
+        try {
+          kode = '${objectOf(jsonDecode(response.body))['code'] ?? ''}';
+        } catch (_) {}
+        throw AppFailure(switch (kode) {
+          'katalog_belum_diatur' =>
+            'Katalog belum diatur di server. Developer perlu mengisi '
+                'API key VelyDocs di panel server.',
+          'katalog_key_ditolak' =>
+            'API key katalog di server ditolak. Developer perlu '
+                'memeriksanya di panel server.',
+          'katalog_tidak_terjangkau' =>
+            'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
+          _ => switch (response.statusCode) {
+            400 => 'Permintaan katalog tidak valid.',
+            401 || 403 => 'Judul ini tidak tersedia di Kyora.',
+            404 => 'Judul atau episode ini tidak ditemukan.',
+            429 => 'Katalog sedang sibuk. Tunggu sebentar lalu coba lagi.',
+            502 || 503 =>
+              'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
+            _ => 'Katalog belum bisa dimuat. Coba lagi.',
+          },
         }, status: response.statusCode);
       }
       final result = objectOf(jsonDecode(response.body));

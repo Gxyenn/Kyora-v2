@@ -119,6 +119,12 @@ void main() {
           if (body is int) {
             return http.Response('{"success":false,"message":"rahasia"}', body);
           }
+          if (body is Map && body['_status'] is int) {
+            return http.Response(
+              jsonEncode({...body}..remove('_status')),
+              body['_status'] as int,
+            );
+          }
           return http.Response(jsonEncode(body), 200);
         }),
       );
@@ -556,6 +562,37 @@ void main() {
             (e) =>
                 e.toString().contains(pesan) &&
                 !e.toString().contains('rahasia'),
+          ),
+        ),
+      );
+      api.dispose();
+      await prefs.clear();
+    }
+  });
+
+  test('kode error katalog server dibedakan pesannya', () async {
+    for (final (kode, pesan) in [
+      ('katalog_belum_diatur', 'belum diatur di server'),
+      ('katalog_key_ditolak', 'ditolak'),
+      ('katalog_tidak_terjangkau', 'tidak bisa dihubungi'),
+    ]) {
+      final tercatat = <http.Request>[];
+      final api = apiDengan({
+        '/anime/episode/x-episode-1': {
+          '_status': 502,
+          'success': false,
+          'code': kode,
+          'message': 'rahasia',
+        },
+      }, tercatat);
+      await expectLater(
+        api.request('episode/x-episode-1', mode: 'anime'),
+        throwsA(
+          predicate(
+            (e) =>
+                e.toString().contains(pesan) &&
+                !e.toString().contains('rahasia') &&
+                !e.toString().contains('tidak ditemukan'),
           ),
         ),
       );
