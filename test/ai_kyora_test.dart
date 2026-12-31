@@ -84,7 +84,7 @@ void main() {
         'kuota': {'batas': 5, 'terpakai': 0, 'sisa': 5},
       });
       expect(belumSiap.bisaChat, isFalse);
-      expect(belumSiap.alasanBelumBisa, contains('belum siap'));
+      expect(belumSiap.alasanBelumBisa, contains('belum disiapkan'));
     });
 
     test('balasan kosong dari server tidak dianggap error parsing', () {

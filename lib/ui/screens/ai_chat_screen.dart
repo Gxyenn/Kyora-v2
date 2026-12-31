@@ -127,7 +127,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      // Pesan ramah dari server: AI mati/belum dipasang (503) atau
+      // Pesan ramah dari server: AI mati/key belum diisi (503) atau
       // kuota habis/terlalu cepat (429).
       setState(() => _galatKirim = friendlyError(e));
       unawaited(_muatStatus(senyap: true));

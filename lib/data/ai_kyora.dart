@@ -65,14 +65,14 @@ class StatusAi {
     kuota: kuota ?? this.kuota,
   );
 
-  /// AI bisa diajak chat sekarang (nyala, model terpasang, kuota ada).
+  /// AI bisa diajak chat sekarang (nyala, API key Gemini terisi, kuota ada).
   bool get bisaChat => aktif && siap && !kuota.habis;
 
   /// Alasan chat belum bisa dipakai, untuk ditampilkan apa adanya.
   /// Kosong bila [bisaChat].
   String get alasanBelumBisa {
     if (!aktif) return 'AI sedang dimatikan oleh developer.';
-    if (!siap) return 'AI belum siap di server. Coba lagi nanti.';
+    if (!siap) return 'Chat AI belum disiapkan: API key Gemini belum diisi di server.';
     if (kuota.habis) {
       return 'Kuota chat AI kamu sudah habis. '
           'Pengguna VIP dapat jatah lebih besar.';
@@ -275,9 +275,9 @@ extension AiApi on CloudApi {
   Future<StatusAi> aiStatus() async =>
       StatusAi.fromJson(objectOf((await call('GET', '/ai/status'))['data']));
 
-  /// Kirim riwayat sesi ini dan terima balasan AI. Model lokal di
-  /// server bisa lambat, jadi batas waktunya lebih longgar dari biasa.
-  /// Error 503 (AI mati/belum dipasang) dan 429 (kuota habis/terlalu
+  /// Kirim riwayat sesi ini dan terima balasan AI (Gemini API lewat
+  /// server; API key tidak pernah ada di aplikasi).
+  /// Error 503 (AI mati/key belum diisi) dan 429 (kuota habis/terlalu
   /// cepat) membawa pesan ramah dari server sebagai AppFailure.
   Future<BalasanAi> aiChat(List<PesanAi> pesan) async => BalasanAi.fromJson(
     objectOf(
@@ -287,7 +287,7 @@ extension AiApi on CloudApi {
         body: {
           'pesan': [for (final p in riwayatUntukKirim(pesan)) p.toJson()],
         },
-        timeout: const Duration(seconds: 120),
+        timeout: const Duration(seconds: 90),
       ))['data'],
     ),
   );
