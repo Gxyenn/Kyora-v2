@@ -468,11 +468,11 @@ class _SkeletonGenre extends StatelessWidget {
   const _SkeletonGenre();
 
   @override
-  Widget build(BuildContext context) => const Row(
+  Widget build(BuildContext context) => Row(
     spacing: 10,
     children: [
       for (var i = 0; i < 3; i++)
-        Column(
+        const Column(
           spacing: 10,
           children: [
             Skeleton(width: 144, height: 54, radius: 18),
