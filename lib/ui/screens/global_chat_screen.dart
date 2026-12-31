@@ -11,7 +11,6 @@ import '../../data/clan.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../data/cloud_api.dart';
-import '../../data/kata_kasar.dart';
 import '../../data/media_upload.dart' show urlGif;
 import '../../data/push_service.dart';
 import '../theme.dart';
@@ -562,21 +561,6 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     }
     if (edit == null && _cooldown > 0) return;
     final app = context.read<AppState>();
-    final rc = app.remoteConfig;
-    if (text.isNotEmpty && rc != null) {
-      final kena = KataKasar.temukan(
-        text,
-        aktif: rc.chatFilterEnabled,
-        daftarKata: rc.chatFilterWords,
-      );
-      if (kena != null) {
-        message(
-          context,
-          const AppFailure('Pesan mengandung kata yang dibatasi.'),
-        );
-        return;
-      }
-    }
     final cloud = app.cloud;
     setState(() => _sending = true);
     String? fotoTerunggah;
