@@ -72,7 +72,10 @@ class StatusAi {
   /// Kosong bila [bisaChat].
   String get alasanBelumBisa {
     if (!aktif) return 'AI sedang dimatikan oleh developer.';
-    if (!siap) return 'Chat AI belum disiapkan: API key Gemini belum diisi di server.';
+    if (!siap) {
+      return 'Chat AI belum disiapkan: '
+          'API key Gemini belum diisi di server.';
+    }
     if (kuota.habis) {
       return 'Kuota chat AI kamu sudah habis. '
           'Pengguna VIP dapat jatah lebih besar.';
