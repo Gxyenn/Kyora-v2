@@ -883,17 +883,43 @@ class PagerKatalog {
 /// Umur rilis dalam hari (0–6) dari teks relatif `updated`
 /// ("3 jam lalu", "kemarin", "2 hari lalu"); `null` bila lebih lama dari
 /// 7 hari atau tidak terbaca. Port `umurHari` Kotlin.
-int? umurHariRilis(String teks) {
-  final t = teks.toLowerCase();
+int? umurHariRilis(String teks, {DateTime? sekarang}) {
+  final t = teks.toLowerCase().trim();
   if (t.contains('detik') ||
       t.contains('menit') ||
       t.contains('jam') ||
-      t.contains('baru')) {
+      t.contains('baru') ||
+      t.contains('hour') ||
+      t.contains('minute')) {
     return 0;
   }
-  if (t.contains('kemarin')) return 1;
-  final n = int.tryParse(RegExp(r'(\d+)\s*hari').firstMatch(t)?[1] ?? '');
-  return (n != null && n >= 0 && n <= 6) ? n : null;
+  if (t.contains('kemarin') || t.contains('yesterday')) return 1;
+  final hari = int.tryParse(
+    RegExp(r'(\d+)\s*(?:hari|days?)').firstMatch(t)?[1] ?? '',
+  );
+  if (hari != null) return (hari >= 0 && hari <= 6) ? hari : null;
+  final minggu = int.tryParse(
+    RegExp(r'(\d+)\s*(?:minggu|weeks?)').firstMatch(t)?[1] ?? '',
+  );
+  if (minggu != null) return minggu == 0 ? 0 : null;
+  // Tanggal mutlak dari server: ISO (updated_at) atau DD/MM/YYYY (cache lama).
+  DateTime? tanggal = DateTime.tryParse(teks.trim());
+  if (tanggal == null) {
+    final m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(teks.trim());
+    if (m != null) {
+      tanggal = DateTime(
+        int.parse(m[3]!),
+        int.parse(m[2]!),
+        int.parse(m[1]!),
+      );
+    }
+  }
+  if (tanggal == null) return null;
+  final kini = sekarang ?? DateTime.now();
+  final selisih = DateTime(kini.year, kini.month, kini.day)
+      .difference(DateTime(tanggal.year, tanggal.month, tanggal.day))
+      .inDays;
+  return (selisih >= 0 && selisih <= 6) ? selisih : null;
 }
 
 /// Kelompokkan rilis komik per hari, umur menaik (hari ini dulu), nama hari
@@ -914,7 +940,7 @@ List<ScheduleDay> sintesisJadwalKomik(List<Anime> semua, {DateTime? sekarang}) {
   final perUmur = <int, List<Anime>>{};
   for (final a in semua) {
     if (!terlihat.add(a.slug)) continue;
-    final umur = umurHariRilis(a.tanggal);
+    final umur = umurHariRilis(a.tanggal, sekarang: kini);
     if (umur == null) continue;
     perUmur.putIfAbsent(umur, () => []).add(a);
   }

@@ -788,16 +788,19 @@ class ScheduleDay {
     required this.slug,
     required this.count,
     required this.items,
+    this.isToday = false,
   });
   ScheduleDay.fromJson(Json j)
     : day = textOf(j['day']),
       slug = textOf(j['day_slug']),
       count = intOf(j['count']),
+      isToday = j['is_today'] == true,
       items = objectsOf(
         j['items'],
       ).map(Anime.fromJson).where((a) => a.slug.isNotEmpty).toList();
   final String day, slug;
   final int count;
+  final bool isToday;
   final List<Anime> items;
 }
 

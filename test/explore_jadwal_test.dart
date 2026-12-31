@@ -25,6 +25,16 @@ void main() {
       expect(umurHariRilis(''), isNull);
       expect(umurHariRilis('20 Jun 2026'), isNull);
     });
+
+    test('tanggal mutlak ISO dan DD/MM/YYYY dari server', () {
+      final kini = DateTime(2026, 12, 31, 22);
+      expect(
+        umurHariRilis('2026-12-31T10:00:00.000Z', sekarang: kini),
+        0,
+      );
+      expect(umurHariRilis('29/12/2026', sekarang: kini), 2);
+      expect(umurHariRilis('20/12/2026', sekarang: kini), isNull);
+    });
   });
 
   group('sintesisJadwalKomik', () {

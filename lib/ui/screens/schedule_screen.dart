@@ -89,6 +89,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   static int _indeksHariIni(List<ScheduleDay> days) {
+    // Hari ini menurut server (WIB), bukan zona perangkat.
+    final dariServer = days.indexWhere((d) => d.isToday);
+    if (dariServer >= 0) return dariServer;
     final names = switch (DateTime.now().weekday) {
       DateTime.monday => ['senin', 'monday'],
       DateTime.tuesday => ['selasa', 'tuesday'],
