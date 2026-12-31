@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_kyora.dart';
 
-/// Sesi Chat AI yang hidup di luar layar: tombol back tidak menghapus
+/// Sesi chat Ky yang hidup di luar layar: tombol back tidak menghapus
 /// chat dan balasan yang sedang diproses tetap disimpan.
 class SesiAi {
   SesiAi._(this._prefs, this._kunci) {

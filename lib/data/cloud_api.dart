@@ -251,7 +251,7 @@ class CloudApi {
                 path.startsWith('/game') ||
                 path.startsWith('/push') ||
                 path.startsWith('/admin/backup') ||
-                // Chat AI: 503 (mati/belum dipasang) dan 429 (kuota
+                // Ky: 503 (mati/belum dipasang) dan 429 (kuota
                 // habis/terlalu cepat) berisi pesan ramah untuk pengguna.
                 path.startsWith('/ai/') ||
                 path == '/feedback') &&

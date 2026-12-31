@@ -34,7 +34,7 @@ void main() {
       expect(status.aktif, isTrue);
       expect(status.siap, isTrue);
       expect(status.model, 'kyora-mini');
-      expect(status.nama, 'Kyora AI');
+      expect(status.nama, 'Ky');
       expect(status.developer, isFalse);
       expect(status.kuota.tanpaBatas, isFalse);
       expect(status.kuota.habis, isFalse);
@@ -121,58 +121,6 @@ void main() {
     });
   });
 
-  group('parsing kelola dan aksi', () {
-    test('kelola developer lengkap', () {
-      final kelola = KelolaAi.fromJson({
-        'aktif': true,
-        'kuota_user': 20,
-        'kuota_vip': 100,
-        'persona': 'Jawab singkat.',
-        'nama': 'Kyora-chan',
-        'keamanan': 'santai',
-        'penolakan': 'tegas',
-        'kata_blokir': ['frasa rahasia'],
-        'model': 'kyora-mini',
-        'siap': true,
-        'pemakaian_hari_ini': 42,
-        'pemakaian_7hari': 300,
-      });
-      expect(kelola.kuotaUser, 20);
-      expect(kelola.kuotaVip, 100);
-      expect(kelola.persona, 'Jawab singkat.');
-      expect(kelola.nama, 'Kyora-chan');
-      expect(kelola.keamanan, 'santai');
-      expect(kelola.penolakan, 'tegas');
-      expect(kelola.kataBlokir, ['frasa rahasia']);
-      expect(kelola.pemakaianHariIni, 42);
-      expect(kelola.pemakaian7Hari, 300);
-    });
-
-    test('aksi antre belum tuntas, selesai dan gagal tuntas', () {
-      final antre = AksiAi.fromJson({
-        'id': 7,
-        'aksi': 'backup-pintar',
-        'status': 'antre',
-      });
-      expect(antre.id, '7');
-      expect(antre.tuntas, isFalse);
-
-      final selesai = AksiAi.fromJson({
-        'id': '7',
-        'aksi': 'backup-pintar',
-        'status': 'selesai',
-        'hasil': 'Backup selesai.',
-      });
-      expect(selesai.tuntas, isTrue);
-      expect(selesai.gagal, isFalse);
-      expect(selesai.hasil, 'Backup selesai.');
-
-      final gagal = AksiAi.fromJson({'status': 'gagal', 'hasil': 'Penuh.'});
-      expect(gagal.tuntas, isTrue);
-      expect(gagal.gagal, isTrue);
-    });
-  });
-
   group('kontrak endpoint /ai', () {
     test('status dan chat memakai path serta body yang disepakati', () async {
       final catat = <http.Request>[];
@@ -235,43 +183,6 @@ void main() {
       }
     });
 
-    test('kelola dan aksi developer memakai path yang disepakati', () async {
-      final catat = <http.Request>[];
-      final api = _api(
-        (r) async => http.Response(
-          jsonEncode({
-            'data': r.url.path.contains('/ai/aksi')
-                ? {'id': 'a1', 'aksi': 'status', 'status': 'antre'}
-                : {
-                    'aktif': true,
-                    'kuota_user': 20,
-                    'kuota_vip': 100,
-                    'persona': '',
-                    'model': 'kyora-mini',
-                    'siap': true,
-                    'pemakaian_hari_ini': 3,
-                    'pemakaian_7hari': 9,
-                  },
-          }),
-          200,
-        ),
-        catat: catat,
-      );
-      await api.aiKelola();
-      await api.aiSimpanKelola(kuotaVip: 150);
-      final aksi = await api.aiAksi('status');
-      expect(aksi.status, 'antre');
-      await api.aiAksiStatus(aksi.id);
-      expect(catat[0].url.path, endsWith('/ai/kelola'));
-      expect(catat[0].method, 'GET');
-      expect(catat[1].method, 'POST');
-      expect(jsonDecode(catat[1].body), {'kuota_vip': 150});
-      expect(catat[2].url.path, endsWith('/ai/aksi'));
-      expect(jsonDecode(catat[2].body), {'aksi': 'status'});
-      expect(catat[3].method, 'GET');
-      expect(catat[3].url.path, endsWith('/ai/aksi/a1'));
-      api.dispose();
-    });
   });
 
   group('hasil katalog balasan AI', () {

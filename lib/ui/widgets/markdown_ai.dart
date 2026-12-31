@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Renderer markdown ringan untuk balasan Chat AI: judul kecil,
+/// Renderer markdown ringan untuk balasan Ky: judul kecil,
 /// **tebal**, *miring*, `kode`, blok kode, daftar, kutipan, tautan.
 /// HTML tidak dieksekusi; teks mentah selalu aman ditampilkan.
 class MarkdownAi extends StatelessWidget {
@@ -40,7 +40,7 @@ class MarkdownAi extends StatelessWidget {
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF14121C),
+              color: K.latarBawah,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
@@ -114,11 +114,10 @@ class MarkdownAi extends StatelessWidget {
         blok.add(
           Container(
             margin: const EdgeInsets.symmetric(vertical: 3),
-            padding: const EdgeInsets.only(left: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: K.accent, width: 3),
-              ),
+              color: K.latarBawah,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text.rich(
               TextSpan(
@@ -198,7 +197,7 @@ class MarkdownAi extends StatelessWidget {
               fontFamily: 'monospace',
               fontSize: 13,
               color: K.secondaryText,
-              backgroundColor: Color(0xFF14121C),
+              backgroundColor: K.latarBawah,
             ),
           ),
         );

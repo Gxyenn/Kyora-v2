@@ -102,7 +102,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   Navigator.of(context, rootNavigator: true).context,
                   const KyrstalScreen(),
                 );
-              case 'Chat AI':
+              case 'Ky':
                 openPage(
                   Navigator.of(context, rootNavigator: true).context,
                   const AiChatScreen(),
@@ -146,7 +146,7 @@ const _menu = [
   _Menu('Gacha', 'Summon border', Color(0xFF7052E8), Color(0xFF3B1FA8)),
   _Menu('Game', 'Duel catur', Color(0xFF14B8A6), Color(0xFF047857)),
   _Menu('Kyroom', 'Ngobrol suara', Color(0xFFF59E0B), Color(0xFFE11D48)),
-  _Menu('Chat AI', 'Tanya Kyora', Color(0xFF8B5CF6), Color(0xFF0891B2)),
+  _Menu('Ky', 'Asisten Kyora', Color(0xFF8B5CF6), Color(0xFF0891B2)),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -414,7 +414,7 @@ class _KartuMenu extends StatelessWidget {
     'Gacha' => const _IkonKyrstal(34),
     'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
     'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
-    'Chat AI' => const Icon(
+    'Ky' => const Icon(
       Icons.auto_awesome_rounded,
       color: Colors.white,
       size: 34,

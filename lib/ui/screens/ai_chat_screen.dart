@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -15,20 +14,24 @@ import '../widgets/common.dart';
 import '../widgets/markdown_ai.dart';
 import 'detail_screen.dart';
 
-/// Chat AI Kyora: tanya-jawab dengan AI di server (Gemini).
+/// Ky, asisten Kyora: tanya-jawab dengan AI di server (Gemini).
 /// Riwayat tersimpan di server per pengguna selama 3 hari, jadi
-/// keluar/back tidak hilang. Panel kelola hanya untuk developer.
-/// Gelembung solid (tidak transparan) supaya terbaca di atas latar.
+/// keluar/back tidak hilang. Tampilan Developer sama seperti user;
+/// hanya perintah kelola lewat chat dan nama model di subjudul
+/// yang khusus Developer. Gelembung solid, tanpa border, di atas
+/// backdrop gradasi yang sama dengan halaman lain.
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
   @override
   State<AiChatScreen> createState() => _AiChatScreenState();
 }
 
-/// Permukaan solid Chat AI (bukan kaca transparan).
-const _solidAi = Color(0xFF232130);
-const _solidKartuAi = Color(0xFF201E2B);
-const _garisAi = Color(0xFF34313F);
+/// Permukaan solid Ky (bukan kaca transparan, tanpa border),
+/// diturunkan dari token latar tema supaya ikut palet aplikasi.
+Color get _permukaanAi =>
+    Color.alphaBlend(Colors.white.withValues(alpha: .06), K.latarTengah);
+Color get _permukaanKartuAi =>
+    Color.alphaBlend(Colors.white.withValues(alpha: .035), K.latarTengah);
 
 class _AiChatScreenState extends State<AiChatScreen> {
   static const _saran = [
@@ -180,7 +183,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _proses = const [];
         _prosesSelesai = 0;
         if (hasil.balasan.isEmpty) {
-          _galatKirim = 'AI belum memberi balasan. Coba lagi.';
+          _galatKirim = 'Ky belum memberi balasan. Coba lagi.';
         } else {
           _status = _status?.copyWith(kuota: hasil.kuota);
           _baru = _pesan.last;
@@ -220,7 +223,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       builder: (_) => const KyoraAlertDialog(
         judul: 'Hapus riwayat chat?',
         isi:
-            'Semua riwayat Chat AI kamu dihapus dari server dan '
+            'Semua riwayat chat dengan Ky kamu dihapus dari server '
             'tidak bisa dikembalikan. Chat baru mulai bersih.',
         labelKonfirmasi: 'Ya, hapus',
         bahaya: true,
@@ -235,15 +238,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _sesi.simpan();
         _galatKirim = null;
       });
-      message(context, 'Riwayat Chat AI terhapus.');
+      message(context, 'Riwayat chat dengan Ky terhapus.');
     } catch (e) {
       if (mounted) message(context, e);
     }
-  }
-
-  Future<void> _bukaPanel() async {
-    await openPage(context, const _PanelKelolaAi());
-    if (mounted) unawaited(_muatStatus(senyap: true));
   }
 
   String get _subjudul {
@@ -267,7 +265,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final status = _status;
     return Scaffold(
-      backgroundColor: K.latarAtas,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
@@ -285,7 +283,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          status?.nama ?? 'Chat AI',
+                          status?.nama ?? 'Ky',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.headlineMedium,
@@ -309,12 +307,6 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         color: K.muted,
                       ),
                     ),
-                  if (status?.developer ?? false)
-                    IconButton(
-                      tooltip: 'Kelola AI',
-                      onPressed: _bukaPanel,
-                      icon: Icon(KyoraIcons.settings, color: K.accent),
-                    ),
                 ],
               ),
             ),
@@ -335,7 +327,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         );
       }
       return StatusPanel(
-        title: 'Chat AI belum bisa dimuat',
+        title: 'Ky belum bisa dimuat',
         subtitle: _galatStatus,
         onRetry: _muatStatus,
       );
@@ -393,7 +385,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: _solidAi,
+                color: _permukaanAi,
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -444,7 +436,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Material(
-                color: _solidKartuAi,
+                color: _permukaanKartuAi,
                 borderRadius: BorderRadius.circular(18),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
@@ -497,7 +489,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               decoration: BoxDecoration(
                 color: Color.alphaBlend(
                   K.rose.withValues(alpha: .14),
-                  K.latarAtas,
+                  K.latarTengah,
                 ),
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -551,10 +543,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   decoration: InputDecoration(
                     hintText: bisa
                         ? 'Tanya apa saja…'
-                        : 'Chat AI belum tersedia',
+                        : 'Ky belum tersedia',
                     counterText: '',
                     filled: true,
-                    fillColor: _solidAi,
+                    fillColor: _permukaanAi,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 13,
@@ -634,8 +626,7 @@ class _Gelembung extends StatelessWidget {
                     // Solid, tidak transparan: terbaca di atas latar.
                     color: sendiri
                         ? Color.lerp(K.action, K.latarAtas, .22)
-                        : _solidAi,
-                    border: sendiri ? null : Border.all(color: _garisAi),
+                        : _permukaanAi,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -678,7 +669,7 @@ class _KartuHasilAi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: _solidKartuAi,
+      color: _permukaanKartuAi,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -694,7 +685,7 @@ class _KartuHasilAi extends StatelessWidget {
                   height: 56,
                   child: hasil.poster.isEmpty
                       ? Container(
-                          color: _solidAi,
+                          color: _permukaanAi,
                           child: Icon(
                             KyoraIcons.playArrow,
                             color: K.accent,
@@ -705,7 +696,7 @@ class _KartuHasilAi extends StatelessWidget {
                           hasil.poster,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => Container(
-                            color: _solidAi,
+                            color: _permukaanAi,
                             child: Icon(
                               KyoraIcons.playArrow,
                               color: K.accent,
@@ -794,8 +785,7 @@ class _ProsesAiState extends State<_ProsesAi>
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: _solidAi,
-            border: Border.all(color: _garisAi),
+            color: _permukaanAi,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
@@ -845,667 +835,6 @@ class _ProsesAiState extends State<_ProsesAi>
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------- panel kelola developer ----
-
-class _AksiTetap {
-  const _AksiTetap(
-    this.kunci,
-    this.label,
-    this.keterangan,
-    this.ikon, {
-    this.bahaya = false,
-  });
-  final String kunci;
-  final String label;
-  final String keterangan;
-  final IconData ikon;
-  final bool bahaya;
-}
-
-const _aksiTetap = [
-  _AksiTetap(
-    'status',
-    'Status server',
-    'Lihat keadaan server sekarang',
-    Icons.dns_rounded,
-  ),
-  _AksiTetap(
-    'restart-backend',
-    'Restart backend',
-    'Muat ulang layanan Kyora',
-    Icons.restart_alt_rounded,
-    bahaya: true,
-  ),
-  _AksiTetap(
-    'restart-full',
-    'Restart full',
-    'Restart seluruh layanan server',
-    Icons.power_settings_new_rounded,
-    bahaya: true,
-  ),
-  _AksiTetap(
-    'perbarui',
-    'Perbarui backend',
-    'Ambil versi backend terbaru lalu restart',
-    Icons.system_update_alt_rounded,
-    bahaya: true,
-  ),
-  _AksiTetap(
-    'backup-pintar',
-    'Backup pintar',
-    'Data penting saja, lebih ringan',
-    Icons.backup_outlined,
-  ),
-  _AksiTetap(
-    'backup-full',
-    'Backup full',
-    'Seluruh data server',
-    Icons.archive_outlined,
-  ),
-];
-
-class _PanelKelolaAi extends StatefulWidget {
-  const _PanelKelolaAi();
-  @override
-  State<_PanelKelolaAi> createState() => _PanelKelolaAiState();
-}
-
-class _PanelKelolaAiState extends State<_PanelKelolaAi> {
-  final TextEditingController _kuotaUser = TextEditingController();
-  final TextEditingController _kuotaVip = TextEditingController();
-  final TextEditingController _persona = TextEditingController();
-  final TextEditingController _nama = TextEditingController();
-  final TextEditingController _kataBlokir = TextEditingController();
-  String _keamanan = 'ketat';
-  String _penolakan = 'santai';
-  KelolaAi? _kelola;
-  bool _memuat = true;
-  bool _menyimpan = false;
-  String? _galat;
-
-  AksiAi? _aksi;
-  String _labelAksi = '';
-  bool _aksiJalan = false;
-  bool _menungguServer = false;
-  int _generasiPolling = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _muat());
-  }
-
-  @override
-  void dispose() {
-    _generasiPolling++;
-    _kuotaUser.dispose();
-    _kuotaVip.dispose();
-    _persona.dispose();
-    _nama.dispose();
-    _kataBlokir.dispose();
-    super.dispose();
-  }
-
-  void _isiFormulir(KelolaAi kelola) {
-    _kuotaUser.text = '${kelola.kuotaUser}';
-    _kuotaVip.text = '${kelola.kuotaVip}';
-    _persona.text = kelola.persona;
-    _nama.text = kelola.nama;
-    _kataBlokir.text = kelola.kataBlokir.join(', ');
-    _keamanan = kelola.keamanan;
-    _penolakan = kelola.penolakan;
-  }
-
-  Future<void> _muat() async {
-    setState(() {
-      _memuat = true;
-      _galat = null;
-    });
-    try {
-      final kelola = await context.read<AppState>().cloud.aiKelola();
-      if (!mounted) return;
-      setState(() {
-        _kelola = kelola;
-        _memuat = false;
-        _isiFormulir(kelola);
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _memuat = false;
-        _galat = friendlyError(e);
-      });
-    }
-  }
-
-  Future<void> _sakelar(bool aktif) async {
-    final lama = _kelola;
-    if (lama == null || _menyimpan) return;
-    setState(() {
-      _kelola = lama.copyWith(aktif: aktif);
-      _menyimpan = true;
-    });
-    try {
-      final hasil = await context.read<AppState>().cloud.aiSimpanKelola(
-        aktif: aktif,
-      );
-      if (!mounted) return;
-      setState(() => _kelola = hasil);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _kelola = lama);
-      message(context, e);
-    } finally {
-      if (mounted) setState(() => _menyimpan = false);
-    }
-  }
-
-  Future<void> _simpan() async {
-    final kuotaUser = int.tryParse(_kuotaUser.text.trim());
-    final kuotaVip = int.tryParse(_kuotaVip.text.trim());
-    if (kuotaUser == null ||
-        kuotaVip == null ||
-        kuotaUser < 0 ||
-        kuotaVip < 0 ||
-        kuotaUser > 100000 ||
-        kuotaVip > 100000) {
-      message(context, 'Kuota harus angka 0 sampai 100000.');
-      return;
-    }
-    setState(() => _menyimpan = true);
-    try {
-      final hasil = await context.read<AppState>().cloud.aiSimpanKelola(
-        kuotaUser: kuotaUser,
-        kuotaVip: kuotaVip,
-        persona: _persona.text,
-        nama: _nama.text.trim(),
-        keamanan: _keamanan,
-        penolakan: _penolakan,
-        kataBlokir: _kataBlokir.text
-            .split(',')
-            .map((k) => k.trim())
-            .where((k) => k.length >= 2)
-            .toList(),
-      );
-      if (!mounted) return;
-      setState(() {
-        _kelola = hasil;
-        _isiFormulir(hasil);
-      });
-      message(context, 'Pengaturan AI tersimpan.');
-    } catch (e) {
-      if (mounted) message(context, e);
-    } finally {
-      if (mounted) setState(() => _menyimpan = false);
-    }
-  }
-
-  Future<void> _jalankanAksi(_AksiTetap aksi) async {
-    if (_aksiJalan) return;
-    // Aksi berat (semua kecuali status) minta konfirmasi dulu.
-    if (aksi.kunci != 'status') {
-      final yakin = await showDialogHalus<bool>(
-        context: context,
-        builder: (_) => KyoraAlertDialog(
-          judul: '${aksi.label}?',
-          isi:
-              '${aksi.keterangan}. Aksi ini diantrekan dan dijalankan '
-              'di server; hasilnya tampil di sini.',
-          labelKonfirmasi: 'Ya, jalankan',
-          bahaya: aksi.bahaya,
-        ),
-      );
-      if (yakin != true || !mounted) return;
-    }
-    final generasi = ++_generasiPolling;
-    setState(() {
-      _aksiJalan = true;
-      _labelAksi = aksi.label;
-      _aksi = null;
-      _menungguServer = false;
-    });
-    try {
-      var hasil = await context.read<AppState>().cloud.aiAksi(aksi.kunci);
-      if (!mounted || generasi != _generasiPolling) return;
-      if (hasil.id.isEmpty && !hasil.tuntas) {
-        hasil = AksiAi(
-          id: '',
-          aksi: aksi.kunci,
-          status: 'gagal',
-          hasil: 'Server tidak memberi nomor antrean aksi.',
-        );
-      }
-      setState(() => _aksi = hasil);
-      // Polling sampai tuntas, batas wajar 10 menit. Server bisa
-      // sesaat tidak menjawab saat restart/perbarui: tetap ditunggu.
-      final batas = DateTime.now().add(const Duration(minutes: 10));
-      while (!hasil.tuntas && DateTime.now().isBefore(batas)) {
-        await Future<void>.delayed(const Duration(seconds: 3));
-        if (!mounted || generasi != _generasiPolling) return;
-        try {
-          hasil = await context.read<AppState>().cloud.aiAksiStatus(
-            hasil.id,
-          );
-          if (!mounted || generasi != _generasiPolling) return;
-          setState(() {
-            _aksi = hasil;
-            _menungguServer = false;
-          });
-        } catch (_) {
-          if (!mounted || generasi != _generasiPolling) return;
-          setState(() => _menungguServer = true);
-        }
-      }
-      if (!mounted || generasi != _generasiPolling) return;
-      if (!hasil.tuntas) {
-        setState(() {
-          _aksi = AksiAi(
-            id: hasil.id,
-            aksi: hasil.aksi,
-            status: hasil.status,
-            hasil:
-                'Masih berjalan di server sesudah 10 menit. '
-                'Cek lagi nanti lewat Status server.',
-          );
-        });
-      }
-    } catch (e) {
-      if (!mounted || generasi != _generasiPolling) return;
-      setState(() {
-        _aksi = AksiAi(
-          id: '',
-          aksi: aksi.kunci,
-          status: 'gagal',
-          hasil: friendlyError(e),
-        );
-      });
-    } finally {
-      if (mounted && generasi == _generasiPolling) {
-        setState(() {
-          _aksiJalan = false;
-          _menungguServer = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = KyoraDimensScope.of(context).paddingLayar;
-    final kelola = _kelola;
-    return Scaffold(
-      backgroundColor: K.latarAtas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad - 8, 4, pad, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Kembali',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(KyoraIcons.arrowBack, color: K.accent),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kelola AI',
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Khusus developer',
-                          style: TextStyle(color: K.muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: kelola == null
-                  ? _memuat
-                        ? const Center(
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : StatusPanel(
-                            title: 'Panel AI belum bisa dimuat',
-                            subtitle: _galat,
-                            onRetry: _muat,
-                          )
-                  : _formulir(pad, kelola),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _judulSeksi(String teks) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 10),
-    child: Text(
-      teks,
-      style: const TextStyle(
-        color: K.muted,
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
-
-  Widget _formulir(double pad, KelolaAi kelola) => ListView(
-    padding: EdgeInsets.fromLTRB(pad, 8, pad, 32),
-    children: [
-      Material(
-        color: _solidKartuAi,
-        borderRadius: BorderRadius.circular(22),
-        child: SwitchListTile.adaptive(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          title: const Text(
-            'AI aktif',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            kelola.aktif
-                ? 'Pengguna bisa chat dengan AI'
-                : 'Chat AI dimatikan untuk semua pengguna',
-            style: const TextStyle(color: K.muted, fontSize: 12),
-          ),
-          value: kelola.aktif,
-          onChanged: _menyimpan ? null : _sakelar,
-        ),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        [
-          if (kelola.model.isNotEmpty) 'Model ${kelola.model}',
-          kelola.siap ? 'Siap dipakai' : 'Belum siap di server',
-        ].join(' · '),
-        style: const TextStyle(color: K.muted, fontSize: 12),
-      ),
-      _judulSeksi('Kuota chat'),
-      Row(
-        children: [
-          Expanded(child: _kolomAngka(_kuotaUser, 'User biasa')),
-          const SizedBox(width: 12),
-          Expanded(child: _kolomAngka(_kuotaVip, 'VIP')),
-        ],
-      ),
-      _judulSeksi('Persona tambahan'),
-      TextField(
-        controller: _persona,
-        maxLength: 2000,
-        minLines: 3,
-        maxLines: 6,
-        style: const TextStyle(color: K.text, fontSize: 14),
-        decoration: const InputDecoration(
-          hintText: 'Instruksi tambahan untuk AI (opsional)',
-          counterText: '',
-        ),
-      ),
-      _judulSeksi('Nama AI'),
-      TextField(
-        controller: _nama,
-        maxLength: 40,
-        style: const TextStyle(color: K.text, fontSize: 14.5),
-        decoration: const InputDecoration(
-          hintText: 'Nama yang tampil untuk semua user',
-          counterText: '',
-        ),
-      ),
-      _judulSeksi('Keamanan anti-jailbreak'),
-      const Text(
-        'Inti berbahaya (hack, sandbox, cmd bebas, prompt, '
-        'credential) selalu ditolak dan tidak bisa dimatikan.',
-        style: TextStyle(color: K.muted, fontSize: 12, height: 1.5),
-      ),
-      const SizedBox(height: 10),
-      _pilihan(
-        label: 'Tingkat keamanan',
-        nilai: _keamanan,
-        opsi: const [('ketat', 'Ketat'), ('santai', 'Santai')],
-        onPilih: (v) => setState(() => _keamanan = v),
-      ),
-      const SizedBox(height: 10),
-      _pilihan(
-        label: 'Gaya penolakan',
-        nilai: _penolakan,
-        opsi: const [('santai', 'Santai lucu'), ('tegas', 'Tegas')],
-        onPilih: (v) => setState(() => _penolakan = v),
-      ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _kataBlokir,
-        maxLength: 500,
-        minLines: 1,
-        maxLines: 3,
-        style: const TextStyle(color: K.text, fontSize: 14),
-        decoration: const InputDecoration(
-          labelText: 'Kata/frasa tambahan diblokir',
-          hintText: 'Pisahkan dengan koma',
-          counterText: '',
-        ),
-      ),
-      const SizedBox(height: 16),
-      SizedBox(
-        height: 48,
-        child: FilledButton(
-          onPressed: _menyimpan ? null : _simpan,
-          child: Text(_menyimpan ? 'Menyimpan…' : 'Simpan pengaturan'),
-        ),
-      ),
-      _judulSeksi('Pemakaian'),
-      Row(
-        children: [
-          Expanded(child: _statistik('${kelola.pemakaianHariIni}', 'Hari ini')),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _statistik('${kelola.pemakaian7Hari}', '7 hari terakhir'),
-          ),
-        ],
-      ),
-      _judulSeksi('Aksi server'),
-      const Text(
-        'Hanya aksi yang sudah ditentukan ini. Tidak ada perintah '
-        'bebas atau edit berkas dari aplikasi.',
-        style: TextStyle(color: K.muted, fontSize: 12, height: 1.5),
-      ),
-      const SizedBox(height: 12),
-      Material(
-        color: _solidKartuAi,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (var i = 0; i < _aksiTetap.length; i++) ...[
-              if (i > 0)
-                const Divider(height: .5, indent: 56, color: K.hairlineSoft),
-              ListTile(
-                leading: Icon(_aksiTetap[i].ikon, color: K.accent, size: 22),
-                title: Text(
-                  _aksiTetap[i].label,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  _aksiTetap[i].keterangan,
-                  style: const TextStyle(color: K.muted, fontSize: 12),
-                ),
-                trailing: _aksiJalan && _labelAksi == _aksiTetap[i].label
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(
-                        KyoraIcons.chevronRight,
-                        color: K.muted,
-                        size: 20,
-                      ),
-                enabled: !_aksiJalan,
-                onTap: () => _jalankanAksi(_aksiTetap[i]),
-              ),
-            ],
-          ],
-        ),
-      ),
-      if (_aksiJalan || _aksi != null) ...[
-        const SizedBox(height: 16),
-        _kotakHasil(),
-      ],
-    ],
-  );
-
-  Widget _pilihan({
-    required String label,
-    required String nilai,
-    required List<(String, String)> opsi,
-    required ValueChanged<String> onPilih,
-  }) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          label,
-          style: const TextStyle(color: K.secondaryText, fontSize: 13.5),
-        ),
-      ),
-      for (final (kunci, teks) in opsi)
-        Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: ChoiceChip(
-            label: Text(teks),
-            selected: nilai == kunci,
-            onSelected: _menyimpan ? null : (_) => onPilih(kunci),
-          ),
-        ),
-    ],
-  );
-
-  Widget _kolomAngka(TextEditingController kontrol, String label) =>
-      TextField(
-        controller: kontrol,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        maxLength: 6,
-        style: const TextStyle(color: K.text, fontSize: 14.5),
-        decoration: InputDecoration(labelText: label, counterText: ''),
-      );
-
-  Widget _statistik(String nilai, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    decoration: BoxDecoration(
-      color: _solidKartuAi,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          nilai,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: K.text,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: K.muted, fontSize: 12)),
-      ],
-    ),
-  );
-
-  Widget _kotakHasil() {
-    final aksi = _aksi;
-    final gagal = aksi?.gagal ?? false;
-    final statusTeks = _menungguServer
-        ? 'Menunggu server menjawab…'
-        : switch (aksi?.status) {
-            'antre' => 'Antre di server',
-            'jalan' => 'Sedang berjalan',
-            'selesai' => 'Selesai',
-            'gagal' => 'Gagal',
-            _ => 'Mengantrekan…',
-          };
-    final hasil = aksi?.hasil.trim() ?? '';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _solidKartuAi,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (_aksiJalan)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(
-                  gagal ? KyoraIcons.info : KyoraIcons.checkCircle,
-                  color: gagal ? K.rose : K.success,
-                  size: 20,
-                ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _labelAksi,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: K.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                statusTeks,
-                style: const TextStyle(color: K.muted, fontSize: 12),
-              ),
-            ],
-          ),
-          if (hasil.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: SingleChildScrollView(
-                child: SelectableText(
-                  hasil,
-                  style: const TextStyle(
-                    color: K.secondaryText,
-                    fontSize: 12.5,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }

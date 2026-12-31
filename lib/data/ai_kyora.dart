@@ -1,8 +1,9 @@
 import 'cloud_api.dart';
 import 'models.dart';
 
-/// Kontrak backend Chat AI (`/ai/...`): status + kuota, chat, panel
-/// kelola khusus developer, dan aksi server tetap yang diantrekan.
+/// Kontrak backend Ky (`/ai/...`): status + kuota, chat, dan
+/// riwayat. Pengaturan/aksi kelola Developer tidak ada di aplikasi:
+/// hanya lewat perintah chat dan panel server.
 /// Batas/sisa kuota `null` berarti tanpa batas (developer).
 
 int? _intAtauNull(dynamic v) {
@@ -38,7 +39,7 @@ class StatusAi {
   const StatusAi({
     required this.aktif,
     required this.siap,
-    this.nama = 'Kyora AI',
+    this.nama = 'Ky',
     required this.model,
     required this.developer,
     required this.kuota,
@@ -47,7 +48,7 @@ class StatusAi {
   factory StatusAi.fromJson(Json j) => StatusAi(
     aktif: j['aktif'] == true,
     siap: j['siap'] == true,
-    nama: textOf(j['nama'], 'Kyora AI'),
+    nama: textOf(j['nama'], 'Ky'),
     // Server hanya mengirim nama model ke Developer.
     model: textOf(j['model']),
     developer: j['developer'] == true,
@@ -80,13 +81,13 @@ class StatusAi {
   /// Alasan chat belum bisa dipakai, untuk ditampilkan apa adanya.
   /// Kosong bila [bisaChat].
   String get alasanBelumBisa {
-    if (!aktif) return 'AI sedang dimatikan oleh developer.';
+    if (!aktif) return 'Ky sedang dimatikan oleh developer.';
     if (!siap) {
-      return 'Chat AI belum disiapkan: '
+      return 'Ky belum disiapkan: '
           'API key Gemini belum diisi di server.';
     }
     if (kuota.habis) {
-      return 'Kuota chat AI kamu sudah habis. '
+      return 'Kuota chat dengan Ky kamu sudah habis. '
           'Pengguna VIP dapat jatah lebih besar.';
     }
     return '';
@@ -284,103 +285,6 @@ class BalasanAi {
   final List<LangkahAi> langkah;
 }
 
-/// Isi panel kelola AI (developer saja).
-class KelolaAi {
-  const KelolaAi({
-    required this.aktif,
-    required this.kuotaUser,
-    required this.kuotaVip,
-    required this.persona,
-    this.nama = 'Kyora AI',
-    this.keamanan = 'ketat',
-    this.penolakan = 'santai',
-    this.kataBlokir = const [],
-    required this.model,
-    required this.siap,
-    required this.pemakaianHariIni,
-    required this.pemakaian7Hari,
-  });
-
-  factory KelolaAi.fromJson(Json j) => KelolaAi(
-    aktif: j['aktif'] == true,
-    kuotaUser: intOf(j['kuota_user']),
-    kuotaVip: intOf(j['kuota_vip']),
-    // Persona bisa berisi spasi/baris baru yang berarti; jangan di-trim
-    // seperti textOf, cukup pastikan berupa teks.
-    persona: j['persona']?.toString() ?? '',
-    nama: textOf(j['nama'], 'Kyora AI'),
-    keamanan: textOf(j['keamanan'], 'ketat'),
-    penolakan: textOf(j['penolakan'], 'santai'),
-    kataBlokir: [
-      if (j['kata_blokir'] is List)
-        for (final k in j['kata_blokir'] as List) k.toString(),
-    ],
-    model: textOf(j['model']),
-    siap: j['siap'] == true,
-    pemakaianHariIni: intOf(j['pemakaian_hari_ini']),
-    pemakaian7Hari: intOf(j['pemakaian_7hari']),
-  );
-
-  final bool aktif;
-  final int kuotaUser;
-  final int kuotaVip;
-  final String persona;
-  final String nama;
-
-  /// `ketat` atau `santai` (inti berbahaya selalu ditolak).
-  final String keamanan;
-
-  /// `santai` (lucu) atau `tegas`.
-  final String penolakan;
-  final List<String> kataBlokir;
-  final String model;
-  final bool siap;
-  final int pemakaianHariIni;
-  final int pemakaian7Hari;
-
-  KelolaAi copyWith({bool? aktif}) => KelolaAi(
-    aktif: aktif ?? this.aktif,
-    kuotaUser: kuotaUser,
-    kuotaVip: kuotaVip,
-    persona: persona,
-    nama: nama,
-    keamanan: keamanan,
-    penolakan: penolakan,
-    kataBlokir: kataBlokir,
-    model: model,
-    siap: siap,
-    pemakaianHariIni: pemakaianHariIni,
-    pemakaian7Hari: pemakaian7Hari,
-  );
-}
-
-/// Satu aksi server tetap yang diantrekan lewat `POST /ai/aksi`.
-class AksiAi {
-  const AksiAi({
-    required this.id,
-    required this.aksi,
-    required this.status,
-    this.hasil = '',
-  });
-
-  factory AksiAi.fromJson(Json j) => AksiAi(
-    id: textOf(j['id']),
-    aksi: textOf(j['aksi']),
-    status: textOf(j['status'], 'antre'),
-    hasil: j['hasil']?.toString() ?? '',
-  );
-
-  final String id;
-  final String aksi;
-
-  /// `antre`, `jalan`, `selesai`, atau `gagal`.
-  final String status;
-  final String hasil;
-
-  bool get tuntas => status == 'selesai' || status == 'gagal';
-  bool get gagal => status == 'gagal';
-}
-
 extension AiApi on CloudApi {
   Future<StatusAi> aiStatus() async =>
       StatusAi.fromJson(objectOf((await call('GET', '/ai/status'))['data']));
@@ -402,38 +306,7 @@ extension AiApi on CloudApi {
     ),
   );
 
-  Future<KelolaAi> aiKelola() async =>
-      KelolaAi.fromJson(objectOf((await call('GET', '/ai/kelola'))['data']));
-
-  Future<KelolaAi> aiSimpanKelola({
-    bool? aktif,
-    int? kuotaUser,
-    int? kuotaVip,
-    String? persona,
-    String? nama,
-    String? keamanan,
-    String? penolakan,
-    List<String>? kataBlokir,
-  }) async => KelolaAi.fromJson(
-    objectOf(
-      (await call(
-        'POST',
-        '/ai/kelola',
-        body: {
-          'aktif': ?aktif,
-          'kuota_user': ?kuotaUser,
-          'kuota_vip': ?kuotaVip,
-          'persona': ?persona,
-          'nama': ?nama,
-          'keamanan': ?keamanan,
-          'penolakan': ?penolakan,
-          'kata_blokir': ?kataBlokir,
-        },
-      ))['data'],
-    ),
-  );
-
-  /// Riwayat Chat AI tersimpan milik sendiri (3 hari, lalu terhapus).
+  /// Riwayat chat dengan Ky milik sendiri (3 hari, lalu terhapus).
   Future<List<PesanAi>> aiRiwayat() async {
     final data = objectOf((await call('GET', '/ai/riwayat'))['data']);
     return [
@@ -457,19 +330,4 @@ extension AiApi on CloudApi {
   Future<void> aiHapusRiwayat() async {
     await call('DELETE', '/ai/riwayat');
   }
-
-  /// Antrekan satu aksi tetap: `status`, `restart-backend`,
-  /// `restart-full`, `perbarui`, `backup-pintar`, atau `backup-full`.
-  /// Tidak ada perintah bebas dari aplikasi.
-  Future<AksiAi> aiAksi(String aksi) async => AksiAi.fromJson(
-    objectOf(
-      (await call('POST', '/ai/aksi', body: {'aksi': aksi}))['data'],
-    ),
-  );
-
-  Future<AksiAi> aiAksiStatus(String id) async => AksiAi.fromJson(
-    objectOf(
-      (await call('GET', '/ai/aksi/${Uri.encodeComponent(id)}'))['data'],
-    ),
-  );
 }
