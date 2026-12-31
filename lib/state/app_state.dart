@@ -247,6 +247,10 @@ class AppState extends ChangeNotifier {
   Timer? _timerRetrySesi;
   int _sesiTerakhirDiperiksa = 0;
   int _generation = 0;
+
+  /// Berubah tiap ganti akun/keluar/masuk ulang: shell dibangun ulang supaya
+  /// semua tab meminta data ke server lagi.
+  int get ruangAkun => _generation;
   Future<void>? _bootFuture;
 
   /// Maintenance berlaku untuk semua kecuali owner (cermin Kotlin),

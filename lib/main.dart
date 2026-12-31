@@ -583,7 +583,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
           update: app.availableUpdate,
         ),
         GerbangAplikasi.shell => _Shell(
-          key: ValueKey(app.user!.id),
+          key: ValueKey('${app.user!.id}-${app.ruangAkun}'),
           tampilBannerOffline:
               _offline && _popupOfflineDitutup && !_bannerOfflineDitutup,
           onTutupBannerOffline: () =>

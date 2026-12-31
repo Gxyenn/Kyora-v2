@@ -65,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_muatAwal());
     unawaited(_loadUnread());
     final app = context.read<AppState>();
     unawaited(app.sinkronBalasanKomentar());
@@ -90,6 +90,23 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!_diDepan || _sedangMuatKatalog) return;
       unawaited(_load(refresh: true, termasukGenre: false));
     });
+  }
+
+  /// Muat pertama (termasuk sesudah ganti akun). Bila ada seksi yang gagal
+  /// atau kosong, minta ulang langsung ke server, tidak menunggu 90 detik.
+  Future<void> _muatAwal() async {
+    await _load();
+    for (var i = 1; i <= 3; i++) {
+      if (!mounted ||
+          (_ongoing.isNotEmpty &&
+              _completed.isNotEmpty &&
+              _genres.isNotEmpty)) {
+        return;
+      }
+      await Future<void>.delayed(Duration(seconds: 2 * i));
+      if (!mounted) return;
+      await _load(refresh: true);
+    }
   }
 
   bool get _diDepan {

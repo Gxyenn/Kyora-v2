@@ -61,6 +61,10 @@ class CatalogApi {
     _cacheGenerasi = generasi;
     _memory.bersihkan();
     _episodeCache.bersihkan();
+    // Permintaan yang masih jalan milik ruang lama tidak dipakai ulang.
+    _pending.clear();
+    _details.clear();
+    _episodePending.clear();
   }
 
   bool _ruangSama(String? uid, int generasi) =>
