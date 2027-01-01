@@ -36,7 +36,7 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 /// Header akun (avatar + nama + angka riwayat/bookmark), tombol cari, banner
 /// pengumuman, hero populer bergiliran (`FeaturedBrowseCard`),
 /// kartu genre warna-warni + lembar semua genre, banner upcoming tahun ini
-/// (mode anime saja, seksi Akan Rilis), seksi Update
+/// (mode anime saja, data yang sama dengan rail Akan Rilis), seksi Update
 /// Terbaru (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
 /// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
 class HomeScreen extends StatefulWidget {
@@ -55,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _ongoing = [];
   List<Anime> _upcoming = [];
 
-  /// Tahun data [_upcoming] yang sedang tampil; label banner
+  /// Tahun data [_upcoming] yang sedang tampil; label banner/rail
   /// mengikuti tahun ini, bukan jam saat build.
   int _tahunUpcoming = DateTime.now().year;
   List<Anime> _completed = [];
@@ -213,11 +213,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 _tahunUpcoming = tahun;
                 _loadingUpcoming = false;
               });
-            } catch (_) {
-              // Gagal: data lama dipertahankan; kalau belum ada data,
-              // seksi Akan Rilis disembunyikan.
+            } catch (e) {
               if (!mounted) return;
-              setState(() => _loadingUpcoming = false);
+              setState(() {
+                _loadingUpcoming = false;
+              });
             }
           }(),
         () async {
@@ -296,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final heroItems = _ongoing.take(_heroSlides).toList();
-    // Banner upcoming memakai data upcoming (tanpa
+    // Banner upcoming memakai data rail Akan Rilis yang sama (tanpa
     // request tambahan): lima paling dinanti, tanpa duplikat slug.
     final bannerUpcoming = {for (final a in _upcoming) a.slug: a}.values
         .take(5)
