@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/config.dart';
 import '../../core/system_controls.dart';
 import '../../data/models.dart';
+import '../../data/subtitle_loader.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
 import '../../state/kyroom_session.dart';
@@ -15,6 +15,7 @@ import '../kyora_icons.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'pemutar_ui.dart';
+import 'tombol_skip.dart';
 
 /// Panel video nobar di Kyroom. Pemutar milik [KyroomSession] (bertahan
 /// saat halaman diperkecil ke mini player); panel ini hanya permukaan
@@ -165,21 +166,15 @@ class _PanelNobarState extends State<PanelNobar> {
   }
 
   Future<void> _ambilSubtitle(SubtitleTrack track, int generasi) async {
-    try {
-      final headers =
-          sesi.videoNobar?.headersForSubtitle(track) ??
-          const <String, String>{};
-      final res = await http
-          .get(Uri.parse(track.url), headers: headers)
-          .timeout(const Duration(seconds: 20));
-      if (res.statusCode < 200 || res.statusCode >= 300) return;
-      final cues = parseSubtitle(res.body);
-      _subCache[track.url] = cues;
-      if (mounted && generasi == _subtitleGen) {
-        setState(() => _cues = cues);
-      }
-    } catch (_) {
-      // Subtitle gagal dimuat: video tetap berjalan tanpa overlay.
+    // URL utama gagal -> alts VelyDocs berurutan (termasuk playlist .m3u8).
+    final headers =
+        sesi.videoNobar?.headersForSubtitle(track) ??
+        const <String, String>{};
+    final cues = await muatCuesSubtitle(track, headers);
+    if (cues.isEmpty) return;
+    _subCache[track.url] = cues;
+    if (mounted && generasi == _subtitleGen) {
+      setState(() => _cues = cues);
     }
   }
 
@@ -848,6 +843,28 @@ class _PanelNobarState extends State<PanelNobar> {
                   'Following ${sesi.namaPengendali}',
                   style: const TextStyle(color: Colors.white, fontSize: 10.5),
                 ),
+              ),
+            ),
+          if (pegang && !_diPip && !_kunci)
+            Positioned(
+              right: 16,
+              bottom: tampilKontrol ? 104 : 56,
+              child: Builder(
+                builder: (context) {
+                  final aktif = sesi.videoNobar?.skip.aktifPada(p.position);
+                  return TombolSkip(
+                    label: aktif == null
+                        ? null
+                        : aktif.$1 == 'intro'
+                        ? 'Lewati Intro'
+                        : 'Lewati Outro',
+                    onTap: () {
+                      if (aktif == null) return;
+                      sesi.cariNobar((aktif.$2.selesai * 1000).round());
+                      _tampilKontrol();
+                    },
+                  );
+                },
               ),
             ),
           if (cue.isNotEmpty)

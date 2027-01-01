@@ -888,10 +888,15 @@ class SubtitleTrack {
     this.lang = 'id',
     this.isDefault = false,
     this.headers = const {},
+    this.alts = const [],
   });
   final String url, label, lang;
   final bool isDefault;
   final Map<String, String> headers;
+
+  /// URL cadangan subtitle (VelyDocs: `alts`, bisa .vtt atau playlist
+  /// .m3u8) dicoba berurutan bila URL utama gagal dimuat.
+  final List<String> alts;
 }
 
 /// Kumpulkan semua field subtitle yang dikenal dari satu objek payload.
@@ -974,6 +979,10 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
             s['is_default'] == true ||
             s['isDefault'] == true,
         headers: parseHeaders(s['headers']),
+        alts: [
+          for (final a in (s['alts'] is List ? s['alts'] as List : const []))
+            if (textOf(a).isNotEmpty && textOf(a) != url) textOf(a),
+        ],
       ),
     );
   }
@@ -1106,28 +1115,54 @@ class DownloadQuality {
 class RentangSkip {
   const RentangSkip(this.mulai, this.selesai);
   final double mulai, selesai;
+
+  bool memuat(Duration posisi) {
+    final detik = posisi.inMilliseconds / 1000;
+    return detik >= mulai && detik < selesai;
+  }
 }
 
+/// Timestamp intro/outro resmi VelyDocs (`intro`/`outro` {start,end} detik
+/// + `duration`). Bentuk lama {op/ed:{mulai,selesai}} tetap diterima.
 class SkipTimes {
-  const SkipTimes({this.op, this.ed, this.source = ''});
+  const SkipTimes({this.op, this.ed, this.duration = 0, this.source = ''});
   factory SkipTimes.fromJson(Json j) {
-    RentangSkip? range(String key) {
-      final r = objectOf(j[key]);
-      final a = double.tryParse('${r['mulai']}') ?? -1;
-      final b = double.tryParse('${r['selesai']}') ?? -1;
-      return a >= 0 && b > a ? RentangSkip(a, b) : null;
+    RentangSkip? range(List<String> keys) {
+      for (final key in keys) {
+        final r = objectOf(j[key]);
+        if (r.isEmpty) continue;
+        final a =
+            double.tryParse('${r['start'] ?? r['mulai']}') ?? -1;
+        final b = double.tryParse('${r['end'] ?? r['selesai']}') ?? -1;
+        if (a >= 0 && b > a) return RentangSkip(a, b);
+      }
+      return null;
     }
 
+    final ep = objectOf(j['episode']);
+    final durasi =
+        double.tryParse('${j['duration'] ?? ep['duration']}') ?? 0;
     return SkipTimes(
-      op: range('op'),
-      ed: range('ed'),
+      op: range(const ['intro', 'op']),
+      ed: range(const ['outro', 'ed']),
+      duration: durasi > 0 ? durasi : 0,
       source: textOf(j['sumber']),
     );
   }
 
   final RentangSkip? op, ed;
+
+  /// Durasi episode detik dari API; 0 bila tidak dikirim.
+  final double duration;
   final String source;
   bool get ada => op != null || ed != null;
+
+  /// Rentang yang sedang dilewati posisi ini: ('intro'|'outro', rentang).
+  (String, RentangSkip)? aktifPada(Duration posisi) {
+    if (op != null && op!.memuat(posisi)) return ('intro', op!);
+    if (ed != null && ed!.memuat(posisi)) return ('outro', ed!);
+    return null;
+  }
 }
 
 List<VideoStream> parseStreams(dynamic value) {
@@ -1192,6 +1227,7 @@ class EpisodeVideo {
     required this.servers,
     required this.selectedServer,
     required this.subtitles,
+    required this.skip,
   });
 
   factory EpisodeVideo.fromJson(Json j, {int? serverChoice}) {
@@ -1273,6 +1309,7 @@ class EpisodeVideo {
       servers: servers,
       selectedServer: chosen?.nomor ?? 1,
       subtitles: subs,
+      skip: SkipTimes.fromJson(j),
     );
   }
 
@@ -1284,6 +1321,7 @@ class EpisodeVideo {
   final List<VideoServer> servers;
   final int selectedServer;
   final List<SubtitleTrack> subtitles;
+  final SkipTimes skip;
 
   VideoServer? get activeServer =>
       servers.where((sv) => sv.nomor == selectedServer).firstOrNull;

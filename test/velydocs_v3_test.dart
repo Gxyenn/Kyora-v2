@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:kyora/data/catalog_api.dart';
 import 'package:kyora/data/extra_models.dart';
 import 'package:kyora/data/models.dart';
+import 'package:kyora/data/subtitle_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fixture dipangkas dari contoh response VelyDocs v3.0.0 (dokumentasi
@@ -698,5 +699,74 @@ void main() {
       api.dispose();
       await prefs.clear();
     }
+  });
+
+  test('episode: intro/outro/duration dan subtitle alts ter-parse', () {
+    final video = EpisodeVideo.fromJson({
+      'title': 'One Piece Episode 1180',
+      'episode': {'number': 1180, 'duration': 1430},
+      'duration': 1430,
+      'intro': {'start': 0, 'end': 90},
+      'outro': {'start': 1340, 'end': 1430},
+      'subtitles': [
+        {
+          'label': 'Indonesian',
+          'lang': 'id',
+          'url': 'https://cdn.test/subs/id.vtt',
+          'format': 'vtt',
+          'default': true,
+          'alts': ['https://cdn.test/subs/id.m3u8'],
+          'headers': {'Referer': 'https://anisrc.com/'},
+        },
+        {
+          'label': 'English',
+          'lang': 'en',
+          'url': 'https://cdn.test/subs/en.vtt',
+          'alts': ['https://cdn.test/subs/en.m3u8'],
+        },
+      ],
+      'servers': [
+        {
+          'server': 1,
+          'available': true,
+          'streams': [
+            {'quality': '1080p', 'type': 'm3u8', 'url': 'https://cdn.test/m.m3u8'},
+          ],
+        },
+      ],
+    });
+    expect(video.skip.duration, 1430);
+    expect(video.skip.op?.selesai, 90);
+    expect(video.skip.ed?.mulai, 1340);
+    expect(video.skip.aktifPada(const Duration(seconds: 10))?.$1, 'intro');
+    expect(video.skip.aktifPada(const Duration(seconds: 500)), isNull);
+    expect(video.skip.aktifPada(const Duration(seconds: 1400))?.$1, 'outro');
+    expect(video.subtitles.first.lang, 'id');
+    expect(video.subtitles.first.alts, ['https://cdn.test/subs/id.m3u8']);
+    expect(video.subtitles.first.headers['Referer'], 'https://anisrc.com/');
+  });
+
+  test('skip bentuk lama dan rentang tidak valid', () {
+    final lama = SkipTimes.fromJson({
+      'op': {'mulai': 5, 'selesai': 85},
+      'ed': {'mulai': 100, 'selesai': 90},
+    });
+    expect(lama.op?.mulai, 5);
+    expect(lama.ed, isNull);
+    expect(SkipTimes.fromJson(const {}).ada, isFalse);
+  });
+
+  test('segmen subtitle dari playlist m3u8 di-resolve relatif', () {
+    const playlist = '#EXTM3U\n#EXT-X-TARGETDURATION:10\n'
+        '#EXTINF:10.0,\nseg-1.vtt\n#EXTINF:10.0,\n../seg-2.vtt?x=1\n'
+        '#EXT-X-ENDLIST\n';
+    expect(
+      segmenSubtitleM3u8(playlist, 'https://cdn.test/subs/id.m3u8'),
+      [
+        'https://cdn.test/subs/seg-1.vtt',
+        'https://cdn.test/seg-2.vtt?x=1',
+      ],
+    );
+    expect(segmenSubtitleM3u8('bukan playlist', 'https://cdn.test/x'), isEmpty);
   });
 }

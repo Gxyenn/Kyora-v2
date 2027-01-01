@@ -169,3 +169,25 @@ String cueAt(List<SubtitleCue> cues, Duration position) {
   }
   return '';
 }
+
+/// URL segmen subtitle dari playlist .m3u8 (alt subtitle VelyDocs):
+/// baris bukan komentar yang menunjuk .vtt/.srt/.ass, di-resolve relatif
+/// terhadap URL playlist. Murni, tanpa jaringan.
+List<String> segmenSubtitleM3u8(String playlist, String urlPlaylist) {
+  final dasar = Uri.tryParse(urlPlaylist);
+  if (dasar == null) return const [];
+  final out = <String>[];
+  for (final baris in playlist.split('\n')) {
+    final b = baris.trim();
+    if (b.isEmpty || b.startsWith('#')) continue;
+    final path = b.split('?').first.toLowerCase();
+    if (!path.endsWith('.vtt') &&
+        !path.endsWith('.srt') &&
+        !path.endsWith('.ass') &&
+        !path.endsWith('.ssa')) {
+      continue;
+    }
+    out.add(dasar.resolve(b).toString());
+  }
+  return out;
+}

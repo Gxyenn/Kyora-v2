@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -12,6 +11,7 @@ import '../../core/system_controls.dart';
 import '../../core/title_pref.dart';
 import '../../data/download_service.dart';
 import '../../data/models.dart';
+import '../../data/subtitle_loader.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
 import '../../state/kyroom_session.dart';
@@ -22,6 +22,7 @@ import '../widgets/reaksi_episode.dart';
 import '../widgets/broadcast_offline.dart';
 import '../widgets/chat_ticker.dart';
 import '../widgets/pemutar_ui.dart';
+import '../widgets/tombol_skip.dart';
 import '../widgets/unduh_sheet.dart';
 import '../kyora_icons.dart';
 import 'comments_sheet.dart';
@@ -296,9 +297,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   int _subtitleGen = 0;
   final Map<String, List<SubtitleCue>> _subCache = {};
 
-  // Lewati intro/outro dihapus dari UI, sama seperti Kotlin
-  // (`skipTimes = SkipTimes()`, `skipAktif = false`): datanya kerap tidak
-  // akurat. Sampel seek untuk belajar jendela intro tetap dikirim.
+  // Tombol Lewati Intro/Outro hanya dari timestamp resmi VelyDocs
+  // (`intro`/`outro` episode); tanpa data itu tombol tidak tampil.
 
   // Picture-in-Picture: keadaan popup, coach sekali tampil
   // (`pip_coach_seen`, kunci yang sama dengan Kotlin), dan niat memutar
@@ -893,24 +893,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _fetchSubtitle(SubtitleTrack track, int generation) async {
-    try {
-      final video = _video;
-      final headers =
-          video?.headersForSubtitle(track) ?? const <String, String>{};
-      final res = await http
-          .get(Uri.parse(track.url), headers: headers)
-          .timeout(const Duration(seconds: 20));
-      if (res.statusCode < 200 || res.statusCode >= 300) return;
-      final cues = parseSubtitle(res.body);
-      _subCache[track.url] = cues;
-      if (mounted && generation == _subtitleGen) {
-        setState(() {
-          _cues = cues;
-          _cueText = cueAt(cues, _player?.value.position ?? Duration.zero);
-        });
-      }
-    } catch (_) {
-      // Subtitle gagal dimuat: video tetap berjalan tanpa overlay.
+    // URL utama gagal -> alts VelyDocs berurutan (termasuk playlist .m3u8).
+    final headers =
+        _video?.headersForSubtitle(track) ?? const <String, String>{};
+    final cues = await muatCuesSubtitle(track, headers);
+    if (cues.isEmpty) return;
+    _subCache[track.url] = cues;
+    if (mounted && generation == _subtitleGen) {
+      setState(() {
+        _cues = cues;
+        _cueText = cueAt(cues, _player?.value.position ?? Duration.zero);
+      });
     }
   }
 
@@ -2273,6 +2266,37 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              if (_error == null && !_inPip && !_locked)
+                Positioned(
+                  right: 16,
+                  bottom: _controls ? 104 : 56,
+                  child: Builder(
+                    builder: (context) {
+                      final aktif = _video?.skip.aktifPada(
+                        _player?.value.position ?? Duration.zero,
+                      );
+                      return TombolSkip(
+                        label: aktif == null
+                            ? null
+                            : aktif.$1 == 'intro'
+                            ? 'Lewati Intro'
+                            : 'Lewati Outro',
+                        onTap: () {
+                          if (aktif == null) return;
+                          unawaited(
+                            _seekTo(
+                              Duration(
+                                milliseconds: (aktif.$2.selesai * 1000)
+                                    .round(),
+                              ),
+                              sample: false,
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
                 ),
               if (_cueText.isNotEmpty)
