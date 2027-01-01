@@ -101,21 +101,27 @@ class SubtitlePemutar extends StatelessWidget {
       child: teks.isEmpty
           ? const SizedBox.shrink()
           : Center(
-              child: Text(
-                teks,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  height: 1.25,
-                  shadows: [
-                    Shadow(color: Colors.black, blurRadius: 3),
-                    Shadow(
-                      color: Colors.black,
-                      offset: Offset(1, 1),
-                      blurRadius: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black45,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    teks,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                      shadows: [Shadow(color: Colors.black, blurRadius: 3)],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

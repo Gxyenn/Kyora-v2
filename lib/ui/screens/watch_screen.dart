@@ -928,10 +928,64 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final cached = _subCache[track.url];
     if (cached != null) {
       _cues = cached;
+      unawaited(_terjemahkan(track, cached, _subtitleGen));
       return;
     }
     _cues = const [];
     unawaited(_fetchSubtitle(track, _subtitleGen));
+  }
+
+  /// Gaya terjemahan AI: 'rapi', 'kocak', atau 'asli' (tanpa terjemahan).
+  String get _gayaSub => _app.preferences.getString('sub_gaya') ?? 'rapi';
+
+  bool _subIndo(SubtitleTrack t) {
+    final label = t.label.toLowerCase();
+    if (RegExp(r'english|\beng?\b|japan|jepang').hasMatch(label)) return false;
+    return label.contains('indo') || t.lang.startsWith('id') || t.lang == 'in';
+  }
+
+  /// Tampilkan subtitle asli dulu, lalu ganti dengan versi Indonesia.
+  Future<void> _terjemahkan(
+    SubtitleTrack track,
+    List<SubtitleCue> asli,
+    int generation,
+  ) async {
+    final gaya = _gayaSub;
+    if (gaya == 'asli' || _subIndo(track) || _app.user == null) return;
+    final kunci = '$gaya|${track.url}';
+    var jadi = _subCache[kunci];
+    if (jadi == null) {
+      _pesanSub('Menerjemahkan subtitle ke Indonesia…');
+      try {
+        final teks = await _app.cloud.subtitleIndo(
+          [for (final c in asli) c.text],
+          gaya,
+        );
+        if (teks.length != asli.length) return;
+        jadi = _subCache[kunci] = [
+          for (var i = 0; i < asli.length; i++)
+            SubtitleCue(asli[i].start, asli[i].end, teks[i]),
+        ];
+      } catch (_) {
+        if (mounted && generation == _subtitleGen) {
+          _pesanSub('Terjemahan gagal, memakai subtitle asli.');
+        }
+        return;
+      }
+    }
+    if (!mounted || generation != _subtitleGen) return;
+    final hasil = jadi;
+    setState(() {
+      _cues = hasil;
+      _cueText = cueAt(hasil, _player?.value.position ?? Duration.zero);
+    });
+  }
+
+  void _pesanSub(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(pesan), duration: const Duration(seconds: 3)),
+    );
   }
 
   Future<void> _fetchSubtitle(SubtitleTrack track, int generation) async {
@@ -946,6 +1000,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         _cues = cues;
         _cueText = cueAt(cues, _player?.value.position ?? Duration.zero);
       });
+      await _terjemahkan(track, cues, generation);
     }
   }
 
@@ -2733,6 +2788,25 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
             ],
           ),
+        if (_tracks.any((t) => !_subIndo(t)))
+          (
+            judul: 'Terjemahan AI',
+            opsi: [
+              for (final g in const [
+                ('rapi', 'Indo rapi'),
+                ('kocak', 'Indo kocak'),
+                ('asli', 'Asli'),
+              ])
+                (
+                  label: g.$2,
+                  terpilih: _gayaSub == g.$1,
+                  onTap: () async {
+                    await _app.preferences.setString('sub_gaya', g.$1);
+                    if (mounted) setState(_selectSubtitleForCurrent);
+                  },
+                ),
+            ],
+          ),
         if (_tracks.isNotEmpty)
           (
             judul: 'Subtitle',
@@ -2759,6 +2833,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     final cached = _subCache[track.url];
                     if (cached != null) {
                       _cues = cached;
+                      unawaited(_terjemahkan(track, cached, _subtitleGen));
                     } else {
                       _cues = const [];
                       _cueText = '';

@@ -1244,6 +1244,17 @@ class CloudApi {
     return data.map((k, v) => MapEntry(k, HasilPoll.fromJson(objectOf(v))));
   }
 
+  /// Terjemahan subtitle (disimpan server, dipakai bersama semua penonton).
+  Future<List<String>> subtitleIndo(List<String> teks, String gaya) async {
+    final r = await call(
+      'POST',
+      '/subtitle/indo',
+      body: {'teks': teks, 'gaya': gaya},
+      timeout: const Duration(minutes: 4),
+    );
+    return [for (final t in r['teks'] as List) '$t'];
+  }
+
   Future<void> pollPilih(String messageId, int option) => call(
     'POST',
     '/global/poll/vote',
