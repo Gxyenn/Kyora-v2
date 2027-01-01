@@ -343,6 +343,7 @@ class SkeletonBannerUpcoming extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
       Skeleton(height: tinggiBannerUpcoming, radius: K.radiusKartu),
       SizedBox(height: 10),
