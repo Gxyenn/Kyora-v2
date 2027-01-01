@@ -329,7 +329,7 @@ class _KoleksiBorderGachaState extends State<KoleksiBorderGacha> {
             : null;
         _pasang(tujuan, hex: hex);
       },
-      child: dipakai ? KilapAnime(sudut: 16, child: ubin) : ubin,
+      child: ubin,
     );
   }
 }
@@ -1013,10 +1013,6 @@ class KartuKoleksiClan extends StatelessWidget {
         ),
       ),
     );
-    // Efek kilap anime untuk item Epik ke atas, sama seperti pratinjau dan
-    // kartu hasil gacha aslinya.
-    return const ['E', 'L', 'M', 'I'].contains(item.rarity)
-        ? KilapAnime(sudut: 16, warna: warnaR, child: kartu)
-        : kartu;
+    return kartu;
   }
 }

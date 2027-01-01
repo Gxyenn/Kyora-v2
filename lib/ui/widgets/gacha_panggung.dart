@@ -11,7 +11,6 @@ import 'mode_ringan.dart';
 /// Cahaya hanya ada di panggung; panel lain sengaja polos.
 
 const _tau = math.pi * 2;
-const _garisPanel = Color(0xFF393C40);
 const _isiPanel = Color(0xFF25272A);
 
 /// Satu item yang melayang di atas peti.
@@ -151,13 +150,9 @@ class _PanggungGachaState extends State<PanggungGacha>
   @override
   Widget build(BuildContext context) {
     final atas = widget.atas;
-    return Container(
+    return SizedBox(
       height: 300,
       width: double.infinity,
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFF3B4157)),
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: LayoutBuilder(
@@ -466,7 +461,6 @@ class _Panel extends StatelessWidget {
     padding: padding,
     decoration: BoxDecoration(
       color: _isiPanel,
-      border: Border.all(color: _garisPanel),
       borderRadius: BorderRadius.circular(18),
     ),
     child: child,

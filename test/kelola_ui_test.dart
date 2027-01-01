@@ -58,7 +58,7 @@ void main() {
   });
 
   group('kartu koleksi gacha clan', () {
-    testWidgets('pratinjau memakai visual item asli + kilap rarity', (
+    testWidgets('pratinjau memakai visual item asli tanpa bingkai', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -78,7 +78,6 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(VisualItemGachaClan), findsOneWidget);
-      expect(find.byType(KilapAnime), findsOneWidget);
       expect(find.text('Epik · Emblem'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -19,6 +19,7 @@ import '../widgets/cahaya_soft.dart';
 import '../widgets/clan_badge.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/grade_clan.dart';
 import '../widgets/level.dart';
 import '../widgets/tag_user.dart';
 import '../widgets/verified_badge.dart';
@@ -479,28 +480,6 @@ Widget _badgeBarisClan(String userId, Clan? clan, int? levelClan) {
 /// Dekorasi kartu baris anggota/kontributor, sama dengan kartu lain.
 BoxDecoration _dekorKacaBarisClan() => GayaClan.kartu();
 
-/// Pil Grade romawi dari total donasi (maks XXX).
-Widget _pilGradeClan(int grade) {
-  final warna = grade >= 20
-      ? K.gold
-      : grade >= 10
-      ? K.accent
-      : K.muted;
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: warna.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(50),
-    ),
-    child: Text(
-      'Grade ${romawiGradeClan(grade)}',
-      maxLines: 1,
-      softWrap: false,
-      style: TextStyle(color: warna, fontSize: 11, fontWeight: FontWeight.w800),
-    ),
-  );
-}
-
 /// Pil statistik kaca di kanan baris: ikon + angka ringkas.
 Widget _pilStatistikClan(
   IconData ikon,
@@ -669,7 +648,7 @@ class BarisKontributorClan extends StatelessWidget {
                         ],
                       ),
                     ),
-                    _pilGradeClan(gradeClanDariDonasi(k.totalDonated)),
+                    LencanaGradeClan(gradeClanDariDonasi(k.totalDonated)),
                   ],
                 ),
               ),
@@ -827,7 +806,7 @@ class BarisAnggotaClan extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 6,
                         children: [
-                          _pilGradeClan(grade),
+                          LencanaGradeClan(grade),
                           _tagUser(
                             developer: m.isDeveloper,
                             userRole: m.userRole,

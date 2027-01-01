@@ -136,7 +136,6 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
         builder: (_) => _PopupHasilPersonal(
           hasil: hasil,
           warnaNama: warnaNama,
-          aksen: _aksenTujuan,
           nama: _namaSaya,
           avatar: _avatarSaya,
           suara: _suara,
@@ -354,14 +353,12 @@ class _PopupHasilPersonal extends StatefulWidget {
   const _PopupHasilPersonal({
     required this.hasil,
     required this.warnaNama,
-    required this.aksen,
     required this.nama,
     required this.avatar,
     required this.suara,
   });
   final HasilGacha hasil;
   final bool warnaNama;
-  final Color aksen;
   final String nama, avatar;
   final SuaraGacha suara;
 
@@ -395,7 +392,6 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
     final tampil = widget.hasil.hasil.take(_terbuka).toList();
     return PopupGacha(
       judul: 'Hasil Summon',
-      aksen: widget.aksen,
       ikon: const IkonKyrstal(ukuran: 46),
       onTutup: () {
         widget.suara.hentikanAngin();
@@ -439,7 +435,6 @@ class _PopupHasilPersonalState extends State<_PopupHasilPersonal> {
           ),
           TombolPopupGacha(
             label: 'Oke',
-            aksen: widget.aksen,
             onClick: () {
               widget.suara.hentikanAngin();
               Navigator.pop(context);

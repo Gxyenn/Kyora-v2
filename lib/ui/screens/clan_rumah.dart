@@ -11,6 +11,7 @@ import '../widgets/clan_gaya.dart';
 import '../widgets/clan_ikon.dart';
 import '../widgets/clan_ui.dart';
 import '../widgets/common.dart';
+import '../widgets/grade_clan.dart';
 import 'clan_beranda.dart';
 import 'clan_subscreens.dart';
 import 'clan_tab_screen.dart';
@@ -181,14 +182,7 @@ class _ClanRumahState extends State<ClanRumah> {
       child: Row(
         spacing: 12,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .08),
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Text('Grade ${romawiGradeClan(grade)}', style: _tebal(12)),
-          ),
+          LencanaGradeClan(grade),
           Expanded(
             child: LinearProgressIndicator(
               value: penuh

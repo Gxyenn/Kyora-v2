@@ -1194,7 +1194,6 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         context: context,
         builder: (_) => _PopupHasilClan(
           hasil: hasil,
-          warnaAksen: _warnaAktif,
           suara: _suara,
         ),
       );
@@ -1219,11 +1218,9 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
       context: context,
       builder: (d) => PopupGacha(
         judul: 'Riwayat Tempa',
-        aksen: _warnaAktif,
         ikon: BentukBadgeClan(tier: 'mahkota', warna: K.gold, ukuran: 44),
         skalaAwal: .84,
         dampingRatio: .55,
-        letterSpacing: 1.8,
         tinggiMaks: 430,
         jarakIkonJudul: 6,
         onTutup: () => Navigator.pop(d),
@@ -1243,7 +1240,6 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
             const SizedBox(height: 6),
             TombolPopupGacha(
               label: 'Tutup',
-              aksen: _warnaAktif,
               paddingVertikal: 12,
               fontSize: 13,
               onClick: () => Navigator.pop(d),
@@ -1514,11 +1510,9 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
 class _PopupHasilClan extends StatefulWidget {
   const _PopupHasilClan({
     required this.hasil,
-    required this.warnaAksen,
     required this.suara,
   });
   final ClanGachaPull hasil;
-  final Color warnaAksen;
   final SuaraGacha suara;
 
   @override
@@ -1551,11 +1545,9 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
     final tampil = widget.hasil.results.take(_terbuka).toList();
     return PopupGacha(
       judul: 'Hasil Tempa',
-      aksen: widget.warnaAksen,
       ikon: BentukBadgeClan(tier: 'mahkota', warna: K.gold, ukuran: 44),
       skalaAwal: .84,
       dampingRatio: .55,
-      letterSpacing: 1.8,
       tinggiMaks: 430,
       jarakIkonJudul: 6,
       onTutup: () => Navigator.pop(context),
@@ -1592,7 +1584,6 @@ class _PopupHasilClanState extends State<_PopupHasilClan> {
           ),
           TombolPopupGacha(
             label: 'Oke',
-            aksen: widget.warnaAksen,
             paddingVertikal: 12,
             fontSize: 13,
             onClick: () {
@@ -1783,10 +1774,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
               ),
             ),
           );
-          // Epik/Legendaris/Mythic berkilap anime, persis Kotlin.
-          return const ['E', 'L', 'M'].contains(item.rarity)
-              ? KilapAnime(sudut: 16, warna: w, child: kartu)
-              : kartu;
+          return kartu;
         },
       ),
     );
@@ -1809,10 +1797,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
         insetPadding: const EdgeInsets.all(16),
         child: GestureDetector(
           onTap: () => Navigator.pop(d),
-          child: KilapAnime(
-            sudut: 26,
-            warna: w,
-            child: Container(
+          child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
               decoration: BoxDecoration(
@@ -1883,7 +1868,6 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
                 ],
               ),
             ),
-          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 
 import '../kyora_icons.dart';
 import '../theme.dart';
+import 'kyora_komponen.dart';
 import 'clan_emblem_data.dart';
 import 'clan_ui.dart' show bacaPath;
 import 'mode_ringan.dart';
@@ -594,27 +595,25 @@ class _SpringMasukState extends State<SpringMasuk>
   );
 }
 
-/// Popup gacha: radius 26, permukaan sheet + semburat aksen 12%→2%, ikon +
-/// judul huruf besar, isi gulir maks [tinggiMaks], spring dari [skalaAwal].
+/// Popup gacha: senada [KyoraAlertDialog] (permukaan sheet solid, radius
+/// popup, drag handle, judul 18 ExtraBold), ikon di atas judul, isi gulir
+/// maks [tinggiMaks], spring dari [skalaAwal].
 class PopupGacha extends StatelessWidget {
   const PopupGacha({
     super.key,
     required this.judul,
-    required this.aksen,
     required this.ikon,
     required this.onTutup,
     this.skalaAwal = .8,
     this.dampingRatio = .5,
-    this.letterSpacing = 1.5,
     this.tinggiMaks = 440,
     this.jarakIkonJudul = 4,
     required this.child,
   });
   final String judul;
-  final Color aksen;
   final Widget ikon;
   final VoidCallback onTutup;
-  final double skalaAwal, dampingRatio, letterSpacing, tinggiMaks;
+  final double skalaAwal, dampingRatio, tinggiMaks;
   final double jarakIkonJudul;
   final Widget child;
 
@@ -628,33 +627,27 @@ class PopupGacha extends StatelessWidget {
       stiffness: 350,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
         decoration: BoxDecoration(
           color: K.sheetSurface,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              aksen.withValues(alpha: .12),
-              aksen.withValues(alpha: .02),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(K.radiusPopup),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const KyoraDragHandle(),
+            const SizedBox(height: 14),
             ikon,
             Padding(
               padding: EdgeInsets.only(top: jarakIkonJudul, bottom: 12),
               child: Text(
-                judul.toUpperCase(),
+                judul,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
+                style: const TextStyle(
+                  color: K.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: letterSpacing,
                 ),
               ),
             ),
@@ -671,18 +664,16 @@ class PopupGacha extends StatelessWidget {
   );
 }
 
-/// Tombol popup gacha: aksen alpha .32, radius 14.
+/// Tombol popup gacha: pil solid seperti tombol dialog Kyora.
 class TombolPopupGacha extends StatelessWidget {
   const TombolPopupGacha({
     super.key,
     required this.label,
-    required this.aksen,
     required this.onClick,
     this.paddingVertikal = 11,
     this.fontSize = 14,
   });
   final String label;
-  final Color aksen;
   final VoidCallback onClick;
   final double paddingVertikal, fontSize;
 
@@ -691,11 +682,12 @@ class TombolPopupGacha extends StatelessWidget {
     onTap: onClick,
     child: Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 48),
       padding: EdgeInsets.symmetric(vertical: paddingVertikal),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: aksen.withValues(alpha: .32),
-        borderRadius: BorderRadius.circular(14),
+        color: K.biruPopup,
+        borderRadius: BorderRadius.circular(50),
       ),
       child: Text(
         label,
@@ -709,7 +701,7 @@ class TombolPopupGacha extends StatelessWidget {
   );
 }
 
-/// Kartu satu hasil: latar raritas alpha .14 radius 16, masuk spring + flip.
+/// Kartu satu hasil: latar solid bersemburat raritas, masuk spring + flip.
 class KartuHasilGacha extends StatelessWidget {
   const KartuHasilGacha({
     super.key,
@@ -734,7 +726,10 @@ class KartuHasilGacha extends StatelessWidget {
         horizontal: paddingHorizontal,
       ),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: .14),
+        color: Color.alphaBlend(
+          warna.withValues(alpha: .16),
+          K.sheetSurface,
+        ),
         borderRadius: BorderRadius.circular(16),
       ),
       child: child,
@@ -1416,7 +1411,7 @@ class VisualItemGachaClan extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Kilap anime (`kilapAnime` Kotlin) + warna identitas clan dari id.
+// Warna identitas clan dari id.
 // ---------------------------------------------------------------------------
 
 /// Warna clan dari hash id (`warnaClan` Kotlin): palet 5 warna dipilih
@@ -1437,142 +1432,4 @@ Color warnaClanDariId(String id, {Color aksen = const Color(0xFF7052E8)}) {
   }
   if (hash >= 0x80000000) hash -= 0x100000000;
   return palet[((hash % palet.length) + palet.length) % palet.length];
-}
-
-/// Bingkai tipis kilap anime: cahaya menyapu bingkai (2800ms linear
-/// berulang) + bintang berkelip di dua sudut, digambar DI ATAS isi
-/// (`Modifier.kilapAnime` Kotlin). Dipakai kartu hadiah clan
-/// Epik/Legendaris/Mythic, pratinjaunya, dan ubin border yang dipakai.
-class KilapAnime extends StatefulWidget {
-  const KilapAnime({
-    super.key,
-    required this.sudut,
-    this.warna = const Color(0xFF7052E8),
-    required this.child,
-  });
-  final double sudut;
-  final Color warna;
-  final Widget child;
-
-  @override
-  State<KilapAnime> createState() => _KilapAnimeState();
-}
-
-class _KilapAnimeState extends State<KilapAnime>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!hiasanBergerak(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, child) => CustomPaint(
-      foregroundPainter: _KilapAnimePainter(
-        t: _c.value,
-        sudut: widget.sudut,
-        warna: widget.warna,
-      ),
-      child: child,
-    ),
-    child: widget.child,
-  );
-}
-
-class _KilapAnimePainter extends CustomPainter {
-  const _KilapAnimePainter({
-    required this.t,
-    required this.sudut,
-    required this.warna,
-  });
-  final double t, sudut;
-  final Color warna;
-
-  void _bintang(Canvas canvas, Offset c, double r) {
-    if (r <= 0) return;
-    canvas.drawCircle(
-      c,
-      r * .8,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [Colors.white.withValues(alpha: .6), Colors.transparent],
-        ).createShader(Rect.fromCircle(center: c, radius: r * .8)),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
-        ..close(),
-      Paint()..color = Colors.white,
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const tebal = 1.6;
-    final x = -size.width + 3 * size.width * t;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          tebal / 2,
-          tebal / 2,
-          size.width - tebal,
-          size.height - tebal,
-        ),
-        Radius.circular(sudut),
-      ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = tebal
-        ..shader =
-            LinearGradient(
-              colors: [
-                warna.withValues(alpha: .45),
-                Colors.white,
-                warna.withValues(alpha: .45),
-              ],
-            ).createShader(
-              Rect.fromPoints(
-                Offset(x, 0),
-                Offset(x + size.width * .6, size.height * .6),
-              ),
-            ),
-    );
-    double kelip(double mulai) =>
-        math.sin((((t - mulai + 1) % 1) / .3).clamp(0.0, 1.0) * math.pi);
-    _bintang(
-      canvas,
-      Offset(size.width - sudut * .5, sudut * .4),
-      9 * kelip(.1),
-    );
-    _bintang(
-      canvas,
-      Offset(sudut * .5, size.height - sudut * .4),
-      9 * .75 * kelip(.55),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_KilapAnimePainter old) =>
-      old.t != t || old.sudut != sudut || old.warna != warna;
 }
