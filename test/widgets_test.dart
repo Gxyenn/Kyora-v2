@@ -36,6 +36,10 @@ class FixtureCatalog extends CatalogApi {
     bool refresh = false,
     String? mode,
     String? orderby,
+    int? year,
+    String? sort,
+    String? season,
+    String? format,
   }) async => CatalogPage.fromJson({
     'data': [
       {'slug': 'fixture', 'title': 'Anime untuk pengujian', 'episode': '1'},

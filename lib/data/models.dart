@@ -400,7 +400,6 @@ class Anime {
     'synopsis': synopsis,
     'studio': studio,
     'genres': genres,
-    'status': status,
     'season': season,
     'release_date_display': releaseDisplay,
     'release_datetime_wib': releaseDateTimeWib,
@@ -1012,9 +1011,9 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
       // Peta bahasa -> url/objek, mis. {"id": "https://.../id.vtt"}.
       j.forEach((k, isi) {
         if (isi is String && isi.startsWith('http')) {
-          tambah({'url': isi}, langPaksa: '$k', labelPaksa: '$k');
+          tambah({'url': isi}, langPaksa: k.toString(), labelPaksa: k.toString());
         } else if (isi is Map) {
-          tambah(objectOf(isi), langPaksa: '$k');
+          tambah(objectOf(isi), langPaksa: k.toString());
         }
       });
     }

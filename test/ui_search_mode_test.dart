@@ -33,6 +33,10 @@ class _FakeCatalog extends CatalogApi {
     bool refresh = false,
     String? mode,
     String? orderby,
+    int? year,
+    String? sort,
+    String? season,
+    String? format,
   }) {
     final m = mode ?? this.mode;
     calls.add((m, actionIn, query));
