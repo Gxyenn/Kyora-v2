@@ -36,7 +36,7 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 /// Header akun (avatar + nama + angka riwayat/bookmark), tombol cari, banner
 /// pengumuman, hero populer bergiliran (`FeaturedBrowseCard`),
 /// kartu genre warna-warni + lembar semua genre, banner upcoming tahun ini
-/// (mode anime saja, data yang sama dengan rail Akan Rilis), seksi Update
+/// (mode anime saja, seksi Akan Rilis), seksi Update
 /// Terbaru (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
 /// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
 class HomeScreen extends StatefulWidget {
@@ -55,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _ongoing = [];
   List<Anime> _upcoming = [];
 
-  /// Tahun data [_upcoming] yang sedang tampil; label banner/rail
+  /// Tahun data [_upcoming] yang sedang tampil; label banner
   /// mengikuti tahun ini, bukan jam saat build.
   int _tahunUpcoming = DateTime.now().year;
   List<Anime> _completed = [];
@@ -75,7 +75,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// tetap skeleton, bukan "Belum ada data", sampai percobaan habis.
   bool _mencobaLagi = false;
   String? _errorOngoing;
-  String? _errorUpcoming;
   String? _errorCompleted;
 
   @override
@@ -172,7 +171,6 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_upcoming.isEmpty) _loadingUpcoming = true;
         if (_completed.isEmpty) _loadingCompleted = true;
         _errorOngoing = null;
-        _errorUpcoming = null;
         _errorCompleted = null;
       });
     }
@@ -213,15 +211,13 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {
                 _upcoming = res.items;
                 _tahunUpcoming = tahun;
-                _errorUpcoming = null;
                 _loadingUpcoming = false;
               });
-            } catch (e) {
+            } catch (_) {
+              // Gagal: data lama dipertahankan; kalau belum ada data,
+              // seksi Akan Rilis disembunyikan.
               if (!mounted) return;
-              setState(() {
-                if (_upcoming.isEmpty) _errorUpcoming = friendlyError(e);
-                _loadingUpcoming = false;
-              });
+              setState(() => _loadingUpcoming = false);
             }
           }(),
         () async {
@@ -300,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final heroItems = _ongoing.take(_heroSlides).toList();
-    // Banner upcoming memakai data rail Akan Rilis yang sama (tanpa
+    // Banner upcoming memakai data upcoming (tanpa
     // request tambahan): lima paling dinanti, tanpa duplikat slug.
     final bannerUpcoming = {for (final a in _upcoming) a.slug: a}.values
         .take(5)
