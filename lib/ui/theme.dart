@@ -1,8 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'widgets/jam_hiasan.dart';
 import 'widgets/mode_ringan.dart';
 
 /// Satu aksen Kyora — port dari `ui/theme/StyleStore.kt` (8 tema, semua gratis).
@@ -667,9 +668,7 @@ abstract final class K {
       popupMenuTheme: PopupMenuThemeData(
         color: sheetSurface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         textStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
           fontSize: 13,
@@ -714,8 +713,18 @@ class _TransisiHalamanKyora extends PageTransitionsBuilder {
 /// Latar halaman Kyora, sama dengan Kotlin: gradasi `LatarKyora` yang netral
 /// ditambah salju yang turun pelan. Tanpa semburat aksen.
 class KyoraBackdrop extends StatelessWidget {
-  const KyoraBackdrop({super.key, required this.child});
+  const KyoraBackdrop({
+    super.key,
+    required this.child,
+    this.menutupLayar = false,
+  });
   final Widget child;
+
+  /// Halaman penuh (Detail, Watch): salju latar global di belakangnya
+  /// tidak terlihat, jadi dijeda.
+  final bool menutupLayar;
+
+  static final ValueNotifier<int> _penutup = ValueNotifier(0);
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -728,50 +737,93 @@ class KyoraBackdrop extends StatelessWidget {
         const IgnorePointer(
           child: RepaintBoundary(child: CustomPaint(painter: _GrainLatar())),
         ),
-        const IgnorePointer(child: RepaintBoundary(child: _HujanSalju())),
-        RepaintBoundary(child: child),
+        IgnorePointer(
+          child: RepaintBoundary(child: _HujanSalju(penutup: menutupLayar)),
+        ),
+        RepaintBoundary(child: menutupLayar ? _Penutup(child: child) : child),
       ],
     ),
   );
 }
 
-class _HujanSalju extends StatefulWidget {
-  const _HujanSalju();
+class _HujanSalju extends StatelessWidget {
+  const _HujanSalju({required this.penutup});
+  final bool penutup;
 
   @override
-  State<_HujanSalju> createState() => _HujanSaljuState();
+  Widget build(BuildContext context) {
+    if (ModeRingan.aktifDi(context)) return const SizedBox.shrink();
+    final bergerak = hiasanBergerak(context) && TickerMode.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: KyoraBackdrop._penutup,
+      builder: (_, tertutup, _) => CustomPaint(
+        painter: _PelukisSalju(
+          JamHiasan.salju,
+          bergerak && (penutup || tertutup == 0),
+        ),
+        size: Size.infinite,
+      ),
+    );
+  }
 }
 
-class _HujanSaljuState extends State<_HujanSalju>
-    with SingleTickerProviderStateMixin {
-  final ValueNotifier<double> _detik = ValueNotifier(0);
-  late final Ticker _ticker = createTicker((lewat) {
-    // Salju jatuh pelan: ~20fps sudah mulus dan jauh lebih hemat.
-    final detik = lewat.inMicroseconds / 1000000;
-    if (detik < _detik.value || detik - _detik.value >= .05) {
-      _detik.value = detik;
-    }
-  });
+/// Menghitung halaman penuh yang sedang benar-benar menutupi layar: setelah
+/// transisi masuk selesai, dan dilepas begitu mulai keluar atau tertimbun.
+class _Penutup extends StatefulWidget {
+  const _Penutup({required this.child});
+  final Widget child;
+
+  @override
+  State<_Penutup> createState() => _PenutupState();
+}
+
+class _PenutupState extends State<_Penutup> {
+  Animation<double>? _animasi;
+  bool _tampil = true;
+  bool _tercatat = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final diam = !hiasanBergerak(context);
-    if (diam && _ticker.isActive) _ticker.stop();
-    if (!diam && !_ticker.isActive) _ticker.start();
+    _tampil = TickerMode.of(context);
+    final animasi = ModalRoute.of(context)?.animation;
+    if (animasi != _animasi) {
+      _animasi?.removeStatusListener(_status);
+      _animasi = animasi?..addStatusListener(_status);
+    }
+    _jadwal();
+  }
+
+  void _status(AnimationStatus _) => _jadwal();
+
+  // Sesudah frame: penghitung tidak boleh berubah saat build.
+  void _jadwal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _catat(_tampil && _animasi?.status == AnimationStatus.completed);
+      }
+    });
+  }
+
+  void _catat(bool nilai) {
+    if (nilai == _tercatat) return;
+    _tercatat = nilai;
+    KyoraBackdrop._penutup.value += nilai ? 1 : -1;
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _detik.dispose();
+    _animasi?.removeStatusListener(_status);
+    if (_tercatat) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => KyoraBackdrop._penutup.value--,
+      );
+    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ModeRingan.aktifDi(context)
-      ? const SizedBox.shrink()
-      : CustomPaint(painter: _PelukisSalju(_detik), size: Size.infinite);
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Salju {
@@ -798,12 +850,13 @@ final List<_Salju> _daftarSalju = List.generate(
 );
 
 class _PelukisSalju extends CustomPainter {
-  _PelukisSalju(this.detik) : super(repaint: detik);
-  final ValueNotifier<double> detik;
+  _PelukisSalju(this.jam, this.jalan) : super(repaint: jalan ? jam : null);
+  final JamHiasan jam;
+  final bool jalan;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = detik.value;
+    final t = jam.detik;
     final h = size.height;
     if (h <= 0) return;
     for (final p in _daftarSalju) {
@@ -836,7 +889,7 @@ class _PelukisSalju extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PelukisSalju oldDelegate) => false;
+  bool shouldRepaint(_PelukisSalju oldDelegate) => oldDelegate.jalan != jalan;
 }
 
 /// Kelas lebar layar Kyora — port `UkuranUi.kt` (KOMPAK/STANDAR/LEBAR/TABLET).
@@ -1149,16 +1202,28 @@ class _GrainLatar extends CustomPainter {
       return benih / 0x7FFFFFFF;
     }
 
-    final terang = Paint()..color = Colors.white.withValues(alpha: .022);
-    final gelap = Paint()..color = Colors.black.withValues(alpha: .026);
+    // Dua panggilan gambar saja (terang & gelap), bukan satu per titik.
+    final terang = <Offset>[];
+    final gelap = <Offset>[];
     final jumlah = (size.width * size.height / 650).round().clamp(300, 2200);
     for (var i = 0; i < jumlah; i++) {
-      canvas.drawCircle(
+      (i.isEven ? terang : gelap).add(
         Offset(acak() * size.width, acak() * size.height),
-        .6,
-        i.isEven ? terang : gelap,
       );
     }
+    final pena = Paint()
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPoints(
+      PointMode.points,
+      terang,
+      pena..color = Colors.white.withValues(alpha: .022),
+    );
+    canvas.drawPoints(
+      PointMode.points,
+      gelap,
+      pena..color = Colors.black.withValues(alpha: .026),
+    );
   }
 
   @override

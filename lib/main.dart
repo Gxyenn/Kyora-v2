@@ -218,10 +218,21 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     halamanLuringAktif.addListener(_jadwalEvaluasi);
     permintaanMuatUlang.addListener(_ulangSplash);
     unawaited(_cekOffline());
-    _timerOffline = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_cekOffline()),
-    );
+  }
+
+  /// Cek santai (15 detik) saat koneksi sehat supaya radio HP bisa tidur;
+  /// rapat (2 detik) begitu ada gagal atau sedang offline.
+  void _jadwalCekOffline() {
+    _timerOffline?.cancel();
+    if (!mounted) return;
+    final jeda = Duration(seconds: _offline || _gagalBeruntun > 0 ? 2 : 15);
+    _timerOffline = Timer(jeda, () {
+      if (context.read<AppState>().appDiDepan) {
+        unawaited(_cekOffline());
+      } else {
+        _jadwalCekOffline();
+      }
+    });
   }
 
   @override
@@ -347,6 +358,7 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
       }
     } finally {
       _cekOfflineBerjalan = false;
+      _jadwalCekOffline();
     }
   }
 

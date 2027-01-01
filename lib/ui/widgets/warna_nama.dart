@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'jam_hiasan.dart';
 import 'mode_ringan.dart';
 
 /// Katalog Warna Nama gacha, disalin dari WarnaNama.kt Kyora Kotlin.
@@ -300,13 +300,12 @@ class NamaWarna extends StatefulWidget {
   State<NamaWarna> createState() => _NamaWarnaState();
 }
 
-class _NamaWarnaState extends State<NamaWarna>
-    with SingleTickerProviderStateMixin {
+class _NamaWarnaState extends State<NamaWarna> {
   /// Jam monotonik bersama semua nama: fase tetap sinkron antar nama
   /// tanpa membaca jam dinding.
   static final Stopwatch _jamMonotonik = Stopwatch()..start();
 
-  late final Ticker _ticker = createTicker(_detak);
+  bool _berlangganan = false;
   int _langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
 
   bool get _bergerak =>
@@ -315,7 +314,7 @@ class _NamaWarnaState extends State<NamaWarna>
       hiasanBergerak(context);
 
   /// Hanya rebuild saat langkah 30fps dari jam monotonik berubah.
-  void _detak(Duration _) {
+  void _detak() {
     final langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
     if (langkah != _langkah && mounted) {
       setState(() => _langkah = langkah);
@@ -323,10 +322,13 @@ class _NamaWarnaState extends State<NamaWarna>
   }
 
   void _sinkronTicker() {
-    if (_bergerak && !_ticker.isActive) {
-      _ticker.start();
-    } else if (!_bergerak && _ticker.isActive) {
-      _ticker.stop();
+    final perlu = _bergerak && TickerMode.of(context);
+    if (perlu == _berlangganan) return;
+    _berlangganan = perlu;
+    if (perlu) {
+      JamHiasan.nama.addListener(_detak);
+    } else {
+      JamHiasan.nama.removeListener(_detak);
     }
   }
 
@@ -344,7 +346,7 @@ class _NamaWarnaState extends State<NamaWarna>
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_berlangganan) JamHiasan.nama.removeListener(_detak);
     super.dispose();
   }
 

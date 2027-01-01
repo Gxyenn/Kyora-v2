@@ -1070,12 +1070,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         pilihStreamUntukKualitas(next.streams, _app.quality) ??
         next.streams.first;
     // Ganti server/audio tidak menimpa preferensi kualitas.
-    return _switchToStream(
-      stream,
-      video: next,
-      saveServer: nomor,
-      diam: diam,
-    );
+    return _switchToStream(stream, video: next, saveServer: nomor, diam: diam);
   }
 
   /// Pilihan Sub/Dub: coba tiap server ber-audio itu sampai ada yang
@@ -1589,6 +1584,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         if (!didPop && _fullscreen) _setFullscreen(false);
       },
       child: KyoraBackdrop(
+        menutupLayar: true,
         child: Scaffold(
           backgroundColor: hanyaVideo ? Colors.black : Colors.transparent,
           body: hanyaVideo

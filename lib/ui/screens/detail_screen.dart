@@ -124,6 +124,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) => KyoraBackdrop(
+    menutupLayar: true,
     child: Scaffold(
       body: FutureBuilder<AnimeDetail>(
         future: _future,
@@ -1264,11 +1265,7 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             ? _videoAcuan!
             : await app.catalog.episode(e.slug);
         final streams = urutStreamUnduh(
-          semuaStreamUnduh(
-            video,
-            app.serverUtama,
-            audio: app.audioPilihan,
-          ),
+          semuaStreamUnduh(video, app.serverUtama, audio: app.audioPilihan),
           _kualitas,
         );
         final task = await DownloadManager.instance.enqueue(
@@ -1376,53 +1373,53 @@ class _SheetUnduhState extends State<_SheetUnduh> {
               jumlah: _terpilih.length,
               semua: semua,
               onSemua: () => setState(() {
-                _terpilih = semua
-                    ? {}
-                    : _tersedia.map((e) => e.slug).toSet();
+                _terpilih = semua ? {} : _tersedia.map((e) => e.slug).toSet();
               }),
             ),
             const SizedBox(height: 10),
             Flexible(
               child: GestureDetector(
-                  onLongPressStart: (d) {
-                    final i = _indeksDari(d.localPosition);
-                    if (i < 0 || i >= _tersedia.length) return;
-                    _jangkar = i;
-                    _posisi = i;
-                    _awalRentang = {..._terpilih};
-                    _modePilih = !_awalRentang.contains(_tersedia[i].slug);
-                    HapticFeedback.heavyImpact();
+                onLongPressStart: (d) {
+                  final i = _indeksDari(d.localPosition);
+                  if (i < 0 || i >= _tersedia.length) return;
+                  _jangkar = i;
+                  _posisi = i;
+                  _awalRentang = {..._terpilih};
+                  _modePilih = !_awalRentang.contains(_tersedia[i].slug);
+                  HapticFeedback.heavyImpact();
+                  _terapkanRentang();
+                },
+                onLongPressMoveUpdate: (d) {
+                  if (_jangkar < 0) return;
+                  final baru = _indeksDari(
+                    d.localPosition,
+                  ).clamp(0, _tersedia.length - 1);
+                  if (baru != _posisi) {
+                    _posisi = baru;
+                    HapticFeedback.selectionClick();
                     _terapkanRentang();
-                  },
-                  onLongPressMoveUpdate: (d) {
-                    if (_jangkar < 0) return;
-                    final baru = _indeksDari(d.localPosition).clamp(0, _tersedia.length - 1);
-                    if (baru != _posisi) {
-                      _posisi = baru;
-                      HapticFeedback.selectionClick();
-                      _terapkanRentang();
-                    }
-                  },
-                  onLongPressEnd: (_) => _jangkar = _posisi = -1,
-                  onLongPressCancel: () => _jangkar = _posisi = -1,
-                  child: ListView.builder(
-                    controller: _scroll,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    itemExtent: tinggiBarisUnduh,
-                    itemCount: _tersedia.length,
-                    itemBuilder: (context, i) => PetakUnduh(
-                      episode: _tersedia[i],
-                      satuan: _komik ? 'Chapter' : 'Episode',
-                      aktif: _terpilih.contains(_tersedia[i].slug),
-                      onTap: () => setState(() {
-                        final slug = _tersedia[i].slug;
-                        if (!_terpilih.remove(slug)) _terpilih.add(slug);
-                      }),
-                    ),
+                  }
+                },
+                onLongPressEnd: (_) => _jangkar = _posisi = -1,
+                onLongPressCancel: () => _jangkar = _posisi = -1,
+                child: ListView.builder(
+                  controller: _scroll,
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemExtent: tinggiBarisUnduh,
+                  itemCount: _tersedia.length,
+                  itemBuilder: (context, i) => PetakUnduh(
+                    episode: _tersedia[i],
+                    satuan: _komik ? 'Chapter' : 'Episode',
+                    aktif: _terpilih.contains(_tersedia[i].slug),
+                    onTap: () => setState(() {
+                      final slug = _tersedia[i].slug;
+                      if (!_terpilih.remove(slug)) _terpilih.add(slug);
+                    }),
                   ),
                 ),
               ),
+            ),
             const SizedBox(height: 14),
             TombolUnduh(
               label: _terpilih.isNotEmpty
