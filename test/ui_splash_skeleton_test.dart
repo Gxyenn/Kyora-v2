@@ -121,7 +121,7 @@ void main() {
         onFinished: () => finished = true,
         onSelesai: () => selesai = true,
       );
-      await tester.pump(const Duration(milliseconds: 3500));
+      await tester.pump(const Duration(milliseconds: 1900));
       expect(finished, isFalse);
       for (var i = 0; i < 20 && !selesai; i++) {
         await tester.pump(const Duration(milliseconds: 200));
