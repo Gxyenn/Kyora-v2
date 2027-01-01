@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../data/clan.dart';
-import '../theme.dart';
 import 'mode_ringan.dart';
 
 /// Lencana Grade donasi clan (I–XXX). Tujuh tingkat; tiap naik tingkat
@@ -134,7 +133,7 @@ class _LencanaGradeClanState extends State<LencanaGradeClan>
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 shadows: const [
-                  Shadow(color: K.background, blurRadius: 3),
+                  Shadow(color: Color(0x99000000), blurRadius: 3),
                 ],
               ),
             ),
