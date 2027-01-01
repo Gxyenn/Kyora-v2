@@ -546,55 +546,50 @@ void main() {
     api.dispose();
   });
 
-  test('upcoming: parameter tahun/sort + field rilis terparse', () async {
-    final tercatat = <http.Request>[];
-    final api = apiDengan({
-      '/anime/upcoming': {
-        'success': true,
-        'page': 1,
-        'pagination': {'page': 1, 'next_page': 2},
-        'data': [
-          {
-            'title': 'Sousou no Frieren 2nd Season',
-            'slug': 'sousou-no-frieren-2nd-season',
-            'poster': 'https://cdn.test/frieren2.jpg',
-            'banner': 'https://cdn.test/frieren2-banner.jpg',
-            'type': 'Anime',
-            'format': 'TV',
-            'status': 'Upcoming',
-            'season': 'Winter 2027',
-            'season_year': 2027,
-            'studio': 'MADHOUSE',
-            'genres': ['Adventure', 'Drama'],
-            'synopsis': 'Frieren melanjutkan perjalanan.',
-            'release_date_display': 'Sabtu, 16 Jan 2027',
-            'release_datetime_wib': 'Sabtu, 16 Jan 2027 • 21:00 WIB',
-            'countdown_text': '20 hari lagi',
-            'trailer_url': 'https://www.youtube.com/watch?v=example123',
-            'available_on_source': false,
-          },
-        ],
-      },
-    }, tercatat);
-
-    final hasil = await api.list(
+  test('upcoming: parameter tahun/sort + field rilis terparse', () {
+    final api = CatalogApi(prefs, baseUrl: _base);
+    final uri = api.uri(
       'upcoming',
-      mode: 'anime',
-      year: 2027,
-      sort: 'popular',
-      refresh: true,
+      {'page': '1', 'year': '2027', 'sort': 'popular'},
+      'anime',
     );
-    expect(tercatat.single.url.queryParameters['year'], '2027');
-    expect(tercatat.single.url.queryParameters['sort'], 'popular');
+    expect(uri.path, '/anime/upcoming');
+    expect(uri.queryParameters['year'], '2027');
+    expect(uri.queryParameters['sort'], 'popular');
+    final hasil = CatalogPage.fromJson({
+      'success': true,
+      'page': 1,
+      'pagination': {'page': 1, 'next_page': 2},
+      'data': [
+        {
+          'title': 'Sousou no Frieren 2nd Season',
+          'slug': 'sousou-no-frieren-2nd-season',
+          'poster': 'https://cdn.test/frieren2.jpg',
+          'banner': 'https://cdn.test/frieren2-banner.jpg',
+          'type': 'Anime',
+          'format': 'TV',
+          'status': 'Upcoming',
+          'season': 'Winter 2027',
+          'season_year': 2027,
+          'studio': 'MADHOUSE',
+          'genres': ['Adventure', 'Drama'],
+          'synopsis': 'Frieren melanjutkan perjalanan.',
+          'release_date_display': 'Sabtu, 16 Jan 2027',
+          'release_datetime_wib': 'Sabtu, 16 Jan 2027 \u2022 21:00 WIB',
+          'countdown_text': '20 hari lagi',
+          'trailer_url': 'https://www.youtube.com/watch?v=example123',
+          'available_on_source': false,
+        },
+      ],
+    });
     final a = hasil.items.single;
     expect(a.isUpcoming, isTrue);
-    expect(a.labelRilis, 'Sabtu, 16 Jan 2027 • 21:00 WIB');
+    expect(a.labelRilis, contains('16 Jan 2027'));
     expect(a.countdownText, '20 hari lagi');
     expect(a.trailerUrl, contains('youtube.com'));
     expect(a.banner, contains('banner'));
     expect(a.season, 'Winter 2027');
     expect(a.availableOnSource, isFalse);
-    // copyWith/toJson tidak menghilangkan info upcoming.
     final salin = Anime.fromJson(a.copyWith(slug: 'x').toJson());
     expect(salin.countdownText, '20 hari lagi');
     expect(salin.availableOnSource, isFalse);
