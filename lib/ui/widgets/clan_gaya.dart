@@ -12,10 +12,10 @@ abstract final class GayaClan {
   static const double jarak = 12;
   static Color get kilau => K.accent;
 
-  /// Latar halaman: sama dengan popup. Semua isian di atasnya solid.
-  static const Color latar = K.sheetSurface;
-  static const Color isiKartu = Color(0xFF1E1D25);
-  static const Color isiKontrol = Color(0xFF2A2932);
+  /// Latar halaman: hitam seperti splash. Semua isian di atasnya solid.
+  static const Color latar = K.latarTengah;
+  static const Color isiKartu = Color(0xFF121216);
+  static const Color isiKontrol = Color(0xFF1F1F25);
 
   /// Warna sorot yang sudah dicampur ke [dasar], jadi tidak tembus pandang.
   static Color tint(Color warna, double alpha, [Color dasar = isiKartu]) =>
@@ -106,7 +106,7 @@ abstract final class GayaClan {
         unselectedLabelColor: K.muted,
       ),
       dialogTheme: dasar.dialogTheme.copyWith(
-        backgroundColor: latar,
+        backgroundColor: K.sheetSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusKartu),
         ),

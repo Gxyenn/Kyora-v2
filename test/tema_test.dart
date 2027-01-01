@@ -7,14 +7,14 @@ void main() {
   group('token tema (Color.kt/StyleStore.kt/Theme.kt)', () {
     test('warna struktur persis Kotlin', () {
       // Latar, popup, dan navbar palet statis sebelumnya.
-      expect(K.latarAtas, const Color(0xFF1C1A24));
-      expect(K.latarAtasTengah, const Color(0xFF1A1822));
-      expect(K.latarTengah, const Color(0xFF16151D));
-      expect(K.latarBawah, const Color(0xFF111017));
+      expect(K.latarAtas, const Color(0xFF000000));
+      expect(K.latarAtasTengah, const Color(0xFF000000));
+      expect(K.latarTengah, const Color(0xFF000000));
+      expect(K.latarBawah, const Color(0xFF000000));
       expect(K.sheetSurface, const Color(0xFF141319));
       expect(K.kacaDialog, K.sheetSurface);
-      expect(K.navSurface, K.latarAtas);
-      expect(K.glassNavSurface, K.latarAtas);
+      expect(K.navSurface, const Color(0xFF0E0E12));
+      expect(K.glassNavSurface, K.navSurface);
       expect(K.kartuTipis, const Color(0x0DFFFFFF));
       expect(K.secondary, const Color(0x1FFFFFFF));
       expect(K.borderFill, const Color(0x24FFFFFF));
@@ -58,7 +58,7 @@ void main() {
       expect(tema.colorScheme.primaryContainer, K.accent);
       expect(tema.colorScheme.onTertiary, K.accentForeground);
       expect(tema.colorScheme.surface, K.kacaDialog);
-      expect(tema.colorScheme.surfaceContainerHighest, K.latarAtas);
+      expect(tema.colorScheme.surfaceContainerHighest, K.sheetSurface);
       expect(tema.colorScheme.outline, K.hairline);
       expect(tema.colorScheme.outlineVariant, K.hairlineSoft);
       expect(tema.colorScheme.scrim, K.background);

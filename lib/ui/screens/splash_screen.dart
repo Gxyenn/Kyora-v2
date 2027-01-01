@@ -6,12 +6,11 @@ import 'package:http/http.dart' as http;
 import '../../core/config.dart';
 import '../theme.dart';
 import '../widgets/broadcast_offline.dart' show cekKoneksiInternet;
-import '../widgets/kyora_logo.dart';
 import 'splash_fx.dart';
 
 /// Splash Kyora.
 ///
-/// Kitsune muncul lalu melebur jadi logo (`splash_fx.dart`). Splash baru keluar
+/// Logo muncul berderet lalu menyatu (`splash_fx.dart`). Splash baru keluar
 /// setelah animasi DAN server selesai, mana pun yang lebih lama.
 ///
 /// Selama tampil server diperiksa (`/health`, maks. 20 detik), koneksi
@@ -195,22 +194,9 @@ class _SplashScreenState extends State<SplashScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox.square(
-                              dimension: 150,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Opacity(
-                                    opacity: faseSplash(ms, 3200, 3600),
-                                    child: const KyoraMark(size: 150),
-                                  ),
-                                  Positioned.fill(
-                                    child: CustomPaint(
-                                      painter: RubahPainter(_masuk.value),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            CustomPaint(
+                              size: const Size.square(150),
+                              painter: DeretLogoPainter(_masuk.value),
                             ),
                             const SizedBox(height: 36),
                             Semantics(
@@ -225,8 +211,8 @@ class _SplashScreenState extends State<SplashScreen>
                                       huruf,
                                       faseSplash(
                                         ms,
-                                        3300 + i * 90,
-                                        3800 + i * 90,
+                                        2500 + i * 90,
+                                        3000 + i * 90,
                                         Curves.easeOutCubic,
                                       ),
                                     ),

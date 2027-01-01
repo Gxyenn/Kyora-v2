@@ -11,7 +11,7 @@
       Warna aksen di bawah adalah aksen BAWAAN (`KATALOG_AKSEN` pertama, id "kyora"). Aksen
       pilihan pengguna diterapkan Compose, bukan XML — XML tidak bisa membaca StyleStore.
     -->
-    <color name="kyora_bg">#16151D</color>          <!-- LatarTengah -->
+    <color name="kyora_bg">#000000</color>          <!-- LatarTengah -->
     <color name="kyora_card">#1AFFFFFF</color>      <!-- KyoraCard: kaca putih 10% -->
     <color name="kyora_primary">#7052E8</color>     <!-- KyoraPrimary (aksen bawaan) -->
     <color name="kyora_accent">#7052E8</color>      <!-- KyoraAccent (aksen bawaan) -->

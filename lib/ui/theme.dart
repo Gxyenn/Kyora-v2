@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -187,20 +186,20 @@ final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
   // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog):
-  // palet statis sebelumnya, tidak ikut hue mode.
-  static const Color latarAtas = Color(0xFF1C1A24);
-  static const Color latarAtasTengah = Color(0xFF1A1822);
-  static const Color latarTengah = Color(0xFF16151D);
-  static const Color latarBawah = Color(0xFF111017);
+  // hitam polos seperti splash; popup sedikit terang supaya tetap terpisah.
+  static const Color latarAtas = Color(0xFF000000);
+  static const Color latarAtasTengah = Color(0xFF000000);
+  static const Color latarTengah = Color(0xFF000000);
+  static const Color latarBawah = Color(0xFF000000);
   static const Color sheetSurface = Color(0xFF141319);
   static const Color kacaDialog = sheetSurface;
-  static const Color navSurface = latarAtas;
+  static const Color navSurface = Color(0xFF0E0E12);
 
   /// Latar popup unduh dan menu pilihan: bukan hitam, ikut warna aksen.
   static Color get lembarWarna =>
       Color.alphaBlend(accent.withValues(alpha: .12), const Color(0xFF1D1C27));
-  static const Color glassSurface = latarAtas;
-  static const Color glassNavSurface = latarAtas;
+  static const Color glassSurface = sheetSurface;
+  static const Color glassNavSurface = navSurface;
 
   /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
   static const Color kartuTipis = Color(0x0DFFFFFF);
@@ -358,23 +357,10 @@ abstract final class K {
   static Color get tagIsi => action.withValues(alpha: 0.30);
   static Color get tagTeks => Color.lerp(text, accent, 0.35)!;
 
-  // Banyak titik antara hasil interpolasi warna yang sama: gradasi
-  // gelap panjang tidak patah jadi garis-garis banding di layar.
   static const LinearGradient latarGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
-    colors: [
-      latarAtas,
-      Color(0xFF1B1923),
-      latarAtasTengah,
-      Color(0xFF18161F),
-      latarTengah,
-      Color(0xFF14131A),
-      Color(0xFF131218),
-      Color(0xFF121118),
-      latarBawah,
-    ],
+    colors: [latarAtas, latarBawah],
   );
 
   // Skala jarak DESIGN.md §3: 4, 8, 12, 16, 24.
@@ -424,7 +410,7 @@ abstract final class K {
         surfaceContainerLow: kacaDialog,
         surfaceContainer: kacaDialog,
         surfaceContainerHigh: kacaDialog,
-        surfaceContainerHighest: latarAtas,
+        surfaceContainerHighest: sheetSurface,
         // surfaceVariant Kotlin (KyoraMuted) deprecated di Flutter;
         // onSurfaceVariant tetap muted persis Theme.kt.
         onSurfaceVariant: muted,
@@ -732,11 +718,6 @@ class KyoraBackdrop extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        // Grain dither statis sangat tipis: memecah banding gradasi
-        // latar gelap supaya tidak terlihat bergaris.
-        const IgnorePointer(
-          child: RepaintBoundary(child: CustomPaint(painter: _GrainLatar())),
-        ),
         IgnorePointer(
           child: RepaintBoundary(child: _HujanSalju(penutup: menutupLayar)),
         ),
@@ -1189,43 +1170,3 @@ class KyoraDimensScope extends InheritedWidget {
 
 TextScaler skalaFontAman(TextScaler base) =>
     TextScaler.linear(base.scale(1.0).clamp(0.85, 1.15).toDouble());
-
-/// Grain dither latar: titik acak deterministik beralpha sangat rendah.
-class _GrainLatar extends CustomPainter {
-  const _GrainLatar();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var benih = 0x51F15E;
-    double acak() {
-      benih = (benih * 1103515245 + 12345) & 0x7FFFFFFF;
-      return benih / 0x7FFFFFFF;
-    }
-
-    // Dua panggilan gambar saja (terang & gelap), bukan satu per titik.
-    final terang = <Offset>[];
-    final gelap = <Offset>[];
-    final jumlah = (size.width * size.height / 650).round().clamp(300, 2200);
-    for (var i = 0; i < jumlah; i++) {
-      (i.isEven ? terang : gelap).add(
-        Offset(acak() * size.width, acak() * size.height),
-      );
-    }
-    final pena = Paint()
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPoints(
-      PointMode.points,
-      terang,
-      pena..color = Colors.white.withValues(alpha: .022),
-    );
-    canvas.drawPoints(
-      PointMode.points,
-      gelap,
-      pena..color = Colors.black.withValues(alpha: .026),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GrainLatar old) => false;
-}
