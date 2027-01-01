@@ -276,7 +276,7 @@ class _ClanKelolaState extends State<ClanKelola> {
     labelText: label,
     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
     filled: true,
-    fillColor: Colors.white.withValues(alpha: .05),
+    fillColor: GayaClan.tint(Colors.white, .05),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
@@ -417,7 +417,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               final terbuka = semuaTerbuka || levelAsli >= lvMulai;
               final aktif = dilihat == indeksAktif && r == peringkatAktif;
               return Material(
-                color: aktif ? K.accent.withValues(alpha: .18) : K.kartuTipis,
+                color: aktif ? GayaClan.tint(K.accent, .18) : GayaClan.isiKartu,
                 borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
@@ -510,7 +510,7 @@ class _ClanKelolaState extends State<ClanKelola> {
     required bool terbuka,
     required VoidCallback onTap,
   }) => Material(
-    color: dipilih ? K.accent.withValues(alpha: .22) : K.kartuTipis,
+    color: dipilih ? GayaClan.tint(K.accent, .22) : GayaClan.isiKontrol,
     borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -861,8 +861,8 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ? 'Simpan · 10.000 Kyr'
                   : 'Simpan',
               latar: bisaSimpan
-                  ? K.accent.withValues(alpha: .26)
-                  : K.kartuTipis,
+                  ? GayaClan.tint(K.accent, .26)
+                  : GayaClan.isiKontrol,
               teks: bisaSimpan ? Colors.white : K.muted,
               lebarPenuh: true,
               onTap: () async {
@@ -937,8 +937,8 @@ class _ClanKelolaState extends State<ClanKelola> {
               ])
                 Material(
                   color: pilihan == kode
-                      ? K.accent.withValues(alpha: .18)
-                      : K.kartuTipis,
+                      ? GayaClan.tint(K.accent, .18)
+                      : GayaClan.isiKontrol,
                   borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -1009,7 +1009,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                 children: [
                   TombolKecilClan(
                     '-5',
-                    latar: K.secondary,
+                    latar: GayaClan.isiKontrol,
                     teks: K.text,
                     onTap: () =>
                         setState(() => _minLevel = (nilai - 5).clamp(1, 99995)),
@@ -1024,7 +1024,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   ),
                   TombolKecilClan(
                     '+5',
-                    latar: K.secondary,
+                    latar: GayaClan.isiKontrol,
                     teks: K.text,
                     onTap: () =>
                         setState(() => _minLevel = (nilai + 5).clamp(1, 99995)),
@@ -1214,7 +1214,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             children: [
               TombolKecilClan(
                 '−',
-                latar: K.secondary,
+                latar: GayaClan.isiKontrol,
                 teks: K.text,
                 onTap: () =>
                     setState(() => _slot = (jumlahAman - 1).clamp(1, sisaBeli)),
@@ -1229,7 +1229,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               ),
               TombolKecilClan(
                 '+',
-                latar: K.secondary,
+                latar: GayaClan.isiKontrol,
                 teks: K.text,
                 onTap: () =>
                     setState(() => _slot = (jumlahAman + 1).clamp(1, sisaBeli)),
@@ -1362,7 +1362,7 @@ class _ClanKelolaState extends State<ClanKelola> {
               Expanded(
                 child: TombolKecilClan(
                   'Tolak',
-                  latar: K.secondary,
+                  latar: GayaClan.isiKontrol,
                   teks: K.text,
                   lebarPenuh: true,
                   onTap: () => _kirim(
@@ -1454,7 +1454,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                     Expanded(
                       child: TombolKecilClan(
                         'Setujui Kick',
-                        latar: K.destructive.withValues(alpha: .26),
+                        latar: GayaClan.tint(K.destructive, .26),
                         teks: K.destructive,
                         lebarPenuh: true,
                         onTap: () => _kirim(
@@ -1470,7 +1470,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                     Expanded(
                       child: TombolKecilClan(
                         'Tolak',
-                        latar: K.secondary,
+                        latar: GayaClan.isiKontrol,
                         teks: K.text,
                         lebarPenuh: true,
                         onTap: () => _kirim(
@@ -1690,7 +1690,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                     else if (u['can_blacklist'] == true)
                       TombolKecilClan(
                         'Blacklist',
-                        latar: K.destructive.withValues(alpha: .26),
+                        latar: GayaClan.tint(K.destructive, .26),
                         teks: K.destructive,
                         onTap: () async {
                           final nama = textOf(u['name'], 'Pengguna');
@@ -1773,7 +1773,7 @@ class _ClanKelolaState extends State<ClanKelola> {
                   const SizedBox(width: 8),
                   TombolKecilClan(
                     'Cabut',
-                    latar: K.secondary,
+                    latar: GayaClan.isiKontrol,
                     teks: K.text,
                     onTap: () => _kirim(
                       () => context
@@ -1820,7 +1820,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             ),
           for (final m in lain)
             Material(
-              color: K.kartuTipis,
+              color: GayaClan.isiKartu,
               borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
               child: InkWell(
                 borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
@@ -1935,7 +1935,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             Expanded(
               child: TombolKecilClan(
                 'Batal',
-                latar: K.secondary,
+                latar: GayaClan.isiKontrol,
                 teks: K.text,
                 lebarPenuh: true,
                 onTap: () => setState(() {
@@ -1948,8 +1948,8 @@ class _ClanKelolaState extends State<ClanKelola> {
               child: TombolKecilClan(
                 'Pindahkan Leader',
                 latar: _paham
-                    ? K.destructive.withValues(alpha: .26)
-                    : K.secondary,
+                    ? GayaClan.tint(K.destructive, .26)
+                    : GayaClan.isiKontrol,
                 teks: _paham ? K.destructive : Colors.white,
                 lebarPenuh: true,
                 onTap: () async {
@@ -1997,7 +1997,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             children: [
               TombolKecilClan(
                 'Hapus clan ${c.name}',
-                latar: K.destructive.withValues(alpha: .26),
+                latar: GayaClan.tint(K.destructive, .26),
                 teks: K.destructive,
                 lebarPenuh: true,
                 onTap: () async {
@@ -2027,7 +2027,7 @@ class _ClanKelolaState extends State<ClanKelola> {
             children: [
               TombolKecilClan(
                 'Keluar dari ${c.name}',
-                latar: K.destructive.withValues(alpha: .26),
+                latar: GayaClan.tint(K.destructive, .26),
                 teks: K.destructive,
                 lebarPenuh: true,
                 onTap: () async {

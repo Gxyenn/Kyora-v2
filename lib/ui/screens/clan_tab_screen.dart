@@ -38,7 +38,6 @@ class ClanTabScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScaffoldClan(
-    backgroundColor: Colors.transparent,
     appBar: AppBar(title: Text(judul)),
     body: tab == 'aktivitas'
         ? PanelAktivitasClan(clanId: clanId)

@@ -329,7 +329,7 @@ class _DaftarClanState extends State<_DaftarClan> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: K.accent.withValues(alpha: .26),
+                color: GayaClan.tint(K.accent, .26),
                 borderRadius: BorderRadius.circular(50),
               ),
               child: const Text(
@@ -394,7 +394,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           hintText: 'Nama clan atau tag',
           hintStyle: const TextStyle(color: K.muted, fontSize: 13),
           filled: true,
-          fillColor: Colors.white.withValues(alpha: .05),
+          fillColor: GayaClan.tint(Colors.white, .05),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
@@ -480,7 +480,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                   ),
                 ),
                 Material(
-                  color: K.success.withValues(alpha: .14),
+                  color: GayaClan.tint(K.success, .14),
                   borderRadius: BorderRadius.circular(50),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(50),
@@ -503,7 +503,7 @@ class _DaftarClanState extends State<_DaftarClan> {
                 ),
                 const SizedBox(width: 6),
                 Material(
-                  color: K.destructive.withValues(alpha: .14),
+                  color: GayaClan.tint(K.destructive, .14),
                   borderRadius: BorderRadius.circular(50),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(50),
@@ -795,7 +795,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
           ),
           Expanded(
             child: Material(
-              color: K.destructive.withValues(alpha: .14),
+              color: GayaClan.tint(K.destructive, .14),
               borderRadius: BorderRadius.circular(50),
               child: InkWell(
                 borderRadius: BorderRadius.circular(50),
@@ -963,7 +963,7 @@ class _ClanDetailScreenState extends State<ClanDetailScreen> {
                 if (_isMyClan) ...[
                   const SizedBox(height: 10),
                   Material(
-                    color: K.destructive.withValues(alpha: .14),
+                    color: GayaClan.tint(K.destructive, .14),
                     borderRadius: BorderRadius.circular(50),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(50),
@@ -1042,7 +1042,7 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
     counterText: '',
     filled: true,
-    fillColor: Colors.white.withValues(alpha: .05),
+    fillColor: GayaClan.tint(Colors.white, .05),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),

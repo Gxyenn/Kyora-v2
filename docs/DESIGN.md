@@ -26,6 +26,7 @@ Setiap request: loading skeleton, empty yang memberi arahan, error ramah + retry
 
 ## Panel Kelola, lencana level, dan tema
 - Kelola Clan memakai bilah tab ringkas (ikon + label) dan tombol **Semua** yang membuka halaman penuh seluruh tab; tombol **Sembunyikan** menutupnya kembali. Tiap tab dirender sebagai halaman penuh yang bisa digulir, memakai komponen bersama `JudulKelola`, `KartuKelola`, dan `KosongKelola` di `clan_beranda.dart`.
+- Halaman Kelola Clan berlatar solid `GayaClan.latar` (sama dengan popup); kartu `isiKartu`, kontrol `isiKontrol`, sorot lewat `GayaClan.tint`. Jangan memakai isian transparan.
 - Semua kartu, sorot, tombol, dan garis di Kelola diambil dari token aksen `K.accent` / `K.action` sehingga ikut berubah otomatis saat pengguna mengganti warna aplikasi. Jangan menulis warna aksen ungu secara literal di layar.
 - Lencana level (`LencanaLevel` di `level.dart`) membesar bertingkat mengikuti tier (`skalaLencanaLevel`), memakai cincin berkilau mulai tier menengah, dan tetap dapat diketuk untuk membuka progres level.
 - Pratinjau koleksi gacha clan memakai widget item asli (`KartuKoleksiClan` → `VisualItemGachaClan` + `KilapAnime`) agar warna, gradien, dan efek sama dengan item yang didapat.

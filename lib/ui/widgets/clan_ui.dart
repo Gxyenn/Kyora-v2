@@ -1105,7 +1105,7 @@ class BarClan extends StatelessWidget {
   Widget build(BuildContext context) => LinearProgressIndicator(
     value: nilai.isFinite ? nilai.clamp(0.0, 1.0) : 0,
     color: warna,
-    backgroundColor: K.muted.withValues(alpha: .22),
+    backgroundColor: GayaClan.tint(K.muted, .22),
     minHeight: 8,
     borderRadius: BorderRadius.circular(8),
   );
@@ -1129,7 +1129,7 @@ class IkonClan extends StatelessWidget {
     width: 38,
     height: 38,
     decoration: BoxDecoration(
-      color: (warna ?? K.accent).withValues(alpha: .18),
+      color: GayaClan.tint(warna ?? K.accent, .18),
       borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
     ),
     child: Icon(ikon, size: 19, color: warna ?? K.accent),

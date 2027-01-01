@@ -191,7 +191,7 @@ class _ClanRumahState extends State<ClanRumah> {
               minHeight: 6,
               borderRadius: BorderRadius.circular(50),
               color: K.accent,
-              backgroundColor: Colors.white.withValues(alpha: .1),
+              backgroundColor: GayaClan.tint(Colors.white, .1),
             ),
           ),
           Text(
@@ -260,7 +260,7 @@ class _ClanRumahState extends State<ClanRumah> {
               minHeight: 6,
               borderRadius: BorderRadius.circular(50),
               color: K.accent,
-              backgroundColor: Colors.white.withValues(alpha: .1),
+              backgroundColor: GayaClan.tint(Colors.white, .1),
             ),
             Text(
               hari >= target
@@ -274,7 +274,7 @@ class _ClanRumahState extends State<ClanRumah> {
             Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .05),
+                color: GayaClan.tint(Colors.white, .05),
                 borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Row(
@@ -442,7 +442,7 @@ class _ClanRumahState extends State<ClanRumah> {
                     height: 56,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .08),
+                      color: GayaClan.tint(Colors.white, .08),
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: IkonKyoraClan(ikon),
@@ -641,14 +641,13 @@ class _ClanRumahState extends State<ClanRumah> {
       child: anak,
     );
     return ScaffoldClan(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: GayaClan.latar,
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 12),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .18),
+              color: GayaClan.tint(Colors.black, .18),
               borderRadius: BorderRadius.circular(50),
             ),
             child: _menuLain(),

@@ -12,8 +12,17 @@ abstract final class GayaClan {
   static const double jarak = 12;
   static Color get kilau => K.accent;
 
+  /// Latar halaman: sama dengan popup. Semua isian di atasnya solid.
+  static const Color latar = K.sheetSurface;
+  static const Color isiKartu = Color(0xFF1E1D25);
+  static const Color isiKontrol = Color(0xFF2A2932);
+
+  /// Warna sorot yang sudah dicampur ke [dasar], jadi tidak tembus pandang.
+  static Color tint(Color warna, double alpha, [Color dasar = isiKartu]) =>
+      Color.alphaBlend(warna.withValues(alpha: alpha), dasar);
+
   static BoxDecoration kartu() => BoxDecoration(
-    color: K.kartuTipis,
+    color: isiKartu,
     borderRadius: BorderRadius.circular(radiusKartu),
   );
 
@@ -60,7 +69,7 @@ abstract final class GayaClan {
           shape: pil,
           textStyle: huruf,
           foregroundColor: K.text,
-          backgroundColor: K.kartuTipis,
+          backgroundColor: isiKontrol,
           side: BorderSide.none,
         ),
       ),
@@ -69,7 +78,7 @@ abstract final class GayaClan {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: K.kartuTipis,
+        fillColor: isiKontrol,
         border: kolom,
         enabledBorder: kolom,
         focusedBorder: kolom.copyWith(
@@ -81,8 +90,8 @@ abstract final class GayaClan {
         ),
       ),
       chipTheme: dasar.chipTheme.copyWith(
-        backgroundColor: K.kartuTipis,
-        selectedColor: kilau.withValues(alpha: .35),
+        backgroundColor: isiKontrol,
+        selectedColor: tint(kilau, .35),
         side: BorderSide.none,
         shape: pil,
       ),
@@ -90,17 +99,14 @@ abstract final class GayaClan {
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
-          color: kilau.withValues(alpha: .28),
+          color: tint(kilau, .28),
           borderRadius: BorderRadius.circular(50),
         ),
         labelColor: K.text,
         unselectedLabelColor: K.muted,
       ),
       dialogTheme: dasar.dialogTheme.copyWith(
-        backgroundColor: Color.alphaBlend(
-          kilau.withValues(alpha: .08),
-          K.latarTengah,
-        ),
+        backgroundColor: latar,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusKartu),
         ),
@@ -133,7 +139,7 @@ class ScaffoldClan extends StatelessWidget {
       body: body,
       bottomNavigationBar: bawah,
       extendBodyBehindAppBar: dibelakangBar,
-      backgroundColor: backgroundColor,
+      backgroundColor: backgroundColor ?? GayaClan.latar,
     ),
   );
 }

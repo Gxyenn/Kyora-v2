@@ -110,8 +110,8 @@ class KartuBadgeClan extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            warna.withValues(alpha: .14),
-            Colors.white.withValues(alpha: .03),
+            GayaClan.tint(warna, .14),
+            GayaClan.tint(Colors.white, .03),
           ],
         ),
       ),
@@ -158,7 +158,7 @@ class KartuBadgeClan extends StatelessWidget {
                           ? 1
                           : (level - i * 50).clamp(0, 50) / 50,
                       color: warna,
-                      backgroundColor: Colors.white.withValues(alpha: .08),
+                      backgroundColor: GayaClan.tint(Colors.white, .08),
                       minHeight: 7,
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -202,7 +202,6 @@ class ClanBadgeScreen extends StatelessWidget {
     final aktif = indeksStyleClanDariLevel(level);
     final warnaAktif = warnaHexClan(warnaHex, warnaTierClan(aktif));
     return ScaffoldClan(
-      backgroundColor: K.background,
       appBar: AppBar(title: const Text('Badge clan')),
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -219,8 +218,8 @@ class ClanBadgeScreen extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    warnaAktif.withValues(alpha: .14),
-                    Colors.white.withValues(alpha: .03),
+                    GayaClan.tint(warnaAktif, .14),
+                    GayaClan.tint(Colors.white, .03),
                   ],
                 ),
               ),
@@ -260,9 +259,9 @@ class ClanBadgeScreen extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [
                   i == aktif
-                      ? warnaTierClan(i).withValues(alpha: .18)
-                      : Colors.white.withValues(alpha: .07),
-                  Colors.white.withValues(alpha: .03),
+                      ? GayaClan.tint(warnaTierClan(i), .18)
+                      : GayaClan.tint(Colors.white, .07),
+                  GayaClan.tint(Colors.white, .03),
                 ],
               ),
             ),

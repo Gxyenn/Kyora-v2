@@ -77,8 +77,8 @@ BoxDecoration _dekorKaca([double radius = 22]) => BoxDecoration(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Colors.white.withValues(alpha: .07),
-      Colors.white.withValues(alpha: .03),
+      GayaClan.tint(Colors.white, .07),
+      GayaClan.tint(Colors.white, .03),
     ],
   ),
 );
@@ -88,7 +88,7 @@ InputDecoration _kolomIsian(String label) => InputDecoration(
   labelText: label,
   labelStyle: const TextStyle(color: K.muted, fontSize: 13),
   filled: true,
-  fillColor: Colors.white.withValues(alpha: .05),
+  fillColor: GayaClan.tint(Colors.white, .05),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
@@ -114,10 +114,10 @@ Widget _tombolPil({
 }) {
   final gaya = FilledButton.styleFrom(
     backgroundColor: lembut
-        ? Colors.white.withValues(alpha: .08)
-        : K.accent.withValues(alpha: .26),
+        ? GayaClan.tint(Colors.white, .08)
+        : GayaClan.tint(K.accent, .26),
     foregroundColor: lembut ? K.secondaryText : Colors.white,
-    disabledBackgroundColor: Colors.white.withValues(alpha: .05),
+    disabledBackgroundColor: GayaClan.tint(Colors.white, .05),
     disabledForegroundColor: K.muted,
     shape: const StadiumBorder(),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -145,7 +145,7 @@ Widget _barisMenuSheet({
   return Container(
     decoration: bahaya
         ? BoxDecoration(
-            color: K.rose.withValues(alpha: .10),
+            color: GayaClan.tint(K.rose, .10),
             borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
           )
         : _dekorKaca(),
@@ -160,7 +160,7 @@ Widget _barisMenuSheet({
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: warna.withValues(alpha: .14),
+                color: GayaClan.tint(warna, .14),
                 borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Icon(ikon, size: K.ikonAksi, color: warna),
@@ -1008,8 +1008,8 @@ class _ClanChatScreenState extends State<ClanChatScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                K.action.withValues(alpha: .24),
-                K.gold.withValues(alpha: .10),
+                GayaClan.tint(K.action, .24),
+                GayaClan.tint(K.gold, .10),
               ],
             ),
             borderRadius: BorderRadius.circular(50),
@@ -1297,7 +1297,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: warnaR.withValues(alpha: .14),
+              color: GayaClan.tint(warnaR, .14),
               borderRadius: BorderRadius.circular(50),
             ),
             child: Text(
@@ -1471,7 +1471,6 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
           );
     if (widget.tertanam) return isi;
     return ScaffoldClan(
-      backgroundColor: K.background,
       appBar: AppBar(title: const Text('Gacha Clan')),
       body: isi,
     );
@@ -1730,7 +1729,7 @@ class _DaftarHadiahClanState extends State<_DaftarHadiahClan> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               decoration: BoxDecoration(
-                color: w.withValues(alpha: .12),
+                color: GayaClan.tint(w, .12),
                 borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Column(
@@ -2023,7 +2022,6 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
   Widget build(BuildContext context) {
     final d = _data;
     return ScaffoldClan(
-      backgroundColor: K.background,
       appBar: AppBar(title: const Text('Kas Clan')),
       body: _loading
           ? ListView(
@@ -2077,7 +2075,7 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: warna.withValues(alpha: .12),
+                                  color: GayaClan.tint(warna, .12),
                                   borderRadius: BorderRadius.circular(50),
                                 ),
                                 child: Text(
@@ -2142,8 +2140,10 @@ class _ClanWalletScreenState extends State<ClanWalletScreen> {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: (t.amount >= 0 ? K.success : K.rose)
-                                  .withValues(alpha: .14),
+                              color: GayaClan.tint(
+                                t.amount >= 0 ? K.success : K.rose,
+                                .14,
+                              ),
                               borderRadius: BorderRadius.circular(
                                 GayaClan.radiusKontrol,
                               ),

@@ -54,7 +54,7 @@ class ChipRoleClan extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: .16),
+        color: GayaClan.tint(warna, .16),
         borderRadius: BorderRadius.circular(50),
       ),
       child: Row(
@@ -171,7 +171,7 @@ class _HeroClanState extends State<HeroClan> {
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
-        color: K.kartuTipis,
+        color: GayaClan.isiKontrol,
         borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
       ),
       child: Column(
@@ -221,7 +221,7 @@ class _HeroClanState extends State<HeroClan> {
     final bentuk = BorderRadius.circular(GayaClan.radiusKartu);
     final kartu = Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: K.kartuTipis, borderRadius: bentuk),
+      decoration: BoxDecoration(color: GayaClan.isiKartu, borderRadius: bentuk),
       child: AliranWarnaClan(
         warna: aksen,
         asal: const Alignment(-.75, -.4),
@@ -386,7 +386,7 @@ class _HeroClanState extends State<HeroClan> {
                         value: p.progress,
                         minHeight: 5,
                         color: K.accent,
-                        backgroundColor: Colors.white.withValues(alpha: .10),
+                        backgroundColor: GayaClan.tint(Colors.white, .10),
                       ),
                     ),
                     Row(
@@ -491,7 +491,7 @@ Widget _pilStatistikClan(
   child: Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
     decoration: BoxDecoration(
-      color: K.kartuTipis,
+      color: GayaClan.isiKontrol,
       borderRadius: BorderRadius.circular(50),
     ),
     child: Row(
@@ -964,7 +964,7 @@ Future<void> tampilInfoRoleClan(BuildContext context, String? roleSaya) {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: info.$4.withValues(alpha: .26),
+                  color: GayaClan.tint(info.$4, .26),
                   borderRadius: BorderRadius.circular(50),
                 ),
                 child: Text(
@@ -1363,7 +1363,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
             hintText: 'Cari pelaku atau target...',
             hintStyle: const TextStyle(color: K.muted, fontSize: 13),
             filled: true,
-            fillColor: Colors.white.withValues(alpha: .05),
+            fillColor: GayaClan.tint(Colors.white, .05),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
@@ -1585,7 +1585,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
                     errorText: _kurang ? '' : null,
                     filled: true,
-                    fillColor: Colors.white.withValues(alpha: .05),
+                    fillColor: GayaClan.tint(Colors.white, .05),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,
@@ -1626,7 +1626,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
               const SizedBox(width: 8),
               TombolKecilClan(
                 'Reset',
-                latar: Colors.white.withValues(alpha: .10),
+                latar: GayaClan.tint(Colors.white, .10),
                 onTap: () => setState(_jumlah.clear),
               ),
             ],
@@ -1671,7 +1671,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                 if (!diklaim && tunggu <= 0)
                   TombolKecilClan(
                     'Klaim',
-                    latar: K.gold.withValues(alpha: .26),
+                    latar: GayaClan.tint(K.gold, .26),
                     teks: K.gold,
                     onTap: _sibuk ? () {} : _klaim,
                   ),
@@ -1724,7 +1724,7 @@ class SegmentedTabClan extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: K.kartuTipis,
+        color: GayaClan.isiKontrol,
         borderRadius: BorderRadius.circular(50),
       ),
       child: LayoutBuilder(
@@ -1740,7 +1740,7 @@ class SegmentedTabClan extends StatelessWidget {
                 height: 38,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: K.accent.withValues(alpha: .26),
+                    color: GayaClan.tint(K.accent, .26),
                     borderRadius: BorderRadius.circular(50),
                   ),
                 ),
@@ -1813,7 +1813,7 @@ class TombolPilLebarClan extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = aktif ? Colors.white : Colors.white.withValues(alpha: .6);
     return Material(
-      color: K.accent.withValues(alpha: aktif ? .26 : .10),
+      color: GayaClan.tint(K.accent, aktif ? .26 : .10),
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
@@ -1866,7 +1866,7 @@ class TombolKecilClan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: latar ?? K.accent.withValues(alpha: .26),
+    color: latar ?? GayaClan.tint(K.accent, .26),
     borderRadius: BorderRadius.circular(50),
     child: InkWell(
       borderRadius: BorderRadius.circular(50),
@@ -1909,7 +1909,7 @@ class ChipPilihClan extends StatelessWidget {
     duration: const Duration(milliseconds: 220),
     constraints: const BoxConstraints(minHeight: 32),
     decoration: BoxDecoration(
-      color: aktif ? K.accent.withValues(alpha: .26) : K.kartuTipis,
+      color: aktif ? GayaClan.tint(K.accent, .26) : GayaClan.isiKontrol,
       borderRadius: BorderRadius.circular(50),
     ),
     child: InkWell(
@@ -1998,7 +1998,7 @@ class ClanStateCard extends StatelessWidget {
           height: 42,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .14),
+            color: GayaClan.tint(K.accent, .14),
             shape: BoxShape.circle,
           ),
           child: Icon(ikon, size: 20, color: K.accent),
@@ -2078,7 +2078,7 @@ class MenuKelolaClan extends StatelessWidget {
     return Container(
       decoration: bahaya
           ? BoxDecoration(
-              color: K.destructive.withValues(alpha: .10),
+              color: GayaClan.tint(K.destructive, .10),
               borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
             )
           : _dekorKacaBarisClan(),
@@ -2099,7 +2099,7 @@ class MenuKelolaClan extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: warna.withValues(alpha: .14),
+                    color: GayaClan.tint(warna, .14),
                     borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
                   ),
                   child: Icon(ikon, size: 18, color: warna),
@@ -2280,7 +2280,7 @@ class KosongKelola extends StatelessWidget {
           height: 42,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: K.accent.withValues(alpha: .14),
+            color: GayaClan.tint(K.accent, .14),
             shape: BoxShape.circle,
           ),
           child: Icon(ikon, size: 20, color: K.accent),

@@ -286,7 +286,7 @@ class _SampulKyroom extends StatelessWidget {
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: GayaClan.kartu(),
+                  decoration: GayaClan.kartuUtama(),
                   child: Column(
                     spacing: 5,
                     children: [
@@ -342,7 +342,7 @@ class _KartuKosong extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-    decoration: GayaClan.kartu(),
+    decoration: GayaClan.kartuUtama(),
     child: Column(
       children: [
         Icon(ikon, size: 30, color: K.accent),
