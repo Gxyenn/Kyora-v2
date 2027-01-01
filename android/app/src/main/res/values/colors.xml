@@ -16,7 +16,8 @@
     <color name="kyora_primary">#7052E8</color>     <!-- KyoraPrimary (aksen bawaan) -->
     <color name="kyora_accent">#7052E8</color>      <!-- KyoraAccent (aksen bawaan) -->
     <color name="kyora_on_primary">#FFFFFF</color>  <!-- KyoraPrimaryForeground -->
-    <color name="ic_launcher_background">#16151D</color> <!-- samakan dengan LatarTengah -->
+    <color name="ic_launcher_background">#000000</color> <!-- latar logo -->
+    <color name="kyora_splash">#000000</color> <!-- splash: sama dengan latar logo -->
 
     <!-- Alias kompatibilitas untuk resource project lama bila masih tertinggal. -->
     <color name="primary">#7052E8</color>

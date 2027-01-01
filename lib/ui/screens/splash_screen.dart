@@ -11,7 +11,7 @@ import 'splash_fx.dart';
 
 /// Splash Kyora.
 ///
-/// Walet terbang lalu melebur jadi logo (`splash_fx.dart`). Splash baru keluar
+/// Kitsune muncul lalu melebur jadi logo (`splash_fx.dart`). Splash baru keluar
 /// setelah animasi DAN server selesai, mana pun yang lebih lama.
 ///
 /// Selama tampil server diperiksa (`/health`, maks. 20 detik), koneksi
@@ -186,7 +186,7 @@ class _SplashScreenState extends State<SplashScreen>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  const KyoraBackdrop(child: SizedBox.expand()),
+                  const ColoredBox(color: Colors.black),
                   Center(
                     child: Transform.scale(
                       scale: 1 + 0.12 * keluar,
@@ -206,7 +206,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                   Positioned.fill(
                                     child: CustomPaint(
-                                      painter: WaletPainter(_masuk.value),
+                                      painter: RubahPainter(_masuk.value),
                                     ),
                                   ),
                                 ],

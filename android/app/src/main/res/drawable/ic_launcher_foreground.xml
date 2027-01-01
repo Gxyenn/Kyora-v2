@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M59.14,31.00 L59.14,45.14 L42.76,59.28 L42.76,45.14 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear"
-                android:startX="42.76" android:startY="31.00"
-                android:endX="65.24" android:endY="77.00">
-                <item android:offset="0.0" android:color="#FF958CFF" />
-                <item android:offset="1.0" android:color="#FF5B52E8" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:pathData="M54.07,53.48 L65.24,62.86 L65.24,77.00 L45.59,60.92 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear"
-                android:startX="42.76" android:startY="31.00"
-                android:endX="65.24" android:endY="77.00">
-                <item android:offset="0.0" android:color="#FF958CFF" />
-                <item android:offset="1.0" android:color="#FF5B52E8" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <group android:scaleX="0.03728" android:scaleY="0.03728" android:translateX="17.978" android:translateY="17.997">
+        <path android:fillColor="#FF8B5CF6" android:pathData="M628.5,866 C628.5,760 682,662 762,601 L1087,350 C1111,332 1139,322 1170,322 C1244,322 1304,382 1304,456 C1304,500 1283,540 1250,566 L781,928 C731,966 700,1025 700,1091 C700,1156 730,1215 781,1254 L895.5,1342 L895.5,1476 C895.5,1550 836,1609.5 762,1609.5 C688,1609.5 628.5,1550 628.5,1476 Z" />
+        <path android:fillColor="#FF8B5CF6" android:pathData="M830,1199 C796,1173 776,1134 776,1090 C776,1016 836,956 911,956 C941,956 970,966 995,985 L1170,1118 C1253,1182 1304,1280 1304,1385 L1304,1476 C1304,1550 1244,1609.5 1170,1609.5 C1096,1609.5 1036.5,1550 1036.5,1476 L1036.5,1394 C1036.5,1372 1027,1352 1011,1338 Z" />
+    </group>
 </vector>
