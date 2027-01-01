@@ -872,10 +872,10 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                   ),
                 ],
               ),
-              const SizedBox(height: K.space12),
+              const SizedBox(height: 8),
               if (!_siap)
-                const SizedBox(
-                  height: tinggiPratinjauPapan,
+                SizedBox(
+                  height: tinggiBannerPapan(context),
                   child: Center(
                     child: Text(
                       'Loading…',
@@ -885,7 +885,7 @@ class _BannerLeaderboardState extends State<_BannerLeaderboard> {
                 )
               else ...[
                 SizedBox(
-                  height: tinggiPratinjauPapan,
+                  height: tinggiBannerPapan(context),
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (n is ScrollStartNotification) {

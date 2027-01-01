@@ -280,7 +280,7 @@ class KartuBannerPapan extends StatelessWidget {
     super.key,
     required this.aksen,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(14, 14, 14, 14),
+    this.padding = const EdgeInsets.fromLTRB(12, 10, 12, 10),
     this.sorot = false,
   });
 

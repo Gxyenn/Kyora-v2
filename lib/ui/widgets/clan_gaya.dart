@@ -44,7 +44,7 @@ abstract final class GayaClan {
     );
     return dasar.copyWith(
       appBarTheme: dasar.appBarTheme.copyWith(
-        backgroundColor: Colors.transparent,
+        backgroundColor: latar,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -139,7 +139,11 @@ class ScaffoldClan extends StatelessWidget {
       body: body,
       bottomNavigationBar: bawah,
       extendBodyBehindAppBar: dibelakangBar,
-      backgroundColor: backgroundColor ?? GayaClan.latar,
+      // Selalu solid: nilai transparan membuat latar aplikasi tembus
+      // dan terlihat dobel di belakang halaman Clan.
+      backgroundColor: backgroundColor == null || backgroundColor!.a == 0
+          ? GayaClan.latar
+          : backgroundColor,
     ),
   );
 }

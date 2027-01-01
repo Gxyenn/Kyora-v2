@@ -7,6 +7,10 @@ import 'podium_papan.dart';
 /// Tinggi isi pratinjau banner Explore.
 const double tinggiPratinjauPapan = 226;
 
+/// Tinggi tampil banner: mengikuti lebar layar, lebih ringkas dari rancangan.
+double tinggiBannerPapan(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * .47).clamp(164.0, 188.0);
+
 /// Pratinjau ringkas papan peringkat: juara 1 besar di kiri, peringkat 2
 /// dan 3 sebagai kartu kaca, peringkat 4 dan 5 sebagai baris rapi.
 class PratinjauPapan extends StatelessWidget {
@@ -18,9 +22,18 @@ class PratinjauPapan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Disusun pada tinggi rancangan lalu diperkecil seragam, jadi
+    // proporsinya tetap dan tidak ada yang meluber.
+    final tinggi = tinggiBannerPapan(context);
     return SizedBox(
-      height: tinggiPratinjauPapan,
-      child: Row(
+      height: tinggi,
+      child: LayoutBuilder(
+        builder: (context, c) => FittedBox(
+          fit: BoxFit.fill,
+          child: SizedBox(
+            width: c.maxWidth * tinggiPratinjauPapan / tinggi,
+            height: tinggiPratinjauPapan,
+            child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
@@ -62,6 +75,9 @@ class PratinjauPapan extends StatelessWidget {
             ),
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }
