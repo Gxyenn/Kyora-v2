@@ -196,7 +196,7 @@ class _SplashScreenState extends State<SplashScreen>
                           children: [
                             CustomPaint(
                               size: const Size.square(150),
-                              painter: RakitLogoPainter(_masuk.value),
+                              painter: LogoMasukPainter(_masuk.value),
                             ),
                             const SizedBox(height: 36),
                             Semantics(
@@ -211,8 +211,8 @@ class _SplashScreenState extends State<SplashScreen>
                                       huruf,
                                       faseSplash(
                                         ms,
-                                        2500 + i * 90,
-                                        3000 + i * 90,
+                                        700,
+                                        1500,
                                         Curves.easeOutCubic,
                                       ),
                                     ),
@@ -265,8 +265,8 @@ class _SplashScreenState extends State<SplashScreen>
 
 Widget _huruf(String huruf, double t) => Opacity(
   opacity: t,
-  child: Transform.translate(
-    offset: Offset(0, 16 * (1 - t)),
+  child: Transform.scale(
+    scale: .9 + .1 * t,
     child: Text(
       huruf,
       style: const TextStyle(
