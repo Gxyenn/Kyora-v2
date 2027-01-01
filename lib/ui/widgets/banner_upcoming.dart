@@ -58,7 +58,7 @@ class _BannerUpcomingCarouselState extends State<BannerUpcomingCarousel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tickerAktif = TickerMode.of(context);
-    _ruteAktif = ModalRoute.of(context)?.isCurrent ?? false;
+    _ruteAktif = ModalRoute.of(context)?.isCurrent ?? true;
     _jadwalGeser();
   }
 

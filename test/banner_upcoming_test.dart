@@ -89,7 +89,13 @@ void main() {
   testWidgets('skeleton banner upcoming seukuran carousel aslinya', (
     tester,
   ) async {
-    await _pasang(tester, const SkeletonBannerUpcoming());
+    await _pasang(
+      tester,
+      const Align(
+        alignment: Alignment.topCenter,
+        child: SkeletonBannerUpcoming(),
+      ),
+    );
     expect(find.byType(Skeleton), findsWidgets);
     expect(
       tester.getSize(find.byType(SkeletonBannerUpcoming)).height,

@@ -1788,16 +1788,21 @@ List<VideoStream> opsiKualitasPlayer(
     if (stream != null) break;
   }
   if (stream == null) {
-    (int, int)? bestScore;
+    (int, int, int)? bestScore;
     for (final sv in urutan) {
       for (final s in sv.streams) {
         final n = angkaKualitasStream(s);
+        // Seri (mis. semua Auto): server bernomor terkecil menang, supaya
+        // pilihan audio jatuh ke server utama audio itu, bukan cadangan.
         final score = n == null
-            ? (1 << 30, 0)
-            : ((n - target).abs(), n > target ? 1 : 0);
+            ? (1 << 30, 0, sv.nomor)
+            : ((n - target).abs(), n > target ? 1 : 0, sv.nomor);
         if (bestScore == null ||
             score.$1 < bestScore.$1 ||
-            (score.$1 == bestScore.$1 && score.$2 < bestScore.$2)) {
+            (score.$1 == bestScore.$1 &&
+                (score.$2 < bestScore.$2 ||
+                    (score.$2 == bestScore.$2 &&
+                        score.$3 < bestScore.$3)))) {
           bestScore = score;
           server = sv;
           stream = s;
