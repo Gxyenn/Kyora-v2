@@ -17,7 +17,7 @@ const double tinggiBannerUpcoming = 204;
 ///
 /// Beda bahasa dari hero Update Terbaru (`KartuSorotan`: poster miring di
 /// kiri + angka ringkas): di sini gambar lebar (banner, cadangan poster)
-/// memenuhi kartu, label "Akan Rilis <tahun>" menempel di kiri atas, dan
+/// memenuhi kartu, label "Akan Rilis (tahun)" menempel di kiri atas, dan
 /// judul + tanggal rilis + hitung mundur duduk di atas gradasi gelap di
 /// bawah. Datanya daftar upcoming yang sama dengan rail Akan Rilis di
 /// Beranda — widget ini tidak meminta apa pun ke server. Ketuk membuka
@@ -35,7 +35,7 @@ class BannerUpcomingCarousel extends StatefulWidget {
 
   final List<Anime> items;
 
-  /// Tahun label "Akan Rilis <tahun>", sama dengan tahun data upcoming
+  /// Tahun label "Akan Rilis (tahun)", sama dengan tahun data upcoming
   /// yang diminta Beranda.
   final int tahun;
   final ValueChanged<Anime> onOpen;
