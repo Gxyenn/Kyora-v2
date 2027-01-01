@@ -14,7 +14,6 @@ import '../../data/hls_unduh.dart';
 import '../../data/models.dart';
 import '../../data/playlist_hls.dart';
 import '../../data/subtitle_loader.dart';
-import '../../state/pemutar_musik.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
 import '../../state/kyroom_session.dart';
@@ -341,7 +340,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
     _episode = widget.initialEpisode;
     _speed = _app.playbackSpeed;
-    unawaited(PemutarMusik.instance.jeda());
     WidgetsBinding.instance.addObserver(this);
     final session = MiniPlayerSession.instance;
     final reused = _ditolakKyroom

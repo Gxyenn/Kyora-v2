@@ -70,8 +70,7 @@ class CatalogApi {
   bool _ruangSama(String? uid, int generasi) =>
       uid == _cacheUid && generasi == _cacheGenerasi;
 
-  /// Mode konten yang bisa dipilih pengguna. `music` bukan mode konten:
-  /// hanya dipakai permintaan musik dari Explore (lihat `music.dart`).
+  /// Mode konten yang bisa dipilih pengguna.
   /// Nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404.
   static const modeDidukung = ['anime', 'donghua', 'manga', 'manhwa', 'manhua'];
   static String normalisasiMode(String? value) {
@@ -146,9 +145,6 @@ class CatalogApi {
     return '$root/$mode';
   }
 
-  String _modeMinta(String? mode) =>
-      mode == 'music' ? 'music' : normalisasiMode(mode ?? _mode);
-
   Uri uri(String path, [Map<String, String> query = const {}, String? mode]) {
     // Parameter legacy `source`/`src`/`provider` membuat VelyDocs v3
     // membalas 404; kunci katalog urusan server dan tidak pernah dikirim
@@ -165,7 +161,7 @@ class CatalogApi {
         }.contains(k.toLowerCase()),
       );
     return Uri.parse(
-      '${_baseUntuk(_modeMinta(mode))}/$path',
+      '${_baseUntuk(normalisasiMode(mode ?? _mode))}/$path',
     ).replace(queryParameters: bersih.isEmpty ? null : bersih);
   }
 
@@ -177,7 +173,7 @@ class CatalogApi {
     Duration ttl = ttlDaftar,
     String? mode,
   }) async {
-    final m = _modeMinta(mode);
+    final m = normalisasiMode(mode ?? _mode);
     // Cache identifiers intentionally do not contain API credentials.
     // `refresh` bukan identitas data: hasil refresh harus memperbarui
     // entri cache yang sama dengan request normal berikutnya.
