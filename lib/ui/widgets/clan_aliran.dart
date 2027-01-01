@@ -75,11 +75,22 @@ class AliranWarnaClan extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DetakClan(
-    builder: (_, fase) => CustomPaint(
-      painter: _PelukisAliran(fase, warna, asal, pudar),
-      child: child,
-    ),
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      // Lapisan gerak dipisah: isi kartu (banner, avatar, teks) tidak
+      // ikut digambar ulang di setiap frame.
+      Positioned.fill(
+        child: RepaintBoundary(
+          child: DetakClan(
+            builder: (_, fase) => CustomPaint(
+              painter: _PelukisAliran(fase, warna, asal, pudar),
+            ),
+          ),
+        ),
+      ),
+      RepaintBoundary(child: child),
+    ],
   );
 }
 
@@ -102,7 +113,9 @@ class _PelukisAliran extends CustomPainter {
     final kotak = Offset.zero & size;
     final pusat = asal.withinRect(kotak);
     final jauh = math.sqrt(size.width * size.width + size.height * size.height);
-    canvas.saveLayer(kotak, Paint());
+    // saveLayer mahal; hanya perlu untuk efek memudar.
+    if (pudar) canvas.saveLayer(kotak, Paint());
+    canvas.save();
     canvas.clipRect(kotak);
     canvas.drawRect(
       kotak,
@@ -145,6 +158,7 @@ class _PelukisAliran extends CustomPainter {
       );
     }
     canvas.restore();
+    if (pudar) canvas.restore();
   }
 
   @override

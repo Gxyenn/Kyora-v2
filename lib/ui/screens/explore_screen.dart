@@ -438,7 +438,7 @@ class _KartuMenu extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: SizedBox(
-            height: 132,
+            height: 112,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -459,25 +459,28 @@ class _KartuMenu extends StatelessWidget {
                       children: [
                         Positioned(
                           right: 14,
-                          top: 14 + math.sin(sudut) * 4,
+                          top: 12 + math.sin(sudut) * 4,
                           child: Transform.rotate(
                             angle: math.sin(sudut) * 6 * math.pi / 180,
                             child: Container(
-                              width: 58,
-                              height: 58,
+                              width: 46,
+                              height: 46,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: Colors.white.withValues(alpha: .22),
                               ),
-                              child: _ikon(),
+                              child: SizedBox.square(
+                                dimension: 28,
+                                child: FittedBox(child: _ikon()),
+                              ),
                             ),
                           ),
                         ),
                         Positioned(
                           left: 14,
                           right: 14,
-                          bottom: 14,
+                          bottom: 12,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

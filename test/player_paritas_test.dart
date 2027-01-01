@@ -273,18 +273,18 @@ Dua
       double bawah() =>
           tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned)).bottom!;
       await tester.pumpWidget(app(false));
-      expect(bawah(), 18);
+      expect(bawah(), 10);
       await tester.pumpWidget(app(true));
       // Beranimasi, bukan lompat: di tengah jalan belum sampai tujuan.
       await tester.pump(const Duration(milliseconds: 110));
-      expect(bawah(), 64);
+      expect(bawah(), 52);
       final posisiTengah = tester.getBottomLeft(find.text('Halo')).dy;
       await tester.pumpAndSettle();
       final posisiAkhir = tester.getBottomLeft(find.text('Halo')).dy;
       expect(posisiTengah, greaterThan(posisiAkhir));
       await tester.pumpWidget(app(false));
       await tester.pumpAndSettle();
-      expect(bawah(), 18);
+      expect(bawah(), 10);
     });
 
     test('auto-hide kontrol 4200ms', () {

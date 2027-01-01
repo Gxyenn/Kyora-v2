@@ -240,6 +240,7 @@ class _HeroClanState extends State<HeroClan> {
                       Image.network(
                         clan.bannerUrl,
                         fit: BoxFit.cover,
+                        cacheWidth: 900,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                       const DecoratedBox(

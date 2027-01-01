@@ -642,7 +642,7 @@ class _ClanRumahState extends State<ClanRumah> {
     );
     return ScaffoldClan(
       appBar: AppBar(
-        backgroundColor: GayaClan.latar,
+        backgroundColor: Colors.transparent,
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 12),

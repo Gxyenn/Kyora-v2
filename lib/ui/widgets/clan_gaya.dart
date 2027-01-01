@@ -44,7 +44,7 @@ abstract final class GayaClan {
     );
     return dasar.copyWith(
       appBarTheme: dasar.appBarTheme.copyWith(
-        backgroundColor: latar,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -132,18 +132,22 @@ class ScaffoldClan extends StatelessWidget {
   final Color? backgroundColor;
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: GayaClan.tema(context),
-    child: Scaffold(
+  Widget build(BuildContext context) {
+    final asli = backgroundColor == null || backgroundColor!.a == 0;
+    final halaman = Scaffold(
       appBar: appBar,
       body: body,
       bottomNavigationBar: bawah,
       extendBodyBehindAppBar: dibelakangBar,
-      // Selalu solid: nilai transparan membuat latar aplikasi tembus
-      // dan terlihat dobel di belakang halaman Clan.
-      backgroundColor: backgroundColor == null || backgroundColor!.a == 0
-          ? GayaClan.latar
-          : backgroundColor,
-    ),
-  );
+      backgroundColor: asli ? Colors.transparent : backgroundColor,
+    );
+    return Theme(
+      data: GayaClan.tema(context),
+      // Latar asli aplikasi (gradasi + salju). Gradasinya solid, jadi
+      // halaman di belakang tidak tembus.
+      child: asli
+          ? KyoraBackdrop(menutupLayar: true, child: halaman)
+          : halaman,
+    );
+  }
 }

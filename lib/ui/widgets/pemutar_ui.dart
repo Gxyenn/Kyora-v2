@@ -89,44 +89,40 @@ class SubtitlePemutar extends StatelessWidget {
   final bool kontrolTampil;
 
   @override
-  Widget build(BuildContext context) => AnimatedPositioned(
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220),
-    curve: Curves.easeOutCubic,
-    left: 16,
-    right: 16,
-    bottom: kontrolTampil ? 64 : 18,
-    child: IgnorePointer(
-      child: teks.isEmpty
-          ? const SizedBox.shrink()
-          : Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black45,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    teks,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 3)],
-                    ),
-                  ),
+  Widget build(BuildContext context) {
+    // Ukuran mengikuti lebar pemutar: kecil saat potret, besar saat penuh.
+    final huruf = (MediaQuery.sizeOf(context).width * .034).clamp(12.0, 19.0);
+    return AnimatedPositioned(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      left: 16,
+      right: 16,
+      bottom: kontrolTampil ? 52 : 10,
+      child: IgnorePointer(
+        child: teks.isEmpty
+            ? const SizedBox.shrink()
+            : Text(
+                teks,
+                textAlign: TextAlign.center,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: huruf,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                  // Tanpa kotak latar: bayangan cukup agar tetap terbaca.
+                  shadows: const [
+                    Shadow(color: Colors.black, blurRadius: 2),
+                    Shadow(color: Colors.black, blurRadius: 4),
+                    Shadow(color: Colors.black, offset: Offset(1, 1)),
+                  ],
                 ),
               ),
-            ),
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Tombol bulat gelap di atas video — port `CircleIconButton` & `SideButton`.

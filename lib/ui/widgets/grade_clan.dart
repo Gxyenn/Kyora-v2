@@ -112,7 +112,8 @@ class _LencanaGradeClanState extends State<LencanaGradeClan>
   Widget build(BuildContext context) {
     final tingkat = tingkatGradeClan(widget.grade);
     final g = _gaya[tingkat];
-    return CustomPaint(
+    return RepaintBoundary(
+      child: CustomPaint(
       painter: _LatarGrade(g, tingkat, _kilau),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(5, 3, 11, 3),
@@ -139,6 +140,7 @@ class _LencanaGradeClanState extends State<LencanaGradeClan>
             ),
           ],
         ),
+      ),
       ),
     );
   }

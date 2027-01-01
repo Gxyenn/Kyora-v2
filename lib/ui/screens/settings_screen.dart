@@ -477,24 +477,13 @@ class SettingsScreen extends StatelessWidget {
                           style: TextStyle(color: K.muted, fontSize: 12),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final m in AppState.semuaModeNotif)
-                              FilterChip(
-                                label: Text(
-                                  '${m[0].toUpperCase()}${m.substring(1)}',
-                                ),
-                                selected: app.modeNotif.contains(m),
-                                shape: const StadiumBorder(),
-                                onSelected: (v) => app.setModeNotif(m, v),
-                              ),
-                          ],
+                      for (final m in AppState.semuaModeNotif)
+                        _Sakelar(
+                          '${m[0].toUpperCase()}${m.substring(1)}',
+                          'Kabar ${m == 'anime' || m == 'donghua' ? 'episode' : 'chapter'} baru',
+                          app.modeNotif.contains(m),
+                          (v) => app.setModeNotif(m, v),
                         ),
-                      ),
                     ],
                     if (!PushService.instance.izinDiberikan)
                       const Padding(

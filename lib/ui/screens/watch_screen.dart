@@ -909,7 +909,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final prev = _subtitle?.url;
     _subtitle =
         _tracks.where((t) => t.url == prev).firstOrNull ??
-        _tracks.where((t) => t.lang == 'id').firstOrNull ??
+        _tracks.where(_subIndo).firstOrNull ??
         _tracks.where((t) => t.isDefault).firstOrNull ??
         _tracks.first;
     _cues = const [];
@@ -935,9 +935,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     unawaited(_fetchSubtitle(track, _subtitleGen));
   }
 
-  /// Gaya terjemahan AI: 'rapi', 'kocak', atau 'asli' (tanpa terjemahan).
-  String get _gayaSub => _app.preferences.getString('sub_gaya') ?? 'rapi';
-
   bool _subIndo(SubtitleTrack t) {
     final label = t.label.toLowerCase();
     if (RegExp(r'english|\beng?\b|japan|jepang').hasMatch(label)) return false;
@@ -950,16 +947,15 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     List<SubtitleCue> asli,
     int generation,
   ) async {
-    final gaya = _gayaSub;
-    if (gaya == 'asli' || _subIndo(track) || _app.user == null) return;
-    final kunci = '$gaya|${track.url}';
+    // Sumber tanpa sub Indo diterjemahkan otomatis.
+    if (_subIndo(track) || _app.user == null) return;
+    final kunci = 'indo|${track.url}';
     var jadi = _subCache[kunci];
     if (jadi == null) {
       _pesanSub('Menerjemahkan subtitle ke Indonesia…');
       try {
         final teks = await _app.cloud.subtitleIndo(
           [for (final c in asli) c.text],
-          gaya,
         );
         if (teks.length != asli.length) return;
         jadi = _subCache[kunci] = [
@@ -2785,25 +2781,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   label: sv.label,
                   terpilih: sv.nomor == video?.selectedServer,
                   onTap: sv.available ? () => _switchServer(sv.nomor) : null,
-                ),
-            ],
-          ),
-        if (_tracks.any((t) => !_subIndo(t)))
-          (
-            judul: 'Terjemahan AI',
-            opsi: [
-              for (final g in const [
-                ('rapi', 'Indo rapi'),
-                ('kocak', 'Indo kocak'),
-                ('asli', 'Asli'),
-              ])
-                (
-                  label: g.$2,
-                  terpilih: _gayaSub == g.$1,
-                  onTap: () async {
-                    await _app.preferences.setString('sub_gaya', g.$1);
-                    if (mounted) setState(_selectSubtitleForCurrent);
-                  },
                 ),
             ],
           ),
