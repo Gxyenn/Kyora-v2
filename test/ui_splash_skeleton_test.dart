@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/models.dart';
+import 'package:kyora/ui/screens/splash_fx.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/beranda_pilihan.dart';
@@ -58,22 +59,16 @@ void main() {
     );
   }
 
-  double opacityLogo(WidgetTester tester) {
-    final opacities = tester
-        .widgetList<Opacity>(
-          find.ancestor(
-            of: find.byType(KyoraMark),
-            matching: find.byType(Opacity),
-          ),
-        )
-        .map((o) => o.opacity)
-        .toList();
-    // Opacity terdekat = pudar masuk logo; yang terluar = pudar keluar.
-    return opacities.first;
-  }
+  final logo = find.byWidgetPredicate(
+    (w) => w is CustomPaint && w.painter is DeretLogoPainter,
+  );
+
+  /// Kemajuan animasi masuk logo (0 = belum muncul, 1 = tuntas).
+  double kemajuanLogo(WidgetTester tester) =>
+      (tester.widget<CustomPaint>(logo).painter! as DeretLogoPainter).masuk;
 
   group('splash', () {
-    testWidgets('masuk lembut: logo memudar, nama menyusul, keluar memudar', (
+    testWidgets('masuk lembut: logo berderet, nama menyusul, keluar memudar', (
       tester,
     ) async {
       var finished = false;
@@ -86,16 +81,16 @@ void main() {
         onFinished: () => finished = true,
         onSelesai: () => selesai = true,
       );
-      expect(find.byType(KyoraMark), findsOneWidget);
+      expect(logo, findsOneWidget);
       expect(find.text('Menghubungkan server'), findsNothing);
-      // Awal masuk logo belum terlihat, lalu memudar masuk bertahap.
-      expect(opacityLogo(tester), lessThan(0.05));
-      await tester.pump(const Duration(milliseconds: 3400));
-      expect(opacityLogo(tester), inExclusiveRange(0, 1));
+      // Awal animasi logo belum terlihat, lalu muncul bertahap.
+      expect(kemajuanLogo(tester), lessThan(0.05));
+      await tester.pump(const Duration(milliseconds: 1900));
+      expect(kemajuanLogo(tester), inExclusiveRange(0, 1));
       // Animasi tuntas, server belum: tetap di splash dan tampilkan status.
-      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump(const Duration(milliseconds: 2400));
       await tester.pump();
-      expect(opacityLogo(tester), 1);
+      expect(kemajuanLogo(tester), 1);
       expect(find.text('Menghubungkan server'), findsOneWidget);
       expect(finished, isFalse);
       // Health menjawab: keluar memudar lalu selesai, tanpa error.
@@ -126,7 +121,7 @@ void main() {
         onFinished: () => finished = true,
         onSelesai: () => selesai = true,
       );
-      await tester.pump(const Duration(milliseconds: 4000));
+      await tester.pump(const Duration(milliseconds: 3500));
       expect(finished, isFalse);
       for (var i = 0; i < 20 && !selesai; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -146,7 +141,7 @@ void main() {
         onFinished: () => finished = true,
         onSelesai: () => selesai = true,
       );
-      expect(opacityLogo(tester), 1);
+      expect(kemajuanLogo(tester), 1);
       await tester.pump(const Duration(milliseconds: 3500));
       expect(finished, isTrue);
       await tester.pump();

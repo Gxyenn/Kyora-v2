@@ -13,6 +13,7 @@ import 'package:kyora/ui/screens/login_screen.dart';
 import 'package:kyora/ui/screens/onboarding_screen.dart';
 import 'package:kyora/ui/screens/profile_screen.dart';
 import 'package:kyora/ui/screens/search_screen.dart';
+import 'package:kyora/ui/screens/splash_fx.dart';
 import 'package:kyora/ui/screens/splash_screen.dart';
 import 'package:kyora/ui/theme.dart';
 import 'package:kyora/ui/widgets/kyora_logo.dart';
@@ -139,7 +140,12 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(KyoraMark), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is DeretLogoPainter,
+      ),
+      findsOneWidget,
+    );
     expect(find.text('K'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 5000));
     expect(finished, true);
