@@ -205,8 +205,8 @@ class _SplashScreenState extends State<SplashScreen>
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  for (final (i, huruf)
-                                      in 'Kyora'.split('').indexed)
+                                  for (final huruf
+                                      in 'Kyora'.split(''))
                                     _huruf(
                                       huruf,
                                       faseSplash(
