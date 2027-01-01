@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/warna_nama.dart';
 import '../widgets/mode_sheet.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/banner_upcoming.dart';
 import '../widgets/beranda_pilihan.dart';
 import '../widgets/cahaya_soft.dart';
 import '../widgets/common.dart';
@@ -34,8 +35,9 @@ const Duration _heroInterval = Duration(milliseconds: 5200);
 ///
 /// Header akun (avatar + nama + angka riwayat/bookmark), tombol cari, banner
 /// pengumuman, hero populer bergiliran (`FeaturedBrowseCard`),
-/// kartu genre warna-warni + lembar semua genre, seksi Update Terbaru
-/// (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
+/// kartu genre warna-warni + lembar semua genre, banner upcoming tahun ini
+/// (mode anime saja, data yang sama dengan rail Akan Rilis), seksi Update
+/// Terbaru (`ongoing`), dan daftar Selesai Tayang (`completed`). Tanpa seksi
 /// Lanjutkan Menonton — Kotlin tidak punya; riwayat tetap di Koleksi.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -52,6 +54,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _ongoing = [];
   List<Anime> _upcoming = [];
+
+  /// Tahun data [_upcoming] yang sedang tampil; label banner/rail
+  /// mengikuti tahun ini, bukan jam saat build.
+  int _tahunUpcoming = DateTime.now().year;
   List<Anime> _completed = [];
   List<Genre> _genres = [];
   int _unread = 0;
@@ -195,16 +201,18 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mode == 'anime')
           () async {
             try {
+              final tahun = DateTime.now().year;
               final res = await api.list(
                 'upcoming',
                 refresh: refresh,
                 mode: mode,
-                year: DateTime.now().year,
+                year: tahun,
                 sort: 'popular',
               );
               if (!mounted) return;
               setState(() {
                 _upcoming = res.items;
+                _tahunUpcoming = tahun;
                 _errorUpcoming = null;
                 _loadingUpcoming = false;
               });
@@ -292,6 +300,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.watch<AppState>();
     final pad = KyoraDimensScope.of(context).paddingLayar;
     final heroItems = _ongoing.take(_heroSlides).toList();
+    // Banner upcoming memakai data rail Akan Rilis yang sama (tanpa
+    // request tambahan): lima paling dinanti, tanpa duplikat slug.
+    final bannerUpcoming = {for (final a in _upcoming) a.slug: a}.values
+        .take(5)
+        .toList();
+    final memuatUpcoming =
+        (_loadingUpcoming || _mencobaLagi) && _upcoming.isEmpty;
     final ongoingUnik = {for (final a in _ongoing) a.slug: a}.values.toList();
     final selesaiUnik = {for (final a in _completed) a.slug: a}.values
         .take(10)
@@ -400,6 +415,24 @@ class _HomeScreenState extends State<HomeScreen> {
               onGenre: _openGenre,
               onSemua: _genres.isEmpty ? null : _showAllGenres,
             ),
+            // Banner upcoming hanya mode anime. Saat memuat tampil
+            // skeleton seukuran aslinya; kosong/gagal sesudah semua
+            // percobaan banner disembunyikan dan rail Akan Rilis di
+            // bawah yang menampilkan statusnya, supaya tidak dobel.
+            if (app.contentMode == 'anime' &&
+                (bannerUpcoming.isNotEmpty || memuatUpcoming)) ...[
+              const SizedBox(height: K.space24),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: bannerUpcoming.isNotEmpty
+                    ? BannerUpcomingCarousel(
+                        items: bannerUpcoming,
+                        tahun: _tahunUpcoming,
+                        onOpen: _open,
+                      )
+                    : const SkeletonBannerUpcoming(),
+              ),
+            ],
             const SizedBox(height: K.space24),
             _JudulSeksi(
               'Update Terbaru',

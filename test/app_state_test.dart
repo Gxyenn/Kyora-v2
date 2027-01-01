@@ -433,6 +433,10 @@ void main() {
     expect(app.playbackSpeed, 1);
     await app.setServerUtama(2);
     await app.setPlaybackSpeed(1.5);
+    expect(app.audioPilihan, 'sub');
+    await app.setAudioPilihan('dub');
+    expect(app.audioPilihan, 'dub');
+    expect(prefs.getString('audio_pilihan'), 'dub');
     expect(app.serverUtama, 2);
     expect(app.playbackSpeed, 1.5);
     expect(prefs.getInt('server_utama'), 2);

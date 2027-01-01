@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -11,7 +10,9 @@ import '../../core/config.dart';
 import '../../core/system_controls.dart';
 import '../../core/title_pref.dart';
 import '../../data/download_service.dart';
+import '../../data/hls_unduh.dart';
 import '../../data/models.dart';
+import '../../data/playlist_hls.dart';
 import '../../data/subtitle_loader.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
@@ -152,20 +153,7 @@ HasilKlasifikasiError klasifikasiErrorPlayer(String? deskripsi) {
 /// True bila playlist HLS menyatakan enkripsi: `#EXT-X-KEY` (atau
 /// `#EXT-X-SESSION-KEY`) dengan METHOD selain NONE. Sama seperti penolakan
 /// unduhan Kotlin; tidak ada dekripsi di sini.
-bool playlistHlsTerenkripsi(String isi) {
-  for (final baris in isi.split('\n')) {
-    final b = baris.trim();
-    if (!b.startsWith('#EXT-X-KEY') && !b.startsWith('#EXT-X-SESSION-KEY')) {
-      continue;
-    }
-    final m = RegExp(
-      r'METHOD="?([^",]+)"?',
-      caseSensitive: false,
-    ).firstMatch(b);
-    if (m != null && m.group(1)!.trim().toUpperCase() != 'NONE') return true;
-  }
-  return false;
-}
+bool playlistHlsTerenkripsi(String isi) => hlsTerenkripsi(isi);
 
 /// Fraksi ter-buffer (ujung rentang terjauh / durasi), untuk bilah buffered
 /// seekbar seperti `bufferedFraction` Kotlin.
@@ -298,6 +286,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   int _subtitleGen = 0;
   final Map<String, List<SubtitleCue>> _subCache = {};
 
+  // Playlist HLS per stream (cek enkripsi + varian kualitas asli),
+  // diambil sekali lalu di-cache selama layar watch ini hidup.
+  final CachePlaylistHls _playlist = CachePlaylistHls();
+
   // Tombol Lewati Intro/Outro hanya dari timestamp resmi VelyDocs
   // (`intro`/`outro` episode); tanpa data itu tombol tidak tampil.
 
@@ -365,6 +357,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _inginMain = _player!.value.isPlaying;
       _player!.addListener(_tick);
       _scheduleHide();
+      // Stream dari mini player belum tentu variannya terbaca di state
+      // ini; baca sekali di latar supaya menu kualitas jujur.
+      final v = _video;
+      final s = _stream;
+      if (v != null && s != null && s.isHls) {
+        unawaited(
+          _playlist.pastikan(v, [s]).then((_) {
+            if (mounted) setState(() {});
+          }),
+        );
+      }
     } else if (!_ditolakKyroom) {
       if (session.controller != null) unawaited(session.clear());
       _loadEpisode();
@@ -652,7 +655,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         if (!mounted || generation != _generation) return;
         // Berkas lokal gagal: lanjut coba stream jaringan seperti sebelumnya.
       }
-      final data = pindahEpisode
+      var data = pindahEpisode
           ? await _app.catalog
                 .episode(ep.slug, paksaSegar: paksaSegar)
                 .timeout(
@@ -662,6 +665,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   ),
                 )
           : await _app.catalog.episode(ep.slug, paksaSegar: paksaSegar);
+      if (!mounted || generation != _generation) return;
+      data = await _dataUntukAudioPilihan(data, ep.slug);
       if (!mounted || generation != _generation) return;
       if (data.streams.isEmpty) {
         if (mounted) {
@@ -675,7 +680,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         if (lamaHidup && pindahEpisode) unawaited(lama.play());
         return;
       }
-      final picked = pilihEpisodeServer(data, _app.quality, _app.serverUtama);
+      final picked = pilihEpisodeServer(
+        data,
+        _app.quality,
+        _app.serverUtama,
+        audio: _app.audioPilihan,
+      );
       final videoBaru = picked.$1;
       final selected = picked.$2 ?? videoBaru.streams.first;
       final resume = resumeOverride ?? _resumeUntuk(ep);
@@ -738,6 +748,29 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Audio pilihan yang diingat (Sub/Dub) diterapkan sejak episode
+  /// dibuka: bila server audio itu stream-nya belum ikut di response
+  /// awal, ambil ulang episode untuk server tersebut (`?server=3`
+  /// untuk dub VelyDocs). Gagal/tidak tersedia = data awal apa adanya
+  /// (jatuh ke audio yang ada, tidak error).
+  Future<EpisodeVideo> _dataUntukAudioPilihan(
+    EpisodeVideo data,
+    String slug,
+  ) async {
+    final audio = _app.audioPilihan;
+    if (!data.availableAudio.contains(audio)) return data;
+    final server = data.serverUntukAudio(audio);
+    if (server != null && server.streams.isNotEmpty) return data;
+    final nomor = server?.nomor ?? (audio == 'dub' ? 3 : 1);
+    try {
+      final segar = await _app.catalog.episode(slug, server: nomor);
+      if (segar.streams.isNotEmpty) return segar.denganServerDari(data);
+    } catch (_) {
+      // Tetap pakai data awal.
+    }
+    return data;
+  }
+
   Duration _resumeUntuk(Episode ep) {
     final previous = _app.entryFor(ep.slug);
     return previous != null && !previous.completed
@@ -754,9 +787,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     Duration position,
     int generation,
   ) async {
-    if (stream.isHls &&
-        await _hlsTerenkripsi(stream.url, video.headersFor(stream))) {
-      return const _HasilSiap.terenkripsi();
+    if (stream.isHls) {
+      // Playlist diambil sekali per stream (cache state watch): cek
+      // enkripsi sekaligus membaca varian kualitas aslinya.
+      final info = await _playlist.info(stream.url, video.headersFor(stream));
+      if (info.terenkripsi) return const _HasilSiap.terenkripsi();
     }
     if (!mounted || generation != _generation) return const _HasilSiap.gagal();
     final controller = VideoPlayerController.networkUrl(
@@ -805,37 +840,6 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       await controller.dispose();
       return _HasilSiap.gagal(deskripsi);
     }
-  }
-
-  /// Periksa playlist HLS sebelum diputar: EXT-X-KEY non-NONE ditolak
-  /// dengan pesan jelas, bukan dibiarkan gagal sebagai error dekoder.
-  /// Playlist master diikuti satu tingkat ke varian pertamanya. Kegagalan
-  /// mengambil playlist tidak memblokir pemutaran (biar ExoPlayer yang
-  /// memutuskan), hanya enkripsi yang terbukti yang ditolak.
-  Future<bool> _hlsTerenkripsi(String url, Map<String, String> headers) async {
-    Future<String?> ambil(String u) async {
-      try {
-        final res = await http
-            .get(Uri.parse(u), headers: headers)
-            .timeout(const Duration(seconds: 12));
-        if (res.statusCode < 200 || res.statusCode >= 300) return null;
-        return res.body;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final isi = await ambil(url);
-    if (isi == null) return false;
-    if (playlistHlsTerenkripsi(isi)) return true;
-    if (!isi.contains('#EXT-X-STREAM-INF')) return false;
-    for (final baris in isi.split('\n')) {
-      final b = baris.trim();
-      if (b.isEmpty || b.startsWith('#')) continue;
-      final varian = await ambil(Uri.parse(url).resolve(b).toString());
-      return varian != null && playlistHlsTerenkripsi(varian);
-    }
-    return false;
   }
 
   /// Tombol "Coba Lagi" overlay error: ambil data episode segar (token URL
@@ -953,8 +957,18 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       }
       return;
     }
-    if (saveQuality) unawaited(_app.setQuality(stream.quality));
-    if (saveServer != null) unawaited(_app.setServerUtama(saveServer));
+    // Hanya kualitas angka terbukti yang diingat; `Auto` (HLS master)
+    // tidak menimpa preferensi kualitas pengguna.
+    if (saveQuality && peringkatKualitas(stream.quality) > 0) {
+      unawaited(_app.setQuality(stream.quality));
+    }
+    if (saveServer != null) {
+      unawaited(_app.setServerUtama(saveServer));
+      // Ganti server manual ke server Sub/Dub ikut diingat sebagai
+      // pilihan audio episode berikutnya.
+      final audio = videoBaru.audioAktif;
+      if (audio.isNotEmpty) unawaited(_app.setAudioPilihan(audio));
+    }
     _pasangController(
       ep: _episode,
       controller: hasil.controller!,
@@ -973,13 +987,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     var video = _video;
     if (video == null || _loading) return;
     var server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
-    if (server == null || !server.available) return;
-    if (server.streams.isEmpty) {
+    if (server != null && !server.available) return;
+    if (server == null || server.streams.isEmpty) {
       // Stream server lain bisa baru dikirim upstream setelah dipilih
       // lewat `?server=` (VelyDocs v3): ambil ulang episode untuk
       // server itu, bukan menyembunyikan pilihannya.
       try {
-        video = await _app.catalog.episode(_episode.slug, server: nomor);
+        final segar = await _app.catalog.episode(
+          _episode.slug,
+          server: nomor,
+        );
+        video = segar.denganServerDari(video);
       } catch (e) {
         if (mounted) message(context, e);
         return;
@@ -1007,6 +1025,34 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       saveServer: nomor,
     );
   }
+
+  /// Pilihan Sub/Dub: pindah ke server ber-audio itu (server 3 untuk
+  /// dub VelyDocs). Pilihan diingat lewat _switchToStream sesudah
+  /// stream barunya terbukti jalan; subtitle mengikuti server baru
+  /// (dub tanpa subtitle tampil tanpa overlay, bukan error).
+  Future<void> _switchAudio(String audio) async {
+    final video = _video;
+    if (video == null || _loading || video.audioAktif == audio) return;
+    final server = video.serverUntukAudio(audio);
+    final nomor = server?.nomor ?? (audio == 'dub' ? 3 : 1);
+    if (server == null && !video.availableAudio.contains(audio)) {
+      message(
+        context,
+        AppFailure(
+          audio == 'dub'
+              ? 'Dub belum tersedia untuk episode ini.'
+              : 'Sub belum tersedia untuk episode ini.',
+        ),
+      );
+      return;
+    }
+    await _switchServer(nomor);
+  }
+
+  /// Opsi kualitas jujur server aktif: HLS master = Auto, varian
+  /// playlist yang terbaca = pilihan angka sendiri.
+  List<VideoStream> _opsiKualitas() =>
+      opsiKualitasPlayer(_video?.streams ?? const [], _playlist.varianPerUrl);
 
   /// Error tengah putar, urutan pemulihan persis Kotlin: posisi lanjutan
   /// di luar rentang → mulai dari awal sekali; HTTP ditolak → ambil episode
@@ -1556,16 +1602,24 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     if (adaStream) ...[
                       const SizedBox(width: 10),
                       _pilGanti(
-                        kualitas.isNotEmpty ? kualitas : 'HD',
+                        kualitas.isNotEmpty ? kualitas : 'Auto',
                         'Ganti',
-                        (tombol) => _menuPil(tombol, server: false),
+                        (tombol) => _menuPil(tombol, jenis: 'kualitas'),
                       ),
+                      if (_video?.adaPilihanAudio ?? false) ...[
+                        const SizedBox(width: 10),
+                        _pilGanti(
+                          _video!.audioAktif == 'dub' ? 'Dub' : 'Sub',
+                          'Audio',
+                          (tombol) => _menuPil(tombol, jenis: 'audio'),
+                        ),
+                      ],
                       if ((_video?.servers.length ?? 0) > 1) ...[
                         const SizedBox(width: 10),
                         _pilGanti(
                           'S${_video!.selectedServer}',
                           'Ganti Server',
-                          (tombol) => _menuPil(tombol, server: true),
+                          (tombol) => _menuPil(tombol, jenis: 'server'),
                         ),
                       ],
                       if (_tracks.isNotEmpty) ...[
@@ -1573,7 +1627,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         _aksi(
                           KyoraIcons.subtitles,
                           'Subtitle',
-                          () => _settings(bagian: 'subtitle'),
+                          () => unawaited(_settings(bagian: 'subtitle')),
                         ),
                       ],
                     ],
@@ -1667,29 +1721,42 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         label: Text(label),
       );
 
-  /// Pil dengan bulatan nilai aktif di kiri (kualitas / server).
-  /// Popup kecil yang muncul tepat di bawah tombol Ganti / Ganti Server.
-  Future<void> _menuPil(BuildContext tombol, {required bool server}) async {
+  /// Pil dengan bulatan nilai aktif di kiri (kualitas / audio / server).
+  /// Popup kecil yang muncul tepat di bawah tombol pil-nya.
+  Future<void> _menuPil(BuildContext tombol, {required String jenis}) async {
+    final video = _video;
+    if (jenis == 'kualitas' && video != null) {
+      // Varian master dibaca sekali (cache); sesudah itu menu langsung
+      // tampil dengan kualitas asli, bukan label karangan API.
+      await _playlist.pastikan(video, video.streams);
+      if (!tombol.mounted) return;
+    }
     final opsi = <OpsiPemutar>[
-      if (server)
-        for (final sv in _video?.servers ?? const <VideoServer>[])
+      if (jenis == 'server')
+        for (final sv in video?.servers ?? const <VideoServer>[])
           (
-            label: 'Server ${sv.nomor}',
-            terpilih: sv.nomor == _video?.selectedServer,
-            onTap: sv.available && sv.streams.isNotEmpty
-                ? () => _switchServer(sv.nomor)
+            label: sv.label,
+            terpilih: sv.nomor == video?.selectedServer,
+            onTap: sv.available ? () => _switchServer(sv.nomor) : null,
+          )
+      else if (jenis == 'audio')
+        for (final audio in const ['sub', 'dub'])
+          (
+            label: audio == 'dub' ? 'Dub' : 'Sub',
+            terpilih: video?.audioAktif == audio,
+            onTap:
+                (video?.availableAudio.contains(audio) ?? false) ||
+                    video?.serverUntukAudio(audio) != null
+                ? () => _switchAudio(audio)
                 : null,
           )
       else
-        for (final stream
-            in [...?_video?.streams]..sort(
-              (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
-                angkaKualitasStream(a) ?? 0,
-              ),
-            ))
+        for (final stream in _opsiKualitas())
           (
             label: stream.quality,
-            terpilih: stream.url == _stream?.url,
+            terpilih:
+                stream.url == _stream?.url &&
+                stream.quality == _stream?.quality,
             onTap: () => _quality(stream),
           ),
     ];
@@ -1805,7 +1872,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     _PilError(label: 'Coba Lagi', onTap: _cobaLagi),
                     if (banyakResolusi) ...[
                       const SizedBox(width: 10),
-                      _PilError(label: 'Ganti Resolusi', onTap: _settings),
+                      _PilError(
+                        label: 'Ganti Resolusi',
+                        onTap: () => unawaited(_settings()),
+                      ),
                     ],
                   ],
                 ),
@@ -2115,6 +2185,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                   const SizedBox(width: 6),
                                 ],
                               ],
+                              TombolPemutar(
+                                label: 'Pengaturan player',
+                                icon: KyoraIcons.highQuality,
+                                ukuran: 36,
+                                onTap: () => unawaited(_settings()),
+                              ),
+                              const SizedBox(width: 6),
                               PilPemutar(
                                 label: 'Kecepatan tetap',
                                 icon: KyoraIcons.speed,
@@ -2300,33 +2377,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     },
                   ),
                 ),
-              if (_cueText.isNotEmpty)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: _controls && !_locked ? 58 : 18,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Text(
-                        _cueText,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          height: 1.25,
-                          shadows: [
-                            Shadow(color: Colors.black, blurRadius: 3),
-                            Shadow(
-                              color: Colors.black,
-                              offset: Offset(1, 1),
-                              blurRadius: 1,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              SubtitlePemutar(
+                teks: _cueText,
+                kontrolTampil: _controls && !_locked && !_inPip,
+              ),
               Positioned(
                 top: 60,
                 left: 0,
@@ -2553,23 +2607,26 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Sheet resolusi persis `ResolusiSheet` Kotlin: Server (termasuk yang
-  /// tidak tersedia, nonaktif), Resolusi + keterangan, Subtitle.
-  void _settings({String? bagian}) {
+  /// Sheet pengaturan player: Quality (Auto/varian asli), Audio
+  /// Sub/Dub bila tersedia, Server (termasuk yang tidak tersedia,
+  /// nonaktif), Subtitle.
+  Future<void> _settings({String? bagian}) async {
     _hideTimer?.cancel();
-    final streams = [...?_video?.streams]
-      ..sort(
-        (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
-          angkaKualitasStream(a) ?? 0,
-        ),
-      );
-    final servers = _video?.servers ?? const <VideoServer>[];
+    final video = _video;
+    if (video != null) {
+      await _playlist.pastikan(video, video.streams);
+      if (!mounted) return;
+    }
+    final streams = _opsiKualitas();
+    final servers = video?.servers ?? const <VideoServer>[];
     tampilPengaturanPemutar(
       context,
       awal: bagian == 'subtitle'
           ? 'Subtitle'
           : bagian == 'server'
           ? 'Server'
+          : bagian == 'audio'
+          ? 'Audio'
           : 'Quality',
       onTutup: () {
         if (mounted) _scheduleHide();
@@ -2581,20 +2638,38 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             for (final stream in streams)
               (
                 label: stream.quality,
-                terpilih: stream.url == _stream?.url,
+                terpilih:
+                    stream.url == _stream?.url &&
+                    stream.quality == _stream?.quality,
                 onTap: () => _quality(stream),
               ),
           ],
         ),
+        if (video?.adaPilihanAudio ?? false)
+          (
+            judul: 'Audio',
+            opsi: [
+              for (final audio in const ['sub', 'dub'])
+                (
+                  label: audio == 'dub' ? 'Dub' : 'Sub',
+                  terpilih: video?.audioAktif == audio,
+                  onTap:
+                      (video?.availableAudio.contains(audio) ?? false) ||
+                          video?.serverUntukAudio(audio) != null
+                      ? () => _switchAudio(audio)
+                      : null,
+                ),
+            ],
+          ),
         if (servers.length > 1)
           (
             judul: 'Server',
             opsi: [
               for (final sv in servers)
                 (
-                  label: 'Server ${sv.nomor}',
-                  terpilih: sv.nomor == _video?.selectedServer,
-                  onTap: sv.available && sv.streams.isNotEmpty
+                  label: sv.label,
+                  terpilih: sv.nomor == video?.selectedServer,
+                  onTap: sv.available
                       ? () => _switchServer(sv.nomor)
                       : null,
                 ),
@@ -2774,7 +2849,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     // Stream langsung dari semua server lebih dulu: `downloads[]` v3
     // berisi halaman host (mis. pixeldrain.com/u/…), bukan berkas,
     // jadi hanya cadangan bila tidak ada stream sama sekali.
-    final sorted = semuaStreamUnduh(video, video.selectedServer)
+    final sorted = semuaStreamUnduh(
+      video,
+      video.selectedServer,
+      audio: video.audioAktif,
+    )
       ..sort(
         (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
           angkaKualitasStream(a) ?? 0,

@@ -176,6 +176,34 @@ IndukHls bacaIndukHls(String teks, Uri dasar) {
   return IndukHls(varian: varian, audio: audio);
 }
 
+/// True bila playlist menyatakan enkripsi: `#EXT-X-KEY` (atau
+/// `#EXT-X-SESSION-KEY`) dengan METHOD selain NONE.
+bool hlsTerenkripsi(String teks) {
+  for (final b in _baris(teks)) {
+    if (!b.startsWith('#EXT-X-KEY') && !b.startsWith('#EXT-X-SESSION-KEY')) {
+      continue;
+    }
+    final metode = (atributHls(b)['METHOD'] ?? '').trim().toUpperCase();
+    if (metode.isNotEmpty && metode != 'NONE') return true;
+  }
+  return false;
+}
+
+/// Varian yang layak jadi pilihan kualitas player: hanya yang
+/// RESOLUTION-nya terbukti (tinggi > 0), satu per tinggi (bandwidth
+/// terbesar menang), urut tinggi menurun. Varian tanpa RESOLUTION
+/// tidak dilabeli angka karangan — player tetap `Auto` untuknya.
+List<VarianHls> varianKualitasHls(List<VarianHls> daftar) {
+  final perTinggi = <int, VarianHls>{};
+  for (final v in daftar) {
+    if (v.tinggi <= 0 || v.url.isEmpty) continue;
+    final lama = perTinggi[v.tinggi];
+    if (lama == null || v.bandwidth > lama.bandwidth) perTinggi[v.tinggi] = v;
+  }
+  return perTinggi.values.toList()
+    ..sort((a, b) => b.tinggi.compareTo(a.tinggi));
+}
+
 /// Varian tertinggi yang tidak melebihi [target]; kalau semua lebih
 /// tinggi, yang terendah — persis `HlsUnduh.pilih` Kotlin. Seri tinggi
 /// dimenangkan bandwidth terbesar. Tanpa RESOLUTION sama sekali,

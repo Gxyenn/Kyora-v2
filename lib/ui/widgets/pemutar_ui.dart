@@ -72,6 +72,57 @@ class PilJudul extends StatelessWidget {
   );
 }
 
+/// Subtitle di atas video (watch + nobar). Saat kontrol player muncul,
+/// subtitle naik beranimasi ke atas area seekbar/tombol bawah supaya
+/// tidak tertutup kontrol; saat kontrol hilang ia turun lagi. Bar
+/// bawah kedua player sama tingginya (atasnya ±46 dari bawah, di
+/// portrait maupun fullscreen), jadi posisi naik 64 memberi celah
+/// jelas di atasnya dan tetap di bawah tombol Lewati Intro/Outro
+/// (bottom 104 saat kontrol tampil).
+class SubtitlePemutar extends StatelessWidget {
+  const SubtitlePemutar({
+    super.key,
+    required this.teks,
+    required this.kontrolTampil,
+  });
+  final String teks;
+  final bool kontrolTampil;
+
+  @override
+  Widget build(BuildContext context) => AnimatedPositioned(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
+    left: 16,
+    right: 16,
+    bottom: kontrolTampil ? 64 : 18,
+    child: IgnorePointer(
+      child: teks.isEmpty
+          ? const SizedBox.shrink()
+          : Center(
+              child: Text(
+                teks,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  height: 1.25,
+                  shadows: [
+                    Shadow(color: Colors.black, blurRadius: 3),
+                    Shadow(
+                      color: Colors.black,
+                      offset: Offset(1, 1),
+                      blurRadius: 1,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    ),
+  );
+}
+
 /// Tombol bulat gelap di atas video — port `CircleIconButton` & `SideButton`.
 /// Saat diketuk ikonnya bergerak sesuai fungsinya.
 class TombolPemutar extends StatefulWidget {

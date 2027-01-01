@@ -92,10 +92,11 @@ abstract interface class KyroomGateway {
     int? chatN,
   });
   Future<void> kirimSuara(String id, String data);
-  Future<EpisodeVideo> episode(String slug);
+  Future<EpisodeVideo> episode(String slug, {int? server});
   Future<AnimeDetail> detail(String slug);
   String get quality;
   int get serverUtama;
+  String get audioPilihan;
   Future<void> saveProgress(WatchEntry entry);
   void recordWatchSeconds(int seconds);
   Future<void> finishWatchSession({
@@ -170,13 +171,16 @@ class KyroomGatewayApp implements KyroomGateway {
   Future<void> kirimSuara(String id, String data) =>
       app.cloud.kyroomKirimSuara(id, data);
   @override
-  Future<EpisodeVideo> episode(String slug) => app.catalog.episode(slug);
+  Future<EpisodeVideo> episode(String slug, {int? server}) =>
+      app.catalog.episode(slug, server: server);
   @override
   Future<AnimeDetail> detail(String slug) => app.catalog.detail(slug);
   @override
   String get quality => app.quality;
   @override
   int get serverUtama => app.serverUtama;
+  @override
+  String get audioPilihan => app.audioPilihan;
   @override
   Future<void> saveProgress(WatchEntry entry) => app.saveProgress(entry);
   @override
@@ -1102,11 +1106,33 @@ class KyroomSession extends ChangeNotifier {
         video = videoNobar!;
         stream = streamNobar;
       } else {
-        final data = await gateway.episode(eps);
+        var data = await gateway.episode(eps);
+        // Audio pilihan host (Sub/Dub) diterapkan sejak nobar dibuka;
+        // stream server audio itu diambil lewat `?server=` bila belum
+        // ikut di response awal.
+        final audio = gateway.audioPilihan;
+        if (data.availableAudio.contains(audio)) {
+          final serverAudio = data.serverUntukAudio(audio);
+          if (serverAudio == null || serverAudio.streams.isEmpty) {
+            try {
+              final segar = await gateway.episode(
+                eps,
+                server: serverAudio?.nomor ?? (audio == 'dub' ? 3 : 1),
+              );
+              if (segar.streams.isNotEmpty) {
+                data = segar.denganServerDari(data);
+              }
+            } catch (_) {
+              // Jatuh ke audio yang tersedia.
+            }
+          }
+        }
+        if (generasi != _generasiMuat || room?.nobar?.eps != eps) return;
         final hasil = pilihEpisodeServer(
           data,
           gateway.quality,
           gateway.serverUtama,
+          audio: audio,
         );
         video = hasil.$1;
         stream = hasil.$2 ?? video.streams.firstOrNull;
@@ -1172,15 +1198,40 @@ class KyroomSession extends ChangeNotifier {
   Future<bool> gantiSumber({int? server, VideoStream? stream}) async {
     final video = videoNobar;
     final eps = room?.nobar?.eps;
-    final st = stream ?? streamNobar;
-    if (video == null || eps == null || st == null || memuatNobar) return true;
-    final videoBaru = server == null ? video : video.withServer(server);
+    if (video == null || eps == null || memuatNobar) return true;
+    if (server == null && stream == null && streamNobar == null) return true;
     final generasi = ++_generasiMuat;
     bool basi() => generasi != _generasiMuat || room?.nobar?.eps != eps;
     memuatNobar = true;
     _beriTahu();
     NobarPlayer? baru;
     try {
+      var videoBaru = video;
+      var st = stream;
+      if (server != null) {
+        var entri = video.servers
+            .where((sv) => sv.nomor == server)
+            .firstOrNull;
+        if (entri == null || entri.streams.isEmpty) {
+          // Stream server itu (mis. dub server 3) baru dikirim setelah
+          // dipilih lewat `?server=`; daftar server lama tetap digabung.
+          final segar = await gateway.episode(eps, server: server);
+          if (basi()) return true;
+          videoBaru = segar.denganServerDari(video);
+          entri = videoBaru.servers
+              .where((sv) => sv.nomor == server)
+              .firstOrNull;
+          if (entri == null || entri.streams.isEmpty) {
+            throw const AppFailure('Stream server ini belum tersedia.');
+          }
+        }
+        videoBaru = videoBaru.withServer(server);
+        st ??=
+            pilihStreamUntukKualitas(videoBaru.streams, gateway.quality) ??
+            videoBaru.streams.firstOrNull;
+      }
+      st ??= streamNobar;
+      if (st == null) throw const AppFailure('No video for this episode.');
       baru = await _pembuatPemutar(st, videoBaru);
       if (basi()) {
         await baru.dispose();

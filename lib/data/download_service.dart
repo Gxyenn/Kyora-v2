@@ -1085,9 +1085,24 @@ class DownloadManager extends ChangeNotifier {
     final prefs = _prefs;
     if (prefs == null) return const [];
     final catalog = katalogBersama ?? (_catalog ??= CatalogApi(prefs));
-    final video = await catalog.episode(task.episodeSlug);
+    var video = await catalog.episode(task.episodeSlug);
     final serverUtama = (prefs.getInt('server_utama') ?? 1).clamp(1, 3);
-    final streams = semuaStreamUnduh(video, serverUtama);
+    final audio = prefs.getString('audio_pilihan') == 'dub' ? 'dub' : 'sub';
+    if (video.availableAudio.contains(audio)) {
+      final serverAudio = video.serverUntukAudio(audio);
+      if (serverAudio == null || serverAudio.streams.isEmpty) {
+        try {
+          final segar = await catalog.episode(
+            task.episodeSlug,
+            server: serverAudio?.nomor ?? (audio == 'dub' ? 3 : 1),
+          );
+          if (segar.streams.isNotEmpty) video = segar.denganServerDari(video);
+        } catch (_) {
+          // Sumber audio yang ada tetap dipakai.
+        }
+      }
+    }
+    final streams = semuaStreamUnduh(video, serverUtama, audio: audio);
     var urut = urutStreamUnduh(streams, task.quality);
     // Playlist HLS "Auto" dipakai bila kualitas diminta tidak ada
     // sebagai berkas langsung — resolusi dipilih dari isi playlist.
@@ -1096,14 +1111,17 @@ class DownloadManager extends ChangeNotifier {
         .where((s) => s.isHls && peringkatKualitas(s.quality) == 0)
         .firstOrNull;
     if (hlsAuto != null &&
+        target > 0 &&
         !urut.any((s) => peringkatKualitas(s.quality) == target)) {
       urut = [hlsAuto, ...urut.where((s) => s != hlsAuto)];
     }
     return [
       for (final st in urut)
         DownloadSource(
+          // Master HLS belum terbukti kualitasnya: label Auto, bukan
+          // kualitas yang diminta. Label akhir = varian terpilih.
           quality: st.isHls && peringkatKualitas(st.quality) == 0
-              ? task.quality
+              ? 'Auto'
               : labelKualitasUnduhan(st.quality),
           host: st.provider.isEmpty ? 'Stream utama' : st.provider,
           url: st.url,
@@ -1278,7 +1296,9 @@ class DownloadManager extends ChangeNotifier {
     final client = _klienFactory();
     try {
       var (alamat, isi) = await _getText(client, Uri.parse(source.url), source);
-      var label = labelKualitasUnduhan(source.quality);
+      // Master HLS = Auto sampai varian playlist terbaca; label sumber
+      // (apalagi dari API) tidak dipercaya sebagai kualitas berkas.
+      var label = 'Auto';
       AudioHls? audio;
       final induk = bacaIndukHls(isi, alamat);
       if (!induk.kosong) {

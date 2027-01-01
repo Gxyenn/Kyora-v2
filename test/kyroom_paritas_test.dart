@@ -169,21 +169,22 @@ class GatewayPalsu implements KyroomGateway {
   @override
   Future<void> kirimSuara(String id, String data) async {}
   @override
-  Future<EpisodeVideo> episode(String slug) async => EpisodeVideo.fromJson({
-    'title': 'Anime Episode 1',
-    'episode': {'number': '1'},
-    'anime': {'slug': 'anime', 'title': 'Anime'},
-    'streams': [
-      {'url': 'https://example.invalid/v.mp4', 'quality': '720p'},
-    ],
-    'subtitles': [
-      {
-        'url': 'https://example.invalid/id.vtt',
-        'label': 'Indonesia',
-        'lang': 'id',
-      },
-    ],
-  });
+  Future<EpisodeVideo> episode(String slug, {int? server}) async =>
+      EpisodeVideo.fromJson({
+        'title': 'Anime Episode 1',
+        'episode': {'number': '1'},
+        'anime': {'slug': 'anime', 'title': 'Anime'},
+        'streams': [
+          {'url': 'https://example.invalid/v.mp4', 'quality': '720p'},
+        ],
+        'subtitles': [
+          {
+            'url': 'https://example.invalid/id.vtt',
+            'label': 'Indonesia',
+            'lang': 'id',
+          },
+        ],
+      });
   @override
   Future<AnimeDetail> detail(String slug) async => AnimeDetail.fromJson({
     'slug': 'anime',
@@ -198,6 +199,8 @@ class GatewayPalsu implements KyroomGateway {
   String get quality => '720p';
   @override
   int get serverUtama => 1;
+  @override
+  String get audioPilihan => 'sub';
   @override
   Future<void> saveProgress(WatchEntry entry) async => riwayat.add(entry);
   @override

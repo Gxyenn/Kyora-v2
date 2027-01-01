@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../core/config.dart';
+import 'hls_unduh.dart';
 
 typedef Json = Map<String, dynamic>;
 Json objectOf(dynamic value) => value is Map
@@ -898,19 +899,21 @@ class SubtitleTrack {
   final List<String> alts;
 }
 
+const List<String> kunciSubtitle = [
+  'subtitles',
+  'subtitle_tracks',
+  'subtitleTracks',
+  'caption_tracks',
+  'captionTracks',
+  'captions',
+  'tracks',
+];
+
 /// Kumpulkan semua field subtitle yang dikenal dari satu objek payload.
 /// Dokumentasi episode v3 belum mencantumkan subtitle, jadi bentuk yang
 /// masuk akal diterima semua dan digabung (bukan saling menimpa).
 List<SubtitleTrack> parseSubtitleFields(Json j) => parseSubtitles([
-  for (final k in const [
-    'subtitles',
-    'subtitle_tracks',
-    'subtitleTracks',
-    'caption_tracks',
-    'captionTracks',
-    'captions',
-    'tracks',
-  ])
+  for (final k in kunciSubtitle)
     if (j[k] != null) j[k],
 ]);
 
@@ -1053,18 +1056,46 @@ Map<String, String> parseHeaders(dynamic value) {
   return out;
 }
 
+/// Normalkan nilai audio VelyDocs (`servers[].audio`/`available_audio`)
+/// menjadi `sub`/`dub`; nilai lain/kosong menjadi ''.
+String audioNormal(dynamic value) {
+  final s = textOf(value).toLowerCase();
+  final adaDub = s.contains('dub');
+  final adaSub = s.contains('sub');
+  if (adaDub && !adaSub) return 'dub';
+  if (adaSub && !adaDub) return 'sub';
+  return '';
+}
+
+bool _jsonHls(Json j) {
+  final t = textOf(j['type']).toLowerCase();
+  final path = textOf(j['url']).toLowerCase().split('?').first;
+  return t == 'hls' ||
+      t == 'm3u8' ||
+      t.contains('mpegurl') ||
+      path.endsWith('.m3u8');
+}
+
 class VideoStream {
+  VideoStream._({
+    required this.url,
+    required this.quality,
+    required this.type,
+    required this.resolution,
+    required this.headers,
+    required this.provider,
+    required this.subtitles,
+  });
+
+  // Label kualitas HLS dari API (mis. `1080p` untuk master `.m3u8`
+  // VelyDocs) TIDAK dipercaya: playlist master itu adaptif, jadi
+  // labelnya `Auto` sampai varian playlist benar-benar terbaca
+  // (lihat opsiKualitasPlayer). Berkas langsung (MP4) memakai label API.
   VideoStream.fromJson(Json j)
     : url = textOf(j['url']),
-      quality = textOf(
-        j['quality'],
-        textOf(
-          j['size'],
-          textOf(j['url']).toLowerCase().contains('.m3u8')
-              ? 'Auto (HLS)'
-              : 'Auto',
-        ),
-      ),
+      quality = _jsonHls(j)
+          ? 'Auto'
+          : textOf(j['quality'], textOf(j['size'], 'Auto')),
       type = textOf(
         j['type'],
         textOf(j['url']).toLowerCase().contains('.m3u8') ? 'hls' : 'mp4',
@@ -1076,6 +1107,23 @@ class VideoStream {
   final String url, quality, type, resolution, provider;
   final Map<String, String> headers;
   final List<SubtitleTrack> subtitles;
+
+  /// Salinan untuk URL varian HLS yang kualitasnya terbukti dari
+  /// playlist, atau untuk mengganti header (header server).
+  VideoStream salin({
+    String? url,
+    String? quality,
+    Map<String, String>? headers,
+  }) =>
+      VideoStream._(
+        url: url ?? this.url,
+        quality: quality ?? this.quality,
+        type: type,
+        resolution: resolution,
+        headers: headers ?? this.headers,
+        provider: provider,
+        subtitles: subtitles,
+      );
 
   bool get isHls {
     final lower = url.toLowerCase();
@@ -1100,6 +1148,8 @@ class VideoServer {
     required this.streams,
     required this.headers,
     required this.subtitles,
+    this.audio = '',
+    this.adaSubtitleSendiri = false,
   });
   final int nomor;
   final String name, provider;
@@ -1107,6 +1157,25 @@ class VideoServer {
   final List<VideoStream> streams;
   final Map<String, String> headers;
   final List<SubtitleTrack> subtitles;
+
+  /// `sub`/`dub` dari `servers[].audio` VelyDocs (server 3 = dub);
+  /// '' bila API tidak menyatakannya.
+  final String audio;
+
+  /// True bila payload server ini membawa field subtitle sendiri
+  /// (termasuk daftar kosong, mis. dub tanpa subtitle) — daftar itu
+  /// yang dipakai, bukan subtitle tingkat episode.
+  final bool adaSubtitleSendiri;
+
+  String get labelAudio => audio == 'dub'
+      ? 'Dub'
+      : audio == 'sub'
+      ? 'Sub'
+      : '';
+
+  /// Label jelas untuk menu server, mis. `Server 3 · Dub`.
+  String get label =>
+      labelAudio.isEmpty ? 'Server $nomor' : 'Server $nomor · $labelAudio';
 }
 
 class DownloadLink {
@@ -1236,6 +1305,7 @@ class EpisodeVideo {
     required this.selectedServer,
     required this.subtitles,
     required this.skip,
+    required this.availableAudio,
   });
 
   factory EpisodeVideo.fromJson(Json j, {int? serverChoice}) {
@@ -1250,20 +1320,44 @@ class EpisodeVideo {
     for (var i = 0; i < rawServers.length; i++) {
       final sv = rawServers[i];
       final serverSubs = parseSubtitleFields(sv);
+      final adaSubSendiri = kunciSubtitle.any(sv.containsKey);
+      final provider = textOf(sv['provider'], textOf(sv['name']));
       servers.add(
         VideoServer(
           nomor: intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']),
           name: textOf(sv['name'], 'Server ${i + 1}'),
-          provider: textOf(sv['provider'], textOf(sv['name'])),
+          provider: provider,
           available:
               sv['available'] != false &&
               textOf(sv['available']).toLowerCase() != 'false',
           streams: parseStreams(sv['streams']),
           headers: parseHeaders(sv['headers']),
-          subtitles: serverSubs.isEmpty ? topSubtitles : serverSubs,
+          // Field subtitle sendiri (termasuk kosong, mis. dub tanpa
+          // subtitle) dihormati; tanpa field itu warisi tingkat episode.
+          subtitles: adaSubSendiri ? serverSubs : topSubtitles,
+          audio: audioNormal(sv['audio']).isNotEmpty
+              ? audioNormal(sv['audio'])
+              : audioNormal(provider),
+          adaSubtitleSendiri: adaSubSendiri,
         ),
       );
     }
+    final audioDariApi = <String>[];
+    final mentahAudio = j['available_audio'] ?? j['availableAudio'];
+    if (mentahAudio is List) {
+      for (final a in mentahAudio) {
+        final n = audioNormal(a);
+        if (n.isNotEmpty && !audioDariApi.contains(n)) audioDariApi.add(n);
+      }
+    } else if (audioNormal(mentahAudio).isNotEmpty) {
+      audioDariApi.add(audioNormal(mentahAudio));
+    }
+    final availableAudio = audioDariApi.isNotEmpty
+        ? audioDariApi
+        : <String>{
+            for (final sv in servers)
+              if (sv.audio.isNotEmpty) sv.audio,
+          }.toList();
     VideoServer? chosen;
     if (serverChoice != null) {
       for (final sv in servers) {
@@ -1292,7 +1386,9 @@ class EpisodeVideo {
         .where((s) => s.subtitles.isNotEmpty)
         .map((s) => s.subtitles)
         .firstOrNull;
-    final subs = (chosen != null && chosen.subtitles.isNotEmpty)
+    final subs = (chosen != null && chosen.adaSubtitleSendiri)
+        ? chosen.subtitles
+        : (chosen != null && chosen.subtitles.isNotEmpty)
         ? chosen.subtitles
         : (streamSubs != null && streamSubs.isNotEmpty)
         ? streamSubs
@@ -1318,6 +1414,7 @@ class EpisodeVideo {
       selectedServer: chosen?.nomor ?? 1,
       subtitles: subs,
       skip: SkipTimes.fromJson(j),
+      availableAudio: availableAudio,
     );
   }
 
@@ -1331,11 +1428,62 @@ class EpisodeVideo {
   final List<SubtitleTrack> subtitles;
   final SkipTimes skip;
 
+  /// Audio yang tersedia menurut `available_audio` VelyDocs
+  /// (mis. `['sub', 'dub']`); diturunkan dari `servers[].audio`
+  /// bila field itu tidak dikirim.
+  final List<String> availableAudio;
+
   VideoServer? get activeServer =>
       servers.where((sv) => sv.nomor == selectedServer).firstOrNull;
 
+  /// Audio server aktif (`sub`/`dub`/'' bila tidak dinyatakan).
+  String get audioAktif => activeServer?.audio ?? '';
+
+  /// True bila episode ini punya pilihan Sub dan Dub sekaligus.
+  bool get adaPilihanAudio =>
+      availableAudio.contains('sub') && availableAudio.contains('dub');
+
+  /// Server pertama untuk audio ini: yang stream-nya sudah ikut
+  /// didahulukan, lalu yang tersedia (stream diambil lewat `?server=`).
+  VideoServer? serverUntukAudio(String audio) {
+    final cocok = servers.where((sv) => sv.audio == audio).toList()
+      ..sort((a, b) => a.nomor.compareTo(b.nomor));
+    return cocok.where((sv) => sv.streams.isNotEmpty).firstOrNull ??
+        cocok.where((sv) => sv.available).firstOrNull;
+  }
+
   EpisodeVideo withServer(int nomor) =>
       EpisodeVideo.fromJson(data, serverChoice: nomor);
+
+  /// Episode ini dengan daftar server dilengkapi dari [lain] (server
+  /// episode ini menang per nomor). Dipakai sesudah mengambil
+  /// `?server=3` (dub): response itu bisa hanya membawa server dub,
+  /// padahal pilihan Sub dari response awal harus tetap ada.
+  EpisodeVideo denganServerDari(EpisodeVideo lain) {
+    List<Json> mentah(EpisodeVideo v) => objectsOf(v.data['servers']);
+    int nomorDari(Json sv, int i) =>
+        intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']);
+    final gabung = <int, Json>{};
+    final dariLain = mentah(lain);
+    for (var i = 0; i < dariLain.length; i++) {
+      gabung[nomorDari(dariLain[i], i)] = dariLain[i];
+    }
+    final dariIni = mentah(this);
+    for (var i = 0; i < dariIni.length; i++) {
+      gabung[nomorDari(dariIni[i], i)] = dariIni[i];
+    }
+    final audio = <String>{...availableAudio, ...lain.availableAudio};
+    return EpisodeVideo.fromJson(
+      {
+        ...data,
+        'servers': [
+          for (final nomor in gabung.keys.toList()..sort()) gabung[nomor],
+        ],
+        'available_audio': audio.toList(),
+      },
+      serverChoice: selectedServer,
+    );
+  }
 
   List<SubtitleTrack> subtitlesFor(VideoStream? stream) =>
       (stream != null && stream.subtitles.isNotEmpty)
@@ -1436,9 +1584,20 @@ int peringkatKualitas(String? kualitas) {
 /// Semua stream episode untuk unduhan — port `KyoraDownloads.semuaStream`
 /// Kotlin: server tersedia diurutkan kedekatan ke server utama, header
 /// server dipakai bila stream tidak membawa header sendiri, non-HLS dulu.
-List<VideoStream> semuaStreamUnduh(EpisodeVideo ep, int serverUtama) {
+/// Server dengan [audio] pilihan (sub/dub) didahulukan sebagai sumber,
+/// server lain tetap jadi cadangan sesudahnya.
+List<VideoStream> semuaStreamUnduh(
+  EpisodeVideo ep,
+  int serverUtama, {
+  String? audio,
+}) {
   final server = [...ep.servers.where((sv) => sv.available)]
     ..sort((a, b) {
+      if (audio != null && audio.isNotEmpty) {
+        final aa = a.audio == audio ? 0 : 1;
+        final ab = b.audio == audio ? 0 : 1;
+        if (aa != ab) return aa.compareTo(ab);
+      }
       final da = (a.nomor - serverUtama).abs();
       final db = (b.nomor - serverUtama).abs();
       return da != db ? da.compareTo(db) : a.nomor.compareTo(b.nomor);
@@ -1446,16 +1605,7 @@ List<VideoStream> semuaStreamUnduh(EpisodeVideo ep, int serverUtama) {
   final dariServer = [
     for (final sv in server)
       for (final st in sv.streams)
-        st.headers.isNotEmpty
-            ? st
-            : VideoStream.fromJson({
-                'url': st.url,
-                'quality': st.quality,
-                'type': st.type,
-                'resolution': st.resolution,
-                'provider': st.provider,
-                'headers': sv.headers,
-              }),
+        st.headers.isNotEmpty ? st : st.salin(headers: sv.headers),
   ];
   final hasil = (dariServer.isNotEmpty ? dariServer : ep.streams)
       .where((st) => st.url.isNotEmpty)
@@ -1464,9 +1614,11 @@ List<VideoStream> semuaStreamUnduh(EpisodeVideo ep, int serverUtama) {
   return [...hasil.where((st) => !st.isHls), ...hasil.where((st) => st.isHls)];
 }
 
-/// Pilihan kualitas pemilih unduhan — persis `DownloadPickerSheet` Kotlin:
-/// angka kualitas stream unik menurun; hanya playlist HLS -> 1080/720/480;
-/// stream tanpa angka -> Auto; tidak ada stream -> kosong (terkunci).
+/// Pilihan kualitas pemilih unduhan yang jujur: angka kualitas stream
+/// unik menurun hanya dari label yang terbukti (berkas langsung/varian
+/// HLS); stream HLS master berlabel `Auto` memberi pilihan `Auto` saja
+/// — tidak mengarang 1080p/720p/480p seperti dulu. Tidak ada stream
+/// -> kosong (terkunci).
 List<String> pilihanKualitasUnduh(List<VideoStream> streams) {
   final angka =
       streams
@@ -1475,10 +1627,8 @@ List<String> pilihanKualitasUnduh(List<VideoStream> streams) {
           .toSet()
           .toList()
         ..sort((a, b) => b.compareTo(a));
-  if (angka.isNotEmpty) return [for (final n in angka) '${n}p'];
-  if (streams.any((st) => st.isHls)) return const ['1080p', '720p', '480p'];
-  if (streams.isNotEmpty) return const ['Auto'];
-  return const [];
+  final adaAuto = streams.any((st) => peringkatKualitas(st.quality) == 0);
+  return [for (final n in angka) '${n}p', if (adaAuto) 'Auto'];
 }
 
 /// Urutkan stream sebagai sumber unduhan untuk preferensi kualitas — aturan
@@ -1491,7 +1641,9 @@ List<VideoStream> urutStreamUnduh(
   final target = peringkatKualitas(preferensi);
   int kelompok(VideoStream st) {
     final n = peringkatKualitas(st.quality);
-    if (n == target && target > 0) return 0;
+    // Preferensi Auto: stream Auto (HLS master) dulu, sisanya cadangan.
+    if (target == 0) return n == 0 ? 0 : 1;
+    if (n == target) return 0;
     if (n > 0 && n < target) return 1;
     if (n > target) return 2;
     return 3;
@@ -1504,8 +1656,9 @@ List<VideoStream> urutStreamUnduh(
       if (ka != kb) return ka.compareTo(kb);
       final na = peringkatKualitas(a.$2.quality);
       final nb = peringkatKualitas(b.$2.quality);
-      // Di bawah target: yang terbesar dulu. Di atas: yang terkecil dulu.
-      final banding = ka == 1 ? nb.compareTo(na) : na.compareTo(nb);
+      // Di bawah target (atau cadangan Auto): yang terbesar dulu.
+      // Di atas target: yang terkecil dulu.
+      final banding = (ka == 1) ? nb.compareTo(na) : na.compareTo(nb);
       return banding != 0 ? banding : a.$1.compareTo(b.$1);
     });
   return [for (final e in berindeks) e.$2];
@@ -1518,6 +1671,9 @@ int? angkaKualitasStream(VideoStream s) {
     return digits.isEmpty ? null : int.tryParse(digits);
   }
 
+  // Resolusi master HLS bukan bukti kualitas yang sedang diputar
+  // (adaptif), jadi hanya label varian terbukti yang dihitung.
+  if (s.isHls) return parse(s.quality);
   return parse(s.quality) ??
       parse(
         s.resolution.contains('x')
@@ -1556,20 +1712,65 @@ VideoStream? pilihStreamUntukKualitas(
   return best;
 }
 
+/// Opsi kualitas player yang jujur untuk stream server aktif.
+///
+/// Stream HLS master selalu tampil sebagai `Auto`; bila varian playlist
+/// master-nya sudah terbaca ([varianPerUrl] per URL master), tiap
+/// varian ber-RESOLUTION tampil sebagai pilihan sendiri dan memilihnya
+/// memutar URL varian itu. Playlist tak terbaca/tanpa varian berlabel
+/// = `Auto` saja. Berkas langsung memakai label API apa adanya.
+/// Urutan: angka menurun, `Auto` terakhir.
+List<VideoStream> opsiKualitasPlayer(
+  List<VideoStream> streams,
+  Map<String, List<VarianHls>> varianPerUrl,
+) {
+  final hasil = <VideoStream>[];
+  final terlihat = <String>{};
+  void tambah(VideoStream st) {
+    if (terlihat.add('${st.quality}|${st.url}')) hasil.add(st);
+  }
+
+  for (final st in streams) {
+    tambah(st);
+    if (!st.isHls) continue;
+    for (final v in varianKualitasHls(varianPerUrl[st.url] ?? const [])) {
+      tambah(st.salin(url: v.url, quality: v.label));
+    }
+  }
+  final berindeks = hasil.indexed.toList()
+    ..sort((a, b) {
+      final na = angkaKualitasStream(a.$2) ?? 0;
+      final nb = angkaKualitasStream(b.$2) ?? 0;
+      final banding = nb.compareTo(na);
+      return banding != 0 ? banding : a.$1.compareTo(b.$1);
+    });
+  return [for (final e in berindeks) e.$2];
+}
+
 /// Pilih server + stream awal — port `pilihResolusiDanServer` Kotlin.
+/// Bila [audio] (sub/dub) dinyatakan dan ada server ber-audio itu yang
+/// stream-nya ikut, pilihan dibatasi ke server tersebut; bila tidak
+/// ada, jatuh ke semua server seperti sebelumnya.
 (EpisodeVideo, VideoStream?) pilihEpisodeServer(
   EpisodeVideo ep,
   String? preferredQuality,
-  int preferredServer,
-) {
-  final urutan =
-      [...ep.servers.where((s) => s.available && s.streams.isNotEmpty)]
-        ..sort((a, b) {
-          final da = (a.nomor - preferredServer).abs();
-          final db = (b.nomor - preferredServer).abs();
-          if (da != db) return da.compareTo(db);
-          return a.nomor.compareTo(b.nomor);
-        });
+  int preferredServer, {
+  String? audio,
+}) {
+  var kandidat = ep.servers
+      .where((s) => s.available && s.streams.isNotEmpty)
+      .toList();
+  if (audio != null && audio.isNotEmpty) {
+    final cocok = kandidat.where((s) => s.audio == audio).toList();
+    if (cocok.isNotEmpty) kandidat = cocok;
+  }
+  final urutan = kandidat
+    ..sort((a, b) {
+      final da = (a.nomor - preferredServer).abs();
+      final db = (b.nomor - preferredServer).abs();
+      if (da != db) return da.compareTo(db);
+      return a.nomor.compareTo(b.nomor);
+    });
   if (urutan.isEmpty) {
     return (ep, pilihStreamUntukKualitas(ep.streams, preferredQuality));
   }

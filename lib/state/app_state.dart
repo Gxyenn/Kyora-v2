@@ -207,6 +207,10 @@ class AppState extends ChangeNotifier {
   bool get gestures => preferences.getBool('gestures') ?? true;
   bool get englishTitlesPref => preferences.getBool('judul_english') ?? false;
   int get serverUtama => (preferences.getInt('server_utama') ?? 1).clamp(1, 3);
+
+  /// Pilihan audio player yang diingat: `sub` (bawaan) atau `dub`.
+  String get audioPilihan =>
+      preferences.getString('audio_pilihan') == 'dub' ? 'dub' : 'sub';
   double get playbackSpeed =>
       (preferences.getDouble('playback_speed') ?? 1).clamp(0.5, 2);
   bool get popupXp => preferences.getBool('popup_xp') ?? true;
@@ -2093,6 +2097,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> setServerUtama(int value) async {
     await preferences.setInt('server_utama', value.clamp(1, 3));
+    notifyListeners();
+  }
+
+  Future<void> setAudioPilihan(String value) async {
+    await preferences.setString(
+      'audio_pilihan',
+      value == 'dub' ? 'dub' : 'sub',
+    );
     notifyListeners();
   }
 

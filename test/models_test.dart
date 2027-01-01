@@ -363,7 +363,8 @@ void main() {
     expect(video.episode, '1');
     expect(video.animeSlug, 'a');
     expect(video.selectedServer, 2);
-    expect(video.streams.single.quality, '720p');
+    // Label HLS dari API tidak dipercaya: master adaptif = Auto.
+    expect(video.streams.single.quality, 'Auto');
     expect(video.streams.single.isHls, true);
     expect(video.headers['Referer'], 'https://dua.test/');
     expect(video.subtitles.single.label, 'Indonesia');

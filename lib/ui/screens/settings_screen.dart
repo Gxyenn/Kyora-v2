@@ -16,6 +16,7 @@ import '../widgets/level.dart';
 import '../widgets/mode_sheet.dart';
 import 'backup_screen.dart';
 import 'feedback_screen.dart';
+import 'global_chat_screen.dart';
 import 'onboarding_screen.dart';
 import 'panel_trx_screen.dart';
 import 'premium_screen.dart';
@@ -88,6 +89,33 @@ class SettingsScreen extends StatelessWidget {
     final app = context.read<AppState>();
     final pilih = await pilihMode(context, app.contentMode);
     if (pilih != null) await app.setContentMode(pilih);
+  }
+
+  /// Pintu masuk Pengumuman yang selalu ada untuk Developer/admin —
+  /// banner Beranda hilang saat belum ada pesan, menu ini tidak.
+  /// Room diambil segar dari server (server membuatnya bila belum ada),
+  /// lalu dibuka langsung untuk menulis.
+  Future<void> _bukaPengumuman(BuildContext context) async {
+    final app = context.read<AppState>();
+    try {
+      final rooms = await app.cloud.globalRooms();
+      if (!context.mounted) return;
+      final room = rooms.where((r) => r.isAnnouncement).firstOrNull;
+      if (room == null) {
+        message(
+          context,
+          'Room Pengumuman tidak ditemukan atau sedang ditutup.',
+        );
+        return;
+      }
+      await openPage(
+        context,
+        GlobalChatScreen(roomId: room.id),
+        ringan: true,
+      );
+    } catch (e) {
+      if (context.mounted) message(context, e);
+    }
   }
 
   Future<void> _bersihkanCache(BuildContext context) async {
@@ -471,6 +499,12 @@ class SettingsScreen extends StatelessWidget {
             ]),
             if (isStaff || isOwner)
               _Kelompok('PENGELOLAAN', [
+                _Baris(
+                  ikon: AturIkon.pengumuman,
+                  judul: 'Pengumuman',
+                  keterangan: 'Tulis kabar resmi untuk semua pengguna',
+                  onTap: () => _bukaPengumuman(context),
+                ),
                 if (isOwner)
                   _Baris(
                     ikon: AturIkon.transaksi,

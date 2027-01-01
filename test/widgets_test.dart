@@ -223,6 +223,28 @@ void main() {
     expect(find.text('Nakama Uji'), findsOneWidget);
     expect(find.byTooltip('Cari'), findsOneWidget);
     expect(find.text('Update Terbaru'), findsOneWidget);
+    // Mode anime: banner upcoming tahun ini tampil dan rail Akan Rilis
+    // tetap ada di bawahnya (data upcoming yang sama).
+    expect(find.text('Akan Rilis ${DateTime.now().year}'), findsOneWidget);
+    expect(find.text('Akan Rilis Tahun Ini'), findsOneWidget);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('banner dan rail upcoming tidak tampil di mode lain', (
+    tester,
+  ) async {
+    await app.setContentMode('donghua');
+    await mount(
+      tester,
+      Scaffold(
+        body: HomeScreen(onSearch: () {}, onProfile: () {}),
+      ),
+    );
+    expect(find.text('Update Terbaru'), findsOneWidget);
+    expect(find.text('Akan Rilis ${DateTime.now().year}'), findsNothing);
+    expect(find.text('Akan Rilis Tahun Ini'), findsNothing);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

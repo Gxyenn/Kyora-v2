@@ -18,6 +18,7 @@ enum AturIkon {
   cache,
   transaksi,
   masukan,
+  pengumuman,
   backup,
   kebijakan,
   info,
@@ -249,6 +250,32 @@ class _PelukisAtur extends CustomPainter {
         canvas.drawPath(pesawat, isi);
         canvas.drawPath(pesawat, garis);
         canvas.drawLine(const Offset(10.5, 13.5), const Offset(21, 3), garis);
+      case AturIkon.pengumuman:
+        // Toa pengumuman dengan gelombang suara yang mengembang.
+        canvas.translate(-1.5 * (1 - muncul), 0);
+        final toa = Path()
+          ..moveTo(4, 10)
+          ..lineTo(15, 5)
+          ..lineTo(15, 19)
+          ..lineTo(4, 14)
+          ..close();
+        canvas.drawPath(toa, isi);
+        canvas.drawPath(toa, garis);
+        canvas.drawLine(const Offset(7, 14), const Offset(8.5, 20), garis);
+        canvas.drawArc(
+          Rect.fromCircle(center: const Offset(15, 12), radius: 4.5 * muncul),
+          -0.9,
+          1.8,
+          false,
+          garis,
+        );
+        canvas.drawArc(
+          Rect.fromCircle(center: const Offset(15, 12), radius: 7.5 * muncul),
+          -0.9,
+          1.8,
+          false,
+          garis,
+        );
       case AturIkon.backup:
         // Awan dengan panah naik: backup terupload ke Drive.
         final awan = Path()

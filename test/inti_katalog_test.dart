@@ -389,9 +389,17 @@ void kualitasUnduhTests() {
         '720p',
         '360p',
       ]);
+      // HLS master saja: Auto, tidak mengarang 1080p/720p/480p.
       expect(
-        pilihanKualitasUnduh([st('Auto (HLS)', 'https://cdn.test/m.m3u8')]),
-        ['1080p', '720p', '480p'],
+        pilihanKualitasUnduh([st('1080p', 'https://cdn.test/m.m3u8')]),
+        ['Auto'],
+      );
+      expect(
+        pilihanKualitasUnduh([
+          st('720p'),
+          st('1080p', 'https://cdn.test/m.m3u8'),
+        ]),
+        ['720p', 'Auto'],
       );
       expect(pilihanKualitasUnduh([st('Auto')]), ['Auto']);
       expect(pilihanKualitasUnduh(const []), isEmpty);

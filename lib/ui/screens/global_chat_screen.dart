@@ -31,8 +31,8 @@ import '../widgets/verified_badge.dart';
 /// Chat Global — port `GlobalChatScreen.kt`.
 ///
 /// Pesan sendiri di kanan, geser untuk membalas, tekan lama untuk aksi, ketuk
-/// kutipan untuk melompat ke pesan asal. Pengumuman hanya ditulis Developer
-/// Utama. Semua izin tetap ditegakkan server.
+/// kutipan untuk melompat ke pesan asal. Pengumuman hanya ditulis
+/// Developer/admin. Semua izin tetap ditegakkan server.
 class GlobalChatScreen extends StatefulWidget {
   const GlobalChatScreen({super.key, this.roomId, this.peer, this.pesanAwal});
 
@@ -781,7 +781,15 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
     final user = context.watch<AppState>().user;
     // Di chat pribadi, hanya pesan sendiri yang bisa dihapus.
     final owner = widget.peer == null && AppConfig.isOwner(user?.email ?? '');
-    final readOnly = (_room?.isAnnouncement ?? false) && !owner;
+    // Yang boleh menulis Pengumuman: Developer/admin (server menegakkan
+    // izin yang sama). Hapus pesan orang lain/purge tetap Developer Utama.
+    final bolehUmumkan =
+        widget.peer == null &&
+        (owner ||
+            (user?.isOwner ?? false) ||
+            (user?.isDeveloper ?? false) ||
+            (user?.isAdmin ?? false));
+    final readOnly = (_room?.isAnnouncement ?? false) && !bolehUmumkan;
     // Latar = latar Home (KyoraBackdrop di main); tanpa tema obrolan.
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -815,7 +823,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
                 // Panel lampiran/stiker-GIF menggantikan area keyboard.
                 PanelBawahChat(
                   controller: _panel,
-                  lampiran: _aksiTambah(owner),
+                  lampiran: _aksiTambah(bolehUmumkan),
                   stikerGif: PanelStikerGif(
                     jenisUpload: widget.peer == null
                         ? 'chat_global'
@@ -1121,14 +1129,16 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
         icon: KyoraIcons.chatBubble,
       );
     }
+    final announcement = _room?.isAnnouncement ?? false;
     if (_messages.isEmpty) {
-      return const StatusPanel(
-        title: 'Belum ada pesan',
-        subtitle: 'Jadilah yang pertama menyapa.',
-        icon: KyoraIcons.chatBubble,
+      return StatusPanel(
+        title: announcement ? 'Belum ada pengumuman' : 'Belum ada pesan',
+        subtitle: announcement
+            ? 'Pengumuman pertama akan tampil di sini dan di Beranda.'
+            : 'Jadilah yang pertama menyapa.',
+        icon: announcement ? KyoraIcons.campaign : KyoraIcons.chatBubble,
       );
     }
-    final announcement = _room?.isAnnouncement ?? false;
     Widget gelembung(int i) => AnimasiHemat(
       key: ValueKey('pesan-${_messages[i].id}'),
       child: _bubble(
@@ -1568,7 +1578,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
   );
 
   /// Pilihan tombol + di panel lampiran (area keyboard).
-  List<AksiTambah> _aksiTambah(bool owner) {
+  List<AksiTambah> _aksiTambah(bool bolehUmumkan) {
     final announcement = _room?.isAnnouncement ?? false;
     return [
       if (!announcement)
@@ -1585,7 +1595,7 @@ class _GlobalChatScreenState extends State<GlobalChatScreen> {
           _pilihFoto();
         },
       ),
-      if (announcement && owner)
+      if (announcement && bolehUmumkan)
         (
           ikon: KyoraIcons.campaign,
           label: 'Buat polling',

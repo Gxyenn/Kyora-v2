@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/config.dart';
 import '../../core/system_controls.dart';
 import '../../data/models.dart';
+import '../../data/playlist_hls.dart';
 import '../../data/subtitle_loader.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
@@ -68,6 +69,9 @@ class _PanelNobarState extends State<PanelNobar> {
   List<SubtitleCue> _cues = const [];
   int _subtitleGen = 0;
   final Map<String, List<SubtitleCue>> _subCache = {};
+
+  // Playlist HLS per stream untuk varian kualitas asli (sekali ambil).
+  final CachePlaylistHls _playlist = CachePlaylistHls();
   String? _kunciSubtitle;
 
   KyroomSession get sesi => widget.sesi;
@@ -361,12 +365,30 @@ class _PanelNobarState extends State<PanelNobar> {
 
   Future<void> _ganti({int? server, VideoStream? stream}) async {
     final ok = await sesi.gantiSumber(server: server, stream: stream);
-    if (!ok && mounted) message(context, 'Could not load that quality.');
+    if (!ok) {
+      if (mounted) message(context, 'Could not load that quality.');
+      return;
+    }
+    if (!mounted) return;
+    // Host yang mengganti server/audio di nobar ikut diingat untuk
+    // episode berikutnya, sama seperti di watch.
+    final app = context.read<AppState>();
+    if (server != null) {
+      unawaited(app.setServerUtama(server));
+      final audio = sesi.videoNobar?.audioAktif ?? '';
+      if (audio.isNotEmpty) unawaited(app.setAudioPilihan(audio));
+    }
+    if (stream != null && peringkatKualitas(stream.quality) > 0) {
+      unawaited(app.setQuality(stream.quality));
+    }
   }
 
-  void _pengaturan() {
+  Future<void> _pengaturan() async {
     final video = sesi.videoNobar;
     if (video == null) return;
+    await _playlist.pastikan(video, video.streams);
+    if (!mounted) return;
+    final kualitas = opsiKualitasPlayer(video.streams, _playlist.varianPerUrl);
     tampilPengaturanPemutar(
       konteksDialogKyora(context),
       awal: 'Quality',
@@ -374,31 +396,48 @@ class _PanelNobarState extends State<PanelNobar> {
         (
           judul: 'Quality',
           opsi: [
-            for (final st in video.streams)
+            for (final st in kualitas)
               (
                 label: st.quality,
-                terpilih: st.url == sesi.streamNobar?.url,
+                terpilih:
+                    st.url == sesi.streamNobar?.url &&
+                    st.quality == sesi.streamNobar?.quality,
                 onTap: () => unawaited(_ganti(stream: st)),
               ),
           ],
         ),
+        if (video.adaPilihanAudio)
+          (
+            judul: 'Audio',
+            opsi: [
+              for (final audio in const ['sub', 'dub'])
+                (
+                  label: audio == 'dub' ? 'Dub' : 'Sub',
+                  terpilih: video.audioAktif == audio,
+                  onTap:
+                      video.availableAudio.contains(audio) ||
+                          video.serverUntukAudio(audio) != null
+                      ? () => unawaited(
+                          _ganti(
+                            server:
+                                video.serverUntukAudio(audio)?.nomor ??
+                                (audio == 'dub' ? 3 : 1),
+                          ),
+                        )
+                      : null,
+                ),
+            ],
+          ),
         (
           judul: 'Server',
           opsi: [
             for (final sv in video.servers)
               (
-                label: sv.name,
+                label: sv.label,
                 terpilih: sv.nomor == video.selectedServer,
-                onTap: sv.streams.isEmpty
-                    ? null
-                    : () {
-                        final hasil = pilihEpisodeServer(
-                          video.withServer(sv.nomor),
-                          context.read<AppState>().quality,
-                          sv.nomor,
-                        );
-                        unawaited(_ganti(server: sv.nomor, stream: hasil.$2));
-                      },
+                onTap: sv.available
+                    ? () => unawaited(_ganti(server: sv.nomor))
+                    : null,
               ),
           ],
         ),
@@ -661,7 +700,7 @@ class _PanelNobarState extends State<PanelNobar> {
               label: 'Resolusi',
               icon: KyoraIcons.highQuality,
               ukuran: 36,
-              onTap: _pengaturan,
+              onTap: () => unawaited(_pengaturan()),
             ),
             if (sesi.sayaHost) ...[
               celah,
@@ -867,33 +906,6 @@ class _PanelNobarState extends State<PanelNobar> {
                 },
               ),
             ),
-          if (cue.isNotEmpty)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: tampilKontrol ? 58 : 18,
-              child: IgnorePointer(
-                child: Center(
-                  child: Text(
-                    cue,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      height: 1.25,
-                      shadows: [
-                        Shadow(color: Colors.black, blurRadius: 3),
-                        Shadow(
-                          color: Colors.black,
-                          offset: Offset(1, 1),
-                          blurRadius: 1,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
           if (_hudLabel != null && !_diPip)
             Center(
               child: Container(
@@ -1010,6 +1022,7 @@ class _PanelNobarState extends State<PanelNobar> {
             ),
           if (tampilKontrol)
             ..._kontrolPemutar(p, pos, total, sebelum, berikut),
+          SubtitlePemutar(teks: cue, kontrolTampil: tampilKontrol),
         ],
       ),
     );

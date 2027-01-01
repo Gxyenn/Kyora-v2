@@ -1,9 +1,11 @@
 import 'dart:ui' show Offset, Size;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kyora/data/subtitle_parser.dart';
 import 'package:kyora/state/mini_player.dart';
 import 'package:kyora/ui/screens/watch_screen.dart';
+import 'package:kyora/ui/widgets/pemutar_ui.dart';
 import 'package:video_player/video_player.dart';
 
 void main() {
@@ -256,6 +258,35 @@ Dua
       );
       expect(rasioKotakPlayer(aspekVideo: 4, fill: false), 2.6);
       expect(rasioKotakPlayer(aspekVideo: 0.5, fill: true), 1);
+    });
+
+    testWidgets('subtitle naik di atas kontrol lalu turun lagi', (
+      tester,
+    ) async {
+      Widget app(bool kontrol) => MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              SubtitlePemutar(teks: 'Halo', kontrolTampil: kontrol),
+            ],
+          ),
+        ),
+      );
+      double bawah() =>
+          tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned)).bottom!;
+      await tester.pumpWidget(app(false));
+      expect(bawah(), 18);
+      await tester.pumpWidget(app(true));
+      // Beranimasi, bukan lompat: di tengah jalan belum sampai tujuan.
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(bawah(), 64);
+      final posisiTengah = tester.getBottomLeft(find.text('Halo')).dy;
+      await tester.pumpAndSettle();
+      final posisiAkhir = tester.getBottomLeft(find.text('Halo')).dy;
+      expect(posisiTengah, greaterThan(posisiAkhir));
+      await tester.pumpWidget(app(false));
+      await tester.pumpAndSettle();
+      expect(bawah(), 18);
     });
 
     test('auto-hide kontrol 4200ms', () {

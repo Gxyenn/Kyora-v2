@@ -1211,7 +1211,11 @@ class _SheetUnduhState extends State<_SheetUnduh> {
     try {
       final video = await app.catalog.episode(slug);
       _videoAcuan = video;
-      final streams = semuaStreamUnduh(video, app.serverUtama);
+      final streams = semuaStreamUnduh(
+        video,
+        app.serverUtama,
+        audio: app.audioPilihan,
+      );
       if (!mounted) return;
       setState(() {
         _pilihan = pilihanKualitasUnduh(streams);
@@ -1260,7 +1264,11 @@ class _SheetUnduhState extends State<_SheetUnduh> {
             ? _videoAcuan!
             : await app.catalog.episode(e.slug);
         final streams = urutStreamUnduh(
-          semuaStreamUnduh(video, app.serverUtama),
+          semuaStreamUnduh(
+            video,
+            app.serverUtama,
+            audio: app.audioPilihan,
+          ),
           _kualitas,
         );
         final task = await DownloadManager.instance.enqueue(
