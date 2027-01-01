@@ -1769,6 +1769,7 @@ class CloudApi {
     required bool enabled,
     bool reply = true,
     String deviceId = '',
+    List<String>? modes,
   }) => call(
     'POST',
     '/push/register',
@@ -1778,6 +1779,7 @@ class CloudApi {
       'reply': reply,
       'platform': 'android',
       'device_id': deviceId,
+      'modes': ?modes,
     },
   );
 

@@ -2152,6 +2152,26 @@ class AppState extends ChangeNotifier {
     return efektif && PushService.instance.izinDiberikan;
   }
 
+  static const semuaModeNotif = [
+    'anime',
+    'donghua',
+    'manga',
+    'manhwa',
+    'manhua',
+  ];
+
+  /// Mode yang kabar episode/chapter barunya ingin diterima (bawaan: semua).
+  Set<String> get modeNotif =>
+      (preferences.getStringList('notif_mode') ?? semuaModeNotif).toSet();
+
+  Future<void> setModeNotif(String mode, bool aktif) async {
+    final pilihan = modeNotif;
+    aktif ? pilihan.add(mode) : pilihan.remove(mode);
+    await preferences.setStringList('notif_mode', pilihan.toList());
+    notifyListeners();
+    await sinkronNotifikasi();
+  }
+
   Future<void> setReplyPushEnabled(bool value) =>
       setNotificationsEnabled(value);
 
@@ -2198,6 +2218,7 @@ class AppState extends ChangeNotifier {
         token: token,
         enabled: notificationsEnabled,
         reply: notificationsEnabled,
+        modes: modeNotif.toList(),
         deviceId: await PushService.instance.androidId(),
       );
       await preferences.setString('push_token', token);

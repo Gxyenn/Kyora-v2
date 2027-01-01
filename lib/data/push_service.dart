@@ -253,6 +253,16 @@ class PushService {
     data.putIfAbsent('title', () => pesan.notification?.title ?? '');
     data.putIfAbsent('body', () => pesan.notification?.body ?? '');
     final p = PushPayload(data);
+    // Cadangan di perangkat bila server belum menyaring mode. Notifikasi
+    // yang sudah digambar sistem (app di latar) hanya bisa dicegah server.
+    if (p.isUpdate) {
+      await prefs.reload();
+      final pilihan = prefs.getStringList('notif_mode');
+      if (pilihan != null &&
+          !pilihan.contains(p.mode.isEmpty ? 'anime' : p.mode)) {
+        return;
+      }
+    }
     // Dedup per messageId DAN per peristiwa kanonik: kabar update lama
     // (broadcast anime) dan baru (per-bookmark) untuk episode yang sama
     // tidak tampil dobel di masa transisi backend.

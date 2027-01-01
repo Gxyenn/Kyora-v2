@@ -469,6 +469,33 @@ class SettingsScreen extends StatelessWidget {
                       // Satu sakelar gabungan seperti Kotlin, terikat izin.
                       (v) => app.setNotificationsEnabled(v),
                     ),
+                    if (app.notificationsEnabled) ...[
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+                        child: Text(
+                          'Kabar episode/chapter baru dari bookmark',
+                          style: TextStyle(color: K.muted, fontSize: 12),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final m in AppState.semuaModeNotif)
+                              FilterChip(
+                                label: Text(
+                                  '${m[0].toUpperCase()}${m.substring(1)}',
+                                ),
+                                selected: app.modeNotif.contains(m),
+                                shape: const StadiumBorder(),
+                                onSelected: (v) => app.setModeNotif(m, v),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (!PushService.instance.izinDiberikan)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 8),
