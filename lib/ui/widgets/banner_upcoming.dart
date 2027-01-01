@@ -107,7 +107,6 @@ class _BannerUpcomingCarouselState extends State<BannerUpcomingCarousel> {
         height: tinggiBannerUpcoming,
         child: PageView.builder(
           controller: _controller,
-          padEnds: false,
           clipBehavior: Clip.none,
           itemCount: widget.items.length,
           onPageChanged: (v) => setState(() => _index = v),
