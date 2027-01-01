@@ -186,18 +186,17 @@ final ValueNotifier<int> permintaanMuatUlang = ValueNotifier(0);
 /// diturunkan dari aksen aktif; warna struktur tetap netral putih transparan.
 abstract final class K {
   // Latar & permukaan (LatarAtas → LatarBawah, KyoraSheetSurface/KacaDialog):
-  // hitam polos seperti splash; popup sedikit terang supaya tetap terpisah.
+  // hitam polos seperti splash; popup juga hitam, dipisahkan garis tipis.
   static const Color latarAtas = Color(0xFF000000);
   static const Color latarAtasTengah = Color(0xFF000000);
   static const Color latarTengah = Color(0xFF000000);
   static const Color latarBawah = Color(0xFF000000);
-  static const Color sheetSurface = Color(0xFF141319);
+  static const Color sheetSurface = Color(0xFF000000);
   static const Color kacaDialog = sheetSurface;
   static const Color navSurface = Color(0xFF0E0E12);
 
-  /// Latar popup unduh dan menu pilihan: bukan hitam, ikut warna aksen.
-  static Color get lembarWarna =>
-      Color.alphaBlend(accent.withValues(alpha: .12), const Color(0xFF1D1C27));
+  /// Latar popup unduh dan menu pilihan: hitam seperti popup lain.
+  static Color get lembarWarna => sheetSurface;
   static const Color glassSurface = sheetSurface;
   static const Color glassNavSurface = navSurface;
 
@@ -622,6 +621,7 @@ abstract final class K {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusPopup),
+          side: const BorderSide(color: hairline),
         ),
         titleTextStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
@@ -649,12 +649,16 @@ abstract final class K {
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(radiusSheet),
           ),
+          side: BorderSide(color: hairline),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: sheetSurface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: hairline),
+        ),
         textStyle: const TextStyle(
           fontFamily: 'PlusJakartaSans',
           fontSize: 13,

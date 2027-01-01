@@ -2847,86 +2847,32 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Sheet kecepatan persis `KecepatanSheet` Kotlin.
+  /// Popup kecepatan: bentuk pil yang sama dengan popup Server.
   void _kecepatanSheet() {
     _hideTimer?.cancel();
-    const opsi = <(double, String)>[
-      (0.5, 'Lambat'),
-      (0.75, 'Agak lambat'),
-      (1, 'Normal'),
-      (1.25, 'Agak cepat'),
-      (1.5, 'Cepat'),
-      (1.75, 'Lebih cepat'),
-      (2, 'Maksimal'),
-    ];
-    showSheetHalus<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: K.sheetSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (dialogContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const KepalaSheetPemutar(
-                ikon: KyoraIcons.speed,
-                judul: 'Kecepatan Tetap',
-                subjudul: 'Tersimpan otomatis selama menonton',
+    tampilPengaturanPemutar(
+      context,
+      onTutup: () {
+        if (mounted) _scheduleHide();
+      },
+      tab: [
+        (
+          judul: 'Kecepatan',
+          opsi: [
+            for (final nilai in const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0])
+              (
+                label: '${formatKecepatanPlayer(nilai)}×',
+                terpilih: (nilai - _speed).abs() < 0.01,
+                onTap: () {
+                  _player?.setPlaybackSpeed(nilai);
+                  unawaited(_app.setPlaybackSpeed(nilai));
+                  setState(() => _speed = nilai);
+                },
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .05),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Icon(KyoraIcons.info, color: Colors.white70, size: 15),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Tahan layar kanan untuk maju 2×, kiri untuk mundur 2×',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .85),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 9),
-              for (final (nilai, ket) in opsi) ...[
-                BarisPilihanPemutar(
-                  label: '${formatKecepatanPlayer(nilai)}×',
-                  keterangan: ket,
-                  terpilih: (nilai - _speed).abs() < 0.01,
-                  onTap: () {
-                    _player?.setPlaybackSpeed(nilai);
-                    unawaited(_app.setPlaybackSpeed(nilai));
-                    setState(() => _speed = nilai);
-                    Navigator.pop(dialogContext);
-                  },
-                ),
-                const SizedBox(height: 9),
-              ],
-            ],
-          ),
+          ],
         ),
-      ),
-    ).then((_) {
-      if (mounted) _scheduleHide();
-    });
+      ],
+    );
   }
 
   /// Sheet daftar episode: kepala berikon + satu kartu per episode.

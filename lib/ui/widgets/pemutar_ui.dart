@@ -766,8 +766,11 @@ Future<void> tampilMenuPilihan(
   final kiriAtas = kotak.localToGlobal(Offset.zero, ancestor: layar);
   final pilih = await showMenu<VoidCallback>(
     context: tombol,
-    color: const Color(0xFF161616),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    color: K.sheetSurface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: K.hairline),
+    ),
     constraints: BoxConstraints(minWidth: kotak.size.width),
     position: RelativeRect.fromLTRB(
       kiriAtas.dx,

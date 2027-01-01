@@ -11,7 +11,7 @@ void main() {
       expect(K.latarAtasTengah, const Color(0xFF000000));
       expect(K.latarTengah, const Color(0xFF000000));
       expect(K.latarBawah, const Color(0xFF000000));
-      expect(K.sheetSurface, const Color(0xFF141319));
+      expect(K.sheetSurface, const Color(0xFF000000));
       expect(K.kacaDialog, K.sheetSurface);
       expect(K.navSurface, const Color(0xFF0E0E12));
       expect(K.glassNavSurface, K.navSurface);
