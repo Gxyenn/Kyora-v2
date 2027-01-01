@@ -582,6 +582,7 @@ void main() {
       mode: 'anime',
       year: 2027,
       sort: 'popular',
+      refresh: true,
     );
     expect(tercatat.single.url.queryParameters['year'], '2027');
     expect(tercatat.single.url.queryParameters['sort'], 'popular');

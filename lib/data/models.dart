@@ -996,7 +996,16 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
     if (v is Map) {
       final j = objectOf(v);
       // Pembungkus {tracks: [...]}/{data: [...]}.
-      final dalam = j['tracks'] ?? j['data'] ?? j['items'];
+      final dalam =
+          j['tracks'] ??
+          j['data'] ??
+          j['items'] ??
+          j['subtitles'] ??
+          j['subtitle_tracks'] ??
+          j['subtitleTracks'] ??
+          j['caption_tracks'] ??
+          j['captionTracks'] ??
+          j['captions'];
       if (dalam is List) {
         telusuri(dalam);
         return;
