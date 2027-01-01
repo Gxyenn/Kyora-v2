@@ -69,7 +69,7 @@ void main() {
           _upcoming('upcoming-2', 'Kedua'),
         ],
         tahun: 2027,
-        intervalGeser: const Duration(milliseconds: 300),
+        intervalGeser: const Duration(milliseconds: 1000),
         onOpen: (_) {},
       ),
     );
