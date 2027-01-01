@@ -1094,7 +1094,7 @@ class DownloadManager extends ChangeNotifier {
         try {
           final segar = await catalog.episode(
             task.episodeSlug,
-            server: serverAudio?.nomor ?? (audio == 'dub' ? 3 : 1),
+            server: serverAudio?.nomor ?? (audio == 'dub' ? offsetDub + 1 : 1),
           );
           if (segar.streams.isNotEmpty) video = segar.denganServerDari(video);
         } catch (_) {

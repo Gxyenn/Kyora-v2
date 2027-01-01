@@ -1117,7 +1117,7 @@ class KyroomSession extends ChangeNotifier {
             try {
               final segar = await gateway.episode(
                 eps,
-                server: serverAudio?.nomor ?? (audio == 'dub' ? 3 : 1),
+                server: serverAudio?.nomor ?? (audio == 'dub' ? offsetDub + 1 : 1),
               );
               if (segar.streams.isNotEmpty) {
                 data = segar.denganServerDari(data);

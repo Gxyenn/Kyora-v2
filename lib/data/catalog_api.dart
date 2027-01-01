@@ -580,8 +580,8 @@ class CatalogApi {
     return value;
   }
 
-  /// Episode anime/donghua. [server] diteruskan sebagai `?server=` v3
-  /// (1/2/3) bila pemanggil memang memilih server yang stream-nya belum
+  /// Episode anime/donghua. [server] adalah nomor internal (di atas
+  /// [offsetDub] = `?audio=dub`), diteruskan sebagai `?server=` bila pemanggil memang memilih server yang stream-nya belum
   /// ikut di response awal; tanpa itu server bawaan upstream dipakai dan
   /// seluruh `servers[]` tetap dibaca.
   ///
@@ -631,9 +631,10 @@ class CatalogApi {
   }) async {
     final m = modeSlug(slug);
     final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
-    final serverQuery = (server != null && server >= 1 && server <= 3)
-        ? {'server': '$server'}
-        : const <String, String>{};
+    final serverQuery = <String, String>{
+      if (server != null && server > offsetDub) 'audio': 'dub',
+      if (server != null && server >= 1) 'server': '${nomorServerApi(server)}',
+    };
     // `refresh=true` memaksa VelyDocs scrape ulang (lambat dan rawan 502),
     // jadi hanya dipakai saat tautan lama terbukti mati. Selain itu cache
     // VelyDocs (30 menit) yang melayani.

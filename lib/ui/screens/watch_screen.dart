@@ -749,8 +749,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   /// Audio pilihan yang diingat (Sub/Dub) diterapkan sejak episode
   /// dibuka: bila server audio itu stream-nya belum ikut di response
-  /// awal, ambil ulang episode untuk server tersebut (`?server=3`
-  /// untuk dub VelyDocs). Gagal/tidak tersedia = data awal apa adanya
+  /// awal, ambil ulang episode untuk server tersebut
+  /// (`?audio=dub&server=1` untuk dub VelyDocs). Gagal/tidak tersedia = data awal apa adanya
   /// (jatuh ke audio yang ada, tidak error).
   Future<EpisodeVideo> _dataUntukAudioPilihan(
     EpisodeVideo data,
@@ -782,10 +782,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   /// Nomor server untuk [audio], urut nomor. Bila API tidak melabeli
-  /// server mana pun, pakai bawaan VelyDocs (3 = dub, 1 = sub).
+  /// server mana pun, pakai server 1 audio tersebut.
   List<int> _nomorServerAudio(EpisodeVideo video, String audio) {
     final milik = video.servers.where((sv) => sv.audio == audio);
-    if (milik.isEmpty) return [audio == 'dub' ? 3 : 1];
+    if (milik.isEmpty) return [audio == 'dub' ? offsetDub + 1 : 1];
     return [
       for (final sv in milik)
         if (sv.available) sv.nomor,
@@ -1004,7 +1004,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       unawaited(_app.setQuality(stream.quality));
     }
     if (saveServer != null) {
-      unawaited(_app.setServerUtama(saveServer));
+      unawaited(_app.setServerUtama(nomorServerApi(saveServer)));
       // Ganti server manual ke server Sub/Dub ikut diingat sebagai
       // pilihan audio episode berikutnya.
       final audio = videoBaru.audioAktif;
@@ -1037,7 +1037,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       final generation = _generation;
       final slug = _episode.slug;
       _mengambilServer = true;
-      setState(() => _switchingLabel = 'Server $nomor');
+      setState(() => _switchingLabel = 'Server ${nomorServerApi(nomor)}');
       try {
         final segar = await _app.catalog.episode(slug, server: nomor);
         video = segar.denganServerDari(video);
@@ -1682,7 +1682,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       if ((_video?.serverSeaudio.length ?? 0) > 1) ...[
                         const SizedBox(width: 10),
                         _pilGanti(
-                          'S${_video!.selectedServer}',
+                          'S${nomorServerApi(_video!.selectedServer)}',
                           'Ganti Server',
                           (tombol) => _menuPil(tombol, jenis: 'server'),
                         ),

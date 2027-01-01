@@ -1140,6 +1140,74 @@ class VideoStream {
   bool get needsHlsHint => isHls;
 }
 
+/// Nomor internal server Dub = nomor API + [offsetDub]. VelyDocs v3.4
+/// menomori server per audio (Sub dan Dub sama-sama mulai dari 1).
+const int offsetDub = 100;
+
+/// Nomor server menurut API (yang tampil di layar dan dikirim `?server=`).
+int nomorServerApi(int nomor) => nomor > offsetDub ? nomor - offsetDub : nomor;
+
+/// Ubah response episode v3.4 (`selected_audio`, `servers_by_audio`,
+/// `subtitles_by_audio`) menjadi satu daftar `servers[]` bernomor unik.
+/// Response tanpa penanda itu (donghua, bentuk lama) apa adanya, dan
+/// hasilnya aman dinormalkan ulang.
+Json normalisasiEpisodeAudio(Json j) {
+  final perAudio = objectOf(j['servers_by_audio']);
+  final dikirim = audioNormal(j['selected_audio']);
+  if (perAudio.isEmpty && dikirim.isEmpty) return j;
+  final aktif = dikirim.isEmpty ? 'sub' : dikirim;
+  final subPerAudio = objectOf(j['subtitles_by_audio']);
+  final terpilih = intOf(j['selected_server']);
+  final hasil = <Json>[];
+  for (final audio in const ['sub', 'dub']) {
+    final perNomor = <int, Json>{};
+    void muat(dynamic daftar) {
+      final isi = objectsOf(daftar);
+      for (var i = 0; i < isi.length; i++) {
+        final n = intOf(isi[i]['server']);
+        final nomor = n == 0 ? i + 1 : n;
+        perNomor[nomor] = {...?perNomor[nomor], ...isi[i]};
+      }
+    }
+
+    muat(perAudio[audio]);
+    // `servers[]` hanya milik audio yang sedang dipilih.
+    if (audio == aktif) muat(j['servers']);
+    for (final nomor in perNomor.keys.toList()..sort()) {
+      final sv = <String, dynamic>{...perNomor[nomor]!};
+      if (audio == aktif &&
+          nomor == terpilih &&
+          parseStreams(sv['streams']).isEmpty &&
+          parseStreams(j['streams']).isNotEmpty) {
+        sv['streams'] = j['streams'];
+      }
+      if (!kunciSubtitle.any(sv.containsKey)) {
+        if (subPerAudio[audio] != null) {
+          sv['subtitles'] = subPerAudio[audio];
+        } else {
+          final atas = <String, dynamic>{
+            if (audio == aktif)
+              for (final k in kunciSubtitle)
+                if (j[k] != null) k: j[k],
+          };
+          sv.addAll(atas.isEmpty ? {'subtitles': <dynamic>[]} : atas);
+        }
+      }
+      sv['server'] = audio == 'dub' ? offsetDub + nomor : nomor;
+      sv['audio'] = audio;
+      hasil.add(sv);
+    }
+  }
+  if (hasil.isEmpty) return j;
+  return {...j, 'servers': hasil}
+    ..remove('selected_audio')
+    ..remove('servers_by_audio')
+    ..remove('subtitles_by_audio')
+    ..['selected_server'] = terpilih != 0 && aktif == 'dub'
+        ? offsetDub + terpilih
+        : terpilih;
+}
+
 class VideoServer {
   const VideoServer({
     required this.nomor,
@@ -1159,8 +1227,7 @@ class VideoServer {
   final Map<String, String> headers;
   final List<SubtitleTrack> subtitles;
 
-  /// `sub`/`dub` dari `servers[].audio` VelyDocs (server 3 = dub);
-  /// '' bila API tidak menyatakannya.
+  /// `sub`/`dub` dari VelyDocs; '' bila API tidak menyatakannya.
   final String audio;
 
   /// True bila payload server ini membawa field subtitle sendiri
@@ -1174,9 +1241,12 @@ class VideoServer {
       ? 'Sub'
       : '';
 
-  /// Label jelas untuk menu server, mis. `Server 3 · Dub`.
-  String get label =>
-      labelAudio.isEmpty ? 'Server $nomor' : 'Server $nomor · $labelAudio';
+  int get nomorApi => nomorServerApi(nomor);
+
+  /// Label jelas untuk menu server, mis. `Server 1 · Dub`.
+  String get label => labelAudio.isEmpty
+      ? 'Server $nomorApi'
+      : 'Server $nomorApi · $labelAudio';
 }
 
 class DownloadLink {
@@ -1307,7 +1377,8 @@ class EpisodeVideo {
     required this.availableAudio,
   });
 
-  factory EpisodeVideo.fromJson(Json j, {int? serverChoice}) {
+  factory EpisodeVideo.fromJson(Json mentah, {int? serverChoice}) {
+    final j = normalisasiEpisodeAudio(mentah);
     final nav = objectOf(j['navigation']);
     final epObj = objectOf(j['episode']);
     final animeObj = objectOf(j['anime'] ?? j['donghua']);
@@ -1448,7 +1519,7 @@ class EpisodeVideo {
       availableAudio.contains('sub') && availableAudio.contains('dub');
 
   /// Server pertama untuk audio ini: yang stream-nya sudah ikut
-  /// didahulukan, lalu yang tersedia (stream diambil lewat `?server=`).
+  /// didahulukan, lalu yang tersedia (stream diambil lewat `?audio=&server=`).
   VideoServer? serverUntukAudio(String audio) {
     final cocok = servers.where((sv) => sv.audio == audio).toList()
       ..sort((a, b) => a.nomor.compareTo(b.nomor));
@@ -1515,7 +1586,7 @@ class EpisodeVideo {
 
   /// Episode ini dengan daftar server dilengkapi dari [lain]. Per nomor,
   /// server episode ini menang, kecuali ia datang tanpa stream sedangkan
-  /// [lain] punya. Dipakai sesudah mengambil `?server=3` (dub).
+  /// [lain] punya. Dipakai sesudah mengambil server lain atau audio lain.
   EpisodeVideo denganServerDari(EpisodeVideo lain) {
     final gabung = lain._serverMandiri();
     _serverMandiri().forEach((nomor, sv) {
@@ -1668,8 +1739,8 @@ List<VideoStream> semuaStreamUnduh(
         final ab = b.audio == audio ? 0 : 1;
         if (aa != ab) return aa.compareTo(ab);
       }
-      final da = (a.nomor - serverUtama).abs();
-      final db = (b.nomor - serverUtama).abs();
+      final da = (a.nomorApi - serverUtama).abs();
+      final db = (b.nomorApi - serverUtama).abs();
       return da != db ? da.compareTo(db) : a.nomor.compareTo(b.nomor);
     });
   final dariServer = [
@@ -1856,8 +1927,8 @@ List<(EpisodeVideo, VideoStream)> cadanganServer(EpisodeVideo ep) {
   }
   final urutan = kandidat
     ..sort((a, b) {
-      final da = (a.nomor - preferredServer).abs();
-      final db = (b.nomor - preferredServer).abs();
+      final da = (a.nomorApi - preferredServer).abs();
+      final db = (b.nomorApi - preferredServer).abs();
       if (da != db) return da.compareTo(db);
       return a.nomor.compareTo(b.nomor);
     });

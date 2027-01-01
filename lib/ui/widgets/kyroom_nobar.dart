@@ -374,7 +374,7 @@ class _PanelNobarState extends State<PanelNobar> {
     // episode berikutnya, sama seperti di watch.
     final app = context.read<AppState>();
     if (server != null) {
-      unawaited(app.setServerUtama(server));
+      unawaited(app.setServerUtama(nomorServerApi(server)));
       final audio = sesi.videoNobar?.audioAktif ?? '';
       if (audio.isNotEmpty) unawaited(app.setAudioPilihan(audio));
     }
@@ -421,7 +421,7 @@ class _PanelNobarState extends State<PanelNobar> {
                           _ganti(
                             server:
                                 video.serverUntukAudio(audio)?.nomor ??
-                                (audio == 'dub' ? 3 : 1),
+                                (audio == 'dub' ? offsetDub + 1 : 1),
                           ),
                         )
                       : null,
