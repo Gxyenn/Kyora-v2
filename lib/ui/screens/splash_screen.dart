@@ -196,7 +196,7 @@ class _SplashScreenState extends State<SplashScreen>
                           children: [
                             CustomPaint(
                               size: const Size.square(150),
-                              painter: DeretLogoPainter(_masuk.value),
+                              painter: RakitLogoPainter(_masuk.value),
                             ),
                             const SizedBox(height: 36),
                             Semantics(

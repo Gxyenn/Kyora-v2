@@ -1,4 +1,4 @@
-import 'dart:ui' show lerpDouble;
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -19,51 +19,57 @@ double faseSplash(
   Curve c = Curves.linear,
 ]) => c.transform(((ms - awal) / (akhir - awal)).clamp(0.0, 1.0));
 
-class DeretLogoPainter extends CustomPainter {
-  DeretLogoPainter(this.masuk);
+/// Satu logo yang dirakit: delapan kepingan terbang dari luar, menyatu,
+/// lalu disapu kilau.
+class RakitLogoPainter extends CustomPainter {
+  RakitLogoPainter(this.masuk);
   final double masuk;
 
-  /// Urutan gambar: paling luar dulu, logo tengah terakhir (paling depan).
-  static const _urutan = [-2, 2, -1, 1, 0];
-  static const _jarak = 52.0;
-  static const _kecil = .42;
+  static const _keping = 8;
 
   @override
   void paint(Canvas canvas, Size size) {
     final ms = masuk * kSplashMasukMs;
     final pusat = size.center(Offset.zero);
-    final satu = faseSplash(ms, 1400, 2200, Curves.easeInOutCubic);
     final kilau = faseSplash(ms, 2250, 2950, Curves.easeInOut);
     final (atas, bawah) = bilahKyora(Offset.zero & size);
+    final logo = Path.combine(PathOperation.union, atas, bawah);
 
-    for (final i in _urutan) {
-      final awal = (i + 2) * 130.0;
-      final muncul = faseSplash(ms, awal, awal + 550, Curves.easeOutCubic);
-      final pudar = i == 0 ? 1.0 : (1 - satu) * (1 - .22 * i.abs());
-      final alfa = muncul * pudar;
-      if (alfa <= 0) continue;
-      final lentur = faseSplash(ms, awal, awal + 550, Curves.easeOutBack);
-      final skala = lerpDouble(
-        _kecil * (.6 + .4 * lentur),
-        i == 0 ? 1 : _kecil,
-        satu,
-      )!;
-
-      canvas.save();
-      canvas.translate(
-        pusat.dx + i * _jarak * (1 - satu),
-        pusat.dy + 36 * (1 - muncul),
-      );
-      canvas.scale(skala);
-      canvas.translate(-pusat.dx, -pusat.dy);
-      final cat = Paint()..color = kUnguLogo.withValues(alpha: alfa);
-      canvas.drawPath(atas, cat);
-      canvas.drawPath(bawah, cat);
-      canvas.restore();
+    if (ms >= 2100) {
+      // Utuh: digambar sekali supaya tidak ada garis sambungan.
+      canvas.drawPath(logo, Paint()..color = kUnguLogo);
+    } else {
+      const sudut = 2 * pi / _keping;
+      final r = size.longestSide;
+      for (var i = 0; i < _keping; i++) {
+        final awal = 150.0 + (i * 3 % _keping) * 110;
+        final t = faseSplash(ms, awal, awal + 1100, Curves.easeOutCubic);
+        if (t <= 0) continue;
+        final arah = Offset.fromDirection((i + .5) * sudut);
+        canvas.save();
+        final geser = arah * (size.width * .75 * (1 - t));
+        canvas.translate(pusat.dx + geser.dx, pusat.dy + geser.dy);
+        canvas.rotate((i.isEven ? 1.2 : -1.2) * (1 - t));
+        canvas.translate(-pusat.dx, -pusat.dy);
+        canvas.clipPath(
+          Path()
+            ..moveTo(pusat.dx, pusat.dy)
+            ..lineTo(
+              pusat.dx + r * cos(i * sudut),
+              pusat.dy + r * sin(i * sudut),
+            )
+            ..lineTo(
+              pusat.dx + r * cos((i + 1) * sudut),
+              pusat.dy + r * sin((i + 1) * sudut),
+            )
+            ..close(),
+        );
+        canvas.drawPath(logo, Paint()..color = kUnguLogo.withValues(alpha: t));
+        canvas.restore();
+      }
     }
 
     if (kilau > 0 && kilau < 1) {
-      final logo = Path.combine(PathOperation.union, atas, bawah);
       final x = size.width * (2 * kilau - .5);
       canvas.save();
       canvas.clipPath(logo);
@@ -83,5 +89,5 @@ class DeretLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(DeretLogoPainter old) => old.masuk != masuk;
+  bool shouldRepaint(RakitLogoPainter old) => old.masuk != masuk;
 }

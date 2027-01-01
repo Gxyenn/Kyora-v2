@@ -142,7 +142,7 @@ void main() {
     );
     expect(
       find.byWidgetPredicate(
-        (w) => w is CustomPaint && w.painter is DeretLogoPainter,
+        (w) => w is CustomPaint && w.painter is RakitLogoPainter,
       ),
       findsOneWidget,
     );

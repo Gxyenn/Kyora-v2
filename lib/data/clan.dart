@@ -850,7 +850,7 @@ class ClanGachaInfo {
   final Map<String, int> refunds;
 
   /// Peluang per tingkat raritas (persen) dari server.
-  final Map<String, int> rates;
+  final Map<String, num> rates;
 }
 
 class ClanGachaResult {
@@ -1133,7 +1133,7 @@ extension ClanChatApi on CloudApi {
         for (final k in ['C', 'R', 'E', 'L', 'M', 'I']) k: intOf(refundsRaw[k]),
       },
       rates: {
-        for (final e in objectOf(d['rates']).entries) e.key: intOf(e.value),
+        for (final e in objectOf(d['rates']).entries) e.key: num.tryParse('${e.value}') ?? 0,
       },
     );
   }

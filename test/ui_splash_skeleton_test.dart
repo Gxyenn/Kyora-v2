@@ -60,12 +60,12 @@ void main() {
   }
 
   final logo = find.byWidgetPredicate(
-    (w) => w is CustomPaint && w.painter is DeretLogoPainter,
+    (w) => w is CustomPaint && w.painter is RakitLogoPainter,
   );
 
   /// Kemajuan animasi masuk logo (0 = belum muncul, 1 = tuntas).
   double kemajuanLogo(WidgetTester tester) =>
-      (tester.widget<CustomPaint>(logo).painter! as DeretLogoPainter).masuk;
+      (tester.widget<CustomPaint>(logo).painter! as RakitLogoPainter).masuk;
 
   group('splash', () {
     testWidgets('masuk lembut: logo berderet, nama menyusul, keluar memudar', (
