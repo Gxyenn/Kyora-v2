@@ -261,6 +261,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _fill = false,
       _locked = false;
   bool _switching = false, _autoTriggered = false, _disposed = false;
+  bool _mengambilServer = false;
   bool _recovering = false;
   // Pemulihan error per episode, cermin flag Kotlin (remember(mediaId)):
   // muat ulang segar sekali saat HTTP ditolak, lalu coba resolusi lain.
@@ -707,6 +708,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
             stream: stream,
             play: true,
           );
+          if (!silent) _kabariAudioLain(video);
           return;
         }
         if (!mounted || generation != _generation) return;
@@ -757,21 +759,54 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   ) async {
     final audio = _app.audioPilihan;
     if (!data.availableAudio.contains(audio)) return data;
-    final server = data.serverUntukAudio(audio);
-    if (server != null && server.streams.isNotEmpty) return data;
-    final nomor = server?.nomor ?? (audio == 'dub' ? 3 : 1);
-    try {
-      final segar = await _app.catalog.episode(
-        slug,
-        server: nomor,
-        paksaSegar: paksaSegar,
-      );
-      if (segar.streams.isNotEmpty) return segar.denganServerDari(data);
-    } catch (_) {
-      // Tetap pakai data awal.
+    final sudahAda = data.servers.any(
+      (sv) => sv.audio == audio && sv.available && sv.streams.isNotEmpty,
+    );
+    if (sudahAda) return data;
+    for (final nomor in _nomorServerAudio(data, audio)) {
+      try {
+        final segar = await _app.catalog.episode(
+          slug,
+          server: nomor,
+          paksaSegar: paksaSegar,
+        );
+        final gabung = segar.denganServerDari(data);
+        if (gabung.serverUntukAudio(audio)?.streams.isNotEmpty ?? false) {
+          return gabung;
+        }
+      } catch (_) {
+        // Coba server berikutnya; kalau habis, pakai data awal.
+      }
     }
     return data;
   }
+
+  /// Nomor server untuk [audio], urut nomor. Bila API tidak melabeli
+  /// server mana pun, pakai bawaan VelyDocs (3 = dub, 1 = sub).
+  List<int> _nomorServerAudio(EpisodeVideo video, String audio) {
+    final milik = video.servers.where((sv) => sv.audio == audio);
+    if (milik.isEmpty) return [audio == 'dub' ? 3 : 1];
+    return [
+      for (final sv in milik)
+        if (sv.available) sv.nomor,
+    ]..sort();
+  }
+
+  /// Beri tahu bila audio pilihan tidak bisa dipakai di episode ini.
+  void _kabariAudioLain(EpisodeVideo video) {
+    final pilihan = _app.audioPilihan;
+    final aktif = video.audioAktif;
+    if (!mounted || aktif.isEmpty || aktif == pilihan) return;
+    message(
+      context,
+      AppFailure(
+        '${_namaAudio(pilihan)} belum tersedia untuk episode ini, '
+        'memutar ${_namaAudio(aktif)}.',
+      ),
+    );
+  }
+
+  String _namaAudio(String audio) => audio == 'dub' ? 'Dub' : 'Sub';
 
   Duration _resumeUntuk(Episode ep) {
     final previous = _app.entryFor(ep.slug);
@@ -914,15 +949,17 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _switchToStream(
+  /// True bila stream baru benar-benar terpasang.
+  Future<bool> _switchToStream(
     VideoStream stream, {
     EpisodeVideo? video,
     bool saveQuality = false,
     int? saveServer,
+    bool diam = false,
   }) async {
-    if (_loading || _switching || stream.url == _stream?.url) return;
+    if (_loading || _switching || stream.url == _stream?.url) return false;
     final videoBaru = video ?? _video;
-    if (videoBaru == null) return;
+    if (videoBaru == null) return false;
     final lama = _player;
     final position = lama?.value.position ?? Duration.zero;
     final playing = lama?.value.isPlaying ?? true;
@@ -940,14 +977,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final hasil = await _siapkanStream(videoBaru, stream, position, generation);
     if (!mounted || generation != _generation) {
       await hasil.controller?.dispose();
-      return;
+      return false;
     }
     if (hasil.controller == null) {
       // Gagal: playback + posisi lama utuh. Overlay error hanya bila yang
       // lama memang sudah error (tidak ada yang bisa dipertahankan).
       final pesan = hasil.terenkripsi
           ? pesanHlsTerenkripsi
-          : 'Kualitas ini belum bisa diputar.';
+          : 'Pilihan ini belum bisa diputar.';
       if (lama?.value.hasError == true) {
         setState(() {
           _loading = false;
@@ -955,9 +992,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         });
       } else {
         setState(() => _loading = false);
-        message(context, AppFailure('$pesan Tetap di kualitas sebelumnya.'));
+        if (!diam) {
+          message(context, AppFailure('$pesan Tetap di pilihan sebelumnya.'));
+        }
       }
-      return;
+      return false;
     }
     // Hanya kualitas angka terbukti yang diingat; `Auto` (HLS master)
     // tidak menimpa preferensi kualitas pengguna.
@@ -978,6 +1017,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       stream: stream,
       play: playing,
     );
+    return true;
   }
 
   Future<void> _quality(VideoStream stream) async {
@@ -985,67 +1025,81 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     await _switchToStream(stream, saveQuality: true);
   }
 
-  Future<void> _switchServer(int nomor) async {
+  Future<bool> _switchServer(int nomor, {bool diam = false}) async {
     var video = _video;
-    if (video == null || _loading) return;
+    if (video == null || _loading || _mengambilServer) return false;
     var server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
-    if (server != null && !server.available) return;
+    if (server != null && !server.available) return false;
     if (server == null || server.streams.isEmpty) {
       // Stream server lain bisa baru dikirim upstream setelah dipilih
       // lewat `?server=` (VelyDocs v3): ambil ulang episode untuk
       // server itu, bukan menyembunyikan pilihannya.
+      final generation = _generation;
+      final slug = _episode.slug;
+      _mengambilServer = true;
+      setState(() => _switchingLabel = 'Server $nomor');
       try {
-        final segar = await _app.catalog.episode(_episode.slug, server: nomor);
+        final segar = await _app.catalog.episode(slug, server: nomor);
         video = segar.denganServerDari(video);
       } catch (e) {
-        if (mounted) message(context, e);
-        return;
+        if (mounted && !diam) message(context, e);
+        return false;
+      } finally {
+        _mengambilServer = false;
+        if (mounted && generation == _generation) {
+          setState(() => _switchingLabel = null);
+        }
       }
-      if (!mounted || _loading) return;
+      // Episode sudah berganti selagi menunggu: hasilnya dibuang.
+      if (!mounted || generation != _generation || slug != _episode.slug) {
+        return false;
+      }
       server = video.servers.where((sv) => sv.nomor == nomor).firstOrNull;
       if (server == null || server.streams.isEmpty) {
-        if (mounted) {
+        if (!diam) {
           message(
             context,
             const AppFailure('Stream server ini belum tersedia.'),
           );
         }
-        return;
+        return false;
       }
     }
     final next = video.withServer(nomor);
     final stream =
         pilihStreamUntukKualitas(next.streams, _app.quality) ??
         next.streams.first;
-    await _switchToStream(
+    // Ganti server/audio tidak menimpa preferensi kualitas.
+    return _switchToStream(
       stream,
       video: next,
-      saveQuality: true,
       saveServer: nomor,
+      diam: diam,
     );
   }
 
-  /// Pilihan Sub/Dub: pindah ke server ber-audio itu (server 3 untuk
-  /// dub VelyDocs). Pilihan diingat lewat _switchToStream sesudah
-  /// stream barunya terbukti jalan; subtitle mengikuti server baru
-  /// (dub tanpa subtitle tampil tanpa overlay, bukan error).
+  /// Pilihan Sub/Dub: coba tiap server ber-audio itu sampai ada yang
+  /// jalan. Pilihan diingat hanya bila berhasil; subtitle mengikuti
+  /// server baru (dub tanpa subtitle tampil tanpa overlay).
   Future<void> _switchAudio(String audio) async {
     final video = _video;
-    if (video == null || _loading || video.audioAktif == audio) return;
-    final server = video.serverUntukAudio(audio);
-    final nomor = server?.nomor ?? (audio == 'dub' ? 3 : 1);
-    if (server == null && !video.availableAudio.contains(audio)) {
-      message(
-        context,
-        AppFailure(
-          audio == 'dub'
-              ? 'Dub belum tersedia untuk episode ini.'
-              : 'Sub belum tersedia untuk episode ini.',
-        ),
-      );
-      return;
+    if (video == null || _loading || _mengambilServer) return;
+    if (video.audioAktif == audio) return;
+    final slug = _episode.slug;
+    if (video.availableAudio.contains(audio)) {
+      for (final nomor in _nomorServerAudio(video, audio)) {
+        if (await _switchServer(nomor, diam: true)) {
+          unawaited(_app.setAudioPilihan(audio));
+          return;
+        }
+        if (!mounted || slug != _episode.slug) return;
+      }
     }
-    await _switchServer(nomor);
+    if (!mounted) return;
+    message(
+      context,
+      AppFailure('${_namaAudio(audio)} belum bisa diputar untuk episode ini.'),
+    );
   }
 
   /// Opsi kualitas jujur server aktif: HLS master = Auto, varian
@@ -1622,12 +1676,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                       if (_video?.adaPilihanAudio ?? false) ...[
                         const SizedBox(width: 10),
                         _pilGanti(
-                          _video!.audioAktif == 'dub' ? 'Dub' : 'Sub',
+                          _video!.audioAktif.isEmpty
+                              ? 'Audio'
+                              : _namaAudio(_video!.audioAktif),
                           'Audio',
                           (tombol) => _menuPil(tombol, jenis: 'audio'),
                         ),
                       ],
-                      if ((_video?.servers.length ?? 0) > 1) ...[
+                      if ((_video?.serverSeaudio.length ?? 0) > 1) ...[
                         const SizedBox(width: 10),
                         _pilGanti(
                           'S${_video!.selectedServer}',
@@ -1746,7 +1802,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
     final opsi = <OpsiPemutar>[
       if (jenis == 'server')
-        for (final sv in video?.servers ?? const <VideoServer>[])
+        for (final sv in video?.serverSeaudio ?? const <VideoServer>[])
           (
             label: sv.label,
             terpilih: sv.nomor == video?.selectedServer,
@@ -2626,7 +2682,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       if (!mounted) return;
     }
     final streams = _opsiKualitas();
-    final servers = video?.servers ?? const <VideoServer>[];
+    final servers = video?.serverSeaudio ?? const <VideoServer>[];
     tampilPengaturanPemutar(
       context,
       awal: bagian == 'subtitle'

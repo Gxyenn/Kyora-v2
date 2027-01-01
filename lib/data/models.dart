@@ -1315,7 +1315,7 @@ class EpisodeVideo {
     final animeTitle = textOf(animeObj['title']);
     final topSubtitles = parseSubtitleFields(j);
     final servers = <VideoServer>[];
-    final rawServers = objectsOf(j['servers']);
+    final rawServers = _serverNormal(j);
     for (var i = 0; i < rawServers.length; i++) {
       final sv = rawServers[i];
       final serverSubs = parseSubtitleFields(sv);
@@ -1323,7 +1323,7 @@ class EpisodeVideo {
       final provider = textOf(sv['provider'], textOf(sv['name']));
       servers.add(
         VideoServer(
-          nomor: intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']),
+          nomor: intOf(sv['server']),
           name: textOf(sv['name'], 'Server ${i + 1}'),
           provider: provider,
           available:
@@ -1351,12 +1351,17 @@ class EpisodeVideo {
     } else if (audioNormal(mentahAudio).isNotEmpty) {
       audioDariApi.add(audioNormal(mentahAudio));
     }
-    final availableAudio = audioDariApi.isNotEmpty
-        ? audioDariApi
-        : <String>{
-            for (final sv in servers)
-              if (sv.audio.isNotEmpty) sv.audio,
-          }.toList();
+    // Gabungan `available_audio` dan audio server. Audio yang semua
+    // servernya mati tidak ditawarkan.
+    final availableAudio =
+        <String>{
+          ...audioDariApi,
+          for (final sv in servers)
+            if (sv.audio.isNotEmpty) sv.audio,
+        }.where((audio) {
+          final milik = servers.where((sv) => sv.audio == audio);
+          return milik.isEmpty || milik.any((sv) => sv.available);
+        }).toList();
     VideoServer? chosen;
     if (serverChoice != null) {
       for (final sv in servers) {
@@ -1454,23 +1459,74 @@ class EpisodeVideo {
   EpisodeVideo withServer(int nomor) =>
       EpisodeVideo.fromJson(data, serverChoice: nomor);
 
-  /// Episode ini dengan daftar server dilengkapi dari [lain] (server
-  /// episode ini menang per nomor). Dipakai sesudah mengambil
-  /// `?server=3` (dub): response itu bisa hanya membawa server dub,
-  /// padahal pilihan Sub dari response awal harus tetap ada.
+  /// Daftar server mentah dengan nomor pasti. Bila tidak ada server
+  /// yang membawa stream, `streams` tingkat episode adalah milik
+  /// `selected_server`, bukan selalu Server 1.
+  static List<Json> _serverNormal(Json j) {
+    final daftar = objectsOf(j['servers']);
+    final terpilih = intOf(j['selected_server']);
+    final pakaiAtas =
+        parseStreams(j['streams']).isNotEmpty &&
+        daftar.every((sv) => parseStreams(sv['streams']).isEmpty);
+    final hasil = <Json>[];
+    for (var i = 0; i < daftar.length; i++) {
+      final nomor = intOf(daftar[i]['server']) == 0
+          ? i + 1
+          : intOf(daftar[i]['server']);
+      hasil.add({
+        ...daftar[i],
+        'server': nomor,
+        if (pakaiAtas && nomor == terpilih) 'streams': j['streams'],
+      });
+    }
+    return hasil;
+  }
+
+  /// Server mentah yang berdiri sendiri: stream, subtitle, dan header
+  /// tingkat episode asalnya ditempelkan, supaya sesudah digabung Sub
+  /// tidak mewarisi milik response Dub (atau sebaliknya).
+  Map<int, Json> _serverMandiri() {
+    final hasil = <int, Json>{};
+    for (final sv in _serverNormal(data)) {
+      final nomor = intOf(sv['server']);
+      final salinan = <String, dynamic>{...sv};
+      if (parseStreams(sv['streams']).isEmpty &&
+          nomor == intOf(data['selected_server']) &&
+          parseStreams(data['streams']).isNotEmpty) {
+        salinan['streams'] = data['streams'];
+      }
+      if (!kunciSubtitle.any(sv.containsKey)) {
+        final warisan = <String, dynamic>{
+          for (final k in kunciSubtitle)
+            if (data[k] != null) k: data[k],
+        };
+        salinan.addAll(
+          warisan.isEmpty ? {'subtitles': <dynamic>[]} : warisan,
+        );
+      }
+      if (parseHeaders(sv['headers']).isEmpty &&
+          data['stream_headers'] != null) {
+        salinan['headers'] = data['stream_headers'];
+      }
+      hasil[nomor] = salinan;
+    }
+    return hasil;
+  }
+
+  /// Episode ini dengan daftar server dilengkapi dari [lain]. Per nomor,
+  /// server episode ini menang, kecuali ia datang tanpa stream sedangkan
+  /// [lain] punya. Dipakai sesudah mengambil `?server=3` (dub).
   EpisodeVideo denganServerDari(EpisodeVideo lain) {
-    List<Json> mentah(EpisodeVideo v) => objectsOf(v.data['servers']);
-    int nomorDari(Json sv, int i) =>
-        intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']);
-    final gabung = <int, Json>{};
-    final dariLain = mentah(lain);
-    for (var i = 0; i < dariLain.length; i++) {
-      gabung[nomorDari(dariLain[i], i)] = dariLain[i];
-    }
-    final dariIni = mentah(this);
-    for (var i = 0; i < dariIni.length; i++) {
-      gabung[nomorDari(dariIni[i], i)] = dariIni[i];
-    }
+    final gabung = lain._serverMandiri();
+    _serverMandiri().forEach((nomor, sv) {
+      final lama = gabung[nomor];
+      final pakaiLama =
+          lama != null &&
+          sv['available'] != false &&
+          parseStreams(sv['streams']).isEmpty &&
+          parseStreams(lama['streams']).isNotEmpty;
+      if (!pakaiLama) gabung[nomor] = sv;
+    });
     final audio = <String>{...availableAudio, ...lain.availableAudio};
     return EpisodeVideo.fromJson({
       ...data,
@@ -1480,6 +1536,13 @@ class EpisodeVideo {
       'available_audio': audio.toList(),
     }, serverChoice: selectedServer);
   }
+
+  /// Server untuk menu: hanya yang audionya sama dengan yang sedang
+  /// diputar (pindah audio lewat menu Audio).
+  List<VideoServer> get serverSeaudio => [
+    for (final sv in servers)
+      if (audioAktif.isEmpty || sv.audio.isEmpty || sv.audio == audioAktif) sv,
+  ];
 
   List<SubtitleTrack> subtitlesFor(VideoStream? stream) =>
       (stream != null && stream.subtitles.isNotEmpty)
@@ -1580,14 +1643,25 @@ int peringkatKualitas(String? kualitas) {
 /// Semua stream episode untuk unduhan — port `KyoraDownloads.semuaStream`
 /// Kotlin: server tersedia diurutkan kedekatan ke server utama, header
 /// server dipakai bila stream tidak membawa header sendiri, non-HLS dulu.
-/// Server dengan [audio] pilihan (sub/dub) didahulukan sebagai sumber,
-/// server lain tetap jadi cadangan sesudahnya.
+/// Bila ada stream ber-[audio] pilihan (sub/dub), server audio lawannya
+/// tidak ikut, supaya unduhan Dub tidak diam-diam jadi Sub.
 List<VideoStream> semuaStreamUnduh(
   EpisodeVideo ep,
   int serverUtama, {
   String? audio,
 }) {
-  final server = [...ep.servers.where((sv) => sv.available)]
+  final adaAudio =
+      audio != null &&
+      audio.isNotEmpty &&
+      ep.servers.any(
+        (sv) => sv.available && sv.audio == audio && sv.streams.isNotEmpty,
+      );
+  final server = [
+    ...ep.servers.where(
+      (sv) =>
+          sv.available && (!adaAudio || sv.audio.isEmpty || sv.audio == audio),
+    ),
+  ]
     ..sort((a, b) {
       if (audio != null && audio.isNotEmpty) {
         final aa = a.audio == audio ? 0 : 1;

@@ -143,6 +143,47 @@ void main() {
     });
   });
 
+  group('dub: gabung server dan unduhan', () {
+    test('sub tidak mewarisi subtitle response dub sesudah digabung', () {
+      final awal = EpisodeVideo.fromJson(payloadEpisode());
+      final dub = EpisodeVideo.fromJson({
+        'selected_server': 3,
+        'streams': [
+          {'type': 'm3u8', 'url': 'https://cdn.test/dub/m.m3u8'},
+        ],
+        'servers': [
+          {'server': 1, 'audio': 'sub', 'streams': <dynamic>[]},
+          {'server': 3, 'audio': 'dub'},
+        ],
+      });
+      expect(dub.selectedServer, 3);
+      expect(dub.audioAktif, 'dub');
+      final gabung = dub.denganServerDari(awal);
+      expect(gabung.audioAktif, 'dub');
+      expect(gabung.subtitles, isEmpty);
+      for (final nomor in [1, 2]) {
+        expect(gabung.withServer(nomor).streams, isNotEmpty);
+        expect(gabung.withServer(nomor).subtitles, hasLength(1));
+      }
+    });
+
+    test('server dub mati tidak ditawarkan', () {
+      final payload = payloadEpisode();
+      ((payload['servers'] as List)[2] as Map)['available'] = false;
+      expect(EpisodeVideo.fromJson(payload).adaPilihanAudio, isFalse);
+    });
+
+    test('unduhan dan menu server mengikuti audio', () {
+      final video = EpisodeVideo.fromJson(payloadEpisode());
+      expect(
+        semuaStreamUnduh(video, 3, audio: 'dub').map((s) => s.url),
+        ['https://cdn.test/dub/m.m3u8'],
+      );
+      expect(video.serverSeaudio.map((s) => s.nomor), [1, 2]);
+      expect(video.withServer(3).serverSeaudio.map((s) => s.nomor), [3]);
+    });
+  });
+
   group('kualitas jujur', () {
     test('label 1080p API untuk master HLS menjadi Auto', () {
       final video = EpisodeVideo.fromJson(payloadEpisode());
