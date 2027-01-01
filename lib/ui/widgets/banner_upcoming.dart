@@ -101,6 +101,7 @@ class _BannerUpcomingCarouselState extends State<BannerUpcomingCarousel> {
 
   @override
   Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
       SizedBox(
         height: tinggiBannerUpcoming,

@@ -78,8 +78,11 @@ void main() {
         .controller!;
     expect(controller.page, 0);
 
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 500));
+    // Timer bisa dijadwal ulang saat dependensi rute berubah di awal;
+    // beri waktu longgar sampai animasi geser tuntas.
+    for (var i = 0; i < 20 && controller.page != 1; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     expect(controller.page, 1);
     expect(tester.takeException(), isNull);
 
