@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../kyora_icons.dart';
 import 'warna_nama.dart';
 import 'mode_ringan.dart';
+import 'jam_hias.dart';
 import 'efek_ketuk.dart';
 
 /// Tag peran rakitan bebas — port `DevTag.kt` + `LencanaPeran`/`warnaCentang`
@@ -536,16 +537,15 @@ class TagUserBanner extends StatefulWidget {
   State<TagUserBanner> createState() => _TagUserBannerState();
 }
 
-class _TagUserBannerState extends State<TagUserBanner>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
+class _TagUserBannerState extends State<TagUserBanner> {
+  late final PutaranHemat _c = PutaranHemat(
     duration: const Duration(milliseconds: 6000),
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _c.senyap = !TickerMode.of(context);
     final jalan = widget.animasi && hiasanBergerak(context);
     if (jalan && !_c.isAnimating) {
       _c.repeat();
@@ -565,44 +565,46 @@ class _TagUserBannerState extends State<TagUserBanner>
     final gaya = widget.gaya;
     final tinggi = widget.fontSize + 7;
     final padUjung = tinggi * gaya.bentuk.padUjung;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, child) {
-        final t = _c.isAnimating ? _c.value : .08;
-        return CustomPaint(painter: _PitaPainter(gaya, t), child: child);
-      },
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(7 + padUjung, 2, 7 + padUjung, 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (gaya.ikon.ikon case final ikon?) ...[
-              Icon(ikon, size: widget.fontSize + 1.5, color: Colors.white),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                widget.teks,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: widget.fontSize,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .5,
-                  height: 1.2,
-                  shadows: const [
-                    Shadow(
-                      color: Color(0x8C000000),
-                      offset: Offset(0, 1.5),
-                      blurRadius: 4,
-                    ),
-                  ],
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final t = _c.isAnimating ? _c.value : .08;
+          return CustomPaint(painter: _PitaPainter(gaya, t), child: child);
+        },
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(7 + padUjung, 2, 7 + padUjung, 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (gaya.ikon.ikon case final ikon?) ...[
+                Icon(ikon, size: widget.fontSize + 1.5, color: Colors.white),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  widget.teks,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: widget.fontSize,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .5,
+                    height: 1.2,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x8C000000),
+                        offset: Offset(0, 1.5),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

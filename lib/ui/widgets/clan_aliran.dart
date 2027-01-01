@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'mode_ringan.dart';
+import 'jam_hias.dart';
 
 /// Detak 0..1 berulang untuk warna bergerak Clan. Diam bila animasi
 /// dimatikan di perangkat atau lewat [aktif].
@@ -21,10 +22,8 @@ class DetakClan extends StatefulWidget {
   State<DetakClan> createState() => _DetakClanState();
 }
 
-class _DetakClanState extends State<DetakClan>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _jam = AnimationController(
-    vsync: this,
+class _DetakClanState extends State<DetakClan> {
+  late final PutaranHemat _jam = PutaranHemat(
     duration: widget.durasi,
     value: .12,
   );
@@ -40,6 +39,7 @@ class _DetakClanState extends State<DetakClan>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _jam.senyap = !TickerMode.of(context);
     if (DetakClan.aktif && hiasanBergerak(context)) {
       if (!_jam.isAnimating) _jam.repeat();
     } else {

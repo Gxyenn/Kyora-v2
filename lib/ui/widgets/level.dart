@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'clan_badge.dart';
 import '../kyora_icons.dart';
 import 'mode_ringan.dart';
+import 'jam_hias.dart';
 import 'efek_ketuk.dart';
 
 /// Level & XP — port `XpStore.kt` + `Level.kt`: 1.000 XP = 1 level, mulai Lv.1.
@@ -154,13 +155,13 @@ class _Fase extends StatefulWidget {
   State<_Fase> createState() => _FaseState();
 }
 
-class _FaseState extends State<_Fase> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
+class _FaseState extends State<_Fase> {
+  late final PutaranHemat _c = PutaranHemat(
     duration: const Duration(milliseconds: 3600),
   );
 
   void _atur() {
+    _c.senyap = !TickerMode.of(context);
     final jalan = widget.aktif && hiasanBergerak(context);
     if (jalan && !_c.isAnimating) {
       _c.repeat();

@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'mode_ringan.dart';
+import 'jam_hias.dart';
 
 /// Katalog Warna Nama gacha, disalin dari WarnaNama.kt Kyora Kotlin.
 const katalogWarnaNama = <String, (String, List<Color>)>{
@@ -300,13 +300,12 @@ class NamaWarna extends StatefulWidget {
   State<NamaWarna> createState() => _NamaWarnaState();
 }
 
-class _NamaWarnaState extends State<NamaWarna>
-    with SingleTickerProviderStateMixin {
+class _NamaWarnaState extends State<NamaWarna> {
   /// Jam monotonik bersama semua nama: fase tetap sinkron antar nama
   /// tanpa membaca jam dinding.
   static final Stopwatch _jamMonotonik = Stopwatch()..start();
 
-  late final Ticker _ticker = createTicker(_detak);
+  bool _terdaftar = false;
   int _langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
 
   bool get _bergerak =>
@@ -315,7 +314,7 @@ class _NamaWarnaState extends State<NamaWarna>
       hiasanBergerak(context);
 
   /// Hanya rebuild saat langkah 30fps dari jam monotonik berubah.
-  void _detak(Duration _) {
+  void _detak() {
     final langkah = langkahFaseWarnaNama(_jamMonotonik.elapsed);
     if (langkah != _langkah && mounted) {
       setState(() => _langkah = langkah);
@@ -323,10 +322,13 @@ class _NamaWarnaState extends State<NamaWarna>
   }
 
   void _sinkronTicker() {
-    if (_bergerak && !_ticker.isActive) {
-      _ticker.start();
-    } else if (!_bergerak && _ticker.isActive) {
-      _ticker.stop();
+    final perlu = _bergerak && TickerMode.of(context);
+    if (perlu == _terdaftar) return;
+    _terdaftar = perlu;
+    if (perlu) {
+      DenyutHias.daftar(_detak);
+    } else {
+      DenyutHias.lepas(_detak);
     }
   }
 
@@ -344,7 +346,7 @@ class _NamaWarnaState extends State<NamaWarna>
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_terdaftar) DenyutHias.lepas(_detak);
     super.dispose();
   }
 
@@ -420,9 +422,11 @@ class _NamaWarnaState extends State<NamaWarna>
     // dinding: tidak melompat saat jam sistem berubah dan rebuild dibatasi
     // 30x/detik berapa pun refresh rate layar.
     final berlalu = Duration(microseconds: _langkah * 1000000 ~/ 30);
-    return lapis(
-      faseWarnaNama(berlalu, timing.alirMs),
-      faseWarnaNama(berlalu, timing.kilapMs),
+    return RepaintBoundary(
+      child: lapis(
+        faseWarnaNama(berlalu, timing.alirMs),
+        faseWarnaNama(berlalu, timing.kilapMs),
+      ),
     );
   }
 }

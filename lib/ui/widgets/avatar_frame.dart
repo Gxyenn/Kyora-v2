@@ -14,6 +14,7 @@ import 'common.dart';
 import 'tag_user.dart';
 import 'verified_badge.dart';
 import 'mode_ringan.dart';
+import 'jam_hias.dart';
 
 part 'avatar_frame_gacha.dart';
 part 'avatar_frame_legendaris.dart';
@@ -313,10 +314,8 @@ class FramedAvatar extends StatefulWidget {
   State<FramedAvatar> createState() => _FramedAvatarState();
 }
 
-class _FramedAvatarState extends State<FramedAvatar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _clock = AnimationController(
-    vsync: this,
+class _FramedAvatarState extends State<FramedAvatar> {
+  late final PutaranHemat _clock = PutaranHemat(
     duration: const Duration(seconds: 8),
   );
 
@@ -335,6 +334,7 @@ class _FramedAvatarState extends State<FramedAvatar>
   /// Bingkai beranimasi di semua ukuran (Kotlin tidak pernah mematikannya
   /// untuk daftar); hanya diam bila animasi sistem dimatikan.
   void _sync() {
+    _clock.senyap = !TickerMode.of(context);
     final move = frameById(widget.frameId) != null && hiasanBergerak(context);
     if (!move) {
       _clock.stop();

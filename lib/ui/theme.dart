@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'widgets/jam_hias.dart';
 import 'widgets/mode_ringan.dart';
 
 /// Satu aksen Kyora — port dari `ui/theme/StyleStore.kt` (8 tema, semua gratis).
@@ -742,28 +744,29 @@ class _HujanSalju extends StatefulWidget {
   State<_HujanSalju> createState() => _HujanSaljuState();
 }
 
-class _HujanSaljuState extends State<_HujanSalju>
-    with SingleTickerProviderStateMixin {
+class _HujanSaljuState extends State<_HujanSalju> {
   final ValueNotifier<double> _detik = ValueNotifier(0);
-  late final Ticker _ticker = createTicker((lewat) {
-    // Salju jatuh pelan: ~20fps sudah mulus dan jauh lebih hemat.
-    final detik = lewat.inMicroseconds / 1000000;
-    if (detik < _detik.value || detik - _detik.value >= .05) {
-      _detik.value = detik;
-    }
-  });
+  bool _terdaftar = false;
+
+  void _maju() =>
+      _detik.value += DenyutHias.jeda.inMicroseconds / 1000000;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final diam = !hiasanBergerak(context);
-    if (diam && _ticker.isActive) _ticker.stop();
-    if (!diam && !_ticker.isActive) _ticker.start();
+    final perlu = hiasanBergerak(context) && TickerMode.of(context);
+    if (perlu == _terdaftar) return;
+    _terdaftar = perlu;
+    if (perlu) {
+      DenyutHias.daftar(_maju);
+    } else {
+      DenyutHias.lepas(_maju);
+    }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    if (_terdaftar) DenyutHias.lepas(_maju);
     _detik.dispose();
     super.dispose();
   }
@@ -1149,16 +1152,29 @@ class _GrainLatar extends CustomPainter {
       return benih / 0x7FFFFFFF;
     }
 
-    final terang = Paint()..color = Colors.white.withValues(alpha: .022);
-    final gelap = Paint()..color = Colors.black.withValues(alpha: .026);
     final jumlah = (size.width * size.height / 650).round().clamp(300, 2200);
+    // Titik dikumpulkan dulu: 2 panggilan gambar, bukan ribuan per frame.
+    final separuh = (jumlah + 1) ~/ 2;
+    final terang = Float32List(separuh * 2);
+    final gelap = Float32List((jumlah - separuh) * 2);
     for (var i = 0; i < jumlah; i++) {
-      canvas.drawCircle(
-        Offset(acak() * size.width, acak() * size.height),
-        .6,
-        i.isEven ? terang : gelap,
-      );
+      final titik = i.isEven ? terang : gelap;
+      titik[i ~/ 2 * 2] = acak() * size.width;
+      titik[i ~/ 2 * 2 + 1] = acak() * size.height;
     }
+    final pena = Paint()
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawRawPoints(
+      PointMode.points,
+      terang,
+      pena..color = Colors.white.withValues(alpha: .022),
+    );
+    canvas.drawRawPoints(
+      PointMode.points,
+      gelap,
+      pena..color = Colors.black.withValues(alpha: .026),
+    );
   }
 
   @override

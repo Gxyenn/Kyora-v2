@@ -218,10 +218,17 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
     halamanLuringAktif.addListener(_jadwalEvaluasi);
     permintaanMuatUlang.addListener(_ulangSplash);
     unawaited(_cekOffline());
-    _timerOffline = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => unawaited(_cekOffline()),
-    );
+    // Saat normal cukup tiap 10 dtk supaya radio tidak terus terbangun;
+    // begitu ada kegagalan, diperiksa tiap 2 dtk.
+    var detak = 0;
+    _timerOffline = Timer.periodic(const Duration(seconds: 2), (_) {
+      final status = WidgetsBinding.instance.lifecycleState;
+      if (status != null && status != AppLifecycleState.resumed) return;
+      detak++;
+      if (_offline || _gagalBeruntun > 0 || detak % 5 == 0) {
+        unawaited(_cekOffline());
+      }
+    });
   }
 
   @override
