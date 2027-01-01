@@ -379,6 +379,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+            // Banner Akan Rilis tepat di bawah banner terbaru (hero),
+            // hanya mode anime. Rail Akan Rilis dihapus atas permintaan
+            // pengguna karena banner ini sudah mewakilinya; Lihat Semua
+            // tetap membuka daftar upcoming penuh.
+            if (app.contentMode == 'anime' &&
+                (bannerUpcoming.isNotEmpty || memuatUpcoming)) ...[
+              const SizedBox(height: K.space16),
+              _JudulSeksi(
+                'Akan Rilis Tahun Ini',
+                pad: pad,
+                onTap: () => openPage(
+                  context,
+                  const CatalogScreen(
+                    action: 'upcoming',
+                    title: 'Akan Rilis Tahun Ini',
+                  ),
+                ),
+              ),
+              const SizedBox(height: K.space12),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: bannerUpcoming.isNotEmpty
+                    ? BannerUpcomingCarousel(
+                        items: bannerUpcoming,
+                        tahun: _tahunUpcoming,
+                        onOpen: _open,
+                      )
+                    : const SkeletonBannerUpcoming(),
+              ),
+            ],
             const SizedBox(height: K.space12),
             MasukHalus(
               urutan: 3,
@@ -415,24 +445,6 @@ class _HomeScreenState extends State<HomeScreen> {
               onGenre: _openGenre,
               onSemua: _genres.isEmpty ? null : _showAllGenres,
             ),
-            // Banner upcoming hanya mode anime. Saat memuat tampil
-            // skeleton seukuran aslinya; kosong/gagal sesudah semua
-            // percobaan banner disembunyikan dan rail Akan Rilis di
-            // bawah yang menampilkan statusnya, supaya tidak dobel.
-            if (app.contentMode == 'anime' &&
-                (bannerUpcoming.isNotEmpty || memuatUpcoming)) ...[
-              const SizedBox(height: K.space24),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                child: bannerUpcoming.isNotEmpty
-                    ? BannerUpcomingCarousel(
-                        items: bannerUpcoming,
-                        tahun: _tahunUpcoming,
-                        onOpen: _open,
-                      )
-                    : const SkeletonBannerUpcoming(),
-              ),
-            ],
             const SizedBox(height: K.space24),
             _JudulSeksi(
               'Update Terbaru',
@@ -462,40 +474,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpen: _open,
                 berkartu: true,
               ),
-            if (app.contentMode == 'anime') ...[
-              const SizedBox(height: K.space24),
-              _JudulSeksi(
-                'Akan Rilis Tahun Ini',
-                pad: pad,
-                onTap: () => openPage(
-                  context,
-                  const CatalogScreen(
-                    action: 'upcoming',
-                    title: 'Akan Rilis Tahun Ini',
-                  ),
-                ),
-              ),
-              const SizedBox(height: K.space12),
-              if ((_loadingUpcoming || _mencobaLagi) && _upcoming.isEmpty)
-                _SkeletonRail(pad: pad)
-              else if (_errorUpcoming != null && _upcoming.isEmpty)
-                StatusPanel(
-                  title: _errorUpcoming!,
-                  onRetry: () => _load(refresh: true),
-                )
-              else if (_upcoming.isEmpty)
-                StatusPanel(
-                  title: 'Belum ada anime upcoming tahun ini',
-                  icon: KyoraIcons.movieCreation,
-                  onRetry: () => _load(refresh: true),
-                )
-              else
-                AnimeRail(
-                  _upcoming.take(18).toList(),
-                  onOpen: _open,
-                  berkartu: true,
-                ),
-            ],
             const SizedBox(height: K.space24),
             _JudulSeksi(
               'Selesai Tayang',
