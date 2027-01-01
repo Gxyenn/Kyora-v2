@@ -14,6 +14,7 @@ import '../../data/hls_unduh.dart';
 import '../../data/models.dart';
 import '../../data/playlist_hls.dart';
 import '../../data/subtitle_loader.dart';
+import '../../state/pemutar_musik.dart';
 import '../../data/subtitle_parser.dart';
 import '../../state/app_state.dart';
 import '../../state/kyroom_session.dart';
@@ -340,6 +341,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     }
     _episode = widget.initialEpisode;
     _speed = _app.playbackSpeed;
+    unawaited(PemutarMusik.instance.jeda());
     WidgetsBinding.instance.addObserver(this);
     final session = MiniPlayerSession.instance;
     final reused = _ditolakKyroom
@@ -525,8 +527,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       unawaited(
         SystemControls.isInPip().then((diPip) {
           if (diPip || _sedangMasukPip || _disposed) return;
-          _lanjutSaatBalik =
-              _inginMain && (_player?.value.isPlaying ?? false);
+          _lanjutSaatBalik = _inginMain && (_player?.value.isPlaying ?? false);
           _inginMain = false;
           _player?.pause();
           _sinkronPlatform(paksa: true);
@@ -661,12 +662,12 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 .timeout(
                   const Duration(seconds: 30),
                   onTimeout: () => throw const AppFailure(
-                    'The episode took too long to load. Try again.',
+                    'Episode terlalu lama dimuat. Coba lagi.',
                   ),
                 )
           : await _app.catalog.episode(ep.slug, paksaSegar: paksaSegar);
       if (!mounted || generation != _generation) return;
-      data = await _dataUntukAudioPilihan(data, ep.slug);
+      data = await _dataUntukAudioPilihan(data, ep.slug, paksaSegar);
       if (!mounted || generation != _generation) return;
       if (data.streams.isEmpty) {
         if (mounted) {
@@ -689,24 +690,22 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       final videoBaru = picked.$1;
       final selected = picked.$2 ?? videoBaru.streams.first;
       final resume = resumeOverride ?? _resumeUntuk(ep);
-      final ordered = <VideoStream>[
-        selected,
-        ...videoBaru.streams.where((s) => !identical(s, selected)),
+      // Server terpilih dulu, lalu server cadangan dari API.
+      final ordered = <(EpisodeVideo, VideoStream)>[
+        (videoBaru, selected),
+        for (final s in videoBaru.streams)
+          if (!identical(s, selected)) (videoBaru, s),
+        ...cadanganServer(videoBaru),
       ];
       var semuaTerenkripsi = true;
       String? deskripsiTerakhir;
-      for (final stream in ordered) {
-        final hasil = await _siapkanStream(
-          videoBaru,
-          stream,
-          resume,
-          generation,
-        );
+      for (final (video, stream) in ordered) {
+        final hasil = await _siapkanStream(video, stream, resume, generation);
         if (hasil.controller != null) {
           _pasangController(
             ep: ep,
             controller: hasil.controller!,
-            video: videoBaru,
+            video: video,
             stream: stream,
             play: true,
           );
@@ -756,6 +755,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   Future<EpisodeVideo> _dataUntukAudioPilihan(
     EpisodeVideo data,
     String slug,
+    bool paksaSegar,
   ) async {
     final audio = _app.audioPilihan;
     if (!data.availableAudio.contains(audio)) return data;
@@ -763,7 +763,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     if (server != null && server.streams.isNotEmpty) return data;
     final nomor = server?.nomor ?? (audio == 'dub' ? 3 : 1);
     try {
-      final segar = await _app.catalog.episode(slug, server: nomor);
+      final segar = await _app.catalog.episode(
+        slug,
+        server: nomor,
+        paksaSegar: paksaSegar,
+      );
       if (segar.streams.isNotEmpty) return segar.denganServerDari(data);
     } catch (_) {
       // Tetap pakai data awal.
@@ -993,10 +997,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       // lewat `?server=` (VelyDocs v3): ambil ulang episode untuk
       // server itu, bukan menyembunyikan pilihannya.
       try {
-        final segar = await _app.catalog.episode(
-          _episode.slug,
-          server: nomor,
-        );
+        final segar = await _app.catalog.episode(_episode.slug, server: nomor);
         video = segar.denganServerDari(video);
       } catch (e) {
         if (mounted) message(context, e);
@@ -1103,6 +1104,22 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         _recovering = true;
         unawaited(
           _switchToStream(lain).whenComplete(() => _recovering = false),
+        );
+        return;
+      }
+      final video = _video;
+      final cadangan = video == null
+          ? null
+          : cadanganServer(
+              video,
+            ).where((c) => !_urlDicoba.contains(c.$2.url)).firstOrNull;
+      if (cadangan != null) {
+        _recovering = true;
+        unawaited(
+          _switchToStream(
+            cadangan.$2,
+            video: cadangan.$1,
+          ).whenComplete(() => _recovering = false),
         );
         return;
       }
@@ -1486,8 +1503,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   /// Durasi transisi fill/fit: smooth dan calm, mati di PiP dan
   /// bila animasi sistem dimatikan.
-  Duration get _durasiSkala =>
-      _inPip || MediaQuery.disableAnimationsOf(context)
+  Duration get _durasiSkala => _inPip || MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 420);
 
@@ -1499,8 +1515,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     ),
     duration: _durasiSkala,
     curve: Curves.easeOutCubic,
-    builder: (_, rasio, child) =>
-        AspectRatio(aspectRatio: rasio, child: child),
+    builder: (_, rasio, child) => AspectRatio(aspectRatio: rasio, child: child),
     child: _playerArea(),
   );
 
@@ -2244,36 +2259,32 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                                         ? 'Jeda'
                                         : 'Putar',
                                     child: Material(
-                                        color: Colors.transparent,
-                                        shape: const CircleBorder(),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: InkWell(
-                                          onTap: _togglePlay,
-                                          child: Container(
-                                            width: 64,
-                                            height: 64,
-                                            decoration: const BoxDecoration(
-                                              color: Colors.white,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Center(
-                                              child: buffering
-                                                  ? const LoadingVideo(
-                                                      size: 40,
-                                                    )
-                                                  : IkonBerganti(
-                                                      icon:
-                                                          value?.isPlaying ==
-                                                              true
-                                                          ? KyoraIcons.pause
-                                                          : KyoraIcons
-                                                                .playArrow,
-                                                      color: Colors.black,
-                                                      size: 27,
-                                                    ),
-                                            ),
+                                      color: Colors.transparent,
+                                      shape: const CircleBorder(),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: _togglePlay,
+                                        child: Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Center(
+                                            child: buffering
+                                                ? const LoadingVideo(size: 40)
+                                                : IkonBerganti(
+                                                    icon:
+                                                        value?.isPlaying == true
+                                                        ? KyoraIcons.pause
+                                                        : KyoraIcons.playArrow,
+                                                    color: Colors.black,
+                                                    size: 27,
+                                                  ),
                                           ),
                                         ),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 30),
@@ -2366,8 +2377,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                           unawaited(
                             _seekTo(
                               Duration(
-                                milliseconds: (aktif.$2.selesai * 1000)
-                                    .round(),
+                                milliseconds: (aktif.$2.selesai * 1000).round(),
                               ),
                               sample: false,
                             ),
@@ -2407,37 +2417,37 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                         ? const SizedBox.shrink()
                         : Container(
                             key: ValueKey(_aspectBadge),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: K.sheetSurface.withValues(alpha: .92),
-                                borderRadius: BorderRadius.circular(50),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 8,
-                                children: [
-                                  const Icon(
-                                    KyoraIcons.aspectRatio,
-                                    size: 15,
-                                    color: Colors.white,
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      _aspectBadge!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: K.sheetSurface.withValues(alpha: .92),
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                const Icon(
+                                  KyoraIcons.aspectRatio,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    _aspectBadge!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
+                            ),
                           ),
                   ),
                 ),
@@ -2669,9 +2679,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 (
                   label: sv.label,
                   terpilih: sv.nomor == video?.selectedServer,
-                  onTap: sv.available
-                      ? () => _switchServer(sv.nomor)
-                      : null,
+                  onTap: sv.available ? () => _switchServer(sv.nomor) : null,
                 ),
             ],
           ),
@@ -2849,16 +2857,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     // Stream langsung dari semua server lebih dulu: `downloads[]` v3
     // berisi halaman host (mis. pixeldrain.com/u/…), bukan berkas,
     // jadi hanya cadangan bila tidak ada stream sama sekali.
-    final sorted = semuaStreamUnduh(
-      video,
-      video.selectedServer,
-      audio: video.audioAktif,
-    )
-      ..sort(
-        (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
-          angkaKualitasStream(a) ?? 0,
-        ),
-      );
+    final sorted =
+        semuaStreamUnduh(video, video.selectedServer, audio: video.audioAktif)
+          ..sort(
+            (a, b) => (angkaKualitasStream(b) ?? 0).compareTo(
+              angkaKualitasStream(a) ?? 0,
+            ),
+          );
     for (final stream in sorted) {
       (hasil[stream.quality] ??= []).add(
         DownloadSource(

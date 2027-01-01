@@ -255,23 +255,24 @@ class Anime {
           'comic',
         }.contains(textOf(json['type']).toLowerCase()) ||
         textOf(json['latest_chapter_slug']).isNotEmpty;
-    for (final k in komik
-        ? const [
-            'updated',
-            'updated_at',
-            'aired',
-            'released',
-            'release_date',
-            'start_date',
-          ]
-        : const [
-            'aired',
-            'released',
-            'release_date',
-            'start_date',
-            'updated',
-            'updated_at',
-          ]) {
+    for (final k
+        in komik
+            ? const [
+                'updated',
+                'updated_at',
+                'aired',
+                'released',
+                'release_date',
+                'start_date',
+              ]
+            : const [
+                'aired',
+                'released',
+                'release_date',
+                'start_date',
+                'updated',
+                'updated_at',
+              ]) {
       final v = textOf(json[k]);
       if (v.isNotEmpty) return v.split(' s/d').first.trim();
     }
@@ -924,10 +925,7 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
   void tambah(Json s, {String langPaksa = '', String labelPaksa = ''}) {
     final url = textOf(
       s['url'],
-      textOf(
-        s['file'],
-        textOf(s['src'], textOf(s['link'], textOf(s['path']))),
-      ),
+      textOf(s['file'], textOf(s['src'], textOf(s['link'], textOf(s['path'])))),
     );
     if (url.isEmpty || !seen.add(url)) return;
     final kind = textOf(s['kind'], textOf(s['type'])).toLowerCase();
@@ -1023,7 +1021,11 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
       // Peta bahasa -> url/objek, mis. {"id": "https://.../id.vtt"}.
       j.forEach((k, isi) {
         if (isi is String && isi.startsWith('http')) {
-          tambah({'url': isi}, langPaksa: k.toString(), labelPaksa: k.toString());
+          tambah(
+            {'url': isi},
+            langPaksa: k.toString(),
+            labelPaksa: k.toString(),
+          );
         } else if (isi is Map) {
           tambah(objectOf(isi), langPaksa: k.toString());
         }
@@ -1114,16 +1116,15 @@ class VideoStream {
     String? url,
     String? quality,
     Map<String, String>? headers,
-  }) =>
-      VideoStream._(
-        url: url ?? this.url,
-        quality: quality ?? this.quality,
-        type: type,
-        resolution: resolution,
-        headers: headers ?? this.headers,
-        provider: provider,
-        subtitles: subtitles,
-      );
+  }) => VideoStream._(
+    url: url ?? this.url,
+    quality: quality ?? this.quality,
+    type: type,
+    resolution: resolution,
+    headers: headers ?? this.headers,
+    provider: provider,
+    subtitles: subtitles,
+  );
 
   bool get isHls {
     final lower = url.toLowerCase();
@@ -1208,8 +1209,7 @@ class SkipTimes {
       for (final key in keys) {
         final r = objectOf(j[key]);
         if (r.isEmpty) continue;
-        final a =
-            double.tryParse('${r['start'] ?? r['mulai']}') ?? -1;
+        final a = double.tryParse('${r['start'] ?? r['mulai']}') ?? -1;
         final b = double.tryParse('${r['end'] ?? r['selesai']}') ?? -1;
         if (a >= 0 && b > a) return RentangSkip(a, b);
       }
@@ -1217,8 +1217,7 @@ class SkipTimes {
     }
 
     final ep = objectOf(j['episode']);
-    final durasi =
-        double.tryParse('${j['duration'] ?? ep['duration']}') ?? 0;
+    final durasi = double.tryParse('${j['duration'] ?? ep['duration']}') ?? 0;
     return SkipTimes(
       op: range(const ['intro', 'op']),
       ed: range(const ['outro', 'ed']),
@@ -1473,16 +1472,13 @@ class EpisodeVideo {
       gabung[nomorDari(dariIni[i], i)] = dariIni[i];
     }
     final audio = <String>{...availableAudio, ...lain.availableAudio};
-    return EpisodeVideo.fromJson(
-      {
-        ...data,
-        'servers': [
-          for (final nomor in gabung.keys.toList()..sort()) gabung[nomor],
-        ],
-        'available_audio': audio.toList(),
-      },
-      serverChoice: selectedServer,
-    );
+    return EpisodeVideo.fromJson({
+      ...data,
+      'servers': [
+        for (final nomor in gabung.keys.toList()..sort()) gabung[nomor],
+      ],
+      'available_audio': audio.toList(),
+    }, serverChoice: selectedServer);
   }
 
   List<SubtitleTrack> subtitlesFor(VideoStream? stream) =>
@@ -1747,6 +1743,26 @@ List<VideoStream> opsiKualitasPlayer(
   return [for (final e in berindeks) e.$2];
 }
 
+/// Stream server cadangan bila server aktif gagal: server lain yang
+/// tersedia dengan audio yang sama (Sub tidak diam-diam jadi Dub),
+/// urut nomor. Tiap pasangan membawa episode yang sudah pindah server.
+List<(EpisodeVideo, VideoStream)> cadanganServer(EpisodeVideo ep) {
+  final lain =
+      ep.servers
+          .where(
+            (s) =>
+                s.available &&
+                s.nomor != ep.selectedServer &&
+                s.audio == ep.audioAktif,
+          )
+          .toList()
+        ..sort((a, b) => a.nomor.compareTo(b.nomor));
+  return [
+    for (final sv in lain)
+      for (final s in sv.streams) (ep.withServer(sv.nomor), s),
+  ];
+}
+
 /// Pilih server + stream awal — port `pilihResolusiDanServer` Kotlin.
 /// Bila [audio] (sub/dub) dinyatakan dan ada server ber-audio itu yang
 /// stream-nya ikut, pilihan dibatasi ke server tersebut; bila tidak
@@ -1801,8 +1817,7 @@ List<VideoStream> opsiKualitasPlayer(
             score.$1 < bestScore.$1 ||
             (score.$1 == bestScore.$1 &&
                 (score.$2 < bestScore.$2 ||
-                    (score.$2 == bestScore.$2 &&
-                        score.$3 < bestScore.$3)))) {
+                    (score.$2 == bestScore.$2 && score.$3 < bestScore.$3)))) {
           bestScore = score;
           server = sv;
           stream = s;

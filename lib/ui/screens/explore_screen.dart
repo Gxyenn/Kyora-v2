@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/models.dart';
 import '../../state/app_state.dart';
+import '../../state/pemutar_musik.dart';
 import '../kyora_icons.dart';
 import '../theme.dart';
 import '../widgets/podium_papan.dart';
@@ -23,10 +24,12 @@ import 'kyroom_screen.dart';
 import 'kyrstal_screen.dart';
 import 'leaderboard_screen.dart';
 import '../widgets/mode_ringan.dart';
+import '../widgets/musik_ui.dart';
+import 'musik_screen.dart';
 
 /// Explore — port `ExploreScreen.kt`: banner pratinjau peringkat
 /// Giveaway/Level/Clan yang bergeser sungguhan dan berganti otomatis,
-/// lalu enam kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
+/// lalu kartu menu komunitas. Afinitas/Clan/Game/Kyroom tampil
 /// **dalam tab** (navigator bersarang) dan navbar **disembunyikan** selama
 /// sub-layar itu terbuka (Kotlin `gameLayarPenuh`), Gacha membuka toko.
 class ExploreScreen extends StatefulWidget {
@@ -82,35 +85,51 @@ class _ExploreScreenState extends State<ExploreScreen> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _nav.currentState?.maybePop();
     },
-    child: Navigator(
-      key: _nav,
-      observers: [_pengamat],
-      onGenerateRoute: (_) => PageRouteBuilder<void>(
-        transitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => _ExploreUtama(
-          onMenu: (judul) {
-            switch (judul) {
-              case 'Afinitas':
-                _bukaDalamTab(const AfinitasScreen());
-              case 'Clan':
-                _bukaDalamTab(const ClanScreen());
-              case 'Game':
-                _bukaDalamTab(const GameCaturScreen());
-              case 'Kyroom':
-                _bukaDalamTab(const KyroomScreen());
-              case 'Gacha':
-                openPage(
-                  Navigator.of(context, rootNavigator: true).context,
-                  const KyrstalScreen(),
-                );
-              case 'Kyoai':
-                openPage(
-                  Navigator.of(context, rootNavigator: true).context,
-                  const AiChatScreen(),
-                );
-            }
-          },
-        ),
+    child: Stack(
+      children: [
+        _navigator(),
+        // Di halaman utama Explore saja; sub-layar musik punya sendiri.
+        if (_kedalaman <= 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: MediaQuery.paddingOf(context).bottom,
+            child: const MiniMusik(),
+          ),
+      ],
+    ),
+  );
+
+  Widget _navigator() => Navigator(
+    key: _nav,
+    observers: [_pengamat],
+    onGenerateRoute: (_) => PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      pageBuilder: (context, _, _) => _ExploreUtama(
+        onMenu: (judul) {
+          switch (judul) {
+            case 'Music':
+              _bukaDalamTab(const MusikScreen());
+            case 'Afinitas':
+              _bukaDalamTab(const AfinitasScreen());
+            case 'Clan':
+              _bukaDalamTab(const ClanScreen());
+            case 'Game':
+              _bukaDalamTab(const GameCaturScreen());
+            case 'Kyroom':
+              _bukaDalamTab(const KyroomScreen());
+            case 'Gacha':
+              openPage(
+                Navigator.of(context, rootNavigator: true).context,
+                const KyrstalScreen(),
+              );
+            case 'Kyoai':
+              openPage(
+                Navigator.of(context, rootNavigator: true).context,
+                const AiChatScreen(),
+              );
+          }
+        },
       ),
     ),
   );
@@ -148,6 +167,7 @@ const _menu = [
   _Menu('Game', 'Duel catur', Color(0xFF14B8A6), Color(0xFF047857)),
   _Menu('Kyroom', 'Ngobrol suara', Color(0xFFF59E0B), Color(0xFFE11D48)),
   _Menu('Kyoai', 'Asisten Kyora', Color(0xFF8B5CF6), Color(0xFF0891B2)),
+  _Menu('Music', 'Lagu & lirik', Color(0xFFEC4899), Color(0xFF7C3AED)),
 ];
 
 class _ExploreUtama extends StatefulWidget {
@@ -210,8 +230,8 @@ class _ExploreUtamaState extends State<_ExploreUtama>
   /// Kartu kiri meluncur dari kiri, kartu kanan dari kanan, bergantian.
   Widget _kartu(int i) => _Masuk(
     animasi: _masuk,
-    // Enam kartu: kartu terakhir harus selesai sebelum animasi habis.
-    mulai: .20 + i * .07,
+    // Tujuh kartu: kartu terakhir harus selesai sebelum animasi habis.
+    mulai: .20 + i * .06,
     durasi: .42,
     dari: Offset(i.isEven ? -56 : 56, 28),
     child: _KartuMenu(
@@ -288,6 +308,12 @@ class _ExploreUtamaState extends State<_ExploreUtama>
               ],
             ),
           ),
+        // Ruang untuk bilah pemutar musik supaya tidak menutupi kartu.
+        ListenableBuilder(
+          listenable: PemutarMusik.instance,
+          builder: (_, _) =>
+              SizedBox(height: PemutarMusik.instance.lagu == null ? 0 : 88),
+        ),
       ],
     );
   }
@@ -415,6 +441,11 @@ class _KartuMenu extends StatelessWidget {
     'Gacha' => const _IkonKyrstal(34),
     'Game' => const Icon(KyoraIcons.caturKuda, color: Colors.white, size: 34),
     'Kyroom' => const Icon(Icons.mic, color: Colors.white, size: 34),
+    'Music' => const Icon(
+      KyoraIcons.playlistPlay,
+      color: Colors.white,
+      size: 34,
+    ),
     'Kyoai' => const Icon(
       Icons.auto_awesome_rounded,
       color: Colors.white,

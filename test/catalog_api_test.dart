@@ -94,12 +94,14 @@ void main() {
       await api.episode('a__episode-1');
       // Panggilan kedua dari cache memori 30 menit.
       expect(requests.length, 1);
-      expect(requests.single.url.queryParameters['refresh'], 'true');
+      // Tanpa refresh: cache VelyDocs yang melayani.
+      expect(requests.single.url.queryParameters.containsKey('refresh'), false);
       expect(requests.single.headers['Cache-Control'], 'no-cache');
       expect(prefs.getKeys().where((k) => k.contains('episode/')), isEmpty);
       // Paksa segar (pemulihan error) melewati cache memori.
       await api.episode('a__episode-1', paksaSegar: true);
       expect(requests.length, 2);
+      expect(requests.last.url.queryParameters['refresh'], 'true');
       expect(prefs.getKeys().where((k) => k.contains('episode/')), isEmpty);
       api.dispose();
     },
@@ -119,7 +121,7 @@ void main() {
           return http.Response('{"data":{"streams":[]}}', 200);
         }),
       );
-      await api.episode('episode');
+      await api.episode('episode', paksaSegar: true);
       expect(requests.length, 2);
       expect(requests.last.url.queryParameters.containsKey('refresh'), false);
       api.dispose();

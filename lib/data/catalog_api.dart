@@ -70,9 +70,9 @@ class CatalogApi {
   bool _ruangSama(String? uid, int generasi) =>
       uid == _cacheUid && generasi == _cacheGenerasi;
 
-  /// Mode katalog yang didukung UI + proksi VelyDocs. `music` VelyDocs
-  /// belum punya mode UI maupun rute proksi, jadi tidak diterima di sini
-  /// (nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404).
+  /// Mode konten yang bisa dipilih pengguna. `music` bukan mode konten:
+  /// hanya dipakai permintaan musik dari Explore (lihat `music.dart`).
+  /// Nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404.
   static const modeDidukung = ['anime', 'donghua', 'manga', 'manhwa', 'manhua'];
   static String normalisasiMode(String? value) {
     final m = value?.trim().toLowerCase() ?? '';
@@ -146,6 +146,9 @@ class CatalogApi {
     return '$root/$mode';
   }
 
+  String _modeMinta(String? mode) =>
+      mode == 'music' ? 'music' : normalisasiMode(mode ?? _mode);
+
   Uri uri(String path, [Map<String, String> query = const {}, String? mode]) {
     // Parameter legacy `source`/`src`/`provider` membuat VelyDocs v3
     // membalas 404; kunci katalog urusan server dan tidak pernah dikirim
@@ -162,7 +165,7 @@ class CatalogApi {
         }.contains(k.toLowerCase()),
       );
     return Uri.parse(
-      '${_baseUntuk(normalisasiMode(mode ?? _mode))}/$path',
+      '${_baseUntuk(_modeMinta(mode))}/$path',
     ).replace(queryParameters: bersih.isEmpty ? null : bersih);
   }
 
@@ -174,7 +177,7 @@ class CatalogApi {
     Duration ttl = ttlDaftar,
     String? mode,
   }) async {
-    final m = normalisasiMode(mode ?? _mode);
+    final m = _modeMinta(mode);
     // Cache identifiers intentionally do not contain API credentials.
     // `refresh` bukan identitas data: hasil refresh harus memperbarui
     // entri cache yang sama dengan request normal berikutnya.
@@ -259,8 +262,8 @@ class CatalogApi {
             401 || 403 => 'Judul ini tidak tersedia di Kyora.',
             404 => 'Judul atau episode ini tidak ditemukan.',
             429 => 'Katalog sedang sibuk. Tunggu sebentar lalu coba lagi.',
-            502 || 503 =>
-              'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
+            502 ||
+            503 => 'Katalog sedang tidak bisa dihubungi. Coba lagi nanti.',
             _ => 'Katalog belum bisa dimuat. Coba lagi.',
           },
         }, status: response.statusCode);
@@ -468,21 +471,25 @@ class CatalogApi {
   }
 
   Future<List<Genre>> genres({String? mode, bool refresh = false}) async {
-    Future<List<Genre>> ambil(bool segar) async => objectsOf(
-      (await request(
-        'genres',
-        fresh: segar,
-        query: segar ? const {'refresh': 'true'} : const {},
-        mode: normalisasiMode(mode ?? _mode),
-      ))['data'],
-    ).map(Genre.fromJson).where(
-      (g) =>
-          g.slug.isNotEmpty &&
-          !'${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
-    ).toList()
-      ..sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
+    Future<List<Genre>> ambil(bool segar) async =>
+        objectsOf(
+              (await request(
+                'genres',
+                fresh: segar,
+                query: segar ? const {'refresh': 'true'} : const {},
+                mode: normalisasiMode(mode ?? _mode),
+              ))['data'],
+            )
+            .map(Genre.fromJson)
+            .where(
+              (g) =>
+                  g.slug.isNotEmpty &&
+                  !'${g.slug} ${g.name}'.toLowerCase().contains('hentai'),
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     final hasil = await ambil(refresh);
     // Daftar genre kosong (cache upstream kosong lama) dicoba sekali
     // lagi dengan refresh supaya upstream memuat ulang.
@@ -604,7 +611,11 @@ class CatalogApi {
     final generasi = _cacheGenerasi;
     final work = () async {
       try {
-        final hasil = await _ambilEpisode(slug, server: server);
+        final hasil = await _ambilEpisode(
+          slug,
+          server: server,
+          segar: paksaSegar,
+        );
         if (hasil.streams.isNotEmpty && _ruangSama(uid, generasi)) {
           _episodeCache.simpan(kunci, hasil);
         }
@@ -617,25 +628,33 @@ class CatalogApi {
     return work;
   }
 
-  Future<EpisodeVideo> _ambilEpisode(String slug, {int? server}) async {
+  Future<EpisodeVideo> _ambilEpisode(
+    String slug, {
+    int? server,
+    bool segar = false,
+  }) async {
     final m = modeSlug(slug);
     final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
     final serverQuery = (server != null && server >= 1 && server <= 3)
         ? {'server': '$server'}
         : const <String, String>{};
-    Json response;
-    try {
-      response = await request(
-        path,
-        mode: m,
-        cache: false,
-        query: {'refresh': 'true', ...serverQuery},
-      );
-    } catch (_) {
-      // Tanpa parameter tak terdokumentasi (`_t` lama dibuang): cukup
-      // ulangi tanpa refresh, cache lokal tetap dilewati.
-      response = await request(path, mode: m, cache: false, query: serverQuery);
+    // `refresh=true` memaksa VelyDocs scrape ulang (lambat dan rawan 502),
+    // jadi hanya dipakai saat tautan lama terbukti mati. Selain itu cache
+    // VelyDocs (30 menit) yang melayani.
+    Json? response;
+    if (segar) {
+      try {
+        response = await request(
+          path,
+          mode: m,
+          cache: false,
+          query: {'refresh': 'true', ...serverQuery},
+        );
+      } catch (_) {
+        // Refresh gagal: pakai tautan dari cache upstream di bawah.
+      }
     }
+    response ??= await request(path, mode: m, cache: false, query: serverQuery);
     final data = objectOf(response['data']);
     if (m == 'anime') return EpisodeVideo.fromJson(data);
     // Slug navigasi/seri/daftar episode donghua wajib bertanda mode,
@@ -959,18 +978,16 @@ int? umurHariRilis(String teks, {DateTime? sekarang}) {
   if (tanggal == null) {
     final m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(teks.trim());
     if (m != null) {
-      tanggal = DateTime(
-        int.parse(m[3]!),
-        int.parse(m[2]!),
-        int.parse(m[1]!),
-      );
+      tanggal = DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
     }
   }
   if (tanggal == null) return null;
   final kini = sekarang ?? DateTime.now();
-  final selisih = DateTime(kini.year, kini.month, kini.day)
-      .difference(DateTime(tanggal.year, tanggal.month, tanggal.day))
-      .inDays;
+  final selisih = DateTime(
+    kini.year,
+    kini.month,
+    kini.day,
+  ).difference(DateTime(tanggal.year, tanggal.month, tanggal.day)).inDays;
   return (selisih >= 0 && selisih <= 6) ? selisih : null;
 }
 
