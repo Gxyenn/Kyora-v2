@@ -5,8 +5,8 @@ import 'package:kyora/data/clan.dart';
 import 'package:kyora/data/extra_models.dart';
 import 'package:kyora/data/suara_gacha.dart';
 import 'package:kyora/state/app_state.dart';
-import 'package:kyora/ui/widgets/gacha_banner.dart';
 import 'package:kyora/ui/widgets/gacha_koleksi.dart';
+import 'package:kyora/ui/widgets/gacha_panggung.dart';
 import 'package:kyora/ui/widgets/gacha_ui.dart';
 import 'package:kyora/ui/widgets/warna_nama.dart';
 import 'package:provider/provider.dart';
@@ -122,26 +122,32 @@ void main() {
     });
   });
 
-  group('banner altar clan', () {
-    testWidgets('hanya chip pity Legendaris, tanpa chip Mythic', (
-      tester,
-    ) async {
+  group('panel jaminan gacha', () {
+    testWidgets('menampilkan pity Legendaris dan Mythic', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: BannerAltarClan(
-              mengisi: false,
-              meledak: false,
-              warnaLedak: Color(0xFFF5B301),
-              warnaAksen: Color(0xFF7052E8),
-              pityLeg: 12,
-              maxLeg: 50,
+            body: PanelJaminan(
+              baris: [
+                (
+                  label: 'Legendaris',
+                  nilai: 12,
+                  maks: 50,
+                  warna: Color(0xFFF5B301),
+                ),
+                (
+                  label: 'Mythic',
+                  nilai: 556,
+                  maks: 2000,
+                  warna: Color(0xFFFF4D6D),
+                ),
+              ],
             ),
           ),
         ),
       );
-      expect(find.text('L 12/50'), findsOneWidget);
-      expect(find.textContaining('M '), findsNothing);
+      expect(find.text('12 / 50'), findsOneWidget);
+      expect(find.text('556 / 2.000'), findsOneWidget);
     });
   });
 

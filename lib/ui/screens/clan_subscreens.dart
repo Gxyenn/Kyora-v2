@@ -21,7 +21,7 @@ import '../widgets/chat_ui.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/chat_extras.dart';
 import '../widgets/clan_ui.dart';
-import '../widgets/gacha_banner.dart';
+import '../widgets/gacha_panggung.dart';
 import '../widgets/gacha_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/tag_user.dart';
@@ -1076,7 +1076,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
   Clan? _clan;
   String? _error, _pesanGalat;
   bool _loading = true, _sibuk = false, _mengisi = false, _meledak = false;
-  int _saldoKas = 0, _maxLeg = 50;
+  int _saldoKas = 0, _maxLeg = 50, _maxMyth = 100;
   Color _warnaLedak = K.gold;
   final _suara = SuaraGacha();
 
@@ -1112,6 +1112,7 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         _info = info;
         _saldoKas = kas.wallet.balance;
         _maxLeg = pity.$1;
+        _maxMyth = pity.$2;
         _clan = clan ?? _clan;
         _error = null;
         _loading = false;
@@ -1354,47 +1355,72 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
         : ListView(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 120),
             children: [
-              _kartuKas(),
-              const SizedBox(height: 12),
-              BannerAltarClan(
+              BarisSaldoGacha(
+                label: 'Kas clan',
+                nilai: formatAngkaGacha(_saldoKas),
+                aksen: _warnaAktif,
+                onHadiah: _bukaHadiah,
+              ),
+              const SizedBox(height: 10),
+              PanggungGacha(
                 mengisi: _mengisi,
                 meledak: _meledak,
                 warnaLedak: _warnaLedak,
-                warnaAksen: _warnaAktif,
-                pityLeg: info.pullsSinceLegendary,
-                maxLeg: _maxLeg,
+                pajangan: _pajangan(info),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TombolSummonClan(
-                      label: 'Tempa 1x',
-                      emas: false,
-                      harga: info.costSingle,
-                      aktif:
-                          widget.canManage &&
-                          !_sibuk &&
-                          _saldoKas >= info.costSingle,
-                      aksen: _warnaAktif,
-                      onClick: () => _tarik(1),
-                    ),
+              if (info.rates.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                PanelPeluang(
+                  kolom: [
+                    for (final e
+                        in info.rates.entries.toList()..sort(
+                          (a, b) => urutanRarityClan(
+                            a.key,
+                          ).compareTo(urutanRarityClan(b.key)),
+                        ))
+                      (
+                        label: labelRarityClan(e.key),
+                        persen: '${e.value}',
+                        warna: warnaRarityClan(e.key),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              PanelJaminan(
+                baris: [
+                  (
+                    label: 'Legendaris',
+                    nilai: info.pullsSinceLegendary,
+                    maks: _maxLeg,
+                    warna: warnaRarityClan('L'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TombolSummonClan(
-                      label: 'Tempa 10x',
-                      emas: true,
-                      harga: info.costTen,
-                      aktif:
-                          widget.canManage &&
-                          !_sibuk &&
-                          _saldoKas >= info.costTen,
-                      aksen: _warnaAktif,
-                      onClick: () => _tarik(10),
-                    ),
+                  (
+                    label: 'Mythic',
+                    nilai: info.pullsSinceMythic,
+                    maks: _maxMyth,
+                    warna: warnaRarityClan('M'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              BarTarik(
+                satu: (
+                  label: 'Tempa 1x',
+                  harga: formatAngkaGacha(info.costSingle),
+                  aktif:
+                      widget.canManage &&
+                      !_sibuk &&
+                      _saldoKas >= info.costSingle,
+                  onClick: () => _tarik(1),
+                ),
+                sepuluh: (
+                  label: 'Tempa 10x',
+                  harga: formatAngkaGacha(info.costTen),
+                  aktif:
+                      widget.canManage && !_sibuk && _saldoKas >= info.costTen,
+                  onClick: () => _tarik(10),
+                ),
               ),
               if (!widget.canManage)
                 const Padding(
@@ -1455,43 +1481,30 @@ class _ClanGachaScreenState extends State<ClanGachaScreen> {
     );
   }
 
-  Widget _kartuKas() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [_warnaAktif.withValues(alpha: .14), const Color(0x08FFFFFF)],
-      ),
-      borderRadius: BorderRadius.circular(GayaClan.radiusKartu),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const JudulKelola('KAS CLAN'),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  const IkonKyrstal(ukuran: 32),
-                  const SizedBox(width: 8),
-                  Text(
-                    formatAngkaGacha(_saldoKas),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+  /// Item asli dari server untuk dipajang: emblem dan warna terlangka.
+  List<PajanganGacha> _pajangan(ClanGachaInfo info) {
+    List<ClanGachaItem> teratas(String kind, int jumlah) =>
+        (info.items.where((i) => i.kind == kind).toList()..sort(
+              (a, b) => urutanRarityClan(
+                b.rarity,
+              ).compareTo(urutanRarityClan(a.rarity)),
+            ))
+            .take(jumlah)
+            .toList();
+    return [
+      for (final item in [...teratas('emblem', 3), ...teratas('warna', 2)])
+        PajanganGacha(
+          warna: warnaRarityClan(item.rarity),
+          child: VisualItemGachaClan(
+            kind: item.kind,
+            hex: item.colorHex,
+            icon: item.icon.isNotEmpty ? item.icon : item.symbol,
+            warnaItem: warnaHexClan(item.colorHex, _warnaAktif),
+            ukuran: 48,
           ),
         ),
-        TombolHadiah(aksen: _warnaAktif, onClick: _bukaHadiah),
-      ],
-    ),
-  );
+    ];
+  }
 }
 
 // ---------------------------------------------------------------------------

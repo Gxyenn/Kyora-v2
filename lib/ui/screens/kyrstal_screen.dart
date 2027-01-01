@@ -9,7 +9,7 @@ import '../../data/suara_gacha.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
-import '../widgets/gacha_banner.dart';
+import '../widgets/gacha_panggung.dart';
 import '../widgets/gacha_ui.dart';
 import '../widgets/warna_nama.dart';
 import '../widgets/kyora_komponen.dart' show showDialogHalus;
@@ -165,6 +165,51 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
     );
   }
 
+  /// Satu border per tingkat (tertinggi dulu) sebagai pajangan peti.
+  List<PajanganGacha> _pajanganBorder() {
+    final perTingkat = <String, AvatarFrameStyle>{};
+    for (final f in gachaFrames) {
+      perTingkat.putIfAbsent(raritasBorderGacha(f.id), () => f);
+    }
+    final urut = perTingkat.keys.toList()
+      ..sort((a, b) => urutanRaritasKode(b).compareTo(urutanRaritasKode(a)));
+    final userId = context.read<AppState>().user?.id ?? '';
+    return [
+      for (final kode in urut.take(3))
+        PajanganGacha(
+          warna: warnaRaritasKode(kode),
+          child: FramedAvatar(
+            url: _avatarSaya,
+            size: 40,
+            frameId: perTingkat[kode]!.id,
+            userId: userId,
+          ),
+        ),
+    ];
+  }
+
+  /// Bola warna dari tiap tingkat warna nama (tertinggi dulu).
+  List<PajanganGacha> _pajanganWarna(InfoWarna info) {
+    final perTingkat = <String, String>{};
+    for (final id in katalogWarnaNama.keys) {
+      perTingkat.putIfAbsent(raritasWarnaNama(id), () => id);
+    }
+    final urut = perTingkat.keys.toList()
+      ..sort((a, b) => urutanRaritasKode(b).compareTo(urutanRaritasKode(a)));
+    return [
+      for (final kode in urut.take(5))
+        PajanganGacha(
+          warna: warnaRaritasKode(kode),
+          child: OrbWarnaClan(
+            warna:
+                wakilWarnaNama(perTingkat[kode]) ?? warnaRaritasKode(kode),
+            hex: '',
+            ukuran: 34,
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _info;
@@ -198,64 +243,73 @@ class _KyrstalScreenState extends State<KyrstalScreen> {
                   ),
                 )
               else ...[
-                KartuSaldoKyr(
-                  saldo: data.saldo,
-                  takTerbatas: data.takTerbatas,
+                BarisSaldoGacha(
+                  label: 'Kyrstal',
+                  nilai: data.takTerbatas ? '∞' : formatAngkaGacha(data.saldo),
                   aksen: aksen,
                   onHadiah: _bukaHadiah,
                 ),
-                const SizedBox(height: 12),
-                if (_tab == 1)
-                  BannerGachaWarna(
-                    mengisi: _mengisi,
-                    meledak: _meledak,
-                    warnaLedak: _warnaLedak,
-                    nama: _namaSaya,
-                  )
-                else
-                  BannerGacha(
-                    mengisi: _mengisi,
-                    meledak: _meledak,
-                    warnaLedak: _warnaLedak,
-                    aksen: aksen,
+                const SizedBox(height: 10),
+                PanggungGacha(
+                  mengisi: _mengisi,
+                  meledak: _meledak,
+                  warnaLedak: _warnaLedak,
+                  pajangan: _tab == 1
+                      ? _pajanganWarna(data.warna)
+                      : _pajanganBorder(),
+                  atas: _tab == 1
+                      ? Center(
+                          child: NamaWarna(
+                            _namaSaya,
+                            id: data.warna.terpasang,
+                            ukuran: 20,
+                          ),
+                        )
+                      : null,
+                ),
+                if (_tab == 0 && data.peluang.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  PanelPeluang(
+                    kolom: [
+                      for (final p in data.peluang)
+                        (
+                          label: p.raritas.label,
+                          persen: persenGacha(p.persen),
+                          warna: warnaRaritasKode(p.raritas.code),
+                        ),
+                    ],
                   ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TombolSummon(
-                        label: 'Summon 1x',
-                        utama: false,
-                        harga: data.hargaTarik,
-                        bebas: data.takTerbatas,
-                        aktif: bisaSummon(
-                          saldo: data.saldo,
-                          harga: data.hargaTarik,
-                          takTerbatas: data.takTerbatas,
-                          sibuk: _sibuk,
-                        ),
-                        aksen: aksen,
-                        onClick: () => _tarik(1),
-                      ),
+                ],
+                const SizedBox(height: 10),
+                BarTarik(
+                  satu: (
+                    label: 'Summon 1x',
+                    harga: labelHargaSummon(
+                      data.hargaTarik,
+                      bebas: data.takTerbatas,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TombolSummon(
-                        label: 'Summon 10x',
-                        utama: true,
-                        harga: data.hargaTarik10,
-                        bebas: data.takTerbatas,
-                        aktif: bisaSummon(
-                          saldo: data.saldo,
-                          harga: data.hargaTarik10,
-                          takTerbatas: data.takTerbatas,
-                          sibuk: _sibuk,
-                        ),
-                        aksen: aksen,
-                        onClick: () => _tarik(10),
-                      ),
+                    aktif: bisaSummon(
+                      saldo: data.saldo,
+                      harga: data.hargaTarik,
+                      takTerbatas: data.takTerbatas,
+                      sibuk: _sibuk,
                     ),
-                  ],
+                    onClick: () => _tarik(1),
+                  ),
+                  sepuluh: (
+                    label: 'Summon 10x',
+                    harga: labelHargaSummon(
+                      data.hargaTarik10,
+                      bebas: data.takTerbatas,
+                    ),
+                    aktif: bisaSummon(
+                      saldo: data.saldo,
+                      harga: data.hargaTarik10,
+                      takTerbatas: data.takTerbatas,
+                      sibuk: _sibuk,
+                    ),
+                    onClick: () => _tarik(10),
+                  ),
                 ),
                 if (!data.takTerbatas && data.saldo < data.hargaTarik)
                   Padding(
