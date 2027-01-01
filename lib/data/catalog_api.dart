@@ -318,6 +318,10 @@ class CatalogApi {
     bool refresh = false,
     String? mode,
     String? orderby,
+    int? year,
+    String? sort,
+    String? season,
+    String? format,
   }) async {
     final action = switch (actionIn) {
       'recent-updates' => 'ongoing',
@@ -335,6 +339,29 @@ class CatalogApi {
             const {'rating', 'views', 'latest', 'title'}.contains(orderby)
             ? orderby!
             : 'rating',
+      // Parameter upcoming hanya untuk anime/upcoming (dokumentasi
+      // VelyDocs); mode/aksi lain tidak dikirimi supaya tidak 400.
+      if (action == 'upcoming' && m == 'anime') ...{
+        if (year != null && year >= 2020 && year <= 2035) 'year': '$year',
+        'sort': const {'popular', 'date', 'hype'}.contains(sort)
+            ? sort!
+            : 'popular',
+        if (const {
+          'winter',
+          'spring',
+          'summer',
+          'fall',
+        }.contains(season?.toLowerCase()))
+          'season': season!.toLowerCase(),
+        if (const {
+          'tv',
+          'movie',
+          'ona',
+          'ova',
+          'special',
+        }.contains(format?.toLowerCase()))
+          'format': format!.toLowerCase(),
+      },
       // Refresh harus sampai ke upstream (bypass cache VelyDocs), bukan
       // hanya melewati cache lokal klien.
       if (refresh) 'refresh': 'true',

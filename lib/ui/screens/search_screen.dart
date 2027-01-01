@@ -639,6 +639,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
         page: page,
         mode: mode,
         refresh: pager.memaksaSegar,
+        // Upcoming: tahun berjalan, paling dinanti dulu.
+        year: widget.action == 'upcoming' ? DateTime.now().year : null,
+        sort: widget.action == 'upcoming' ? 'popular' : null,
       ),
       onChanged: () {
         if (mounted) setState(() {});

@@ -176,6 +176,13 @@ class Anime {
     this.totalEpisodes = '',
     this.ageRating = '',
     this.explicit = '',
+    this.releaseDisplay = '',
+    this.releaseDateTimeWib = '',
+    this.countdownText = '',
+    this.trailerUrl = '',
+    this.banner = '',
+    this.season = '',
+    this.availableOnSource,
   });
   factory Anime.fromJson(Json json) => Anime(
     slug: textOf(json['slug'], textOf(json['anime_slug'])),
@@ -222,6 +229,18 @@ class Anime {
     ),
     ageRating: textOf(json['age_rating']),
     explicit: textOf(json['explicit']),
+    releaseDisplay: textOf(
+      json['release_date_display'],
+      textOf(json['release_display']),
+    ),
+    releaseDateTimeWib: textOf(json['release_datetime_wib']),
+    countdownText: textOf(json['countdown_text']),
+    trailerUrl: textOf(json['trailer_url'], textOf(json['trailer'])),
+    banner: textOf(json['banner'], textOf(json['banner_url'])),
+    season: textOf(json['season']),
+    availableOnSource: json['available_on_source'] is bool
+        ? json['available_on_source'] as bool
+        : null,
   );
   static String _tanggal(Json json) {
     // Komik VelyDocs: `updated` adalah waktu chapter terbaru; field
@@ -297,6 +316,25 @@ class Anime {
   /// `explicit` apa adanya dari payload daftar/detail ("" bila tidak dikirim).
   final String explicit;
 
+  /// Info upcoming VelyDocs; kosong pada daftar biasa.
+  final String releaseDisplay, releaseDateTimeWib, countdownText;
+  final String trailerUrl, banner, season;
+
+  /// `available_on_source` upcoming; null bila API tidak mengirimnya.
+  final bool? availableOnSource;
+
+  bool get isUpcoming =>
+      status.toLowerCase().contains('upcoming') ||
+      releaseDisplay.isNotEmpty ||
+      countdownText.isNotEmpty;
+
+  /// Label rilis paling informatif yang benar-benar dikirim API.
+  String get labelRilis => releaseDateTimeWib.isNotEmpty
+      ? releaseDateTimeWib
+      : releaseDisplay.isNotEmpty
+      ? releaseDisplay
+      : season;
+
   /// Judul dewasa menurut field yang **sudah ada di payload ini** saja:
   /// awalan `[18+]`, genre hentai, `age_rating` Rx/hentai, atau `explicit`
   /// bernilai benar. Nilai tak dikenal ("?"/"false") tidak memblokir.
@@ -337,6 +375,13 @@ class Anime {
     totalEpisodes: totalEpisodes,
     ageRating: ageRating,
     explicit: explicit,
+    releaseDisplay: releaseDisplay,
+    releaseDateTimeWib: releaseDateTimeWib,
+    countdownText: countdownText,
+    trailerUrl: trailerUrl,
+    banner: banner,
+    season: season,
+    availableOnSource: availableOnSource,
   );
 
   Json toJson() => {
@@ -352,6 +397,17 @@ class Anime {
     'episode_slug': episodeSlug,
     'source': source,
     'relation': relation,
+    'synopsis': synopsis,
+    'studio': studio,
+    'genres': genres,
+    'status': status,
+    'season': season,
+    'release_date_display': releaseDisplay,
+    'release_datetime_wib': releaseDateTimeWib,
+    'countdown_text': countdownText,
+    'trailer_url': trailerUrl,
+    'banner': banner,
+    'available_on_source': availableOnSource,
     'total_episodes': totalEpisodes,
   };
 }
@@ -838,22 +894,64 @@ class SubtitleTrack {
   final Map<String, String> headers;
 }
 
+/// Kumpulkan semua field subtitle yang dikenal dari satu objek payload.
+/// Dokumentasi episode v3 belum mencantumkan subtitle, jadi bentuk yang
+/// masuk akal diterima semua dan digabung (bukan saling menimpa).
+List<SubtitleTrack> parseSubtitleFields(Json j) => parseSubtitles([
+  for (final k in const [
+    'subtitles',
+    'subtitle_tracks',
+    'subtitleTracks',
+    'caption_tracks',
+    'captionTracks',
+    'captions',
+    'tracks',
+  ])
+    if (j[k] != null) j[k],
+]);
+
 List<SubtitleTrack> parseSubtitles(dynamic value) {
   final out = <SubtitleTrack>[];
   final seen = <String>{};
-  for (final s in objectsOf(value)) {
-    final url = textOf(s['url'], textOf(s['file']));
-    if (url.isEmpty || !seen.add(url)) continue;
-    final kind = textOf(s['kind']).toLowerCase();
-    if (kind == 'thumbnails' || kind == 'chapters') continue;
-    final langRaw = textOf(
-      s['lang'],
-      textOf(s['language'], textOf(s['srclang'])),
+
+  void tambah(Json s, {String langPaksa = '', String labelPaksa = ''}) {
+    final url = textOf(
+      s['url'],
+      textOf(
+        s['file'],
+        textOf(s['src'], textOf(s['link'], textOf(s['path']))),
+      ),
     );
-    final labelRaw = textOf(
-      s['label'],
-      textOf(s['title'], langRaw.isEmpty ? 'Subtitle' : langRaw),
-    );
+    if (url.isEmpty || !seen.add(url)) return;
+    final kind = textOf(s['kind'], textOf(s['type'])).toLowerCase();
+    if (kind == 'thumbnails' || kind == 'chapters') return;
+    final langRaw = langPaksa.isNotEmpty
+        ? langPaksa
+        : textOf(
+            s['lang'],
+            textOf(
+              s['language'],
+              textOf(
+                s['language_code'],
+                textOf(s['srclang'], textOf(s['code'])),
+              ),
+            ),
+          );
+    final labelRaw = labelPaksa.isNotEmpty
+        ? labelPaksa
+        : textOf(
+            s['label'],
+            textOf(
+              s['title'],
+              textOf(
+                s['name'],
+                textOf(
+                  s['language_name'],
+                  langRaw.isEmpty ? 'Subtitle' : langRaw,
+                ),
+              ),
+            ),
+          );
     final lowerLang = langRaw.toLowerCase();
     final lowerLabel = labelRaw.toLowerCase();
     final lang =
@@ -871,12 +969,58 @@ List<SubtitleTrack> parseSubtitles(dynamic value) {
         url: url,
         label: labelRaw,
         lang: lang,
-        isDefault: s['default'] == true || s['is_default'] == true,
+        isDefault:
+            s['default'] == true ||
+            s['is_default'] == true ||
+            s['isDefault'] == true,
         headers: parseHeaders(s['headers']),
       ),
     );
   }
-  return out;
+
+  void telusuri(dynamic v) {
+    if (v is List) {
+      for (final item in v) {
+        telusuri(item);
+      }
+      return;
+    }
+    if (v is Map) {
+      final j = objectOf(v);
+      // Pembungkus {tracks: [...]}/{data: [...]}.
+      final dalam = j['tracks'] ?? j['data'] ?? j['items'];
+      if (dalam is List) {
+        telusuri(dalam);
+        return;
+      }
+      if (textOf(j['url']).isNotEmpty ||
+          textOf(j['file']).isNotEmpty ||
+          textOf(j['src']).isNotEmpty ||
+          textOf(j['link']).isNotEmpty) {
+        tambah(j);
+        return;
+      }
+      // Peta bahasa -> url/objek, mis. {"id": "https://.../id.vtt"}.
+      j.forEach((k, isi) {
+        if (isi is String && isi.startsWith('http')) {
+          tambah({'url': isi}, langPaksa: '$k', labelPaksa: '$k');
+        } else if (isi is Map) {
+          tambah(objectOf(isi), langPaksa: '$k');
+        }
+      });
+    }
+  }
+
+  telusuri(value);
+  // Indonesia dulu, lalu default, sisanya urutan sumber.
+  final berindeks = out.asMap().entries.toList()
+    ..sort((a, b) {
+      int peringkat(SubtitleTrack t) =>
+          t.lang == 'id' ? 0 : (t.isDefault ? 1 : 2);
+      final r = peringkat(a.value).compareTo(peringkat(b.value));
+      return r != 0 ? r : a.key.compareTo(b.key);
+    });
+  return [for (final e in berindeks) e.value];
 }
 
 Map<String, String> parseHeaders(dynamic value) {
@@ -911,9 +1055,7 @@ class VideoStream {
       resolution = textOf(j['resolution']),
       headers = parseHeaders(j['headers']),
       provider = textOf(j['provider'], textOf(j['server'], textOf(j['host']))),
-      subtitles = parseSubtitles(
-        j['subtitles'] ?? j['tracks'] ?? j['captions'],
-      );
+      subtitles = parseSubtitleFields(j);
   final String url, quality, type, resolution, provider;
   final Map<String, String> headers;
   final List<SubtitleTrack> subtitles;
@@ -1058,16 +1200,12 @@ class EpisodeVideo {
     final animeObj = objectOf(j['anime'] ?? j['donghua']);
     final title = textOf(j['title']);
     final animeTitle = textOf(animeObj['title']);
-    final topSubtitles = parseSubtitles(
-      j['subtitles'] ?? j['tracks'] ?? j['captions'],
-    );
+    final topSubtitles = parseSubtitleFields(j);
     final servers = <VideoServer>[];
     final rawServers = objectsOf(j['servers']);
     for (var i = 0; i < rawServers.length; i++) {
       final sv = rawServers[i];
-      final serverSubs = parseSubtitles(
-        sv['subtitles'] ?? sv['tracks'] ?? sv['captions'],
-      );
+      final serverSubs = parseSubtitleFields(sv);
       servers.add(
         VideoServer(
           nomor: intOf(sv['server']) == 0 ? i + 1 : intOf(sv['server']),

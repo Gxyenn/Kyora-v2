@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
+import '../../core/system_controls.dart';
 import '../../core/title_pref.dart';
 import '../../data/catalog_api.dart';
 import '../../data/download_service.dart';
@@ -22,8 +23,12 @@ import 'reader_screen.dart';
 import 'watch_screen.dart';
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.slug});
+  const DetailScreen({super.key, required this.slug, this.animeAwal});
   final String slug;
+
+  /// Kartu asal (mis. upcoming): info rilisnya dipakai bila detail
+  /// belum tersedia di sumber, tanpa mengarang data.
+  final Anime? animeAwal;
   @override
   State<DetailScreen> createState() => _DetailScreenState();
 }
@@ -75,7 +80,22 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<AnimeDetail> _load() async {
     final api = context.read<AppState>().catalog;
-    final detail = await api.detail(widget.slug);
+    final AnimeDetail detail;
+    try {
+      detail = await api.detail(widget.slug);
+    } catch (_) {
+      // Upcoming yang slug-nya belum ada di sumber: tampilkan info
+      // dari kartu apa adanya, bukan layar error.
+      final awal = widget.animeAwal;
+      if (awal == null || !awal.isUpcoming) rethrow;
+      final cadangan = AnimeDetail.fromJson({
+        ...awal.toJson(),
+        'slug': widget.slug,
+        'episodes': const [],
+      });
+      unawaited(_muatWarna(cadangan.anime.poster));
+      return cadangan;
+    }
     // Relasi lewat saringan payload yang sama dengan daftar
     // katalog (tanpa fetch detail per judul).
     _related = api.filter(detail.related);
@@ -188,6 +208,13 @@ class _DetailScreenState extends State<DetailScreen> {
                             warna: _warna.aksen,
                             onTap: () => _watch(detail, start),
                           ),
+                  ),
+                ),
+              if (anime.isUpcoming || detail.episodes.isEmpty)
+                isian(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 22),
+                    child: _kartuRilis(anime),
                   ),
                 ),
               if (sinopsis.isNotEmpty)
@@ -459,6 +486,109 @@ class _DetailScreenState extends State<DetailScreen> {
                       onTap: () => setState(() => _semuaGenre = !_semuaGenre),
                     ),
                 ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Info rilis upcoming: tanggal, hitung mundur, musim, trailer.
+  /// Hanya field yang benar-benar dikirim API yang ditampilkan.
+  Widget _kartuRilis(Anime anime) {
+    final baris = <(String, String)>[
+      if (anime.labelRilis.isNotEmpty) ('Tanggal rilis', anime.labelRilis),
+      if (anime.countdownText.isNotEmpty)
+        ('Hitung mundur', anime.countdownText),
+      if (anime.season.isNotEmpty) ('Musim', anime.season),
+      if (anime.studio.isNotEmpty) ('Studio', anime.studio),
+    ];
+    return Material(
+      color: K.surface,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Akan Rilis',
+              style: TextStyle(
+                color: K.text,
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (baris.isEmpty)
+              const Text(
+                'Tanggal rilis belum diumumkan.',
+                style: TextStyle(color: K.muted, fontSize: 13.5),
+              ),
+            for (final (label, nilai) in baris)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 112,
+                      child: Text(
+                        label,
+                        style: const TextStyle(color: K.muted, fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        nilai,
+                        style: const TextStyle(color: K.text, fontSize: 13.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (anime.trailerUrl.startsWith('http')) ...[
+              const SizedBox(height: 14),
+              Material(
+                color: _warna.aksen,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () async {
+                    final ok = await SystemControls.openUrl(anime.trailerUrl);
+                    if (!ok && mounted) {
+                      message(
+                        context,
+                        AppFailure('Trailer tidak bisa dibuka.'),
+                      );
+                    }
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 13),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          KyoraIcons.playArrow,
+                          color: Color(0xE6000000),
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Tonton Trailer',
+                          style: TextStyle(
+                            color: Color(0xE6000000),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ],

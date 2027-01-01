@@ -545,6 +545,105 @@ void main() {
     api.dispose();
   });
 
+  test('upcoming: parameter tahun/sort + field rilis terparse', () async {
+    final tercatat = <http.Request>[];
+    final api = apiDengan({
+      '/anime/upcoming': {
+        'success': true,
+        'page': 1,
+        'pagination': {'page': 1, 'next_page': 2},
+        'data': [
+          {
+            'title': 'Sousou no Frieren 2nd Season',
+            'slug': 'sousou-no-frieren-2nd-season',
+            'poster': 'https://cdn.test/frieren2.jpg',
+            'banner': 'https://cdn.test/frieren2-banner.jpg',
+            'type': 'Anime',
+            'format': 'TV',
+            'status': 'Upcoming',
+            'season': 'Winter 2027',
+            'season_year': 2027,
+            'studio': 'MADHOUSE',
+            'genres': ['Adventure', 'Drama'],
+            'synopsis': 'Frieren melanjutkan perjalanan.',
+            'release_date_display': 'Sabtu, 16 Jan 2027',
+            'release_datetime_wib': 'Sabtu, 16 Jan 2027 • 21:00 WIB',
+            'countdown_text': '20 hari lagi',
+            'trailer_url': 'https://www.youtube.com/watch?v=example123',
+            'available_on_source': false,
+          },
+        ],
+      },
+    }, tercatat);
+
+    final hasil = await api.list(
+      'upcoming',
+      mode: 'anime',
+      year: 2027,
+      sort: 'popular',
+    );
+    expect(tercatat.single.url.queryParameters['year'], '2027');
+    expect(tercatat.single.url.queryParameters['sort'], 'popular');
+    final a = hasil.items.single;
+    expect(a.isUpcoming, isTrue);
+    expect(a.labelRilis, 'Sabtu, 16 Jan 2027 • 21:00 WIB');
+    expect(a.countdownText, '20 hari lagi');
+    expect(a.trailerUrl, contains('youtube.com'));
+    expect(a.banner, contains('banner'));
+    expect(a.season, 'Winter 2027');
+    expect(a.availableOnSource, isFalse);
+    // copyWith/toJson tidak menghilangkan info upcoming.
+    final salin = Anime.fromJson(a.copyWith(slug: 'x').toJson());
+    expect(salin.countdownText, '20 hari lagi');
+    expect(salin.availableOnSource, isFalse);
+    api.dispose();
+  });
+
+  test('subtitle: bentuk field baru terparse, Indonesia dulu', () {
+    final tracks = parseSubtitles([
+      {
+        'subtitle_tracks': [
+          {
+            'src': 'https://cdn.test/en.vtt',
+            'language_code': 'en',
+            'name': 'English',
+          },
+          {
+            'link': 'https://cdn.test/id.vtt',
+            'language_code': 'id-ID',
+            'language_name': 'Indonesia',
+          },
+        ],
+      },
+      {
+        'caption_tracks': [
+          {'file': 'https://cdn.test/id.vtt', 'lang': 'id'},
+          {'url': 'https://cdn.test/thumb.vtt', 'kind': 'thumbnails'},
+        ],
+      },
+      {'ja': 'https://cdn.test/ja.vtt'},
+    ]);
+    expect(tracks.map((t) => t.lang), ['id', 'en', 'ja']);
+    expect(tracks.first.label, 'Indonesia');
+
+    final video = EpisodeVideo.fromJson({
+      'title': 'Episode 1',
+      'subtitleTracks': [
+        {'src': 'https://cdn.test/id2.vtt', 'language_code': 'ind'},
+      ],
+      'servers': [
+        {
+          'server': 1,
+          'streams': [
+            {'url': 'https://cdn.test/v.mp4', 'type': 'mp4'},
+          ],
+        },
+      ],
+    });
+    expect(video.subtitles.single.lang, 'id');
+    expect(video.subtitles.single.url, 'https://cdn.test/id2.vtt');
+  });
+
   test('error v3 dipetakan per status tanpa membocorkan body', () async {
     for (final (status, pesan) in [
       (400, 'tidak valid'),

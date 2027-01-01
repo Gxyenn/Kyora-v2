@@ -149,7 +149,10 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
             child: AnimeListRow(
               anime: anime,
               maksGenre: widget.maksGenre,
-              onTap: () => openPage(context, DetailScreen(slug: anime.slug)),
+              onTap: () => openPage(
+                context,
+                DetailScreen(slug: anime.slug, animeAwal: anime),
+              ),
             ),
           );
         },

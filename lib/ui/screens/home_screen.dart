@@ -51,6 +51,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<Anime> _ongoing = [];
+  List<Anime> _upcoming = [];
   List<Anime> _completed = [];
   List<Genre> _genres = [];
   int _unread = 0;
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _putaranPolling = 0;
   bool _sedangMuatKatalog = false;
   bool _loadingOngoing = true;
+  bool _loadingUpcoming = true;
   bool _loadingCompleted = true;
   bool _loadingGenre = true;
 
@@ -67,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// tetap skeleton, bukan "Belum ada data", sampai percobaan habis.
   bool _mencobaLagi = false;
   String? _errorOngoing;
+  String? _errorUpcoming;
   String? _errorCompleted;
 
   @override
@@ -160,8 +163,10 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         if (_genres.isEmpty) _loadingGenre = true;
         if (_ongoing.isEmpty) _loadingOngoing = true;
+        if (_upcoming.isEmpty) _loadingUpcoming = true;
         if (_completed.isEmpty) _loadingCompleted = true;
         _errorOngoing = null;
+        _errorUpcoming = null;
         _errorCompleted = null;
       });
     }
@@ -185,6 +190,32 @@ class _HomeScreenState extends State<HomeScreen> {
             });
           }
         }(),
+        // Upcoming hanya mode anime; mode lain tidak memanggil endpoint
+        // ini dan seksinya tidak tampil.
+        if (mode == 'anime')
+          () async {
+            try {
+              final res = await api.list(
+                'upcoming',
+                refresh: refresh,
+                mode: mode,
+                year: DateTime.now().year,
+                sort: 'popular',
+              );
+              if (!mounted) return;
+              setState(() {
+                _upcoming = res.items;
+                _errorUpcoming = null;
+                _loadingUpcoming = false;
+              });
+            } catch (e) {
+              if (!mounted) return;
+              setState(() {
+                if (_upcoming.isEmpty) _errorUpcoming = friendlyError(e);
+                _loadingUpcoming = false;
+              });
+            }
+          }(),
         () async {
           try {
             final res = await api.list(
@@ -226,7 +257,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _open(Anime anime) => openPage(context, DetailScreen(slug: anime.slug));
+  void _open(Anime anime) => openPage(
+    context,
+    DetailScreen(slug: anime.slug, animeAwal: anime),
+  );
 
   Future<void> _openChat() async {
     await openPage(context, const GlobalChatScreen(), ringan: true);
@@ -395,6 +429,40 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpen: _open,
                 berkartu: true,
               ),
+            if (app.contentMode == 'anime') ...[
+              const SizedBox(height: K.space24),
+              _JudulSeksi(
+                'Akan Rilis Tahun Ini',
+                pad: pad,
+                onTap: () => openPage(
+                  context,
+                  const CatalogScreen(
+                    action: 'upcoming',
+                    title: 'Akan Rilis Tahun Ini',
+                  ),
+                ),
+              ),
+              const SizedBox(height: K.space12),
+              if ((_loadingUpcoming || _mencobaLagi) && _upcoming.isEmpty)
+                _SkeletonRail(pad: pad)
+              else if (_errorUpcoming != null && _upcoming.isEmpty)
+                StatusPanel(
+                  title: _errorUpcoming!,
+                  onRetry: () => _load(refresh: true),
+                )
+              else if (_upcoming.isEmpty)
+                StatusPanel(
+                  title: 'Belum ada anime upcoming tahun ini',
+                  icon: KyoraIcons.movieCreation,
+                  onRetry: () => _load(refresh: true),
+                )
+              else
+                AnimeRail(
+                  _upcoming.take(18).toList(),
+                  onOpen: _open,
+                  berkartu: true,
+                ),
+            ],
             const SizedBox(height: K.space24),
             _JudulSeksi(
               'Selesai Tayang',

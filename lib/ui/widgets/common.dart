@@ -1006,6 +1006,9 @@ class KartuUpdate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ep = episodeBadgeText(anime.episode);
+    final lencanaRilis = anime.countdownText.isNotEmpty
+        ? anime.countdownText
+        : anime.releaseDisplay;
     return MunculSaatScroll(
       penanda: 'update:${anime.slug}',
       urutan: urutan,
@@ -1032,7 +1035,7 @@ class KartuUpdate extends StatelessWidget {
                           slug: anime.slug,
                           label: judul(anime),
                         ),
-                        if (ep != null)
+                        if (ep != null || lencanaRilis.isNotEmpty)
                           Positioned(
                             left: 9,
                             bottom: 9,
@@ -1046,7 +1049,13 @@ class KartuUpdate extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                slugKomik(anime.slug) ? 'Ch $ep' : 'Ep $ep',
+                                ep != null
+                                    ? (slugKomik(anime.slug)
+                                          ? 'Ch $ep'
+                                          : 'Ep $ep')
+                                    : lencanaRilis,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11.5,
@@ -1208,7 +1217,9 @@ class AnimeListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final eps = _labelEpisode(anime);
     final status = anime.status.trim();
-    final tanggal = anime.tanggal.trim();
+    final tanggal = anime.isUpcoming && anime.labelRilis.isNotEmpty
+        ? anime.labelRilis
+        : anime.tanggal.trim();
     final skor = anime.score.trim();
 
     final sinopsis = anime.synopsis.trim();
