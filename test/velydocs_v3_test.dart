@@ -144,8 +144,12 @@ void main() {
       'apikey': 'x',
     });
     expect(uri.queryParameters, {'q': 'frieren'});
-    // Mode asing (mis. music/legacy di penyimpanan) tidak jadi rute 404.
-    expect(api.uri('ongoing', const {}, 'music').path, '/anime/ongoing');
+    // Mode asing/legacy di penyimpanan tidak jadi rute 404.
+    expect(api.uri('ongoing', const {}, 'legacy').path, '/anime/ongoing');
+    api.mode = 'music';
+    expect(api.mode, 'anime');
+    // Rute musik hanya lewat permintaan eksplisit dari layar Music.
+    expect(api.uri('trending', const {}, 'music').path, '/music/trending');
     expect(CatalogApi.normalisasiMode(' Manhwa '), 'manhwa');
     expect(CatalogApi.slugKomik('dh--judul-episode-1'), isFalse);
     expect(CatalogApi.slugKomik('mw--judul-chapter-1'), isTrue);
