@@ -689,7 +689,7 @@ class KartuLevel extends StatelessWidget {
             gradient: LinearGradient(
               colors: [
                 t.warna.withValues(alpha: .22),
-                Colors.white.withValues(alpha: .05),
+                Colors.white.withValues(alpha: .08),
               ],
             ),
           ),

@@ -524,7 +524,7 @@ class _PanelNobarState extends State<PanelNobar> {
                     return Material(
                       color: aktif
                           ? Colors.white.withValues(alpha: .18)
-                          : Colors.white.withValues(alpha: .05),
+                          : Colors.white.withValues(alpha: .08),
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -1181,7 +1181,7 @@ class _CariNobarState extends State<CariNobar> {
                         decoration: BoxDecoration(
                           color: _mode == kode
                               ? K.accent.withValues(alpha: .24)
-                              : Colors.white.withValues(alpha: .05),
+                              : Colors.white.withValues(alpha: .08),
                           borderRadius: BorderRadius.circular(50),
                         ),
                         child: Text(
@@ -1210,7 +1210,7 @@ class _CariNobarState extends State<CariNobar> {
                   prefixIcon: const Icon(KyoraIcons.search, size: 18),
                   isDense: true,
                   filled: true,
-                  fillColor: Colors.white.withValues(alpha: .05),
+                  fillColor: Colors.white.withValues(alpha: .08),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(50),
                     borderSide: BorderSide.none,
@@ -1244,7 +1244,7 @@ class _CariNobarState extends State<CariNobar> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Material(
-                            color: Colors.white.withValues(alpha: .05),
+                            color: Colors.white.withValues(alpha: .08),
                             borderRadius: BorderRadius.circular(18),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
@@ -1298,7 +1298,7 @@ class _CariNobarState extends State<CariNobar> {
                       itemBuilder: (_, i) {
                         final e = d.episodes[i];
                         return Material(
-                          color: Colors.white.withValues(alpha: .05),
+                          color: Colors.white.withValues(alpha: .08),
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),

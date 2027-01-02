@@ -201,7 +201,7 @@ abstract final class K {
   static const Color glassNavSurface = navSurface;
 
   /// KyoraCard / KyoraKartuTipis: kaca putih 5%.
-  static const Color kartuTipis = Color(0x0DFFFFFF);
+  static const Color kartuTipis = Color(0x14FFFFFF);
   static const Color card = kartuTipis;
 
   /// KyoraSecondary / KyoraMuted: isian tombol sekunder & chip idle.

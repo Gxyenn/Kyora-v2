@@ -88,7 +88,7 @@ InputDecoration _kolomIsian(String label) => InputDecoration(
   labelText: label,
   labelStyle: const TextStyle(color: K.muted, fontSize: 13),
   filled: true,
-  fillColor: GayaClan.tint(Colors.white, .05),
+  fillColor: GayaClan.tint(Colors.white, .08),
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
@@ -117,7 +117,7 @@ Widget _tombolPil({
         ? GayaClan.tint(Colors.white, .08)
         : GayaClan.tint(K.accent, .26),
     foregroundColor: lembut ? K.secondaryText : Colors.white,
-    disabledBackgroundColor: GayaClan.tint(Colors.white, .05),
+    disabledBackgroundColor: GayaClan.tint(Colors.white, .08),
     disabledForegroundColor: K.muted,
     shape: const StadiumBorder(),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),

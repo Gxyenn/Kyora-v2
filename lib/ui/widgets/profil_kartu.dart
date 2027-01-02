@@ -22,7 +22,7 @@ import 'tag_user.dart';
 import 'verified_badge.dart';
 import 'warna_nama.dart';
 
-const Color _permukaan = Color(0x0DFFFFFF);
+const Color _permukaan = Color(0x14FFFFFF);
 const Color _pil = Color(0x14FFFFFF);
 
 /// Tombol di atas sampul dibuat lebih gelap supaya tetap terbaca.

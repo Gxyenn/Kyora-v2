@@ -23,7 +23,7 @@ import 'settings_screen.dart';
 import '../kyora_icons.dart';
 
 /// Permukaan kartu profil — sama dengan `PERMUKAAN_PROFIL` & `ISIAN_PROFIL` Kotlin.
-const Color _permukaanProfil = Color(0x0DFFFFFF);
+const Color _permukaanProfil = Color(0x14FFFFFF);
 const Color _isianProfil = Color(0x0AFFFFFF);
 
 class ProfileScreen extends StatefulWidget {

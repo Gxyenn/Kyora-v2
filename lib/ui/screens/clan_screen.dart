@@ -394,7 +394,7 @@ class _DaftarClanState extends State<_DaftarClan> {
           hintText: 'Nama clan atau tag',
           hintStyle: const TextStyle(color: K.muted, fontSize: 13),
           filled: true,
-          fillColor: GayaClan.tint(Colors.white, .05),
+          fillColor: GayaClan.tint(Colors.white, .08),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 14,
@@ -1042,7 +1042,7 @@ class _CreateClanDialogState extends State<_CreateClanDialog> {
     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
     counterText: '',
     filled: true,
-    fillColor: GayaClan.tint(Colors.white, .05),
+    fillColor: GayaClan.tint(Colors.white, .08),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),

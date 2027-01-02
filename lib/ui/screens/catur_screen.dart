@@ -409,7 +409,7 @@ class _GameCaturScreenState extends State<GameCaturScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
+              color: Colors.white.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
@@ -2011,7 +2011,7 @@ class _PapanCaturScreenState extends State<PapanCaturScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: Colors.white.withValues(alpha: .08),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(

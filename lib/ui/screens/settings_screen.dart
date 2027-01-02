@@ -23,7 +23,7 @@ import 'premium_screen.dart';
 import 'profile_settings_screen.dart';
 import 'system_screen.dart';
 
-const Color _permukaan = Color(0x0DFFFFFF);
+const Color _permukaan = Color(0x14FFFFFF);
 const Color _isian = Color(0x0AFFFFFF);
 
 /// Halaman Pengaturan: daftar ringkas berikon; rincian tiap bagian (termasuk

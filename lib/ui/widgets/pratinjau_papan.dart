@@ -59,7 +59,7 @@ class PratinjauPapan extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0x0DFFFFFF),
+                    color: const Color(0x14FFFFFF),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -96,14 +96,14 @@ class _Kotak extends StatelessWidget {
       padding: EdgeInsets.all(juara ? 10 : 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: juara ? null : const Color(0x0DFFFFFF),
+        color: juara ? null : const Color(0x14FFFFFF),
         gradient: juara
             ? LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
                   K.gold.withValues(alpha: .14),
-                  const Color(0x0DFFFFFF),
+                  const Color(0x14FFFFFF),
                 ],
               )
             : null,

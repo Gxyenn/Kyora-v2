@@ -501,7 +501,7 @@ class BarisClanPeringkat extends StatelessWidget {
     return ClipPath(
       clipper: const _BentukPlatClan(),
       child: Material(
-        color: const Color(0x0DFFFFFF),
+        color: const Color(0x14FFFFFF),
         child: InkWell(
           onTap: onTap,
           child: Stack(

@@ -15,7 +15,7 @@ void main() {
       expect(K.kacaDialog, K.sheetSurface);
       expect(K.navSurface, const Color(0xFF0E0E12));
       expect(K.glassNavSurface, K.navSurface);
-      expect(K.kartuTipis, const Color(0x0DFFFFFF));
+      expect(K.kartuTipis, const Color(0x14FFFFFF));
       expect(K.secondary, const Color(0x1FFFFFFF));
       expect(K.borderFill, const Color(0x24FFFFFF));
       expect(K.garisForm, const Color(0x40FFFFFF));

@@ -150,7 +150,7 @@ class AvatarPapan extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-          color: Color(0x0DFFFFFF),
+          color: Color(0x14FFFFFF),
           shape: BoxShape.circle,
         ),
         child: Text(

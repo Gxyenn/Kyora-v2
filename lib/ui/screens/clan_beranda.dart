@@ -1364,7 +1364,7 @@ class _AktivitasClanState extends State<PanelAktivitasClan> {
             hintText: 'Cari pelaku atau target...',
             hintStyle: const TextStyle(color: K.muted, fontSize: 13),
             filled: true,
-            fillColor: GayaClan.tint(Colors.white, .05),
+            fillColor: GayaClan.tint(Colors.white, .08),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
@@ -1586,7 +1586,7 @@ class _DialogDonasiState extends State<_DialogDonasi> {
                     labelStyle: const TextStyle(color: K.muted, fontSize: 13),
                     errorText: _kurang ? '' : null,
                     filled: true,
-                    fillColor: GayaClan.tint(Colors.white, .05),
+                    fillColor: GayaClan.tint(Colors.white, .08),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 14,

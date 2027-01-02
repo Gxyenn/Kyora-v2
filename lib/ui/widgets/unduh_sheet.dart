@@ -290,7 +290,7 @@ class PetakUnduh extends StatelessWidget {
           decoration: BoxDecoration(
             color: aktif
                 ? K.accent.withValues(alpha: .18)
-                : Colors.white.withValues(alpha: .05),
+                : Colors.white.withValues(alpha: .08),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -366,7 +366,7 @@ class TombolUnduh extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: onTap == null ? null : K.primaryBrush,
           color: onTap == null
-              ? Colors.white.withValues(alpha: .05)
+              ? Colors.white.withValues(alpha: .08)
               : null,
           borderRadius: BorderRadius.circular(50),
         ),

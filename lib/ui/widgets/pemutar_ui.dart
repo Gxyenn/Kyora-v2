@@ -681,7 +681,7 @@ class BarisPilihanPemutar extends StatelessWidget {
         decoration: BoxDecoration(
           color: terpilih
               ? Colors.white.withValues(alpha: .16)
-              : Colors.white.withValues(alpha: .05),
+              : Colors.white.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Padding(

@@ -546,7 +546,7 @@ class _PesanKeadaan extends StatelessWidget {
           height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0x0DFFFFFF),
+            color: const Color(0x14FFFFFF),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Icon(icon, color: K.muted, size: 24),

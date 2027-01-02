@@ -274,7 +274,7 @@ class _ClanRumahState extends State<ClanRumah> {
             Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
               decoration: BoxDecoration(
-                color: GayaClan.tint(Colors.white, .05),
+                color: GayaClan.tint(Colors.white, .08),
                 borderRadius: BorderRadius.circular(GayaClan.radiusKontrol),
               ),
               child: Row(
