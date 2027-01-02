@@ -614,17 +614,6 @@ class CatalogApi {
     });
   }
 
-  /// Server embed film. Tidak di-cache: tautannya bisa berganti.
-  Future<List<Json>> serverFilm(String slug) async => objectsOf(
-    objectOf(
-      (await request(
-        'watch/${Uri.encodeComponent(_polos(slug))}',
-        cache: false,
-        mode: 'film',
-      ))['data'],
-    )['servers'],
-  );
-
   Future<AnimeDetail> detail(String slug) async {
     final value = await _detail(slug);
     if (value.isExplicit) {
@@ -683,7 +672,9 @@ class CatalogApi {
     bool segar = false,
   }) async {
     final m = modeSlug(slug);
-    final path = 'episode/${Uri.encodeComponent(_polos(slug))}';
+    // Film memakai rute `watch`; bentuk server/stream-nya sama.
+    final path =
+        '${m == 'film' ? 'watch' : 'episode'}/${Uri.encodeComponent(_polos(slug))}';
     final serverQuery = <String, String>{
       if (server != null && server > offsetDub) 'audio': 'dub',
       if (server != null && server >= 1) 'server': '${nomorServerApi(server)}',
@@ -707,6 +698,7 @@ class CatalogApi {
     response ??= await request(path, mode: m, cache: false, query: serverQuery);
     final data = objectOf(response['data']);
     if (m == 'anime') return EpisodeVideo.fromJson(data);
+    if (m == 'film') return _videoFilm(data, slug);
     // Slug navigasi/seri/daftar episode donghua wajib bertanda mode,
     // kalau tidak episode berikut dicari ke katalog anime (404).
     String? tandaiNav(String key) {
@@ -729,6 +721,23 @@ class CatalogApi {
         for (final e in objectsOf(data['all_episodes']))
           {...e, 'slug': _tandaiUntuk(textOf(e['slug']), m)},
       ],
+    });
+  }
+
+  /// Film diperlakukan sebagai seri satu episode. Server embed tidak punya
+  /// stream langsung, jadi tidak ditawarkan di pemutar.
+  EpisodeVideo _videoFilm(Json data, String slug) {
+    final film = _tandaiUntuk(_polos(slug), 'film');
+    return EpisodeVideo.fromJson({
+      ...data,
+      'anime': {'slug': film, 'title': textOf(data['title'])},
+      'episode': {'slug': film, 'number': '1'},
+      'servers': [
+        for (final server in objectsOf(data['servers']))
+          if (parseStreams(server['streams']).isNotEmpty) server,
+      ],
+      'navigation': const <String, dynamic>{},
+      'all_episodes': const [],
     });
   }
 

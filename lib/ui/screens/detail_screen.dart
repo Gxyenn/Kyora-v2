@@ -1,4 +1,3 @@
-import 'film_player.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -111,10 +110,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
   void _watch(AnimeDetail detail, Episode episode) {
     final slug = episode.slug.isNotEmpty ? episode.slug : detail.anime.slug;
-    if (slug.startsWith('fm--')) {
-      putarFilm(context, slug, judul(detail.anime));
-      return;
-    }
     if (slug.startsWith('mg--') ||
         slug.startsWith('mw--') ||
         slug.startsWith('mh--')) {
@@ -737,9 +732,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
               ),
-              // Film diputar dari embed, jadi tidak bisa diunduh.
-              if (detail.episodes.isNotEmpty &&
-                  !detail.anime.slug.startsWith('fm--')) ...[
+              if (detail.episodes.isNotEmpty) ...[
                 tombol(
                   KyoraIcons.download,
                   'Download ${unit.toLowerCase()}s',

@@ -196,6 +196,45 @@ void main() {
     api.dispose();
   });
 
+  test('film diputar lewat stream langsung, server embed disembunyikan', () async {
+    final tercatat = <http.Request>[];
+    final api = apiDengan({
+      '/film/watch/judul-2026': {
+        'success': true,
+        'data': {
+          'title': 'Judul',
+          'selected_server': 1,
+          'servers': [
+            {
+              'server': 1,
+              'headers': {'Referer': 'https://contoh.test/'},
+              'streams': [
+                {
+                  'quality': '1080p',
+                  'type': 'm3u8',
+                  'url': 'https://cdn.contoh.test/a.m3u8',
+                },
+              ],
+            },
+            {
+              'server': 3,
+              'streams': [
+                {'type': 'embed', 'url': 'https://contoh.test/embed/a'},
+              ],
+            },
+          ],
+        },
+      },
+    }, tercatat);
+
+    final video = await api.episode('fm--judul-2026');
+    expect(video.streams.single.url, 'https://cdn.contoh.test/a.m3u8');
+    expect(video.servers.single.nomor, 1);
+    expect(video.headers['Referer'], 'https://contoh.test/');
+    expect(video.animeSlug, 'fm--judul-2026');
+    api.dispose();
+  });
+
   test('refresh/orderby diteruskan sesuai kategori', () async {
     final tercatat = <http.Request>[];
     final api = apiDengan({
