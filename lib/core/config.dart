@@ -62,7 +62,7 @@ abstract final class AppConfig {
   );
   static const appVersionCode = int.fromEnvironment(
     'KYORA_VERSION_CODE',
-    defaultValue: 30017,
+    defaultValue: 30018,
   );
 }
 
