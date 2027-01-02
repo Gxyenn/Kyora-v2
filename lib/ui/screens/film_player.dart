@@ -44,6 +44,8 @@ Future<void> putarFilm(BuildContext context, String slug, String judul) async {
       'judul': judul,
     });
   } catch (_) {
-    if (context.mounted) message(context, 'Film belum bisa diputar. Coba lagi.');
+    if (context.mounted) {
+      message(context, 'Film belum bisa diputar. Coba lagi.');
+    }
   }
 }
