@@ -264,13 +264,13 @@ class LencanaPeringkat extends StatelessWidget {
 }
 
 /// Tinggi podium; tetap supaya kerangka memuat selalu seukuran.
-const double tinggiPodiumKartu = 290;
+const double tinggiPodiumKartu = 262;
 
 /// Tinggi kolom (dari dasar) per posisi, dipakai kerangka memuat.
 double tinggiKartuPodium(int posisi) => switch (posisi) {
   1 => tinggiPodiumKartu,
-  2 => 232,
-  _ => 210,
+  2 => 212,
+  _ => 192,
 };
 
 /// Permukaan banner peringkat, sama di Explore dan halaman Leaderboard:
@@ -597,7 +597,7 @@ class _KartuJuara extends StatelessWidget {
     final b = baris;
     final juara = posisi == 1;
     final medali = warnaMedali(posisi);
-    final ukuran = juara ? 66.0 : 50.0;
+    final ukuran = juara ? 58.0 : 44.0;
     final isi = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
