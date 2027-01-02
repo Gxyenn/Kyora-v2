@@ -144,7 +144,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     if (hitungKataAi(teks) > maksKataAi) {
       setState(
         () => _galatKirim =
-            'Waduh, pesanmu kepanjangan 😭 Batasnya 500 kata per '
+            'Waduh, pesanmu kepanjangan. Batasnya 500 kata per '
             'pesan ya. Ringkas sedikit lalu kirim lagi, nanti kubantu!',
       );
       return;
@@ -415,10 +415,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
             Text(
               status.bisaChat
                   ? (status.developer
-                        ? 'Halo Developer! Tanya anime/jadwal, atau '
-                              'perintah kelola langsung: "status server", '
-                              '"cari user …", "backup pintar". Ketik '
-                              '"bantuan kelola" buat daftarnya.'
+                        ? 'Halo, Developer. Bilang saja maumu, biar aku '
+                              'yang cek dan urus.'
                         : 'Tanya soal anime, jadwal tayang, atau rekomendasi '
                               'tontonan. Riwayat tersimpan 3 hari. '
                               'Jawaban AI bisa saja keliru.')
