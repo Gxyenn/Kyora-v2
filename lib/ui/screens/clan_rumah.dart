@@ -424,6 +424,15 @@ class _ClanRumahState extends State<ClanRumah> {
     ].take(4).toList();
   }
 
+  static List<Color> _warnaMenu(IkonMenu ikon) => switch (ikon) {
+    IkonMenu.gacha => const [Color(0xFF8B6CF6), Color(0xFF4C2BC0)],
+    IkonMenu.persetujuan => const [Color(0xFF22C58B), Color(0xFF047857)],
+    IkonMenu.undang => const [Color(0xFF38BDF8), Color(0xFF2563EB)],
+    IkonMenu.role => const [Color(0xFFFBB040), Color(0xFFD9570B)],
+    IkonMenu.badge => const [Color(0xFFFF6B9D), Color(0xFFB83280)],
+    IkonMenu.aktivitas => const [Color(0xFF2DD4BF), Color(0xFF0E7490)],
+  };
+
   Widget _menu() => _kartu(
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,10 +451,18 @@ class _ClanRumahState extends State<ClanRumah> {
                     height: 56,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: GayaClan.tint(Colors.white, .08),
-                      borderRadius: BorderRadius.circular(18),
+                      // Warna sendiri per menu, senada kartu menu Explore.
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: _warnaMenu(ikon),
+                      ),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    child: IkonKyoraClan(ikon),
+                    child: SizedBox.square(
+                      dimension: 32,
+                      child: FittedBox(child: IkonKyoraClan(ikon)),
+                    ),
                   ),
                   FittedBox(
                     fit: BoxFit.scaleDown,
