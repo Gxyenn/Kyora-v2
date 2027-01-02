@@ -106,8 +106,19 @@ class SubtitlePemutar extends StatelessWidget {
   }
 }
 
-/// Teks subtitle, dipakai pemutar penuh dan mini player.
-/// [gaya]: 'bayangan', 'kotak', atau 'kuning'.
+/// Pilihan gaya subtitle: (kode, nama).
+const gayaSubtitle = [
+  ('bayangan', 'Bayangan'),
+  ('tebal', 'Tebal'),
+  ('garis', 'Garis tepi'),
+  ('kotak', 'Kotak'),
+  ('kuning', 'Kuning'),
+  ('anime', 'Anime'),
+  ('neon', 'Neon'),
+  ('miring', 'Miring'),
+];
+
+/// Teks subtitle, dipakai pemutar penuh, mini player, dan pratinjau.
 class TeksSubtitle extends StatelessWidget {
   const TeksSubtitle(
     this.teks, {
@@ -120,9 +131,25 @@ class TeksSubtitle extends StatelessWidget {
   final double huruf;
   final int? maksBaris;
 
+  /// Garis tepi dari bayangan tajam ke delapan arah.
+  List<Shadow> _tepi() {
+    final t = huruf * .08;
+    return [
+      for (final x in [-t, 0.0, t])
+        for (final y in [-t, 0.0, t])
+          if (x != 0 || y != 0)
+            Shadow(color: Colors.black, offset: Offset(x, y)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (teks.isEmpty) return const SizedBox.shrink();
+    const lembut = [
+      Shadow(color: Colors.black, blurRadius: 2),
+      Shadow(color: Colors.black, blurRadius: 4),
+      Shadow(color: Colors.black, offset: Offset(1, 1)),
+    ];
     final tulisan = Text(
       teks,
       textAlign: TextAlign.center,
@@ -130,15 +157,27 @@ class TeksSubtitle extends StatelessWidget {
       maxLines: maksBaris,
       overflow: maksBaris == null ? null : TextOverflow.ellipsis,
       style: TextStyle(
-        color: gaya == 'kuning' ? const Color(0xFFFFE45C) : Colors.white,
+        // Tanpa ini teks di luar Material (mini player) bergaris kuning.
+        decoration: TextDecoration.none,
+        fontFamily: 'PlusJakartaSans',
+        color: gaya == 'kuning' || gaya == 'anime'
+            ? const Color(0xFFFFE45C)
+            : Colors.white,
         fontSize: huruf,
-        fontWeight: FontWeight.w600,
+        fontWeight: gaya == 'tebal' || gaya == 'anime'
+            ? FontWeight.w800
+            : FontWeight.w600,
+        fontStyle: gaya == 'miring' ? FontStyle.italic : FontStyle.normal,
         height: 1.25,
-        shadows: const [
-          Shadow(color: Colors.black, blurRadius: 2),
-          Shadow(color: Colors.black, blurRadius: 4),
-          Shadow(color: Colors.black, offset: Offset(1, 1)),
-        ],
+        shadows: switch (gaya) {
+          'garis' || 'anime' => _tepi(),
+          'neon' => const [
+            Shadow(color: Color(0xFF8B5CF6), blurRadius: 4),
+            Shadow(color: Color(0xFF8B5CF6), blurRadius: 10),
+            Shadow(color: Colors.black, offset: Offset(1, 1)),
+          ],
+          _ => lembut,
+        },
       ),
     );
     return Center(
@@ -841,6 +880,7 @@ void tampilPengaturanPemutar(
   required List<TabPemutar> tab,
   String awal = '',
   VoidCallback? onTutup,
+  Widget? Function(String judul, String label)? pratinjau,
 }) {
   if (tab.isEmpty) return;
   var aktif = tab.indexWhere((t) => t.judul == awal);
@@ -907,7 +947,19 @@ void tampilPengaturanPemutar(
                   runSpacing: 8,
                   children: [
                     for (final o in tab[aktif].opsi)
-                      pil(
+                      if (pratinjau?.call(tab[aktif].judul, o.label)
+                          case final contoh?)
+                        _KartuContoh(
+                          label: o.label,
+                          terpilih: o.terpilih,
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            o.onTap?.call();
+                          },
+                          child: contoh,
+                        )
+                      else
+                        pil(
                         o.label,
                         o.terpilih,
                         o.onTap == null
@@ -927,4 +979,59 @@ void tampilPengaturanPemutar(
       ),
     ),
   ).then((_) => onTutup?.call());
+}
+
+/// Pilihan dengan contoh tampilan di atas latar mirip adegan video.
+class _KartuContoh extends StatelessWidget {
+  const _KartuContoh({
+    required this.label,
+    required this.terpilih,
+    required this.onTap,
+    required this.child,
+  });
+  final String label;
+  final bool terpilih;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 148,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: terpilih ? Colors.white : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: 58,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF5B7C99), Color(0xFF2E3B2F)],
+              ),
+            ),
+            child: child,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: terpilih ? Colors.black : Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

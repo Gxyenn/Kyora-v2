@@ -2837,6 +2837,11 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     final streams = _opsiKualitas();
     final servers = video?.serverSeaudio ?? const <VideoServer>[];
     tampilPengaturanPemutar(
+      pratinjau: (judul, label) {
+        if (judul != 'Gaya sub') return null;
+        final kode = gayaSubtitle.firstWhere((g) => g.$2 == label).$1;
+        return TeksSubtitle('Halo, Kyora!', huruf: 15, gaya: kode);
+      },
       context,
       awal: bagian == 'subtitle'
           ? 'Subtitle'
@@ -2951,11 +2956,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           (
             judul: 'Gaya sub',
             opsi: [
-              for (final g in const [
-                ('bayangan', 'Bayangan'),
-                ('kotak', 'Kotak'),
-                ('kuning', 'Kuning'),
-              ])
+              for (final g in gayaSubtitle)
                 (
                   label: g.$2,
                   terpilih:
