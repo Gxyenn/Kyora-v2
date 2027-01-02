@@ -285,6 +285,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   List<SubtitleCue> _cues = const [];
   String _cueText = '';
   int _subtitleGen = 0;
+
+  /// null: pakai sub Indo tersimpan bila ada. true: minta diterjemahkan.
+  /// false: pengguna memilih track aslinya.
+  bool? _indo;
+
+  /// Teks yang tampil sekarang adalah terjemahan AI.
+  bool _indoAktif = false;
   final Map<String, List<SubtitleCue>> _subCache = {};
 
   // Playlist HLS per stream (cek enkripsi + varian kualitas asli),
@@ -580,6 +587,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _urlDicoba.clear();
       _subtitleOff = false;
       _subtitle = null;
+      _indo = null;
     }
     controller.addListener(_tick);
     _tracks = video?.subtitlesFor(stream) ?? const [];
@@ -894,6 +902,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   void _prepareSubtitleSelection() {
+    _indoAktif = false;
     if (_tracks.isEmpty) {
       _subtitle = null;
       _cues = const [];
@@ -910,6 +919,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     _subtitle =
         _tracks.where((t) => t.url == prev).firstOrNull ??
         _tracks.where(_subIndo).firstOrNull ??
+        _tracks.where(_subInggris).firstOrNull ??
         _tracks.where((t) => t.isDefault).firstOrNull ??
         _tracks.first;
     _cues = const [];
@@ -935,6 +945,30 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     unawaited(_fetchSubtitle(track, _subtitleGen));
   }
 
+  bool _subInggris(SubtitleTrack t) =>
+      t.lang.startsWith('en') ||
+      RegExp(r'english|\beng?\b').hasMatch(t.label.toLowerCase());
+
+  void _pilihSubtitle(SubtitleTrack track, {required bool indo}) {
+    setState(() {
+      _subtitleOff = false;
+      _subtitle = track;
+      _indo = indo;
+      _indoAktif = false;
+      _subtitleGen++;
+      final cached = _subCache[track.url];
+      if (cached != null) {
+        _cues = cached;
+        _cueText = cueAt(cached, _player?.value.position ?? Duration.zero);
+        unawaited(_terjemahkan(track, cached, _subtitleGen));
+      } else {
+        _cues = const [];
+        _cueText = '';
+        unawaited(_fetchSubtitle(track, _subtitleGen));
+      }
+    });
+  }
+
   bool _subIndo(SubtitleTrack t) {
     final label = t.label.toLowerCase();
     if (RegExp(r'english|\beng?\b|japan|jepang').hasMatch(label)) return false;
@@ -947,23 +981,26 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     List<SubtitleCue> asli,
     int generation,
   ) async {
-    // Sumber tanpa sub Indo diterjemahkan otomatis.
-    if (_subIndo(track) || _app.user == null) return;
+    if (_indo == false || _subIndo(track) || _app.user == null) return;
+    // Sumber sudah punya sub Indo: tidak perlu AI.
+    if (_tracks.any(_subIndo)) return;
+    final minta = _indo == true;
     final kunci = 'indo|${track.url}';
     var jadi = _subCache[kunci];
     if (jadi == null) {
-      _pesanSub('Menerjemahkan subtitle ke Indonesia…');
+      if (minta) _pesanSub('Menerjemahkan subtitle ke Indonesia…');
       try {
-        final teks = await _app.cloud.subtitleIndo(
-          [for (final c in asli) c.text],
-        );
+        final teks = await _app.cloud.subtitleIndo([
+          for (final c in asli) c.text,
+        ], cekSaja: !minta);
+        // Kosong saat cekSaja: belum ada yang menerjemahkan.
         if (teks.length != asli.length) return;
         jadi = _subCache[kunci] = [
           for (var i = 0; i < asli.length; i++)
             SubtitleCue(asli[i].start, asli[i].end, teks[i]),
         ];
       } catch (_) {
-        if (mounted && generation == _subtitleGen) {
+        if (minta && mounted && generation == _subtitleGen) {
           _pesanSub('Terjemahan gagal, memakai subtitle asli.');
         }
         return;
@@ -972,6 +1009,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     if (!mounted || generation != _subtitleGen) return;
     final hasil = jadi;
     setState(() {
+      _indoAktif = true;
       _cues = hasil;
       _cueText = cueAt(hasil, _player?.value.position ?? Duration.zero);
     });
@@ -2793,6 +2831,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 terpilih: _subtitle == null,
                 onTap: () => setState(() {
                   _subtitleOff = true;
+                  _indoAktif = false;
                   _subtitle = null;
                   _subtitleGen++;
                   _cues = const [];
@@ -2802,21 +2841,25 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
               for (final track in _tracks)
                 (
                   label: track.label,
-                  terpilih: _subtitle?.url == track.url,
-                  onTap: () => setState(() {
-                    _subtitleOff = false;
-                    _subtitle = track;
-                    _subtitleGen++;
-                    final cached = _subCache[track.url];
-                    if (cached != null) {
-                      _cues = cached;
-                      unawaited(_terjemahkan(track, cached, _subtitleGen));
-                    } else {
-                      _cues = const [];
-                      _cueText = '';
-                      unawaited(_fetchSubtitle(track, _subtitleGen));
+                  terpilih: _subtitle?.url == track.url && !_indoAktif,
+                  onTap: () => _pilihSubtitle(track, indo: false),
+                ),
+              if (!_tracks.any(_subIndo))
+                (
+                  label: 'Indonesia (AI)',
+                  terpilih: _indoAktif,
+                  onTap: () {
+                    if (_app.user == null) {
+                      _pesanSub('Login dulu untuk memakai terjemahan AI.');
+                      return;
                     }
-                  }),
+                    // Sumber terjemahan: sub English, cadangannya default.
+                    final sumber =
+                        _tracks.where(_subInggris).firstOrNull ??
+                        _tracks.where((t) => t.isDefault).firstOrNull ??
+                        _tracks.first;
+                    _pilihSubtitle(sumber, indo: true);
+                  },
                 ),
             ],
           ),

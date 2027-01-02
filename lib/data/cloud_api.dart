@@ -1245,7 +1245,10 @@ class CloudApi {
   }
 
   /// Terjemahan subtitle (disimpan server, dipakai bersama semua penonton).
-  Future<List<String>> subtitleIndo(List<String> teks) async {
+  Future<List<String>> subtitleIndo(
+    List<String> teks, {
+    bool cekSaja = false,
+  }) async {
     final r = await call(
       'POST',
       '/subtitle/indo',
