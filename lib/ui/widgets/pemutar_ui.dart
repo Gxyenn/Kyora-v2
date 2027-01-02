@@ -83,44 +83,75 @@ class SubtitlePemutar extends StatelessWidget {
   const SubtitlePemutar({
     super.key,
     required this.teks,
-    required this.kontrolTampil,
+    this.skala = 1,
+    this.gaya = 'bayangan',
   });
   final String teks;
-  final bool kontrolTampil;
+  final double skala;
+  final String gaya;
 
   @override
   Widget build(BuildContext context) {
-    // Ukuran mengikuti lebar pemutar: kecil saat potret, besar saat penuh.
+    // Ukuran mengikuti lebar pemutar, lalu dikali pilihan pengguna.
     final huruf = (MediaQuery.sizeOf(context).width * .034).clamp(12.0, 19.0);
-    return AnimatedPositioned(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+    // Posisinya tetap: tidak ikut naik saat kontrol tampil.
+    return Positioned(
       left: 16,
       right: 16,
-      bottom: kontrolTampil ? 52 : 10,
+      bottom: 10,
       child: IgnorePointer(
-        child: teks.isEmpty
-            ? const SizedBox.shrink()
-            : Text(
-                teks,
-                textAlign: TextAlign.center,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: huruf,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                  // Tanpa kotak latar: bayangan cukup agar tetap terbaca.
-                  shadows: const [
-                    Shadow(color: Colors.black, blurRadius: 2),
-                    Shadow(color: Colors.black, blurRadius: 4),
-                    Shadow(color: Colors.black, offset: Offset(1, 1)),
-                  ],
-                ),
-              ),
+        child: TeksSubtitle(teks, huruf: huruf * skala, gaya: gaya),
       ),
+    );
+  }
+}
+
+/// Teks subtitle, dipakai pemutar penuh dan mini player.
+/// [gaya]: 'bayangan', 'kotak', atau 'kuning'.
+class TeksSubtitle extends StatelessWidget {
+  const TeksSubtitle(
+    this.teks, {
+    super.key,
+    required this.huruf,
+    this.gaya = 'bayangan',
+    this.maksBaris,
+  });
+  final String teks, gaya;
+  final double huruf;
+  final int? maksBaris;
+
+  @override
+  Widget build(BuildContext context) {
+    if (teks.isEmpty) return const SizedBox.shrink();
+    final tulisan = Text(
+      teks,
+      textAlign: TextAlign.center,
+      textScaler: TextScaler.noScaling,
+      maxLines: maksBaris,
+      overflow: maksBaris == null ? null : TextOverflow.ellipsis,
+      style: TextStyle(
+        color: gaya == 'kuning' ? const Color(0xFFFFE45C) : Colors.white,
+        fontSize: huruf,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+        shadows: const [
+          Shadow(color: Colors.black, blurRadius: 2),
+          Shadow(color: Colors.black, blurRadius: 4),
+          Shadow(color: Colors.black, offset: Offset(1, 1)),
+        ],
+      ),
+    );
+    return Center(
+      heightFactor: 1,
+      child: gaya == 'kotak'
+          ? ColoredBox(
+              color: Colors.black54,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                child: tulisan,
+              ),
+            )
+          : tulisan,
     );
   }
 }

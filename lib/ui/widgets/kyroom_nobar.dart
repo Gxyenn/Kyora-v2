@@ -1022,7 +1022,7 @@ class _PanelNobarState extends State<PanelNobar> {
             ),
           if (tampilKontrol)
             ..._kontrolPemutar(p, pos, total, sebelum, berikut),
-          SubtitlePemutar(teks: cue, kontrolTampil: tampilKontrol),
+          SubtitlePemutar(teks: cue),
         ],
       ),
     );

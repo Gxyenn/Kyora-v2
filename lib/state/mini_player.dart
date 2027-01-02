@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/models.dart';
+import '../data/subtitle_parser.dart';
 import 'app_state.dart';
 
 /// Batas geseran mini player supaya jendela 176dp tidak keluar layar:
@@ -34,6 +35,9 @@ class MiniPlayerSession extends ChangeNotifier {
   AnimeDetail? detail;
   Episode? episode;
   double speed = 1;
+
+  /// Subtitle yang sedang dipakai saat layar Tonton ditinggalkan.
+  List<SubtitleCue> cues = const [];
   bool visible = false;
   AppState? app;
 
@@ -92,6 +96,7 @@ class MiniPlayerSession extends ChangeNotifier {
     required Episode episode,
     required double speed,
     required AppState app,
+    List<SubtitleCue> cues = const [],
   }) {
     final blokir = _blokirAdoptSampai;
     if (blokir != null && DateTime.now().isBefore(blokir)) {
@@ -107,6 +112,7 @@ class MiniPlayerSession extends ChangeNotifier {
     this.episode = episode;
     this.speed = speed;
     this.app = app;
+    this.cues = cues;
     visible = true;
     _startSaveTimer();
     notifyListeners();

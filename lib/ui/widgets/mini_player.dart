@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../data/models.dart';
+import '../../data/subtitle_parser.dart';
 import '../../state/kyroom_session.dart';
 import '../../state/mini_player.dart';
 import '../kyora_icons.dart';
 import '../screens/watch_screen.dart';
 import 'common.dart';
+import 'pemutar_ui.dart' show TeksSubtitle;
 
 /// Mini player melayang — port `MiniPlayer.kt`: jendela video 176dp
 /// 16:9 radius 16 menempel kanan bawah, bisa diseret ke mana saja
@@ -79,6 +81,25 @@ class MiniPlayerBar extends StatelessWidget {
                           child: VideoPlayer(controller),
                         ),
                       ),
+                      if (session.cues.isNotEmpty)
+                        Positioned(
+                          left: 4,
+                          right: 4,
+                          bottom: 36,
+                          child: ValueListenableBuilder<VideoPlayerValue>(
+                            valueListenable: controller,
+                            builder: (_, value, _) => TeksSubtitle(
+                              cueAt(session.cues, value.position),
+                              huruf: 9,
+                              maksBaris: 2,
+                              gaya:
+                                  session.app?.preferences.getString(
+                                    'sub_tampilan',
+                                  ) ??
+                                  'bayangan',
+                            ),
+                          ),
+                        ),
                       Positioned(
                         left: 0,
                         right: 0,

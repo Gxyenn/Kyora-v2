@@ -1642,6 +1642,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           episode: _episode,
           speed: _speed,
           app: _app,
+          cues: _cues,
         );
       } else {
         unawaited(player.dispose());
@@ -2594,7 +2595,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
               SubtitlePemutar(
                 teks: _cueText,
-                kontrolTampil: _controls && !_locked && !_inPip,
+                skala: _app.preferences.getDouble('sub_ukuran') ?? 1,
+                gaya: _app.preferences.getString('sub_tampilan') ?? 'bayangan',
               ),
               Positioned(
                 top: 60,
@@ -2925,6 +2927,49 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 ),
             ],
           ),
+        if (_tracks.isNotEmpty) ...[
+          (
+            judul: 'Ukuran sub',
+            opsi: [
+              for (final u in const [
+                (0.8, 'Kecil'),
+                (1.0, 'Sedang'),
+                (1.25, 'Besar'),
+                (1.5, 'Sangat besar'),
+              ])
+                (
+                  label: u.$2,
+                  terpilih:
+                      (_app.preferences.getDouble('sub_ukuran') ?? 1) == u.$1,
+                  onTap: () async {
+                    await _app.preferences.setDouble('sub_ukuran', u.$1);
+                    if (mounted) setState(() {});
+                  },
+                ),
+            ],
+          ),
+          (
+            judul: 'Gaya sub',
+            opsi: [
+              for (final g in const [
+                ('bayangan', 'Bayangan'),
+                ('kotak', 'Kotak'),
+                ('kuning', 'Kuning'),
+              ])
+                (
+                  label: g.$2,
+                  terpilih:
+                      (_app.preferences.getString('sub_tampilan') ??
+                          'bayangan') ==
+                      g.$1,
+                  onTap: () async {
+                    await _app.preferences.setString('sub_tampilan', g.$1);
+                    if (mounted) setState(() {});
+                  },
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
