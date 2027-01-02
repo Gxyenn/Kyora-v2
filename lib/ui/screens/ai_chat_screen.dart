@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kyoai_fx.dart';
 import '../widgets/markdown_ai.dart';
+import 'ai_jadwal_screen.dart';
 import 'detail_screen.dart';
 
 /// Kyoai, asisten Kyora: tanya-jawab dengan AI di server (Gemini).
@@ -326,6 +327,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       ],
                     ),
                   ),
+                  if (status?.developer ?? false)
+                    IconButton(
+                      tooltip: 'Jadwal',
+                      onPressed: () => openPage(context, const AiJadwalScreen()),
+                      icon: const Icon(Icons.event_repeat, color: K.muted),
+                    ),
                   if (_pesan.isNotEmpty && !_mengirim)
                     IconButton(
                       tooltip: 'Hapus riwayat',

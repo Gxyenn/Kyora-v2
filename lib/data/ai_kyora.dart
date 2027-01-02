@@ -317,7 +317,44 @@ class BalasanAi {
   final List<LangkahAi> langkah;
 }
 
+/// Satu tugas terjadwal Developer.
+class JadwalAi {
+  JadwalAi.fromJson(Json j)
+    : id = textOf(j['id']),
+      judul = textOf(j['judul']),
+      ulang = textOf(j['ulang'], 'sekali'),
+      aktif = j['aktif'] == true,
+      berikutnya = DateTime.tryParse(textOf(j['berikutnya'])),
+      hasil = textOf(j['terakhir_hasil']);
+
+  final String id, judul, ulang, hasil;
+  final bool aktif;
+  final DateTime? berikutnya;
+
+  /// Selalu ditampilkan dalam WIB, sama dengan jawaban Kyoai.
+  String get waktu {
+    final t = berikutnya?.toUtc().add(const Duration(hours: 7));
+    if (t == null) return '-';
+    String dua(int n) => n.toString().padLeft(2, '0');
+    return '${dua(t.day)}/${dua(t.month)}/${t.year} '
+        '${dua(t.hour)}.${dua(t.minute)} WIB';
+  }
+}
+
 extension AiApi on CloudApi {
+  Future<List<JadwalAi>> _jadwal(String method, [Json? body]) async {
+    final data = objectOf(
+      (await call(method, '/ai/jadwal', body: body))['data'],
+    );
+    return [for (final j in objectsOf(data['jadwal'])) JadwalAi.fromJson(j)];
+  }
+
+  Future<List<JadwalAi>> aiJadwal() => _jadwal('GET');
+  Future<List<JadwalAi>> aiAturJadwal(String id, {required bool aktif}) =>
+      _jadwal('POST', {'id': id, 'aktif': aktif});
+  Future<List<JadwalAi>> aiHapusJadwal(String id) =>
+      _jadwal('POST', {'id': id, 'hapus': true});
+
   Future<StatusAi> aiStatus() async =>
       StatusAi.fromJson(objectOf((await call('GET', '/ai/status'))['data']));
 
