@@ -254,6 +254,29 @@ class PesanAi {
   Json toJson() => {'role': role, 'content': content};
 }
 
+final _polaKutipan = RegExp(r'^> ([^\n]*)\n\n');
+
+/// Pisahkan kutipan balasan (`> ...`) dari isi pesan.
+(String, String) pisahKutipan(String isi) {
+  final m = _polaKutipan.firstMatch(isi);
+  return m == null ? ('', isi) : (m.group(1)!, isi.substring(m.end));
+}
+
+/// Satu baris pendek dari sebuah pesan, tanpa markdown.
+String cuplikanAi(String isi) {
+  final polos = pisahKutipan(
+    isi,
+  ).$2.replaceAll(RegExp(r'[*`#>_]'), '').trim();
+  final kata = polos.split(RegExp(r'\s+')).take(25).join(' ');
+  return kata.length > 160 ? '${kata.substring(0, 160)}…' : kata;
+}
+
+/// Pesan balasan: kutipan ikut di isi pesan supaya AI paham dan tersimpan
+/// di riwayat.
+String denganKutipan(PesanAi dibalas, String teks) =>
+    '> ${dibalas.dariUser ? 'Aku' : 'Kyoai'}: '
+    '${cuplikanAi(dibalas.content)}\n\n$teks';
+
 /// Riwayat yang dikirim ke server: pesan kosong dibuang, hanya
 /// [maks] pesan terakhir yang ikut supaya konteks tetap ringan.
 List<PesanAi> riwayatUntukKirim(List<PesanAi> pesan, {int maks = 12}) {

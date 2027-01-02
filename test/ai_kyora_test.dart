@@ -22,6 +22,17 @@ CloudApi _api(
 );
 
 void main() {
+  test('balasan mengutip pesan lama tanpa menumpuk kutipan', () {
+    final isi = denganKutipan(
+      const PesanAi.assistant('**Solo Leveling**\nbagus'),
+      'yang itu episodenya?',
+    );
+    final (kutipan, teks) = pisahKutipan(isi);
+    expect(kutipan, 'Kyoai: Solo Leveling bagus');
+    expect(teks, 'yang itu episodenya?');
+    expect(cuplikanAi(isi), 'yang itu episodenya?');
+  });
+
   group('parsing status dan kuota AI', () {
     test('kuota user biasa: batas, terpakai, sisa', () {
       final status = StatusAi.fromJson({

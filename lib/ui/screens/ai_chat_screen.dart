@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config.dart';
@@ -137,10 +138,25 @@ class _AiChatScreenState extends State<AiChatScreen> {
     });
   }
 
+  /// Pesan yang sedang dibalas (geser gelembung atau tombol Balas).
+  PesanAi? _balas;
+
+  void _mulaiBalas(PesanAi pesan) {
+    HapticFeedback.selectionClick();
+    setState(() => _balas = pesan);
+  }
+
+  Future<void> _salin(PesanAi pesan) async {
+    await Clipboard.setData(ClipboardData(text: pesan.content));
+    if (mounted) message(context, 'Pesan disalin.');
+  }
+
   Future<void> _kirim([String? teksSaran]) async {
-    final teks = (teksSaran ?? _input.text).trim();
+    var teks = (teksSaran ?? _input.text).trim();
     final status = _status;
     if (teks.isEmpty || _mengirim || status == null) return;
+    final dibalas = _balas;
+    if (dibalas != null) teks = denganKutipan(dibalas, teks);
     if (hitungKataAi(teks) > maksKataAi) {
       setState(
         () => _galatKirim =
@@ -159,6 +175,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       _pesan.add(PesanAi.user(teks));
       _sesi.simpan();
       _input.clear();
+      _balas = null;
       _proses = langkahTebakanAi(teks, developer: status.developer);
       _prosesSelesai = 0;
     });
@@ -386,7 +403,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
               ),
             ),
           ),
-          child: _Gelembung(pesan),
+          child: _Gelembung(
+            pesan,
+            onBalas: () => _mulaiBalas(pesan),
+            onSalin: () => unawaited(_salin(pesan)),
+          ),
         );
       },
     );
@@ -530,6 +551,24 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ),
             const SizedBox(height: 10),
           ],
+          if (_balas != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _Kutipan(
+                    '${_balas!.dariUser ? 'Kamu' : 'Kyoai'}: '
+                    '${cuplikanAi(_balas!.content)}',
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Batal balas',
+                  onPressed: () => setState(() => _balas = null),
+                  icon: const Icon(Icons.close, color: K.muted, size: 18),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -603,14 +642,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
 }
 
 class _Gelembung extends StatelessWidget {
-  const _Gelembung(this.pesan);
+  const _Gelembung(this.pesan, {required this.onBalas, required this.onSalin});
   final PesanAi pesan;
+  final VoidCallback onBalas, onSalin;
 
   @override
   Widget build(BuildContext context) {
     final sendiri = pesan.dariUser;
-    final teks = pesan.content;
-    return Padding(
+    final (kutipan, teks) = pisahKutipan(pesan.content);
+    final gelembung = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Align(
         alignment: sendiri ? Alignment.centerRight : Alignment.centerLeft,
@@ -645,16 +685,45 @@ class _Gelembung extends StatelessWidget {
                     ),
                   ),
                   child: sendiri
-                      ? SelectableText(
-                          teks,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5,
-                            height: 1.45,
-                          ),
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (kutipan.isNotEmpty) ...[
+                              _Kutipan(kutipan),
+                              const SizedBox(height: 6),
+                            ],
+                            Text(
+                              teks,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14.5,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
                         )
                       : MarkdownAi(teks),
               ),
+              if (!sendiri)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (label, aksi) in [
+                      ('Balas', onBalas),
+                      ('Salin', onSalin),
+                    ])
+                      TextButton(
+                        onPressed: aksi,
+                        style: TextButton.styleFrom(
+                          foregroundColor: K.muted,
+                          minimumSize: const Size(48, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          textStyle: const TextStyle(fontSize: 11.5),
+                        ),
+                        child: Text(label),
+                      ),
+                  ],
+                ),
               if (pesan.hasil.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 for (final h in pesan.hasil.take(6))
@@ -668,7 +737,39 @@ class _Gelembung extends StatelessWidget {
         ),
       ),
     );
+    // Geser ke kanan = balas; gelembung kembali ke tempatnya.
+    return Dismissible(
+      key: ObjectKey(pesan),
+      direction: DismissDirection.startToEnd,
+      dismissThresholds: const {DismissDirection.startToEnd: .25},
+      confirmDismiss: (_) async {
+        onBalas();
+        return false;
+      },
+      child: GestureDetector(onLongPress: onBalas, child: gelembung),
+    );
   }
+}
+
+/// Potongan pesan yang dibalas.
+class _Kutipan extends StatelessWidget {
+  const _Kutipan(this.teks);
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: .28),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      teks,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: K.secondaryText, fontSize: 12),
+    ),
+  );
 }
 
 /// Kartu hasil katalog di bawah balasan AI: ketuk membuka detail judul.
