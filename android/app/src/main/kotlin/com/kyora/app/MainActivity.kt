@@ -162,6 +162,20 @@ class MainActivity : FlutterActivity() {
         methodChannel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "putarFilm" -> {
+                        val url = call.argument<String>("url").orEmpty()
+                        if (!url.startsWith("https://")) {
+                            result.error("url", "Tautan tidak valid", null)
+                        } else {
+                            startActivity(
+                                Intent(this, FilmPlayerActivity::class.java)
+                                    .putExtra("url", url)
+                                    .putExtra("referer", call.argument<String>("referer"))
+                                    .putExtra("judul", call.argument<String>("judul")),
+                            )
+                            result.success(null)
+                        }
+                    }
                     "getAndroidId" -> {
                         // Id fisik perangkat untuk registrasi token push
                         // (server mengganti token lama perangkat yang sama).

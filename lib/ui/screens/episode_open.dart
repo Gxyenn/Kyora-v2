@@ -1,3 +1,4 @@
+import 'film_player.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +23,11 @@ Future<void> openEpisodeSlug(
   final clean = episodeSlug.trim();
   if (clean.isEmpty) {
     message(context, 'Episode tidak diketahui.');
+    return;
+  }
+  // Riwayat/bookmark film: langsung ke pemutar film.
+  if (clean.startsWith('fm--')) {
+    await putarFilm(context, clean, animeTitle ?? '');
     return;
   }
   final api = context.read<AppState>().catalog;

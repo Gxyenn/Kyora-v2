@@ -72,7 +72,14 @@ class CatalogApi {
 
   /// Mode konten yang bisa dipilih pengguna.
   /// Nilai asing/legacy dari penyimpanan jatuh ke `anime`, bukan 404.
-  static const modeDidukung = ['anime', 'donghua', 'manga', 'manhwa', 'manhua'];
+  static const modeDidukung = [
+    'anime',
+    'donghua',
+    'film',
+    'manga',
+    'manhwa',
+    'manhua',
+  ];
   static String normalisasiMode(String? value) {
     final m = value?.trim().toLowerCase() ?? '';
     return modeDidukung.contains(m) ? m : 'anime';
@@ -95,6 +102,7 @@ class CatalogApi {
 
   static const _prefixMode = {
     'donghua': 'dh--',
+    'film': 'fm--',
     'manga': 'mg--',
     'manhwa': 'mw--',
     'manhua': 'mh--',
@@ -329,11 +337,21 @@ class CatalogApi {
       _ => actionIn,
     };
     final m = normalisasiMode(mode ?? _mode);
+    // VelyDocs film memakai nama daftar sendiri. Baru film, belum serial TV.
+    final rute = m != 'film'
+        ? action
+        : switch (action) {
+            'ongoing' => 'latest',
+            'completed' => 'top-rated',
+            'recommended' => 'trending',
+            _ => action,
+          };
     final params = <String, String>{
       'page': '$page',
+      if (m == 'film') 'type': 'movie',
       if (query != null && query.isNotEmpty) 'q': query,
       // `orderby` hanya ada di recommended anime/donghua v3; komik tidak.
-      if (action == 'recommended' && !isKomikMode(m))
+      if (action == 'recommended' && !isKomikMode(m) && m != 'film')
         'orderby':
             const {'rating', 'views', 'latest', 'title'}.contains(orderby)
             ? orderby!
@@ -370,13 +388,13 @@ class CatalogApi {
     // request kedua pergi ke endpoint mode baru tetapi hasilnya ditandai
     // slug mode lama.
     var result = CatalogPage.fromJson(
-      await request(action, fresh: refresh, query: params, mode: m),
+      await request(rute, fresh: refresh, query: params, mode: m),
       requestedPage: page,
     );
     if (action == 'search' && page == 1 && result.items.isEmpty && !refresh) {
       result = CatalogPage.fromJson(
         await request(
-          action,
+          rute,
           fresh: true,
           query: {...params, 'refresh': 'true'},
           mode: m,
@@ -412,7 +430,7 @@ class CatalogApi {
     bool refresh = false,
   }) {
     final m = normalisasiMode(mode ?? _mode);
-    return isKomikMode(m)
+    return isKomikMode(m) || m == 'film'
         ? list(slug, page: page, mode: m, refresh: refresh)
         : byType(slug, page: page, mode: m, refresh: refresh);
   }
@@ -522,6 +540,7 @@ class CatalogApi {
           ),
         );
         if (m == 'anime') return raw;
+        if (m == 'film') return _detailFilm(raw);
         // Tandai slug pada payload mentah (bukan lewat toJson yang
         // membuang synopsis/genres/updated kartu rekomendasi v3).
         Map<String, dynamic> markCard(Json j) => {
@@ -571,6 +590,40 @@ class CatalogApi {
     _details[slug] = work;
     return work;
   }
+
+  /// Film tidak punya episode: dibuat satu entri supaya tombol tonton,
+  /// bookmark, dan halaman detail bekerja seperti mode lain.
+  AnimeDetail _detailFilm(AnimeDetail raw) {
+    final j = raw.metadata;
+    final slug = _tandaiUntuk(textOf(j['slug']), 'film');
+    String gabung(dynamic v) => v is List ? v.join(', ') : textOf(v);
+    return AnimeDetail.fromJson({
+      ...j,
+      'slug': slug,
+      'studio': gabung(j['director']),
+      'duration': textOf(j['runtime']),
+      'banner': textOf(j['backdrop']),
+      'episodes': [
+        {'slug': slug, 'title': 'Tonton Film', 'episode_number': '1'},
+      ],
+      'related_anime': const [],
+      'recommendations': [
+        for (final r in objectsOf(j['recommendations']))
+          {...r, 'slug': _tandaiUntuk(textOf(r['slug']), 'film')},
+      ],
+    });
+  }
+
+  /// Server embed film. Tidak di-cache: tautannya bisa berganti.
+  Future<List<Json>> serverFilm(String slug) async => objectsOf(
+    objectOf(
+      (await request(
+        'watch/${Uri.encodeComponent(_polos(slug))}',
+        cache: false,
+        mode: 'film',
+      ))['data'],
+    )['servers'],
+  );
 
   Future<AnimeDetail> detail(String slug) async {
     final value = await _detail(slug);
@@ -719,6 +772,7 @@ class CatalogApi {
     // Katalog komik tidak punya endpoint jadwal: disusun dari waktu update
     // daftar ongoing (Kotlin `VelyApi.rilisTerbaru`).
     if (isKomikMode(m)) return _rilisTerbaru(m);
+    if (m == 'film') return const []; // film tidak punya jadwal mingguan
     final hari = day?.trim().toLowerCase() ?? '';
     final raw = objectsOf(
       (await request(
@@ -815,6 +869,11 @@ List<(String, String)> opsiTipeKatalog(String mode) => switch (mode) {
     ('ongoing', 'Ongoing'),
     ('completed', 'Completed'),
     ('popular', 'Popular'),
+  ],
+  'film' => const [
+    ('ongoing', 'Terbaru'),
+    ('popular', 'Populer'),
+    ('completed', 'Rating Tertinggi'),
   ],
   'donghua' => const [
     ('donghua', 'Donghua'),

@@ -334,6 +334,7 @@ class AppState extends ChangeNotifier {
       preferences.getStringList('chat_gif_saved') ?? const [];
   String get appModeLabel => switch (contentMode) {
     'donghua' => 'Donghua',
+    'film' => 'Film',
     'manga' => 'Manga',
     'manhwa' => 'Manhwa',
     'manhua' => 'Manhua',

@@ -57,6 +57,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
 
   String get _labelMode => switch (_modeKonten) {
     'donghua' => 'Donghua',
+    'film' => 'Film',
     'manga' => 'Manga',
     'manhwa' => 'Manhwa',
     'manhua' => 'Manhua',

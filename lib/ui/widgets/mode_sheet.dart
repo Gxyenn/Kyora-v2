@@ -8,6 +8,7 @@ import '../kyora_icons.dart';
 const modeKonten = [
   ('anime', 'Anime', 'Watch Japanese', 'ア', Color(0xFF8B5CF6), Color(0xFF4C1D95)),
   ('donghua', 'Donghua', 'Watch Chinese', '动', Color(0xFFF43F5E), Color(0xFF881337)),
+  ('film', 'Film', 'Bioskop', '映', Color(0xFFFB923C), Color(0xFF7C2D12)),
   ('manga', 'Manga', 'Japan', '漫', Color(0xFF38BDF8), Color(0xFF0C4A6E)),
   ('manhwa', 'Manhwa', 'Korea', '만', Color(0xFF34D399), Color(0xFF064E3B)),
   ('manhua', 'Manhua', 'China', '画', Color(0xFFFBBF24), Color(0xFF78350F)),
@@ -74,10 +75,10 @@ class _PopupMode extends StatelessWidget {
               ],
             ),
             const _Judul('Watch'),
-            for (var i = 0; i < 2; i++) _BarisMode(urutan: i, kini: kini),
+            for (var i = 0; i < 3; i++) _BarisMode(urutan: i, kini: kini),
             const SizedBox(height: 8),
             const _Judul('Read'),
-            for (var i = 2; i < modeKonten.length; i++)
+            for (var i = 3; i < modeKonten.length; i++)
               _BarisMode(urutan: i, kini: kini),
           ],
         ),
