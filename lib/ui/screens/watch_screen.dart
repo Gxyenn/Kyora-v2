@@ -928,6 +928,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   void _selectSubtitleForCurrent() {
     _prepareSubtitleSelection();
+    unawaited(_cekGxyenn());
     _subtitleGen++;
     final track = _subtitle;
     if (track == null) {
@@ -982,9 +983,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     int generation,
   ) async {
     if (_indo == false || _subIndo(track) || _app.user == null) return;
-    // Sumber sudah punya sub Indo: tidak perlu AI.
-    if (_tracks.any(_subIndo)) return;
     final minta = _indo == true;
+    // Sumber sudah punya sub Indo: versi Gxyenn hanya bila dipilih.
+    if (!minta && _tracks.any(_subIndo)) return;
     final kunci = 'indo|${track.url}';
     var jadi = _subCache[kunci];
     if (jadi == null) {
@@ -995,10 +996,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
         ], cekSaja: !minta);
         // Kosong saat cekSaja: belum ada yang menerjemahkan.
         if (teks.length != asli.length) return;
-        jadi = _subCache[kunci] = [
+        jadi = _subCache[kunci] = _beriKredit([
           for (var i = 0; i < asli.length; i++)
             SubtitleCue(asli[i].start, asli[i].end, teks[i]),
-        ];
+        ]);
       } catch (e) {
         if (minta && mounted && generation == _subtitleGen) {
           // Tampilkan alasan dari server supaya penyebabnya kelihatan.
@@ -1014,6 +1015,70 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _cues = hasil;
       _cueText = cueAt(hasil, _player?.value.position ?? Duration.zero);
     });
+  }
+
+  /// Kredit di awal video. Bila dialog mulai terlalu cepat, ditempel di
+  /// baris pertama supaya dialognya tidak tertutup.
+  List<SubtitleCue> _beriKredit(List<SubtitleCue> cues) {
+    const kredit = 'Subtitle by Gxyenn';
+    if (cues.isEmpty) return cues;
+    final awal = cues.first;
+    if (awal.start < const Duration(seconds: 2)) {
+      return [
+        SubtitleCue(awal.start, awal.end, '$kredit\n${awal.text}'),
+        ...cues.skip(1),
+      ];
+    }
+    const batas = Duration(seconds: 6);
+    return [
+      SubtitleCue(
+        Duration.zero,
+        awal.start < batas ? awal.start : batas,
+        kredit,
+      ),
+      ...cues,
+    ];
+  }
+
+  /// Sumber sudah punya sub Indo: cek apakah versi Gxyenn juga tersimpan,
+  /// supaya keduanya muncul di menu.
+  Future<void> _cekGxyenn() async {
+    final sumber = _tracks.where(_subInggris).firstOrNull;
+    if (sumber == null || !_tracks.any(_subIndo) || _app.user == null) return;
+    final kunci = 'indo|${sumber.url}';
+    if (_subCache.containsKey(kunci)) return;
+    try {
+      final asli =
+          _subCache[sumber.url] ??
+          await muatCuesSubtitle(
+            sumber,
+            _video?.headersForSubtitle(sumber) ?? const <String, String>{},
+          );
+      if (asli.isEmpty) return;
+      _subCache[sumber.url] = asli;
+      final teks = await _app.cloud.subtitleIndo([
+        for (final c in asli) c.text,
+      ], cekSaja: true);
+      if (teks.length != asli.length) return;
+      _subCache[kunci] = _beriKredit([
+        for (var i = 0; i < asli.length; i++)
+          SubtitleCue(asli[i].start, asli[i].end, teks[i]),
+      ]);
+    } catch (_) {
+      // Tidak ada versi tersimpan yang bisa dibaca; sub sumber tetap dipakai.
+    }
+  }
+
+  /// Track yang diterjemahkan: English, cadangannya default.
+  SubtitleTrack? get _sumberGxyenn =>
+      _tracks.where(_subInggris).firstOrNull ??
+      _tracks.where((t) => t.isDefault).firstOrNull ??
+      _tracks.firstOrNull;
+
+  bool get _adaPilihanGxyenn {
+    final sumber = _sumberGxyenn;
+    if (sumber == null) return false;
+    return !_tracks.any(_subIndo) || _subCache.containsKey('indo|${sumber.url}');
   }
 
   void _pesanSub(String pesan) {
@@ -2845,20 +2910,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   terpilih: _subtitle?.url == track.url && !_indoAktif,
                   onTap: () => _pilihSubtitle(track, indo: false),
                 ),
-              if (!_tracks.any(_subIndo))
+              if (_adaPilihanGxyenn)
                 (
-                  label: 'Indonesia (AI)',
+                  label: 'Indonesia (Gxyenn)',
                   terpilih: _indoAktif,
                   onTap: () {
                     if (_app.user == null) {
-                      _pesanSub('Login dulu untuk memakai terjemahan AI.');
+                      _pesanSub('Login dulu untuk memakai subtitle Gxyenn.');
                       return;
                     }
-                    // Sumber terjemahan: sub English, cadangannya default.
-                    final sumber =
-                        _tracks.where(_subInggris).firstOrNull ??
-                        _tracks.where((t) => t.isDefault).firstOrNull ??
-                        _tracks.first;
+                    final sumber = _sumberGxyenn!;
                     _pilihSubtitle(sumber, indo: true);
                   },
                 ),
