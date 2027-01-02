@@ -25,74 +25,61 @@ class _Pelukis extends CustomPainter {
     final muda = Paint()..color = Colors.white.withValues(alpha: .45);
     final penuh = Paint()..color = Colors.white;
     final lubang = Paint()..blendMode = BlendMode.clear;
-    void kotak(Paint p, double x, double y, double w, double h, double r) =>
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(x, y, w, h),
-            Radius.circular(r),
-          ),
-          p,
-        );
     void bulat(Paint p, double x, double y, double r) =>
         canvas.drawCircle(Offset(x, y), r, p);
     void bidang(Paint p, List<Offset> titik) =>
         canvas.drawPath(Path()..addPolygon(titik, true), p);
-    void centang(double x, double y) => canvas.drawPath(
-      Path()
-        ..moveTo(x - 3, y)
-        ..lineTo(x - .8, y + 2.2)
-        ..lineTo(x + 3.2, y - 2.2),
+    void garis(Paint p, double tebal, List<Offset> titik) => canvas.drawPath(
+      Path()..addPolygon(titik, false),
       Paint()
-        ..blendMode = BlendMode.clear
+        ..color = p.color
+        ..blendMode = p.blendMode
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = tebal
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
 
     switch (ikon) {
-      case IkonMenu.gacha: // Kapsul gacha.
-        final bola = Rect.fromCircle(center: const Offset(12, 12), radius: 10);
-        canvas.drawArc(bola, 3.1416, 3.1416, true, muda);
-        canvas.drawArc(bola, 0, 3.1416, true, penuh);
-        bulat(lubang, 12, 12, 3);
-        bulat(penuh, 12, 12, 1.4);
-      case IkonMenu.persetujuan: // Orang dengan tanda centang.
-        bulat(muda, 9, 7, 4.5);
-        kotak(muda, 1, 13, 16, 9, 4.5);
-        bulat(penuh, 17, 16, 6.5);
-        centang(17, 16);
-      case IkonMenu.undang: // Orang dengan tanda tambah.
-        bulat(penuh, 9, 7, 4.5);
-        kotak(penuh, 1, 13, 16, 9, 4.5);
-        kotak(muda, 17.5, 4, 3, 11, 1.5);
-        kotak(muda, 13.5, 8, 11, 3, 1.5);
-      case IkonMenu.role: // Mahkota.
-        bidang(penuh, const [
-          Offset(2, 6),
-          Offset(7.5, 11),
-          Offset(12, 3),
-          Offset(16.5, 11),
-          Offset(22, 6),
-          Offset(20, 17),
-          Offset(4, 17),
-        ]);
-        kotak(muda, 4, 19, 16, 3, 1.5);
-      case IkonMenu.badge: // Perisai.
-        final perisai = Path()
-          ..moveTo(12, 1.5)
-          ..lineTo(21, 5)
-          ..lineTo(21, 11)
-          ..quadraticBezierTo(21, 19, 12, 23)
-          ..quadraticBezierTo(3, 19, 3, 11)
-          ..lineTo(3, 5)
-          ..close();
-        canvas.drawPath(perisai, muda);
-        bulat(penuh, 12, 11, 5);
-      case IkonMenu.aktivitas: // Grafik batang.
-        kotak(muda, 2, 12, 5, 10, 2);
-        kotak(penuh, 9.5, 3, 5, 19, 2);
-        kotak(muda, 17, 8, 5, 14, 2);
+      case IkonMenu.gacha:
+        bidang(muda, [const Offset(3, 13), const Offset(7.5, 9), const Offset(9, 21)]);
+        bidang(muda, [const Offset(21, 13), const Offset(16.5, 9), const Offset(15, 21)]);
+        bidang(penuh, [const Offset(12, 2), const Offset(17, 9), const Offset(12, 22), const Offset(7, 9)]);
+        garis(lubang, 1.2, [const Offset(7, 9), const Offset(12, 11), const Offset(17, 9)]);
+        garis(lubang, 1.2, [const Offset(12, 11), const Offset(12, 22)]);
+        bidang(penuh, [const Offset(4, 2), const Offset(5, 4.5), const Offset(7.5, 5.5), const Offset(5, 6.5), const Offset(4, 9), const Offset(3, 6.5), const Offset(0.5, 5.5), const Offset(3, 4.5)]);
+        bulat(penuh, 20, 4, 1.3);
+      case IkonMenu.persetujuan:
+        bidang(muda, [const Offset(4, 3), const Offset(18, 3), const Offset(18, 18), const Offset(4, 18)]);
+        bulat(penuh, 4, 4.5, 2);
+        bulat(penuh, 18, 4.5, 2);
+        garis(penuh, 3, [const Offset(4, 3), const Offset(18, 3)]);
+        garis(lubang, 1.4, [const Offset(7, 8.5), const Offset(15, 8.5)]);
+        garis(lubang, 1.4, [const Offset(7, 12), const Offset(12, 12)]);
+        bidang(penuh, [const Offset(14, 17), const Offset(13, 23), const Offset(16, 21.2), const Offset(19, 23), const Offset(18, 17)]);
+        bulat(lubang, 16, 16, 6);
+        bulat(penuh, 16, 16, 5);
+        garis(lubang, 1.6, [const Offset(13.8, 16), const Offset(15.4, 17.6), const Offset(18.4, 14.4)]);
+      case IkonMenu.undang:
+        garis(penuh, 2, [const Offset(5, 3), const Offset(5, 22)]);
+        bidang(penuh, [const Offset(5, 0.5), const Offset(7, 3), const Offset(5, 5), const Offset(3, 3)]);
+        bidang(muda, [const Offset(6.5, 5), const Offset(22, 5), const Offset(18, 11), const Offset(22, 17), const Offset(6.5, 17)]);
+        garis(penuh, 2.4, [const Offset(12, 8), const Offset(12, 14)]);
+        garis(penuh, 2.4, [const Offset(9, 11), const Offset(15, 11)]);
+      case IkonMenu.role:
+        bidang(penuh, [const Offset(4, 11), const Offset(3, 3), const Offset(8.5, 7), const Offset(12, 1.5), const Offset(15.5, 7), const Offset(21, 3), const Offset(20, 11)]);
+        bulat(lubang, 12, 8.2, 1.4);
+        garis(penuh, 2.4, [const Offset(4, 14), const Offset(12, 17.5), const Offset(20, 14)]);
+        garis(muda, 2.4, [const Offset(4, 18.5), const Offset(12, 22), const Offset(20, 18.5)]);
+      case IkonMenu.badge:
+        bidang(muda, [const Offset(0.5, 4), const Offset(8, 6), const Offset(8, 16), const Offset(4.5, 13.5), const Offset(5.5, 11.5), const Offset(2.5, 10), const Offset(3.5, 8)]);
+        bidang(muda, [const Offset(23.5, 4), const Offset(16, 6), const Offset(16, 16), const Offset(19.5, 13.5), const Offset(18.5, 11.5), const Offset(21.5, 10), const Offset(20.5, 8)]);
+        bidang(penuh, [const Offset(6, 4), const Offset(12, 2), const Offset(18, 4), const Offset(18, 14), const Offset(12, 22), const Offset(6, 14)]);
+        bidang(lubang, [const Offset(12, 6.5), const Offset(15, 11), const Offset(12, 16), const Offset(9, 11)]);
+        bidang(penuh, [const Offset(12, 9), const Offset(13.3, 11), const Offset(12, 13.2), const Offset(10.7, 11)]);
+      case IkonMenu.aktivitas:
+        bidang(muda, [const Offset(13, 0), const Offset(16, 5), const Offset(16.5, 9), const Offset(20, 5.5), const Offset(19.5, 11), const Offset(21.5, 15), const Offset(18, 21), const Offset(12, 23.5), const Offset(6, 21), const Offset(2.5, 15), const Offset(4, 9), const Offset(5, 5), const Offset(8, 10), const Offset(9, 6)]);
+        garis(penuh, 2.2, [const Offset(1, 15), const Offset(7, 15), const Offset(9.5, 10), const Offset(13.5, 20), const Offset(16, 15), const Offset(23, 15)]);
     }
     canvas.restore();
   }
