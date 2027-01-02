@@ -254,6 +254,7 @@ class CloudApi {
                 // Ky: 503 (mati/belum dipasang) dan 429 (kuota
                 // habis/terlalu cepat) berisi pesan ramah untuk pengguna.
                 path.startsWith('/ai/') ||
+                path.startsWith('/subtitle/') ||
                 path == '/feedback') &&
             const [400, 403, 409, 429, 503].contains(response.statusCode) &&
             reason.isNotEmpty &&
@@ -1255,7 +1256,12 @@ class CloudApi {
       body: {'teks': teks, if (cekSaja) 'cek': true},
       timeout: const Duration(minutes: 4),
     );
-    return [for (final t in r['teks'] as List) '$t'];
+    // Server membungkus hasil dalam `data`.
+    final teksIndo = objectOf(r['data'])['teks'];
+    if (teksIndo is! List) {
+      throw const AppFailure('Balasan terjemahan belum bisa dibaca.');
+    }
+    return [for (final t in teksIndo) '$t'];
   }
 
   Future<void> pollPilih(String messageId, int option) => call(
