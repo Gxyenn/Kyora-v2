@@ -337,7 +337,7 @@ class _SearchScreenState extends State<SearchScreen> with RestorationMixin {
                 ? ListView(
                     children: [
                       _KepalaHasil(query: _query, jumlah: null),
-                      const AnimeListSkeleton(count: 6),
+                      const AnimeListSkeleton(count: 6, jarak: 12),
                     ],
                   )
                 : DaftarKatalogTakHingga(

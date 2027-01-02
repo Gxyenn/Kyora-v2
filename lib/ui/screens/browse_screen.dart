@@ -86,7 +86,7 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
         padding: EdgeInsets.symmetric(horizontal: widget.tepi),
         children: [
           if (widget.header != null) widget.header!,
-          AnimeListSkeleton(count: 6, tepi: widget.tepiKartu),
+          AnimeListSkeleton(count: 6, tepi: widget.tepiKartu, jarak: 12),
         ],
       );
     }
@@ -187,9 +187,10 @@ class _DaftarKatalogState extends State<DaftarKatalogTakHingga> {
       );
     }
     if (pager.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: KyoraListSkeleton(count: 2),
+      // Sejajar dengan kartu asli: daftar sudah memberi padding [tepi].
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: KyoraListSkeleton(count: 2, tepi: widget.tepiKartu, jarak: 12),
       );
     }
     return const SizedBox(height: 1);
@@ -495,7 +496,7 @@ class _GenreBrowseScreenState extends State<GenreBrowseScreen> {
                               title: friendlyError(_errorGenre!),
                               onRetry: () => unawaited(_muatGenre()),
                             )
-                          : AnimeListSkeleton(count: 4, tepi: pad),
+                          : AnimeListSkeleton(count: 4, tepi: pad, jarak: 12),
                     ],
                   )
                 : DaftarKatalogTakHingga(

@@ -1412,13 +1412,19 @@ class _InfoChip extends StatelessWidget {
 /// [KyoraListSkeleton]. [tepi] bawaan 0 karena pemanggil Flutter sudah
 /// memberi padding layar sendiri (Kotlin: 13 di dalam lebarkan 16).
 class AnimeListSkeleton extends StatelessWidget {
-  const AnimeListSkeleton({super.key, this.count = 8, this.tepi = 0});
+  const AnimeListSkeleton({
+    super.key,
+    this.count = 8,
+    this.tepi = 0,
+    this.jarak = 10,
+  });
   final int count;
   final double tepi;
+  final double jarak;
 
   @override
   Widget build(BuildContext context) =>
-      KyoraListSkeleton(count: count, tepi: tepi);
+      KyoraListSkeleton(count: count, tepi: tepi, jarak: jarak);
 }
 
 /// Menjalankan animasi [child] (bingkai, warna nama, tag) hanya saat terlihat

@@ -904,31 +904,9 @@ class KyoraListRowSkeleton extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 5,
                     children: [
-                      // Dua pil kiri mengecil di layar sempit, tidak meluber.
                       const Row(
                         spacing: 5,
                         children: [
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Row(
-                                spacing: 5,
-                                children: [
-                                  KyoraSkeleton(
-                                    width: 48,
-                                    height: 18,
-                                    radius: 9,
-                                  ),
-                                  KyoraSkeleton(
-                                    width: 62,
-                                    height: 18,
-                                    radius: 9,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
                           KyoraSkeleton(width: 56, height: 18, radius: 9),
                         ],
                       ),
@@ -940,7 +918,6 @@ class KyoraListRowSkeleton extends StatelessWidget {
                           KyoraSkeleton(width: 64, height: 18, radius: 9),
                         ],
                       ),
-                      _barisTeks(kotak: 17, bar: 12, faktor: 0.42),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -964,13 +941,21 @@ class KyoraListRowSkeleton extends StatelessWidget {
 /// Daftar skeleton baris (`AnimeListSkeleton` Kotlin): jarak antarbaris 10,
 /// sama dengan jarak kartu asli di katalog/pencarian/beranda.
 class KyoraListSkeleton extends StatelessWidget {
-  const KyoraListSkeleton({super.key, this.count = 8, this.tepi = 13});
+  const KyoraListSkeleton({
+    super.key,
+    this.count = 8,
+    this.tepi = 13,
+    this.jarak = 10,
+  });
   final int count;
   final double tepi;
 
+  /// Samakan dengan jarak kartu asli di daftar pemanggil.
+  final double jarak;
+
   @override
   Widget build(BuildContext context) => Column(
-    spacing: 10,
+    spacing: jarak,
     children: [
       for (var i = 0; i < count; i++) KyoraListRowSkeleton(tepi: tepi),
     ],
