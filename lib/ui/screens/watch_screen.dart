@@ -999,9 +999,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           for (var i = 0; i < asli.length; i++)
             SubtitleCue(asli[i].start, asli[i].end, teks[i]),
         ];
-      } catch (_) {
+      } catch (e) {
         if (minta && mounted && generation == _subtitleGen) {
-          _pesanSub('Terjemahan gagal, memakai subtitle asli.');
+          // Tampilkan alasan dari server supaya penyebabnya kelihatan.
+          _pesanSub('Terjemahan gagal: $e');
         }
         return;
       }
