@@ -928,7 +928,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
 
   void _selectSubtitleForCurrent() {
     _prepareSubtitleSelection();
-    unawaited(_cekGxyenn());
+    unawaited(_cekKyora());
     _subtitleGen++;
     final track = _subtitle;
     if (track == null) {
@@ -984,7 +984,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   ) async {
     if (_indo == false || _subIndo(track) || _app.user == null) return;
     final minta = _indo == true;
-    // Sumber sudah punya sub Indo: versi Gxyenn hanya bila dipilih.
+    // Sumber sudah punya sub Indo: versi Kyora hanya bila dipilih.
     if (!minta && _tracks.any(_subIndo)) return;
     final kunci = 'indo|${track.url}';
     var jadi = _subCache[kunci];
@@ -1020,7 +1020,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   /// Kredit di awal video. Bila dialog mulai terlalu cepat, ditempel di
   /// baris pertama supaya dialognya tidak tertutup.
   List<SubtitleCue> _beriKredit(List<SubtitleCue> cues) {
-    const kredit = 'Subtitle by Gxyenn';
+    const kredit = 'Subtitle by Kyora';
     if (cues.isEmpty) return cues;
     final awal = cues.first;
     if (awal.start < const Duration(seconds: 2)) {
@@ -1040,9 +1040,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     ];
   }
 
-  /// Sumber sudah punya sub Indo: cek apakah versi Gxyenn juga tersimpan,
+  /// Sumber sudah punya sub Indo: cek apakah versi Kyora juga tersimpan,
   /// supaya keduanya muncul di menu.
-  Future<void> _cekGxyenn() async {
+  Future<void> _cekKyora() async {
     final sumber = _tracks.where(_subInggris).firstOrNull;
     if (sumber == null || !_tracks.any(_subIndo) || _app.user == null) return;
     final kunci = 'indo|${sumber.url}';
@@ -1070,13 +1070,13 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   /// Track yang diterjemahkan: English, cadangannya default.
-  SubtitleTrack? get _sumberGxyenn =>
+  SubtitleTrack? get _sumberKyora =>
       _tracks.where(_subInggris).firstOrNull ??
       _tracks.where((t) => t.isDefault).firstOrNull ??
       _tracks.firstOrNull;
 
-  bool get _adaPilihanGxyenn {
-    final sumber = _sumberGxyenn;
+  bool get _adaPilihanKyora {
+    final sumber = _sumberKyora;
     if (sumber == null) return false;
     return !_tracks.any(_subIndo) || _subCache.containsKey('indo|${sumber.url}');
   }
@@ -2912,16 +2912,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   terpilih: _subtitle?.url == track.url && !_indoAktif,
                   onTap: () => _pilihSubtitle(track, indo: false),
                 ),
-              if (_adaPilihanGxyenn)
+              if (_adaPilihanKyora)
                 (
-                  label: 'Indonesia (Gxyenn)',
+                  label: 'Indonesia (Kyora)',
                   terpilih: _indoAktif,
                   onTap: () {
                     if (_app.user == null) {
-                      _pesanSub('Login dulu untuk memakai subtitle Gxyenn.');
+                      _pesanSub('Login dulu untuk memakai subtitle Kyora.');
                       return;
                     }
-                    final sumber = _sumberGxyenn!;
+                    final sumber = _sumberKyora!;
                     _pilihSubtitle(sumber, indo: true);
                   },
                 ),
