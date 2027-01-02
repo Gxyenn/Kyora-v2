@@ -734,11 +734,52 @@ class CatalogApi {
       'episode': {'slug': film, 'number': '1'},
       'servers': [
         for (final server in objectsOf(data['servers']))
-          if (parseStreams(server['streams']).isNotEmpty) server,
+          if (parseStreams(server['streams']).isNotEmpty)
+            {
+              ...server,
+              'headers': _headerFilm(server['headers']),
+              'streams': [
+                for (final s in objectsOf(server['streams']))
+                  {
+                    ...s,
+                    // Stream tanpa header sendiri mewarisi header server.
+                    'headers': _headerFilm({
+                      ...parseHeaders(server['headers']),
+                      ...parseHeaders(s['headers']),
+                    }),
+                  },
+              ],
+            },
       ],
       'navigation': const <String, dynamic>{},
       'all_episodes': const [],
     });
+  }
+
+  /// Header untuk CDN film. Referer/Origin host lain (mis. RubyVod) dari
+  /// API dipertahankan, karena CDN-nya menolak Referer milik Morencius.
+  Map<String, String> _headerFilm(dynamic asal) {
+    final h = parseHeaders(asal);
+    final referer = h.entries
+        .where((e) => e.key.toLowerCase() == 'referer')
+        .map((e) => e.value)
+        .firstOrNull;
+    final hostLain = referer != null && !referer.contains('morencius.com');
+    h.removeWhere((k, _) {
+      final key = k.toLowerCase();
+      return key == 'user-agent' ||
+          key == 'accept-language' ||
+          (!hostLain && (key == 'referer' || key == 'origin'));
+    });
+    return {
+      ...h,
+      if (!hostLain) 'Referer': 'https://morencius.com/',
+      if (!hostLain) 'Origin': 'https://morencius.com',
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept-Language': '*',
+    };
   }
 
   Future<ChapterPage> chapter(String slug) async {

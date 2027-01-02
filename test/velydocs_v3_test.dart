@@ -231,6 +231,11 @@ void main() {
     expect(video.streams.single.url, 'https://cdn.contoh.test/a.m3u8');
     expect(video.servers.single.nomor, 1);
     expect(video.headers['Referer'], 'https://contoh.test/');
+    expect(video.headers['Accept-Language'], '*');
+    expect(
+      video.headersFor(video.streams.single)['User-Agent'],
+      contains('Chrome/131'),
+    );
     expect(video.animeSlug, 'fm--judul-2026');
     api.dispose();
   });
