@@ -639,8 +639,8 @@ class _PanelTrxScreenState extends State<PanelTrxScreen>
       message(context, 'Nama paket wajib diisi.');
       return;
     }
-    if (hariVal == null || hariVal < 1 || hariVal > 3650) {
-      message(context, 'Lama paket harus 1–3650 hari.');
+    if (hariVal == null || hariVal < 1 || hariVal > 36500) {
+      message(context, 'Lama paket harus 1–36500 hari.');
       return;
     }
     if (hargaVal == null || hargaVal < 1000 || hargaVal > 50000000) {
