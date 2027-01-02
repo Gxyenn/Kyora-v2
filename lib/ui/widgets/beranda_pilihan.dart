@@ -450,32 +450,35 @@ class GenrePilihan extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: pad),
-          child: tampil.isEmpty && memuat
-              ? const _SkeletonGenre()
-              : tampil.isEmpty
-              ? _GenreKosong(onCobaLagi: onCobaLagi)
-              : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              for (var i = 0; i < tampil.length; i += 2)
-                Column(
-                  spacing: 10,
-                  children: [
-                    for (var j = i; j < i + 2 && j < tampil.length; j++)
-                      _UbinGenre(
-                        genre: tampil[j],
-                        gaya: gayaGenre(tampil[j], j),
-                        onTap: () => onGenre(tampil[j]),
-                      ),
-                  ],
-                ),
-            ],
-          ),
-        ),
+        if (tampil.isEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: memuat
+                ? const _SkeletonGenre()
+                : _GenreKosong(onCobaLagi: onCobaLagi),
+          )
+        else
+          // Tiap baris punya gulirannya sendiri.
+          for (var baris = 0; baris < 2; baris++) ...[
+            if (baris == 1) const SizedBox(height: 10),
+            SingleChildScrollView(
+              key: PageStorageKey('genre-baris-$baris'),
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: Row(
+                spacing: 10,
+                children: [
+                  for (var i = baris; i < tampil.length; i += 2)
+                    _UbinGenre(
+                      genre: tampil[i],
+                      gaya: gayaGenre(tampil[i], i),
+                      onTap: () => onGenre(tampil[i]),
+                    ),
+                ],
+              ),
+            ),
+          ],
       ],
     );
   }
