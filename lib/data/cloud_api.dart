@@ -1252,7 +1252,7 @@ class CloudApi {
     final r = await call(
       'POST',
       '/subtitle/indo',
-      body: {'teks': teks},
+      body: {'teks': teks, if (cekSaja) 'cek': true},
       timeout: const Duration(minutes: 4),
     );
     return [for (final t in r['teks'] as List) '$t'];
